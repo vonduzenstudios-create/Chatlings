@@ -3,13 +3,14 @@ import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../
 import { MODELS } from '../../models/catalogue';
 import { ISLAND_NAME, islandHeight } from '../arena/island';
 import { circleAt } from '../arena/storm';
-import type { Person, TownFeed, TownStatus } from '../feed';
+import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
 import { arenaPart, arenaRig, arenaTitle, duelRig, islandRig, type ArenaPart } from './arenaShots';
+import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -18,6 +19,7 @@ import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, ope
  * The other camera shows whatever the main one doesn't, and only ever cuts.
  * While an event is on, the main camera films nothing else, from its opening to its winner,
  * and the other camera keeps an eye on the rest of the town. In an arena battle it also finds other fighters.
+ * Between events, a street fight takes the main camera and keeps it until the winner has had their cheer.
  */
 
 interface Shot {
@@ -35,6 +37,8 @@ interface Shot {
   wide: boolean;
   /** Set while an event is being opened. */
   opening?: OpeningPart | ArenaPart;
+  /** The street fight that this is about. */
+  brawl?: number;
   title?: { text: string; note: string };
 }
 
@@ -44,7 +48,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, scuffle: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
@@ -101,6 +105,8 @@ export class Director {
   private crates = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
+  /** The street fight on each camera, and how many shots of it there have been. */
+  private following: ({ id: number; shown: number } | null)[] = [null, null];
   private status: TownStatus;
 
   constructor(private feed: TownFeed, private blockers: Blocker[], opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
@@ -146,6 +152,7 @@ export class Director {
     const opening = which === MAIN ? this.opening : null;
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
+    if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
     if (age >= shot.seconds) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
     // Somebody left the event, or joined it.
@@ -158,6 +165,8 @@ export class Director {
     const urgent = this.bestMoment(which);
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !this.status.battle || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
+    // A newborn and a winner get to finish.
+    if (shot.kind !== 'birth' && shot.kind !== 'winner' && this.brawlToFilm(which)) return true;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
@@ -219,6 +228,9 @@ export class Director {
       const shot = this.fightShot(op, which);
       if (shot) return shot;
     }
+    const brawl = this.bestMoment(which)?.moment.kind === 'winner' ? null : this.brawlToFilm(which);
+    if (brawl) return this.brawlShot(which, brawl);
+    this.following[which] = null;
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
@@ -338,6 +350,52 @@ export class Director {
       place: () => p.place, caption: () => m.caption,
     };
   }
+
+  // --- Street fights ------------------------------------------------------
+
+  /** The street fight that belongs on this camera now: the one it is on, or else the best new one. */
+  private brawlToFilm(which: number): BrawlStatus | null {
+    if (which === MAIN && this.covering) return null;
+    const elsewhere = this.ops[1 - which].shot?.brawl;
+    // The second camera takes over when an event has the main one, or when there are two fights.
+    if (which === ALT && !this.covering && elsewhere === undefined) return null;
+    const open = this.status.brawls.filter((b) => b.id !== elsewhere && b.ids.every((id) => this.feed.people[id].visible));
+    const mine = open.find((b) => b.id === this.following[which]?.id);
+    if (mine) return mine;
+    // Too late to join one that is all but over.
+    return open.filter((b) => b.phase !== 'over').sort((a, b) => worthOf(b) - worthOf(a))[0] ?? null;
+  }
+
+  private brawlMovedOn({ shot, age }: Operator, which: number): boolean {
+    const b = this.status.brawls.find((o) => o.id === shot!.brawl);
+    if (!b || !this.brawlToFilm(which)) return true;
+    if (b.phase === 'over') return shot!.kind !== 'brawl-over' && this.feed.time - b.phaseAt > LAST_PUNCH;
+    if (b.phase === 'fight' && shot!.kind === 'brawl-intro') return true;
+    return age >= shot!.seconds && b.phase === 'fight';
+  }
+
+  private brawlShot(which: number, b: BrawlStatus): Shot {
+    const now = this.following[which];
+    const shown = now?.id === b.id ? now.shown : 0;
+    // The first blow is still in the air when the intro ends, so only shots of the fight itself count.
+    this.following[which] = { id: b.id, shown: shown + (b.phase === 'fight' ? 1 : 0) };
+    const kind = brawlPart(b, shown);
+    const { rig, seconds } = brawlRig(kind, this.around, b);
+    const [left, right] = b.ids.map((id) => this.feed.people[id]);
+    const { place } = left;
+    return {
+      kind, brawl: b.id, subjects: b.ids, rig, seconds, weight: 94, wide: false, tagRange: 14, place: () => place,
+      caption: () => {
+        const latest = this.status.brawls.find((o) => o.id === b.id);
+        if (!latest || latest.winner === null) return `${left.name} and ${right.name} are fighting over ${b.about}`;
+        const [w, l] = latest.winner ? [right, left] : [left, right];
+        return `${w.name} knocked out ${l.name} over ${b.about}`;
+      },
+    };
+  }
+
+  /** The street fight on the main camera. */
+  get brawl(): BrawlStatus | null { return this.status.brawls.find((b) => b.id === this.ops[MAIN].shot?.brawl) ?? null; }
 
   // --- The arena ----------------------------------------------------------
 
@@ -611,5 +669,8 @@ export class Director {
     return chosen;
   }
 }
+
+/** Fights with players in them come first, then those with the biggest crowd. */
+const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;
 
 const sentence = (p: Person) => `${p.name} ${p.doing}`;

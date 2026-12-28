@@ -269,7 +269,7 @@ export class TownSounds {
       // Whoever is closest and in the middle of a blow is to blame.
       let by: Person | null = null, reach = 3;
       for (const q of scene.people) {
-        if (q === p || (q.pose !== 'swing' && q.pose !== 'punch' && q.pose !== 'kick' && q.pose !== 'scuffle')) continue;
+        if (q === p || (q.pose !== 'swing' && q.pose !== 'punch' && q.pose !== 'kick')) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d < reach) [by, reach] = [q, d];
       }
@@ -285,7 +285,7 @@ export class TownSounds {
 
   private cue(scene: Scene, p: Person, cue: Cue, around: number) {
     const head = { x: p.x, y: p.y + 1.3, z: p.z };
-    const fighting = p.pose === 'punch' || p.pose === 'kick' || p.pose === 'scuffle';
+    const fighting = p.pose === 'punch' || p.pose === 'kick';
     switch (cue) {
       case 'step': return this.at(scene, groundUnder(p), p, p.pose === 'run' ? 0.2 : 0.13, 6);
       case 'jab': case 'cross': case 'kick':

@@ -164,8 +164,10 @@ export class Stage {
 }
 
 function lookOf(p: Person): FigureLook {
-  return { appearance: p.appearance, gear: p.gear, tool: p.pose === 'fish' ? 'fishing-rod' : p.pose === 'carry' ? 'crate' : null };
+  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null };
 }
+
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone' };
 
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit']);
 
@@ -180,10 +182,10 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'carry': return 'carry';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
-    case 'scuffle': return (['punch', 'hit', 'kick', 'punch'] as const)[turn(1.2) % 4];
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
-    case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float': return pose;
+    case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
+    case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': return 'knocked-down';
     case 'hide': return 'crouch';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';

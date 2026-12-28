@@ -5,6 +5,7 @@ import { article, rollGrade, rollLoot } from '../sim/loot';
 import { between, type Rng } from '../sim/rng';
 import type { Moment } from '../sim/sim';
 import { winChance } from '../sim/skills';
+import { turnTo } from '../sim/turn';
 import { GRASS_RADIUS, ISLAND, ISLAND_NAME, ISLAND_PLAN, islandHeight, type Obstacle } from './island';
 import { circleAt, nextStorm, stormHurts, type Storm } from './storm';
 import { powerOf, stock, type SupplyKind } from './weapons';
@@ -76,8 +77,8 @@ export interface Host {
   random: Rng;
   skill(c: Character, s: Skill): number;
   gain(c: Character, s: Skill, minutes: number): void;
-  /** Break off a chat or a scuffle. */
-  endSocial(c: Character): void;
+  /** Break off a chat, a row or a street fight. */
+  freeUp(c: Character): void;
   /** Put someone back where they belong in the town. */
   settle(c: Character): void;
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
@@ -103,7 +104,7 @@ const RETURN_TAKES = 2.4;
 const SPOTS_EVERY = 0.5;
 export const CRATE_FALLS_FOR = 8;
 /** Swing lengths, and when in the swing the blow lands. They match the clips in src/models/people/clips.ts. */
-const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5, lands: 0.69 }, kick: { takes: 1.4, lands: 0.65 } } as const;
+export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5, lands: 0.69 }, kick: { takes: 1.4, lands: 0.65 } } as const;
 
 const CELL = 4;
 const SIDE = Math.ceil((ISLAND.r * 2.2) / CELL);
@@ -215,7 +216,7 @@ export class Arena {
 
   private call(c: Character): Fighter {
     const { random, time } = this.host;
-    if (c.social) this.host.endSocial(c);
+    this.host.freeUp(c);
     const { bold, patient } = c.temperament;
     c.moving = false;
     return (c.arena = {
@@ -537,7 +538,7 @@ export class Arena {
     if (foe && f.mode !== 'arm') {
       const d = gap(foe.c, c);
       if (d < REACH) {
-        c.heading = turn(c.heading, Math.atan2(foe.c.x - c.x, foe.c.z - c.z), dt * 12);
+        c.heading = turnTo(c.heading, Math.atan2(foe.c.x - c.x, foe.c.z - c.z), dt * 12);
         f.speed = 0;
         f.pose = 'guard';
         if (time >= f.strikeAt) this.strike(f, time);
@@ -561,7 +562,7 @@ export class Arena {
     const hurry = f.mode !== 'roam';
     f.speed = hurry ? 3.1 + f.form * 0.4 : 1.7;
     f.pose = hurry ? 'run' : 'walk';
-    c.heading = turn(c.heading, Math.atan2(f.goal.x - c.x, f.goal.z - c.z), dt * 9);
+    c.heading = turnTo(c.heading, Math.atan2(f.goal.x - c.x, f.goal.z - c.z), dt * 9);
     // Turning on the spot looks better than running sideways.
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
@@ -750,9 +751,4 @@ export class Arena {
     const stage = c.arena?.stage;
     return stage !== undefined && stage !== 'leaving' && stage !== 'returning';
   }
-}
-
-function turn(from: number, to: number, max: number) {
-  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  return from + Math.max(-max, Math.min(max, d));
 }

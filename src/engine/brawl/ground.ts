@@ -1,0 +1,130 @@
+import { MODELS, type ModelId } from '../../models/catalogue';
+import type { Placement } from '../../shared';
+import { PIER, PLATFORM, RAIL_Z, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, type World } from '../sim/world';
+
+/** Where people can stand and walk when they leave the paths, which only happens around a fight. */
+
+export type Point = { x: number; z: number };
+
+const CELL = 0.5;
+const X0 = -74, Z0 = -53, X1 = 74, Z1 = 72;
+const COLUMNS = Math.ceil((X1 - X0) / CELL), ROWS = Math.ceil((Z1 - Z0) / CELL);
+/** Half the width of a person. */
+const BODY = 0.35;
+/** Highest step anyone takes without stairs. */
+const STEP = 0.3;
+/** How far from where they were someone may be squeezed in behind a counter or on a bench. */
+const TIGHT = 0.75;
+
+/** Low enough to step over, high enough to walk under, or ground to walk on. */
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner']);
+const TRUNK = 0.5;
+const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+export class Ground {
+  private solid = new Uint8Array(COLUMNS * ROWS);
+
+  constructor(world: Pick<World, 'placements'>) {
+    for (const p of world.placements) if (!NO_OBSTACLE.has(p.model)) this.block(p);
+  }
+
+  private block(p: Placement) {
+    const { w, d } = MODELS[p.model as ModelId];
+    const s = Math.abs(Math.sin(p.yaw)), c = Math.abs(Math.cos(p.yaw));
+    const tree = p.model.startsWith('tree_');
+    const halfX = (tree ? TRUNK : ((w * c + d * s) / 2) * p.scale) + BODY;
+    const halfZ = (tree ? TRUNK : ((w * s + d * c) / 2) * p.scale) + BODY;
+    for (let i = Math.floor((p.x - halfX - X0) / CELL); i <= (p.x + halfX - X0) / CELL; i++)
+      for (let j = Math.floor((p.z - halfZ - Z0) / CELL); j <= (p.z + halfZ - Z0) / CELL; j++)
+        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS) this.solid[j * COLUMNS + i] = 1;
+  }
+
+  /** Height of the ground, or null where nobody can stand. */
+  at(x: number, z: number): number | null {
+    if (x <= X0 || x >= X1 || z <= Z0 || z >= Z1) return null;
+    return this.solid[Math.floor((z - Z0) / CELL) * COLUMNS + Math.floor((x - X0) / CELL)] ? null : height(x, z);
+  }
+
+  /**
+   * Ways to a point from everywhere within some metres of it. Works them all out in one go,
+   * so that it costs the same for a hundred people as for one.
+   */
+  waysTo(goal: Point, within: number): (from: Point) => Point[] | null {
+    const cell = (p: Point) => Math.floor((p.z - Z0) / CELL) * COLUMNS + Math.floor((p.x - X0) / CELL);
+    const centre = (k: number) => ({ x: X0 + ((k % COLUMNS) + 0.5) * CELL, z: Z0 + (Math.floor(k / COLUMNS) + 0.5) * CELL });
+    const next = new Map<number, number>([[cell(goal), -1]]);
+    const queue = [cell(goal)];
+    for (let head = 0; head < queue.length; head++) {
+      const k = queue[head], here = centre(k), y = this.at(here.x, here.z);
+      for (const [dx, dz] of NEIGHBOURS) {
+        const p = { x: here.x + dx * CELL, z: here.z + dz * CELL }, to = this.at(p.x, p.z);
+        if (to === null || y === null || Math.abs(to - y) > STEP || next.has(cell(p)) || Math.hypot(p.x - goal.x, p.z - goal.z) > within) continue;
+        // No squeezing diagonally between two corners.
+        if (dx && dz && (this.at(p.x, here.z) === null || this.at(here.x, p.z) === null)) continue;
+        next.set(cell(p), k);
+        queue.push(cell(p));
+      }
+    }
+    return (from) => {
+      let k = cell(from);
+      if (!next.has(k)) {
+        // Behind a counter or on a bench: step out of it first.
+        let nearest = 1.3;
+        const at = k;
+        k = -1;
+        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+          const c = at + j * COLUMNS + i, p = centre(c), d = Math.hypot(p.x - from.x, p.z - from.z);
+          if (next.has(c) && d < nearest) [k, nearest] = [c, d];
+        }
+        if (k < 0) return null;
+      }
+      const way: Point[] = [];
+      for (; k >= 0; k = next.get(k)!) way.push(centre(k));
+      return way;
+    };
+  }
+
+  /** Cuts the corners off a way, starting from where someone stands. */
+  straighten(from: Point, way: Point[]): Point[] {
+    const out: Point[] = [];
+    for (let i = 0, at = from; i < way.length; i++) {
+      let far = i;
+      for (let j = way.length - 1; j > i; j--) if (this.clear(at, way[j])) { far = j; break; }
+      out.push((at = way[(i = far)]));
+    }
+    return out;
+  }
+
+  /** Can someone walk straight from where they are to a point? */
+  clear(from: Point, to: Point): boolean {
+    const length = Math.hypot(to.x - from.x, to.z - from.z);
+    const steps = Math.ceil(length / 0.3);
+    let before = height(from.x, from.z);
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps, x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t;
+      const now = t * length < TIGHT ? height(x, z) : this.at(x, z);
+      if (now === null || (before !== null && Math.abs(now - before) > STEP)) return false;
+      before = now;
+    }
+    return true;
+  }
+}
+
+/** The lie of the land without the things standing on it. The heights match those of the paths. */
+function height(x: number, z: number): number | null {
+  const besidePier = Math.abs(x - PIER.x);
+  if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
+  if (z > SHORE_Z - 0.5 || Math.abs(z - RAIL_Z) < 2.6) return null;
+  const { x0, x1, z0, z1, y } = PLATFORM;
+  if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) return x > x0 + BODY && x < x1 - BODY && z > z0 + BODY && z < z1 - BODY ? y : null;
+  if (x > 4.25 && x < 19.75 && z > 4.25 && z < 21.75) return 0.1;
+  if (x > 26.5 && x < 45.5 && z > 9 && z < 22) return 0.05;
+  const down = Math.min(1, Math.max(0, (z - 42) / 4));
+  return -0.3 * down * down * (3 - 2 * down);
+}
+
+/** In the way of cars. */
+export function onRoad(x: number, z: number): boolean {
+  const near = (v: number) => (at: number) => Math.abs(at - v) < ROAD_WIDTH / 2;
+  return z < ROAD_END_Z && (ROADS_Z.some(near(z)) || (ROADS_X.some(near(x)) && z < ROADS_Z[ROADS_Z.length - 1] + ROAD_WIDTH / 2) || (x > -3 && [0, 24].some(near(x))));
+}

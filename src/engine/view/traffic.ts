@@ -1,5 +1,5 @@
 import type { Field } from '../../shared';
-import type { Person } from '../feed';
+import type { Person, Pose } from '../feed';
 import { CAR_SPACING, TRAIN_CARS, trainAt } from '../sim/transit';
 import { RAIL_Z, ROADS_X, ROADS_Z } from '../sim/world';
 import { SEA_LEVEL } from './terrain';
@@ -11,6 +11,7 @@ interface Point { x: number; z: number }
 const LANE = 1.25;
 const CORNER = 3;
 const PATIENCE = 14;
+const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
 /** A closed drive along the right-hand lane through a list of junctions, with rounded corners. */
 export function lanePath(junctions: Point[]): Point[] {
@@ -82,7 +83,8 @@ class Vehicle {
       return ahead > 0 && ahead < this.size / 2 + margin && across < 1.5;
     };
     const blocked = people.some((p) => p.visible && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) || others.some((v) => v !== this && inTheWay(v.x, v.z, 5 + v.size / 2));
-    this.waited = blocked ? this.waited + dt : 0;
+    // Nobody drives through a fight, or over whoever lost it, however long it takes.
+    this.waited = blocked && !people.some((p) => IN_THE_ROAD.has(p.pose) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
     const goal = blocked && this.waited < PATIENCE ? 0 : this.top;
     this.speed += Math.max(-9 * dt, Math.min(2.2 * dt, goal - this.speed));
     this.along += this.speed * dt;

@@ -1,0 +1,103 @@
+import * as THREE from 'three';
+import { BRAWL_TIMING } from '../brawl/brawls';
+import type { BrawlStatus } from '../feed';
+import { clearView } from '../sim/world';
+import { groundHeight } from '../view/terrain';
+import { openAir, type Pose, type Rig, type Surroundings } from './rigs';
+
+/**
+ * How a street fight is filmed: always from the open side of the ring, so that nobody blocks the view and
+ * whoever is on the left stays on the left, as in a fighting game. The ring of people is the backdrop.
+ */
+
+export type BrawlPart = 'brawl-intro' | 'brawl-side' | 'brawl-close' | 'brawl-low' | 'brawl-ring' | 'brawl-over';
+
+/** After the last blow, stay on the fall for a moment before moving in on the winner. */
+export const LAST_BLOW = 1.5;
+/** The health bars cover the top of the picture, so the fight sits a little below the middle. */
+const UNDER_THE_BARS = 0.32;
+
+interface Look {
+  /** Degrees to the right of straight on, at the start and the end. */
+  turn: [number, number];
+  away: [number, number];
+  /** Height of the camera above the ground. */
+  up: [number, number];
+  /** Height that it looks at. */
+  at: number;
+  fov: number;
+  seconds: number;
+}
+
+const LOOKS: Record<BrawlPart, Look[]> = {
+  // Down from above the ring to eye level, as the two square up.
+  'brawl-intro': [{ turn: [-34, 0], away: [9.5, 5], up: [6, 1.35], at: 1.05, fov: 42, seconds: BRAWL_TIMING.faceOff - 0.6 }],
+  'brawl-side': [
+    { turn: [-7, 7], away: [4.9, 4.5], up: [1.35, 1.3], at: 1.05, fov: 40, seconds: 9 },
+    { turn: [8, -6], away: [4.7, 4.9], up: [1.3, 1.4], at: 1.05, fov: 40, seconds: 9 },
+  ],
+  'brawl-close': [
+    { turn: [30, 20], away: [3.6, 3.2], up: [1.5, 1.45], at: 1.15, fov: 38, seconds: 6 },
+    { turn: [-30, -20], away: [3.6, 3.2], up: [1.5, 1.45], at: 1.15, fov: 38, seconds: 6 },
+  ],
+  'brawl-low': [
+    { turn: [-22, -8], away: [4.2, 3.9], up: [0.55, 0.5], at: 1.2, fov: 44, seconds: 6 },
+    { turn: [22, 8], away: [4.2, 3.9], up: [0.55, 0.5], at: 1.2, fov: 44, seconds: 6 },
+  ],
+  'brawl-ring': [
+    { turn: [-40, 0], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
+    { turn: [40, 5], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
+  ],
+  'brawl-over': [{ turn: [12, -10], away: [4.6, 3.7], up: [0.9, 1.25], at: 0.95, fov: 40, seconds: BRAWL_TIMING.over }],
+};
+
+/** The order in which a fight is shown. It keeps coming back to the side view. */
+const RUNNING_ORDER: BrawlPart[] = ['brawl-side', 'brawl-ring', 'brawl-side', 'brawl-close', 'brawl-side', 'brawl-low'];
+
+/** What to show next, after this many shots of the fight itself. */
+export function brawlPart(b: BrawlStatus, shown: number): BrawlPart {
+  if (b.phase === 'face-off') return 'brawl-intro';
+  if (b.phase === 'over') return 'brawl-over';
+  return RUNNING_ORDER[shown % RUNNING_ORDER.length];
+}
+
+const ease = (k: number) => k * k * (3 - 2 * k);
+
+export function brawlRig(part: BrawlPart, s: Surroundings, b: BrawlStatus): { rig: Rig; seconds: number } {
+  const looks = LOOKS[part].filter((l) => part === 'brawl-side' || isClear(s, b, l));
+  // The site was picked for its view from straight ahead, so the side view always works.
+  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : LOOKS['brawl-side'][0];
+  const [left, right] = b.ids.map((id) => s.people[id]);
+  const at = new THREE.Vector3((left.x + right.x) / 2, b.y + look.at, (left.z + right.z) / 2), goal = new THREE.Vector3();
+  return {
+    seconds: look.seconds,
+    rig: {
+      move(t, dt, out) {
+        // A fight drifts, and the camera slides along with it.
+        goal.set((left.x + right.x) / 2, b.y + look.at, (left.z + right.z) / 2);
+        if (goal.distanceTo(at) < 6) at.lerp(goal, 1 - Math.exp(-dt / 0.35));
+        place(b, look, Math.min(1, t / look.seconds), at, out);
+      },
+    },
+  };
+}
+
+function place(b: BrawlStatus, l: Look, t: number, at: THREE.Vector3, out: Pose) {
+  const k = ease(t);
+  const mix = ([from, to]: [number, number]) => from + (to - from) * k;
+  const a = b.front + (mix(l.turn) * Math.PI) / 180, away = mix(l.away);
+  out.eye.set(at.x + Math.sin(a) * away, b.y + mix(l.up), at.z + Math.cos(a) * away);
+  out.eye.y = Math.max(out.eye.y, groundHeight(out.eye.x, out.eye.z) + 0.35);
+  out.at.copy(at);
+  out.at.y += UNDER_THE_BARS;
+  out.fov = l.fov;
+}
+
+function isClear(s: Surroundings, b: BrawlStatus, l: Look): boolean {
+  const at = new THREE.Vector3(b.x, b.y + l.at, b.z);
+  const out: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
+  return [0, 0.5, 1].every((t) => {
+    place(b, l, t, at, out);
+    return openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at);
+  });
+}

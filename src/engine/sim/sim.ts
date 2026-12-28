@@ -5,19 +5,22 @@ import {
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
 import { ISLAND_NAME, onIsland } from '../arena/island';
+import { Brawls } from '../brawl/brawls';
+import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
 import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
-import { minutesForNext, winChance } from './skills';
+import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
+import { turnTo } from './turn';
 import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'scuffle' | 'level' | 'winner';
+  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
   score: number;
   subjects: number[];
   caption: string;
@@ -34,6 +37,9 @@ const REST_FOR = 90;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
 const MEET_DISTANCE = 2.4;
+/** People busy side by side talk over a wider gap, but far less often. */
+const BESIDE_DISTANCE = 3.2;
+const BESIDE_CHANCE = 0.05;
 
 const DIARY_LENGTH = 40;
 /** How strong a bond has to be, from -5 to 6. */
@@ -53,6 +59,7 @@ export class Sim {
   readonly ticker = new Ticker();
   readonly schedule = new Schedule();
   readonly arena: Arena;
+  readonly brawls: Brawls;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -74,13 +81,33 @@ export class Sim {
       random: this.r,
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
-      endSocial: (c) => this.endSocial(c),
+      freeUp: (c) => {
+        if (c.social) this.endSocial(c, false);
+        if (c.brawl) this.brawls.drop(c);
+      },
       settle: (c) => this.place(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
       reward: (c, item) => this.reward(c, item),
     });
+    this.brawls = new Brawls({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      bond: (a, b) => this.bond(a, b),
+      isIdle: (c) => this.isFree(c) && !this.isTakingPart(c),
+      sour: (w, l) => {
+        this.warmTo(w, l, -1);
+        this.drift(w, 'kind', -2);
+        this.drift(w, 'bold', 2);
+      },
+      emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
+      note: (c, text) => this.note(c, text),
+      settle: (c) => this.place(c),
+    }, this.world);
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -143,7 +170,8 @@ export class Sim {
     this.time += dt;
     this.runSchedule();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
-    for (const c of this.characters) if (!c.arena) this.live(c, dt);
+    this.brawls.step(dt);
+    for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -476,8 +504,7 @@ export class Sim {
   private meetings() {
     const cells = new Map<string, Character[]>();
     for (const c of this.characters) {
-      const free = !c.arena && !c.inside && !c.social && !c.asleep && this.time > c.socialReadyAt && (c.phase === 'going' || c.activity === 'hangout');
-      if (!free) continue;
+      if (!this.isFree(c) || this.time <= c.socialReadyAt || (isBusy(c) && this.isTakingPart(c))) continue;
       const key = `${Math.floor(c.x / 3)}:${Math.floor(c.z / 3)}`;
       const cell = cells.get(key);
       if (cell) cell.push(c);
@@ -485,14 +512,18 @@ export class Sim {
     }
     for (const cell of cells.values()) for (let i = 1; i < cell.length; i++) {
       const [a, b] = [cell[i - 1], cell[i]];
-      if (a.social || b.social || Math.hypot(a.x - b.x, a.z - b.z) > MEET_DISTANCE) continue;
+      const busy = isBusy(a) || isBusy(b);
+      if (a.social || b.social || Math.hypot(a.x - b.x, a.z - b.z) > (busy ? BESIDE_DISTANCE : MEET_DISTANCE)) continue;
       const warmth = (a.temperament.sociable + b.temperament.sociable) / 200;
       // Friends stop to talk and rivals never let it lie, so stories carry on.
       const history = this.bond(a, b);
       const known = history >= FRIENDS_AT || history <= RIVALS_AT ? 0.25 : 0;
-      if (this.r() < 0.1 + 0.08 * warmth + known) this.meet(a, b);
+      if (this.r() < (0.1 + 0.08 * warmth + known) * (busy ? BESIDE_CHANCE : 1)) this.meet(a, b);
     }
   }
+
+  /** Out and about, awake, and not caught up in anything. */
+  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep; }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -503,43 +534,44 @@ export class Sim {
 
   meet(a: Character, b: Character) {
     const bond = this.bond(a, b);
-    const t = [a.temperament, b.temperament];
-    const heat = (t[0].bold + t[1].bold - t[0].kind - t[1].kind) / 400;
-    let kind: Social['kind'] = 'chat';
-    if (bond <= RIVALS_AT) kind = this.r() < 0.5 + heat ? 'scuffle' : 'argue';
-    else if (bond < FRIENDS_AT && this.r() < 0.2 + heat * 0.25) kind = 'argue';
+    // Rivals never let it lie. Anyone else but a friend may rub them up the wrong way.
+    const row = bond <= RIVALS_AT || (bond < FRIENDS_AT && this.r() < 0.2 + heatBetween(a, b) * 0.25);
+    const kind: Social['kind'] = row ? 'argue' : 'chat';
+    const about = row ? rowOver(this.r) : undefined;
     const until = this.time + between(this.r, 9, 15);
-    a.social = { kind, other: b.id, until };
-    b.social = { kind, other: a.id, until };
+    a.social = { kind, other: b.id, until, about };
+    b.social = { kind, other: a.id, until, about };
     a.heading = Math.atan2(b.x - a.x, b.z - a.z);
     b.heading = a.heading + Math.PI;
     const place = this.placeOf(a);
     const who = `${a.name} and ${b.name}`;
     const players = (a.userId ? 6 : 0) + (b.userId ? 6 : 0);
-    const about = Math.floor(this.r() * 1000);
-    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : CHATS[about % CHATS.length]}`, place });
-    if (kind === 'argue') this.moment({ kind, score: 52 + players, subjects: [a.id, b.id], caption: `${who} are arguing about ${ROWS[about % ROWS.length]}`, place });
-    if (kind === 'scuffle') this.moment({ kind, score: 80 + players, subjects: [a.id, b.id], caption: `${who} have come to blows`, place });
+    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : pick(this.r, CHATS)}`, place });
+    if (kind === 'argue') this.moment({ kind, score: 52 + players, subjects: [a.id, b.id], caption: `${who} are arguing about ${about}`, place });
   }
 
-  private endSocial(a: Character) {
-    const { kind, other } = a.social!;
+  /** `mayFight` is false when something bigger has cut a row short. */
+  private endSocial(a: Character, mayFight = true) {
+    const { kind, other, about } = a.social!;
     const b = this.characters[other];
     a.social = b.social = null;
     a.socialReadyAt = this.time + between(this.r, 25, 60);
     b.socialReadyAt = this.time + between(this.r, 25, 60);
-    const before = this.bond(a, b);
-    const after = Math.max(-5, Math.min(6, before + (kind === 'chat' ? 1 : -1)));
-    this.setBond(a.id, b.id, after);
-    if (kind === 'scuffle') {
-      const aWins = this.r() < winChance(this.skill(a, 'Self-defense'), this.skill(b, 'Self-defense'));
-      const [w, l] = aWins ? [a, b] : [b, a];
-      this.drift(w, 'kind', -2);
-      this.drift(w, 'bold', 2);
-      this.emit(PRIORITY.milestone, 'scuffle', [w], `won a scuffle with ${l.name}`);
-      this.note(l, `lost a scuffle with ${w.name}`);
-    }
     if (kind === 'chat') for (const c of [a, b]) this.drift(c, 'kind', 0.5);
+    else if (mayFight && this.brawls.mayStart(a, b) && this.r() < this.fightChance(a, b) && this.brawls.start(a, b, about!)) return;
+    this.warmTo(a, b, kind === 'chat' ? 1 : -1);
+  }
+
+  /** How likely a row is to end in a fight. Players are likelier to, because somebody is watching for them. */
+  private fightChance(a: Character, b: Character) {
+    return (this.bond(a, b) <= RIVALS_AT ? 0.55 : 0.2) + (a.userId || b.userId ? 0.12 : 0) + heatBetween(a, b) * 0.6;
+  }
+
+  /** Two people like each other a little more, or a little less. */
+  private warmTo(a: Character, b: Character, by: number) {
+    const before = this.bond(a, b);
+    const after = Math.max(-5, Math.min(6, before + by));
+    this.setBond(a.id, b.id, after);
     if (after === FRIENDS_AT && before < FRIENDS_AT) this.emit(PRIORITY.progress, 'friends', [a, b], 'are now friends');
     if (after === RIVALS_AT && before > RIVALS_AT) this.emit(PRIORITY.progress, 'rivals', [a, b], 'are now rivals');
   }
@@ -590,7 +622,7 @@ export class Sim {
   isTakingPart(c: Character): boolean {
     const { open } = this.schedule;
     if (open?.def.kind === 'arena') return this.arena.inBattle(c);
-    return !!open && !c.arena && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
+    return !!open && !c.arena && !c.brawl && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
   // --- Reporting ----------------------------------------------------------
@@ -640,7 +672,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => !c.arena && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !c.arena && !c.brawl && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const text = c.coins > 0 && this.r() < 0.5 ? `has ${c.coins} coins saved` : `is ${this.describe(c)}`;
@@ -660,9 +692,10 @@ export class Sim {
   /** What a character is up to, as the end of a sentence that starts "Rook is…". */
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
+    if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
-    if (c.social) return { chat: 'chatting with', argue: 'arguing with', scuffle: 'fighting' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
+    if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
     if (c.phase === 'going') return c.activity === 'home' ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
     switch (c.activity) {
@@ -715,7 +748,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -760,16 +793,15 @@ export class Sim {
 }
 
 const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
-const ROWS = ['a boat', 'a hat', 'whose turn it is', 'the price of trout', 'a borrowed ladder', 'nothing in particular', 'the last bun'];
+
+/** Has something to do where they stand, rather than walking somewhere or passing the time. */
+const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';
+/** How quickly two people fall out, from -1 for two gentle souls to 1 for two hotheads. */
+const heatBetween = ({ temperament: a }: Character, { temperament: b }: Character) => (a.bold + b.bold - a.kind - b.kind) / 400;
 
 const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 
 export const personRef = (c: Character): PersonRef => ({ id: c.id, name: c.name, player: c.userId !== null });
-
-function turnTo(from: number, to: number, max: number) {
-  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  return from + Math.max(-max, Math.min(max, d));
-}
 
 /** A point beside the fountain to walk through, if the straight line would go through the water. */
 function aroundFountain(a: { x: number; z: number }, b: { x: number; z: number }) {

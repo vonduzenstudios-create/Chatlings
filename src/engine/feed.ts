@@ -1,15 +1,18 @@
-import type { Appearance, ArenaState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, BrawlState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase, Spot, Supply } from './arena/battle';
 import type { Storm } from './arena/storm';
+import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
 import type { Moment, Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'scuffle' | 'cheer' | 'sit'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit'
   /** Only in the arena. `float` is inside a beam of light. */
-  | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'float';
+  | 'swing' | 'float'
+  /** In the arena and in street fights. */
+  | BrawlPose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -35,6 +38,20 @@ export interface Person {
   rev: number;
 }
 
+/** A street fight, for the cameras, the sound and the screen. */
+export interface BrawlStatus extends Omit<BrawlState, 'left'> {
+  /** Game times that this phase began, and that the fight has to end. Null before and after the fight itself. */
+  phaseAt: number;
+  endsAt: number | null;
+  /** Where it is, and the direction from there to the ring's open side, where the camera stands. */
+  x: number; y: number; z: number;
+  front: number;
+  /** Ids of the two, in the order they stand from the left. */
+  ids: [number, number];
+  /** How many stand round it. */
+  watching: number;
+}
+
 /** What the cameras and the world view need to know about a battle. */
 export interface BattleStatus {
   phase: Exclude<ArenaPhase, 'closed'>;
@@ -51,6 +68,7 @@ export interface BattleStatus {
 
 export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena'> & {
   battle: BattleStatus | null;
+  brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** Best first. */
@@ -86,18 +104,20 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena;
-      p.speed = f ? f.speed : c.moving ? c.walkSpeed : 0;
+      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);
       const inEvent = this.sim.isTakingPart(c);
+      const b = c.brawl;
+      const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
-      const key = `${battle}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
       // Fighters hold what they found on the island. Their own things wait at home.
-      p.gear = f ? { ...g, held: f.weapon } : { ...g };
+      p.gear = f ? { ...g, held: f.weapon } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.appearance = { ...c.appearance };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
@@ -106,7 +126,7 @@ export class LocalFeed implements TownFeed {
   }
 
   status(): TownStatus {
-    const { time, schedule, characters, arena } = this.sim;
+    const { time, schedule, characters, arena, brawls } = this.sim;
     const { live, open } = schedule;
     let players = 0, asleep = 0;
     for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
@@ -123,10 +143,32 @@ export class LocalFeed implements TownFeed {
         phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
         supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
+      brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       population: { residents: characters.length - players, players, asleep },
     };
+  }
+
+  private brawlStatus(b: Brawl): BrawlStatus {
+    const { sim } = this;
+    const { x, y, z, front } = b.site;
+    const fighter = ({ role: { c }, health }: Brawl['fighters'][0], i: number) => ({
+      name: c.name, player: c.userId !== null, color: c.color, health: Math.max(0, health) / 100,
+      selfDefense: sim.skill(c, 'Self-defense'), toughness: sim.skill(c, 'Toughness'),
+      won: c.fightsWon - (b.winner === i ? 1 : 0), lost: c.fightsLost - (b.winner === 1 - i ? 1 : 0),
+    });
+    const [left, right] = b.fighters;
+    return {
+      id: b.id, phase: b.phase === 'done' ? 'over' : b.phase, phaseAt: b.phaseAt, endsAt: b.phase === 'fight' ? b.phaseAt + BRAWL_TIMING.most : null,
+      about: b.about, fighters: [fighter(left, 0), fighter(right, 1)], winner: b.winner, taken: b.taken,
+      x, y, z, front, ids: [left.role.c.id, right.role.c.id], watching: sim.brawls.watching(b),
+    };
+  }
+
+  /** Changes whenever a street fight does, so that a blow and the health it costs can be sent together. */
+  brawlKey(): string {
+    return this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }
@@ -155,6 +197,7 @@ function newPerson(c: Character): Person {
 
 function poseOf(c: Character, time: number): Pose {
   if (c.arena) return c.arena.pose;
+  if (c.brawl) return c.brawl.pose;
   if (c.social) return c.social.kind;
   if (c.moving) return 'walk';
   if (time < c.cheerUntil) return 'cheer';
