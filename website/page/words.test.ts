@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
-import { awakeLine, born, commandFor, doing, foldCatches, gathered, minutesLeft, names, pastime, portrait } from './words';
+import { later } from './backend/online';
+import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, pastime, portrait } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -32,7 +33,7 @@ describe('words on the page', () => {
   });
 
   it('works out the time to the next point from the skill curve', () => {
-    const c = { ...jorm, asleep: false, activity: 'train' as const };
+    const c = { ...jorm, asleep: false, activity: 'train' as const, fed: null };
     expect(minutesLeft(c, 'Self-defense', 100, 0.5)).toBe(2.5);
     expect(minutesLeft(c, 'Toughness', 100, 0.5)).toBe(5);
     expect(minutesLeft(c, 'Fishing', 100, 0.5)).toBeNull();
@@ -57,9 +58,43 @@ describe('words on the page', () => {
       { ago: 1, text: 'caught a perch, 0.3 lb' }, { ago: 2, text: 'caught an eel, 8.0 lb' },
       { ago: 3, text: 'reeled in a boot' }, { ago: 4, text: 'caught a cod, 2.0 lb' },
     ];
-    expect(foldCatches(diary)).toEqual([
+    expect(foldDiary(diary)).toEqual([
       { ago: 1, text: 'caught 2 fish. Biggest: eel, 8.0 lb' }, { ago: 3, text: 'reeled in a boot' }, { ago: 4, text: 'caught a cod, 2.0 lb' },
     ]);
+  });
+
+  it('folds a run of cooking, but leaves perfect dishes and single lines alone', () => {
+    const diary = [
+      'cooked a fried trout', 'fed Dan a trout pie', 'cooked halibut soup', 'burned a smoked eel', 'fed Ada 2 trout soup', 'fed Dan a cod roast',
+      'cooked a perfect halibut pie', 'cooked a trout pie', "ate Eve's trout pie and learns 24% faster", 'burned an eel pie', 'burned cod curry',
+    ].map((text, ago) => ({ ago, text }));
+    expect(foldDiary(diary)).toEqual([
+      { ago: 0, text: 'cooked 2 dishes and burned 1. Fed Dan, Ada 2' },
+      { ago: 6, text: 'cooked a perfect halibut pie' }, { ago: 7, text: 'cooked a trout pie' },
+      { ago: 8, text: "ate Eve's trout pie and learns 24% faster" }, { ago: 9, text: 'burned 2 dishes' },
+    ]);
+    expect(foldDiary(diary.slice(1, 2).concat(diary.slice(4, 5)))).toEqual([{ ago: 1, text: 'fed Dan, Ada 2' }]);
+  });
+
+  it('adds up what woodcutters and miners bring in', () => {
+    const lines = ['cut 3 oak logs', 'cut 1 pine log', 'cut 1 oak log', 'dug up 2 iron ore', 'cut 2 oak logs', 'cut the ribbon'];
+    expect(foldDiary(lines.map((text, ago) => ({ ago, text })))).toEqual([
+      { ago: 0, text: 'cut 4 oak logs, 1 pine log' }, { ago: 3, text: 'dug up 2 iron ore' }, { ago: 4, text: 'cut 2 oak logs' }, { ago: 5, text: 'cut the ribbon' },
+    ]);
+  });
+
+  it('says how long a meal helps, and counts it in', () => {
+    const c = { ...jorm, asleep: false, activity: 'fish' as const };
+    expect(mealLine({ ...c, fed: null })).toBeNull();
+    expect(mealLine({ ...c, fed: { boost: 0.24, left: 750 } })).toBe('Well fed: learns every skill 24% faster for 12 more minutes.');
+    expect(minutesLeft({ ...c, fed: { boost: 0.25, left: 750 } }, 'Fishing', 25, 0)).toBeCloseTo(minutesLeft({ ...c, fed: null }, 'Fishing', 25, 0)! / 1.25);
+  });
+
+  it('lets a meal wear off while nothing new comes from the town', () => {
+    const c = { ...jorm, fed: { boost: 0.24, left: 60 } };
+    expect(later(c, 20, true).fed).toEqual({ boost: 0.24, left: 40 });
+    expect(later(c, 60, true).fed).toBeNull();
+    expect(later(c, 60, false).fed).toEqual(c.fed);
   });
 
   it('shortens long lists of names', () => {

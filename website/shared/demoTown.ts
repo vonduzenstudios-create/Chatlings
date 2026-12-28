@@ -32,6 +32,8 @@ export class DemoTown implements TownApi {
     jorm.medals = { gold: 1, silver: 3, bronze: 4 };
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
+    jorm.fed = 0.24;
+    jorm.fedUntil = sim.time + 30 * 60;
     // Most of the way to Fishing 250, so visitors see a point arrive.
     jorm.progress.Fishing = 5.5;
 

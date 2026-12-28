@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { CharacterView } from '../../shared/api';
-import { capital, foldCatches } from '../words';
+import { capital, foldDiary } from '../words';
 
 const FIRST = 8;
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -10,7 +10,7 @@ export function Diary({ character: c }: { character: CharacterView }) {
   const [all, setAll] = useState(false);
   const now = Date.now();
   const today = new Date(now).toDateString();
-  const entries = foldCatches(c.diary).map(({ ago, text }) => {
+  const entries = foldDiary(c.diary).map(({ ago, text }) => {
     const at = new Date(now - ago * 1000);
     const isToday = at.toDateString() === today;
     return { when: isToday ? clock.format(at) : day.format(at), isToday, text: `${capital(text)}.` };
