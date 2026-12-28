@@ -259,14 +259,15 @@ export class Sim {
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }
 
-  private hasBed(c: Character) { return !c.homeless || this.freeAtCamp(false).length > 0; }
+  private hasBed(c: Character) { return !c.homeless || c.activity === 'mine' || this.freeAtCamp(false).length > 0; }
 
   /** A player's order waits until the morning, unless it was the player who sent them to bed. */
   private goToBed(c: Character, keepOrder = true) {
     const order = keepOrder && c.ordered && c.activity !== 'home' ? c.activity : null;
     // Whoever is resting by the fire may be on a seat, and has to lie down.
     if (c.homeless) this.release(c);
-    this.assign(c, 'home', false, true);
+    // The mine puts its people up for the night, because home is a train ride away.
+    this.assign(c, 'home', false, true, c.activity === 'mine');
     c.resume = order;
   }
 
@@ -297,7 +298,7 @@ export class Sim {
     ]), false);
   }
 
-  private assign(c: Character, activity: Activity, ordered: boolean, abed = false) {
+  private assign(c: Character, activity: Activity, ordered: boolean, abed = false, bunk = false) {
     c.abed = abed;
     const { open } = this.schedule;
     if (open && activityOf(open) === activity) open.joined.add(c.id);
@@ -314,7 +315,8 @@ export class Sim {
     c.ordered = ordered;
     let goalNode: number;
     let end: { x: number; y: number; z: number } | null = null;
-    if (activity === 'home' && !c.homeless) goalNode = c.home;
+    if (bunk) goalNode = this.world.bunkhouse;
+    else if (activity === 'home' && !c.homeless) goalNode = c.home;
     else {
       const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
       c.spot = spot;
@@ -841,7 +843,8 @@ export class Sim {
       if (c.phase === 'going') return 'walking to the campfire';
       return `${c.abed ? 'asleep' : c.activity === 'home' ? 'resting' : 'sitting'} by the campfire`;
     }
-    if (c.abed && c.inside) return 'asleep at home';
+    if (c.abed && c.inside) return c.lastNode === this.world.bunkhouse ? `asleep in the miners' bunkhouse` : 'asleep at home';
+    if (c.abed && c.route.at(-1)?.node === this.world.bunkhouse) return `walking to the miners' bunkhouse`;
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
     if (c.phase === 'going') return c.activity === 'home' && !c.homeless ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
     switch (c.activity) {
@@ -942,7 +945,7 @@ export class Sim {
   /** Puts someone where they were going. */
   private skipWalk(c: Character) {
     const end = c.route.at(-1);
-    if (end) this.putAt(c, end.x, end.y, end.z, c.spot?.node ?? c.home);
+    if (end) this.putAt(c, end.x, end.y, end.z, c.spot?.node ?? end.node);
     this.arrive(c);
   }
 

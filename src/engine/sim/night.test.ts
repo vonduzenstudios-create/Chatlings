@@ -142,7 +142,7 @@ describe('people without a home', () => {
       for (const name of ['Dan', 'Eve', 'Flo']) say(sim, name, 'home').awakeUntil -= STAYS_UP_FOR;
       for (let t = 0; t < 300; t++) {
         sim.tick(1);
-        for (const c of sim.characters.filter((c) => c.homeless && c.phase === 'doing')) expect(c.inside, `${c.name} at ${hour(sim)}`).toBe(false);
+        for (const c of sim.characters.filter((c) => c.homeless && c.phase === 'doing' && c.lastNode !== sim.world.bunkhouse)) expect(c.inside, `${c.name} at ${hour(sim)}`).toBe(false);
         for (const c of sim.characters.filter(sleepsRough)) expect(sim.world.camp.filter((s) => !s.sit), `${c.name} at ${hour(sim)}`).toContain(c.spot);
       }
     }

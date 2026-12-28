@@ -1,5 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
+import { layOutMine } from './places/mine';
 import { makeRng, pick } from './rng';
 
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
@@ -19,6 +20,8 @@ export interface World {
   spots: Record<PlaceId, Spot[]>;
   /** Round the campfire on the beach: seats on the logs, then places to lie down. */
   camp: Spot[];
+  /** The door of the bunkhouse beside the mine, where miners sleep. */
+  bunkhouse: number;
   /** One front-door node per house. */
   homes: number[];
   blockers: Blocker[];
@@ -46,7 +49,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], mine: [] };
 
   const node = (x: number, z: number, y = 0, road = false) => {
     nodes.push({ id: nodes.length, x, y, z, road, links: [] });
@@ -263,7 +266,16 @@ export function makeWorld(seed = 7): World {
   // Lamps on alternate sides of the main streets.
   for (const x of [-24, 0, 24]) for (let z = -44; z < 24; z += 14) put('street_lamp', x + (z % 4 ? 4.3 : -4.3), z);
 
-  return { placements, nodes, spots, camp, homes, blockers: placements.flatMap(toBlocker) };
+  // STAND-IN until the world thread's plots arrive.
+  const gate = node(80, -175, 22);
+  link(roadPoint(48, -50), gate);
+  spots.mine = layOutMine({ x: 80, y: 22, z: -186, yaw: 0, node: gate }, { put, node, link });
+
+  put('boarding_house', 50, -180, { y: 22, yaw: Math.PI / 2 });
+  const bunkhouse = node(54.5, -180, 22);
+  link(gate, bunkhouse);
+
+  return { placements, nodes, spots, camp, homes, bunkhouse, blockers: placements.flatMap(toBlocker) };
 }
 
 function toBlocker(p: Placement): Blocker[] {

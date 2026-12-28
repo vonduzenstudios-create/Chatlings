@@ -8,6 +8,9 @@ import type { Spot } from '../world';
  */
 export const YARD = { w: 34, d: 22 };
 
+/** Middle of the ledge. STAND-IN until the world plan says. */
+export const MINE = { x: 80, y: 22, z: -186 };
+
 export interface Ledge extends Vec3 {
   /** Which way the tunnel looks out. At 0 it faces +z. */
   yaw: number;
@@ -23,12 +26,12 @@ interface Builder {
 
 /** Measured from the middle of the ledge, with the tunnel at the back. Some stand against the slope, some out in the open. */
 const ROCKS: [x: number, z: number, turn: number][] = [
-  [8, -8, 0], [-8, -8, 0], [11.7, -8.4, -0.1], [-11.7, -8.4, 0.1], [15.2, -7.6, -0.3], [-15.2, -7.6, 0.3],
+  [8, -8, 0], [-8, -8, 0], [11.7, -8.4, -0.1], [-11.7, -8.4, 0.1], [15.5, -7.6, -0.15], [-15.5, -7.6, 0.15],
   [9.8, -1, 0], [-9.8, -1, 0], [14.2, -0.4, -0.15], [-14.2, -0.4, 0.15],
 ];
 /** Three people fit at one rock, this far from its middle. */
 const REACH = 1.75;
-const ROUND = [0, -0.92, 0.92];
+const ROUND = [0, -0.75, 0.75];
 
 /** Puts everything in its place and returns where people can work, the best spots first. */
 export function layOutMine(ledge: Ledge, { put, node, link }: Builder): Spot[] {

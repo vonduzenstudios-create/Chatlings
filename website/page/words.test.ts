@@ -36,7 +36,8 @@ describe('words on the page', () => {
 
   it('only suggests commands that work', () => {
     expect(commandFor('Fishing')).toBe('!fish');
-    expect(commandFor('Mining')).toBeNull();
+    expect(commandFor('Mining')).toBe('!mine');
+    expect(commandFor('Tinkering')).toBeNull();
   });
 
   it('sums people up by their strongest sides', () => {
