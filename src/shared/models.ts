@@ -56,6 +56,12 @@ export type Clip =
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
+  /** Standing, with a bowl and spoon that come by themselves. */
+  | 'eat'
+  /** Tiptoeing like a cartoon burglar. Speed 1 is 0.8 m/s. */
+  | 'sneak'
+  /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
+  | 'shuffle'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
@@ -67,7 +73,7 @@ export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */
@@ -114,6 +120,22 @@ export interface Animals {
   setNight(night: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
+}
+
+/** Stirring lifts its head within 1.5 seconds and then holds still, listening. All the others go on until the next. */
+export type GuardDogClip = 'asleep' | 'stirring' | 'awake' | 'barking';
+
+/** The giant dog on a chain that guards the scrapyard. It lies, sits and leaps on one spot, facing its yaw. */
+export interface GuardDog {
+  readonly object: Object3D;
+  /** The chain runs to the stake: a place in the world, or left out for one behind the dog, on its left. A metre or more to one side keeps the chain clear of its hips. It is as long as the leap needs. */
+  setTransform(x: number, y: number, z: number, yaw: number, stake?: { x: number; y: number; z: number }): void;
+  play(clip: GuardDogClip): void;
+  /** Turns its head while awake or barking: radians from straight ahead, to its left if above 0. It turns there smoothly. */
+  look(angle: number): void;
+  setNight(night: number): void;
+  update(dt: number): void;
+  prepare(camera?: Camera): void;
 }
 
 /** src/models/index.ts exports a function of this type, called createModels. */

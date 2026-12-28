@@ -40,7 +40,7 @@ class Shape {
   }
 }
 
-const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'bush', 'grass_tuft', 'flowers']);
+const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers']);
 
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {

@@ -68,6 +68,8 @@ interface Outfit {
   held: Part | null;
   heldFor: string | null;
   tool: Part | null;
+  /** Inside a cardboard box: only feet show, so the rest is left out. */
+  boxed: boolean;
 }
 
 interface Person {
@@ -163,6 +165,8 @@ export class PeopleCrowd implements Crowd {
     if (beard) parts.push(this.part(`beard_${beard}`, BEARDS[beard]));
     if (glasses) parts.push(this.part(`glasses_${glasses}`, GLASSES[glasses]));
 
+    const boxed = tool === 'cardboard-box';
+    if (boxed) parts.length = 0;
     const far: Part[] = [];
     const worn = (slot: Slot) => {
       const id = gear[slot];
@@ -170,7 +174,7 @@ export class PeopleCrowd implements Crowd {
       return id && build ? this.part(id, build) : null;
     };
     for (const slot of SLOTS) {
-      if (slot === 'held') continue;
+      if (slot === 'held' || (boxed && slot !== 'feet' && slot !== 'legs')) continue;
       const item = worn(slot);
       const plain = PLAIN[slot];
       if (item) parts.push(item);
@@ -190,10 +194,11 @@ export class PeopleCrowd implements Crowd {
     paint(7, style === 'bald' ? a.skin : a.hairColor);
     const o = this.place.offset(i, 1);
     this.place.data[o + 3] = size(HEIGHTS, a.height, 1);
-    this.place.set(i, 2, size(BUILDS, a.build, 1), 0, size(BODIES, a.body, 0), 0);
+    // A cardboard box is the same whoever is in it.
+    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), 0);
 
     const held = worn('held');
-    return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null };
+    return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };
   }
 
   setTransform(i: number, x: number, y: number, z: number, yaw: number) {
@@ -295,18 +300,18 @@ export class PeopleCrowd implements Crowd {
         for (const q of outfit.solid) q.shade(1)?.push(i);
         inHand?.shade(1)?.push(i);
       } else if (dist < SHADOWS) {
-        far.shade(2)?.push(i);
+        if (!outfit.boxed) far.shade(2)?.push(i);
         for (const q of outfit.far) q.shade(2)?.push(i);
         inHand?.shade(2)?.push(i);
       }
       if (lod === 2) {
-        far.batch(2)?.push(i);
+        if (!outfit.boxed) far.batch(2)?.push(i);
         for (const q of outfit.far) q.batch(2)?.push(i);
       } else {
         for (const q of outfit.parts) q.batch(lod)?.push(i);
-        this.mouth(clip.mood).batch(lod)?.push(i);
+        if (!outfit.boxed) this.mouth(clip.mood).batch(lod)?.push(i);
       }
-      if (p.clip === 'sob' && lod < 2) this.part('tears', tears).batch(lod)?.push(i);
+      if (p.clip === 'sob' && lod < 2 && !outfit.boxed) this.part('tears', tears).batch(lod)?.push(i);
       if (p.clip === 'fish' && lod < 2) this.part('tool_line', HAND_TOOLS.line).batch(lod)?.push(i);
     }
     for (const b of this.live) b.done();
