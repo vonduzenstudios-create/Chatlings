@@ -1,4 +1,5 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
+import { PLOTS, type Plot } from '../sim/plots';
 
 /**
  * The plan of the scrapyard: what stands where, where people hide, and the ways past the dog.
@@ -6,9 +7,6 @@ import { MODELS, type ModelId } from '../../models/catalogue';
  */
 
 export type Point = { x: number; z: number };
-
-/** The piece of land that the yard stands on, and the middle of its gate, on the edge of it. */
-export interface Plot extends Point { gate: Point }
 
 /** The yard's size, from side to side and from the gate to the back. */
 export const YARD_WIDTH = 26, YARD_DEPTH = 30;
@@ -86,7 +84,7 @@ export interface YardPlan {
   way(from: Point, to: Point): Point[];
 }
 
-export function planYard(plot: Plot): YardPlan {
+export function planYard(plot: Pick<Plot, 'x' | 'z' | 'gate'>): YardPlan {
   // The gate decides which way round the yard lies. It always lies square to the compass.
   const yaw = Math.round(Math.atan2(plot.gate.x - plot.x, plot.gate.z - plot.z) / QUARTER) * QUARTER;
   const c = Math.round(Math.cos(yaw)), s = Math.round(Math.sin(yaw));
@@ -141,6 +139,9 @@ export function planYard(plot: Plot): YardPlan {
   const depthOf = (p: Point) => LINE - ((p.x - plot.x) * s + (p.z - plot.z) * c);
   return { things, dog: { ...toWorld(DOG), yaw }, lanes, start: toWorld({ x: 0, z: 10.2 }), waits, inwards: yaw + Math.PI, depthOf, toWorld, way: (from, to) => wayRound(boxes, from, to) };
 }
+
+/** The yard in the town. */
+export const YARD = planYard(PLOTS.scrapyard);
 
 /** Behind a thing, on the side that the dog can't see. */
 function hidingPlaces(t: CoverPlan): Point[] {

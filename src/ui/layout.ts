@@ -13,12 +13,13 @@ export interface Rect {
   h: number;
 }
 
-export type PanelId = 'main' | 'alt' | 'caption' | 'events' | 'join' | 'ticker';
+export type PanelId = 'main' | 'weather' | 'alt' | 'caption' | 'events' | 'join' | 'ticker';
 
 export type Layout = Record<PanelId, Rect>;
 
 export const DEFAULT_LAYOUT: Layout = {
   main: { x: 0, y: 0, w: 1456, h: 1008 },
+  weather: { x: 32, y: 28, w: 520, h: 56 },
   caption: { x: 32, y: 816, w: 1100, h: 160 },
   alt: { x: 1456, y: 0, w: 464, h: 261 },
   events: { x: 1456, y: 261, w: 464, h: 611 },
@@ -28,6 +29,7 @@ export const DEFAULT_LAYOUT: Layout = {
 
 export const PANEL_NAMES: Record<PanelId, string> = {
   main: 'Main camera',
+  weather: 'Season and weather',
   caption: 'Caption',
   alt: 'Second camera',
   events: 'Events',
