@@ -3,6 +3,7 @@ import type { Vec3 } from '../../../shared';
 import type { GameId, GameSpot, GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
 import { CHAIRS_CAMERA } from './chairs';
+import { ICE_CAMERA } from './ice';
 
 /**
  * How games are filmed. The director does the cutting: it goes from one spot that the game reports to the next,
@@ -39,6 +40,7 @@ export interface GameWide { rig: Rig; seconds: number; place: string; /** How fa
 
 export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   chairs: CHAIRS_CAMERA,
+  ice: ICE_CAMERA,
 };
 
 /** Seconds that the invitation stays up when a game opens, and that its countdown takes. */

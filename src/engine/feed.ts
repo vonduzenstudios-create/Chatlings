@@ -5,6 +5,7 @@ import type { Spot } from './arena/report';
 import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { GameStatus } from './games/game';
+import type { IcePose } from './games/ice/ice';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
@@ -23,7 +24,9 @@ export type Pose =
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
   | SneakPose
   /** In musical chairs. */
-  | 'strut' | 'plop' | 'bumped';
+  | 'strut' | 'plop' | 'bumped'
+  /** On thin ice, and in the water under it. */
+  | IcePose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {

@@ -188,10 +188,11 @@ export class Games {
   }
 
   private sendHome() {
+    const { home } = this.rules!;
     for (const p of this.players) {
       p.health = null;
       p.held = undefined;
-      if (this.rules!.home === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
+      if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';
         p.since = this.host.time + this.host.random();

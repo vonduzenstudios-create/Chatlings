@@ -62,6 +62,8 @@ The events panel shows whatever `board()` returns, so it needs nothing. End the 
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
+**Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.

@@ -51,6 +51,7 @@ export const EVENTS: EventDef[] = [
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['square'], gathers: 60 },
+  { kind: 'game', gathers: 75, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'] },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

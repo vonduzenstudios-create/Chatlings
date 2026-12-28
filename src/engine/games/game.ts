@@ -122,8 +122,8 @@ export interface GameRules {
    * Asked once per person, with 0, 1, 2…
    */
   meet(i: number, host: GameHost): Meeting;
-  /** How people get back afterwards: on foot from where they are, or on a beam of light. */
-  home: 'walk' | 'beam';
+  /** How people get back afterwards: on foot from where they are, or on a beam of light. It may depend on where each of them ended up. */
+  home: 'walk' | 'beam' | ((p: Player) => 'walk' | 'beam');
   start(host: GameHost, players: Player[]): Game;
 }
 
