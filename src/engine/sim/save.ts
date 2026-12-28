@@ -52,7 +52,8 @@ export function pack(c: Character, opened: number, bonds: Record<string, number>
     temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
     numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
     bestArenaFinish: c.bestArenaFinish, home: c.home,
-    activity: c.activity, ordered: c.ordered,
+    // Whoever is in bed is saved as busy with what they will go back to.
+    activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null),
     // Residents never sleep, so theirs only counts up.
     awakeUntil: c.userId ? round(c.awakeUntil - opened) : 0, asleep: c.asleep,
     diary: c.diary.map((d) => ({ at: round(d.at - opened), text: whole(d.text), minor: d.minor })),
