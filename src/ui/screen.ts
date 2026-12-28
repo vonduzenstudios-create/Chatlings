@@ -4,10 +4,11 @@ import { el } from './dom';
 import { DEFAULT_LAYOUT, PANEL_IDS, STAGE, type Layout, type PanelId, type Rect } from './layout';
 import { AltLabelPanel } from './panels/altLabel';
 import { CaptionPanel } from './panels/caption';
-import { EventsPanel } from './panels/events';
+import { EventsPanel, openEvent } from './panels/events';
 import { JoinPanel } from './panels/join';
 import { NameTags } from './panels/nameTags';
 import { TickerPanel } from './panels/ticker';
+import { TitlePanel } from './panels/title';
 
 /** Text panels don't need redrawing on every frame. Name tags and the ticker do. */
 const PANELS_EVERY_MS = 200;
@@ -30,9 +31,10 @@ export class StreamScreen implements StreamUi {
   private readonly alt: AltLabelPanel;
   private readonly events: EventsPanel;
   private readonly ticker: TickerPanel;
+  private readonly title: TitlePanel;
 
   constructor(private readonly root: HTMLElement, source: StreamSource) {
-    const tagLayer = el('div', 'slot');
+    const tagLayer = el('div', 'slot tags');
     // Later panels sit on top of earlier ones.
     this.panels = {
       main: el('section', 'panel p-main', this.mainView, tagLayer),
@@ -53,6 +55,8 @@ export class StreamScreen implements StreamUi {
     new JoinPanel(this.panels.join);
     this.ticker = new TickerPanel(this.panels.ticker, () => source.nextTickerLine());
 
+    this.title = new TitlePanel(this.panels.main);
+
     this.setLayout(DEFAULT_LAYOUT);
     this.fitStage();
     window.addEventListener('resize', () => this.fitStage());
@@ -70,10 +74,11 @@ export class StreamScreen implements StreamUi {
       this.caption.update(state.main);
       this.alt.update(state.alt);
       this.events.update(state);
+      this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
     if (!this.measurable) return;
     this.tags.frame(state.main.shot, state.main.tags, this.captionArea(), dt);
-    this.ticker.frame(state.live?.name ?? null, dt);
+    this.ticker.frame(openEvent(state)?.name ?? null, dt);
   }
 
   setLayout(layout: Layout): void {

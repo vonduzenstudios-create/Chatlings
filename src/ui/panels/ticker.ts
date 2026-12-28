@@ -9,7 +9,7 @@ const RETRY_MS = 1_000;
 interface Item {
   node: HTMLElement;
   width: number;
-  /** The event an announcement is about. Its line is bright for as long as that event is on. */
+  /** The event an announcement is about. Its line is bright for as long as people can join it. */
   event: string | null;
 }
 
@@ -31,7 +31,7 @@ export class TickerPanel {
     root.append(this.track);
   }
 
-  frame(liveEvent: string | null, dtMs: number): void {
+  frame(openEvent: string | null, dtMs: number): void {
     // After a paused tab, carry on from where it was instead of leaping ahead.
     const dt = Math.min(dtMs, 100);
     const width = this.root.clientWidth;
@@ -58,7 +58,7 @@ export class TickerPanel {
     }
 
     this.track.style.transform = `translate3d(${this.x.toFixed(2)}px, 0, 0)`;
-    for (const i of this.items) i.node.classList.toggle('is-live', i.event !== null && i.event === liveEvent);
+    for (const i of this.items) i.node.classList.toggle('is-live', i.event !== null && i.event === openEvent);
   }
 
   /** After a quiet spell the last line is part-way in: the next one still starts off screen. */
