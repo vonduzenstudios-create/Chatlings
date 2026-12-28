@@ -194,7 +194,7 @@ export class Director {
     for (const p of this.feed.people) {
       if (!p.visible || taken.includes(p.id)) continue;
       const rank = this.status.liveLeaders.indexOf(p.id);
-      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' ? -8 : 0) + random() * 9;
+      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : 0) + random() * 9;
       if (!best || worth > best.worth) best = { id: p.id, worth };
     }
     return best;

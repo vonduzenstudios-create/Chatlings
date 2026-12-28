@@ -9,7 +9,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; h: nu
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean }
 
 export interface World {
   /** Every model that stands still, for the renderer. */
@@ -33,8 +33,10 @@ export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 export const SHORE_Z = 52.5;
 export const PLATFORM = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
 
-const HOUSES: ModelId[] = ['house_1', 'house_2', 'house_3'];
-const TOWNHOUSES: ModelId[] = ['townhouse_1', 'townhouse_2'];
+const HOUSES = ['house_1', 'house_2', 'house_3', 'house_4', 'house_5', 'house_6'] as const;
+const TOWNHOUSES = ['townhouse_1', 'townhouse_2', 'townhouse_3'] as const;
+/** How high a seat is for someone sitting with their feet on the ground. */
+const SEAT = 0.45;
 
 export function makeWorld(seed = 7): World {
   const r = makeRng(seed);
@@ -69,6 +71,35 @@ export function makeWorld(seed = 7): World {
   const tree = (x: number, z: number, scale = 1) =>
     put(r() < 0.5 ? 'tree_pine' : 'tree_oak', x, z, { scale, yaw: r() * Math.PI * 2 });
 
+  /** Seats of a bench or table, as places to sit. */
+  const seats = (model: 'bench' | 'parasol_table', x: number, y: number, z: number, yaw: number, at: number, place: PlaceId) => {
+    put(model, x, z, { y, yaw });
+    for (const s of MODELS[model].anchors.seat) spots[place].push({
+      x: x + s.x * Math.cos(yaw) + s.z * Math.sin(yaw), z: z - s.x * Math.sin(yaw) + s.z * Math.cos(yaw), y: y + s.y - SEAT,
+      node: at, heading: model === 'bench' ? yaw : Math.atan2(-s.x, -s.z) + yaw, place, sit: true,
+    });
+  };
+
+  /** Fill the gap between neighbours and the yards behind the houses. */
+  const dressBlock = (bx: number, bz: number, depth: number) => {
+    const gap = bx + 12;
+    for (const z of [bz + 6.2, bz + depth - 6.2]) {
+      const what = r();
+      if (what < 0.4) put('tree_street', gap, z);
+      else if (what < 0.6) { put('barrel', gap - 0.5, z); put('crate', gap + 0.5, z + 0.2, { yaw: r() }); }
+      else if (what < 0.8) { put('bush', gap - 0.5, z); put('flowers', gap + 0.7, z); }
+      else put('log_pile', gap, z, { yaw: Math.PI / 2 });
+    }
+    const middle = bz + depth / 2;
+    for (let i = 0; i < 7; i++) {
+      const x = bx + 5.5 + i * 2.2 + r();
+      const z = middle + (r() - 0.5) * (depth - 21.4);
+      const what = r();
+      if (what < 0.28) tree(x, z, 0.75 + r() * 0.2);
+      else put(pick(r, ['bush', 'flowers', 'flowers', 'grass_tuft', 'hay', 'planter', 'barrel'] as const), x, z, { yaw: r() * 6 });
+    }
+  };
+
   // Houses: four lots a block, every front door facing a road that runs along x.
   for (let bx = -72; bx < 72; bx += 24) {
     ROADS_Z.slice(0, 3).forEach((bz, row) => {
@@ -85,17 +116,20 @@ export function makeWorld(seed = 7): World {
           continue;
         }
         const central = Math.abs(bx + 12) < 30;
-        const model = tavern ? 'tavern' : pick(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
-        const { d } = MODELS[model];
+        const model = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
+        const { d, anchors } = MODELS[model];
         put(model, x, z, { yaw: north ? Math.PI : 0 });
         const side = north ? -1 : 1;
-        const access = roadPoint(x, north ? bz : bz + depth);
-        const door = node(x, z + side * (d / 2 + 0.5));
+        // Walk up to the front door, wherever this house has it.
+        const doorX = x + side * anchors.door[0].x;
+        const access = roadPoint(doorX, north ? bz : bz + depth);
+        const door = node(doorX, z + side * (d / 2 + 0.4));
         link(access, door);
         if (tavern) {
-          for (let i = 0; i < 6; i++) spots.tavern.push({ x: x - 3 + i * 1.2, y: 0, z: z + d / 2 + 1.1, node: door, heading: 0.4 - i * 0.16, place: 'tavern' });
+          for (let i = 0; i < 6; i++) spots.tavern.push({ x: x - 3 + i * 1.2, y: 0, z: z + d / 2 + 1, node: door, heading: 0.4 - i * 0.16, place: 'tavern' });
         } else homes.push(door);
       }
+      dressBlock(bx, bz, depth);
     });
   }
 
@@ -112,10 +146,19 @@ export function makeWorld(seed = 7): World {
   // When every dummy is taken, people drill in rows between them.
   for (const z of [20, 16.7, 13.2]) for (let i = 0; i < 12; i++) spots.dojo.push({ x: 28 + i * 1.46, y: 0.05, z, node: yard, heading: Math.PI, place: 'dojo' });
 
+  for (let x = 27.6; x < 45; x += 2.05) if (Math.abs(x - 36) > 2.2) put('fence', x, 22.1);
+  for (const side of [-1, 1]) {
+    for (let z = 10.2; z < 21.5; z += 2.05) put('fence', 36 + side * 9.35, z, { yaw: Math.PI / 2 });
+    put('banner', 36 + side * 2.6, 22.2);
+  }
+
   // Town square: market stalls round the edge, fountain in the middle.
   const square = node(12, 21, 0.1);
   link(roadPoint(12, 26), square);
   put('fountain', FOUNTAIN.x, FOUNTAIN.z, { y: 0.1 });
+  for (const [x, z, yaw] of [[6.6, 12.5, Math.PI / 2], [17.6, 12.5, -Math.PI / 2], [9, 18.6, Math.PI * 0.86], [15, 18.6, -Math.PI * 0.86]]) seats('bench', x, 0.1, z, yaw, square, 'square');
+  for (const [x, z] of [[8.6, 21.2], [15.4, 21.2]]) put('planter', x, z, { y: 0.1 });
+  put('news_board', 18.4, 21.2, { y: 0.1 });
   const stalls = [{ x: 5.2, z: 6 }, { x: 9.6, z: 4.8 }, { x: 18.6, z: 6 }, { x: 19.4, z: 19.6 }, { x: 4.6, z: 19.6 }];
   for (const s of stalls) put('market_stall', s.x, s.z, { y: 0.1 });
   // Sellers behind the counter first, then helpers at the ends and in front.
@@ -168,16 +211,28 @@ export function makeWorld(seed = 7): World {
   for (const row of [0, 1]) for (const n of byPier) {
     const { x } = nodes[n];
     if (Math.abs(x - PIER.x) < 3.5) continue;
-    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: -0.3, z: SHORE_Z - 0.9 - row * 1.7, node: n, heading: 0, place: 'beach' });
+    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: -0.3, z: SHORE_Z - 0.35 - row * 1.7, node: n, heading: 0, place: 'beach' });
   }
 
+  // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
+  for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58, 70]) put('tree_palm', x + r() * 3, 44.6 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
+  for (const x of [-24, 13, 40, 63]) put('rowboat', x, 49.1, { y: -0.3, yaw: Math.PI + (r() - 0.5) });
+  put('campfire', -13, 49.4, { y: -0.3 });
+  for (const [dx, dz, yaw] of [[-1.7, 0, Math.PI / 2], [1.7, 0, -Math.PI / 2], [0, -1.7, 0]]) put('log', -13 + dx, 49.4 + dz, { y: -0.3, yaw });
+  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 43.6 + r() * 1.6, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+
+  // Waiting for the bus, and goods beside the platform.
+  put('bus_stop', 9, 31.2, { yaw: Math.PI });
+  for (const [m, x, z] of [['crate', -22.6, 31.4], ['crate', -22.4, 32.6], ['barrel', -23.6, 32], ['handcart', -1.6, 31.6], ['crate', -23.4, 30.8]] as const) put(m, x, z, { yaw: r() * 0.6 });
+
   // Greenery, kept clear of the platform, crossings, paths and railway.
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 150; i++) {
     const x = -80 + r() * 160;
     const z = 29.6 + r() * 12;
-    const onPlatform = x > PLATFORM.x0 - 2 && x < PLATFORM.x1 + 2 && z < 35;
+    const onPlatform = x > PLATFORM.x0 - 5 && x < PLATFORM.x1 + 4 && z < 35 || (Math.abs(x - 9) < 4 && z < 34);
     if (Math.abs(z - RAIL_Z) < 3 || onPlatform || ROADS_X.some((rx) => Math.abs(rx - x) < 4.4)) continue;
-    tree(x, z, 0.8 + r() * 0.5);
+    if (r() < 0.45) tree(x, z, 0.8 + r() * 0.4);
+    else put(pick(r, ['bush', 'flowers', 'grass_tuft', 'grass_tuft', 'rock', 'stump'] as const), x, z, { yaw: r() * 6 });
   }
   for (let i = 0; i < 130; i++) tree(-95 + r() * 190, -56 - r() * 24, 0.9 + r() * 0.8);
   for (let i = 0; i < 60; i++) tree((r() < 0.5 ? -1 : 1) * (79 + r() * 22), -55 + r() * 95, 0.9 + r() * 0.7);

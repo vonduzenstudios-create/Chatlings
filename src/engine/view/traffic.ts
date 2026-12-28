@@ -2,8 +2,9 @@ import type { Field } from '../../shared';
 import type { Person } from '../feed';
 import { CAR_SPACING, TRAIN_CARS, trainAt } from '../sim/transit';
 import { RAIL_Z, ROADS_X, ROADS_Z } from '../sim/world';
+import { SEA_LEVEL } from './terrain';
 
-/** The train, the bus and a few cars. Only for show, so each page moves its own. */
+/** The train, the bus, a few cars and boats. Only for show, so each page moves its own. */
 
 interface Point { x: number; z: number }
 
@@ -94,7 +95,14 @@ export class Traffic {
   private train: number[] = [];
   private vehicles: Vehicle[] = [];
 
+  private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
+
   constructor(private field: Field) {
+    const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
+    boat('fishing_boat', 52, 72, 0, 2.4);
+    boat('fishing_boat', -20, 88, 1.1, Math.PI / 2);
+    boat('rowboat', 41, 62, 0, 0.7);
+    boat('ferry', -150, 128, 3.2, Math.PI / 2);
     for (let i = 0; i < TRAIN_CARS; i++) this.train.push(field.add(i ? 'train_carriage' : 'train_engine', { x: -400, y: 0, z: RAIL_Z, yaw: Math.PI / 2, seed: 0 }));
     const j = (xi: number, zi: number) => ({ x: ROADS_X[xi], z: ROADS_Z[zi] });
     const loop = (x0: number, x1: number, z0: number, z1: number) => lanePath([j(x0, z0), j(x1, z0), j(x1, z1), j(x0, z1)]);
@@ -111,6 +119,12 @@ export class Traffic {
   update(dt: number, time: number, people: readonly Person[]) {
     const t = trainAt(time);
     this.train.forEach((h, i) => this.field.move(h, { x: t.running ? t.x - CAR_SPACING * (i + 0.5) : -400, y: 0.2, z: RAIL_Z, yaw: Math.PI / 2 }));
+    this.boats.forEach((b, i) => {
+      // Out of sight on one side, back in on the other.
+      const x = b.speed ? ((((b.x + b.speed * time + 260) % 520) + 520) % 520) - 260 : b.x;
+      const y = SEA_LEVEL + Math.sin(time * 0.9 + i * 2) * 0.07;
+      this.field.move(b.handle, { x, y, z: b.z, yaw: b.yaw + Math.sin(time * 0.3 + i) * 0.03 });
+    });
     for (const v of this.vehicles) v.update(dt, people, this.vehicles);
   }
 }
