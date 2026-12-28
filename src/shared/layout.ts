@@ -1,0 +1,20 @@
+/** The shape of the town. Everything is in metres; +x is east, +z is south (towards the sea), +y is up. */
+
+export interface Vec3 { x: number; y: number; z: number }
+
+/** One model standing somewhere. `model` is an id from src/models/catalogue.ts. */
+export interface Placement extends Vec3 {
+  model: string;
+  /** Turn around the vertical axis. At 0 the front faces +z, at Math.PI / 2 it faces +x. */
+  yaw: number;
+  scale: number;
+  /** For variety in colours and details. The same seed always looks the same. */
+  seed: number;
+}
+
+export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern';
+
+export const PLACE_NAMES: Record<PlaceId, string> = {
+  pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
+  station: 'The station', square: 'Town square', tavern: 'Outside the tavern',
+};

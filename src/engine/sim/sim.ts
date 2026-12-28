@@ -1,0 +1,665 @@
+import {
+  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS,
+  type Activity, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
+} from '../../shared';
+import type { Character, Social } from './character';
+import { Schedule, type LiveEvent } from './events';
+import { article, rollLoot, wearIfBetter } from './loot';
+import { RESIDENT_NAMES } from './names';
+import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
+import { minutesForNext, winChance } from './skills';
+import { Ticker } from './ticker';
+import { findPath, FOUNTAIN, makeWorld, type Spot, type World } from './world';
+
+/** Something worth pointing a camera at. */
+export interface Moment {
+  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'scuffle' | 'level' | 'winner';
+  score: number;
+  subjects: number[];
+  caption: string;
+  place: string;
+}
+
+export const AWAKE_FOR = 30 * 60;
+const SIDEWALK = 3.15;
+const REST_FOR = 90;
+const RESTED_FOR = 15 * 60;
+const MAX_STEP = 0.1;
+const MEET_DISTANCE = 2.4;
+
+const DIARY_LENGTH = 40;
+/** How strong a bond has to be, from -5 to 6. */
+const FRIENDS_AT = 3;
+const RIVALS_AT = -2;
+
+const SKINS = ['#f1c7a0', '#c98e62', '#8a5a3c', '#e6b48a', '#6e4630', '#f6d6b8'];
+const HAIRS = ['#3a2618', '#171717', '#a8632c', '#d8b066', '#8c8c8c', '#7a2f1d'];
+const TOPS = ['#e2533f', '#3f7fb8', '#e8b23a', '#5a9c5c', '#8d5aa8', '#f0ede2', '#d97a9a', '#3b8f8a', '#c9763a'];
+const LEGS = ['#2f3b4d', '#5b4636', '#444444', '#6b5a7a'];
+
+const FISH: { name: string; level: number; max: number }[] = [
+  { name: 'perch', level: 0, max: 3 }, { name: 'trout', level: 0, max: 7 }, { name: 'eel', level: 20, max: 9 },
+  { name: 'cod', level: 40, max: 16 }, { name: 'pike', level: 70, max: 24 }, { name: 'halibut', level: 120, max: 60 },
+];
+
+export class Sim {
+  time = 0;
+  readonly world: World;
+  readonly characters: Character[] = [];
+  readonly byUser = new Map<string, Character>();
+  readonly ticker = new Ticker();
+  readonly schedule = new Schedule();
+  private listeners: ((e: GameEvent) => void)[] = [];
+  /** New moments since the camera director last collected them. */
+  private moments: Moment[] = [];
+  private bonds = new Map<string, number>();
+  /** Who has claimed each spot. */
+  private taken = new Map<Spot, Character>();
+  private meetTimer = 0;
+  private fillerTimer = 0;
+  private r: Rng;
+
+  constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
+    this.r = makeRng(opts.seed ?? 1);
+    this.world = opts.world ?? makeWorld();
+    for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
+    this.settleOldScores();
+  }
+
+  // --- Chat ---------------------------------------------------------------
+
+  /** What one viewer said. Any message wakes a character; commands also give them something to do. */
+  hear(m: ChatInput): Character | null {
+    let c = this.byUser.get(m.userId);
+    if (!c) {
+      if (m.command !== 'birth') return null;
+      c = this.birth(m.userId, m.name);
+    }
+    c.name = m.name;
+    c.color = m.color;
+    c.awakeUntil = this.time + AWAKE_FOR;
+    if (c.asleep) {
+      c.asleep = false;
+      if (c.activity === 'home') this.choose(c);
+    }
+    const activity = m.command && COMMANDS[m.command].activity;
+    if (activity) this.assign(c, activity, true);
+    return c;
+  }
+
+  private birth(userId: string, name: string): Character {
+    const c = this.makeCharacter(name, userId);
+    const place = this.world.spots.square[Math.floor(this.r() * this.world.spots.square.length)];
+    this.putAt(c, place.x, 0.1, place.z, place.node);
+    c.heading = 0;
+    c.activity = 'hangout';
+    c.phase = 'doing';
+    c.doingUntil = this.time + 12;
+    this.emit(PRIORITY.big, 'born', [c], 'was born in the town square', { group: 'born' });
+    this.moment({ kind: 'birth', score: 90, subjects: [c.id], caption: `${name} has just been born`, place: PLACE_NAMES.square });
+    return c;
+  }
+
+  // --- Time ---------------------------------------------------------------
+
+  tick(dt: number) {
+    for (let left = dt; left > 1e-9; left -= MAX_STEP) this.step(Math.min(MAX_STEP, left));
+  }
+
+  private step(dt: number) {
+    this.time += dt;
+    this.runSchedule();
+    for (const c of this.characters) this.live(c, dt);
+    this.meetTimer -= dt;
+    if (this.meetTimer <= 0) {
+      this.meetTimer = 0.5;
+      this.meetings();
+    }
+    this.fillerTimer -= dt;
+    if (this.fillerTimer <= 0) {
+      this.fillerTimer = 12;
+      if (!this.ticker.waiting) this.filler();
+    }
+  }
+
+  private live(c: Character, dt: number) {
+    if (c.userId && !c.asleep && this.time > c.awakeUntil) {
+      c.asleep = true;
+      this.assign(c, 'home', false);
+    }
+    if (c.social) {
+      if (this.time < c.social.until) { c.moving = false; return; }
+      this.endSocial(c);
+    }
+    if (c.phase === 'going') this.walk(c, dt);
+    else this.act(c, dt);
+  }
+
+  // --- Deciding -----------------------------------------------------------
+
+  /** What a character does when nobody has told them anything. Temperament leans, luck decides. */
+  private choose(c: Character) {
+    const t = c.temperament;
+    const lean = (v: number) => 1 + v / 130;
+    const live = this.schedule.live?.def.activity;
+    const weight = (a: Activity, w: number) => [a, w * (live === a ? 3 : 1)] as const;
+    this.assign(c, pickWeighted(this.r, [
+      weight('fish', 1.1 * lean(t.patient)),
+      weight('train', 0.8 * lean(t.bold)),
+      weight('work', 0.9 * lean(-t.sociable)),
+      weight('hangout', 1.5 * lean(t.sociable)),
+      weight('home', 0.35),
+    ]), false);
+  }
+
+  private assign(c: Character, activity: Activity, ordered: boolean) {
+    if (c.activity === activity && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
+      c.ordered = ordered;
+      if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
+      return;
+    }
+    this.release(c);
+    c.activity = activity;
+    c.ordered = ordered;
+    let goalNode: number;
+    let end: { x: number; y: number; z: number } | null = null;
+    if (activity === 'home') goalNode = c.home;
+    else {
+      const spot = this.findSpot(c, activity);
+      c.spot = spot;
+      goalNode = spot.node;
+      // When every spot is taken, squeeze in beside someone.
+      const crowd = this.taken.has(spot) ? 0.7 : 0;
+      if (!crowd) this.taken.set(spot, c);
+      end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
+    }
+    this.route(c, goalNode, end);
+    c.phase = 'going';
+    c.inside = false;
+  }
+
+  private findSpot(c: Character, activity: Activity): Spot {
+    const s = this.world.spots;
+    const options: Record<Exclude<Activity, 'home'>, Spot[][]> = {
+      fish: [s.pier, s.beach],
+      train: [s.dojo],
+      work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
+      hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
+    };
+    const lists = options[activity as Exclude<Activity, 'home'>];
+    // Quiet people prefer the beach to the busy pier.
+    if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) lists.reverse();
+    for (const list of lists) {
+      const free = list.filter((spot) => !this.taken.has(spot));
+      if (free.length) return pick(this.r, free);
+    }
+    return pick(this.r, lists.flat());
+  }
+
+  private release(c: Character) {
+    if (c.spot && this.taken.get(c.spot) === c) this.taken.delete(c.spot);
+    c.spot = null;
+  }
+
+  // --- Walking ------------------------------------------------------------
+
+  private route(c: Character, goal: number, end: { x: number; y: number; z: number } | null) {
+    const { nodes } = this.world;
+    const at = nodes[c.lastNode];
+    const dist = (n: { x: number; z: number }) => Math.hypot(n.x - c.baseX, n.z - c.baseZ);
+    const starts = [{ node: c.lastNode, cost: dist(at) }];
+    // Part-way along a path, the character may also carry on to the node ahead.
+    const ahead = c.route[0];
+    if (ahead && ahead.node >= 0) starts.push({ node: ahead.node, cost: dist(ahead) });
+    c.route = findPath(this.world, starts, goal).map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z, node: n, road: nodes[n].road }));
+    if (end) {
+      const from = nodes[goal];
+      const via = aroundFountain(from, end);
+      if (via) c.route.push({ ...via, y: end.y, node: -1, road: false });
+      c.route.push({ ...end, node: -1, road: false });
+    }
+    // Leaving a spot in the square may also mean going round the fountain first.
+    const first = c.route[0];
+    if (first) {
+      const via = aroundFountain({ x: c.baseX, z: c.baseZ }, first);
+      if (via) c.route.unshift({ ...via, y: c.baseY, node: -1, road: false });
+    }
+  }
+
+  private walk(c: Character, dt: number) {
+    let left = c.walkSpeed * dt;
+    c.moving = true;
+    while (left > 0 && c.route.length) {
+      const next = c.route[0];
+      const dx = next.x - c.baseX, dz = next.z - c.baseZ;
+      const d = Math.hypot(dx, dz);
+      if (d <= left) {
+        [c.baseX, c.baseY, c.baseZ] = [next.x, next.y, next.z];
+        left -= d;
+        if (next.node >= 0) c.lastNode = next.node;
+        c.route.shift();
+        continue;
+      }
+      c.baseX += (dx / d) * left;
+      c.baseZ += (dz / d) * left;
+      c.baseY += (next.y - c.baseY) * (left / d);
+      left = 0;
+      // Keep to the right-hand pavement on roads, and to the middle everywhere else.
+      const onRoad = next.road && this.world.nodes[c.lastNode].road;
+      const want = onRoad ? c.side : 0;
+      const k = Math.min(1, dt * 2.2);
+      c.offX += ((-dz / d) * want - c.offX) * k;
+      c.offZ += ((dx / d) * want - c.offZ) * k;
+      c.heading = turnTo(c.heading, Math.atan2(dx, dz), dt * 7);
+    }
+    if (!c.route.length) this.arrive(c);
+    this.place(c);
+  }
+
+  private place(c: Character) {
+    c.x = c.baseX + c.offX;
+    c.y = c.baseY;
+    c.z = c.baseZ + c.offZ;
+  }
+
+  private putAt(c: Character, x: number, y: number, z: number, node: number) {
+    [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ, c.lastNode] = [x, y, z, 0, 0, node];
+    c.route = [];
+    this.place(c);
+  }
+
+  private arrive(c: Character) {
+    c.moving = false;
+    c.phase = 'doing';
+    c.offX = c.offZ = 0;
+    if (c.spot) c.heading = c.spot.heading;
+    c.inside = c.activity === 'home';
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], hangout: [25, 80] };
+    c.doingUntil = this.time + between(this.r, ...span[c.activity]);
+    c.nextResult = this.time + between(this.r, 8, 22);
+  }
+
+  // --- Doing --------------------------------------------------------------
+
+  private act(c: Character, dt: number) {
+    c.moving = false;
+    if (c.asleep) return;
+    const minutes = dt / 60;
+    const live = this.schedule.live;
+    const inEvent = live?.def.activity === c.activity;
+    switch (c.activity) {
+      case 'fish':
+        this.gain(c, 'Fishing', minutes);
+        this.drift(c, 'patient', 5 * minutes);
+        if (this.time >= c.nextResult) this.landFish(c, inEvent ? live : null);
+        break;
+      case 'train':
+        this.gain(c, 'Self-defense', minutes);
+        this.gain(c, 'Toughness', minutes / 2);
+        this.drift(c, 'bold', 5 * minutes);
+        if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * (1 + this.skill(c, 'Self-defense') / 200) * between(this.r, 0.6, 1.4));
+        break;
+      case 'work':
+        this.drift(c, 'sociable', -2 * minutes);
+        if (this.time >= c.nextResult) {
+          const pay = Math.round(between(this.r, 2, 6)) * (inEvent ? 2 : 1);
+          c.coins += pay;
+          c.nextResult = this.time + between(this.r, 12, 20);
+          if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + pay);
+          if (this.r() < 0.012) this.find(c, rollLoot(this.r), 'behind the counter');
+        }
+        break;
+      case 'hangout':
+        this.drift(c, 'sociable', 4 * minutes);
+        break;
+      case 'home':
+        c.restedUntil = this.time + RESTED_FOR;
+        break;
+    }
+    // A player's order stands until the next one. Rest is the exception: it ends when they are rested.
+    if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
+  }
+
+  private landFish(c: Character, derby: LiveEvent | null) {
+    const level = this.skill(c, 'Fishing');
+    c.nextResult = this.time + between(this.r, 16, 38) / (1 + level / 600);
+    if (this.r() < 0.05) {
+      this.find(c, rollLoot(this.r), 'on the end of the line');
+      return;
+    }
+    if (this.r() < 0.07) {
+      if (c.userId || this.r() < 0.3) this.emit(PRIORITY.progress, 'catch', [c], 'reeled in a boot');
+      return;
+    }
+    const kind = pick(this.r, FISH.filter((f) => f.level <= level));
+    const weight = Math.max(0.3, kind.max * this.r() ** 2.2);
+    c.coins += Math.max(1, Math.round(weight));
+    if (derby && weight > (derby.scores.get(c.id) ?? 0)) {
+      const leader = Schedule.ranking(derby)[0]?.[1] ?? 0;
+      derby.scores.set(c.id, weight);
+      if (weight > leader && leader > 0) {
+        this.emit(PRIORITY.big, 'event-lead', [c], `took the derby lead with ${article(kind.name)} ${kind.name} of ${weight.toFixed(1)} lb`);
+        this.moment({ kind: 'catch', score: 74, subjects: [c.id], caption: `${c.name} takes the derby lead`, place: this.placeOf(c) });
+        return;
+      }
+    }
+    const caught = `caught ${article(kind.name)} ${kind.name}, ${weight.toFixed(1)} lb`;
+    if (weight >= 12) {
+      this.emit(PRIORITY.milestone, 'catch', [c], caught);
+      this.moment({ kind: 'catch', score: 55 + Math.min(20, weight / 2), subjects: [c.id], caption: `${c.name} ${caught}`, place: this.placeOf(c) });
+    } else if (c.userId) this.emit(PRIORITY.progress, 'catch', [c], caught);
+  }
+
+  private find(c: Character, item: Item, where: string) {
+    const special = item.grade === 'Rare' ? 10 : item.grade === 'Epic' ? 20 : 0;
+    this.emit(special === 20 ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${article(item.grade)} ${item.grade} ${item.name}`, { item: item.id });
+    this.give(c, item);
+    this.moment({ kind: 'loot', score: 58 + special, subjects: [c.id], caption: `${c.name} found ${article(item.name)} ${item.name} ${where}`, place: this.placeOf(c) });
+  }
+
+  private give(c: Character, item: Item) {
+    c.owned.add(item.id);
+    if (!c.chosen.has(item.slot)) wearIfBetter(c.gear, item);
+  }
+
+  /** A viewer dresses their character by hand. */
+  equip(id: number, slot: Slot, item: ItemId | null): EquipResult {
+    const c = this.characters[id];
+    if (!c) return { ok: false, reason: 'no-such-character' };
+    if (item && !c.owned.has(item)) return { ok: false, reason: 'not-owned' };
+    if (item && ITEMS[item].slot !== slot) return { ok: false, reason: 'wrong-slot' };
+    c.gear[slot] = item;
+    c.chosen.add(slot);
+    return { ok: true };
+  }
+
+  // --- Growing ------------------------------------------------------------
+
+  skill(c: Character, s: Skill) { return c.skills[s] ?? 0; }
+
+  private gain(c: Character, s: Skill, minutes: number) {
+    let level = this.skill(c, s);
+    if (level >= MAX_SKILL) return;
+    const rested = this.time < c.restedUntil ? 1.1 : 1;
+    let have = (c.progress[s] ?? 0) + minutes * rested;
+    while (level < MAX_SKILL && have >= minutesForNext(level)) {
+      have -= minutesForNext(level);
+      level++;
+      // New characters hear about their first few levels; after that, every tenth.
+      const early = c.userId && [1, 3, 5].includes(level);
+      if (level % 10 === 0 || early) {
+        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}`, { group: `${s} ${level}`, skill: s, level });
+        if (level % 50 === 0) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached ${s} ${level}`, place: this.placeOf(c) });
+      }
+    }
+    c.skills[s] = level;
+    c.progress[s] = have;
+  }
+
+  private drift(c: Character, trait: keyof Temperament, by: number) {
+    c.temperament[trait] = Math.max(-100, Math.min(100, c.temperament[trait] + by));
+  }
+
+  // --- Meeting people -----------------------------------------------------
+
+  private meetings() {
+    const cells = new Map<string, Character[]>();
+    for (const c of this.characters) {
+      const free = !c.inside && !c.social && !c.asleep && this.time > c.socialReadyAt && (c.phase === 'going' || c.activity === 'hangout');
+      if (!free) continue;
+      const key = `${Math.floor(c.x / 3)}:${Math.floor(c.z / 3)}`;
+      const cell = cells.get(key);
+      if (cell) cell.push(c);
+      else cells.set(key, [c]);
+    }
+    for (const cell of cells.values()) for (let i = 1; i < cell.length; i++) {
+      const [a, b] = [cell[i - 1], cell[i]];
+      if (a.social || b.social || Math.hypot(a.x - b.x, a.z - b.z) > MEET_DISTANCE) continue;
+      const warmth = (a.temperament.sociable + b.temperament.sociable) / 200;
+      // Friends stop to talk and rivals never let it lie, so stories carry on.
+      const history = this.bond(a, b);
+      const known = history >= FRIENDS_AT || history <= RIVALS_AT ? 0.25 : 0;
+      if (this.r() < 0.1 + 0.08 * warmth + known) this.meet(a, b);
+    }
+  }
+
+  bond(a: Character, b: Character) { return this.bonds.get(bondKey(a.id, b.id)) ?? 0; }
+
+  meet(a: Character, b: Character) {
+    const bond = this.bond(a, b);
+    const t = [a.temperament, b.temperament];
+    const heat = (t[0].bold + t[1].bold - t[0].kind - t[1].kind) / 400;
+    let kind: Social['kind'] = 'chat';
+    if (bond <= RIVALS_AT) kind = this.r() < 0.5 + heat ? 'scuffle' : 'argue';
+    else if (bond < FRIENDS_AT && this.r() < 0.2 + heat * 0.25) kind = 'argue';
+    const until = this.time + between(this.r, 9, 15);
+    a.social = { kind, other: b.id, until };
+    b.social = { kind, other: a.id, until };
+    a.heading = Math.atan2(b.x - a.x, b.z - a.z);
+    b.heading = a.heading + Math.PI;
+    const place = this.placeOf(a);
+    const who = `${a.name} and ${b.name}`;
+    const players = (a.userId ? 6 : 0) + (b.userId ? 6 : 0);
+    const about = Math.floor(this.r() * 1000);
+    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : CHATS[about % CHATS.length]}`, place });
+    if (kind === 'argue') this.moment({ kind, score: 52 + players, subjects: [a.id, b.id], caption: `${who} are arguing about ${ROWS[about % ROWS.length]}`, place });
+    if (kind === 'scuffle') this.moment({ kind, score: 80 + players, subjects: [a.id, b.id], caption: `${who} have come to blows`, place });
+  }
+
+  private endSocial(a: Character) {
+    const { kind, other } = a.social!;
+    const b = this.characters[other];
+    a.social = b.social = null;
+    a.socialReadyAt = this.time + between(this.r, 25, 60);
+    b.socialReadyAt = this.time + between(this.r, 25, 60);
+    const before = this.bond(a, b);
+    const after = Math.max(-5, Math.min(6, before + (kind === 'chat' ? 1 : -1)));
+    this.bonds.set(bondKey(a.id, b.id), after);
+    if (kind === 'scuffle') {
+      const aWins = this.r() < winChance(this.skill(a, 'Self-defense'), this.skill(b, 'Self-defense'));
+      const [w, l] = aWins ? [a, b] : [b, a];
+      this.drift(w, 'kind', -2);
+      this.drift(w, 'bold', 2);
+      this.emit(PRIORITY.milestone, 'scuffle', [w], `won a scuffle with ${l.name}`);
+      this.note(l, `lost a scuffle with ${w.name}`);
+    }
+    if (kind === 'chat') for (const c of [a, b]) this.drift(c, 'kind', 0.5);
+    if (after === FRIENDS_AT && before < FRIENDS_AT) this.emit(PRIORITY.progress, 'friends', [a, b], 'are now friends');
+    if (after === RIVALS_AT && before > RIVALS_AT) this.emit(PRIORITY.progress, 'rivals', [a, b], 'are now rivals');
+  }
+
+  // --- Events -------------------------------------------------------------
+
+  private runSchedule() {
+    const { started, ended } = this.schedule.update(this.time);
+    if (started) {
+      const text = `has started. Type ${started.def.command} to take part`;
+      this.ticker.push({ priority: PRIORITY.event, names: [started.def.name], text }, this.time);
+      this.tell({ at: this.time, kind: 'event-start', who: [], text: `${started.def.name} ${text}`, place: '', priority: PRIORITY.event });
+      // Some people drop what they are doing and go. Players who were given an order stay with it.
+      for (const c of this.characters)
+        if (!c.ordered && !c.asleep && c.activity !== started.def.activity && this.r() < 0.35) this.assign(c, started.def.activity, false);
+    }
+    if (ended) {
+      const [best] = Schedule.ranking(ended);
+      if (!best) return;
+      const winner = this.characters[best[0]];
+      this.emit(PRIORITY.event, 'event-end', [winner], ended.def.won(best[1]));
+      this.moment({ kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} wins the ${ended.def.name.toLowerCase()}`, place: this.placeOf(winner) });
+      this.find(winner, rollLoot(this.r, 20), 'in the prize box');
+    }
+  }
+
+  // --- Reporting ----------------------------------------------------------
+
+  /** Be told about everything that happens. */
+  onEvent(listener: (e: GameEvent) => void) { this.listeners.push(listener); }
+
+  private tell(e: GameEvent) { for (const l of this.listeners) l(e); }
+
+  /** Record something that happened: on the ticker, in diaries, and to anyone listening. */
+  private emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra: Pick<GameEvent, 'group' | 'skill' | 'level' | 'item'> = {}) {
+    this.ticker.push({ priority, names: who.map((c) => c.name), text, group: extra.group }, this.time);
+    this.tell({ at: this.time, kind, who: who.map(personRef), text, place: this.placeOf(who[0]), priority, ...extra });
+    if (who.length === 2) {
+      const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
+      this.note(who[0], `${what} ${who[1].name}`);
+      this.note(who[1], `${what} ${who[0].name}`);
+    } else this.note(who[0], text);
+  }
+
+  private note(c: Character, text: string) {
+    if (!c.userId) return;
+    c.diary.push({ at: this.time, text });
+    if (c.diary.length > DIARY_LENGTH) c.diary.shift();
+  }
+
+  private moment(m: Moment) {
+    // Stay bounded even when nobody is collecting, as in tests.
+    if (this.moments.length > 200) this.moments.shift();
+    this.moments.push(m);
+  }
+
+  takeMoments(): Moment[] {
+    const m = this.moments;
+    this.moments = [];
+    return m;
+  }
+
+  /** Small true facts, used only when nothing else is waiting. */
+  private filler() {
+    const busy = this.characters.filter((c) => c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    if (!busy.length) return;
+    const c = pick(this.r, busy);
+    const text = c.coins > 0 && this.r() < 0.5 ? `has ${c.coins} coins saved` : `is ${this.describe(c)}`;
+    this.ticker.push({ priority: PRIORITY.filler, names: [c.name], text }, this.time);
+  }
+
+  placeOf(c: Character): string {
+    if (c.inside) return 'At home';
+    if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
+    if (c.z > 43) return PLACE_NAMES.beach;
+    if (Math.abs(c.x - FOUNTAIN.x) < 10 && Math.abs(c.z - FOUNTAIN.z) < 10) return PLACE_NAMES.square;
+    return 'Out in the streets';
+  }
+
+  /** What a character is up to, as the end of a sentence that starts "Rook is…". */
+  describe(c: Character): string {
+    if (c.asleep && c.inside) return 'asleep at home';
+    if (c.asleep) return 'heading home to sleep';
+    if (c.social) return { chat: 'chatting with', argue: 'arguing with', scuffle: 'fighting' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
+    const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
+    if (c.phase === 'going') return c.activity === 'home' ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
+    switch (c.activity) {
+      case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
+      case 'train': return 'training at the dojo';
+      case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
+      case 'home': return 'resting at home';
+      case 'hangout': return place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
+    }
+  }
+
+  profileOfUser(userId: string): CharacterProfile | null {
+    const c = this.byUser.get(userId);
+    return c ? this.profile(c.id) : null;
+  }
+
+  profile(id: number): CharacterProfile | null {
+    const c = this.characters[id];
+    if (!c) return null;
+    const known = (test: (bond: number) => boolean) => this.characters.filter((o) => o !== c && test(this.bond(c, o))).map((o) => o.name);
+    return {
+      id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
+      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins,
+      temperament: { ...c.temperament },
+      skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
+      activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
+      sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
+      diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
+      friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
+      bestArenaFinish: null,
+    };
+  }
+
+  // --- Making people ------------------------------------------------------
+
+  private makeCharacter(name: string, userId: string | null): Character {
+    const r = this.r;
+    const roll = () => between(r, -35, 35);
+    const c: Character = {
+      id: this.characters.length, name, userId, color: null, bornAt: this.time,
+      appearance: { skin: pick(r, SKINS), hair: 'short', hairColor: pick(r, HAIRS), topColor: pick(r, TOPS), legsColor: pick(r, LEGS) },
+      gear: noGear(), owned: new Set(), chosen: new Set(),
+      temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
+      skills: {}, progress: {}, coins: 0,
+      x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,
+      walkSpeed: between(r, 1.9, 2.6), moving: false,
+      activity: 'home', phase: 'doing', ordered: false, doingUntil: 0, nextResult: 0, spot: null,
+      route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, lastSeen: -Infinity, diary: [],
+    };
+    this.characters.push(c);
+    if (userId) this.byUser.set(userId, c);
+    return c;
+  }
+
+  /** Residents already know each other: about a friend and a half and one rival each. */
+  private settleOldScores() {
+    const n = this.characters.length;
+    if (n < 3) return;
+    for (let i = 0; i < n * 1.25; i++) {
+      const a = Math.floor(this.r() * n), b = Math.floor(this.r() * n);
+      if (a !== b) this.bonds.set(bondKey(a, b), i < n * 0.75 ? 3 + Math.floor(this.r() * 3) : RIVALS_AT);
+    }
+  }
+
+  /** Residents have lived here a while: they start with some skill, some coins and a place to be. */
+  private addResident(name: string) {
+    const r = this.r;
+    const c = this.makeCharacter(name, null);
+    const t = c.temperament;
+    for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold]] as const) {
+      c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
+      c.progress[s] = r() * minutesForNext(c.skills[s]!);
+    }
+    c.coins = Math.floor(r() * 90);
+    if (r() < 0.7) this.give(c, rollLoot(r));
+    const home = this.world.nodes[c.home];
+    this.putAt(c, home.x, home.y, home.z, home.id);
+    c.inside = true;
+    this.choose(c);
+    if (c.activity === 'home') c.doingUntil = between(r, 1, 40);
+    // Start with the day already under way instead of fifty front doors opening at once.
+    if (r() < 0.7 && c.activity !== 'home') {
+      const end = c.route[c.route.length - 1];
+      this.putAt(c, end.x, end.y, end.z, c.spot!.node);
+      this.arrive(c);
+    }
+  }
+}
+
+const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
+const ROWS = ['a boat', 'a hat', 'whose turn it is', 'the price of trout', 'a borrowed ladder', 'nothing in particular', 'the last bun'];
+
+export const personRef = (c: Character): PersonRef => ({ id: c.id, name: c.name, player: c.userId !== null });
+
+const bondKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+
+function turnTo(from: number, to: number, max: number) {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + Math.max(-max, Math.min(max, d));
+}
+
+/** A point beside the fountain to walk through, if the straight line would go through the water. */
+function aroundFountain(a: { x: number; z: number }, b: { x: number; z: number }) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const len2 = dx * dx + dz * dz;
+  if (len2 < 0.01) return null;
+  const t = Math.max(0, Math.min(1, ((FOUNTAIN.x - a.x) * dx + (FOUNTAIN.z - a.z) * dz) / len2));
+  const px = a.x + dx * t - FOUNTAIN.x, pz = a.z + dz * t - FOUNTAIN.z;
+  const d = Math.hypot(px, pz);
+  if (d > FOUNTAIN.r + 0.3) return null;
+  const [nx, nz] = d > 0.05 ? [px / d, pz / d] : [-dz / Math.sqrt(len2), dx / Math.sqrt(len2)];
+  return { x: FOUNTAIN.x + nx * (FOUNTAIN.r + 1.6), z: FOUNTAIN.z + nz * (FOUNTAIN.r + 1.6) };
+}

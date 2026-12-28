@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { CommandName, GameEvent } from '../../shared';
+import { EVENT_TIMING } from './events';
+import { AWAKE_FOR, Sim } from './sim';
+
+const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
+
+describe('viewers', () => {
+  it('only !birth makes a character, and only once', () => {
+    const sim = new Sim({ residents: 0 });
+    expect(say(sim, 'Dan', 'fish')).toBeNull();
+    const c = say(sim, 'Dan', 'birth');
+    expect(say(sim, 'Dan', 'birth')).toBe(c);
+    expect(sim.characters).toHaveLength(1);
+  });
+
+  it('keeps the same character when a viewer changes their name', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    sim.hear({ userId: 'id-Dan', name: 'Danielle', color: null, command: null });
+    expect(c.name).toBe('Danielle');
+    expect(sim.characters).toHaveLength(1);
+  });
+
+  it.each([['fish', 'Fishing'], ['train', 'Self-defense']] as const)('!%s raises %s and carries on until told otherwise', (command, skill) => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    say(sim, 'Dan', command);
+    sim.tick(20 * 60);
+    expect(c.phase).toBe('doing');
+    expect(c.activity).toBe(command);
+    expect(c.skills[skill]).toBeGreaterThan(10);
+  });
+
+  it('!work earns coins', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    say(sim, 'Dan', 'work');
+    sim.tick(10 * 60);
+    expect(c.coins).toBeGreaterThan(20);
+  });
+
+  it('go home to sleep after silence, and any message wakes them', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    say(sim, 'Dan', 'fish');
+    sim.tick(AWAKE_FOR + 240);
+    expect(c.asleep && c.inside).toBe(true);
+    say(sim, 'Dan', null);
+    expect(c.asleep).toBe(false);
+  });
+
+  it('may only wear what they own, in the right slot', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    expect(sim.equip(c.id, 'hat', 'top-hat')).toEqual({ ok: false, reason: 'not-owned' });
+    c.owned.add('top-hat');
+    expect(sim.equip(c.id, 'top', 'top-hat')).toEqual({ ok: false, reason: 'wrong-slot' });
+    expect(sim.equip(c.id, 'hat', 'top-hat')).toEqual({ ok: true });
+    expect(sim.profile(c.id)!.gear.hat).toBe('top-hat');
+  });
+});
+
+describe('the town', () => {
+  it('gets everyone everywhere they set out for', () => {
+    const sim = new Sim();
+    const arrived = new Set<string>();
+    for (let i = 0; i < 1800; i++) {
+      sim.tick(1);
+      for (const c of sim.characters) {
+        expect(Number.isFinite(c.x + c.y + c.z)).toBe(true);
+        if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
+      }
+    }
+    expect([...arrived].sort()).toEqual(['beach', 'dojo', 'market', 'pier', 'square', 'station', 'tavern']);
+  });
+
+  it('runs the scheduled events and names a winner', () => {
+    const sim = new Sim();
+    const seen: GameEvent[] = [];
+    sim.onEvent((e) => seen.push(e));
+    sim.tick(EVENT_TIMING.first + EVENT_TIMING.lasts + 1);
+    expect(seen.filter((e) => e.kind === 'event-start')).toHaveLength(1);
+    expect(seen.find((e) => e.kind === 'event-end')?.who).toHaveLength(1);
+  });
+
+  it('makes friends and rivals over time', () => {
+    const sim = new Sim();
+    const kinds = new Set<string>();
+    sim.onEvent((e) => kinds.add(e.kind));
+    sim.tick(3600 * 2);
+    for (const k of ['friends', 'rivals', 'scuffle', 'loot', 'catch', 'level']) expect(kinds).toContain(k);
+  });
+
+  it('plays out the same way from the same seed', () => {
+    const run = () => {
+      const sim = new Sim({ seed: 5 });
+      sim.tick(300);
+      return sim.characters.map((c) => [c.x, c.z, c.coins]);
+    };
+    expect(run()).toEqual(run());
+  });
+
+  it('keeps up with a big crowd', () => {
+    const sim = new Sim();
+    for (let i = 0; i < 1000; i++) say(sim, `v${i}`, 'birth');
+    for (let i = 0; i < 1000; i++) say(sim, `v${i}`, (['fish', 'train', 'work'] as const)[i % 3]);
+    const start = performance.now();
+    sim.tick(20);
+    expect((performance.now() - start) / 20).toBeLessThan(100); // ms of work per second of town time
+  });
+});

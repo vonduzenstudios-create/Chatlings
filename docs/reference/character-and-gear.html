@@ -1,0 +1,26 @@
+<!doctype html><body><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script><script type="module">
+import * as T from 'three';
+const m=c=>new T.MeshStandardMaterial({color:c,roughness:.85,flatShading:true});
+const add=(p,g,c,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o};
+const Cy=(a,b,h,n=16)=>new T.CylinderGeometry(a,b,h,n),Bx=(...a)=>new T.BoxGeometry(...a),Sp=(r,...a)=>new T.SphereGeometry(r,...a);
+const hats={none(g){add(g,Sp(.36,14,10,0,7,0,1.25),'#a8532c',0,.06,-.03)},
+ straw(g){add(g,Cy(.66,.7,.05,20),'#e3bd62',0,.2);add(g,Cy(.27,.32,.3),'#e3bd62',0,.36);add(g,Cy(.325,.335,.09),'#c8452f',0,.27)},
+ rain(g){add(g,Sp(.38,14,9,0,7,0,1.5),'#f2c230',0,.08);const b=add(g,Cy(.4,.58,.14,18),'#f2c230',0,.1,-.06);b.rotation.x=-.2},
+ captain(g){add(g,Cy(.45,.34,.2,18),'#f4f1e6',0,.38);add(g,Cy(.35,.35,.13,18),'#22344f',0,.24);const v=add(g,Cy(.3,.3,.04,18),'#1b1b1b',0,.19,.2);v.rotation.x=.2;add(g,Sp(.06,8,6),'#e0a83a',0,.28,.35)},
+ top(g){add(g,Cy(.5,.5,.05,20),'#5b3a86',0,.22);add(g,Cy(.34,.3,.6),'#5b3a86',0,.52);add(g,Cy(.315,.31,.1),'#e0a83a',0,.3);const f=add(g,new T.ConeGeometry(.09,.75,6),'#4fb0d0',.33,.62,0);f.rotation.z=-.35}};
+const tops={shirt(g){add(g,Cy(.25,.36,.8,12),'#5a9c5c');arms(g,'#5a9c5c')},
+ sailor(g){for(let i=0;i<6;i++){const a=.25+.11*i/6,b=.25+.11*(i+1)/6;add(g,Cy(a,b,.8/6,12),i%2?'#2f5f8a':'#f4f1e6',0,.4-(i+.5)*.8/6)}arms(g,'#f4f1e6')},
+ vest(g){for(let i=0;i<4;i++)add(g,new T.TorusGeometry(.27+i*.02,.1,8,18).rotateX(1.57),'#d8402f',0,.28-i*.18);add(g,Cy(.26,.36,.8,12),'#d8402f');arms(g,'#e9d9b8')},
+ coat(g){add(g,Cy(.26,.44,1.05,14),'#27324f',0,-.1);add(g,Bx(.07,1,.05),'#e0a83a',0,-.1,.35).rotation.x=-.17;add(g,Cy(.29,.31,.1,14),'#e0a83a',0,.34);arms(g,'#27324f','#e0a83a')}};
+function arms(g,c,cuff){for(const s of[-1,1]){const a=new T.Group();add(a,Bx(.16,.55,.18),c,0,-.24);if(cuff)add(a,Bx(.19,.08,.21),cuff,0,-.48);add(a,Sp(.09,8,6),'#8a5a3c',0,-.56);a.position.set(s*.3,.34,0);a.rotation.z=s*.3;if(s>0)a.rotation.x=-.75;g.add(a)}}
+const sc=new T.Scene();const l=new T.DirectionalLight('#fff1d8',3);l.position.set(-3,5,5);l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-3,right:3,top:4,bottom:-3});l.shadow.normalBias=.03;sc.add(l,new T.HemisphereLight('#e6f4ff','#a08f6c',1.7));
+const rd=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});rd.shadowMap.enabled=true;
+function snap(g,W,H,eye,at,fov){sc.add(g);rd.setSize(W,H);const c=new T.PerspectiveCamera(fov,W/H,.1,50);c.position.set(...eye);c.lookAt(...at);rd.render(sc,c);sc.remove(g);return rd.domElement.toDataURL('image/webp',.9)}
+window.go=()=>{const o={};for(const h in hats)for(const t in tops){const g=new T.Group();
+ for(const s of[-1,1]){add(g,Bx(.21,.55,.25),'#5b4636',s*.14,.3);add(g,Bx(.24,.13,.36),'#2b2b2b',s*.14,.07,.05)}
+ const b=new T.Group();b.position.y=.95;tops[t](b);g.add(b);
+ const hd=new T.Group();hd.position.y=1.68;add(hd,Sp(.36,18,14),'#8a5a3c');for(const s of[-1,1])add(hd,Sp(.045,8,6),'#1c1c1c',s*.13,.02,.335);add(hd,Sp(.05,8,6),'#7a4d32',0,-.06,.36);const mo=add(hd,new T.TorusGeometry(.09,.014,5,10,2.4),'#4a2b1a',0,-.12,.325);mo.rotation.z=3.5;hats[h](hd);g.add(hd);
+ const r=add(g,Cy(.018,.035,2.7,6),'#7a5130',.55,1.45,.62);r.rotation.x=.18;r.rotation.z=-.16;add(g,Cy(.06,.06,.12,10),'#444',.44,.95,.5).rotation.z=1.57;
+ g.rotation.y=-.35;o[`c-${h}-${t}`]=snap(g,640,820,[0,1.7,7.2],[.1,1.42,0],25)}
+ for(const h in hats){if(h==='none')continue;const g=new T.Group();hats[h](g);g.rotation.y=-.4;o['i-'+h]=snap(g,240,240,[0,1.2,3.2],[0,.34,0],28)}
+ for(const t in tops){const g=new T.Group();tops[t](g);g.rotation.y=-.35;o['i-'+t]=snap(g,240,240,[0,.5,4],[0,-.02,0],24)}return o};window.ready=1</script>

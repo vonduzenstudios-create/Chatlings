@@ -1,0 +1,57 @@
+import type { Activity, Appearance, Gear, ItemId, Skill, Slot, Temperament } from '../../shared';
+import type { Spot } from './world';
+
+export interface Social { kind: 'chat' | 'argue' | 'scuffle'; other: number; until: number }
+
+export interface Character {
+  id: number;
+  name: string;
+  /** The viewer this character belongs to, or null for a computer-run resident. */
+  userId: string | null;
+  color: string | null;
+  bornAt: number;
+  appearance: Appearance;
+  gear: Gear;
+  owned: Set<ItemId>;
+  /** Slots their viewer has dressed by hand. New finds no longer replace what is there. */
+  chosen: Set<Slot>;
+  temperament: Temperament;
+  skills: Partial<Record<Skill, number>>;
+  /** Active minutes put towards the next level of each skill. */
+  progress: Partial<Record<Skill, number>>;
+  coins: number;
+
+  x: number; y: number; z: number;
+  heading: number;
+  /** Which way and how far they stand from the middle of the path. */
+  side: number;
+  offX: number; offZ: number;
+  walkSpeed: number;
+  moving: boolean;
+
+  activity: Activity;
+  phase: 'going' | 'doing';
+  /** True when a player asked for this, so they keep at it until told otherwise. */
+  ordered: boolean;
+  doingUntil: number;
+  nextResult: number;
+  spot: Spot | null;
+  /** Points still to walk through. `node` is the path node a point stands on, or -1 for the spot itself. */
+  route: { x: number; y: number; z: number; node: number; road: boolean }[];
+  /** The last path node passed, and where the base line of the walk is now. */
+  lastNode: number;
+  baseX: number; baseY: number; baseZ: number;
+  home: number;
+  inside: boolean;
+
+  social: Social | null;
+  socialReadyAt: number;
+  /** Players fall asleep when they have been silent for long enough. */
+  awakeUntil: number;
+  asleep: boolean;
+  restedUntil: number;
+  /** Real time when a camera last showed them, for the director. */
+  lastSeen: number;
+  /** Latest last. Only players have one. */
+  diary: { at: number; text: string }[];
+}

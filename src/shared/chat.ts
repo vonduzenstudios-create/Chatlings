@@ -1,0 +1,48 @@
+import type { Activity } from './people';
+
+/** Commands are only things for a character to go and do, never how to feel or behave. */
+export type CommandName =
+  | 'birth' | 'fish' | 'train' | 'work' | 'home'
+  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend';
+
+export interface CommandInfo {
+  /** False while the engine has nothing for it yet. Don't show those to viewers. */
+  ready: boolean;
+  /** What the character sets off to do, if anything. */
+  activity: Activity | null;
+  help: string;
+}
+
+export const COMMANDS: Record<CommandName, CommandInfo> = {
+  birth: { ready: true, activity: null, help: 'Join the town' },
+  fish: { ready: true, activity: 'fish', help: 'Catch fish, find loot' },
+  train: { ready: true, activity: 'train', help: 'Get tougher at the dojo' },
+  work: { ready: true, activity: 'work', help: 'Earn coins' },
+  home: { ready: true, activity: 'home', help: 'Rest, then learn faster for a while' },
+  mine: { ready: false, activity: null, help: 'Dig for ore' },
+  chop: { ready: false, activity: null, help: 'Cut wood' },
+  cook: { ready: false, activity: null, help: 'Cook what you caught' },
+  build: { ready: false, activity: null, help: 'Help build the town' },
+  explore: { ready: false, activity: null, help: 'Go and look for something' },
+  arena: { ready: false, activity: null, help: 'Join the next arena' },
+  defend: { ready: false, activity: null, help: 'Defend the town' },
+};
+
+/** What one viewer said since the last tick, already read and understood by the chat code. */
+export interface ChatInput {
+  /** The viewer's Twitch user id. It stays the same when they change their name, so characters are stored under it. */
+  userId: string;
+  name: string;
+  /** Their chat colour, such as "#1e90ff", or null. */
+  color: string | null;
+  /** Their latest command, or null for ordinary talk. Ordinary talk still wakes a sleeping character. */
+  command: CommandName | null;
+}
+
+/** Anywhere chat can come from: Twitch, or the pretend chat used for testing. */
+export interface ChatSource {
+  start(): void | Promise<void>;
+  stop(): void;
+  /** Everyone who spoke since the last call, at most one entry per viewer. The engine calls this once per tick. */
+  drain(): ChatInput[];
+}

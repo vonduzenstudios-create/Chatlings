@@ -1,0 +1,68 @@
+import type { Camera, Object3D } from 'three';
+import type { Gear } from './items';
+import type { Vec3 } from './layout';
+import type { Appearance } from './people';
+
+/**
+ * How the engine uses 3D models. src/models builds all of this; the engine never touches a mesh itself.
+ *
+ * Rules for every model: 1 unit = 1 metre, +y up, standing on y = 0, centred on x and z, front facing +z.
+ *
+ * The screen has two cameras, so each frame goes:
+ *   update(dt) once, then for each camera: prepare(camera), draw.
+ */
+
+/** What is known about a model without loading any 3D code. Lives in src/models/catalogue.ts. */
+export interface ModelInfo {
+  /** Size on the ground at scale 1: w along x, d along z. */
+  w: number; d: number;
+  h: number;
+  /** True for things a camera must not look through, such as houses. */
+  solid: boolean;
+  /** Useful points on the model, measured from its centre: door, seats, wheels… */
+  anchors?: Record<string, Vec3[]>;
+}
+
+export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number }
+
+/** Draws everything that is not a person: buildings, trees, props and vehicles. */
+export interface Field {
+  readonly object: Object3D;
+  add(model: string, at: PlaceOptions): number;
+  move(handle: number, at: PlaceOptions): void;
+  remove(handle: number): void;
+  /** 0 is full day, 1 is full night. Lights up windows and lamps. */
+  setNight(night: number): void;
+  update(dt: number): void;
+  /** Choose the level of detail for this camera. Called before each camera is drawn. */
+  prepare(camera: Camera): void;
+}
+
+export type Clip =
+  | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
+  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry';
+
+export interface FigureLook {
+  appearance: Appearance;
+  gear: Gear;
+  /** Something the activity puts in their hands, shown instead of the held item. */
+  tool?: 'fishing-rod' | 'crate' | null;
+}
+
+/** Draws all the people, from a handful to thousands. */
+export interface Crowd {
+  readonly object: Object3D;
+  add(look: FigureLook): number;
+  remove(i: number): void;
+  setLook(i: number, look: FigureLook): void;
+  setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  setVisible(i: number, visible: boolean): void;
+  /** Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing. */
+  play(i: number, clip: Clip, options?: { fade?: number; speed?: number }): void;
+  update(dt: number): void;
+  prepare(camera: Camera): void;
+}
+
+export interface Models { field: Field; crowd: Crowd }
+/** src/models/index.ts exports a function of this type, called createModels. */
+export type CreateModels = () => Promise<Models>;
