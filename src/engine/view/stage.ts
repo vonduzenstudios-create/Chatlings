@@ -8,7 +8,7 @@ import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
-import { dressGround, makeTerrain } from './terrain';
+import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { WeatherView } from './weather';
 
@@ -29,7 +29,7 @@ export class Stage {
   readonly scene = new THREE.Scene();
   dayTime = 0;
   private renderer: THREE.WebGLRenderer;
-  private terrain = makeTerrain();
+  private terrain: Terrain;
   readonly celebration = new Celebration();
   private sky: Sky;
   private weather = new WeatherView();
@@ -50,6 +50,7 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
+    this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object);
     for (const p of world.placements) models.field.add(p.model, p);

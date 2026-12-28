@@ -7,6 +7,8 @@ const ROCKS: [x: number, z: number, turn: number][] = [
   [8, -8, 0], [-8, -8, 0], [11.7, -8.4, -0.1], [-11.7, -8.4, 0.1], [15.5, -7.6, -0.15], [-15.5, -7.6, 0.15],
   [9.8, -1, 0], [-9.8, -1, 0], [14.2, -0.4, -0.15], [-14.2, -0.4, 0.15],
 ];
+/** One of each kind of ore, in turn. The seed is what picks the kind. */
+const SEEDS = [1, 2, 3, 4];
 /** Three people fit at one rock, this far from its middle. */
 const REACH = 1.75;
 const ROUND = [0, -0.75, 0.75];
@@ -47,6 +49,3 @@ export const buildMine: BuildPlace = (b, plot, gate) => {
   place('handcart', -12.2, 6.2, -0.7);
   for (const [model, x, z, yaw] of [['crate', -7.6, 7.2, 0.3], ['crate', -8.7, 7.5, 0.1], ['barrel', -6.5, 7.5, 0], ['barrel', 12.4, 6.8, 0], ['crate', 13.4, 7.1, 0.5], ['log_pile', 15, 8.4, 0.4], ['sign', 3.4, 7.6, -0.2]] as const) place(model, x, z, yaw);
 };
-
-/** One of each kind of ore, in turn. The seed is what picks the kind. */
-const SEEDS = [1, 2, 3, 4];

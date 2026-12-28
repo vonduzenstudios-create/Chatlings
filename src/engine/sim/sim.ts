@@ -13,6 +13,7 @@ import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
+import { MOUNTAIN_Y } from './rail';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { dig, type Diggings } from './mining';
@@ -264,15 +265,17 @@ export class Sim {
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }
 
-  private hasBed(c: Character) { return !c.homeless || c.activity === 'mine' || this.freeAtCamp(false).length > 0; }
+  /** The mine puts people up for the night, because home is a train ride away: whoever works there, or is still up there. */
+  private sleepsAtMine(c: Character) { return c.activity === 'mine' || this.world.nodes[c.lastNode].y === MOUNTAIN_Y; }
+
+  private hasBed(c: Character) { return !c.homeless || this.sleepsAtMine(c) || this.freeAtCamp(false).length > 0; }
 
   /** A player's order waits until the morning, unless it was the player who sent them to bed. */
   private goToBed(c: Character, keepOrder = true) {
     const order = keepOrder && c.ordered && c.activity !== 'home' ? c.activity : null;
     // Whoever is resting by the fire may be on a seat, and has to lie down.
     if (c.homeless) this.release(c);
-    // The mine puts its people up for the night, because home is a train ride away.
-    this.assign(c, 'home', false, true, c.activity === 'mine');
+    this.assign(c, 'home', false, true, this.sleepsAtMine(c));
     c.resume = order;
   }
 
@@ -294,7 +297,8 @@ export class Sim {
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
-      weight('mine', 0.6 * lean(t.bold) * lean(-t.sociable)),
+      // Seldom, because the trip is long and so is the shift. A few are always up there.
+      weight('mine', 0.3 * lean(t.bold) * lean(-t.sociable)),
       weight('work', 0.9 * lean(-t.sociable)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
