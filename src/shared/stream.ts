@@ -66,6 +66,9 @@ export interface StreamState {
   time: number;
   /** 0 is midnight, 0.5 is noon. */
   dayTime: number;
+  /** Ready to show: "Winter", "Snow". */
+  season: string;
+  weather: string;
   main: CameraInfo;
   alt: CameraInfo;
   /** Soonest first. Seconds until each starts. `joined` is null until people start gathering for it. */
