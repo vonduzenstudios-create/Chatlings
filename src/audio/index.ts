@@ -1,0 +1,223 @@
+import type { Scene } from '../engine';
+import type { Moment } from '../engine/sim/sim';
+import { DEFAULT_MIX, parseMix, type Mix } from './mix';
+import { Desk } from './desk';
+import { HUSH, Jukebox, moodOf } from './jukebox';
+import { mountMixPanel } from './panel';
+import { TownSounds } from './town';
+import type { StingerId } from './band/tunes';
+
+/**
+ * Everything the stream can hear. Give it the scene once a frame.
+ *
+ * OBS lets pages make sound straight away. Other browsers wait for the first click or key press,
+ * so a page opened just to look at the town stays silent until somebody touches it.
+ */
+
+const STORAGE_KEY = 'tpl.sound';
+/** How long a moment can wait for the camera to turn to it, in real seconds. */
+const FRESH = 8;
+/** The countdown can be heard for this many seconds. */
+const TICKS = 5;
+
+export class Sound {
+  readonly ctx = new AudioContext({ latencyHint: 'playback' });
+  mix: Mix;
+  muted = false;
+  private desk: Desk;
+  private jukebox: Jukebox;
+  private town: TownSounds;
+  private waiting: { moment: Moment; since: number }[] = [];
+  private now = 0;
+  private shot = -1;
+  private event: { startsAt: number; left: number } | null = null;
+  private phase: string | null = null;
+  private lastTwo = false;
+  private rests = new Map<string, number>();
+  private timer: number;
+
+  constructor() {
+    this.mix = savedMix();
+    this.desk = new Desk(this.ctx, this.mix);
+    this.jukebox = new Jukebox(this.desk);
+    this.town = new TownSounds(this.desk);
+    const wake = () => void this.ctx.resume();
+    wake();
+    for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
+    // The music keeps its own time, so it carries on when the picture stutters.
+    this.timer = window.setInterval(() => { if (this.audible) this.jukebox.update(); }, 200);
+    void this.rehearse();
+  }
+
+  /** Can anything be heard at all right now? */
+  get audible() { return this.ctx.state === 'running'; }
+  /** The tune that is playing. */
+  get title() { return this.jukebox.title; }
+
+  private async rehearse() {
+    try {
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo']);
+    } catch (error) {
+      console.warn('The fanfares could not be loaded', error);
+    }
+    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang']);
+  }
+
+  setMix(mix: Mix) {
+    this.mix = mix;
+    this.desk.set(this.muted ? { ...mix, all: 0 } : mix);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mix));
+    } catch {
+      // Private windows may refuse storage. The volumes still apply until reload.
+    }
+  }
+
+  mute(muted = !this.muted) {
+    this.muted = muted;
+    this.setMix(this.mix);
+  }
+
+  update(scene: Scene, dt: number) {
+    // Nothing should pile up while nobody can hear it.
+    if (!this.audible) return;
+    this.now += dt;
+    this.countdown(scene);
+    this.battle(scene);
+    this.fireworks(scene);
+    this.moments(scene);
+    this.jukebox.set(moodOf(scene), scene.night);
+    this.town.update(scene, dt);
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    void this.ctx.close();
+  }
+
+  private rested(what: string, seconds: number): boolean {
+    if ((this.rests.get(what) ?? 0) > this.now) return false;
+    this.rests.set(what, this.now + seconds);
+    return true;
+  }
+
+  // --- Events -------------------------------------------------------------
+
+  /** A long fall out of the sky, a tick for each of the last seconds, and a fanfare as it begins. */
+  private countdown({ status, time }: Scene) {
+    const { event, battle, live } = status;
+    if (!event) { this.event = null; return; }
+    const left = event.startsAt - time;
+    const before = this.event?.startsAt === event.startsAt ? this.event.left : null;
+    this.event = { startsAt: event.startsAt, left };
+    // Not for a page that has only just arrived.
+    if (before === null) return;
+    const passed = (moment: number) => before > moment && left <= moment;
+    if (passed(HUSH)) this.town.announce('dive', 0.34);
+    for (let s = TICKS; s >= 1; s--) if (passed(s)) this.jukebox.drum(s <= 3 ? 'blockHigh' : 'blockLow', s <= 3 ? 0.4 : 0.26);
+    if (passed(0)) {
+      if (battle) {
+        this.town.announce('beamUp', 0.3);
+        this.jukebox.drum('taikoLow', 0.7);
+      } else {
+        this.jukebox.sting('eventStart');
+        this.town.announce('cheer', 0.4, 0.9);
+      }
+    }
+    // The last seconds of a contest, more quietly.
+    if (live && live.endsIn > 0 && live.endsIn <= TICKS && this.rested('tick', 0.95)) this.jukebox.drum('blockLow', 0.18);
+  }
+
+  private battle({ status, time }: Scene) {
+    const { battle } = status;
+    const phase = battle?.phase ?? null;
+    if (battle && phase !== this.phase && time - battle.phaseAt < 2) {
+      if (phase === 'entries') {
+        this.desk.duck(0.12, this.jukebox.sting('arenaCall') + 0.5);
+        this.town.announce('thunder', 0.4);
+      }
+      if (phase === 'lift-off') this.town.announce('beamUp', 0.22, 2.2);
+      if (phase === 'drop') this.town.announce('rush', 0.35, 0.2);
+      if (phase === 'fight') this.jukebox.drum('crash', 0.4);
+    }
+    this.phase = phase;
+    const lastTwo = phase === 'fight' && battle!.left === 2;
+    if (lastTwo && !this.lastTwo) this.jukebox.sting('lastTwo');
+    this.lastTwo = lastTwo;
+  }
+
+  private fireworks({ rockets, time, eye }: Scene) {
+    for (const r of rockets) {
+      const distance = Math.hypot(r.x - eye.x, r.y - eye.y, r.z - eye.z);
+      const level = 1 / (1 + (distance / 60) ** 2);
+      this.town.announce('rocket', 0.06 * level, Math.max(0, r.at - time));
+      // Light arrives before sound does.
+      this.town.announce('burst', 0.3 * level, Math.max(0, r.burstsAt - time) + distance / 340);
+    }
+  }
+
+  // --- Moments ------------------------------------------------------------
+
+  /** Good news gets a few notes, but only when the main camera is on the person it is about. */
+  private moments({ moments, shot }: Scene) {
+    for (const moment of moments) this.waiting.push({ moment, since: this.now });
+    this.waiting = this.waiting.filter((w) => this.now - w.since < (w.moment.kind === 'winner' ? 20 : FRESH));
+    const fresh = shot.number !== this.shot;
+    this.shot = shot.number;
+    this.waiting = this.waiting.filter(({ moment, since }) => {
+      if (!moment.subjects.every((id) => shot.subjects.includes(id))) return true;
+      // The winner's fanfare comes with the winner's title, and a birth is told from the first frame.
+      if ((moment.kind === 'winner' || moment.kind === 'birth') && shot.kind !== moment.kind) return true;
+      if (!fresh && moment.kind === 'winner') return true;
+      this.tell(moment, this.now - since);
+      return false;
+    });
+  }
+
+  private tell(m: Moment, late: number) {
+    const sting = (id: StingerId, level = 1, wait = 0) => this.desk.duck(0.4, this.jukebox.sting(id, level, wait) + wait);
+    // On a busy evening there is always somebody with good news. It should still sound like news.
+    const good = (id: StingerId, level: number, wait: number) => { if (this.rested('good news', 6)) sting(id, level, wait); };
+    switch (m.kind) {
+      case 'winner':
+        this.desk.duck(0, this.jukebox.sting('winner'));
+        // They usually win something as well, but one fanfare is enough.
+        this.rests.set('good news', this.now + 12);
+        this.town.announce('cheer', 0.36, 0.3);
+        this.town.announce('cheer', 0.28, 2.4);
+        break;
+      case 'birth': {
+        // They land four and a half seconds after they are born.
+        const falling = 4.5 - late;
+        if (falling > 3) this.town.announce('arrive', 0.22);
+        if (falling > 0) this.town.announce('land', 0.4, falling);
+        if (this.rested('born', 24)) sting('born', 0.8, Math.max(0, falling));
+        break;
+      }
+      case 'catch':
+        this.town.announce('splash', 0.4);
+        good('Uncommon', 0.75, 0.5);
+        break;
+      case 'loot': good(gradeOf(m.score), 0.85, 0.2); break;
+      case 'level': good('level', 0.75, 0.2); break;
+    }
+  }
+}
+
+/** How good a find was, from how much the simulation thinks the cameras should care. */
+export const gradeOf = (score: number): StingerId => (score >= 78 ? 'Epic' : score >= 68 ? 'Rare' : 'Uncommon');
+
+function savedMix(): Mix {
+  try {
+    return parseMix(localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return { ...DEFAULT_MIX };
+  }
+}
+
+/** Starts the sound. Press V on the page to change the volumes. */
+export function createSound(): Sound {
+  const sound = new Sound();
+  mountMixPanel(sound);
+  return sound;
+}
