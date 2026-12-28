@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit && tsc -p website && tsc -p server",
     "test": "vitest run",
+    "start": "vite build && npm run build:website && tsx server/start.ts",
     "town": "tsx server/main.ts",
     "dev:website": "tsx website/dev.ts",
     "build:website": "vite build --config website/vite.config.ts",

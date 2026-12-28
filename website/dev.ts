@@ -11,6 +11,7 @@ setInterval(() => town.tick(1), 1000);
 
 const app = createApp({
   config: {
+    local: true,
     port,
     siteUrl: `http://localhost:${port}`,
     sessionSecret: 'only-for-pretend-players-on-this-computer',

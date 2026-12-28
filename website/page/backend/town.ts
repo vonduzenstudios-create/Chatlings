@@ -1,0 +1,49 @@
+import type { ItemId, Slot, TownApi } from '../../../src/shared';
+import { dress, viewOf, type EquipReply, type Session } from '../../shared/api';
+import type { Backend, Watcher } from './backend';
+
+const LOOK_EVERY = 1000;
+
+/** For a town that runs in the same browser page. */
+export abstract class TownBackend<Town extends TownApi = TownApi> implements Backend {
+  readonly signInUrl = '';
+
+  constructor(protected town: Town, protected userId: string | null) {}
+
+  abstract session(): Promise<Session>;
+
+  async signInAsDemo(userId: string): Promise<void> {
+    this.userId = userId;
+  }
+
+  async signInByName(): Promise<boolean> {
+    return false;
+  }
+
+  async signOut(): Promise<void> {
+    this.userId = null;
+  }
+
+  async equip(slot: Slot, item: ItemId | null): Promise<EquipReply> {
+    return dress(this.town, this.userId!, slot, item);
+  }
+
+  watch({ onCharacter, onConnection }: Watcher): () => void {
+    const send = () => onCharacter(viewOf(this.town, this.userId!));
+    send();
+    onConnection(true);
+    const timer = setInterval(send, LOOK_EVERY);
+    return () => clearInterval(timer);
+  }
+}
+
+/** One viewer's character in the town that the game beside this page is showing. */
+export class GameBackend extends TownBackend {
+  constructor(town: TownApi, userId: string, private name: string) {
+    super(town, userId);
+  }
+
+  async session(): Promise<Session> {
+    return { name: this.name, signIn: { by: 'game' }, channelUrl: null };
+  }
+}

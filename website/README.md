@@ -14,26 +14,32 @@ npm run build:website-demo   # one HTML file that needs no server, website/dist/
 | `server/` | Twitch sign-in, the player's data, live updates |
 | `shared/` | What server and page both use, and the demo town |
 
-## Running it for real
+## Running it with the town
 
-The town program starts the website when `SITE_URL` is set:
+The town program always starts the website:
 
 ```
 npm run build && npm run build:website
 npm run town
 ```
 
-It reads these settings from the environment:
+Without `SITE_URL` it is at http://localhost:8787 and only this computer can open it. No Twitch sign-in is needed there: typing a chat name opens that player's character.
+
+To let players in, set these in the environment:
 
 | Name | Value |
 | --- | --- |
-| `SITE_URL` | Where players reach it, such as `https://play.example.com` |
+| `SITE_URL` | Where players reach it, such as `https://play.example.com`. Turns on Twitch sign-in |
 | `SESSION_SECRET` | At least 32 random characters. Changing it signs everyone out |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | From an application registered at https://dev.twitch.tv/console, with `SITE_URL` + `/auth/callback` as its OAuth redirect URL |
 | `TWITCH_CHANNEL` | Optional: the channel's name, to link to it |
 | `WEBSITE_PORT` | Optional, 8787 by default |
 
 Sign-in asks Twitch for no permissions. The site keeps the player's Twitch id and name in a signed cookie for 30 days, and stores nothing itself.
+
+## Beside the game
+
+`page/beside.tsx` opens the same page as a panel in the stream page, when the town lives in that page (`npm run dev` and the playable link). The panel is narrow while the window is wide, so `styles.css` sizes things by the `.page` element: use `cqw` and `@container`, not `vw` and `@media (max-width)`.
 
 ## Good to know
 

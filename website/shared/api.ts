@@ -12,11 +12,20 @@ export interface DemoPlayer {
   about: string;
 }
 
+/** How someone says which character is theirs. */
+export type SignIn =
+  | { by: 'twitch' }
+  /** Pretend players to try the page as. */
+  | { by: 'demo'; players: DemoPlayer[] }
+  /** Typing a chat name is enough. Only while nobody but the streamer can open the page. */
+  | { by: 'name' }
+  /** The page is open beside the game, which already knows who is chatting. */
+  | { by: 'game' };
+
 export interface Session {
   /** Who is signed in, or null. */
   name: string | null;
-  /** Pretend players to try the page as. Null on the real site, where people sign in with Twitch. */
-  demoPlayers: DemoPlayer[] | null;
+  signIn: SignIn;
   /** The channel's address on Twitch, once there is one. */
   channelUrl: string | null;
 }

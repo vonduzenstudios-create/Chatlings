@@ -1,6 +1,7 @@
 import { chatForPage } from './chat/page';
 import { LocalTown, RemoteFeed, Show } from './engine';
 import { createModels } from './models';
+import { ITEMS, SLOTS, type ItemId } from './shared';
 import { createStreamUi } from './ui';
 
 /**
@@ -15,12 +16,29 @@ const query = new URLSearchParams(location.search);
 interface Source { feed: LocalTown['feed'] | RemoteFeed; tick(dt: number): number; after?(show: Show): void }
 
 function localTown(): Source {
-  const { chat, say } = chatForPage(query);
+  const { chat, say, panel } = chatForPage(query);
   const town = new LocalTown(chat);
   const speed = Number(query.get('speed')) || 1;
   void chat.start();
   // For trying things from the browser console: town.say('Dan', '!birth')
   Object.assign(testing, { sim: town.sim, say });
+  panel?.addButton('My character', 'Opens the character page of whoever you are typing as', async () => {
+    const { toggleCharacterPage } = await import('../website/page/beside');
+    toggleCharacterPage({
+      profile: (id) => town.sim.profile(id),
+      profileOfUser: (userId) => town.sim.profileOfUser(userId),
+      equip: (id, slot, item) => town.sim.equip(id, slot, item),
+      onScreen: () => show.onScreen(),
+    }, panel.viewer);
+  });
+  panel?.addButton('Free clothes', 'For testing: hands whoever you are typing as something for every slot', () => {
+    const profile = town.sim.profileOfUser(panel.viewer().userId);
+    if (!profile) return;
+    for (const slot of SLOTS) {
+      const choice = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === slot && ITEMS[id].grade !== 'Legendary');
+      town.sim.characters[profile.id].owned.add(choice[Math.floor(Math.random() * choice.length)]);
+    }
+  });
   return {
     feed: town.feed,
     tick(dt) {

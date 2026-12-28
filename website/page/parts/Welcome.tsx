@@ -13,12 +13,14 @@ const OUTFITS: Partial<Gear>[] = [
   { hat: 'top-hat', top: 'long-coat' },
 ];
 
-export function Welcome({ session, notice, signInUrl, onDemo }: {
+export function Welcome({ session, notice, signInUrl, onDemo, onName }: {
   session: Session;
   notice: string;
   signInUrl: string;
   onDemo: (userId: string) => void;
+  onName: (name: string) => void;
 }) {
+  const { signIn } = session;
   const [outfit, setOutfit] = useState(0);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -37,10 +39,24 @@ export function Welcome({ session, notice, signInUrl, onDemo }: {
           <h1>You have someone living in this town</h1>
           <p class="lead">See what they are up to right now, change their clothes and check how their skills are coming along.</p>
           {notice && <p class="notice" role="alert">{notice}</p>}
-          {session.demoPlayers ? (
+          {signIn.by === 'name' ? (
+            <form
+              class="by-name"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = String(new FormData(e.currentTarget).get('name')).trim();
+                if (name) onName(name);
+              }}
+            >
+              <label for="name">Your name in chat</label>
+              <input id="name" name="name" maxLength={50} required autocomplete="off" spellcheck={false} />
+              <button class="button">Open my character</button>
+              <p>The town is running on this computer, so there is no Twitch sign-in here.</p>
+            </form>
+          ) : signIn.by === 'demo' ? (
             <div class="demo">
               <h2>Try the page as</h2>
-              {session.demoPlayers.map((p) => (
+              {signIn.players.map((p) => (
                 <button type="button" key={p.userId} onClick={() => onDemo(p.userId)}>
                   <strong>{p.name}</strong>
                   <span>{p.about}</span>
@@ -54,11 +70,16 @@ export function Welcome({ session, notice, signInUrl, onDemo }: {
             </>
           )}
           <p>
-            No character yet? Type <code>!birth</code> in{' '}
-            {session.channelUrl ? <a href={session.channelUrl}>the channel’s chat</a> : 'the channel’s chat'}.
+            No character yet? Type <code>!birth</code> in <ChatPlace session={session} />.
           </p>
         </div>
       </div>
     </main>
   );
+}
+
+/** "the channel’s chat", as a link where there is one. */
+export function ChatPlace({ session: { signIn, channelUrl } }: { session: Session }) {
+  if (signIn.by === 'game') return <>the chat box</>;
+  return channelUrl ? <a href={channelUrl}>the channel’s chat</a> : <>the channel’s chat</>;
 }

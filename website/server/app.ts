@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ITEMS, SLOTS, type ItemId, type Slot, type TownApi } from '../../src/shared';
-import { dress, viewOf, type DemoPlayer, type Session } from '../shared/api';
+import { dress, viewOf, type DemoPlayer, type Session, type SignIn } from '../shared/api';
 import type { Config } from './config';
 import { readCookies, seal, setCookie, unseal } from './cookies';
 import { serveFile } from './files';
@@ -20,6 +20,8 @@ export interface AppOptions {
   webRoot: string | null;
   /** Lets anyone sign in as one of these pretend players. Only for trying the site out. */
   demoPlayers?: DemoPlayer[];
+  /** Lets anyone sign in as whoever they name. Only for a site that nobody else can open. */
+  findPlayer?: (name: string) => TwitchUser | null;
   fetch?: typeof fetch;
 }
 
@@ -33,9 +35,10 @@ class HttpError extends Error {
   }
 }
 
-export function createApp({ config, town, webRoot, demoPlayers, fetch: request = fetch }: AppOptions): Handler {
+export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetch: request = fetch }: AppOptions): Handler {
   const secure = config.siteUrl.startsWith('https://');
   const siteOrigin = new URL(config.siteUrl).origin;
+  const signInWay: SignIn = findPlayer ? { by: 'name' } : demoPlayers ? { by: 'demo', players: demoPlayers } : { by: 'twitch' };
   const redirectUri = `${config.siteUrl}/auth/callback`;
 
   function currentUser(req: IncomingMessage): TwitchUser | null {
@@ -88,7 +91,7 @@ export function createApp({ config, town, webRoot, demoPlayers, fetch: request =
         const user = currentUser(req);
         const session: Session = {
           name: user?.name ?? null,
-          demoPlayers: demoPlayers ?? null,
+          signIn: signInWay,
           channelUrl: config.channelUrl,
         };
         return json(res, 200, session);
@@ -141,6 +144,17 @@ export function createApp({ config, town, webRoot, demoPlayers, fetch: request =
         const player = demoPlayers.find((p) => p.userId === userId);
         if (!player) throw new HttpError(400, 'bad-request');
         res.setHeader('Set-Cookie', sessionCookie({ id: player.userId, name: player.name }));
+        return json(res, 200, { ok: true });
+      }
+
+      case 'POST /auth/name': {
+        if (!findPlayer) throw new HttpError(404, 'not-found');
+        requireSameSite(req);
+        const { name } = await readJson(req);
+        if (typeof name !== 'string') throw new HttpError(400, 'bad-request');
+        const player = findPlayer(name);
+        if (!player) return json(res, 200, { ok: false });
+        res.setHeader('Set-Cookie', sessionCookie(player));
         return json(res, 200, { ok: true });
       }
 
