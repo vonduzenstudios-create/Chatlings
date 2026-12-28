@@ -1,4 +1,4 @@
-import { PRIORITY, type GameBoard } from '../../shared';
+import type { GameBoard } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
@@ -279,6 +279,3 @@ export class Games {
   /** Gone as soon as somebody has won, because the prizes take its place. */
   board(): GameBoard | null { return this.stage === 'playing' ? this.game!.board() : null; }
 }
-
-/** The priority of a line about somebody losing or being caught: players' own names matter to them, residents' don't. */
-export const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);

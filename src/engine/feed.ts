@@ -8,6 +8,7 @@ import type { GameStatus } from './games/game';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import type { GamePose } from './games/game';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 import type { Felled } from './sim/woodland';
@@ -20,7 +21,9 @@ export type Pose =
   /** In street fights. */
   | BrawlPose
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
-  | SneakPose;
+  | SneakPose
+  /** In games. */
+  | GamePose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {

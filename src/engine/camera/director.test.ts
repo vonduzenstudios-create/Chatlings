@@ -44,7 +44,8 @@ it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its
     if (status.live && !kind.startsWith('opening')) {
       const venues = status.event!.places.map((id) => PLACE_NAMES[id]);
       if (subjects.length) expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
-      else expect(venues).toContain(main.place);
+      // A game may be played all over town.
+      else if (!status.game) expect(venues).toContain(main.place);
     }
   }
   const opening = kinds.indexOf('opening-swoop');

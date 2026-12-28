@@ -1,4 +1,4 @@
-import type { GameBoard, ItemId, Skill, Vec3 } from '../../shared';
+import { PRIORITY, type GameBoard, type ItemId, type Skill, type Vec3 } from '../../shared';
 import type { Ground } from '../brawl/ground';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
@@ -13,6 +13,9 @@ import type { World } from '../sim/world';
  */
 
 export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
+
+/** `box-sneeze` is the same sneeze under a cardboard box. */
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
@@ -145,3 +148,6 @@ export interface GameStatus<Facts = unknown> {
   spots: GameSpot[];
   facts: Facts | null;
 }
+
+/** The priority of a line about somebody losing or being caught: players' own names matter to them, residents' don't. */
+export const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);

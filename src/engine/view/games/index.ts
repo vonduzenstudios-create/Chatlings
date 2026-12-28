@@ -3,6 +3,7 @@ import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameId, GameStatus } from '../../games/game';
 import type { Celebration } from '../celebration';
+import { hideView } from './hide';
 
 /** What a game puts into the world besides people: its scenery, its beast, its effects. */
 export interface GameView {
@@ -13,7 +14,7 @@ export interface GameView {
   prepare?(camera: THREE.PerspectiveCamera, pixels: number): void;
 }
 
-export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {};
+export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = { hide: hideView };
 
 /** Makes the view of a game the first time it is played, and keeps it up to date. */
 export class GameViews {
