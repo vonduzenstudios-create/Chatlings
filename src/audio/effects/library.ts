@@ -256,6 +256,10 @@ export const ONE_SHOTS = {
   slurp: { versions: 3, make: (r) => layer(0.75, [filter(shape(noise(0.6, r), (t) => swell(t, 0, 0.6) * (0.5 + 0.5 * Math.sin(t * TAU * (31 + r() * 0.01)))), 'band', (t) => mix(900, 2600, t / 0.6), 2.2), 0, 1], [bubbles(r, 0.5, 6, 500, 1300), 0.08, 0.3]) },
   /** A ladle against the side of a pot. */
   ladle: { versions: 3, make: (r) => layer(0.8, [metal(1150 + r() * 260, 0.07, [1, 2.7, 4.3]), 0.1, 0.5], [bubbles(r, 0.7, 7, 260, 700), 0, 0.35]) },
+  /** Water finding its way down inside a mountain. */
+  drip: { versions: 4, make: (r) => { const hz = 700 + r() * 700; return layer(0.9, ...[1, 0.3, 0.12].map((level, i): [Sound, number, number] => [tone(0.12, (t) => hz * (1 + t * 5), (t) => decay(t, 0.014)), i * 0.23, level])); } },
+  /** A mine cart that nobody has oiled. */
+  cart: { versions: 2, make: (r) => layer(3.2, [filter(shape(noise(3, r), (t) => swell(t, 0, 3)), 'low', 260), 0, 1.6], ...Array.from({ length: 5 }, (_, i): [Sound, number, number] => [filter(tone(0.34, (t) => 640 + 190 * Math.sin((t / 0.34) * Math.PI) + r() * 12, (t) => swell(t, 0, 0.34), (p) => (p < 0.5 ? 1 : -1)), 'band', 1500, 3), 0.25 + i * 0.52, 0.22]), ...Array.from({ length: 9 }, (_, i): [Sound, number, number] => [metal(420 + r() * 60, 0.03), 0.2 + i * 0.31, 0.25])) },
   coins: { versions: 4, make: coins },
   hammer: { versions: 2, make: (r) => layer(0.3, [knock(r, 0.12, 1100, 0.012, 3), 0, 2], [metal(1900, 0.03), 0, 0.3], [thump(200, 100, 0.02), 0, 0.5]) },
   flutter: { versions: 1, make: (r) => shape(filter(noise(1.4, r), 'band', 900, 0.7), (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 34))) * swell(t, 0, 1.4)) },

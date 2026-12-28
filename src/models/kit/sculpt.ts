@@ -27,7 +27,7 @@ export const Motion = {
 } as const;
 
 /** The height of a clump of leaves is kept in steps of this many to a metre. */
-export const SHED_STEPS = 50;
+export const SHED_STEPS = 25;
 
 interface Common {
   /** Darkens (or lightens) from the bottom of this piece to its top. */
