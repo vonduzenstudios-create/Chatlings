@@ -10,10 +10,11 @@ import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
-import type { Character, Find, Social } from './character';
+import { Games } from '../games/runner';
+import { isAway, type Character, type Find, type Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Crowd } from './crowd';
-import { Schedule, type Contest, type OpenEvent } from './events';
+import { EVENTS, Schedule, type Contest, type OpenEvent } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
@@ -104,6 +105,7 @@ export class Sim {
   readonly arena: Arena;
   readonly brawls: Brawls;
   readonly woodland: Woodland;
+  readonly games: Games;
   readonly scrapyard: Scrapyard;
   private diggings: Diggings;
   /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
@@ -137,12 +139,7 @@ export class Sim {
       random: this.r,
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
-      freeUp: (c) => {
-        if (c.social) this.endSocial(c, false);
-        if (c.brawl) this.brawls.drop(c);
-        if (c.sneak) this.scrapyard.leave(c, true);
-        if (c.show) this.endShow(c);
-      },
+      freeUp: (c) => this.freeUp(c),
       settle: (c) => this.place(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
@@ -179,6 +176,30 @@ export class Sim {
     this.standing = new Standing(this.world, ground);
     this.lanes = new Lanes(this.world.nodes, ground);
     this.crowd = new Crowd(this.characters, ground);
+    this.games = new Games({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      world: this.world,
+      ground,
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      tell: (priority, who, text, more) => this.emit(priority, 'game', who, text, more),
+      send: (p, node, end, hurry = 1) => this.send(p.c, node, end, hurry),
+      stride: (p, dt) => {
+        const there = this.stride(p.c, dt);
+        p.speed = p.c.moving ? p.c.walkSpeed * p.c.pace * p.c.hurry : 0;
+        return there;
+      },
+      wayTo: (c, node) => this.wayTo(c, node),
+      put: (p, x, y, z, heading) => this.put(p.c, x, y, z, heading),
+      nodeBy: (x, z) => this.nodeBy(x, z),
+      freeUp: (c) => this.freeUp(c),
+      resume: (c) => this.resumeLife(c),
+      announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
+      moment: (m) => this.moment(m),
+      finish: (event, places, won, together) => this.finishGame(event, places, won, together),
+    });
     this.diggings = {
       get time() { return sim.time; },
       random: this.r,
@@ -215,6 +236,8 @@ export class Sim {
       if (c.abed) return c;
     } else if (c.abed) this.getUp(c);
     if (m.command === 'arena') this.arena.enter(c);
+    const game = m.command && gameOf(m.command);
+    if (game) this.games.enter(c, game);
     const activity = m.command && COMMANDS[m.command].activity;
     if (activity) this.assign(c, activity, true);
     return c;
@@ -258,12 +281,12 @@ export class Sim {
     this.mindTheHour();
     this.runSchedule();
     this.lookOutside();
-    if (this.arena.step(dt)) this.schedule.open!.end = this.time;
+    if (this.arena.step(dt) || this.games.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
     for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.scrapyard.step(dt);
     this.crowd.sort(this.time);
-    for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
+    for (const c of this.characters) if (!isAway(c) && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -387,6 +410,8 @@ export class Sim {
     c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
     c.activity = activity;
     c.ordered = ordered;
+    // They set out for it when the game lets them go.
+    if (c.game) { c.phase = 'going'; return; }
     if (!bunk && (activity !== 'home' || c.homeless)) this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
     else this.setOut(c, bunk ? this.world.boardingHouse : c.home, null);
     c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
@@ -467,6 +492,14 @@ export class Sim {
   }
 
   private walk(c: Character, dt: number) {
+    if (this.stride(c, dt)) this.arrive(c);
+    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
+    else c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
+    this.place(c);
+  }
+
+  /** Moves someone on along their route, past everybody they meet. True once they are there. */
+  private stride(c: Character, dt: number): boolean {
     this.crowd.look(c, this.time);
     if (this.trainInTheWay(c)) c.queues = true;
     if (c.queues) {
@@ -475,9 +508,9 @@ export class Sim {
       c.pace = 0.35;
       c.moving = this.stepAside(c, (x - c.baseX) / d, (z - c.baseZ) / d, c.aside, dt * c.pace) > 0.08;
       this.place(c);
-      return;
+      return false;
     }
-    let left = c.walkSpeed * c.pace * dt;
+    let left = c.walkSpeed * c.pace * c.hurry * dt;
     c.moving = true;
     while (left > 0 && c.route.length) {
       const next = c.route[0];
@@ -496,14 +529,79 @@ export class Sim {
       left = 0;
       // Ease over to where there is room, and back onto the route in time to arrive.
       const aside = c.route.length > 1 ? c.aside : Math.max(-d * 0.7, Math.min(d * 0.7, c.aside));
-      const { offX, offZ } = c, speed = c.walkSpeed * c.pace;
+      const { offX, offZ } = c, speed = c.walkSpeed * c.pace * c.hurry;
       this.stepAside(c, dx / d, dz / d, aside, dt);
       c.heading = turnTo(c.heading, Math.atan2((dx / d) * speed + (c.offX - offX) / dt, (dz / d) * speed + (c.offZ - offZ) / dt), dt * 7);
     }
-    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
-    c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
-    if (!c.route.length) this.arrive(c);
     this.place(c);
+    return !c.route.length;
+  }
+
+  // --- Lending people to a game -------------------------------------------
+
+  /** Breaks off whatever somebody is caught up in, so that an event can have them. */
+  private freeUp(c: Character) {
+    if (c.social) this.endSocial(c, false);
+    if (c.brawl) this.brawls.drop(c);
+    if (c.sneak) this.scrapyard.leave(c, true);
+    if (c.show) this.endShow(c);
+  }
+
+  private send(c: Character, node: number, end: Vec3 | null, hurry: number) {
+    this.findFeet(c);
+    c.hurry = hurry;
+    c.inside = false;
+    this.route(c, node, end);
+  }
+
+  private put(c: Character, x: number, y: number, z: number, heading = c.heading) {
+    [c.x, c.y, c.z, c.heading] = [x, y, z, heading];
+    c.route = [];
+    // Worked out only when they walk again.
+    c.lastNode = -1;
+  }
+
+  /** After somebody was put down anywhere: which path are they on? */
+  private findFeet(c: Character) {
+    if (c.lastNode >= 0) return;
+    c.lastNode = this.nodeBy(c.x, c.z);
+    c.baseY = c.y;
+  }
+
+  /** The nearest path node with nothing in between, or just the nearest one. */
+  private nodeBy(x: number, z: number): number {
+    const { nodes } = this.world, { ground } = this.brawls;
+    const far = nodes.map((n) => ({ n, d: Math.hypot(n.x - x, n.z - z) })).sort((a, b) => a.d - b.d).slice(0, 6);
+    return (far.find(({ n }) => ground.clear({ x, z }, n)) ?? far[0]).n.id;
+  }
+
+  private wayTo(c: Character, node: number): number {
+    const from = c.lastNode >= 0 ? c.lastNode : this.nodeBy(c.x, c.z);
+    const n = this.world.nodes[from];
+    return Math.hypot(n.x - c.x, n.z - c.z) + this.lanes.length(from, node);
+  }
+
+  /** Back to what they were doing, or to whatever they have been told to do since, from where they are now. */
+  private resumeLife(c: Character) {
+    this.findFeet(c);
+    [c.hurry, c.moving, c.phase, c.route] = [1, false, 'going', []];
+    this.place(Object.assign(c, { baseX: c.x, baseY: c.y, baseZ: c.z, offX: 0, offZ: 0 }));
+    const { resume } = c;
+    if (c.abed && this.night) this.goToBed(c);
+    else this.assign(c, c.activity, c.ordered);
+    c.resume = resume;
+  }
+
+  /** The result of a game. The runner has given the winner their moment on camera. */
+  private finishGame(event: string, [best]: Character[][], won: string, together: boolean) {
+    if (together) {
+      this.announce(event, `is over. The town ${won}`, 'event-end');
+      return;
+    }
+    const [winner] = best;
+    this.emit(PRIORITY.event, 'event-end', [winner], won);
+    const item = rollLoot(this.r, 20);
+    this.reward(winner, item, `won ${oneOf(item, item.grade)} in ${event.toLowerCase()}`, { prize: true, after: this.time + PRIZE_WAITS });
   }
 
   /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
@@ -894,7 +992,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !c.arena && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -977,6 +1075,10 @@ export class Sim {
         this.arena.openEntries(gathering);
         return;
       }
+      if (def.kind === 'game') {
+        this.games.openEntries(gathering, def.id);
+        return;
+      }
       // Some people drop what they are doing and go. Players who were given an order stay with it.
       for (const c of this.characters) {
         if (c.asleep) continue;
@@ -989,6 +1091,11 @@ export class Sim {
     if (started?.def.kind === 'arena') {
       if (!this.arena.liftOff()) {
         this.announce('Arena', 'is called off, because nobody came to fight');
+        started.end = this.time;
+      }
+    } else if (started?.def.kind === 'game') {
+      if (!this.games.begin()) {
+        this.announce(started.def.name, 'is called off, because nobody came');
         started.end = this.time;
       }
     } else if (started) {
@@ -1094,7 +1201,8 @@ export class Sim {
   isTakingPart(c: Character): boolean {
     const { open } = this.schedule;
     if (open?.def.kind === 'arena') return this.arena.inBattle(c);
-    return !!open && !c.arena && !c.brawl && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
+    if (open?.def.kind === 'game') return this.games.has(c);
+    return !!open && !isAway(c) && !c.brawl && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
   // --- Reporting ----------------------------------------------------------
@@ -1144,7 +1252,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => !c.arena && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !isAway(c) && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const money = c.banked > c.coins ? `has ${coins(c.banked)} in the bank` : c.coins > 0 && `is carrying ${coins(c.coins)}`;
@@ -1155,6 +1263,7 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && onIsland(c.z)) return ISLAND_NAME;
     if (c.arena) return 'Up in the air';
+    if (c.game?.place) return c.game.place;
     if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
@@ -1169,6 +1278,7 @@ export class Sim {
   /** What a character is up to, as the end of a sentence that starts "Rook is…". */
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
+    if (c.game) return c.game.doing;
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
@@ -1241,10 +1351,10 @@ export class Sim {
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
-      walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
+      walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -1408,6 +1518,9 @@ function makeRoom({ sit, place, z }: Spot): { ahead: number; turn: number } | nu
 }
 
 const coins = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'coin' : 'coins'}`;
+
+/** The game that a command joins, if it is for one. */
+const gameOf = (command: string) => EVENTS.find((e) => e.kind === 'game' && e.command === `!${command}`)?.id;
 
 const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 

@@ -69,6 +69,9 @@ export class Lanes {
     return out;
   }
 
+  /** Metres from one node to another along the shortest way. */
+  length(from: number, to: number) { return this.lengths[to * this.nodes.length + from]; }
+
   private key(a: number, b: number) { return a * this.nodes.length + b; }
 
   /** `habit`, from 0 to 1, is how far to the right this person likes to walk. */

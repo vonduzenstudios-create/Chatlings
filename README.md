@@ -28,6 +28,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
 | `src/engine/arena/` | The arena battle: a new island for every battle, sized by the number of fighters (`island.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
+| `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
@@ -47,6 +48,19 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 - **Sounds and voices** (`src/audio/effects/`): calculated when the page opens. There are no recordings.
 - **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
 - OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
+
+## Games
+
+A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, walking or beaming people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
+
+1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
+2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
+3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there.
+4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
+
+The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
+
+For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
 ## Materials
 

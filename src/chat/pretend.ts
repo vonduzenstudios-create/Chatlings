@@ -22,7 +22,7 @@ const TALK = ['lol', 'LETS GOOO', 'where am i on the map', 'is that me by the do
 /** What people get wrong, so testing covers more than tidy input. */
 const FUMBLES = ['!fihs', '! fish', '!FISH', '!fish!!', 'fish', 'try !work', '!dance', '!'];
 /** Everything a character can be sent to do. */
-const ORDERS = (Object.keys(COMMANDS) as CommandName[]).filter((c) => COMMANDS[c].ready && (COMMANDS[c].activity || c === 'arena'));
+const ORDERS = (Object.keys(COMMANDS) as CommandName[]).filter((c) => COMMANDS[c].ready && c !== 'birth');
 
 interface Viewer extends Omit<ChatMessage, 'text'> {
   born: boolean;

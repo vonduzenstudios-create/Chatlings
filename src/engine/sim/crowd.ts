@@ -1,5 +1,5 @@
 import { onRoad, type Ground } from '../brawl/ground';
-import type { Character } from './character';
+import { isGone, type Character } from './character';
 import { PIER, RAIL_Z, SHORE_Z } from './world';
 
 /**
@@ -78,7 +78,7 @@ export class Crowd {
     let walkers = 0;
     for (let i = 0; i < characters.length; i++) {
       const c = characters[i];
-      if (c.inside || c.arena) continue;
+      if (isGone(c)) continue;
       if (c.phase === 'going') walkers++;
       const k = cellZ(c.z) * COLUMNS + cellX(c.x);
       this.next[i] = first[k];
@@ -94,7 +94,7 @@ export class Crowd {
       for (let k = this.first[j * COLUMNS + i]; k >= 0 && room > enough && left > 0; k = this.next[k]) {
         const o = this.characters[k];
         left--;
-        if (!o.inside && !o.arena) room = Math.min(room, Math.hypot(o.x - x, o.z - z));
+        if (!isGone(o)) room = Math.min(room, Math.hypot(o.x - x, o.z - z));
       }
     return room;
   }
@@ -125,7 +125,7 @@ export class Crowd {
         left--;
         if (k === c.id) continue;
         const o = characters[k];
-        if (o.inside || o.arena) continue;
+        if (isGone(o)) continue;
         let rx = o.x - c.x, rz = o.z - c.z, size = CLEAR;
         if (isAsleep(o)) size = 1.15;
         else if (isKnockedOut(o)) {
@@ -136,9 +136,9 @@ export class Crowd {
         }
         const along = rx * ux + rz * uz;
         if (along < -0.35 || along > 4.5 || (last && along > d + 0.3)) continue;
-        const speed = o.brawl ? o.brawl.speed : o.moving ? o.walkSpeed * o.pace : 0;
+        const speed = o.brawl ? o.brawl.speed : o.game ? o.game.speed : o.moving ? o.walkSpeed * o.pace : 0;
         const hx = Math.sin(o.heading) * speed, hz = Math.cos(o.heading) * speed;
-        const theirs = hx * ux + hz * uz, closing = c.walkSpeed - theirs;
+        const theirs = hx * ux + hz * uz, closing = c.walkSpeed * c.hurry - theirs;
         let until = 0;
         if (along > size) {
           if (closing < 0.05) {
@@ -158,7 +158,7 @@ export class Crowd {
           // They only ever wait for someone nearer to the railway than themselves, so nobody can end up waiting for each other.
           // Nor for someone who was in the queue until a fight broke out, and may lie there for minutes.
           if (o.queues && !o.brawl && o.toTrack < c.toTrack) c.queues = true;
-          else if (theirs > 0.3) c.pace = Math.min(c.pace, Math.max(0.5, (theirs / c.walkSpeed) * (along < 0.7 ? 0.8 : 1)));
+          else if (theirs > 0.3) c.pace = Math.min(c.pace, Math.max(0.5, (theirs / (c.walkSpeed * c.hurry)) * (along < 0.7 ? 0.8 : 1)));
         }
         // Someone lying down takes up more room than someone standing.
         side[n] = now + then + (size - CLEAR) * Math.sign(-then);

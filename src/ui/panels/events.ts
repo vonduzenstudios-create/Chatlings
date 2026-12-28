@@ -1,4 +1,4 @@
-import type { ArenaState, EventResults, Medal, StreamState } from '../../shared';
+import type { ArenaState, EventResults, GameBoard, Medal, StreamState } from '../../shared';
 import { el, setText } from '../dom';
 import { clock, count, wait } from '../format';
 
@@ -10,7 +10,7 @@ const FIGHTERS_SHOWN = 3;
 const KNOCKOUTS_SHOWN = 4;
 const JUST_NOW = 3;
 
-type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'results' | 'pool'>;
+type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board' | 'results' | 'pool'>;
 interface Row { rank?: string; medal?: Medal; who: string; player: boolean; what: string }
 interface Block { heading: string; rows: Row[] }
 
@@ -21,7 +21,8 @@ function resultsToShow({ results, arena, ...open }: Shown): EventResults | null 
 
 /** The top of the panel: a name, a number, and a line under each. */
 export function headline(state: Shown): [title: string, value: string, note: string, until: string] {
-  const { live, upcoming, arena } = state;
+  const { live, upcoming, arena, board } = state;
+  if (board) return [board.name, board.value, board.note, board.until];
   if (arena) return battle(arena);
   const results = resultsToShow(state);
   if (results) return [results.event, 'Over', results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored', ''];
@@ -37,9 +38,14 @@ function battle({ phase, left, storm, winner }: ArenaState): [string, string, st
   return ['Arena', `${count(left)} left`, storm.closing ? 'The storm is closing in' : 'Storm closes in', clock(storm.seconds)];
 }
 
+/** Empty lists are left out. */
+const boardBlocks = ({ blocks }: GameBoard): Block[] => blocks.filter((b) => b.rows.length)
+  .map(({ heading, rows }) => ({ heading, rows: rows.map(({ rank, name, player, text }) => ({ rank, who: name, player, what: text })) }));
+
 /** What fills the space between the headline and the later events. */
 export function blocks(state: Shown): Block[] {
-  const { live, entrants, arena } = state;
+  const { live, entrants, arena, board } = state;
+  if (board) return boardBlocks(board);
   const results = resultsToShow(state);
   if (results) return prizes(results);
   if (arena && arena.phase !== 'fight' && arena.phase !== 'won') return [];
@@ -99,7 +105,7 @@ export class EventsPanel {
   }
 
   update(state: Shown): void {
-    const { live, upcoming, arena } = state;
+    const { live, upcoming, arena, board } = state;
     const showsNext = !live && !resultsToShow(state);
     const next = showsNext ? upcoming[0] : undefined;
     const open = openEvent({ live, upcoming });
@@ -114,7 +120,7 @@ export class EventsPanel {
       setText(this.until, until);
     }
 
-    this.joined.hidden = typeof open?.joined !== 'number' || arena !== null;
+    this.joined.hidden = typeof open?.joined !== 'number' || arena !== null || board !== null;
     this.showJoined(open?.joined ?? Infinity);
     setText(this.pool, coins(state.pool ?? 0));
 
