@@ -14,7 +14,9 @@ On Windows, double-click `Start the town.cmd` instead of typing `npm start`. It 
 
 With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as.
 
-On the stream page, press **L** to move and resize the panels by dragging. "Copy layout" gives the text to paste into `src/ui/layout.ts`, which sets the positions for everyone.
+On the stream page, press **V** for the volumes. "Copy volumes" gives the text to paste into `src/audio/mix.ts`, which sets them for everyone.
+
+Press **L** to move and resize the panels by dragging. "Copy layout" gives the text to paste into `src/ui/layout.ts`, which sets the positions for everyone.
 
 ## Who works where
 
@@ -27,12 +29,22 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/arena/` | The arena battle: the island's plan, the fighting, the storm. No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
+| `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
 | `src/models/` | Buildings, props, vehicles, people, animation, and the size list in `catalogue.ts` | `createModels(): Promise<Models>` |
 | `website/` | The player's character page and its small server | |
 | `server/` | The town program: keeps the simulation running, feeds the stream page, starts the website | `Town` |
 | `docs/reference/` | Code behind the approved mockups, to borrow looks and colours from | |
 
 Two files are shared but belong to one job: the models work owns `src/shared/items.ts` (an item is added together with its model) and `src/models/catalogue.ts`.
+
+## Sound
+
+`npm run dev` and `sounds.html` give a page with a button for every tune and sound. `npx vite build --mode sounds` builds that page alone.
+
+- **Music** (`src/audio/band/`): the tunes are written out in `tunes.ts` as chords and a melody, for this game, so nobody else can claim them. `arrange.ts` decides who plays what, afresh each time. `make_samples.py` recorded the instruments, from a soundfont with an MIT licence.
+- **Sounds and voices** (`src/audio/effects/`): calculated when the page opens. There are no recordings.
+- **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
+- OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
 
 ## Chat
 
@@ -59,7 +71,7 @@ Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. T
 
 ```
 chat ──ChatInput[]──▶ sim ──characters, moments──▶ director ──cameras──▶ world view (uses models)
-                       │                               │
+                       │                               │──Scene──▶ sound
                        ├──GameEvent──▶ ticker, diaries └──StreamState──▶ stream screen
                        └──TownApi──▶ website
 ```

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
+import type { Rocket } from '../scene';
 
 /** Fireworks and confetti. Everything is worked out on the graphics card from when each speck was launched. */
 
@@ -54,6 +55,7 @@ export class Celebration {
   readonly object: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private next = 0;
   private busyUntil = -Infinity;
+  private rockets: Rocket[] = [];
 
   constructor() {
     const g = new THREE.BufferGeometry();
@@ -100,6 +102,7 @@ export class Celebration {
       const x = centre.x + (Math.random() - 0.5) * 34, z = centre.z - 4 + (Math.random() - 0.5) * 22;
       const height = 15 + Math.random() * 10;
       const color = COLORS[n % COLORS.length], other = COLORS[(n + 2) % COLORS.length];
+      this.rockets.push({ x, y: centre.y + height, z, at: start, burstsAt: start + FUSE });
       // The rocket: a short tail of sparks climbing to where it bursts.
       for (let k = 0; k < 8; k++)
         this.launch({ x, y: centre.y, z }, { x: 0, y: (height + 1.6 * FUSE * FUSE) * 2.2 / (1 - Math.exp(-2.2 * FUSE)), z: 0 }, COLORS[5], start + k * 0.03, FUSE, 0.35 - k * 0.03, 0);
@@ -110,6 +113,13 @@ export class Celebration {
       }
     }
     this.sent();
+  }
+
+  /** Every rocket launched since the last time this was asked. */
+  takeRockets(): Rocket[] {
+    const { rockets } = this;
+    this.rockets = [];
+    return rockets;
   }
 
   /** A small burst of sparks, as when someone is knocked out. */

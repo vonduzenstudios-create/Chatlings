@@ -1,0 +1,368 @@
+import type { Scene } from '../engine';
+import type { Person } from '../engine/feed';
+import { ISLAND } from '../engine/arena/island';
+import { circleAt } from '../engine/arena/storm';
+import { trainAt, TRAIN_LENGTH } from '../engine/sim/transit';
+import { PLATFORM, PIER, RAIL_Z, ROADS_X, ROADS_Z, ROAD_WIDTH, SHORE_Z } from '../engine/sim/world';
+import type { Clip, ItemId, Vec3 } from '../shared';
+import { toBuffer, type Desk } from './desk';
+import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
+import { babble, grunt, voiceOf, type Mood } from './effects/voices';
+
+/** What the main camera can hear: the sea, the train, footsteps, people talking. Everything fades with distance. */
+
+/** People further from the camera than this make no sound of their own. */
+const EARSHOT = 24;
+/** Only this many people are listened to at once, nearest first. */
+const HEARD = 7;
+/** No more than this many short sounds at a time. */
+const MOST = 26;
+
+/** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer';
+export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
+  walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
+  run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
+  carry: { every: 1, at: [[0, 'step'], [0.5, 'step']] },
+  punch: { every: 1.5, at: [[0.135, 'jab'], [0.69, 'cross']] },
+  kick: { every: 1.4, at: [[0.644, 'kick']] },
+  swing: { every: 1.15, at: [[0.42, 'swing']] },
+  fish: { every: 8, at: [[4.9, 'nibble']] },
+  talk: { every: 4, at: [[0.15, 'talk']] },
+  argue: { every: 2.6, at: [[0.05, 'argue'], [1.35, 'argue']] },
+  wave: { every: 1.8, at: [[0.2, 'hey']] },
+  cheer: { every: 1.1, at: [[0.2, 'hooray']] },
+  hammer: { every: 1.1, at: [[0.6, 'hammer']] },
+};
+
+interface Running { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode; level: number }
+
+/** A sound's place, as heard from the camera. */
+interface Heard { level: number; pan: number; distance: number }
+
+export class TownSounds {
+  private loops = new Map<LoopName, Running | 'coming'>();
+  private shots = new Map<string, AudioBuffer>();
+  private kept = new Map<string, AudioBuffer>();
+  private playing = 0;
+  private bodies = new Map<number, { clip: Clip; time: number }>();
+  /** Things that must not come too often: when each may next happen, in seconds of `now`. */
+  private rests = new Map<string, number>();
+  private now = 0;
+  private trainRan = false;
+  private trainStood = false;
+  private landing = new Map<number, number>();
+
+  constructor(private desk: Desk, private random: () => number = Math.random) {}
+
+  update(scene: Scene, dt: number) {
+    this.now += dt;
+    this.surroundings(scene);
+    this.nowAndThen(scene);
+    this.people(scene);
+  }
+
+  // --- Playing sounds -----------------------------------------------------
+
+  private heard(scene: Scene, at: Vec3, reference: number): Heard {
+    const { eye, right } = scene;
+    const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+    const distance = Math.hypot(dx, dy, dz);
+    return { distance, level: 1 / (1 + (distance / reference) ** 2), pan: Math.max(-1, Math.min(1, (dx * right.x + dz * right.z) / Math.max(4, distance))) * 0.75 };
+  }
+
+  private emit(buffer: AudioBuffer, level: number, pan: number, o: { rate?: number; far?: number; wait?: number; loud?: boolean } = {}) {
+    if (level < 0.004 || (this.playing >= MOST && !o.loud)) return;
+    const { ctx } = this.desk;
+    const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: o.rate ?? 1 });
+    const gain = new GainNode(ctx, { gain: level }), side = new StereoPannerNode(ctx, { pan }), echo = new GainNode(ctx, { gain: 0.12 + (o.far ?? 0) * 0.5 });
+    source.connect(gain).connect(side).connect(this.desk.into(o.loud ? 'moments' : 'town'));
+    side.connect(echo).connect(this.desk.townEcho);
+    this.playing++;
+    source.onended = () => {
+      this.playing--;
+      side.disconnect();
+      echo.disconnect();
+    };
+    source.start(ctx.currentTime + (o.wait ?? 0));
+  }
+
+  private shot(name: OneShot): AudioBuffer {
+    const version = Math.floor(this.random() * ONE_SHOTS[name].versions), key = `${name}${version}`;
+    let buffer = this.shots.get(key);
+    if (!buffer) this.shots.set(key, (buffer = toBuffer(makeOneShot(name, this.random, version))));
+    return buffer;
+  }
+
+  /** Play something at a place in the world. */
+  at(scene: Scene, name: OneShot, place: Vec3, level: number, reference = 9, wait = 0) {
+    const h = this.heard(scene, place, reference);
+    if (h.level * level > 0.004) this.emit(this.shot(name), h.level * level, h.pan, { rate: 0.94 + this.random() * 0.12, far: 1 - h.level, wait });
+  }
+
+  /** Play something for the whole audience, wherever the camera is. */
+  announce(name: OneShot, level: number, wait = 0) { this.emit(this.shot(name), level, 0, { wait, loud: true }); }
+
+  /** Makes sounds that will be needed soon, one at a time, so that none of them holds up the picture. */
+  async rehearse(names: OneShot[]) {
+    for (const name of names) {
+      for (let v = 0; v < ONE_SHOTS[name].versions; v++) {
+        const key = `${name}${v}`;
+        if (!this.shots.has(key)) this.shots.set(key, toBuffer(makeOneShot(name, this.random, v)));
+        await new Promise((next) => setTimeout(next, 30));
+      }
+    }
+  }
+
+  private rested(what: string, seconds: number): boolean {
+    if ((this.rests.get(what) ?? 0) > this.now) return false;
+    this.rests.set(what, this.now + seconds);
+    return true;
+  }
+
+  // --- Things that go on --------------------------------------------------
+
+  private loop(name: LoopName, level: number, pan = 0, rate = 1) {
+    let l = this.loops.get(name);
+    if (!l) {
+      if (level < 0.004) return;
+      this.loops.set(name, 'coming');
+      setTimeout(() => {
+        const { ctx } = this.desk;
+        const source = new AudioBufferSourceNode(ctx, { buffer: toBuffer(makeLoop(name, this.random)), loop: true });
+        const gain = new GainNode(ctx, { gain: 0 }), side = new StereoPannerNode(ctx);
+        source.connect(gain).connect(side).connect(this.desk.into('town'));
+        source.start(0, this.random() * source.buffer!.duration);
+        this.loops.set(name, { source, gain, pan: side, level: 0 });
+      });
+      return;
+    }
+    if (l === 'coming') return;
+    const { currentTime } = this.desk.ctx;
+    // Follow the camera smoothly, but quickly enough to match a cut.
+    if (Math.abs(level - l.level) > 0.002 || (level === 0 && l.level > 0)) {
+      l.gain.gain.setTargetAtTime(level, currentTime, 0.16);
+      l.level = level;
+    }
+    l.pan.pan.setTargetAtTime(pan, currentTime, 0.1);
+    l.source.playbackRate.setTargetAtTime(rate, currentTime, 0.1);
+  }
+
+  private surroundings(scene: Scene) {
+    const { eye, night, status, time, people } = scene;
+    const { battle } = status;
+    const toIsland = Math.hypot(eye.x - ISLAND.x, eye.z - ISLAND.z);
+    const onIsland = toIsland < ISLAND.r * 2.2;
+    const up = Math.max(0, eye.y);
+    const toWater = Math.min(Math.max(0, SHORE_Z + 3 - eye.z), 999);
+    const inland = onIsland ? Math.max(0, ISLAND.r - toIsland) : toWater;
+    const near = 1 / (1 + (Math.hypot(inland, up * 0.8) / 17) ** 2);
+    this.loop('shore', 0.3 * near);
+    this.loop('sea', 0.03 + 0.13 / (1 + (Math.hypot(inland, up) / 60) ** 2));
+    const high = Math.min(1, Math.max(0, (up - 14) / 45));
+    this.loop('breeze', 0.05 + 0.07 * high + (onIsland ? 0.08 : 0));
+    this.loop('highWind', 0.2 * high + (onIsland && battle ? 0.05 : 0));
+    this.loop('crickets', onIsland ? 0 : (0.16 * night * (1 - near)) / (1 + (up / 24) ** 2));
+
+    let crowd = 0;
+    if (!onIsland) for (const p of people) if (p.visible) crowd += 1 / (1 + (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) / 11) ** 3);
+    this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
+
+    const storm = battle?.phase === 'fight' ? battle.storm : null;
+    let wall = 0;
+    if (storm) {
+      const c = circleAt(storm, time);
+      wall = (time > storm.closesAt ? 0.24 : 0.12) + 0.4 / (1 + (Math.abs(Math.hypot(eye.x - c.x, eye.z - c.z) - c.r) / 9) ** 2);
+    }
+    this.loop('storm', wall);
+
+    let floating = battle?.phase === 'lift-off' ? 0.3 : 0;
+    if (battle || onIsland) for (const p of people) if (p.pose === 'float' && p.visible) floating = Math.max(floating, 0.34 * this.heard(scene, p, 14).level);
+    this.loop('beam', floating);
+    this.traffic(scene);
+  }
+
+  private traffic(scene: Scene) {
+    const { eye, time, vehicles } = scene;
+    const t = trainAt(time);
+    // The part of the train that is closest to the camera.
+    const along = { x: Math.max(t.x - TRAIN_LENGTH, Math.min(t.x, eye.x)), y: 1, z: RAIL_Z };
+    const speed = t.running ? Math.abs(trainAt(time + 0.1).x - t.x) / 0.1 : 0;
+    const h = this.heard(scene, along, 13);
+    this.loop('train', t.running && !t.atStation ? 0.55 * h.level * Math.min(1, speed / 3) : 0, h.pan, Math.min(1.7, 0.45 + speed / 16));
+    const station = { x: -12, y: 3, z: RAIL_Z };
+    if (t.running && !this.trainRan) this.at(scene, 'trainWhistle', { x: t.x + 60, y: 4, z: RAIL_Z }, 0.4, 34, 4);
+    if (t.atStation && !this.trainStood) this.at(scene, 'hiss', station, 0.4, 15);
+    if (!t.atStation && this.trainStood && t.running) this.at(scene, 'trainWhistle', station, 0.22, 17);
+    this.trainRan = t.running;
+    this.trainStood = t.atStation;
+
+    for (const kind of ['bus', 'car'] as const) {
+      let best: Heard = { level: 0, pan: 0, distance: Infinity }, rate = 1;
+      for (const v of vehicles) {
+        if (v.kind !== kind) continue;
+        const heard = this.heard(scene, { x: v.x, y: 0.5, z: v.z }, 7);
+        if (heard.level <= best.level) continue;
+        best = heard;
+        rate = 0.75 + v.speed / 11;
+      }
+      this.loop(kind, (kind === 'bus' ? 0.3 : 0.17) * best.level, best.pan, rate);
+    }
+  }
+
+  // --- Things that happen now and then -------------------------------------
+
+  private nowAndThen({ eye, night, status }: Scene) {
+    const { battle } = status;
+    const low = 1 / (1 + (Math.max(0, eye.y) / 40) ** 2);
+    const quietly = (name: OneShot, level: number) => this.emit(this.shot(name), level * (0.5 + this.random() * 0.5), (this.random() - 0.5) * 1.6, { far: 0.7, rate: 0.92 + this.random() * 0.16 });
+    const seldom = (what: string, from: number, to: number) => {
+      // The first one waits its turn as well.
+      if (!this.rests.has(what)) this.rests.set(what, this.now + this.random() * to);
+      return this.rested(what, from + this.random() * (to - from));
+    };
+    if (battle && battle.phase !== 'entries') {
+      if (battle.phase === 'fight' && seldom('thunder', 14, 34)) quietly('thunder', 0.4);
+      return;
+    }
+    if (night < 0.4 && seldom('bird', 2.5, 9)) quietly('bird', 0.13 * low * (eye.z > SHORE_Z ? 0.3 : 1));
+    if (night < 0.7 && seldom('gull', 9, 28)) quietly('gull', 0.05 + 0.13 / (1 + (Math.max(0, SHORE_Z - eye.z) / 25) ** 2));
+    if (night > 0.7 && seldom('owl', 25, 70)) quietly('owl', 0.12 * low);
+    if (night > 0.7 && seldom('frog', 12, 40)) quietly('frog', 0.07 * low);
+    if (seldom('ship', 240, 600)) quietly('shipHorn', 0.07);
+  }
+
+  // --- People -------------------------------------------------------------
+
+  private people(scene: Scene) {
+    const { eye, shot, status } = scene;
+    const near: { p: Person; d: number }[] = [];
+    for (const p of scene.people) {
+      if (!p.visible) continue;
+      const d = Math.hypot(p.x - eye.x, p.y + 1 - eye.y, p.z - eye.z) - (shot.subjects.includes(p.id) ? 10 : 0);
+      if (d < EARSHOT) near.push({ p, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    const listening = new Map<number, { clip: Clip; time: number }>();
+    for (const { p } of near.slice(0, HEARD)) {
+      const body = scene.clipOf(p.id);
+      if (!body) continue;
+      listening.set(p.id, { ...body });
+      const before = this.bodies.get(p.id);
+      if (!before) continue;
+      const changed = before.clip !== body.clip;
+      if (changed) this.turnTo(scene, p, body.clip);
+      const cues = CUES[body.clip];
+      if (!cues) continue;
+      // A clip that has just begun may have begun anywhere, so only count from its start if it is there.
+      const from = changed ? (body.time < 0.1 ? -1e-6 : body.time) : before.time;
+      for (const [at, cue] of cues.at) if (Math.floor((body.time - at) / cues.every) > Math.floor((from - at) / cues.every)) this.cue(scene, p, cue, near.length);
+    }
+    this.bodies = listening;
+    if (status.battle) this.crates(scene);
+  }
+
+  /** Something short that a body does once. */
+  private turnTo(scene: Scene, p: Person, clip: Clip) {
+    const head = { x: p.x, y: p.y + 1.3, z: p.z };
+    if (clip === 'hit') {
+      // Whoever is closest and in the middle of a blow is to blame.
+      let by: Person | null = null, reach = 3;
+      for (const q of scene.people) {
+        if (q === p || (q.pose !== 'swing' && q.pose !== 'punch' && q.pose !== 'kick' && q.pose !== 'scuffle')) continue;
+        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        if (d < reach) [by, reach] = [q, d];
+      }
+      const weapon = by?.pose === 'swing' ? by.gear.held : null;
+      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, 0.55, 10);
+      if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
+    }
+    if (clip === 'knocked-down') {
+      this.at(scene, 'land', p, 0.65, 12, 0.35);
+      this.say(scene, p, 'down', 0.5);
+    }
+  }
+
+  private cue(scene: Scene, p: Person, cue: Cue, around: number) {
+    const head = { x: p.x, y: p.y + 1.3, z: p.z };
+    const fighting = p.pose === 'punch' || p.pose === 'kick' || p.pose === 'scuffle';
+    switch (cue) {
+      case 'step': return this.at(scene, groundUnder(p), p, p.pose === 'run' ? 0.2 : 0.13, 6);
+      case 'jab': case 'cross': case 'kick':
+        // At the dojo they hit the air and the posts. In a real fight the blow is heard when it lands.
+        this.at(scene, 'swish', head, 0.11, 7);
+        if (!fighting) this.at(scene, 'post', head, cue === 'jab' ? 0.14 : 0.24, 8);
+        if (cue !== 'jab' && this.random() < (fighting ? 0.3 : 0.4) && this.rested('effort', 0.35)) this.say(scene, p, 'effort', 0.26);
+        return;
+      case 'swing': return this.at(scene, 'swish', head, 0.3, 9);
+      case 'nibble':
+        if (this.rested('nibble', 1.2)) this.at(scene, 'nibble', { x: p.x + Math.sin(p.yaw) * 4, y: 0, z: p.z + Math.cos(p.yaw) * 4 }, 0.2, 9);
+        if (this.random() < 0.35 && this.rested('reel', 5)) this.at(scene, 'reel', head, 0.12, 8, 0.4);
+        if (this.random() < 0.3 && this.rested('cast', 6)) this.at(scene, 'cast', head, 0.22, 9, 1.8);
+        return;
+      case 'talk':
+        if (p.pose === 'sell' && this.random() < 0.4 && this.rested('coins', 2.5)) this.at(scene, 'coins', head, 0.12, 8, 1.4);
+        if (this.rested(`talk${p.id}`, 3)) this.mumble(scene, p, p.pose === 'sell' ? 'happy' : 'calm', around > 6 ? 0.32 : 0.48);
+        return;
+      case 'argue': return this.mumble(scene, p, 'cross', 0.5);
+      case 'hey':
+        if (this.random() < 0.3 && this.rested('hey', 4)) this.say(scene, p, 'hey', 0.22);
+        return;
+      case 'hooray':
+        if (this.rested('hooray', 3.5)) this.at(scene, 'smallCheer', head, around > 3 ? 0.3 : 0.16, 9);
+        return;
+      case 'hammer': return this.at(scene, 'hammer', head, 0.25, 9);
+    }
+  }
+
+  private say(scene: Scene, p: Person, what: 'effort' | 'ouch' | 'down' | 'hey', level: number) {
+    this.voice(scene, p, `${what}`, level, () => grunt(voiceOf(p.id), what, this.random));
+  }
+  private mumble(scene: Scene, p: Person, mood: Mood, level: number) {
+    this.voice(scene, p, `${mood}${Math.floor(this.random() * 3)}`, level, () => babble(voiceOf(p.id), mood, this.random, mood === 'calm' ? 5 + Math.floor(this.random() * 7) : undefined));
+  }
+  /** Remembers what people sounded like the last few times, so that the same person keeps the same voice. */
+  private voice(scene: Scene, p: Person, what: string, level: number, make: () => Float32Array<ArrayBuffer>) {
+    const h = this.heard(scene, { x: p.x, y: p.y + 1.5, z: p.z }, 7.5);
+    if (h.level * level < 0.004) return;
+    const key = `${p.id} ${what}`;
+    const buffer = this.kept.get(key) ?? toBuffer(make());
+    this.kept.delete(key);
+    this.kept.set(key, buffer);
+    if (this.kept.size > 160) this.kept.delete(this.kept.keys().next().value!);
+    this.emit(buffer, h.level * level, h.pan, { far: 1 - h.level });
+  }
+
+  /** Crates come down under a parachute, and land with a crunch. */
+  private crates(scene: Scene) {
+    const { supplies } = scene.status.battle!;
+    for (const s of supplies) {
+      if (s.kind !== 'crate') continue;
+      const before = this.landing.get(s.id);
+      if (before === undefined && s.landsAt - scene.time > 5) this.at(scene, 'flutter', { x: s.x, y: 25, z: s.z }, 0.25, 30, 2);
+      if (before !== undefined && before < s.landsAt && scene.time >= s.landsAt) this.at(scene, 'crate', { x: s.x, y: 1, z: s.z }, 0.7, 20);
+      this.landing.set(s.id, scene.time);
+    }
+    if (this.landing.size > 60) this.landing.clear();
+  }
+}
+
+const METAL = new Set<ItemId>(['frying-pan', 'iron-sword', 'spear', 'golden-rod', 'war-hammer', 'battle-axe', 'katana', 'trident', 'tide-hook', 'sun-blade']);
+/** What being hit with something sounds like. */
+export function soundOf(weapon: ItemId): OneShot {
+  if (weapon === 'rubber-chicken') return 'squeak';
+  // Wet, and not at all sharp.
+  if (weapon === 'swordfish') return 'slap';
+  return METAL.has(weapon) ? 'clang' : 'bonk';
+}
+
+/** What someone is walking on. */
+export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' {
+  if (z > 150) return 'grass';
+  if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
+  if (x > PLATFORM.x0 && x < PLATFORM.x1 && z > PLATFORM.z0 && z < PLATFORM.z1) return 'wood';
+  if (z > 41) return 'sand';
+  const paved = ROAD_WIDTH / 2 + 1.6;
+  return ROADS_X.some((r) => Math.abs(x - r) < paved) || ROADS_Z.some((r) => Math.abs(z - r) < paved) || Math.hypot(x - 12, z - 12.5) < 9 ? 'stone' : 'grass';
+}
+

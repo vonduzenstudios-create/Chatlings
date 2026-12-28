@@ -1,3 +1,4 @@
+import { createSound } from './audio';
 import { chatForPage } from './chat/page';
 import { LocalTown, RemoteFeed, Show } from './engine';
 import { createModels } from './models';
@@ -31,6 +32,7 @@ function localTown(): Source {
       onScreen: () => show.onScreen(),
     }, panel.viewer);
   });
+  panel?.addButton('Volume', 'The same as pressing V', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' })));
   panel?.addButton('Free clothes', 'For testing: hands whoever you are typing as something for every slot', () => {
     const profile = town.sim.profileOfUser(panel.viewer().userId);
     if (!profile) return;
@@ -73,11 +75,13 @@ document.body.prepend(canvas);
 const source = query.has('live') ? await liveTown() : localTown();
 const show = new Show(source.feed, canvas, await createModels());
 const ui = createStreamUi(document.querySelector<HTMLElement>('#app')!, show);
+const sound = createSound();
 
 function step(dt: number) {
   const passed = source.tick(dt);
   show.update(dt, passed);
   source.after?.(show);
+  sound.update(show.scene(), dt);
   ui.update(show.state());
 }
 
@@ -95,5 +99,5 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
-Object.assign(testing, { show, ui, feed: source.feed, step, draw: () => show.draw(ui), pause: () => (running = false), play: () => (running = true) });
+Object.assign(testing, { show, ui, sound, feed: source.feed, step, draw: () => show.draw(ui), pause: () => (running = false), play: () => (running = true) });
 Object.assign(window, { town: testing });
