@@ -11,7 +11,7 @@ const BOTS = new Set([
 /** Being born, something to do, and entering an event don't replace each other. */
 type Slot = 'birth' | 'activity' | 'event';
 const slotOf = (command: CommandName): Slot =>
-  command === 'birth' ? 'birth' : command === 'arena' || command === 'defend' ? 'event' : 'activity';
+  command === 'birth' ? 'birth' : COMMANDS[command].ready && !COMMANDS[command].activity ? 'event' : 'activity';
 
 interface Waiting extends Record<Slot, CommandName | null> {
   message: ChatMessage;

@@ -1,0 +1,141 @@
+import type { GameBoard, ItemId, Skill, Vec3 } from '../../shared';
+import type { Ground } from '../brawl/ground';
+import type { Pose } from '../feed';
+import type { Character } from '../sim/character';
+import type { Rng } from '../sim/rng';
+import type { World } from '../sim/world';
+
+/**
+ * What a game is: an event that people join with one command, and that then plays by its own rules until
+ * somebody has won. Hide and seek is one. The runner in runner.ts does everything that games have in common:
+ * entries, volunteers, getting people there, latecomers, the winner's moment, prizes and the way home.
+ * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
+ */
+
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
+
+/** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
+export interface Player {
+  c: Character;
+  /** The runner moves people while they are on their way there or back. The game moves whoever is `playing`. */
+  task: 'coming' | 'waiting' | 'dropping' | 'playing' | 'leaving' | 'returning';
+  /** When they began this task. */
+  since: number;
+  /** Where they gather. */
+  meet: Meeting;
+  pose: Pose;
+  /** Metres per second right now, for the way their legs move. */
+  speed: number;
+  visible: boolean;
+  /** Reads on from their name and "is": "hiding behind the bakery". */
+  doing: string;
+  /** Where they are: "Town square". */
+  place: string;
+  /** What they hold instead of their own things. Null is nothing, undefined their own. */
+  held?: ItemId | null;
+  /** 0 to 1, for a bar over their head. */
+  health: number | null;
+  /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
+  inTown: boolean;
+}
+
+/** A place to stand, and the path node to come from. */
+export interface Meeting extends Vec3 { node: number; heading: number }
+
+/** Something worth filming, best first. A score of about 30 is somebody busy, 60 a good story, 90 the climax. */
+export interface GameSpot {
+  /** The game's own word for it, so that its cameras can film each kind in its own way. */
+  kind: string;
+  /** One or two people. The first is the one it is about. */
+  subjects: number[];
+  score: number;
+  /** One plain sentence with their names in it. */
+  caption: string;
+  /** A large title. The main camera turns to a spot with a title at once, and shows each title only once. */
+  title?: { text: string; note: string };
+}
+
+/** What the town lends to a game. */
+export interface GameHost {
+  readonly time: number;
+  random: Rng;
+  readonly world: World;
+  readonly ground: Ground;
+  skill(c: Character, s: Skill): number;
+  /** Minutes of practice. */
+  gain(c: Character, s: Skill, minutes: number): void;
+  /** A line on the ticker and in the diaries: "found Bea in a bush". Lower priorities go first; see PRIORITY. */
+  tell(priority: number, who: Character[], text: string, more?: { group?: string; plural?: string }): void;
+  /** Sends a player along the streets, to a spot off the paths or, without `end`, to the node itself. `hurry` multiplies their walking speed. */
+  send(p: Player, node: number, end: Vec3 | null, hurry?: number): void;
+  /** Moves someone on along the way that `send` gave them, round everyone they meet. True once they are there. Sets their speed, not their pose. */
+  stride(p: Player, dt: number): boolean;
+  /** Metres along the streets from where someone is. */
+  wayTo(c: Character, node: number): number;
+  /** Puts someone down somewhere, right away. */
+  put(p: Player, x: number, y: number, z: number, heading?: number): void;
+  /** The path node that is easiest to reach from here. */
+  nodeBy(x: number, z: number): number;
+}
+
+/** One round of a game, from the end of the countdown until it is over. */
+export interface Game {
+  /** The game's own word for what is happening: "count", "seek". The cameras and the view go by it. */
+  readonly part: string;
+  /** Game time that this part began. */
+  readonly partAt: number;
+  /** How many still have a chance to win. */
+  readonly left: number;
+  readonly spots: GameSpot[];
+  /** Set as soon as there is a winner, or it is over some other way. */
+  readonly result: GameResult | null;
+  /** Somebody who typed the command as the countdown reached the viewers. Only in the first EVENT_TIMING.forgives seconds. */
+  add(p: Player): void;
+  /** Moves the round on. Goes on being called while the winner is cheered. */
+  step(dt: number): void;
+  /** What the events panel shows. */
+  board(): GameBoard;
+  /** Anything else that the cameras or the view need. Plain JSON, and small: it is sent twice a second. */
+  facts(): unknown;
+}
+
+export interface GameResult {
+  /** Everybody who took part, best first. People who share a place are together. */
+  places: Character[][];
+  /** Reads on from the winner's name: "won hide and seek". */
+  won: string;
+  /** Under the winner's name in the large title: "The last one hidden". */
+  note: string;
+  /** When everybody wins together, as against the beast: the large title, instead of one winner's name. */
+  together?: string;
+}
+
+/** What the runner has to know about a game before it starts. */
+export interface GameRules {
+  id: GameId;
+  /** Residents make up the numbers when fewer people than this enter. */
+  fewest: number;
+  /**
+   * Where people wait for the start. Whoever can get there in time walks; all the others come down from the sky as it begins.
+   * Asked once per person, with 0, 1, 2…
+   */
+  meet(i: number, host: GameHost): Meeting;
+  /** How people get back afterwards: on foot from where they are, or on a beam of light. */
+  home: 'walk' | 'beam';
+  start(host: GameHost, players: Player[]): Game;
+}
+
+/** What the cameras, the view and the sound need to know about a game. */
+export interface GameStatus<Facts = unknown> {
+  id: GameId;
+  /** `gathering` is before the start, and `won` from the moment somebody has won. */
+  stage: 'gathering' | 'playing' | 'won';
+  /** The game's own word for what is happening. Empty while people gather. */
+  part: string;
+  /** Game time that this part, or the gathering, began. */
+  partAt: number;
+  entered: number;
+  left: number;
+  spots: GameSpot[];
+  facts: Facts | null;
+}

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { PLOTS } from '../sim/plots';
+import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
+import { ELDER } from '../sim/places/forest';
 import { carAt, trainAt } from '../sim/transit';
-import { PLOTS } from '../sim/plots';
 import { clearView, type Blocker } from '../sim/world';
 import { groundHeight } from '../view/terrain';
 
@@ -40,7 +42,7 @@ export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THR
 }
 
 /** Follows a focus point softly, but never lets a teleport smear across the screen. */
-class Tracker {
+export class Tracker {
   readonly point: THREE.Vector3;
   private goal = new THREE.Vector3();
   constructor(private s: Surroundings, private ids: number[], private seconds: number) { this.point = focusOf(s, ids, new THREE.Vector3()); }
@@ -52,7 +54,7 @@ class Tracker {
   }
 }
 
-const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
+export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
 
 export interface OrbitOptions { angle: number; radius: number; height: number; turn: number; fov: number; push?: number; rise?: number; seconds: number }
 
@@ -180,6 +182,8 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
 }
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+/** A point at the scrapyard, as seen from its gate. */
+const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, z }), y: PLOTS.scrapyard.y + y });
 
 /** A point on the mine's ledge, measured from its middle. */
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
@@ -214,15 +218,26 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
+  forest: [
+    // Over the gate and the sawmill, then in under the trees towards the giant one.
+    { from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } },
+    { from: { eye: V(ELDER.x + 5, 1.8, ELDER.z + 9), at: V(ELDER.x, 5, ELDER.z) }, to: { eye: V(ELDER.x - 3, 2.2, ELDER.z + 8.6), at: V(ELDER.x, 3, ELDER.z) } },
+    { from: { eye: V(ELDER.x + 16, 30, ELDER.z + 34), at: V(ELDER.x, 2, ELDER.z + 6) }, to: { eye: V(ELDER.x + 4, 25, ELDER.z + 28), at: V(ELDER.x, 3, ELDER.z) } },
+  ],
   mine: [
     // In over the gate towards the tunnel, then along one side past the rocks.
     { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
-  forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
   kitchen: [{ from: { eye: V(74, 8, 32), at: V(62, 1, 13) }, to: { eye: V(66, 5, 29), at: V(62, 1.4, 13) } }],
-  scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
+  scrapyard: [
+    // In through the gate, under the sign.
+    { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },
+    // Over the heap, with the dog's back in front and everybody it is about to see beyond.
+    { from: { eye: yard(10.5, 9.5, -14), at: yard(0, 0.4, 0) }, to: { eye: yard(6.5, 7.6, -10.5), at: yard(-0.5, 0.8, 1.5) } },
+    { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
+  ],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */

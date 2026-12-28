@@ -90,7 +90,8 @@ export class Riders {
     c.moving = false;
     c.heading = turnTo(c.heading, (c.id % 5) * 0.25 - 0.5, dt * 5);
     const train = trainIn(ride.from, time);
-    if (train === null) { ride.at = 0; return; }
+    // The cameras have yet to come to whoever won a medal, so they let trains go without them.
+    if (train === null || (!c.asleep && c.finds.some((f) => f.medal))) { ride.at = 0; return; }
     if (!ride.at) ride.at = time + this.r() * 5;
     const { left } = trainAt(time, train);
     if (time < ride.at || left < 6) return;

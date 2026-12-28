@@ -2,8 +2,9 @@ import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
-  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home'
-  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend';
+  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak'
+  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend'
+  | 'hide' | 'cheese' | 'ice' | 'chairs';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -19,14 +20,19 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   train: { ready: true, activity: 'train', help: 'Get tougher at the dojo' },
   work: { ready: true, activity: 'work', help: 'Earn coins' },
   bank: { ready: true, activity: 'bank', help: 'Put the coins you carry in the bank, then carry on' },
+  sneak: { ready: true, activity: 'sneak', help: 'Creep past the scrapyard dog, bring out coins and loot' },
   home: { ready: true, activity: 'home', help: 'Rest, then learn faster for a while' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
-  chop: { ready: false, activity: null, help: 'Cut wood' },
+  chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
   cook: { ready: false, activity: null, help: 'Cook what you caught' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   defend: { ready: false, activity: null, help: 'Defend the town' },
+  hide: { ready: false, activity: null, help: 'Play the next hide and seek' },
+  cheese: { ready: false, activity: null, help: 'Chase the cheese down the mountain' },
+  ice: { ready: false, activity: null, help: 'Go out on the thin ice' },
+  chairs: { ready: false, activity: null, help: 'Play the next musical chairs' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */
