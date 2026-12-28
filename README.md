@@ -76,6 +76,14 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
 - Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
 
+## Mining
+
+`!mine` sends someone up to the mountain mine, where `src/engine/sim/mining.ts` decides what comes out of the rock and how often. The skill that each ore and gem takes, and what it pays, is in `src/shared/materials.ts`.
+
+- `src/engine/sim/places/mine.ts` lays out the yard. Three people fit at every rock, each facing it.
+- Whoever is mining at bedtime sleeps in the bunkhouse beside the mine, also without a home of their own.
+- The gold rush lets people gather for longer than other events, because of the train ride. If the trip gets longer, raise `rushGathers` in `events.ts`.
+
 ## Chat
 
 The page address picks where chat comes from:

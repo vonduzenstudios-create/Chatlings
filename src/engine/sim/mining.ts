@@ -59,7 +59,8 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
     town.emit(PRIORITY.milestone, 'strike', [c], text);
     town.moment({ kind: 'strike', score: points + (c.userId ? 6 : 0), subjects: [c.id], caption: `${c.name} ${text}`, place: town.place(c) });
   };
-  if (gem) {
+  // Quartz is common enough to pass for ore.
+  if (gem && id !== 'quartz') {
     const stone = material(id).one!;
     strike(`dug up ${article(stone)} ${stone}`, 54 + GEMS.findIndex(([g]) => g === id) * 4);
   } else if (isNew) strike(`struck ${id}`, 58);
