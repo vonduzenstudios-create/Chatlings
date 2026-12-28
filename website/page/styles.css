@@ -74,6 +74,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .purse { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 6px; font-size: 20px; }
 .purse strong { font: 700 26px/1.4 var(--narrow); font-variant-numeric: tabular-nums; }
 
+.medals { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; font-size: 20px; }
+.medals li { display: flex; align-items: center; gap: 7px; }
+.medals strong { font: 700 26px/1.2 var(--narrow); font-variant-numeric: tabular-nums; }
+.medal { width: 22px; height: 22px; border: 3px solid var(--rim); border-radius: 50%; background: var(--metal); }
+.medal.gold { --metal: #f7c744; --rim: #b67e12; }
+.medal.silver { --metal: #e6ebee; --rim: #84929a; }
+.medal.bronze { --metal: #d78f57; --rim: #8c4f25; }
+
 .now {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
   padding: 16px 20px; border-radius: 12px; background: var(--ink); color: #c6d6cc;

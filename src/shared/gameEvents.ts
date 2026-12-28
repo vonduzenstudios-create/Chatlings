@@ -5,7 +5,7 @@ export interface PersonRef { id: number; name: string; player: boolean }
 
 export type GameEventKind =
   | 'born' | 'home' | 'level' | 'catch' | 'dig' | 'timber' | 'strike' | 'loot' | 'bank' | 'friends' | 'rivals' | 'scuffle'
-  | 'knockout' | 'sneak'
+  | 'knockout' | 'medal' | 'prize' | 'sneak'
   | 'event-start' | 'event-lead' | 'event-end';
 
 /** Lower numbers are shown first on the ticker. */

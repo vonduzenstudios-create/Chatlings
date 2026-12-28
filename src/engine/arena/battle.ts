@@ -1,7 +1,7 @@
-import { MAX_SKILL, PRIORITY, type GameEvent, type Item, type ItemId, type Skill } from '../../shared';
+import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type OpenEvent } from '../sim/events';
-import { rollGrade, rollLoot } from '../sim/loot';
+import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
 import type { Moment } from '../sim/sim';
 import { winChance } from '../sim/skills';
@@ -38,7 +38,8 @@ export interface Host {
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
   moment(m: Moment): void;
-  reward(c: Character, item: Item): void;
+  /** Pays someone what their place is worth. Returns what they got: "a silver medal and 126 coins". */
+  award(c: Character, place: number, entered: number): string;
 }
 
 export interface Knockout { name: string; player: boolean; by: string | null; at: number }
@@ -69,8 +70,6 @@ const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
-
-export const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
 export class Arena {
   phase: ArenaPhase = 'closed';
@@ -902,10 +901,10 @@ export class Arena {
     this.practice(f);
     const best = c.bestArenaFinish;
     c.bestArenaFinish = Math.min(best ?? Infinity, place);
-    if (c.userId || place <= 10)
-      host.emit(c.userId ? PRIORITY.milestone : PRIORITY.progress, 'knockout', [c], `finished ${ordinal(place)} of ${entered} in the arena${best && place < best ? ', a personal best' : ''}`, { group: 'arena-out', plural: 'were knocked out of the arena' });
-    // The last few standing take something home.
-    if (place <= Math.max(3, Math.ceil(entered * 0.05))) host.reward(c, rollLoot(host.random, 15));
+    const got = host.award(c, place, entered);
+    const finished = `finished ${ordinal(place)} of ${entered.toLocaleString('en')} in the arena${best && place < best ? ', a personal best' : ''}, and got ${got}`;
+    if (place <= MEDALS.length) host.emit(PRIORITY.big, 'medal', [c], finished);
+    else if (c.userId || place <= 10) host.emit(c.userId ? PRIORITY.milestone : PRIORITY.progress, 'knockout', [c], finished, { group: 'arena-out', plural: 'were knocked out of the arena' });
     if (by) {
       by.knockouts++;
       // A moment to breathe before the next one.
@@ -939,13 +938,12 @@ export class Arena {
     this.spots = [];
     this.setPhase('won');
     const others = entered - 1;
-    host.emit(PRIORITY.event, 'event-end', [c], `won the arena, the last of ${entered}`);
+    host.emit(PRIORITY.event, 'event-end', [c], `won the arena, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
     const { name } = c;
     host.moment({
       kind: 'winner', score: 95, subjects: [c.id], place: ISLAND_NAME, caption: `${name} is the last one standing`,
       title: { text: name, note: others === 1 ? 'Won the arena' : `Won the arena against ${others.toLocaleString('en')} others` },
     });
-    host.reward(c, rollGrade(host.random, host.random() < 0.3 ? 'Legendary' : 'Epic'));
   }
 
   // --- Telling the screen -------------------------------------------------

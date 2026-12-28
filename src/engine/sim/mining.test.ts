@@ -38,7 +38,8 @@ describe('mining', () => {
   });
 
   it('is worth getting better at', () => {
-    const paid = (level: number) => miner(level, 60).c.coins;
+    // What the ore pays, without the prizes from gold rushes.
+    const paid = (level: number) => (Object.entries(miner(level, 60).c.materials) as [MaterialId, number][]).reduce((sum, [id, n]) => sum + n * MATERIALS[id].value, 0);
     const [beginner, skilled, master] = [0, 250, 900].map(paid);
     expect(skilled).toBeGreaterThan(beginner * 1.5);
     expect(master).toBeGreaterThan(skilled * 1.5);
@@ -90,7 +91,7 @@ describe('mining', () => {
     sim.tick(100);
     expect(sim.schedule.live!.scores.size).toBeGreaterThan(8);
     while (sim.schedule.live) sim.tick(1);
-    expect(seen.find((e) => e.kind === 'event-end')!.text).toMatch(/^won the gold rush with \d+ ore$/);
+    expect(seen.find((e) => e.kind === 'event-end')!.text).toMatch(/^won the gold rush with \d+ ore, and got a gold medal and [\d,]+ coins$/);
   });
 });
 
