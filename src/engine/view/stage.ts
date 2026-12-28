@@ -252,6 +252,8 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
+    case 'cook': return 'cook';
+    case 'eat': return 'eat';
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';

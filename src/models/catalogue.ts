@@ -134,6 +134,8 @@ export const MODELS = {
   tram: { w: 2.2, d: 6.6, h: 4.5, solid: false },
   train_engine: { w: 2.4, d: 7.2, h: 3.6, solid: false },
   train_carriage: { w: 2.4, d: 6.8, h: 3.4, solid: false, anchors: { door: [{ x: 0, y: 0.8, z: 3.3 }, { x: 0, y: 0.8, z: -3.3 }] } },
+  /** Five rows of two seats, facing forwards. */
+  train_open_carriage: { w: 2.4, d: 6.8, h: 1.9, solid: false, anchors: { seat: [2.3, 1.15, 0, -1.15, -2.3].flatMap((z) => [-0.48, 0.48].map((x) => ({ x, y: 1.41, z }))) } },
   train_wagon: { w: 2.4, d: 6.8, h: 2.5, solid: false },
   rowboat: { w: 3.9, d: 4, h: 0.8, solid: false, anchors: { seat: [{ x: 0, y: 0.32, z: -0.95 }, { x: 0, y: 0.32, z: 0.2 }] } },
   fishing_boat: { w: 2.9, d: 8, h: 5.1, solid: false, anchors: { stand: [{ x: -0.6, y: 0.43, z: 1.2 }, { x: 0.6, y: 0.43, z: 2.2 }] } },

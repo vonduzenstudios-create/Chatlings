@@ -32,8 +32,9 @@ const TRACK = 3;
 const QUEUE = 20;
 
 const CELL = 2;
-const X0 = -84, Z0 = -60;
-const COLUMNS = 84, ROWS = 68;
+// From the mountain mine to the sea.
+const X0 = -130, Z0 = -210;
+const COLUMNS = 130, ROWS = 145;
 
 const cellX = (x: number) => Math.max(0, Math.min(COLUMNS - 1, Math.floor((x - X0) / CELL)));
 const cellZ = (z: number) => Math.max(0, Math.min(ROWS - 1, Math.floor((z - Z0) / CELL)));

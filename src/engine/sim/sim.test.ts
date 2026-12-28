@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'forest', 'market', 'mine', 'pier', 'scrapyard', 'square', 'station', 'tavern']);
+    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'forest', 'kitchen', 'market', 'mine', 'pier', 'scrapyard', 'square', 'station', 'tavern']);
   });
 
   it('runs the scheduled events and names a winner', () => {
@@ -182,6 +182,7 @@ describe('materials', () => {
   it('are kept until they are used, and never go below nothing', () => {
     const sim = new Sim({ seed: 3, residents: 1 });
     const [c] = sim.characters;
+    c.materials = {};
     expect(sim.gather(c, 'pine-log', 3)).toBe(3);
     expect(sim.gather(c, 'pine-log')).toBe(1);
     expect(sim.spend(c, 'pine-log', 5)).toBe(false);

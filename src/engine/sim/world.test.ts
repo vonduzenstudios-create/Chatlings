@@ -4,6 +4,7 @@ import { Ground } from '../brawl/ground';
 import { findSite } from '../brawl/site';
 import { Traffic } from '../view/traffic';
 import { Lanes } from './lanes';
+import { PLOTS } from './plots';
 import { Sim } from './sim';
 import { FOUNTAIN, inSquare, makeWorld, onStreet, ROAD_END_X, ROAD_END_Z, ROADS_Z } from './world';
 
@@ -18,7 +19,7 @@ it('keeps the number of every front door, because homes are saved by it', () => 
   expect(world.homes.slice(0, doors.length)).toEqual(doors);
   // A few houses have stayed where they were from the start, one from each side of town.
   const at = (door: number) => [Math.round(world.nodes[door].x), Math.round(world.nodes[door].z)];
-  expect([21, 62, 86, 104, 132].map(at)).toEqual([[-66, -30], [-32, 22], [7, -30], [30, -4], [64, 22]]);
+  expect([21, 62, 86, 104].map(at)).toEqual([[-66, -30], [-32, 22], [7, -30], [30, -4]]);
   // No two homes share a door.
   expect(new Set(world.homes.map((h) => at(h).join())).size).toBe(world.homes.length);
 });
@@ -81,7 +82,9 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], []);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  for (const p of world.placements) if (p.model === 'street_lamp' && Math.abs(p.x) < ROAD_END_X && p.z > ROADS_Z[0] - 5 && p.z < ROAD_END_Z) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  const { x, z, w, d } = PLOTS.kitchen; // has its own lamps
+  const atKitchen = (px: number, pz: number) => Math.abs(px - x) < w / 2 && Math.abs(pz - z) < d / 2;
+  for (const p of world.placements) if (p.model === 'street_lamp' && Math.abs(p.x) < ROAD_END_X && p.z > ROADS_Z[0] - 5 && p.z < ROAD_END_Z) expect(inSquare(p.x, p.z) || atKitchen(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {

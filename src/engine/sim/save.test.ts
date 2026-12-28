@@ -38,13 +38,15 @@ describe('a town that opens again', () => {
     const next = reopen(sim);
     expect(next.characters).toHaveLength(sim.characters.length);
     for (const c of sim.characters) {
-      const { id: _, activity: _a, now: _n, diary, age, sleepsIn, skills, temperament, ...was } = sim.profile(c.id)!;
+      const { id: _, activity: _a, now: _n, diary, age, sleepsIn, fed, skills, temperament, ...was } = sim.profile(c.id)!;
       const { id: _i, activity: _b, now: _m, ...is } = next.profile(next.characters.find((d) => d.name === c.name)!.id)!;
       // Whoever was still showing off a find is wearing it by now.
       expect(is).toMatchObject({ ...was, gear: gearAfter(c), friends: expect.any(Array), rivals: expect.any(Array) });
       expect([...is.friends].sort()).toEqual([...was.friends].sort());
       expect([...is.rivals].sort()).toEqual([...was.rivals].sort());
       expect(is.age).toBeCloseTo(age, -1);
+      if (fed) expect(is.fed).toEqual({ boost: expect.closeTo(fed.boost, 3), left: expect.closeTo(fed.left, -1) });
+      else expect(is.fed).toBeNull();
       if (sleepsIn) expect(Math.abs(is.sleepsIn! - sleepsIn)).toBeLessThan(2);
       expect(is.diary.map((d) => d.text)).toEqual(diary.map((d) => d.text));
       is.skills.forEach((s, i) => {
@@ -56,7 +58,7 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
-    expect(next.profileOfUser('11')!.materials).toEqual({ 'oak-log': 7 });
+    expect(next.profileOfUser('11')!.materials).toEqual({ ...sim.profileOfUser('11')!.materials, 'oak-log': 7 });
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
 

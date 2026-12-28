@@ -29,6 +29,8 @@ export interface PlaceOptions {
   tilt?: number;
   /** Which way it tips instead, in radians from its front. */
   tips?: number;
+  /** How much a vehicle climbs for every metre forwards. */
+  climb?: number;
 }
 
 export interface FieldClimate {

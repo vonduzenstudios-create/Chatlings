@@ -539,6 +539,8 @@ export class Brawls {
     const { c } = r;
     c.brawl = null;
     if (c.phase === 'doing') [c.offX, c.offZ] = [c.x - c.baseX, c.z - c.baseZ];
+    // Told to go somewhere during the fight: their way starts from here.
+    else [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ] = [c.x, c.y, c.z, 0, 0];
     this.host.settle(c);
     if (c.phase === 'doing') c.heading = c.spot?.heading ?? r.faced;
     c.socialReadyAt = this.host.time + between(this.host.random, 25, 60);
