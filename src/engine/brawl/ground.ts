@@ -45,7 +45,8 @@ export class Ground {
   private block(p: Placement) {
     const { w, d } = MODELS[p.model as ModelId];
     const s = Math.abs(Math.sin(p.yaw)), c = Math.abs(Math.cos(p.yaw));
-    const tree = p.model.startsWith('tree_');
+    // Only a trunk or a mast reaches the ground.
+    const tree = p.model.startsWith('tree_') || p.model === 'string_lights';
     const halfX = (tree ? TRUNK : ((w * c + d * s) / 2) * p.scale) + BODY;
     const halfZ = (tree ? TRUNK : ((w * s + d * c) / 2) * p.scale) + BODY;
     for (let i = Math.floor((p.x - halfX - X0) / CELL); i <= (p.x + halfX - X0) / CELL; i++)
