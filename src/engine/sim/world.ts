@@ -43,7 +43,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [] };
 
   const node = (x: number, z: number, y = 0, road = false) => {
     nodes.push({ id: nodes.length, x, y, z, road, links: [] });
@@ -111,12 +111,16 @@ export function makeWorld(seed = 7): World {
         const x = bx + ox;
         const z = north ? bz + 7.4 : bz + depth - 7.4;
         const tavern = bx === -24 && bz === 0 && ox > 10 && !north;
-        if (!tavern && r() < 0.13) {
+        // Opposite the square, where everyone passes.
+        const bank = bx === 0 && bz === -26 && ox < 10 && !north;
+        if (!tavern && r() < 0.13 && !bank) {
           for (let i = 0; i < 3; i++) tree(x - 2 + r() * 4, z - 2 + r() * 4);
           continue;
         }
         const central = Math.abs(bx + 12) < 30;
-        const model = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
+        // Drawn for the bank's lot as well, so that the rest of the town stays as it was.
+        const home = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
+        const model = bank ? 'bank' : home;
         const { d, anchors } = MODELS[model];
         put(model, x, z, { yaw: north ? Math.PI : 0 });
         const side = north ? -1 : 1;
@@ -127,6 +131,9 @@ export function makeWorld(seed = 7): World {
         link(access, door);
         if (tavern) {
           for (let i = 0; i < 6; i++) spots.tavern.push({ x: x - 3 + i * 1.2, y: 0, z: z + d / 2 + 1, node: door, heading: 0.4 - i * 0.16, place: 'tavern' });
+        } else if (bank) {
+          // One at each teller window, then a line behind them.
+          for (const row of [0, 1.1]) for (const t of MODELS.bank.anchors.stand) spots.bank.push({ x: x + t.x, y: t.y, z: z + t.z + row, node: door, heading: Math.PI, place: 'bank' });
         } else homes.push(door);
       }
       dressBlock(bx, bz, depth);

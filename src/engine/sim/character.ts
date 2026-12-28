@@ -22,7 +22,10 @@ export interface Character {
   skills: Partial<Record<Skill, number>>;
   /** Active minutes put towards the next level of each skill. */
   progress: Partial<Record<Skill, number>>;
+  /** Carried on them. A street fight can cost them some of these. */
   coins: number;
+  /** In the bank, where nobody can take them. */
+  banked: number;
 
   x: number; y: number; z: number;
   heading: number;
@@ -36,6 +39,8 @@ export interface Character {
   phase: 'going' | 'doing';
   /** True when a player asked for this, so they keep at it until told otherwise. */
   ordered: boolean;
+  /** What a player's order was before they sent them to the bank. They go back to it afterwards. */
+  resume: Activity | null;
   doingUntil: number;
   nextResult: number;
   spot: Spot | null;

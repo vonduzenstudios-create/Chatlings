@@ -47,6 +47,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   dojo: { build: H.dojo, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f5f73, accent: 0xb8402f }) },
 
   town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }) },
+  bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }) },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },
   boathouse: { build: L.boathouse, tints: (r) => ({ primary: r.pick([0x8fb7c4, 0xa9cdd2, 0xe8967a]), secondary: r.pick([0x44687f, 0xb84a36]), accent: 0xfaf5e8 }) },

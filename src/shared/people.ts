@@ -11,7 +11,7 @@ export const MAX_SKILL = 1000;
 export const minutesForNext = (level: number) => 1 + level / 25;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'work' | 'home' | 'hangout';
+export type Activity = 'fish' | 'train' | 'work' | 'home' | 'bank' | 'hangout';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -19,6 +19,7 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   train: [{ skill: 'Self-defense', pace: 1 }, { skill: 'Toughness', pace: 0.5 }],
   work: [],
   home: [],
+  bank: [],
   hangout: [],
 };
 
@@ -49,7 +50,10 @@ export interface CharacterProfile {
   appearance: Appearance;
   gear: Gear;
   owned: ItemId[];
+  /** Carried on them. The winner of a street fight may get some of these. */
   coins: number;
+  /** Safe in the bank. */
+  banked: number;
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];

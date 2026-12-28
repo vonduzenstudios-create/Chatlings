@@ -12,9 +12,9 @@ export interface Placement extends Vec3 {
   seed: number;
 }
 
-export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern';
+export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
-  station: 'The station', square: 'Town square', tavern: 'Outside the tavern',
+  station: 'The station', square: 'Town square', tavern: 'Outside the tavern', bank: 'The bank',
 };

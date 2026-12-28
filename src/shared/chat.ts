@@ -2,7 +2,7 @@ import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
-  | 'birth' | 'fish' | 'train' | 'work' | 'home'
+  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home'
   | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend';
 
 export interface CommandInfo {
@@ -18,6 +18,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   fish: { ready: true, activity: 'fish', help: 'Catch fish, find loot' },
   train: { ready: true, activity: 'train', help: 'Get tougher at the dojo' },
   work: { ready: true, activity: 'work', help: 'Earn coins' },
+  bank: { ready: true, activity: 'bank', help: 'Put the coins you carry in the bank, then carry on' },
   home: { ready: true, activity: 'home', help: 'Rest, then learn faster for a while' },
   mine: { ready: false, activity: null, help: 'Dig for ore' },
   chop: { ready: false, activity: null, help: 'Cut wood' },
