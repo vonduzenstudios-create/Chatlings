@@ -12,7 +12,7 @@ import { BOLT_SPEED, edgeOf, FREEZES_FOR, GIVES_WAY, ICE_TOP, iceField, type Ice
  */
 
 /** `wobble` is on ice that is about to go, `cling` hangs on to the edge of a floe. */
-export type IcePose = 'wobble' | 'leap' | 'cling' | 'swim' | 'shiver';
+export type IcePose = 'wobble' | 'leap' | 'cling' | 'haul-out' | 'swim' | 'shiver';
 
 export type IcePart = 'freeze' | 'run' | 'shelf' | 'ice' | 'bolt';
 
@@ -56,6 +56,10 @@ const SLIPS = { running: 0.09, landing: 0.2, bolt: 0.55 };
 const SHORT = 0.13;
 /** Lying on their back, and then getting up. */
 const LIES = 1.1;
+/** Climbing back up from the edge: how long it takes, and how much farther forward it ends. */
+const HAULS_FOR = 1.4;
+const HAULS_BY = 0.7;
+const CATCHES_BREATH = 1.5;
 const GETS_UP = 2.4;
 /** Chance to grab the edge of the next floe, once per game, and to get back up from there. */
 const GRABS = 0.36;
@@ -69,7 +73,7 @@ const SWIMS = 1.9;
 /** The last floe doesn't break. It tips people off, one at a time, after so many seconds. */
 const TIPS: [number, number] = [2.5, 5];
 
-type Mode = 'beach' | 'run' | 'still' | 'move' | 'leap' | 'down' | 'cling' | 'fall' | 'swim' | 'ashore' | 'dry';
+type Mode = 'beach' | 'run' | 'still' | 'move' | 'leap' | 'down' | 'cling' | 'haul' | 'fall' | 'swim' | 'ashore' | 'dry';
 
 interface Skater {
   p: Player;
@@ -498,14 +502,18 @@ export class ThinIce implements Game {
         if (this.gone(s.floe)) return this.splash(s);
         if (time < s.until && !this.result) return;
         if (this.result || random() < HAULS_OUT + 0.15 * s.grit) {
-          const e = edgeOf(this.field.floes[s.floe], c.x, c.z);
-          host.put(p, e.x - e.outX * 0.55, ICE_TOP, e.z - e.outZ * 0.55, Math.atan2(-e.outX, -e.outZ));
-          this.set(s, 'down', time + GETS_UP);
-          s.to = { x: c.x, z: c.z };
-          this.act(s, 'get-up', 'back up on the ice');
+          this.set(s, 'haul', time + HAULS_FOR);
+          this.act(s, 'haul-out', 'climbing back onto the ice');
           host.tell(lineFor(c) + 1, [c], 'climbed back onto the ice', { group: 'ice-back', plural: 'climbed back onto the ice' });
           this.scene('back', [s], 72, `${c.name} made it back onto the ice`, 3);
         } else this.splash(s);
+        return;
+      case 'haul':
+        if (time < s.until) return;
+        host.put(p, c.x + Math.sin(c.heading) * HAULS_BY, ICE_TOP, c.z + Math.cos(c.heading) * HAULS_BY);
+        this.stand(s);
+        this.act(s, 'hide', 'getting their breath back');
+        s.thinksAt = time + CATCHES_BREATH;
         return;
       case 'fall': {
         const u = clamp((time - s.since) / 0.4, 0, 1);
@@ -569,7 +577,7 @@ export class ThinIce implements Game {
       this.set(s, 'cling', host.time + between(random, 2.2, 4));
       [s.floe, s.toFloe] = [near.i, -1];
       const { e } = near;
-      host.put(s.p, e.x + e.outX * 0.36, CLING_Y, e.z + e.outZ * 0.36, Math.atan2(-e.outX, -e.outZ));
+      host.put(s.p, e.x + e.outX * 0.35, CLING_Y, e.z + e.outZ * 0.35, Math.atan2(-e.outX, -e.outZ));
       this.act(s, 'cling', 'hanging on to the edge of the ice');
       return this.scene('cling', [s], 82, `${c.name} is hanging on to the edge of the ice`, 5);
     }
@@ -657,7 +665,7 @@ export class ThinIce implements Game {
     const { host } = this, { time } = host;
     this.direct();
     this.wear(dt);
-    for (const s of this.dry) if (s.floe >= 0 && this.gone(s.floe) && s.dropsAt === Infinity && s.mode !== 'leap' && s.mode !== 'cling') s.dropsAt = time + host.random() * 0.35;
+    for (const s of this.dry) if (s.floe >= 0 && this.gone(s.floe) && s.dropsAt === Infinity && s.mode !== 'leap' && s.mode !== 'cling' && s.mode !== 'haul') s.dropsAt = time + host.random() * 0.35;
     for (const s of [...this.dry]) if (s.dropsAt <= time) this.drop(s);
     this.tip();
     for (const s of this.all) if (s.p.task === 'playing') {
@@ -700,7 +708,7 @@ export class ThinIce implements Game {
     }
     // Best of all is a floe that is about to go, before it does.
     const on = new Map<number, Skater[]>();
-    for (const s of dry) if (s.floe >= 0 && s.mode !== 'cling') on.set(s.floe, [...(on.get(s.floe) ?? []), s]);
+    for (const s of dry) if (s.floe >= 0 && s.mode !== 'cling' && s.mode !== 'haul') on.set(s.floe, [...(on.get(s.floe) ?? []), s]);
     const { heat } = this;
     for (const [i, who] of on) {
       const rate = this.wears[i] * weak(this.health[i]) * heat * this.load[i] ** CROWDED;

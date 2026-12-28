@@ -70,6 +70,16 @@ Whatever people gather to use later (wood, ore, raw fish) is a row in `src/share
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
 
+## Prizes
+
+`src/engine/sim/prizes.ts` says what an event pays, with the numbers at the top. Every event uses it, so a new contest in `events.ts` needs nothing here.
+
+- The pool is 400 coins and 15 more for everyone who joins. The first three get a medal and an Epic, a Rare and an Uncommon item. The champion of the arena has a 30% chance of a Legendary instead.
+- After the medals it goes by percentages: 60 coins and an ordinary find for the top 5%, 30 coins for the next 5%, and 10 coins for everyone else who was there. Each part rounds up, so an event with ten people still has somebody in all of them.
+- What is left of the pool goes to the medals, split 50/30/20.
+- Someone without a score, such as an angler who caught nothing, only gets the prize for taking part.
+- `Sim.payOut` ends an event from a list of everyone, best first. `Sim.award` pays one person, `Sim.results` is what the screen shows afterwards, and `Character.medals` counts what they have won. A street fight can take the coins, but never a medal.
+
 ## Saved characters
 
 With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
@@ -127,6 +137,15 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - `src/engine/sim/places/mine.ts` lays out the yard. Three people fit at every rock, each facing it.
 - Whoever is mining at bedtime sleeps in the bunkhouse beside the mine, also without a home of their own.
 - The gold rush lets people gather for longer than other events, because of the train ride. If the trip gets longer, raise `rushGathers` in `events.ts`.
+
+## Woodcutting
+
+`!chop` sends someone to the forest north of town. `src/engine/sim/woodland.ts` has the table of trees (`WOODS`), who goes to which tree, and when one falls and grows back. The skill that each kind takes and what a log pays are in `src/shared/materials.ts`.
+
+- Everyone at an ordinary tree gets the logs they cut once it is down. The giant elder tree takes a crowd a while, so its logs count as they are cut.
+- `src/engine/sim/places/forest.ts` lays out the trails and plants the trees, the common ones near the gate and the rare ones deep in. Trees that can be cut down are in `world.trees`, not in `world.placements`, because they come and go.
+- A tree falls towards its `yaw`, away from the people at it. `src/engine/view/woodland.ts` draws that with `tilt`, which any model in the field can use, and `src/engine/camera/timberShots.ts` finds a spot to film it from.
+- `status.felled` says which trees are down or about to be: `at` is when it topples, `CREAKS` before that it starts to creak, and `TOPPLES` after that it hits the ground.
 
 ## The scrapyard
 

@@ -15,11 +15,12 @@ import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { GuardDogView } from './guardDog';
 import { WeatherView } from './weather';
+import { WoodlandView } from './woodland';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, swim: 1.6 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -44,11 +45,12 @@ export class Stage {
   private traffic: Traffic;
   readonly wildlife: Wildlife;
   private arena: ArenaView;
+  private woodland: WoodlandView;
   private dog = new GuardDogView();
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -63,6 +65,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
@@ -85,6 +88,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
+  get animals() { return this.wildlife.all; }
 
   clipOf(id: number) {
     const f = this.figures[id];
@@ -99,7 +103,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -118,6 +122,7 @@ export class Stage {
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
@@ -139,7 +144,7 @@ export class Stage {
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
     let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0 };
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -152,21 +157,25 @@ export class Stage {
     const lift = this.liftOf(p.id, time);
     crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
-    const rate = clip in PACES ? p.speed / PACES[clip]! : 1;
+    // Nobody can hold still in deep water.
+    const rate = clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
     // The same clip again, when it stops or goes on.
     const key = rate ? clip : `${clip}, held`;
     if (key !== f.clip) {
       f.clip = key;
       const blow = BLOWS.has(p.pose);
+      // The first clip ends exactly as the second begins, but somewhere else.
+      const joined = clip === 'crouch' && f.pose === 'haul-out';
       if (p.pose === 'hit') f.hitAt = time;
       crowd.play(f.index, clip, {
-        fade: blow ? 0.08 : 0.25,
+        fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
         // Blows have to land when the battle says they do.
-        from: blow ? 0 : undefined,
+        from: blow || joined ? 0 : undefined,
       });
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
+    f.pose = p.pose;
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
@@ -227,7 +236,7 @@ function lookOf(p: Person): FigureLook {
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box' };
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up']);
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'leap', 'haul-out']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor({ pose, id, speed }: Person, time: number): Clip {
@@ -236,6 +245,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
   switch (pose) {
     case 'walk': return 'walk';
     case 'fish': return 'fish';
+    case 'chop': return 'chop';
     case 'mine': return 'mine';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
@@ -247,17 +257,14 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
-    case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
+    case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
+    case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': return 'sneak';
     case 'box': return moving ? 'shuffle' : 'crouch';
     case 'rummage': return 'load';
-    case 'wobble': case 'swim': return 'panic';
-    case 'leap': return 'run';
-    case 'cling': return 'crouch';
-    case 'shiver': return 'sob';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }

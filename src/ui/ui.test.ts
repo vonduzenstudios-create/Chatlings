@@ -4,7 +4,7 @@ import { clock, either, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
 import { callFor } from './panels/brawl';
-import { headline, openEvent } from './panels/events';
+import { blocks, headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 
 describe('times', () => {
@@ -68,10 +68,25 @@ describe('the arena on the events panel', () => {
   const arena = { phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
 
   it('counts down to the start, then counts who is left', () => {
-    const entries = { live: null, board: null, entrants: [], arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
+    const entries = { live: null, entrants: [], results: null, pool: null, board: null, arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
-    expect(headline({ live, upcoming: later, board: null, entrants: [], arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
-    expect(headline({ live, upcoming: later, board: null, entrants: [], arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+  });
+});
+
+describe('the prizes on the events panel', () => {
+  const next = { name: 'Dojo contest', command: '!train', startsIn: 200, joined: null as number | null };
+  const results = {
+    event: 'Fishing derby', medals: [{ medal: 'gold' as const, name: 'Bea', player: true, coins: 1210 }],
+    brackets: [{ label: '4th place', people: 1, coins: 60 }, { label: 'Everyone else', people: 1200, coins: 10 }],
+  };
+
+  it('are shown until people can join the next event', () => {
+    const state = { live: null, upcoming: [next], entrants: [], arena: null, board: null, pool: null, results };
+    expect(headline(state)).toEqual(['Fishing derby', 'Over', 'Bea won', '']);
+    expect(blocks(state).map((b) => b.rows.map((r) => `${r.who}: ${r.what}`))).toEqual([['Bea: 1,210 coins'], ['4th place: 60 coins', 'Everyone else (1,200): 10 coins each']]);
+    expect(headline({ ...state, upcoming: [{ ...next, joined: 3 }] })[0]).toBe('Dojo contest');
   });
 });
 

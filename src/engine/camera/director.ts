@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { FIRST_ISLAND, ISLAND_NAME, islandOf, type Island } from '../arena/island';
+import { FIRST_ISLAND, ISLAND_NAME, islandOf, onIsland, type Bulk, type Island } from '../arena/island';
 import type { Spot } from '../arena/report';
 import { circleAt } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
@@ -12,7 +12,10 @@ import { groundHeight, placeIsland } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
+import { ElbowRoom } from './elbowRoom';
 import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, type ArenaPart } from './arenaShots';
+import { TOPPLES, type TreePlan } from '../sim/woodland';
+import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
@@ -58,7 +61,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, sneak: 3 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -89,18 +92,24 @@ class Operator {
   tagTimer = 0;
   /** 0 to 1: how far the picture has moved up to make room for a large title along the bottom. */
   private room = 0;
+  private elbows = new ElbowRoom();
+  /** In the middle of a tree or a ruin. */
+  stuck = false;
 
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
     this.age = this.blocked = this.tagTimer = 0;
+    this.stuck = false;
   }
 
-  move(dt: number, titled: boolean) {
+  move(dt: number, titled: boolean, bulky: readonly Bulk[]) {
+    const fresh = this.age === 0;
     this.age += dt;
     this.room = Math.min(1, Math.max(0, this.room + (titled ? dt : -dt) / 0.6));
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
+    if (onIsland(pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
     camera.lookAt(pose.at);
@@ -119,6 +128,8 @@ export class Director {
   private flown: string[] = [];
   private around: Surroundings;
   private island: Island;
+  /** What is on it that a camera could end up inside of. */
+  private bulky: readonly Bulk[] = [];
   private crates = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
@@ -127,8 +138,10 @@ export class Director {
   /** The street fight on each camera, and how many shots of it there have been. */
   private following: ({ id: number; shown: number } | null)[] = [null, null];
   private status: TownStatus;
+  private trees: readonly TreePlan[];
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[] }) {
+    this.trees = opts.trees ?? [];
     this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
     this.island = this.visit(islandOf(FIRST_ISLAND));
@@ -146,7 +159,7 @@ export class Director {
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
       if (this.isOver(op, which)) this.cut(op, which);
-      op.move(dt, which === MAIN && this.title() !== null);
+      op.move(dt, which === MAIN && this.title() !== null, this.bulky);
       this.watchTheView(op, dt);
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
@@ -156,6 +169,7 @@ export class Director {
   private visit(island: Island): Island {
     placeIsland(island);
     this.around.blockers = [...this.blockers, ...island.blockers];
+    this.bulky = island.bulky;
     return (this.island = island);
   }
 
@@ -170,6 +184,7 @@ export class Director {
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
+    this.bulky = [...this.island.bulky, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
     this.around.blockers = [...this.blockers, ...this.island.blockers, ...big.map(({ kind, x, z }) => {
       const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
       // Smaller than they are, or everyone reaching into one would count as hidden.
@@ -193,13 +208,18 @@ export class Director {
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
     if (this.fight && this.fightMovedOn(op, which)) return true;
+    if (shot.kind === 'timber') return false;
+    if (age > 1.5 && this.fallsOn(op)) return true;
     if (this.play && this.playMovedOn(op, which)) return true;
     // Two people who were together went their own ways, and the picture is of the empty spot between them.
     if (!this.fight && !this.play && shot.subjects.length === 2 && age > 2) {
       const [a, b] = shot.subjects.map((id) => this.feed.people[id]);
       if (Math.hypot(a.x - b.x, a.z - b.z) > 3.2) return true;
     }
+    if (op.stuck && age > 1 && !this.title()) return true;
     if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
+    // The main camera has turned to the same person, for their medal.
+    if (which === ALT && this.ops[MAIN].shot?.kind === 'loot' && shot.subjects.some((id) => this.busyElsewhere(ALT).includes(id))) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
     if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
@@ -296,6 +316,12 @@ export class Director {
     const brawl = this.bestMoment(which)?.moment.kind === 'winner' ? null : this.brawlToFilm(which);
     if (brawl) return this.brawlShot(which, brawl);
     this.following[which] = null;
+    const falling = this.fallsOn(op);
+    if (falling) {
+      this.waiting.splice(this.waiting.indexOf(falling), 1);
+      const shot = this.momentShot(op, falling.moment);
+      if (shot) return shot;
+    }
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
@@ -364,10 +390,10 @@ export class Director {
     const taken = this.busyElsewhere(which);
     let best: Waiting | null = null;
     for (const w of this.waiting) {
-      const { subjects, kind } = w.moment;
-      // Winners belong on the main camera, even though the event is over by the time they are named.
-      if (kind === 'winner' && which === ALT) continue;
-      if (subjects.some((id) => taken.includes(id) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
+      const { subjects, kind, medal } = w.moment;
+      // Winners belong on the main camera, even though the event is over by the time they are named. So do the other medals.
+      if ((kind === 'winner' || medal) && which === ALT) continue;
+      if (subjects.some((id) => (taken.includes(id) && !medal) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
     return best;
@@ -393,6 +419,7 @@ export class Director {
     const { people } = this.feed;
     if (m.kind === 'birth') return this.birthShot(m);
     if (m.kind === 'winner') return this.winnerShot(m);
+    if (m.kind === 'timber') return this.timberShot(m) ?? this.personShot(op, m.subjects.slice(0, 2), () => m.caption, m.score);
     if (m.kind === 'loot') return this.lootShot(op, m);
     const ids = [...m.subjects], first = people[ids[0]], { pose } = first;
     const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length ? m.caption : sentence(first)), m.score);
@@ -402,6 +429,21 @@ export class Director {
       shot.rig = { move(t, dt, out) { if (first.pose !== pose) ids.length = 1; rig.move(t, dt, out); } };
     }
     return shot;
+  }
+
+  /** Is somebody on this camera about to bring their tree down? */
+  private fallsOn(op: Operator): Waiting | undefined {
+    return this.waiting.find(({ moment: m }) => m.kind === 'timber' && m.subjects.some((id) => op.shot?.subjects.includes(id)));
+  }
+
+  private timberShot(m: Moment): Shot | null {
+    const { id, at } = m.tree!;
+    const tree = this.trees[id];
+    const rig = tree && timberRig(this.around, tree, at);
+    return rig && {
+      kind: 'timber', subjects: m.subjects, rig, seconds: Math.max(2, at - this.feed.time) + TOPPLES + AFTER_THE_CRASH, weight: m.score + 20, wide: false, tagRange: 24,
+      title: m.title, place: () => m.place, caption: () => m.caption,
+    };
   }
 
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */

@@ -40,12 +40,15 @@ export class Show implements StreamSource {
   private celebrated = 0;
   private moments: Moment[] = [];
   private shot = 0;
+  private trees: Scene['trees'];
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
+    this.trees = world.trees;
     this.stage = new Stage(canvas, models, world);
     this.director = new Director(feed, world.blockers, new Ground(world), {
+      trees: world.trees,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
@@ -84,7 +87,7 @@ export class Show implements StreamSource {
       time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(stage.cleared ? 'clear' : weatherKindAt(age)).name,
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
-      upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,
+      upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,
     };
   }
 
@@ -104,7 +107,7 @@ export class Show implements StreamSource {
       time: feed.time, night: stage.night, climate: stage.climate, people: feed.people, status: feed.status(), moments: this.moments,
       eye: position, right: { x: matrixWorld.elements[0], z: matrixWorld.elements[2] },
       shot: { number: shot, ...director.showing('main') },
-      clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines,
+      clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines, animals: stage.animals, trees: this.trees,
     };
   }
 

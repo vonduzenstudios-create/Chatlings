@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Player } from '../games/game';
@@ -15,6 +15,8 @@ export interface Find {
   story: string;
   /** Won in an event, so the cameras should not miss it. */
   prize: boolean;
+  /** What they won with it: a medal, and in which event. */
+  medal?: { kind: Medal; event: string };
   /** Not before this game time. */
   after: number;
 }
@@ -87,6 +89,8 @@ export interface Character {
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
+  /** Part of a log cut so far, in work that no tree falls at the end of. */
+  split: number;
   spot: Spot | null;
   /** Points still to walk through. The last one is the spot itself, or the front door. */
   route: RoutePoint[];
@@ -120,6 +124,7 @@ export interface Character {
   game: Player | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
+  medals: Medals;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */

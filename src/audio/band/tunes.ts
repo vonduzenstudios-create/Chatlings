@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -303,6 +303,17 @@ export const TUNES: Tune[] = [
     beat1: { taikoLow: '6...4...', taiko: '..4..4..' }, beat2: { taikoLow: '7..5.6..', taiko: '..5..45.', snare: '2.222.22', bassDrum: '5.......' },
   },
   {
+    id: 'timber', title: 'The Tree Was Here First', when: 'timber', bpm: 112, beat: 3, bar: 6, form: 'AABA',
+    sections: {
+      A: { chords: 'D | D | C | G | D | D | A7 | D', melody: 'D4:2 F#4 A4:2 A4 | A4:2 B4 F#4:3 | G4:2 E4 C5:2 G4 | B4:3 D5:3 | D5:2 A4 F#4:2 A4 | A4:2 B4 D5:3 | G4:2 E4 C#4:2 E4 | D4:4 r:2' },
+      B: { chords: 'Bm | G | D | A | Bm | G | Em7 A7 | D', melody: 'F#5:3 D5:2 B4 | D5:2 B4 G4:3 | A4:2 D5 F#5:2 D5 | E5:6 | F#5:2 F#5 D5:2 B4 | G5:2 F#5 D5:3 | E5:2 D5 C#5:2 B4 | A4:4 r:2' },
+    },
+    leads: ['accordion', 'fiddle', 'bassoon'], bass: { by: 'bass', style: 'jig' },
+    backing: [{ by: 'guitar', style: 'jig' }, { by: 'banjo', style: 'ripple' }], counter: ['clarinet', 'strings'], answers: ['pizzicato', 'mutedTrumpet'],
+    // Two axes, taking turns.
+    beat1: { kick: '5..4..', claves: '...5..' }, beat2: { kick: '5..5..', clap: '...4..', claves: '4..4..', tambourine: '3.23.2' },
+  },
+  {
     id: 'gold-rush', title: 'Mostly Gravel', when: 'gold-rush', bpm: 134, beat: 2, bar: 8, form: 'AABA',
     sections: {
       A: {
@@ -335,6 +346,9 @@ export const TUNES: Tune[] = [
     beat1: { kick: '6...5...', snare: '..5...5.' }, beat2: { kick: '6..45...', snare: '..6...6.', cowbell: '4.3.4.33', tambourine: '..3...3.' },
   },
 ];
+
+/** For tiptoeing: every step plays the next note, on plucked strings. A dash is a step without one. */
+export const TIPTOE = 'A3 C4 E4 D#4 E4 C4 A3 - G#3 B3 D4 C#4 D4 B3 G#3 - A3 C4 F4 E4 F4 D4 B3 G#3 A3 E3 G#3 B3 A3 - A2 -'.split(' ');
 
 /** Short pieces for one moment. Each part is an instrument, how loud it is, and its notes. `drums` name drums instead. */
 export interface Stinger { bpm: number; parts: { by: Player; level?: number; notes: string }[]; drums?: { hit: Drum; at: number; level: number }[] }
@@ -393,6 +407,13 @@ export const STINGERS = {
     bpm: 138,
     parts: [
       { by: 'glockenspiel', level: 0.5, notes: 'E6:.5 G#6:.5 B6:.5 E6:.5 G#6:.5 B6:3' }, { by: 'celesta', level: 0.6, notes: 'r:.25 B5:.5 E6:.5 G#6:.5 B5:.5 E6:.5 G#6:3' }, { by: 'harp', level: 0.6, notes: 'E4 B4 E5:3' },
+    ],
+  },
+  spotted: {
+    bpm: 168,
+    parts: [
+      { by: 'strings', level: 0.8, notes: 'Eb5:.5 r:.5 Eb5:3' }, { by: 'strings', level: 0.7, notes: 'A4:.5 r:.5 A4:3' }, { by: 'strings', level: 0.7, notes: 'C4:.5 r:.5 C4:3' },
+      { by: 'xylophone', level: 0.6, notes: 'r:2 C6:.5 A5:.5 F#5:.5 Eb5:.5 C5:.5 A4:.5 F#4:.5 Eb4:.5' }, { by: 'bassoon', level: 0.7, notes: 'r:6 A2 r D2:2' },
     ],
   },
   dish: {

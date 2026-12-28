@@ -9,11 +9,13 @@ import type { IcePose } from './games/ice/ice';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -83,7 +85,7 @@ export interface BattleStatus {
   island: { r: number; seed: number };
 }
 
-export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'board'> & {
+export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'board' | 'pool' | 'results'> & {
   battle: BattleStatus | null;
   game: GameStatus | null;
   brawls: BrawlStatus[];
@@ -93,6 +95,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   dog: Dog;
   /** How many are in bed for the night. */
   abed: number;
+  /** Trees in the forest that aren't fully grown: about to fall, lying there, or growing back. */
+  felled: Felled[];
   /** Best first. */
   liveLeaders: number[];
   /** When the town first opened, in game time: 0 or before. The hour, the season and the weather follow from it. */
@@ -131,13 +135,13 @@ export class LocalFeed implements TownFeed {
       p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
-      const pose = poseOf(c, this.sim.time);
+      const pose = poseOf(c, this.sim);
       const inEvent = this.sim.isTakingPart(c);
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}`;
-      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside; p.inEvent = inEvent;
@@ -166,6 +170,8 @@ export class LocalFeed implements TownFeed {
         name: live.def.name, command: live.def.command, endsIn: live.end === Infinity ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
       },
+      pool: open && poolOf(open.joined.size),
+      results: this.sim.results,
       entrants: arena.phase === 'entries' || games.stage === 'gathering' ? (arena.phase === 'entries' ? arena : games).entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
       arena: arenaState(arena, time),
       battle: arena.phase === 'closed' ? null : {
@@ -180,6 +186,7 @@ export class LocalFeed implements TownFeed {
       dog: { ...this.sim.scrapyard.dog },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
+      felled: this.sim.woodland.felled,
       population: { residents: characters.length - players, players, asleep },
       opened: time - this.sim.age,
     };
@@ -233,7 +240,7 @@ function newPerson(c: Character): Person {
   };
 }
 
-function poseOf(c: Character, time: number): Pose {
+function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
   if (c.brawl) return c.brawl.pose;
@@ -250,6 +257,8 @@ function poseOf(c: Character, time: number): Pose {
     case 'fish': return 'fish';
     case 'train': return 'train';
     case 'mine': return 'mine';
+    // Everybody stands back while it falls.
+    case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }

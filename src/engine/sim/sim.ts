@@ -1,6 +1,6 @@
 import {
-  COMMANDS, item, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  amountOf, COMMANDS, item, ITEMS, material, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -9,18 +9,19 @@ import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
 import { Scrapyard } from '../sneak/sneaking';
-import { isOn, PLOTS } from './plots';
 import { YARD } from '../sneak/yard';
 import { Games } from '../games/runner';
-import { isAway, type Character, type Social } from './character';
+import { isAway, type Character, type Find, type Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Crowd } from './crowd';
-import { EVENTS, Schedule, type OpenEvent } from './events';
+import { EVENTS, Schedule, type Contest, type OpenEvent } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
+import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
 import { MOUNTAIN_Y } from './rail';
+import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { dig, type Diggings } from './mining';
@@ -29,19 +30,24 @@ import { squeezeIn, Standing } from './standing';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
+import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
 import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'sneak';
+  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak';
   score: number;
   subjects: number[];
   caption: string;
   place: string;
   /** What was found, for loot. */
   item?: ItemId;
+  /** Someone showing off what came with a medal. That belongs on the main camera. */
+  medal?: boolean;
   /** Shown large while the camera is on it. */
   title?: { text: string; note: string };
+  /** The tree that is about to come down, and the game time that it starts to topple. */
+  tree?: { id: number; at: number };
 }
 
 const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'level', 'winner']);
@@ -57,6 +63,12 @@ export const ADMIRE_FOR = 2.6;
 const STEP_TAKES = 0.45;
 /** A winner has their moment first, and shows off the prize when the cameras are done with that. */
 const PRIZE_WAITS = 11;
+/** Then silver and bronze, each while the one before is putting theirs on, so that the camera goes straight on to them. */
+const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR - 0.5;
+/** The champion of the arena may get a Legendary. */
+const LEGENDARY_CHANCE = 0.3;
+/** How long the screen says who won what. */
+const RESULTS_FOR = 45;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
 /** From a seat to where someone stands up in front of it. */
@@ -92,9 +104,12 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  readonly woodland: Woodland;
   readonly games: Games;
   readonly scrapyard: Scrapyard;
   private diggings: Diggings;
+  /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
+  private outcome: EventResults & { at: number } = { event: '', medals: [], brackets: [], at: -Infinity };
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -116,6 +131,7 @@ export class Sim {
     this.world = opts.world ?? makeWorld();
     this.season = seasonAt(0);
     this.weather = weatherKindAt(0);
+    this.woodland = new Woodland(this.world.trees, this.world.spots.forest.filter((s) => s.tree === undefined));
     const sim = this;
     this.arena = new Arena({
       get time() { return sim.time; },
@@ -128,7 +144,7 @@ export class Sim {
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
-      reward: (c, item) => this.reward(c, item, `won ${oneOf(item, item.grade)} in the arena`, true),
+      award: (c, place, entered) => this.award(c, place, bracketsFor(entered), 'arena', LEGENDARY_CHANCE),
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -267,6 +283,7 @@ export class Sim {
     this.lookOutside();
     if (this.arena.step(dt) || this.games.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
+    for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.scrapyard.step(dt);
     this.crowd.sort(this.time);
     for (const c of this.characters) if (!isAway(c) && !c.brawl) this.live(c, dt);
@@ -367,6 +384,7 @@ export class Sim {
       // Seldom, because the trip is long and so is the shift. A few are always up there.
       weight('mine', 0.3 * lean(t.bold) * lean(-t.sociable)),
       weight('work', 0.9 * lean(-t.sociable)),
+      weight('chop', 0.9 * lean((t.bold - t.sociable) / 2)),
       weight('sneak', 0.6 * lean(-t.kind)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
@@ -394,21 +412,23 @@ export class Sim {
     c.ordered = ordered;
     // They set out for it when the game lets them go.
     if (c.game) { c.phase = 'going'; return; }
-    let goalNode: number;
-    let end: { x: number; y: number; z: number } | null = null;
-    if (bunk) goalNode = this.world.boardingHouse;
-    else if (activity === 'home' && !c.homeless) goalNode = c.home;
-    else {
-      const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
-      c.spot = spot;
-      goalNode = spot.node;
-      // When every spot is taken, squeeze in beside whoever is there.
-      const others = this.standing.on(spot);
-      end = others ? squeezeIn(spot, others, activity === 'fish', this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
-      this.standing.claim(spot);
-    }
-    this.route(c, goalNode, end);
+    if (!bunk && (activity !== 'home' || c.homeless)) this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
+    else this.setOut(c, bunk ? this.world.boardingHouse : c.home, null);
     c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
+  }
+
+  /** Claims a spot and sets off for it. */
+  private headFor(c: Character, spot: Spot) {
+    c.spot = spot;
+    // When every spot is taken, squeeze in beside whoever is there.
+    const others = this.standing.on(spot);
+    const end = others ? squeezeIn(spot, others, c.activity === 'fish', this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
+    this.standing.claim(spot);
+    this.setOut(c, spot.node, end);
+  }
+
+  private setOut(c: Character, goal: number, end: Vec3 | null) {
+    this.route(c, goal, end);
     c.phase = 'going';
     c.inside = false;
   }
@@ -421,7 +441,8 @@ export class Sim {
   }
 
   private findSpot(c: Character, activity: Activity): Spot {
-    const options: Record<Exclude<Activity, 'home'>, PlaceId[]> = {
+    if (activity === 'chop') return this.woodland.findSpot(this.skill(c, 'Woodcutting'), c, this.standing, this.r, activityOf(this.schedule.open) === 'chop');
+    const options: Record<Exclude<Activity, 'home' | 'chop'>, PlaceId[]> = {
       fish: ['pier', 'beach'],
       train: ['dojo'],
       mine: ['mine'],
@@ -430,7 +451,7 @@ export class Sim {
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
       hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
     };
-    const places = options[activity as Exclude<Activity, 'home'>];
+    const places = options[activity as Exclude<Activity, 'home' | 'chop'>];
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) places.reverse();
     return this.standing.find(places, this.r);
@@ -580,7 +601,7 @@ export class Sim {
     const [winner] = best;
     this.emit(PRIORITY.event, 'event-end', [winner], won);
     const item = rollLoot(this.r, 20);
-    this.reward(winner, item, `won ${oneOf(item, item.grade)} in ${event.toLowerCase()}`, true, this.time + PRIZE_WAITS);
+    this.reward(winner, item, `won ${oneOf(item, item.grade)} in ${event.toLowerCase()}`, { prize: true, after: this.time + PRIZE_WAITS });
   }
 
   /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
@@ -625,8 +646,9 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], sneak: [150, 300] };
-    c.doingUntil = this.time + between(this.r, ...span[c.activity]);
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300] };
+    // Going from one tree to the next isn't a fresh start.
+    if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
 
@@ -644,7 +666,9 @@ export class Sim {
     const minutes = dt / 60;
     const live = this.schedule.live;
     const inEvent = activityOf(live) === c.activity;
-    for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
+    // Watching a tree fall teaches nobody anything.
+    if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
+    if (inEvent) live!.there.add(c.id);
     switch (c.activity) {
       case 'fish':
         this.drift(c, 'patient', 5 * minutes);
@@ -668,6 +692,10 @@ export class Sim {
           if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + pay);
           if (this.r() < 0.012) this.find(c, rollLoot(this.r), 'behind the counter');
         }
+        break;
+      case 'chop':
+        this.drift(c, 'bold', 3 * minutes);
+        this.chop(c, dt, inEvent ? live : null);
         break;
       case 'bank':
         if (this.time < c.doingUntil) break;
@@ -731,12 +759,89 @@ export class Sim {
     } else if (c.userId) this.emit(PRIORITY.progress, 'catch', [c], caught);
   }
 
+  // --- Woodcutting --------------------------------------------------------
+
+  private chop(c: Character, dt: number, contest: OpenEvent | null) {
+    const { woodland, time } = this;
+    const level = this.skill(c, 'Woodcutting'), tree = c.spot?.tree;
+    if (tree !== undefined && !woodland.stands(tree)) {
+      // Watch it come down, cheer, and go on to the next one.
+      if (time >= c.nextResult) this.nextTree(c);
+      return;
+    }
+    if (contest) contest.scores.set(c.id, (contest.scores.get(c.id) ?? 0) + (dt / 1.5) * strength(level) * between(this.r, 0.6, 1.4));
+    if (tree === undefined) {
+      // Go and see now and then whether there is room at a tree.
+      if (this.cutLog(c, 'pine', dt, level) && this.r() < 0.15) this.nextTree(c);
+      return;
+    }
+    const { spots, wood } = woodland.trees[tree];
+    const busy = spots.reduce((n, s) => n + this.standing.on(s), 0);
+    // The giant takes too long to wait for, so every log of it counts at once. With few people there, they give up on it after a while.
+    if (wood === 'elder' && this.cutLog(c, wood, dt, level) && busy < 6 && !contest && this.r() < 0.08) return this.nextTree(c);
+    if (!woodland.chop(tree, c, level, dt, busy, time)) return;
+    const at = time + CREAKS;
+    const there = this.characters.filter((o) => o.spot?.tree === tree && o.phase === 'doing');
+    for (const o of there) o.nextResult = at + TOPPLES + between(this.r, 2.5, 4.5);
+    const giant = wood === 'elder';
+    const names = there.length > 2 ? `${c.name} and ${there.length - 1} others` : there.map((o) => o.name).join(' and ');
+    this.moment({
+      kind: 'timber', score: giant ? 88 : 44 + levelFor(wood) / 25 + Math.min(4, there.length) * 2 + (there.some((o) => o.userId) ? 6 : 0),
+      subjects: there.slice(0, 5).map((o) => o.id), tree: { id: tree, at }, place: PLACE_NAMES.forest,
+      caption: `${names} ${there.length > 1 ? 'are' : 'is'} bringing down ${theTree(wood)}`,
+      ...(giant && { title: { text: 'Timber!', note: 'The elder tree is coming down' } }),
+    });
+  }
+
+  /** One log at a time, for work that no tree falls at the end of. Says whether there is another one done. */
+  private cutLog(c: Character, wood: WoodId, dt: number, level: number): boolean {
+    c.split += (dt * strength(level)) / WOODS[wood].perLog;
+    if (c.split < 1) return false;
+    c.split = 0;
+    this.takeLogs(c, wood, 1);
+    return true;
+  }
+
+  private takeLogs(c: Character, wood: WoodId, n: number) {
+    const id = logOf(wood);
+    this.gather(c, id, n);
+    c.coins += n * material(id).value;
+  }
+
+  /** On to another tree, without forgetting how long they meant to be out here. */
+  private nextTree(c: Character) {
+    this.release(c);
+    this.headFor(c, this.findSpot(c, 'chop'));
+  }
+
+  /** A tree has hit the ground: everybody gets the logs they cut. */
+  private shareOut({ plan: { id: tree, wood }, cutters }: FallenTree) {
+    const giant = wood === 'elder';
+    for (const [place, { id: who, logs }] of cutters.entries()) {
+      const c = this.characters[who];
+      // Part of a log is a chance of one, so that nobody loses by sharing a tree.
+      const n = giant ? 0 : Math.floor(logs + this.r());
+      if (c.spot?.tree === tree && c.phase === 'doing') c.cheerUntil = this.time + between(this.r, 2, 3.5);
+      if (n) {
+        this.takeLogs(c, wood, n);
+        if (c.userId) this.emit(PRIORITY.progress, 'timber', [c], `cut ${amountOf(logOf(wood), n)}`);
+      }
+      // About as often as somebody with a fishing rod: once in nine minutes of work.
+      const minutes = (logs * WOODS[wood].perLog) / strength(this.skill(c, 'Woodcutting')) / 60;
+      if ((giant && place === 0) || this.r() < minutes / 9) this.find(c, rollLoot(this.r, giant ? 15 : 0), giant ? 'in the hollow of the elder tree' : pick(this.r, HIDING_PLACES));
+      else if (c.userId && this.r() < minutes / 14) this.emit(PRIORITY.progress, 'timber', [c], pick(this.r, MISHAPS));
+    }
+    if (!giant) return;
+    const others = cutters.length - 1;
+    this.emit(PRIORITY.big, 'timber', [this.characters[cutters[0].id]], `${others > 0 ? `and ${others.toLocaleString('en')} ${others === 1 ? 'other' : 'others'} ` : ''}brought down the elder tree`);
+  }
+
   /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
-  private reward(c: Character, item: Item, story: string, prize = false, after = 0) {
+  private reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
-    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${oneOf(item, item.grade)}`, { item: item.id });
+    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `${story.startsWith('won') ? 'won' : 'found'} ${oneOf(item, item.grade)}`, { item: item.id });
     c.owned.add(item.id);
-    c.finds.push({ item: item.id, story, prize, after });
+    c.finds.push({ item: item.id, story, prize: false, after: 0, ...won });
   }
 
   private find(c: Character, item: Item, where: string) {
@@ -753,7 +858,7 @@ export class Sim {
 
   /** They stop what they are doing and hold it up. Only when everyone has seen it do they put it on. */
   private startShow(c: Character) {
-    const [{ item: id, story, prize }] = c.finds;
+    const [{ item: id, story, prize, medal }] = c.finds;
     const { grade, name, slot } = ITEMS[id];
     const wears = gearAfter({ ...c, finds: c.finds.slice(0, 1) })[slot] === id;
     const until = this.time + SHOW_FOR, over = until + (wears ? ADMIRE_FOR : 0);
@@ -768,8 +873,8 @@ export class Sim {
     c.nextResult += over - this.time;
     const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
     this.moment({
-      kind: 'loot', score: 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
-      title: special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
+      kind: 'loot', score: medal ? 92 : 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, medal: !!medal, caption: `${c.name} ${story}`, place: this.placeOf(c),
+      title: medal && medal.kind !== 'gold' ? { text: c.name, note: `Won ${medal.kind} in the ${medal.event}` } : special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
     });
   }
 
@@ -851,7 +956,7 @@ export class Sim {
       // New characters hear about their first few levels; after that, every tenth.
       const early = c.userId && [1, 3, 5].includes(level);
       if (level % 10 === 0 || early) {
-        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}`, { group: `${s} ${level}`, skill: s, level });
+        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}${opens(s, level)}`, { group: `${s} ${level}`, skill: s, level });
         if (level % 50 === 0) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached ${s} ${level}`, place: this.placeOf(c) });
       }
     }
@@ -887,7 +992,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -962,6 +1067,7 @@ export class Sim {
 
   private runSchedule() {
     const { gathering, started, ended } = this.schedule.update(this.time);
+    if (activityOf(gathering ?? null) === 'chop') this.woodland.regrowElder(this.time);
     if (gathering) {
       const { def, joined } = gathering;
       this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
@@ -996,19 +1102,89 @@ export class Sim {
       this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
-    if (ended?.def.kind === 'contest') {
-      const [best] = Schedule.ranking(ended);
-      if (!best) return;
-      const winner = this.characters[best[0]];
-      const { prize, wonWith } = ended.def;
-      this.emit(PRIORITY.event, 'event-end', [winner], `won the ${prize} with ${wonWith(best[1])}`);
-      this.moment({
-        kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} won the ${prize}`, place: this.placeOf(winner),
-        title: { text: winner.name, note: `Won the ${prize} with ${wonWith(best[1])}` },
-      });
-      const item = rollLoot(this.r, 20);
-      this.reward(winner, item, `won ${oneOf(item, item.grade)} in the ${prize}`, true, this.time + PRIZE_WAITS);
-    }
+    if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
+    if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
+  }
+
+  /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
+  private endContest({ joined, there, scores }: OpenEvent, { prize, wonWith }: Contest) {
+    const ranking = Schedule.ranking({ scores });
+    const ids = [...ranking.map(([id]) => id), ...[...there].filter((id) => !scores.has(id))];
+    this.payOut(prize, ids.map((id) => this.characters[id]), {
+      joined: joined.size, placed: ranking.length, won: ranking.length ? `won the ${prize} with ${wonWith(ranking[0][1])}` : undefined,
+    });
+  }
+
+  /**
+   * Ends an event: names the winner, and pays everyone who took part. `event` reads on from "the", and `inOrder` has the best first.
+   * Only the first `placed` have a place. The others get the prize for taking part.
+   */
+  payOut(event: string, inOrder: Character[], { joined = inOrder.length, placed = inOrder.length, won = `won the ${event}` } = {}) {
+    const entered = inOrder.length;
+    if (!entered) return;
+    const brackets = bracketsFor(entered, { joined, placed });
+    const top: Character[] = [], rest: Character[] = [];
+    inOrder.forEach((c, i) => {
+      const place = i + 1;
+      const got = this.award(c, place, brackets, event, 0, this.time + PRIZE_WAITS + i * NEXT_MEDAL);
+      const { medal } = bracketAt(brackets, place);
+      if (medal === 'gold') {
+        this.emit(PRIORITY.event, 'event-end', [c], `${won}, and got ${got}`);
+        this.moment({
+          kind: 'winner', score: 95, subjects: [c.id], caption: `${c.name} won the ${event}`, place: this.placeOf(c),
+          title: { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
+        });
+        return;
+      }
+      const text = `${place <= placed ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${event}, and got ${got}`;
+      if (medal) this.emit(PRIORITY.big, 'medal', [c], text);
+      else if (c.userId) {
+        (place < brackets.at(-1)!.from ? top : rest).push(c);
+        this.note(c, text, true);
+        this.tell({ at: this.time, kind: 'prize', who: [personRef(c)], text, place: this.placeOf(c), priority: PRIORITY.milestone });
+      }
+    });
+    if (!placed) this.showResults(brackets);
+    // One line for all of them together, because a line each would fill the ticker for an hour.
+    this.thank(top, `won top prizes in the ${event}`);
+    this.thank(rest, `got prizes in the ${event}`);
+  }
+
+  /** Names a few people on the ticker, whoever it is this time, and counts the others. */
+  private thank(people: Character[], text: string) {
+    if (!people.length) return;
+    const first = Math.floor(this.r() * people.length);
+    const names = [...people.slice(first), ...people.slice(0, first)].slice(0, 3).map((c) => c.name);
+    const more = people.length - names.length;
+    this.ticker.push({ priority: PRIORITY.milestone, names, text: more ? `and ${more.toLocaleString('en')} more ${text}` : text }, this.time);
+  }
+
+  /** Pays someone what their place in an event is worth. Returns what they got, apart from the item that they will show off. */
+  private award(c: Character, place: number, brackets: Bracket[], event: string, legendary: number, after = 0): string {
+    const bracket = bracketAt(brackets, place);
+    const { medal } = bracket;
+    c.coins += bracket.coins;
+    const item = prizeItem(this.r, bracket, legendary);
+    if (item) this.reward(c, item, `won ${oneOf(item, item.grade)} in the ${event}`, medal ? { prize: true, after, medal: { kind: medal, event } } : {});
+    if (!medal) return coins(bracket.coins);
+    c.medals[medal]++;
+    // The cameras come to them one by one, so they had better still be there.
+    c.doingUntil = Math.max(c.doingUntil, after + 2);
+    this.outcome.medals.push({ medal, name: c.name, player: c.userId !== null, coins: bracket.coins });
+    if (medal === 'gold') this.showResults(brackets);
+    return `a ${medal} medal and ${coins(bracket.coins)}`;
+  }
+
+  private showResults(brackets: Bracket[]) {
+    this.outcome.brackets = bracketRows(brackets);
+    this.outcome.at = this.time;
+  }
+
+  /** Who won what, for a while after an event. */
+  get results(): EventResults | null {
+    const { at, event, medals, brackets } = this.outcome;
+    if (this.time - at > RESULTS_FOR) return null;
+    return { event, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
   }
 
   /** Notices a new season, or a change in the weather. */
@@ -1051,7 +1227,7 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'bank');
+    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'timber' || kind === 'bank');
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -1092,11 +1268,12 @@ export class Sim {
     if (c.game?.place) return c.game.place;
     if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
+    const plot = plotAt(c.x, c.z);
+    if (plot) return PLACE_NAMES[plot.place];
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
     if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
-    if (isOn(PLOTS.scrapyard, c.x, c.z)) return PLACE_NAMES.scrapyard;
     return 'Out in the streets';
   }
 
@@ -1122,6 +1299,12 @@ export class Sim {
       case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
       case 'train': return 'training at the dojo';
       case 'mine': return 'mining up in the mountains';
+      case 'chop': {
+        const tree = c.spot?.tree;
+        if (tree === undefined) return 'splitting logs in the forest';
+        const what = theTree(this.woodland.trees[tree].wood);
+        return this.woodland.stands(tree) ? `chopping at ${what}` : `watching ${what} come down`;
+      }
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
       case 'sneak': return 'waiting at the scrapyard';
@@ -1151,7 +1334,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: c.bestArenaFinish,
+      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals },
     };
   }
 
@@ -1171,9 +1354,9 @@ export class Sim {
       skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
-      activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
+      activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -1198,7 +1381,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Stealth', -t.kind]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -1298,7 +1481,20 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, mine: 0.2, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, sneak: 1.4 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4 };
+
+/** Reads after "found a top hat". */
+const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];
+/** Small things that go wrong in the forest. */
+const MISHAPS = ['woke up a very angry owl', 'was hit on the head by a pine cone', 'lost their lunch to a squirrel', 'got sap in their hair'];
+
+const theTree = (wood: WoodId) => (wood === 'elder' ? 'the elder tree' : `${article(WOODS[wood].name)} ${WOODS[wood].name}`);
+
+/** What a new level makes possible, to go with the news of it. */
+const opens = (s: Skill, level: number) => {
+  const wood = s === 'Woodcutting' && woodAt(level);
+  return wood ? ` and can now cut ${WOODS[wood].name}` : '';
+};
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

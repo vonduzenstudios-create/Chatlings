@@ -43,14 +43,17 @@ export class Lanes {
   private measure(goal: number) {
     const { nodes } = this, n = nodes.length;
     const length = this.lengths.subarray(goal * n, (goal + 1) * n), via = this.via.subarray(goal * n, (goal + 1) * n);
-    const done = new Uint8Array(n);
     length[goal] = 0;
-    for (;;) {
-      let best = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && length[i] < Infinity && (best < 0 || length[i] < length[best])) best = i;
-      if (best < 0) return;
-      done[best] = 1;
+    /** Reached, but maybe not by the shortest way yet. Never many at once, because the town has few ways out of anywhere. */
+    const open = [goal];
+    while (open.length) {
+      let k = 0;
+      for (let i = 1; i < open.length; i++) if (length[open[i]] < length[open[k]] || (length[open[i]] === length[open[k]] && open[i] < open[k])) k = i;
+      const best = open[k];
+      open[k] = open[open.length - 1];
+      open.pop();
       for (const l of nodes[best].links) if (length[best] + l.cost < length[l.to]) {
+        if (length[l.to] === Infinity) open.push(l.to);
         length[l.to] = length[best] + l.cost;
         via[l.to] = best;
       }
