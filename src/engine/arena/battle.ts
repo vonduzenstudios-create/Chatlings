@@ -215,6 +215,7 @@ export class Arena {
       this.weather(time);
       this.sortIntoCells();
       this.land(time);
+      if (this.left === 2) this.makeRoom(time);
     }
     for (const f of this.away) this.live(f, time, dt);
     if (this.away.some((f) => !f.c.arena)) this.away = this.away.filter((f) => f.c.arena);
@@ -358,7 +359,18 @@ export class Arena {
     this.round++;
     this.storm = nextStorm(this.host.random, s.to, time, this.round);
     // While it waits, crates come down inside the next circle for everyone to fight over.
-    if (this.storm.to.r > 4) for (let k = 0; k < Math.min(6, 1 + Math.sqrt(this.left) / 7); k++) this.supply('crate', ...this.clearing(this.storm.to, 0, this.storm.to.r * 0.7), 0, time + CRATE_FALLS_FOR);
+    if (this.storm.to.r > 4 && this.left > 3) for (let k = 0; k < Math.min(6, Math.max(1, Math.floor(Math.sqrt(this.left) / 6))); k++) this.supply('crate', ...this.clearing(this.storm.to, 0, this.storm.to.r * 0.7), 0, time + CRATE_FALLS_FOR);
+  }
+
+  /** The last two fight it out in the open: nothing left to fetch, and nothing in front of the cameras. */
+  private makeRoom(time: number) {
+    if (time - this.knockouts[0].at < 1.5 || !this.supplies.some((s) => s.kind === 'crate')) return;
+    this.supplies = this.supplies.filter((s) => s.kind !== 'crate');
+    for (const f of this.fighting) if (f.mode === 'arm') {
+      f.mode = 'roam';
+      f.supply = null;
+      f.thinkAt = time;
+    }
   }
 
   // --- Seeing each other --------------------------------------------------

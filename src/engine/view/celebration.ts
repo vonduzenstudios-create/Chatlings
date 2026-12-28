@@ -29,6 +29,8 @@ const VERTEX = /* glsl */ `
     fade = mix(1. - k * k, 1. - smoothstep(.85, 1., k), paper);
     color = tint;
     vec4 seen = modelViewMatrix * vec4(p, 1.);
+    // Sparks right in front of the lens would hide the fight.
+    fade *= mix(smoothstep(1.5, 4.5, -seen.z), 1., paper);
     gl_Position = age < 0. || k > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
     gl_PointSize = facts.z * zoom / max(.1, -seen.z);
   }`;
