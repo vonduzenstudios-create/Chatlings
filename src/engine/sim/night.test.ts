@@ -132,6 +132,22 @@ describe('people without a home', () => {
     expect(sim.profile(c.id)!.now).toBe('is asleep at home');
   });
 
+  it('always have a place by the fire to sleep, also when bedtime finds them resting', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const sim = new Sim({ seed });
+      noEvents(sim);
+      for (const name of ['Dan', 'Eve', 'Flo']) say(sim, name, 'birth');
+      until(sim, 19);
+      // Their players have been quiet long enough not to keep them up.
+      for (const name of ['Dan', 'Eve', 'Flo']) say(sim, name, 'home').awakeUntil -= STAYS_UP_FOR;
+      for (let t = 0; t < 300; t++) {
+        sim.tick(1);
+        for (const c of sim.characters.filter((c) => c.homeless && c.phase === 'doing')) expect(c.inside, `${c.name} at ${hour(sim)}`).toBe(false);
+        for (const c of sim.characters.filter(sleepsRough)) expect(sim.world.camp.filter((s) => !s.sit), `${c.name} at ${hour(sim)}`).toContain(c.spot);
+      }
+    }
+  });
+
   it('are the same few residents every time', () => {
     const names = (seed: number) => new Sim({ seed }).characters.filter((c) => c.homeless).map((c) => c.name);
     expect(names(1)).toHaveLength(8);

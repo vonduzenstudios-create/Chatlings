@@ -288,7 +288,9 @@ export class Sim {
     c.abed = abed;
     const { open } = this.schedule;
     if (open && activityOf(open) === activity) open.joined.add(c.id);
-    if (c.activity === activity && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
+    // The homeless have to look for a place to rest first, or for a better one to sleep.
+    const lost = activity === 'home' && c.homeless && !c.spot;
+    if (c.activity === activity && !lost && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
       c.ordered = ordered;
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
       return;
@@ -947,7 +949,7 @@ export class Sim {
       const home = this.world.nodes[c.home];
       this.putAt(c, home.x, home.y, home.z, home.id);
       c.activity = 'home';
-      if (activity !== 'home' && !c.asleep) this.assign(c, activity, ordered);
+      if ((activity !== 'home' || c.homeless) && !c.asleep) this.assign(c, activity, ordered);
       c.ordered = ordered && !c.asleep;
       this.skipWalk(c);
       // What they felt when the town closed, and nothing they were made with.
