@@ -43,6 +43,8 @@ describe('a town that opens again', () => {
       expect([...is.friends].sort()).toEqual([...was.friends].sort());
       expect([...is.rivals].sort()).toEqual([...was.rivals].sort());
       expect(is.age).toBeCloseTo(age, -1);
+      if (fed) expect(is.fed).toEqual({ boost: expect.closeTo(fed.boost, 3), left: expect.closeTo(fed.left, -1) });
+      else expect(is.fed).toBeNull();
       if (sleepsIn) expect(Math.abs(is.sleepsIn! - sleepsIn)).toBeLessThan(2);
       expect(is.diary.map((d) => d.text)).toEqual(diary.map((d) => d.text));
       is.skills.forEach((s, i) => {

@@ -37,6 +37,14 @@ export const FOUNTAIN = { x: 12, z: 12.5, r: 2.9 };
 export const CAMPFIRE = { x: -13, z: 49.4 };
 export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 export const SHORE_Z = 52.5;
+/** How far in front of somebody's feet the float hangs while they fish. */
+export const CAST = 1.9;
+
+/** Height of the sand beside the sea. It dips under the water about two metres past SHORE_Z. */
+export function sandHeight(z: number, beach = -0.3): number {
+  const t = Math.min(1, Math.max(0, (z - SHORE_Z + 1.2) / 23.2));
+  return beach + (-4 - beach) * t * t * (3 - 2 * t);
+}
 export const PLATFORM = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
 
 const HOUSES = ['house_1', 'house_2', 'house_3', 'house_4', 'house_5', 'house_6'] as const;
@@ -221,15 +229,16 @@ export function makeWorld(seed = 7): World {
     const n = node(PIER.x, z, 0.5);
     link(prev, n);
     prev = n;
-    for (const side of [-1, 1]) for (const dz of [-1, 1])
+    // Only where there is water beside the pier.
+    if (z > 55) for (const side of [-1, 1]) for (const dz of [-1.33, 0, 1.33])
       spots.pier.push({ x: PIER.x + side * 1.45, y: 0.5, z: z + dz, node: n, heading: (side * Math.PI) / 2, place: 'pier' });
   }
-  // Beach spots nearest the pier fill first. The second row stands in the gaps of the first.
+  // Beach spots nearest the pier fill first. One row stands at the water's edge and casts between those who wade out.
   const byPier = [...sand].sort((a, b) => Math.abs(nodes[a].x - PIER.x) - Math.abs(nodes[b].x - PIER.x));
   for (const row of [0, 1]) for (const n of byPier) {
-    const { x } = nodes[n];
+    const { x } = nodes[n], z = SHORE_Z + 1.5 + row * 1.9;
     if (Math.abs(x - PIER.x) < 3.5) continue;
-    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: -0.3, z: SHORE_Z - 0.35 - row * 1.7, node: n, heading: 0, place: 'beach' });
+    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: sandHeight(z), z, node: n, heading: 0, place: 'beach' });
   }
 
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.

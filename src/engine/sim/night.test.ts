@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CommandName } from '../../shared';
 import type { Character } from './character';
-import { dayTimeAt } from './clock';
+import { dayTimeAt, findAge } from './climate';
 import { EVENT_TIMING } from './events';
 import { HOUSE_AFTER, isBedtime, STAYS_UP_FOR } from './night';
 import type { SavedCharacter } from './save';
@@ -193,7 +193,7 @@ it('a town that starts at night has everyone in bed at once, with their orders k
 it('ten thousand people can go to bed without holding up the town', () => {
   const sim = new Sim();
   noEvents(sim);
-  sim.time = 335;
+  sim.time = findAge({ hour: 20 });
   for (let i = 0; i < 10_000; i++) settled(sim, `v${i}`);
   for (let i = 0; i < 10_000; i++) say(sim, `v${i}`, (['fish', 'train', 'work'] as const)[i % 3]);
   // Long enough ago to be allowed to bed.
