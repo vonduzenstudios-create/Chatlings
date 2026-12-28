@@ -2,8 +2,8 @@ import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
-  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home'
-  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend';
+  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'cook' | 'eat'
+  | 'mine' | 'chop' | 'build' | 'explore' | 'arena' | 'defend';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -20,9 +20,10 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   work: { ready: true, activity: 'work', help: 'Earn coins' },
   bank: { ready: true, activity: 'bank', help: 'Put the coins you carry in the bank, then carry on' },
   home: { ready: true, activity: 'home', help: 'Rest, then learn faster for a while' },
+  cook: { ready: true, activity: 'cook', help: 'Cook what you caught' },
+  eat: { ready: true, activity: 'eat', help: 'Have a meal to learn faster, then carry on' },
   mine: { ready: false, activity: null, help: 'Dig for ore' },
   chop: { ready: false, activity: null, help: 'Cut wood' },
-  cook: { ready: false, activity: null, help: 'Cook what you caught' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },

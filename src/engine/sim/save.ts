@@ -19,6 +19,8 @@ export interface SavedCharacter {
   progress: Partial<Record<Skill, number>>;
   numbers: Partial<Record<PlainNumber, number>>;
   bestArenaFinish: number | null;
+  /** Their last meal, if it still does them good. */
+  fed?: { boost: number; until: number };
   home: number;
   activity: Activity;
   ordered: boolean;
@@ -33,7 +35,7 @@ export interface SavedCharacter {
 const PLAIN_NUMBERS = ['coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, bank: true, hangout: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, bank: true, hangout: true, cook: true, eat: true };
 
 /** Residents have no account, but there is only one of each name. */
 export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
@@ -45,7 +47,7 @@ const rounded = <K extends string>(numbers: Partial<Record<K, number>>, digits: 
 const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 
 /** `opened` is when the town first opened, on the town's present clock: 0 or before. */
-export function pack(c: Character, opened: number, bonds: Record<string, number>): SavedCharacter {
+export function pack(c: Character, opened: number, now: number, bonds: Record<string, number>): SavedCharacter {
   return {
     name: whole(c.name), color: c.color, bornAt: round(c.bornAt - opened),
     appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], chosen: [...c.chosen],
@@ -55,6 +57,7 @@ export function pack(c: Character, opened: number, bonds: Record<string, number>
     // Whoever is in bed is saved as busy with what they will go back to.
     activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null),
     // Residents never sleep, so theirs only counts up.
+    fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,
     awakeUntil: c.userId ? round(c.awakeUntil - opened) : 0, asleep: c.asleep,
     diary: c.diary.map((d) => ({ at: round(d.at - opened), text: whole(d.text), minor: d.minor })),
     bonds,
@@ -89,6 +92,7 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
   }
   for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
+  if (saved.fed) [c.fed, c.fedUntil] = [number(saved.fed.boost, 0, 0, 1), number(saved.fed.until, -Infinity) + opened];
   c.home = number(saved.home, c.home);
   c.awakeUntil = number(saved.awakeUntil, c.awakeUntil - opened) + opened;
   c.asleep = c.userId !== null && saved.asleep === true;

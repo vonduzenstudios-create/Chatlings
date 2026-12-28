@@ -8,7 +8,7 @@ import { sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep' | 'cook' | 'eat'
   /** Only in the arena. `float` is inside a beam of light. */
   | 'swing' | 'float'
   /** In the arena and in street fights. */
@@ -114,7 +114,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
@@ -211,6 +211,8 @@ function poseOf(c: Character, time: number): Pose {
     case 'fish': return 'fish';
     case 'train': return 'train';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
+    case 'cook': return 'cook';
+    case 'eat': return 'eat';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }
 }
