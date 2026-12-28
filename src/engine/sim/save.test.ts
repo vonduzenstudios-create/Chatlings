@@ -25,6 +25,7 @@ function busyTown() {
   sim.hear(says('22', 'Marrow', 'train'));
   sim.tick(700);
   sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
+  sim.byUser.get('11')!.banked = 120;
   return sim;
 }
 
@@ -49,6 +50,7 @@ describe('a town that opens again', () => {
       expect(is.temperament.kind).toBeCloseTo(temperament.kind, 0);
     }
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
+    expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
 
@@ -94,7 +96,7 @@ describe('a town that opens again', () => {
       saves.set('resident:Nobody', { name: 'Nobody' });
       return saves;
     });
-    expect(next.profileOfUser('11')).toMatchObject({ coins: 0, owned: ['top-hat'], gear: { hat: null, top: null } });
+    expect(next.profileOfUser('11')).toMatchObject({ coins: 0, banked: 0, owned: ['top-hat'], gear: { hat: null, top: null } });
     expect(next.profileOfUser('11')!.appearance.hair).not.toBe('no-such-hair');
     expect(next.profileOfUser('33')).toMatchObject({ name: 'Cy', coins: 0 });
     expect(next.characters.some((c) => c.name === 'Nobody')).toBe(false);

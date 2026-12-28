@@ -30,10 +30,10 @@ export interface SavedCharacter {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['coins'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['coins', 'banked'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, hangout: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, bank: true, hangout: true };
 
 /** Residents have no account, but there is only one of each name. */
 export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
