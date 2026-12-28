@@ -206,6 +206,35 @@ function figure(gear: Partial<Gear> = {}, asleep = false) {
   return [box.min.toArray(), box.max.toArray()];
 }
 
+/** Models and people together in one picture. Places are [x, z, yaw]; the camera looks at `at` from `size` metres' worth of view. */
+function scene(models: [string, number, number, number][], folk: (Figure & { at: [number, number, number] })[], o: SheetOptions & { at?: [number, number, number]; size?: number; width?: number; height?: number } = {}) {
+  const { renderer, scene } = stage;
+  const field = new WorldField(), crowd = new PeopleCrowd();
+  scene.add(field.object, crowd.object);
+  stage.night(o.night ?? 0);
+  field.setNight(o.night ?? 0);
+  crowd.setNight(o.night ?? 0);
+  for (const [id, x, z, yaw] of models) field.add(id, { x, y: 0, z, yaw, seed: o.seed ?? 1 });
+  folk.forEach((f, i) => {
+    const id = crowd.add({ ...randomLook(f.seed ?? i + 1, f), tool: f.tool });
+    crowd.setTransform(id, f.at[0], 0.04, f.at[1], f.at[2]);
+    crowd.pose(id, f.clip ?? 'idle', f.u ?? 0.3);
+  });
+  field.update(1);
+  crowd.update(0);
+  const w = o.width ?? 1200, h = o.height ?? 800, at = new THREE.Vector3(...(o.at ?? [0, 1, 0])), size = o.size ?? 4;
+  renderer.setSize(w, h, false);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, w, h);
+  const cam = new THREE.PerspectiveCamera(o.fov ?? 30, w / h, 0.1, 5000);
+  stage.lightAt(at, size * 1.6);
+  stage.frame(cam, at, size, o.turn ?? 0.4, o.tilt ?? 0.15);
+  field.prepare(cam);
+  crowd.prepare(cam);
+  renderer.render(scene, cam);
+  scene.remove(field.object, crowd.object);
+}
+
 /** Real size and triangle count of every model, to compare with the catalogue. */
 function measure() {
   return (Object.keys(MODELS) as ModelId[]).map((id) => {
@@ -224,4 +253,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, load, beasts, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, load, beasts, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
