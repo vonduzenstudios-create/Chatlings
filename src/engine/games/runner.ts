@@ -1,10 +1,9 @@
-import { PRIORITY, type GameBoard } from '../../shared';
+import type { GameBoard } from '../../shared';
 import type { Character } from '../sim/character';
-import { EVENT_TIMING, type OpenEvent } from '../sim/events';
+import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
-import type { Moment } from '../sim/sim';
 import { GAMES } from './games';
-import type { Game, GameHost, GameRules, GameStatus, Meeting, Player } from './game';
+import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player } from './game';
 
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
@@ -16,9 +15,8 @@ export interface RunnerHost extends Omit<GameHost, 'letGo'> {
   /** Go on with life in town from where they are standing now. */
   resume(c: Character): void;
   announce(event: string, text: string, start?: boolean): void;
-  moment(m: Moment): void;
-  /** The result, once. `won` reads on from the winner's name. */
-  finish(event: string, places: Character[][], won: string, together: boolean): void;
+  /** The result, once: prizes for everybody, and a moment on camera for the winner. */
+  finish(event: GameEventDef, result: GameResult): void;
 }
 
 /** Seconds that everyone cheers the winner before they go home. */
@@ -82,7 +80,7 @@ export class Games {
     const p = this.take(c, meet);
     p.task = 'coming';
     p.doing = `on the way to ${this.name}`;
-    host.send(p, meet.node, meet, HASTE);
+    host.send(p, meet.node, [meet], HASTE);
   }
 
   private meets = new Map<number, Meeting>();
@@ -170,16 +168,8 @@ export class Games {
 
   /** Hands out the honours, and gives the winner their moment. */
   private won() {
-    const { host } = this;
-    const { places, won, note, together } = this.game!.result!;
-    const best = places[0], star = best.find((c) => c.userId) ?? best[0];
     this.setStage('won');
-    host.finish(this.name, places, won, !!together);
-    host.moment({
-      kind: 'winner', score: 95, subjects: [star.id], place: star.game!.place,
-      caption: together ? `${star.name} and everybody else ${won}` : `${star.name} ${won}`,
-      title: { text: together ?? star.name, note },
-    });
+    this.host.finish(this.open!.def as GameEventDef, this.game!.result!);
   }
 
   private setStage(stage: Games['stage']) {
@@ -292,8 +282,6 @@ export class Games {
     };
   }
 
-  board(): GameBoard | null { return this.game?.board() ?? null; }
+  /** Gone as soon as somebody has won, because the prizes take its place. */
+  board(): GameBoard | null { return this.stage === 'playing' ? this.game!.board() : null; }
 }
-
-/** The priority of a line about somebody losing or being caught: players' own names matter to them, residents' don't. */
-export const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);

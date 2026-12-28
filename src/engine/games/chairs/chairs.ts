@@ -2,8 +2,7 @@ import type { GameBoard } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { inSquare, onStreet } from '../../sim/world';
-import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
-import { lineFor } from '../runner';
+import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { Scramble } from './scramble';
 import { chairsFor, hornAt, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
 

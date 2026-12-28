@@ -60,6 +60,10 @@ A game is an event that people join with one command and that then plays by its 
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
+`result` ranks everyone, best first, and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
+
+Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
 **Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.

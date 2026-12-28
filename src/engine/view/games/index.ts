@@ -4,6 +4,7 @@ import type { Person } from '../../feed';
 import type { GameId, GameStatus } from '../../games/game';
 import type { Celebration } from '../celebration';
 import { ChairsView } from './chairs';
+import { hideView } from './hide';
 import { IceView } from './ice';
 
 /** What a game puts into the world besides people: its scenery, its beast, its effects. */
@@ -17,6 +18,7 @@ export interface GameView {
 
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {
   chairs: (models, celebration) => new ChairsView(models, celebration),
+  hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
 };
 
