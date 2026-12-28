@@ -1,9 +1,9 @@
-import type { GameBoard } from '../../../shared';
+import { PRIORITY, type GameBoard } from '../../../shared';
 import type { Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import { sandHeight, SHORE_Z, type World } from '../../sim/world';
+import type { Character } from '../../sim/character';
 import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
-import { lineFor } from '../runner';
 import { BOLT_SPEED, edgeOf, FREEZES_FOR, GIVES_WAY, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
 
 /**
@@ -15,6 +15,8 @@ import { BOLT_SPEED, edgeOf, FREEZES_FOR, GIVES_WAY, ICE_TOP, iceField, type Ice
 export type IcePose = 'wobble' | 'leap' | 'cling' | 'haul-out' | 'swim' | 'shiver';
 
 export type IcePart = 'freeze' | 'run' | 'shelf' | 'ice' | 'bolt';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // --- How long everything takes, in seconds --------------------------------
 
@@ -30,19 +32,24 @@ const BOLTS = [0.24, 0.52, 0.76];
 
 // --- What wears the ice down ----------------------------------------------
 
-/** Health that a floe loses per second under one person at most, and how much faster it goes with each further one. A sound floe has 1. */
-const UNDER_ONE = 0.17;
+/** Some of it is thin to begin with. A sound floe has 1. */
+const THIN: [number, number] = [0.35, 1];
+/** Health that a floe loses per second under one person, and how much faster it goes with each further one. */
+const UNDER_ONE = 0.009;
 const CROWDED = 1.35;
-/** Some of it is thin to begin with. */
-const THIN: [number, number] = [0.25, 1];
-/** Floes with a crack in them go first, so that they break one by one and not all together. */
-const weak = (health: number) => 0.35 + 2.2 * (1 - health) ** 1.5;
-/** Towards the end, this many people should still be up: a share of the time that is left, bent so that a big crowd thins out early. */
-const wantedAt = (players: number, u: number) => Math.max(1.6, players * clamp(1 - u, 0, 1) ** (1.3 + Math.log10(players) / 2.4));
-/** Towards the end the field thaws from its rim inwards. Per second. */
-const THAW = 0.1;
-/** Below this, people see that they had better leave. Everybody has a limit of their own. */
-const NERVE: [number, number] = [0.04, 0.46];
+/** Feet alone wear it down this far, and no further. */
+const WORN = 0.3;
+/**
+ * Besides, one floe after another starts to crack and is gone after this many seconds. They are drawn by lot, at an even pace,
+ * so a game takes as long with ten people as with a thousand, and a camera has time to get there.
+ */
+const CRACKS_FOR: [number, number] = [3, 6.5];
+/** How much of the ice should be left, `u` being the share of the time that has passed. */
+const iceAt = (u: number) => clamp(1 - u, 0, 1) ** 0.85;
+/** How many people should be. A big crowd has to thin out sooner. While there are more, the lot falls on crowded floes, and while there are fewer, on empty ones. */
+const peopleAt = (players: number, u: number) => Math.max(1.6, players * clamp(1 - u, 0, 1) ** (1 + Math.log10(players) / 3));
+/** Below this, people see that they had better leave. Everybody has a limit of their own, and below 0 they notice nothing until it gives way. */
+const NERVE: [number, number] = [-0.25, 0.42];
 
 // --- What people can do ---------------------------------------------------
 
@@ -61,7 +68,7 @@ const HAULS_FOR = 1.4;
 const HAULS_BY = 0.7;
 const CATCHES_BREATH = 1.5;
 const GETS_UP = 2.4;
-/** Chance to grab the edge of the next floe, once per game, and to get back up from there. */
+/** Chance to grab the edge of the next floe, once per game, and to get back up from there. The last three hold on for dear life. */
 const GRABS = 0.36;
 const HAULS_OUT = 0.6;
 /** Feet, when only head and shoulders are above the water. */
@@ -105,7 +112,9 @@ const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}`;
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** Players look for their own name on the ticker. Nobody looks for a resident's. */
+const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);
+
 /** Skills run to 1,000, but even a great one only helps a little. */
 const share = (skill: number) => skill / (skill + 400);
 
@@ -138,8 +147,8 @@ export class ThinIce implements Game {
   private bolts: number[];
   private bolt: IceFacts['bolt'] = null;
   private struck: { floe: number; at: number }[] = [];
-  private heat = 0;
-  private iceAtFirst: number;
+  /** Health per second that a floe loses once the lot has fallen on it. */
+  private dooms: Float32Array;
   private tipsAt = Infinity;
   private looksAt = 0;
   private hold: IceFacts['hold'];
@@ -153,7 +162,7 @@ export class ThinIce implements Game {
     this.field = iceField(this.seed, players.length);
     const { x, z, r, count } = this.field;
     this.health = Float32Array.from({ length: count }, () => between(random, ...THIN));
-    this.iceAtFirst = this.health.reduce((a, b) => a + b, 0);
+    this.dooms = new Float32Array(count);
     this.wears = Float32Array.from({ length: count }, () => between(random, 0.5, 1.6));
     this.load = new Float32Array(count);
     this.heads = new Uint16Array(count);
@@ -194,8 +203,10 @@ export class ThinIce implements Game {
     this.whole--;
     this.health[i] = 0;
     this.breaksAt[i] = this.host.time + in_;
-    if (this.heads[i]) for (const s of this.dry) if (s.floe === i && s.mode === 'still') {
-      s.thinksAt = this.host.time + between(this.host.random, ...REACTION) * (1 - 0.25 * s.feet) * this.luck;
+    if (!this.heads[i]) return;
+    const { daze } = this;
+    for (const s of this.dry) if (s.floe === i && s.mode === 'still') {
+      s.thinksAt = this.host.time + between(this.host.random, ...REACTION) * (1 - 0.25 * s.feet) * daze;
       this.act(s, 'wobble', 'on ice that is giving way');
     }
   }
@@ -203,28 +214,34 @@ export class ThinIce implements Game {
   /** 0 as the shelf goes, 1 when it should be over. */
   private get progress() { return (this.host.time - this.goesAt) / lasts(this.all.length); }
 
-  /**
-   * All the ice together wears down at an even pace, however many people are on it, so a game takes as long with ten as with a thousand.
-   * This works out how much of that each floe gets for a load of 1.
-   */
-  private heatNow(): number {
-    const { health, wears, load, field: { count } } = this, u = this.progress;
-    let ice = 0, burden = 0;
-    for (let i = 0; i < count; i++) if (!this.going(i)) {
-      ice += health[i];
-      if (load[i]) burden += wears[i] * weak(health[i]) * load[i] ** CROWDED;
+  /** Above 1 while there are too many people for this moment. */
+  private get surplus() { return this.left / peopleAt(this.all.length, this.progress); }
+
+  /** In too big a crowd people are slower to see what is going on, and the last few are wide awake. It is the same for everybody. */
+  private get daze() { return clamp(this.surplus ** 0.7, 0.55, 2.2); }
+
+  /** Draws the next floe that is to go, as soon as one is due. */
+  private draw() {
+    const { host, field, health, load, dooms } = this, { count } = field;
+    let sound = 0;
+    for (let i = 0; i < count; i++) if (!this.going(i) && !dooms[i]) sound++;
+    let due = Math.min(12, Math.floor(sound - Math.max(1, count * iceAt(this.progress))));
+    if (due < 1) return;
+    const taste = clamp(0.7 + 2.5 * Math.log(this.surplus), -1.5, 2.5);
+    const lots: { i: number; key: number }[] = [];
+    for (let i = 0; i < count; i++) {
+      if (this.going(i) || dooms[i]) continue;
+      const f = field.floes[i], out = Math.hypot(f.x - this.heart.x, f.z - this.heart.z) / field.r;
+      // Thin ice goes first, and the rim before the middle, so that the last few end up together.
+      const weight = (1.2 - health[i]) * (0.25 + out * out) * (0.3 + load[i]) ** taste;
+      lots.push({ i, key: host.random() ** (1 / Math.max(1e-6, weight)) });
     }
-    if (!burden) return 0;
-    const behind = ice / this.iceAtFirst - (1 - u);
-    const pace = (this.iceAtFirst / lasts(this.all.length)) * clamp(1 + 4 * behind, 0.25, 4) * clamp(this.left / wantedAt(this.all.length, u), 0.4, 1);
-    return Math.min(UNDER_ONE, pace / burden) * (1 + Math.max(0, u - 1) * 5);
+    lots.sort((a, b) => b.key - a.key);
+    for (const { i } of lots.slice(0, due)) dooms[i] = Math.max(0.05, health[i]) / between(host.random, ...CRACKS_FOR);
   }
 
-  /** People get a little slower while there are too many of them for this moment, and quicker while there are too few. It is the same for everybody. */
-  private get luck() { return clamp((this.left / wantedAt(this.all.length, this.progress)) ** 0.9, 0.4, 3); }
-
   private wear(dt: number) {
-    const { host, health, load, heads, field } = this, { time } = host;
+    const { host, health, load, heads, field, dooms } = this, { time } = host;
     load.fill(0);
     heads.fill(0);
     for (const s of this.dry) if (s.floe >= 0) {
@@ -234,14 +251,11 @@ export class ThinIce implements Game {
     if (this.result || time < this.goesAt) return;
     for (const hit of this.struck) if (hit.at <= time) this.strike(hit.floe);
     this.struck = this.struck.filter((h) => h.at > time);
-    const heat = (this.heat = this.heatNow()), u = this.progress;
-    const rim = field.r * 1.5 * (1 - 0.9 * u);
+    this.draw();
     for (let i = 0; i < field.count; i++) {
       if (this.going(i)) continue;
-      const f = field.floes[i], n = load[i];
-      const thaw = THAW * clamp((Math.hypot(f.x - this.heart.x, f.z - this.heart.z) - rim) / 6, 0, 1.5);
-      const rate = this.wears[i] * weak(health[i]) * heat * (n ? n ** CROWDED : 0) + thaw;
-      health[i] = Math.max(this.whole === 1 ? 0.08 : 0, health[i] - rate * dt);
+      const least = this.whole === 1 ? 0.08 : dooms[i] ? 0 : Math.min(health[i], WORN);
+      health[i] = Math.max(least, health[i] - (dooms[i] + (load[i] ? this.wears[i] * UNDER_ONE * load[i] ** CROWDED : 0)) * dt);
       if (health[i] <= 0) this.crack(i);
     }
   }
@@ -383,8 +397,7 @@ export class ThinIce implements Game {
     const f = field.floes[s.floe], h = health[s.floe], breaking = this.going(s.floe);
     s.thinksAt = time + between(random, 0.5, 1.2);
     const crowd = this.load[s.floe];
-    // While there are too many of them, fewer look down.
-    const worried = breaking || h < s.nerve / Math.max(1, this.luck) || (crowd > 3 && random() < 0.3);
+    const worried = breaking || h < s.nerve / Math.max(1, this.surplus) || (crowd > 3 && random() < 0.3);
     if (!worried && random() > 0.05) return this.settle(s);
     // Nobody can tell exactly how thick the ice is.
     const looks = (i: number) => health[i] - 0.13 * this.load[i] + between(random, -0.22, 0.22) * (1 - 0.4 * s.feet);
@@ -453,7 +466,8 @@ export class ThinIce implements Game {
         return;
       }
       case 'still':
-        if (time >= s.thinksAt) this.think(s);
+        // The winner has nothing left to think about, unless their floe goes after all.
+        if (time >= s.thinksAt && (!this.result || this.going(s.floe))) this.think(s);
         return;
       case 'move': {
         // The floe they were heading for went under before they got there.
@@ -471,11 +485,11 @@ export class ThinIce implements Game {
         host.put(p, s.from.x + (s.to.x - s.from.x) * u, ICE_TOP + 4 * u * (1 - u) * 0.95 * long, s.from.z + (s.to.z - s.from.z) * u);
         if (u < 1) return;
         s.floe = s.toFloe;
-        if (this.gone(s.floe) || (!this.result && random() < SHORT * this.luck)) return this.drop(s);
+        if (this.gone(s.floe) || (!this.result && random() < SHORT)) return this.drop(s);
         this.stand(s);
         if (random() < SLIPS.landing) this.slip(s, c.heading);
         // The ice feels it when they land.
-        else if (!this.result) this.health[s.floe] -= 0.05;
+        else if (!this.result) this.health[s.floe] = Math.max(Math.min(this.health[s.floe], 0.12), this.health[s.floe] - 0.05);
         return;
       }
       case 'down': {
@@ -504,7 +518,7 @@ export class ThinIce implements Game {
         if (this.result || random() < HAULS_OUT + 0.15 * s.grit) {
           this.set(s, 'haul', time + HAULS_FOR);
           this.act(s, 'haul-out', 'climbing back onto the ice');
-          host.tell(lineFor(c) + 1, [c], 'climbed back onto the ice', { group: 'ice-back', plural: 'climbed back onto the ice' });
+          host.tell(lineFor(c), [c], 'climbed back onto the ice', { group: 'ice-back', plural: 'climbed back onto the ice' });
           this.scene('back', [s], 72, `${c.name} made it back onto the ice`, 3);
         } else this.splash(s);
         return;
@@ -572,7 +586,7 @@ export class ThinIce implements Game {
     // Whoever leapt too short is right in front of the floe they wanted.
     const near = [here.i, ...here.links].filter((i) => !this.going(i)).map((i) => ({ i, e: edgeOf(this.field.floes[i], c.x, c.z) }))
       .map((o) => ({ ...o, d: Math.hypot(o.e.x - c.x, o.e.z - c.z) })).sort((a, b) => a.d - b.d)[0];
-    if (!s.grabbed && near && near.d < 2.3 && random() < (GRABS + 0.15 * s.grit) / this.luck) {
+    if (!s.grabbed && near && near.d < 2.3 && random() < GRABS + 0.15 * s.grit + (this.dry.length <= 3 ? 0.35 : 0)) {
       s.grabbed = true;
       this.set(s, 'cling', host.time + between(random, 2.2, 4));
       [s.floe, s.toFloe] = [near.i, -1];
@@ -709,10 +723,8 @@ export class ThinIce implements Game {
     // Best of all is a floe that is about to go, before it does.
     const on = new Map<number, Skater[]>();
     for (const s of dry) if (s.floe >= 0 && s.mode !== 'cling' && s.mode !== 'haul') on.set(s.floe, [...(on.get(s.floe) ?? []), s]);
-    const { heat } = this;
     for (const [i, who] of on) {
-      const rate = this.wears[i] * weak(this.health[i]) * heat * this.load[i] ** CROWDED;
-      const goesIn = this.going(i) ? this.breaksAt[i] - time : GIVES_WAY + this.health[i] / rate;
+      const goesIn = this.going(i) ? this.breaksAt[i] - time : this.dooms[i] ? GIVES_WAY + this.health[i] / this.dooms[i] : Infinity;
       if (goesIn < 0.4 || goesIn > 9) continue;
       const star = who.find((s) => s.p.c.userId) ?? who[0], { name } = star.p.c;
       const others = who.length - 1;
