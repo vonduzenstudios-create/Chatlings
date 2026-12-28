@@ -26,6 +26,8 @@ export const MODELS = {
   town_hall: { w: 12.7, d: 13.6, h: 17.9, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 4.4 }], stand: [{ x: 0, y: 3.78, z: 4.7 }] } },
   /** `stand` is in front of the four teller windows, from left to right. */
   bank: { w: 7, d: 5.1, h: 8.7, solid: true, anchors: { door: [{ x: 0, y: 0.04, z: 2.95 }], stand: [-2.72, -1.47, 1.47, 2.72].map((x) => ({ x, y: 0.04, z: 3 })) } },
+  /** Open in front, so a camera can look in. `stand` is behind the six stoves, facing +z. `counter` is where customers stand, facing -z. */
+  kitchen: { w: 12, d: 6, h: 8.4, solid: false, anchors: { stand: [0, 1, 2, 3, 4, 5].map((i) => ({ x: (i - 2.5) * 1.35, y: 0.2, z: 1.18 })), counter: [-5.35, -4.6, 4.6, 5.35].map((x) => ({ x, y: 0, z: 3.25 })) } },
   lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
   windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
   boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },
@@ -56,6 +58,17 @@ export const MODELS = {
   tree_street: { w: 1.6, d: 1.6, h: 4, solid: true },
   tree_palm: { w: 3.6, d: 3.6, h: 4.4, solid: false },
   tree_dead: { w: 1.7, d: 1.7, h: 3.3, solid: false },
+  // The forest, for felling: bare trunks up to 2 m. Not solid, since a camera can go in under the leaves.
+  tree_tall_pine: { w: 4.1, d: 4.1, h: 9.6, solid: false },
+  tree_birch: { w: 3.6, d: 3.6, h: 8, solid: false },
+  tree_maple: { w: 5.6, d: 5.6, h: 7.5, solid: false },
+  tree_yew: { w: 7, d: 7, h: 6.7, solid: false },
+  tree_moonwood: { w: 4.6, d: 4.6, h: 8.4, solid: false },
+  tree_forest_oak: { w: 7, d: 7, h: 8.5, solid: false },
+  /** Its trunk is 3 m thick. `stand` is a ring of 24 places to chop at it from, all facing the middle. */
+  tree_elder: { w: 14, d: 14, h: 18.8, solid: false, anchors: { stand: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 12) * 2.7, y: 0, z: Math.cos((i * Math.PI) / 12) * 2.7 })) } },
+  stump_big: { w: 7.4, d: 7.4, h: 1.7, solid: false },
+  log_long: { w: 4.5, d: 0.9, h: 0.8, solid: false },
   bush: { w: 1.5, d: 1.5, h: 1, solid: false },
   rock: { w: 2, d: 1.6, h: 1, solid: false },
   boulder: { w: 4.4, d: 3.4, h: 2.7, solid: true },
@@ -66,6 +79,8 @@ export const MODELS = {
   log: { w: 1.8, d: 0.5, h: 0.5, solid: false, anchors: { seat: [{ x: -0.4, y: 0.48, z: 0 }, { x: 0.4, y: 0.48, z: 0 }] } },
   stump: { w: 0.8, d: 0.8, h: 0.4, solid: false, anchors: { seat: [{ x: 0, y: 0.4, z: 0 }] } },
   log_pile: { w: 1.5, d: 1.8, h: 1.3, solid: false },
+  /** Four people can cook at it, each facing the middle. */
+  cook_pot: { w: 1.4, d: 1.4, h: 0.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.9 }, { x: 0.9, y: 0, z: 0 }, { x: 0, y: 0, z: -0.9 }, { x: -0.9, y: 0, z: 0 }] } },
   shell: { w: 0.3, d: 0.3, h: 0.2, solid: false },
   hay: { w: 1.2, d: 1.2, h: 1.2, solid: false },
 
@@ -144,3 +159,6 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   pigeon: { h: 0.29, walk: 0.28, run: 0.9 },
   gull: { h: 0.41, walk: 0.38, run: 1.2 },
 };
+
+/** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */
+export const SNEAK = { seconds: 1.1, steps: [0, 0.55], speed: 0.8 };

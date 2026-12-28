@@ -4,7 +4,7 @@ import { COMMANDS, type CommandName } from '../shared';
 const ALIASES: Record<string, CommandName> = {
   born: 'birth', spawn: 'birth',
   fishing: 'fish',
-  mining: 'mine',
+  mining: 'mine', dig: 'mine', digging: 'mine',
   wood: 'chop', woodcut: 'chop', chopping: 'chop',
   dojo: 'train', training: 'train',
   cooking: 'cook', kitchen: 'cook',

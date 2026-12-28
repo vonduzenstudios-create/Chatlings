@@ -341,11 +341,15 @@ export function makeWorld(seed = 7): World {
 
 function toBlocker(p: Placement): Blocker[] {
   const m = MODELS[p.model as ModelId];
+  const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
+  // Miners stand close to all sides of the front, so only its middle counts.
+  if (p.model === 'ore_rock') return [ring(0.95, 1.5)];
   if (p.model === 'fountain') {
     // Low basin, slim column.
-    const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h });
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  // The front of the kitchen is open, so just its back wall blocks the view.
+  if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];
   // The platform is only a roof on posts, so just its middle blocks the view.

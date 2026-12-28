@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { CAR_SPACING, trainAt } from '../sim/transit';
+import { PLOTS } from '../sim/plots';
 import { clearView, RAIL_Z, type Blocker } from '../sim/world';
 import { groundHeight } from '../view/terrain';
 
@@ -162,6 +163,9 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
+/** A point on the mine's ledge, measured from its middle. */
+const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   pier: [
@@ -194,8 +198,13 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(50, 4, 20), at: V(60, 1.2, 11) }, to: { eye: V(57, 3, 15.5), at: V(62, 1.4, 6) } },
   ],
   bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
+  mine: [
+    // In over the gate towards the tunnel, then along one side past the rocks.
+    { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
+    { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
+    { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
+  ],
   forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
-  mine: [{ from: { eye: V(106, 34, -160), at: V(80, 22, -188) }, to: { eye: V(94, 28, -163), at: V(80, 23, -188) } }],
   scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
 };
 
@@ -211,6 +220,11 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
   ],
   dojo: [{ from: { eye: V(42, 2.1, 9.7), at: V(39, 1.3, 14) }, to: { eye: V(31, 1.9, 9.7), at: V(33, 1.3, 14) } }],
   market: [{ from: { eye: V(20, 2, 9.6), at: V(18.4, 1.4, 5.4) }, to: { eye: V(11, 2, 8.4), at: V(9.6, 1.4, 4.4) } }],
+  // From between the two rows of rocks, over the front one.
+  mine: [
+    { from: { eye: M(5.6, 2.4, -3.6), at: M(9.4, 1.2, 1) }, to: { eye: M(15.4, 2.4, -3.4), at: M(13, 1.2, 1.2) } },
+    { from: { eye: M(-5.6, 2.4, -3.6), at: M(-9.4, 1.2, 1) }, to: { eye: M(-15.4, 2.4, -3.4), at: M(-13, 1.2, 1.2) } },
+  ],
 };
 
 /** The campfire on the beach, for when people sleep around it. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
-import { awakeLine, born, commandFor, doing, foldCatches, minutesLeft, names, pastime, portrait } from './words';
+import { awakeLine, born, commandFor, doing, foldCatches, gathered, minutesLeft, names, pastime, portrait } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -13,6 +13,11 @@ describe('words on the page', () => {
     expect(doing({ ...jorm, now: 'has gone missing' })).toBe('Jorm has gone missing');
     expect(awakeLine({ ...jorm, sleepsIn: 90 })).toBe('Awake for 1 more minute unless you chat.');
     expect(awakeLine(kiki)).toMatch(/wakes them up/);
+  });
+
+  it('lists what they gathered by kind, and nothing they have none of', () => {
+    expect(gathered({})).toEqual([]);
+    expect(gathered({ 'oak-log': 1200, 'pine-log': 1, 'yew-log': 0 })).toEqual([{ kind: 'Wood', amounts: ['1 pine log', '1,200 oak logs'] }]);
   });
 
   it('shows them fishing only once they are at the water', () => {
@@ -36,7 +41,8 @@ describe('words on the page', () => {
 
   it('only suggests commands that work', () => {
     expect(commandFor('Fishing')).toBe('!fish');
-    expect(commandFor('Mining')).toBeNull();
+    expect(commandFor('Mining')).toBe('!mine');
+    expect(commandFor('Tinkering')).toBeNull();
   });
 
   it('sums people up by their strongest sides', () => {

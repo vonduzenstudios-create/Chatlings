@@ -4,7 +4,7 @@ import type { Skill } from './people';
 export interface PersonRef { id: number; name: string; player: boolean }
 
 export type GameEventKind =
-  | 'born' | 'home' | 'level' | 'catch' | 'loot' | 'bank' | 'dish' | 'meal' | 'friends' | 'rivals' | 'scuffle'
+  | 'born' | 'home' | 'level' | 'catch' | 'dig' | 'strike' | 'loot' | 'bank' | 'dish' | 'meal' | 'friends' | 'rivals' | 'scuffle'
   | 'knockout'
   | 'event-start' | 'event-lead' | 'event-end';
 

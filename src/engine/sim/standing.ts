@@ -1,6 +1,7 @@
 import type { PlaceId } from '../../shared';
 import { fromLine, type Ground } from '../brawl/ground';
 import { between, pick, type Rng } from './rng';
+import { groundHeight } from './land';
 import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
 
 /** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
@@ -60,8 +61,8 @@ export class Standing {
     this.places = { ...Object.fromEntries(all), camp: new Claims(world.camp) } as Record<Place, Claims>;
     for (const s of world.camp) this.apart.set(s, 'camp');
     for (const [list, spots] of Object.entries(world.extra)) {
-      this.places[list as Place] = new Claims(spots);
-      for (const s of spots) this.apart.set(s, list as Place);
+      this.places[list as Place] = new Claims([...spots, ...(spare[list as Place] ?? [])]);
+      for (const s of this.places[list as Place].spots) this.apart.set(s, list as Place);
     }
   }
 
@@ -94,14 +95,16 @@ export class Standing {
 
 /** Where to stand around a spot that is already taken: whichever of a few tries leaves the most room. */
 export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
-  const reach = 0.7 * Math.sqrt(others + 1);
+  // The map of what is in the way only covers the town. Out of it, level ground will do, but not in front of them, where the rock is.
+  const outOfTown = s.z < -60 || Math.abs(s.x) > 84, reach = (outOfTown ? 1.3 : 0.7) * Math.sqrt(others + 1);
   let best = { x: s.x, y: s.y, z: s.z }, room = 0;
   for (let k = 0; k < 6; k++) {
     const x = s.x + between(r, -reach, reach);
     // Anglers squeeze in further out, so that they still fish in the water.
     const z = fishing ? s.z + r() * Math.min(reach, DEEPEST + 0.5 - s.z) : s.z + between(r, -reach, reach) * 0.7;
-    const y = fishing ? sandHeight(z) : ground.at(x, z);
+    const y = fishing ? sandHeight(z) : outOfTown ? groundHeight(x, z) : ground.at(x, z);
     if (y === null || (!fishing && Math.abs(y - s.y) > 0.3)) continue;
+    if (outOfTown && (x - s.x) * Math.sin(s.heading) + (z - s.z) * Math.cos(s.heading) > 0.2) continue;
     const here = roomAt(x, z, room);
     if (here > room) [best, room] = [{ x, y: fishing ? y : s.y, z }, here];
   }
@@ -109,7 +112,7 @@ export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Gro
 }
 
 /** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
-function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): Partial<Record<PlaceId, Spot[]>> {
+function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Ground): Partial<Record<Place, Spot[]>> {
   const taken = Object.values(spots).flat();
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
@@ -166,5 +169,20 @@ function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): P
   // The platform: between the others.
   const station: Spot[] = [];
   for (const s of spots.station) if (s.x + 1.65 < PLATFORM.x1 - 0.5) add(station, s, s.x + 0.825, s.z, 0);
-  return { pier, beach, dojo, square, market, station };
+
+  // The kitchen: round the pots outside when the stoves are taken, and between the tables with a bowl in the hand.
+  const kitchen: Spot[] = [], tables: Spot[] = [], pots = placements.filter((p) => p.model === 'cook_pot');
+  const nearestPot = (x: number, z: number) => pots.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+  const outside = spots.kitchen.filter((s) => pots.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 1.2));
+  if (outside.length) fill(outside, (x, z, near) => {
+    const pot = nearestPot(x, z);
+    if (Math.hypot(pot.x - x, pot.z - z) < 2.4) add(kitchen, near, x, z, Math.atan2(pot.x - x, pot.z - z));
+  });
+  const eaters = extra['kitchen tables'] ?? [], standing = eaters.filter((s) => !s.sit);
+  if (standing.length) fill(eaters, (x, z) => {
+    if (eaters.some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS) || kitchen.some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
+    const near = standing.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+    add(tables, near, x, z, (x * 7 + z * 3) % (Math.PI * 2));
+  });
+  return { pier, beach, dojo, square, market, station, kitchen, 'kitchen tables': tables };
 }

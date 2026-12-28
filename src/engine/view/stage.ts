@@ -223,13 +223,14 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
   switch (pose) {
     case 'walk': return 'walk';
     case 'fish': return 'fish';
+    case 'mine': return 'mine';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
     case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
     case 'cook': return 'cook';
-    case 'eat': return 'idle';
+    case 'eat': return 'eat';
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
