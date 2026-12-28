@@ -267,8 +267,8 @@ export class Director {
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
   private winnerShot(m: Moment): Shot {
     const p = this.feed.people[m.subjects[0]];
-    let radius = 5, height = 0.5;
-    let angle = bestAngle(this.around, m.subjects, radius, height, { face: 2, push: 0.2, turn: 0.04, seconds: 10 });
+    let radius = 4.6, height = 1.3;
+    let angle = bestAngle(this.around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
     if (angle === null) {
       [radius, height] = [6, 6];
       angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
