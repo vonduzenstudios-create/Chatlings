@@ -248,6 +248,8 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
+    case 'tumble': return 'dodge';
+    case 'slide': return 'knocked-down';
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
