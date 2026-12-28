@@ -1,5 +1,6 @@
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
+import { ITEMS } from '../shared';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { HUSH, Jukebox, moodOf } from './jukebox';
@@ -181,8 +182,8 @@ export class Sound {
     switch (m.kind) {
       case 'winner':
         this.desk.duck(0, this.jukebox.sting('winner'));
-        // They usually win something as well, but one fanfare is enough.
-        this.rests.set('good news', this.now + 12);
+        // Nothing else over this one. They show off their prize later, and that has a fanfare of its own.
+        this.rests.set('good news', this.now + 8);
         this.town.announce('cheer', 0.36, 0.3);
         this.town.announce('cheer', 0.28, 2.4);
         break;
@@ -198,14 +199,11 @@ export class Sound {
         this.town.announce('splash', 0.4);
         good('Uncommon', 0.75, 0.5);
         break;
-      case 'loot': good(gradeOf(m.score), 0.85, 0.2); break;
+      case 'loot': good(ITEMS[m.item!].grade, 0.85, 0.2); break;
       case 'level': good('level', 0.75, 0.2); break;
     }
   }
 }
-
-/** How good a find was, from how much the simulation thinks the cameras should care. */
-export const gradeOf = (score: number): StingerId => (score >= 78 ? 'Epic' : score >= 68 ? 'Rare' : 'Uncommon');
 
 function savedMix(): Mix {
   try {

@@ -1,11 +1,20 @@
-import type { CreateModels } from '../shared';
+import { ITEMS, type CreateModels } from '../shared';
+import { createItem } from './figure';
 import { PeopleCrowd } from './people/crowd';
+import { withFeatures } from './people/looks';
 import { WorldField } from './world/field';
 
 export { MODELS, type ModelId } from './catalogue';
 export * from './people/looks';
 
-/** Everything the world view draws: the town in one, the people in the other. */
-export const createModels: CreateModels = async () => ({ field: new WorldField(), crowd: new PeopleCrowd() });
+/** Items are shown without their wearer, but some take a colour from whoever has them. */
+const SOMEONE = withFeatures({ skin: '#c68a5c', hair: 'short', hairColor: '#4a3020', topColor: '#d9534f', legsColor: '#3f5a7a' });
+
+/** Everything the world view draws: the town in one, the people in the other, and items by themselves. */
+export const createModels: CreateModels = async () => ({
+  field: new WorldField(),
+  crowd: new PeopleCrowd(),
+  item: (id) => createItem(ITEMS[id].slot, id, SOMEONE)!,
+});
 export { Beast } from './beast';
 export { BEAST, type BeastClip } from './catalogue';

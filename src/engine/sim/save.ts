@@ -1,6 +1,7 @@
 import { ITEMS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
+import { gearAfter } from './loot';
 
 /**
  * What is kept of a character while the town is off. Times count from when the town first opened, over all its runs,
@@ -48,7 +49,7 @@ const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udff
 export function pack(c: Character, opened: number, bonds: Record<string, number>): SavedCharacter {
   return {
     name: whole(c.name), color: c.color, bornAt: round(c.bornAt - opened),
-    appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], chosen: [...c.chosen],
+    appearance: { ...c.appearance }, gear: gearAfter(c), owned: [...c.owned], chosen: [...c.chosen],
     temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
     numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
     bestArenaFinish: c.bestArenaFinish, home: c.home,

@@ -89,7 +89,10 @@ describe('the arena', () => {
     say(sim, 'Bo', 'arena');
     expect(sim.characters[2].arena).toBeNull();
     battle(sim);
-    sim.tick(EVENT_TIMING.every * 4);
+    // Four events later it is the arena's turn again. This battle may take longer than the first.
+    sim.tick(EVENT_TIMING.first + EVENT_TIMING.every * 4 + 0.1 - sim.time);
+    expect(sim.arena.entered).toBe(2);
+    battle(sim);
     expect(sim.characters[2].bestArenaFinish).not.toBeNull();
   });
 

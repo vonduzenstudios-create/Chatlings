@@ -1,5 +1,5 @@
 import type { Camera, Object3D } from 'three';
-import type { Gear } from './items';
+import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
 import type { Appearance } from './people';
 
@@ -44,7 +44,9 @@ export type Clip =
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
-  | 'out-cold' | 'get-up';
+  | 'out-cold' | 'get-up'
+  /** Both arms up towards something floating overhead. For showing off a find. */
+  | 'show-off';
 
 export interface FigureLook {
   appearance: Appearance;
@@ -74,6 +76,11 @@ export interface Crowd {
   prepare(camera: Camera, pixels?: number): void;
 }
 
-export interface Models { field: Field; crowd: Crowd }
+export interface Models {
+  field: Field;
+  crowd: Crowd;
+  /** One item by itself, standing up with its best side to the front. It is a new object each time, so keep it for reuse. */
+  item(id: ItemId): Object3D;
+}
 /** src/models/index.ts exports a function of this type, called createModels. */
 export type CreateModels = () => Promise<Models>;

@@ -5,6 +5,33 @@ import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
 
+/** Something they found and have not shown off yet. It is theirs already, but they don't wear it before the show. */
+export interface Find {
+  item: ItemId;
+  /** Reads on from their name: "found a top hat on the end of the line". */
+  story: string;
+  /** Won in an event, so the cameras should not miss it. */
+  prize: boolean;
+  /** Not before this game time. */
+  after: number;
+}
+
+/** Someone holding up what they found, for everyone to see. */
+export interface ShowOff {
+  item: ItemId;
+  /** Game times that it goes up, and that it is put on or away. */
+  at: number;
+  until: number;
+  /** When they go back to what they were doing. If they put it on, everyone gets a look at them first. */
+  over: number;
+  /** Will they put it on? */
+  wears: boolean;
+  /** Where they step to for it, the way they face there, and the way they faced before. */
+  x: number; z: number;
+  facing: number;
+  faced: number;
+}
+
 export interface Character {
   id: number;
   name: string;
@@ -59,6 +86,9 @@ export interface Character {
   awakeUntil: number;
   asleep: boolean;
   restedUntil: number;
+  /** Oldest first. The first one is on show while `show` is set. */
+  finds: Find[];
+  show: ShowOff | null;
   /** Celebrating something that just happened. */
   cheerUntil: number;
   /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */

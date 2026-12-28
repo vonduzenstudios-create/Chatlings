@@ -230,7 +230,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       sh.fragmentShader
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vPaint.rgb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, .28, vPaint.a );')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vLit;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));
   };
   m.customProgramCacheKey = () => `tpl-${kind}-${far}-${depthOnly}`;

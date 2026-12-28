@@ -1,5 +1,5 @@
 import {
-  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  COMMANDS, item, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
   type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -9,7 +9,7 @@ import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
 import { Schedule, type OpenEvent } from './events';
-import { article, oneOf, rollLoot, wearIfBetter } from './loot';
+import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
@@ -17,7 +17,7 @@ import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
-import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
+import { findPath, FOUNTAIN, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -26,15 +26,24 @@ export interface Moment {
   subjects: number[];
   caption: string;
   place: string;
+  /** What was found, for loot. */
+  item?: ItemId;
   /** Shown large while the camera is on it. */
   title?: { text: string; note: string };
 }
 
-const CHEERS = new Set<Moment['kind']>(['catch', 'loot', 'level', 'winner']);
+const CHEERS = new Set<Moment['kind']>(['catch', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
 const SIDEWALK = 3.15;
 const REST_FOR = 90;
+/** How long someone holds up what they found. */
+export const SHOW_FOR = 10;
+/** And then how long they stand there wearing it. */
+export const ADMIRE_FOR = 2.6;
+const STEP_TAKES = 0.45;
+/** A winner has their moment first, and shows off the prize when the cameras are done with that. */
+const PRIZE_WAITS = 11;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
 const MEET_DISTANCE = 2.4;
@@ -87,12 +96,13 @@ export class Sim {
       freeUp: (c) => {
         if (c.social) this.endSocial(c, false);
         if (c.brawl) this.brawls.drop(c);
+        if (c.show) this.endShow(c);
       },
       settle: (c) => this.place(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
-      reward: (c, item) => this.reward(c, item),
+      reward: (c, item) => this.reward(c, item, `won ${oneOf(item, item.grade)} in the arena`, true),
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -188,6 +198,7 @@ export class Sim {
   }
 
   private live(c: Character, dt: number) {
+    if (c.show) return this.showOff(c, dt);
     if (c.userId && !c.asleep && this.time > c.awakeUntil) {
       c.asleep = true;
       this.assign(c, 'home', false);
@@ -196,6 +207,7 @@ export class Sim {
       if (this.time < c.social.until) { c.moving = false; return; }
       this.endSocial(c);
     }
+    if (c.finds.length && this.mayShow(c)) return this.startShow(c);
     if (c.phase === 'going') this.walk(c, dt);
     else this.act(c, dt);
   }
@@ -456,22 +468,71 @@ export class Sim {
     } else if (c.userId) this.emit(PRIORITY.progress, 'catch', [c], caught);
   }
 
-  /** An item of their own, with a line on the ticker. */
-  private reward(c: Character, item: Item) {
+  /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
+  private reward(c: Character, item: Item, story: string, prize = false, after = 0) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
     this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${oneOf(item, item.grade)}`, { item: item.id });
-    this.give(c, item);
+    c.owned.add(item.id);
+    c.finds.push({ item: item.id, story, prize, after });
   }
 
   private find(c: Character, item: Item, where: string) {
-    const special = item.grade === 'Rare' ? 10 : item.grade === 'Epic' ? 20 : 0;
-    this.reward(c, item);
-    this.moment({ kind: 'loot', score: 58 + special, subjects: [c.id], caption: `${c.name} found ${oneOf(item)} ${where}`, place: this.placeOf(c) });
+    this.reward(c, item, `found ${oneOf(item, item.grade)} ${where}`);
   }
 
-  private give(c: Character, item: Item) {
-    c.owned.add(item.id);
-    if (!c.chosen.has(item.slot)) wearIfBetter(c.gear, item);
+  // --- Showing off a find ---------------------------------------------------
+
+  /** Out in the open with their hands free, and not in the way of traffic. */
+  private mayShow(c: Character) {
+    if (c.inside || c.asleep || this.time < c.finds[0].after) return false;
+    return c.phase === 'doing' || (c.route.length > 0 && !c.route[0].road && Math.abs(c.baseZ - RAIL_Z) > 5);
+  }
+
+  /** They stop what they are doing and hold it up. Only when everyone has seen it do they put it on. */
+  private startShow(c: Character) {
+    const [{ item: id, story, prize }] = c.finds;
+    const { grade, name, slot } = ITEMS[id];
+    const wears = gearAfter({ ...c, finds: c.finds.slice(0, 1) })[slot] === id;
+    const until = this.time + SHOW_FOR, over = until + (wears ? ADMIRE_FOR : 0);
+    const { ahead, turn } = (c.phase === 'doing' && c.spot && makeRoom(c.spot)) || { ahead: 0, turn: 0 };
+    c.moving = false;
+    c.show = {
+      item: id, at: this.time, until, over, wears, faced: c.heading, facing: c.heading + turn,
+      x: c.x + Math.sin(c.heading) * ahead, z: c.z + Math.cos(c.heading) * ahead,
+    };
+    // Whatever they are busy with waits for them.
+    c.doingUntil += over - this.time;
+    c.nextResult += over - this.time;
+    const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
+    this.moment({
+      kind: 'loot', score: 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
+      title: special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
+    });
+  }
+
+  private showOff(c: Character, dt: number) {
+    const show = c.show!;
+    if (this.time >= show.until && c.finds[0]?.item === show.item) this.putOn(c);
+    if (this.time >= show.over) return this.endShow(c);
+    const k = Math.max(0, Math.min(1, (this.time - show.at) / STEP_TAKES, (show.over - this.time) / STEP_TAKES));
+    c.heading = turnTo(c.heading, show.facing, dt * 9);
+    this.place(c);
+    c.x += (show.x - c.x) * k;
+    c.z += (show.z - c.z) * k;
+  }
+
+  private putOn(c: Character) {
+    const found = item(c.finds.shift()!.item);
+    // Their viewer may have dressed them in the meantime, and has the last word.
+    if (!c.chosen.has(found.slot)) wearIfBetter(c.gear, found);
+  }
+
+  private endShow(c: Character) {
+    const show = c.show!;
+    if (this.time < show.until) this.putOn(c);
+    c.show = null;
+    c.heading = show.faced;
+    this.place(c);
   }
 
   /** A viewer dresses their character by hand. */
@@ -546,7 +607,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep; }
+  private isFree(c: Character) { return !c.arena && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep; }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -637,7 +698,8 @@ export class Sim {
         kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} won the ${prize}`, place: this.placeOf(winner),
         title: { text: winner.name, note: `Won the ${prize} with ${wonWith(best[1])}` },
       });
-      this.find(winner, rollLoot(this.r, 20), 'in the prize box');
+      const item = rollLoot(this.r, 20);
+      this.reward(winner, item, `won ${oneOf(item, item.grade)} in the ${prize}`, true, this.time + PRIZE_WAITS);
     }
   }
 
@@ -695,7 +757,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => !c.arena && !c.brawl && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !c.arena && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const money = c.banked > c.coins ? `has ${coins(c.banked)} in the bank` : c.coins > 0 && `is carrying ${coins(c.coins)}`;
@@ -717,6 +779,7 @@ export class Sim {
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.brawl) return this.brawls.describe(c.brawl);
+    if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -773,7 +836,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -803,7 +866,11 @@ export class Sim {
     }
     c.coins = Math.floor(r() * 90);
     c.banked = Math.floor(r() * 400);
-    if (r() < 0.7) this.give(c, rollLoot(r));
+    if (r() < 0.7) {
+      const first = rollLoot(r);
+      c.owned.add(first.id);
+      wearIfBetter(c.gear, first);
+    }
     const home = this.world.nodes[c.home];
     this.putAt(c, home.x, home.y, home.z, home.id);
     c.inside = true;
@@ -879,6 +946,19 @@ const CHATS = ['are talking about the weather', 'are swapping gossip', 'are gett
 const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';
 /** How quickly two people fall out, from -1 for two gentle souls to 1 for two hotheads. */
 const heatBetween = ({ temperament: a }: Character, { temperament: b }: Character) => (a.bold + b.bold - a.kind - b.kind) / 400;
+
+/** How far to step forward, and how far round to turn, for the cameras to see someone who is showing something off. */
+function makeRoom({ sit, place, z }: Spot): { ahead: number; turn: number } | null {
+  // Nobody can stand up through a bench.
+  if (sit) return { ahead: 0.75, turn: 0 };
+  // Out from under the awning of a stall, with their back to it.
+  if (place === 'market') return { ahead: -1.2, turn: Math.PI };
+  // Out from under the roof of the platform, by whichever side is nearer.
+  if (place === 'station') return z > (PLATFORM.z0 + PLATFORM.z1) / 2 ? { ahead: 0.75, turn: 0 } : { ahead: -0.75, turn: Math.PI };
+  // A training dummy would hide them, and so would the wall of the bank.
+  if (place === 'dojo' || place === 'bank') return { ahead: 0, turn: Math.PI };
+  return null;
+}
 
 const coins = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'coin' : 'coins'}`;
 

@@ -36,6 +36,7 @@ export class Show implements StreamSource {
   /** The start time of the last event that got its fireworks. */
   private celebrated = 0;
   private moments: Moment[] = [];
+  private shot = 0;
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
@@ -71,7 +72,10 @@ export class Show implements StreamSource {
       }
     }
     director.update(dt, moments, status);
-    stage.update(townDt, feed.time, feed.people, status);
+    const { shot, kind, subjects } = { shot: director.shotNumber, ...director.showing('main') };
+    if (shot !== this.shot && kind === 'loot') stage.reveal(subjects[0], feed.time);
+    this.shot = shot;
+    stage.update(townDt, feed.time, feed.people, status, [director.mainCamera.position, director.altCamera.position]);
     this.latest = {
       time: feed.time, dayTime: dayTimeAt(feed.time),
       main: director.info('main', dt), alt: director.info('alt', dt),

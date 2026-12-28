@@ -4,6 +4,7 @@ import type { Person, Pose, TownStatus } from '../feed';
 import type { World } from '../sim/world';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
+import { Finds } from './finds';
 import { dayTimeAt, omenOf, Sky } from './sky';
 import { makeTerrain } from './terrain';
 import { Traffic } from './traffic';
@@ -30,6 +31,7 @@ export class Stage {
   private sky: Sky;
   private traffic: Traffic;
   private arena: ArenaView;
+  private finds: Finds;
   private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
@@ -45,7 +47,8 @@ export class Stage {
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.arena = new ArenaView(models.field, this.celebration);
-    this.scene.add(this.arena.object);
+    this.finds = new Finds(models, this.celebration);
+    this.scene.add(this.arena.object, this.finds.object);
   }
 
   /** Show a newborn coming down from the sky on a beam of light. */
@@ -55,6 +58,9 @@ export class Stage {
     this.scene.add(beam);
     this.arrivals.set(id, { start: time, beam });
   }
+
+  /** The main camera has just turned to someone with a find, so it rises again for everyone to see. */
+  reveal(id: number, time: number) { this.finds.reveal(id, time); }
 
   get night() { return this.sky.night; }
   get engines() { return this.traffic.engines; }
@@ -72,7 +78,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event }: Pick<TownStatus, 'battle' | 'brawls' | 'event'>) {
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event }: Pick<TownStatus, 'battle' | 'brawls' | 'event'>, eyes: readonly THREE.Vector3[]) {
     this.dayTime = dayTimeAt(time);
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0));
     this.models.field.setNight(this.sky.night);
@@ -80,6 +86,7 @@ export class Stage {
     this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
       const p = people[id];
@@ -185,7 +192,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
-    case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
+    case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': return 'knocked-down';
     case 'hide': return 'crouch';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
