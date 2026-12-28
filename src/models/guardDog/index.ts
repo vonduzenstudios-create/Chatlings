@@ -37,6 +37,7 @@ export class GuardDog implements GuardDogApi {
   private stake = new THREE.Vector3();
   private links: THREE.InstancedMesh;
   private length = 1;
+  private side = 1;
 
   constructor() {
     this.object.name = 'guard dog';
@@ -57,11 +58,13 @@ export class GuardDog implements GuardDogApi {
     this.update(0);
   }
 
-  setTransform(x: number, y: number, z: number, yaw: number, stake = { x: x + 0.7 * Math.cos(yaw) - 1.6 * Math.sin(yaw), y: y + 0.35, z: z - 0.7 * Math.sin(yaw) - 1.6 * Math.cos(yaw) }) {
+  setTransform(x: number, y: number, z: number, yaw: number, stake = { x: x + 1.3 * Math.cos(yaw) - 1.6 * Math.sin(yaw), y: y + 0.35, z: z - 1.3 * Math.sin(yaw) - 1.6 * Math.cos(yaw) }) {
     this.at.set(x, y, z);
     this.yaw = yaw;
     this.stake.set(stake.x, stake.y, stake.z);
     this.place.set(0, 0, x, y, z, yaw);
+    // The chain hangs on whichever side of the collar the stake is.
+    this.side = (stake.x - x) * Math.cos(yaw) - (stake.z - z) * Math.sin(yaw) < 0 ? -1 : 1;
     // As long as it takes to stop the dog at the end of its leap.
     solve(dogPose('barking', 0.3, 0), this.bones, 0);
     this.length = this.ring().distanceTo(this.stake);
@@ -111,18 +114,20 @@ export class GuardDog implements GuardDogApi {
 
   /** Where the ring of the collar is now. */
   private ring() {
-    const o = Q.neck * 12, m = this.bones, [x, y, z] = RING;
+    const o = Q.neck * 12, m = this.bones, x = RING[0] * this.side, [, y, z] = RING;
     const [a, b, c] = [0, 4, 8].map((r) => m[o + r] * x + m[o + r + 1] * y + m[o + r + 2] * z + m[o + r + 3]);
     return new THREE.Vector3(a * Math.cos(this.yaw) + c * Math.sin(this.yaw), b, c * Math.cos(this.yaw) - a * Math.sin(this.yaw)).add(this.at);
   }
 
   /** Hangs the chain from the collar to its stake. What it has to spare lies on the ground in bends. */
   private hang() {
-    const a = this.ring(), b = this.stake, d = a.distanceTo(b), spare = Math.max(0, this.length - d), side = new THREE.Vector3(b.z - a.z, 0, a.x - b.x).normalize();
+    const a = this.ring(), b = this.stake, d = a.distanceTo(b), spare = Math.max(0, this.length - d), side = new THREE.Vector3(b.z - a.z, 0, a.x - b.x).normalize(), out = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(this.side);
     const at = (t: number) => {
       const p = a.clone().lerp(b, t), sag = 4 * t * (1 - t);
       p.y -= sag * Math.min(2.2, Math.sqrt(spare * d) * 0.75);
       const floor = this.at.y + 0.035, low = Math.max(0, Math.min(1, (floor + 0.3 - p.y) / 0.3));
+      // It bends round the dog, not through it.
+      p.addScaledVector(out, sag * Math.min(0.55, spare * 0.6));
       p.addScaledVector(side, Math.sin(t * Math.PI * 3) * sag * Math.min(0.5, spare * 0.3) * low);
       p.y = Math.max(p.y, floor);
       return p;
@@ -143,3 +148,5 @@ export class GuardDog implements GuardDogApi {
     this.links.instanceMatrix.needsUpdate = true;
   }
 }
+
+export const createGuardDog = (): GuardDogApi => new GuardDog();

@@ -19,5 +19,5 @@ export const createModels: CreateModels = async () => ({
   item: (id) => createItem(ITEMS[id].slot, id, SOMEONE)!,
 });
 export { Beast } from './beast';
-export { GuardDog } from './guardDog';
+export { createGuardDog, GuardDog } from './guardDog';
 export { BEAST, type BeastClip } from './catalogue';

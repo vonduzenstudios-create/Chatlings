@@ -126,7 +126,7 @@ export type GuardDogClip = 'asleep' | 'stirring' | 'awake' | 'barking';
 /** The giant dog on a chain that guards the scrapyard. It lies, sits and leaps on one spot, facing its yaw. */
 export interface GuardDog {
   readonly object: Object3D;
-  /** The chain runs to the stake: a place in the world, or left out for one just behind the dog. It is as long as the leap needs. */
+  /** The chain runs to the stake: a place in the world, or left out for one behind the dog, on its left. A metre or more to one side keeps the chain clear of its hips. It is as long as the leap needs. */
   setTransform(x: number, y: number, z: number, yaw: number, stake?: { x: number; y: number; z: number }): void;
   play(clip: GuardDogClip): void;
   /** Turns its head while awake or barking: radians from straight ahead, to its left if above 0. It turns there smoothly. */

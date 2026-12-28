@@ -1,4 +1,5 @@
 import type { Clip } from '../../shared';
+import { SNEAK } from '../catalogue';
 import type { Mood } from './body';
 import { BOWL, ROD_TILT } from './held';
 import { B, HIP_Y, type Pose } from './rig';
@@ -614,7 +615,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   },
   sneak: {
     // Each foot is down for 60% of the clip and covers 0.53 m, which keeps it planted at 0.8 m/s.
-    seconds: 1.1, mood: 'gasp', empty: true,
+    seconds: SNEAK.seconds, mood: 'gasp', empty: true,
     pose(p, u, t) {
       const foot = (at: number) => {
         const q = ((at % 1) + 1) % 1;

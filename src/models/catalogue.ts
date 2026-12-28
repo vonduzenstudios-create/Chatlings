@@ -159,3 +159,6 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   pigeon: { h: 0.29, walk: 0.28, run: 0.9 },
   gull: { h: 0.41, walk: 0.38, run: 1.2 },
 };
+
+/** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */
+export const SNEAK = { seconds: 1.1, steps: [0, 0.55], speed: 0.8 };

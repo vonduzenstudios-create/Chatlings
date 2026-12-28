@@ -12,8 +12,8 @@ export const DOG = fourLegs({
 });
 export const BUBBLE = DOG.joints.length;
 DOG.joints.push({ at: [0.07, 1.76, 1.93], parent: Q.head });
-/** Where the chain is fastened: the ring at the back of the collar, on the neck bone. */
-export const RING: V3 = [0, 1.62, 0.44];
+/** Where the chain is fastened: a ring on the left side of the collar. There is one on the right side as well. */
+export const RING: V3 = [0.56, 1.4, 0.68];
 
 const COAT = 0xa27a52, DARK = 0x5e4638, CREAM = 0xe9d8b8, INK = 0x26212b, LEATHER = 0xb8402f;
 
@@ -22,15 +22,28 @@ const between = (a: number, b: number, from: number, to: number) => (_x: number,
   return [a, b, t * t * (3 - 2 * t)] as const;
 };
 
+/** A lock of matted fur, lying down along `way` with its tip a little up. */
+function lock(s: Sculpt, [x, y, z]: V3, way: V3, length: number, r: number, c: number) {
+  const n = length / Math.hypot(...way), at = (k: number, up: number): V3 => [x + way[0] * n * k, y + way[1] * n * k + up, z + way[2] * n * k];
+  s.tube([at(-0.25, -r * 0.35), at(0.35, 0), at(1, r * 0.45)], [r, r * 0.85, 0.012], c, { seg: s.fine ? 6 : 4 });
+}
+
 export function guardDog(s: Sculpt) {
   // Barrel of a body, with a saddle of dark fur that no brush has ever been through.
   s.bone(between(Q.body, Q.chest, -0.32, 0.22), () => {
     s.tube([[0, 1.05, -0.8], [0, 1.08, -0.35], [0, 1.08, 0.2], [0, 1.14, 0.62]], [0.4, 0.46, 0.55, 0.52], COAT, { seg: 20, smooth: 12, shade: [0.8, 1.05] });
     s.ball(0, 0.98, 0.78, [0.4, 0.46, 0.34], CREAM, { seg: 14 });
-    for (let i = 0; i < (s.mid ? 15 : 7); i++) { const a = Math.sin(i * 2.4) * 0.85, z = -0.85 + (i / 15) * (s.mid ? 1.45 : 3); s.blob(Math.sin(a) * 0.44, 1.12 + Math.cos(a) * 0.4, z, [0.24, 0.15, 0.27], i % 3 ? DARK : darker(COAT, 0.12), { seed: i, detail: 1, lumps: 0.22 }); }
-    if (s.mid) for (let i = 0; i < 9; i++) { const z = -0.75 + i * 0.16; s.at(Math.sin(i * 2) * 0.12, 1.48 + (i / 9) * 0.1, z, () => s.cyl(0, 0, 0, 0.075, 0.008, 0.2, DARK, { seg: 5 }), { rx: -0.7, rz: Math.sin(i * 3) * 0.4 }); }
+    const rows = s.fine ? 9 : 6, across = s.fine ? 9 : 6;
+    for (let i = 0; i < rows; i++) {
+      const q = i / (rows - 1), z = 0.62 - q * 1.4, wide = 1.25 - Math.abs(q - 0.25) * 0.35;
+      for (let j = 0; j < across; j++) {
+        const a = ((j + (i % 2) * 0.5) / (across - 0.5) - 0.5) * 2 * wide, k = Math.sin(i * 12.9 + j * 78.2) * 0.5 + 0.5;
+        const r = z > 0.2 ? 0.54 : z > -0.35 ? 0.46 + (z + 0.35) * 0.15 : 0.4 + (z + 0.8) * 0.12, y = 1.05 + (z + 0.8) * 0.055;
+        lock(s, [Math.sin(a) * r, y + Math.cos(a) * r, z], [Math.sin(a) * 0.3 + (k - 0.5) * 0.5, Math.cos(a) * 0.3, -1], 0.34 + k * 0.16, s.fine ? 0.115 : 0.16, k > 0.72 ? darker(COAT, 0.08) : k > 0.35 ? DARK : darker(DARK, 0.16));
+      }
+    }
     // A plaster on its flank, from an earlier night.
-    if (s.fine) s.at(0.545, 1.14, 0.12, () => { for (const r of [0.6, -0.6]) s.at(0, 0, 0, () => s.box(0, -0.13, 0, 0.03, 0.26, 0.08, 0xf0c9a0, { bevel: 0.012 }), { rx: r }); }, { rz: 0.1 });
+    if (s.fine) s.at(0.548, 0.98, 0.0, () => { for (const r of [0.6, -0.6]) s.at(0, 0, 0, () => s.box(0, -0.13, 0, 0.03, 0.26, 0.08, 0xf0c9a0, { bevel: 0.012 }), { rx: r }); }, { rz: -0.16 });
   });
   s.bone((_x, y) => [Q.neck, Q.head, Math.min(1, Math.max(0, (y - 1.4) / 0.3))], () => s.tube([[0, 1.14, 0.55], [0, 1.68, 0.92]], [0.46, 0.4], COAT, { seg: 16 }));
   // The collar, with studs and a tag as big as a plate.
@@ -39,7 +52,7 @@ export function guardDog(s: Sculpt) {
     for (let i = 0; i < (s.mid ? 11 : 6); i++) { const a = 0.45 + (i / 10) * (Math.PI * 2 - 0.9) * (s.mid ? 1 : 2); s.at(Math.sin(a) * 0.48, 0, Math.cos(a) * 0.48, () => s.cyl(0, 0, 0, 0.055, 0.008, 0.17, metal(0xd5dbe2), { seg: 7 }), { rx: Math.PI / 2, ry: a }); }
     s.at(0, -0.16, 0.5, () => { s.cyl(0, 0, 0, 0.14, 0.14, 0.03, metal(C.gold), { seg: 16, bevel: 0.01 }); if (s.fine) { s.ball(0, 0.03, 0.02, [0.05, 0.012, 0.04], C.ink, { seg: 8 }); for (const k of [-1, 0, 1]) s.ball(k * 0.05, 0.03, -0.045, [0.02, 0.012, 0.025], C.ink, { seg: 6 }); } }, { rx: Math.PI / 2 - 0.3 });
   }, { rx: 0.62 }));
-  s.bone(Q.neck, () => { if (s.mid) s.at(RING[0], RING[1] - 0.02, RING[2] - 0.02, () => s.tube(Array.from({ length: 11 }, (_, i): V3 => [Math.sin((i / 10) * 6.283) * 0.085, Math.cos((i / 10) * 6.283) * 0.085, 0]), 0.022, metal(0xd5dbe2), { seg: 6 })); });
+  if (s.mid) s.bone(Q.neck, () => s.both(() => s.at(RING[0] - 0.03, RING[1], RING[2], () => s.tube(Array.from({ length: 11 }, (_, i): V3 => [0, Math.cos((i / 10) * 6.283) * 0.09, Math.sin((i / 10) * 6.283) * 0.09]), 0.022, metal(0xd5dbe2), { seg: 6 }))));
 
   s.bone(Q.head, () => {
     s.ball(0, 1.84, 1.02, [0.56, 0.46, 0.47], COAT, { seg: 22, pow: 2.4 });
@@ -51,7 +64,12 @@ export function guardDog(s: Sculpt) {
     s.both(() => s.at(0.23, 2.07, 1.43, () => { for (const k of [-1, 0, 1]) s.blob(k * 0.09, Math.abs(k) * -0.012, 0, [0.1, 0.065, 0.075], darker(DARK, 0.15), { seed: k + 3, detail: 1, lumps: 0.2 }); }, { rz: 0.3, ry: 0.25 }));
     // Whatever that is on its head was once a haircut.
     for (let i = 0; i < (s.mid ? 8 : 4); i++) { const a = i * 2.4; s.at(Math.sin(a) * 0.17, 2.22, 0.98 + Math.cos(a) * 0.15, () => s.cyl(0, 0, 0, 0.1, 0.012, 0.3 + (i % 3) * 0.07, i % 2 ? DARK : COAT, { seg: 6 }), { rx: Math.cos(a) * 0.6 - 0.2, rz: -Math.sin(a) * 0.7 }); }
-    if (s.mid) s.both(() => { for (const k of [0, 1, 2]) s.blob(0.5, 1.62 + k * 0.13, 0.95 - k * 0.05, [0.13, 0.11, 0.16], k % 2 ? COAT : darker(COAT, 0.14), { seed: k + 8, detail: 1, lumps: 0.25 }); });
+    // Sideburns, and a mane down the back of its head.
+    if (s.mid) s.both(() => { for (const k of [0, 1, 2]) lock(s, [0.47, 1.6 + k * 0.13, 1.08 - k * 0.04], [0.45, -0.55, -0.7], 0.3, 0.09, k % 2 ? COAT : darker(COAT, 0.14)); });
+    for (let i = 0; i < 3; i++) for (let j = 0; j < (s.mid ? 6 : 3); j++) {
+      const a = ((j + (i % 2) * 0.5) / (s.mid ? 5.5 : 2.5) - 0.5) * 1.9, e = 0.95 - i * 0.42, k = Math.sin(i * 7.1 + j * 31.7) * 0.5 + 0.5;
+      lock(s, [Math.sin(a) * 0.53 * Math.cos(e * 0.8), 1.84 + Math.sin(e) * 0.42, 1.02 - Math.cos(a) * 0.44 * Math.cos(e * 0.8)], [Math.sin(a) * 0.5, -0.9, -0.55], 0.36 + k * 0.1, 0.12, k > 0.5 ? DARK : darker(COAT, 0.12));
+    }
   });
   // The lower jaw sticks out, and so does one tooth.
   s.bone(Q.jaw, () => {
