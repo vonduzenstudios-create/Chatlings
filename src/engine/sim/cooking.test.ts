@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MATERIALS, type CommandName, type MaterialId } from '../../shared';
-import { burnChance, FED_FOR, RECIPES } from './cooking';
+import { burnChance, FED_FOR, priceNow, RECIPES } from './cooking';
 import type { SavedCharacter } from './save';
 import { Sim } from './sim';
 
@@ -39,7 +39,7 @@ describe('cooking', () => {
     say(sim, 'Dan', 'cook');
     for (let i = 0; i < 4; i++) { sim.tick(2 * 60); say(sim, 'Dan'); }
     expect(dan).toMatchObject({ activity: 'cook', phase: 'doing' });
-    expect(sim.kitchen.counter.every((d) => d.name === 'fried turnip')).toBe(true);
+    expect(sim.kitchen.counter.every((d) => /^fried (?!perch|trout|eel|cod|pike|halibut)/.test(d.name))).toBe(true);
     expect(sim.kitchen.counter.length).toBeGreaterThan(3);
   });
 
@@ -53,7 +53,7 @@ describe('cooking', () => {
 });
 
 describe('a meal', () => {
-  const pie = (cook: number) => ({ name: 'trout pie', perfect: false, boost: 0.24, price: 6, cook });
+  const pie = (cook: number, at = 0) => ({ name: 'trout pie', perfect: false, boost: 0.24, price: 6, at, cook });
 
   it('pays the cook, makes the eater learn faster for a while, and then they go back to what they were told', () => {
     const { sim, heard, people: [dan, eve] } = quiet('Dan', 'Eve');
@@ -63,7 +63,10 @@ describe('a meal', () => {
     sim.tick(1);
     say(sim, 'Dan', 'eat');
     until(sim, () => dan.fedUntil > sim.time);
-    expect([dan.coins, eve.coins]).toEqual([34, 3]);
+    const paid = 40 - dan.coins;
+    expect(paid).toBeGreaterThan(2);
+    expect(paid).toBeLessThanOrEqual(6);
+    expect(eve.coins).toBe(Math.floor(paid / 2));
     expect(sim.profile(dan.id)).toMatchObject({ now: "is eating Eve's trout pie", fed: { boost: 0.24 } });
     expect(heard).toContain("Dan ate Eve's trout pie and learns 24% faster");
     expect(eve.diary.at(-1)!.text).toBe('fed Dan a trout pie');
@@ -77,6 +80,12 @@ describe('a meal', () => {
     expect(d / e).toBeCloseTo(1.24, 2);
     sim.tick(FED_FOR);
     expect(sim.profile(dan.id)!.fed).toBeNull();
+  });
+
+  it('gets cheaper while it waits, but never free', () => {
+    const dear = { ...pie(0), price: 90 };
+    expect([0, 300, 600, 9000].map((t) => priceNow(dear, t))).toEqual([90, 45, 18, 18]);
+    expect(priceNow({ ...dear, price: 1 }, 9000)).toBe(1);
   });
 
   it('is free for whoever has nothing, or who made it', () => {

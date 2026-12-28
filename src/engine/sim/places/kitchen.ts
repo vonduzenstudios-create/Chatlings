@@ -23,7 +23,8 @@ export const buildKitchen: BuildPlace = (b, plot, gate) => {
   b.link(gate, lane);
   b.link(lane, yard);
 
-  for (const s of MODELS.kitchen.anchors.stand) b.spot({ ...at(s.x, house + s.z), y: y + s.y, node: yard, heading: Math.PI });
+  // Behind the stoves, facing out to where the cameras are.
+  for (const s of MODELS.kitchen.anchors.stand) b.spot({ ...at(s.x, house + s.z), y: y + s.y, node: yard, heading: 0 });
   const potX = MODELS.kitchen.w / 2 + 2.7;
   for (const side of [-1, 1]) {
     const beside = b.node(plot.x + side * (MODELS.kitchen.w / 2 + 1), plot.z + front + 1.4);
@@ -35,11 +36,11 @@ export const buildKitchen: BuildPlace = (b, plot, gate) => {
     put('log_pile', side * (plot.w / 2 - 0.9), front - 2.3, Math.PI / 2);
   }
 
-  // Tables on both sides of the lane, and for a full house places to stand along it and at the counter.
+  // Tables on both sides of the lane, with the parasols at the outside where they hide nobody at the stoves, and for a full house places to stand along it and at the counter.
   const eat = (x: number, z: number, more: { y?: number; heading: number; sit?: boolean }) =>
     b.extra('kitchen tables', { ...at(x, z), node: z < front + 6 ? yard : lane, ...more });
   for (const side of [-1, 1]) for (const [i, [x, z]] of ([[4.2, front + 4.4], [8.3, front + 3.9], [4.8, front + 8.2], [8.8, front + 7.6]] as const).entries()) {
-    const model = i === 0 || i === 3 ? 'parasol_table' : 'table';
+    const model = i % 2 ? 'parasol_table' : 'table';
     const yaw = r() * Math.PI * 2;
     put(model, side * x, z, yaw);
     for (const s of MODELS[model].anchors.seat)

@@ -9,7 +9,7 @@ import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
-import { Kitchen } from './cooking';
+import { aDish, Kitchen } from './cooking';
 import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
@@ -891,7 +891,7 @@ export class Sim {
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
-      case 'cook': return c.cooking ? `cooking ${article(c.cooking.name)} ${c.cooking.name}` : 'cooking in the kitchen';
+      case 'cook': return c.cooking ? `cooking ${aDish(c.cooking.name)}` : 'cooking in the kitchen';
       case 'eat': return `eating ${c.meal}`;
       case 'home': if (c.inside) return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
@@ -971,6 +971,7 @@ export class Sim {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
+    for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
     c.coins = Math.floor(r() * 90);
     c.banked = Math.floor(r() * 400);
     if (r() < 0.7) this.give(c, rollLoot(r));

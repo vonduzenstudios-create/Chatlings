@@ -13,7 +13,7 @@ interface Ingredient { id: MaterialId | null; name: string; level: number; value
 const FISH: Ingredient[] = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => material(id).kind === 'fish')
   .map((id) => ({ id, name: material(id).one ?? material(id).name, level: material(id).level, value: material(id).value }));
 /** From the kitchen's own garden, so that nobody ever stands there with nothing to do. */
-const TURNIP: Ingredient = { id: null, name: 'turnip', level: 0, value: 1 };
+const VEGETABLES: Ingredient[] = ['turnip', 'potato', 'carrot', 'mushroom', 'pumpkin', 'onion'].map((name) => ({ id: null, name, level: 0, value: 1 }));
 
 /** Ways to cook, each learned at a level. `boost` is how much faster the eater learns. */
 export const RECIPES: { level: number; name: (what: string) => string; boost: number; worth: number }[] = [
@@ -30,8 +30,11 @@ export const RECIPES: { level: number; name: (what: string) => string; boost: nu
 const WITHOUT_FISH = 0.6;
 const PERFECT = 1.25;
 export const FED_FOR = 20 * 60;
-/** Dishes that fit on the counter. */
+/** Dishes that fit on the counter. The oldest has to go when there are more. */
 const COUNTER = 60;
+/** The longer it stands there, the cheaper, until it costs this share of its price. So the best cooks feed everybody in the end. */
+const LEFTOVER = 0.2, COOLS_IN = 10 * 60;
+export const priceNow = (d: Dish, time: number) => (d.price ? Math.max(1, Math.round(d.price * Math.max(LEFTOVER, 1 - (time - d.at) / COOLS_IN))) : 0);
 /** Nobody spends more than this share of what they carry on a meal, or this many coins if that is more. */
 const SHARE_FOR_FOOD = 0.25, POCKET_MONEY = 10;
 
@@ -40,6 +43,8 @@ export interface Dish {
   perfect: boolean;
   boost: number;
   price: number;
+  /** When it came off the stove. */
+  at: number;
   /** Id of who made it, or null for the pot that is always on. */
   cook: number | null;
 }
@@ -48,7 +53,10 @@ export interface Dish {
 export interface Cooking { name: string; fish: MaterialId | null; needs: number; boost: number; worth: number }
 
 /** Free, so that `!eat` always gets them something. */
-const FREE_SOUP: Dish = { name: 'turnip soup', perfect: false, boost: 0.05, price: 0, cook: null };
+const FREE_SOUP: Dish = { name: 'turnip soup', perfect: false, boost: 0.05, price: 0, at: 0, cook: null };
+
+/** "a trout pie", but "trout soup". */
+export const aDish = (name: string, perfect = false) => (perfect ? `a perfect ${name}` : /(soup|curry)$/.test(name) ? name : `${article(name)} ${name}`);
 
 export const burnChance = (cooking: number, needs: number) => Math.min(0.6, Math.max(0.02, 0.25 + (needs - cooking) / 300));
 
@@ -79,12 +87,12 @@ export class Kitchen {
     const fish = FISH.filter((i) => c.materials[i.id!]);
     // The best fish they can manage, or else the easiest.
     const manageable = fish.filter((i) => i.level <= cooking);
-    const what = manageable.at(-1) ?? fish[0] ?? TURNIP;
+    const what = manageable.at(-1) ?? fish[0] ?? pick(random, VEGETABLES);
     c.cooking = { name: recipe.name(what.name), fish: what.id, needs: what.level, boost: recipe.boost * (what.id ? 1 : WITHOUT_FISH), worth: what.value * recipe.worth };
     c.nextResult = time + between(random, 18, 34) / (1 + cooking / 600);
   }
 
-  /** The dish is done, one way or another. The kitchen pays the cook half its price now, and the other half when somebody eats it. */
+  /** The dish is done, one way or another. The kitchen pays the cook half its price now, and half of what the eater pays later. */
   finish(c: Character) {
     const { host } = this;
     const { name, fish, needs, boost, worth } = c.cooking!;
@@ -92,15 +100,15 @@ export class Kitchen {
     if (fish && !host.spend(c, fish)) return;
     const cooking = host.skill(c, 'Cooking');
     if (host.random() < burnChance(cooking, needs)) {
-      if (c.userId || host.random() < 0.1) host.emit(PRIORITY.progress, 'dish', [c], `burned ${article(name)} ${name}`);
+      if (c.userId || host.random() < 0.1) host.emit(PRIORITY.progress, 'dish', [c], `burned ${aDish(name)}`);
       return;
     }
-    const perfect = host.random() < 0.03 + cooking / 10_000;
-    const dish: Dish = { name, perfect, boost: boost * (perfect ? PERFECT : 1), price: Math.max(1, Math.round(worth * (perfect ? 2 : 1))), cook: c.id };
+    const perfect = host.random() < 0.015 + cooking / 20_000;
+    const dish: Dish = { name, perfect, boost: boost * (perfect ? PERFECT : 1), price: Math.max(1, Math.round(worth * (perfect ? 2 : 1))), at: host.time, cook: c.id };
     c.coins += Math.ceil(dish.price / 2);
     this.counter.push(dish);
-    if (this.counter.length > COUNTER) this.counter.splice(this.counter.reduce((worst, d, i, all) => (d.boost < all[worst].boost ? i : worst), 0), 1);
-    const words = perfect ? `cooked a perfect ${name}` : `cooked ${article(name)} ${name}`;
+    if (this.counter.length > COUNTER) this.counter.shift();
+    const words = `cooked ${aDish(name, perfect)}`;
     if (perfect) {
       host.emit(PRIORITY.milestone, 'dish', [c], words);
       host.show(c, 54 + Math.min(20, boost * 40), `${c.name} ${words}`);
@@ -115,7 +123,7 @@ export class Kitchen {
     const already = host.time < c.fedUntil ? c.fed : 0;
     let best = -1;
     counter.forEach((d, i) => {
-      if (d.boost < already || (d.cook !== c.id && d.price > Math.min(c.coins, budget))) return;
+      if (d.boost < already || (d.cook !== c.id && priceNow(d, host.time) > Math.min(c.coins, budget))) return;
       if (best < 0 || d.boost > counter[best].boost) best = i;
     });
     const dish = best >= 0 ? counter.splice(best, 1)[0] : FREE_SOUP;
@@ -126,9 +134,10 @@ export class Kitchen {
       c.fedUntil = host.time + FED_FOR;
     }
     if (cook && cook !== c) {
-      c.coins -= dish.price;
-      cook.coins += Math.floor(dish.price / 2);
-      host.note(cook, `fed ${c.name} ${dish.perfect ? 'a perfect' : article(dish.name)} ${dish.name}`);
+      const paid = priceNow(dish, host.time);
+      c.coins -= paid;
+      cook.coins += Math.floor(paid / 2);
+      host.note(cook, `fed ${c.name} ${aDish(dish.name, dish.perfect)}`);
     }
     if (c.userId || cook?.userId) host.emit(PRIORITY.progress, 'meal', [c], `ate ${c.meal} and learns ${Math.round(c.fed * 100)}% faster`);
   }

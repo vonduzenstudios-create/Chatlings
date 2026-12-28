@@ -215,7 +215,7 @@ function poseOf(c: Character, time: number): Pose {
     case 'train': return 'train';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     case 'cook': return 'cook';
-    case 'eat': return 'eat';
+    case 'eat': return c.spot?.sit ? 'sit' : 'eat';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }
 }
