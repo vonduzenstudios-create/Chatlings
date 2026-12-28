@@ -1,13 +1,19 @@
 import type { Activity, PlaceId } from '../../shared';
 
-/** The small scheduled events in this version. The arena and the beast come later. */
-export interface EventDef {
+interface EventBase {
   id: string;
   name: string;
-  activity: Activity;
   command: string;
   /** Where it is held, main place first. */
   places: PlaceId[];
+  /** Seconds before the start that people can join. */
+  gathers: number;
+}
+
+/** People keep doing one activity, and whoever does best before time is up wins. */
+export interface Contest extends EventBase {
+  kind: 'contest';
+  activity: Activity;
   /** How a score reads on the scoreboard. */
   score: (n: number) => string;
   /** Reads after "won the". */
@@ -16,22 +22,29 @@ export interface EventDef {
   wonWith: (n: number) => string;
 }
 
-export const EVENTS: EventDef[] = [
-  { id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
-  { id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
-  { id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
-];
+/** The battle in src/engine/arena. It begins in the town square's sky, and lasts until one fighter is left. */
+export interface ArenaEvent extends EventBase { kind: 'arena' }
+
+export type EventDef = Contest | ArenaEvent;
 
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
- * `gathers` is how long before the start people can join and make their way there.
+ * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90 };
+
+export const EVENTS: EventDef[] = [
+  { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },
+  { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
+  { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
+  { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
+];
 
 export interface ScheduledEvent { def: EventDef; start: number }
 export interface OpenEvent {
   def: EventDef;
   start: number;
+  /** Infinity for the arena, until it has a winner. */
   end: number;
   /** Everyone who has set out for it since people began to gather. */
   joined: Set<number>;
@@ -66,9 +79,9 @@ export class Schedule {
       this.started = false;
       return { ended };
     }
-    if (!this.open && now >= this.upcoming[0].start - EVENT_TIMING.gathers) {
+    if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: start + EVENT_TIMING.lasts, joined: new Set(), scores: new Map() };
+      this.open = { def, start, end: def.kind === 'arena' ? Infinity : start + EVENT_TIMING.lasts, joined: new Set(), scores: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {

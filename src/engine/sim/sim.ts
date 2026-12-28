@@ -3,8 +3,10 @@ import {
   type Activity, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../models/people/hairStyles';
+import { Arena } from '../arena/battle';
+import { ISLAND_NAME, onIsland } from '../arena/island';
 import type { Character, Social } from './character';
-import { EVENT_TIMING, Schedule, type OpenEvent } from './events';
+import { Schedule, type OpenEvent } from './events';
 import { article, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
@@ -50,6 +52,7 @@ export class Sim {
   readonly byUser = new Map<string, Character>();
   readonly ticker = new Ticker();
   readonly schedule = new Schedule();
+  readonly arena: Arena;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -64,6 +67,20 @@ export class Sim {
   constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
     this.r = makeRng(opts.seed ?? 1);
     this.world = opts.world ?? makeWorld();
+    const sim = this;
+    this.arena = new Arena({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      endSocial: (c) => this.endSocial(c),
+      settle: (c) => this.place(c),
+      announce: (event, text, kind) => this.announce(event, text, kind),
+      emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
+      moment: (m) => this.moment(m),
+      reward: (c, item) => this.reward(c, item),
+    });
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -84,6 +101,7 @@ export class Sim {
       c.asleep = false;
       if (c.activity === 'home') this.choose(c);
     }
+    if (m.command === 'arena') this.arena.enter(c);
     const activity = m.command && COMMANDS[m.command].activity;
     if (activity) this.assign(c, activity, true);
     return c;
@@ -124,7 +142,8 @@ export class Sim {
   private step(dt: number) {
     this.time += dt;
     this.runSchedule();
-    for (const c of this.characters) this.live(c, dt);
+    if (this.arena.step(dt)) this.schedule.open!.end = this.time;
+    for (const c of this.characters) if (!c.arena) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -156,7 +175,7 @@ export class Sim {
   private choose(c: Character) {
     const t = c.temperament;
     const lean = (v: number) => 1 + v / 130;
-    const open = this.schedule.open?.def.activity;
+    const open = activityOf(this.schedule.open);
     const weight = (a: Activity, w: number) => [a, w * (open === a ? 4 : 1)] as const;
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
@@ -169,7 +188,7 @@ export class Sim {
 
   private assign(c: Character, activity: Activity, ordered: boolean) {
     const { open } = this.schedule;
-    if (open?.def.activity === activity) open.joined.add(c.id);
+    if (open && activityOf(open) === activity) open.joined.add(c.id);
     if (c.activity === activity && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
       c.ordered = ordered;
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
@@ -324,7 +343,7 @@ export class Sim {
     if (c.asleep) return;
     const minutes = dt / 60;
     const live = this.schedule.live;
-    const inEvent = live?.def.activity === c.activity;
+    const inEvent = activityOf(live) === c.activity;
     for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     switch (c.activity) {
       case 'fish':
@@ -386,10 +405,16 @@ export class Sim {
     } else if (c.userId) this.emit(PRIORITY.progress, 'catch', [c], caught);
   }
 
+  /** An item of their own, with a line on the ticker. */
+  private reward(c: Character, item: Item) {
+    const big = item.grade === 'Epic' || item.grade === 'Legendary';
+    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${article(item.grade)} ${item.grade} ${item.name}`, { item: item.id });
+    this.give(c, item);
+  }
+
   private find(c: Character, item: Item, where: string) {
     const special = item.grade === 'Rare' ? 10 : item.grade === 'Epic' ? 20 : 0;
-    this.emit(special === 20 ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${article(item.grade)} ${item.grade} ${item.name}`, { item: item.id });
-    this.give(c, item);
+    this.reward(c, item);
     this.moment({ kind: 'loot', score: 58 + special, subjects: [c.id], caption: `${c.name} found ${article(item.name)} ${item.name} ${where}`, place: this.placeOf(c) });
   }
 
@@ -441,7 +466,7 @@ export class Sim {
   private meetings() {
     const cells = new Map<string, Character[]>();
     for (const c of this.characters) {
-      const free = !c.inside && !c.social && !c.asleep && this.time > c.socialReadyAt && (c.phase === 'going' || c.activity === 'hangout');
+      const free = !c.arena && !c.inside && !c.social && !c.asleep && this.time > c.socialReadyAt && (c.phase === 'going' || c.activity === 'hangout');
       if (!free) continue;
       const key = `${Math.floor(c.x / 3)}:${Math.floor(c.z / 3)}`;
       const cell = cells.get(key);
@@ -515,7 +540,11 @@ export class Sim {
     const { gathering, started, ended } = this.schedule.update(this.time);
     if (gathering) {
       const { def, joined } = gathering;
-      this.announce(def.name, `starts in ${EVENT_TIMING.gathers} seconds. Type ${def.command} to join in`);
+      this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
+      if (def.kind === 'arena') {
+        this.arena.openEntries(gathering);
+        return;
+      }
       // Some people drop what they are doing and go. Players who were given an order stay with it.
       for (const c of this.characters) {
         if (c.asleep) continue;
@@ -523,11 +552,17 @@ export class Sim {
         else if (!c.ordered && this.r() < 0.4) this.assign(c, def.activity, false);
       }
     }
-    if (started) {
+    if (started?.def.kind === 'arena') {
+      if (this.arena.liftOff()) this.announce('Arena', `has closed its entries. ${this.arena.entered.toLocaleString('en')} are going up`, 'event-start');
+      else {
+        this.announce('Arena', 'is called off, because nobody came to fight');
+        started.end = this.time;
+      }
+    } else if (started) {
       this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
-    if (ended) {
+    if (ended?.def.kind === 'contest') {
       const [best] = Schedule.ranking(ended);
       if (!best) return;
       const winner = this.characters[best[0]];
@@ -544,7 +579,8 @@ export class Sim {
   /** Here for the event that is open, rather than still on the way or off doing something else. */
   isTakingPart(c: Character): boolean {
     const { open } = this.schedule;
-    return !!open && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
+    if (open?.def.kind === 'arena') return this.arena.inBattle(c);
+    return !!open && !c.arena && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
   // --- Reporting ----------------------------------------------------------
@@ -594,7 +630,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !c.arena && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const text = c.coins > 0 && this.r() < 0.5 ? `has ${c.coins} coins saved` : `is ${this.describe(c)}`;
@@ -602,6 +638,8 @@ export class Sim {
   }
 
   placeOf(c: Character): string {
+    if (c.arena && onIsland(c.z)) return ISLAND_NAME;
+    if (c.arena) return 'Up in the air';
     if (c.inside) return 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
     if (c.z > 43) return PLACE_NAMES.beach;
@@ -611,6 +649,7 @@ export class Sim {
 
   /** What a character is up to, as the end of a sentence that starts "Rook is…". */
   describe(c: Character): string {
+    if (c.arena) return this.arena.describe(c.arena);
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.social) return { chat: 'chatting with', argue: 'arguing with', scuffle: 'fighting' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -644,7 +683,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: null,
+      bestArenaFinish: c.bestArenaFinish,
     };
   }
 
@@ -666,7 +705,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -712,6 +751,8 @@ export class Sim {
 
 const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 const ROWS = ['a boat', 'a hat', 'whose turn it is', 'the price of trout', 'a borrowed ladder', 'nothing in particular', 'the last bun'];
+
+const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 
 export const personRef = (c: Character): PersonRef => ({ id: c.id, name: c.name, player: c.userId !== null });
 

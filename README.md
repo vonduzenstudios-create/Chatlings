@@ -24,6 +24,7 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
+| `src/engine/arena/` | The arena battle: the island's plan, the fighting, the storm. No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/models/` | Buildings, props, vehicles, people, animation, and the size list in `catalogue.ts` | `createModels(): Promise<Models>` |
@@ -49,7 +50,7 @@ Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. T
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.
 - Tests sit beside the code as `something.test.ts`.
-- `src/engine/sim/`, `src/shared/`, `src/chat/`, `src/shared/items.ts` and `src/models/catalogue.ts` must run without a browser and without three.js. The town has to keep living while the stream screen reloads, so for the real stream it runs in Node, with the stream page and the website connecting to it. For demos the same code runs inside the page.
+- `src/engine/sim/`, `src/engine/arena/`, `src/shared/`, `src/chat/`, `src/shared/items.ts` and `src/models/catalogue.ts` must run without a browser and without three.js. The town has to keep living while the stream screen reloads, so for the real stream it runs in Node, with the stream page and the website connecting to it. For demos the same code runs inside the page.
 - Units are metres and seconds. +x is east, +z is south towards the sea, +y is up. Models face +z.
 - Game time (`sim.time`) drives everything in the town; it can run faster than real time in tests.
 - Viewer names and chat text come from strangers: put them on a page with `textContent`, never `innerHTML`.

@@ -24,7 +24,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cook: { ready: false, activity: null, help: 'Cook what you caught' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
-  arena: { ready: false, activity: null, help: 'Join the next arena' },
+  arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   defend: { ready: false, activity: null, help: 'Defend the town' },
 };
 

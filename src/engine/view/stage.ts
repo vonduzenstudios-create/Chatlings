@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import type { Clip, FigureLook, Models } from '../../shared';
-import type { Person, Pose } from '../feed';
+import type { Person, Pose, TownStatus } from '../feed';
 import type { World } from '../sim/world';
+import { ArenaView } from './arena';
 import { Celebration } from './celebration';
-import { dayTimeAt, Sky } from './sky';
+import { dayTimeAt, omenOf, Sky } from './sky';
 import { makeTerrain } from './terrain';
 import { Traffic } from './traffic';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 const WALK_CLIP_SPEED = 1.5;
+const RUN_CLIP_SPEED = 3.3;
+/** How long someone stays white after a blow. */
+const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
 const DROP_FROM = 13;
 const BEAM_TIME = 8;
@@ -25,7 +29,8 @@ export class Stage {
   readonly celebration = new Celebration();
   private sky: Sky;
   private traffic: Traffic;
-  private figures: { index: number; rev: number; clip: string; visible: boolean }[] = [];
+  private arena: ArenaView;
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -39,6 +44,8 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, models.field.object, models.crowd.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.arena = new ArenaView(models.field, this.celebration);
+    this.scene.add(this.arena.object);
   }
 
   /** Show a newborn coming down from the sky on a beam of light. */
@@ -57,11 +64,12 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, event }: Pick<TownStatus, 'battle' | 'event'>) {
     this.dayTime = dayTimeAt(time);
-    this.sky.update(this.dayTime, time, this.terrain);
+    this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0));
     this.models.field.setNight(this.sky.night);
     this.traffic.update(dt, time, people);
+    this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     for (const [id, a] of this.arrivals) {
@@ -84,7 +92,7 @@ export class Stage {
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
     let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true };
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -99,7 +107,19 @@ export class Stage {
     const clip = lift > 0.05 ? 'float' : clipFor(p.pose, p.id, time);
     if (clip !== f.clip) {
       f.clip = clip;
-      crowd.play(f.index, clip, { fade: 0.25, speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : 1 });
+      const blow = BLOWS.has(p.pose);
+      if (p.pose === 'hit') f.hitAt = time;
+      crowd.play(f.index, clip, {
+        fade: blow ? 0.08 : 0.25,
+        speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : clip === 'run' ? p.speed / RUN_CLIP_SPEED : 1,
+        // Blows have to land when the battle says they do.
+        from: blow ? 0 : undefined,
+      });
+    }
+    const sinceHit = time - f.hitAt;
+    if (sinceHit < Infinity) {
+      crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
+      if (sinceHit > FLASH_TIME) f.hitAt = -Infinity;
     }
   }
 
@@ -122,6 +142,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      this.sky.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
@@ -138,6 +159,8 @@ function lookOf(p: Person): FigureLook {
   return { appearance: p.appearance, gear: p.gear, tool: p.pose === 'fish' ? 'fishing-rod' : p.pose === 'carry' ? 'crate' : null };
 }
 
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit']);
+
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor(pose: Pose, id: number, time: number): Clip {
   const turn = (every: number) => Math.floor((time + id * 1.37) / every) * 7919 + id * 104729;
@@ -152,6 +175,9 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'scuffle': return (['punch', 'hit', 'kick', 'punch'] as const)[turn(1.2) % 4];
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
+    case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float': return pose;
+    case 'down': return 'knocked-down';
+    case 'hide': return 'crouch';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }

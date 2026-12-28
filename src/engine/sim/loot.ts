@@ -1,11 +1,15 @@
 import { GRADES, item, ITEMS, type Gear, type Grade, type Item, type ItemId } from '../../shared';
 import { pick, pickWeighted, type Rng } from './rng';
 
-/** Legendaries are one of a kind and will come from the arena and the beast, never from ordinary finds. */
+/** Legendaries come from winning the arena, and later from the beast, never from ordinary finds. */
 export function rollLoot(r: Rng, bonus = 0): Item {
   const grade = pickWeighted<Grade>(r, [['Common', 60 - bonus], ['Uncommon', 27], ['Rare', 10 + bonus * 0.7], ['Epic', 3 + bonus * 0.3]]);
-  const ids = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].grade === grade);
-  return item(pick(r, ids));
+  return rollGrade(r, grade);
+}
+
+/** A random item of one grade. */
+export function rollGrade(r: Rng, grade: Grade): Item {
+  return item(pick(r, (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].grade === grade)));
 }
 
 /** Put an item on if it beats what is already worn there. */

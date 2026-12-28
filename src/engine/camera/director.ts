@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../shared';
+import { MODELS } from '../../models/catalogue';
+import { ISLAND_NAME, islandHeight } from '../arena/island';
+import { circleAt } from '../arena/storm';
 import type { Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
+import { arenaPart, arenaRig, arenaTitle, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -13,7 +17,7 @@ import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, ope
  * The main camera tells stories: a flight over the town, then a few people, then the town again.
  * The other camera shows whatever the main one doesn't, and only ever cuts.
  * While an event is on, the main camera films nothing else, from its opening to its winner,
- * and the other camera keeps an eye on the rest of the town.
+ * and the other camera keeps an eye on the rest of the town. In an arena battle it also finds other fighters.
  */
 
 interface Shot {
@@ -30,7 +34,7 @@ interface Shot {
   /** Rests between people, seen from far away. */
   wide: boolean;
   /** Set while an event is being opened. */
-  opening?: OpeningPart;
+  opening?: OpeningPart | ArenaPart;
   title?: { text: string; note: string };
 }
 
@@ -49,6 +53,10 @@ const TITLE_FOR = 7;
 /** Share of the picture's height that a title pushes it up by. */
 const TITLE_ROOM = 0.1;
 const UNSEEN_MATTERS = 300;
+/** Leave a fighter for a scene that is this much better. */
+const BETTER = 26;
+/** After the last blow, stay on it for a moment before going to the winner. */
+const LAST_BLOW = 1.4;
 
 class Operator {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 900);
@@ -90,6 +98,9 @@ export class Director {
   /** The last few flights over the town, so they keep changing. */
   private flown: string[] = [];
   private around: Surroundings;
+  private crates = '';
+  /** The battle whose last two have had their introduction, by when it began. */
+  private finalOf = -1;
   private status: TownStatus;
 
   constructor(private feed: TownFeed, private blockers: Blocker[], opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
@@ -103,6 +114,7 @@ export class Director {
   update(dt: number, moments: Moment[], status: TownStatus) {
     this.now += dt;
     this.status = status;
+    this.mindTheCrates();
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
     this.waiting = this.waiting.filter((w) => this.now - w.since < FRESH[w.moment.kind]);
     for (const which of [MAIN, ALT]) {
@@ -112,6 +124,19 @@ export class Director {
       this.watchTheView(op, dt);
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
+  }
+
+  /** Weapon racks and crates come and go during a battle, and the cameras must not end up behind one. */
+  private mindTheCrates() {
+    const big = this.status.battle?.supplies.filter((s) => s.kind !== 'pile') ?? [];
+    const key = big.map((s) => s.id).join();
+    if (key === this.crates) return;
+    this.crates = key;
+    this.around.blockers = [...this.blockers, ...big.map(({ kind, x, z }) => {
+      const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
+      // Smaller than they are, or everyone reaching into one would count as hidden.
+      return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: islandHeight(x, z) + h };
+    })];
   }
 
   // --- When to cut --------------------------------------------------------
@@ -125,12 +150,13 @@ export class Director {
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
+    if (this.fight && this.fightMovedOn(op, which)) return true;
     if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
     if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
     const urgent = this.bestMoment(which);
-    if (urgent?.moment.kind === 'winner' && shot.title === undefined) return true;
+    if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !this.status.battle || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
@@ -157,9 +183,11 @@ export class Director {
   }
 
   /** The part of an event's opening that should be on the main camera now. */
-  private get opening(): OpeningPart | null {
-    const { event } = this.status;
-    return event && openingPart(event.startsAt - this.feed.time);
+  private get opening(): OpeningPart | ArenaPart | null {
+    const { event, battle } = this.status;
+    if (!event) return null;
+    const startsIn = event.startsAt - this.feed.time;
+    return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);
   }
 
   /** Is an event under way, so that the main camera belongs to it? */
@@ -168,14 +196,29 @@ export class Director {
     return event !== null && event.startsAt <= this.feed.time;
   }
 
-  private isVenue(place: string) { return !!this.status.event?.places.some((id) => PLACE_NAMES[id] === place); }
+  /** The battle, while people are fighting it. */
+  private get fight() {
+    const { battle } = this.status;
+    return battle?.phase === 'fight' ? battle : null;
+  }
+
+  private isVenue(place: string) { return this.status.battle ? place === ISLAND_NAME : !!this.status.event?.places.some((id) => PLACE_NAMES[id] === place); }
 
   /** While an event is on, the main camera films only the people in it, and the other camera everyone else. */
-  private mayFilm(which: number, p: Person) { return p.visible && (!this.covering || p.inEvent === (which === MAIN)); }
+  private mayFilm(which: number, p: Person) {
+    if (!p.visible) return false;
+    // The second camera may find another fight, but nobody on their way home from one.
+    if (this.status.battle && which === ALT) return p.inEvent || p.pose !== 'float';
+    return !this.covering || p.inEvent === (which === MAIN);
+  }
 
   private choose(op: Operator, which: number): Shot {
     const { random } = this.around;
     if (which === MAIN && this.opening) return this.openingShot(this.opening);
+    if (this.fight && (which === MAIN || random() < 0.7)) {
+      const shot = this.fightShot(op, which);
+      if (shot) return shot;
+    }
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
@@ -201,18 +244,30 @@ export class Director {
     return this.wideShot(op, which) ?? this.aerialShot();
   }
 
-  private openingShot(part: OpeningPart): Shot {
+  private openingShot(part: OpeningPart | ArenaPart): Shot {
     const { name, places } = this.status.event!;
+    const { battle } = this.status;
+    if (battle) {
+      const star = part === 'arena-taken' || part === 'arena-landing' ? this.feed.people[battle.star!] : null;
+      const there = battle.phase === 'drop';
+      return {
+        kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
+        rig: arenaRig(part as ArenaPart, this.around, battle.star),
+        place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : name),
+      };
+    }
     return {
       kind: `opening-${part}`, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 40, opening: part,
-      rig: openingRig(places[0], part), place: () => PLACE_NAMES[places[0]], caption: () => name,
+      rig: openingRig(places[0], part as OpeningPart), place: () => PLACE_NAMES[places[0]], caption: () => name,
     };
   }
 
   /** The large title for the main camera, if it wants one. */
   title(): { text: string; note: string } | null {
-    const { event } = this.status;
-    if (event && this.opening) {
+    const { event, battle } = this.status;
+    const { opening } = this;
+    if (event && battle && opening) return arenaTitle(opening as ArenaPart, battle, event.startsAt - this.feed.time);
+    if (event && opening) {
       const left = Math.ceil(event.startsAt - this.feed.time);
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
@@ -278,9 +333,80 @@ export class Director {
       angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
-      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3, weight: 98, wide: false, tagRange: 30, title: m.title,
+      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,
       rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
       place: () => p.place, caption: () => m.caption,
+    };
+  }
+
+  // --- The arena ----------------------------------------------------------
+
+  /** Has the fight in this shot ended, or is there a much better one? */
+  private fightMovedOn({ shot, age }: Operator, which: number): boolean {
+    const { left, phaseAt, spots } = this.fight!;
+    if (which === MAIN && left === 2 && this.finalOf !== phaseAt) return age > 1.6;
+    if (shot!.wide || shot!.kind === 'last-two' || age < SHORTEST + 1) return false;
+    // Give a knockout time to land.
+    if (shot!.subjects.some((id) => this.feed.people[id].pose === 'down')) return false;
+    const taken = this.busyElsewhere(which);
+    const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
+    const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
+    return !!best && best.score > (mine?.score ?? 0) + BETTER;
+  }
+
+  private fightShot(op: Operator, which: number): Shot | null {
+    const { left, phaseAt, spots } = this.fight!;
+    const { people } = this.feed;
+    const { random } = this.around;
+    if (which === MAIN) {
+      if (left === 2 && this.finalOf !== phaseAt) {
+        const pair = people.filter((p) => p.inEvent && p.visible && p.pose !== 'down').map((p) => p.id);
+        const shot = pair.length === 2 && this.duelShot(pair, () => this.fightCaption(pair, `${people[pair[0]].name} or ${people[pair[1]].name}`), 90, true);
+        if (shot) this.finalOf = phaseAt;
+        if (shot) return { ...shot, kind: 'last-two', seconds: 14, title: { text: 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
+      }
+      if (left > 2 && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+    }
+    const taken = this.busyElsewhere(which);
+    const ranked = spots
+      .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
+      // The second camera likes the quiet ones: someone in a bush, someone running for a crate.
+      .map((s) => ({ s, worth: s.score * (which === ALT && s.kind === 'duel' ? 0.6 : 1) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + random() * 10 }))
+      .sort((a, b) => b.worth - a.worth);
+    for (const { s } of ranked.slice(0, 5)) {
+      const shot = s.subjects.length === 2
+        ? this.duelShot(s.subjects, () => this.fightCaption(s.subjects, s.caption), s.score)
+        : this.personShot(op, s.subjects, () => this.fightCaption(s.subjects, sentence(people[s.subjects[0]])), s.score);
+      if (shot) return shot;
+    }
+    return which === MAIN ? this.islandShot(op) : null;
+  }
+
+  private duelShot(ids: number[], caption: () => string, weight: number, always = false): Shot | null {
+    const rig = duelRig(this.around, ids, always);
+    return rig && { kind: 'duel', subjects: ids, rig, seconds: 9 + this.around.random() * 4, weight, place: () => ISLAND_NAME, caption, tagRange: 26, wide: false };
+  }
+
+  private fightCaption(ids: number[], otherwise: string): string {
+    const loser = ids.map((id) => this.feed.people[id]).find((p) => p.pose === 'down');
+    if (!loser) return otherwise;
+    const by = this.status.arena?.knockouts.find((k) => k.name === loser.name)?.by;
+    return by ? `${by} knocked out ${loser.name}` : `The storm got ${loser.name}`;
+  }
+
+  /** All of the battlefield, so people can see who is left and where the storm is. */
+  private islandShot(op: Operator): Shot {
+    const { random } = this.around;
+    const { storm } = this.status.battle!;
+    const circle = storm ? circleAt(storm, this.feed.time + 3) : { x: 0, z: 0, r: 40 };
+    const above = op.shot?.kind !== 'island-above' && random() < 0.4;
+    return {
+      kind: above ? 'island-above' : 'aerial-island', subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,
+      rig: islandRig(random, circle, above), place: () => ISLAND_NAME,
+      caption: () => {
+        const { battle } = this.status;
+        return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still standing` : '';
+      },
     };
   }
 
@@ -359,6 +485,7 @@ export class Director {
   private wideShot(op: Operator, which: number): Shot | null {
     const { random } = this.around;
     const covering = this.covering && which === MAIN;
+    if (covering && this.status.battle) return this.islandShot(op);
     // Between events the main camera mostly takes to the air.
     if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();
     if (!covering) {

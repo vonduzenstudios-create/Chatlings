@@ -112,6 +112,15 @@ export class Celebration {
     this.sent();
   }
 
+  /** A small burst of sparks, as when someone is knocked out. */
+  burst(at: Vec3, time: number) {
+    for (let k = 0; k < 26; k++) {
+      const turn = Math.random() * Math.PI * 2, speed = 2.5 + Math.random() * 3.5;
+      this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, COLORS[k % 3 ? 5 : 1], time, 0.5 + Math.random() * 0.4, 0.2, 0);
+    }
+    this.sent();
+  }
+
   /** Paper falling over an area for a few seconds. */
   confetti(centre: Vec3, time: number, seconds: number, count: number, spread: number) {
     for (let n = 0; n < count; n++) {

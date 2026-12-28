@@ -352,6 +352,38 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.brows.dy = -0.012;
     },
   },
+  guard: {
+    seconds: 1.2, mood: 'angry',
+    pose(p, u) {
+      // Light on the feet, weapon or fists up, waiting for an opening.
+      stance(p, 0.16, 0.075, 0.14);
+      p.hips.dy += Math.abs(sin(u, 1)) * 0.022;
+      p.hips.dx = sin(u) * 0.015;
+      p.hips.y = 0.3;
+      p.chest.set(0.12, -0.05 + sin(u) * 0.05, 0);
+      p.head.set(0, -0.24 - sin(u) * 0.04, 0);
+      p.handR = { x: -0.2, y: 0.95 + sin(u, 2) * 0.012, z: 0.24, bend: [-0.9, -0.5, -0.3] };
+      p.handL = { x: 0.15, y: 1.05 + sin(u, 2, 0.2) * 0.012, z: 0.27, bend: [0.8, -0.8, -0.2] };
+      aimHeld(p, 0.95 + sin(u) * 0.06, 0.25);
+      p.brows.dy = -0.012;
+    },
+  },
+  crouch: {
+    seconds: 3.2, mood: 'gasp',
+    pose(p, u, t) {
+      // As small as they can make themselves, peeking left and right.
+      const b = sin(u, 2);
+      p.hips.dy = -0.27 + b * 0.004;
+      p.hips.x = 0.3;
+      p.stand(0.13, { z: 0.09 }, { z: -0.09 });
+      p.chest.set(0.42 - b * 0.02, 0, 0);
+      p.head.set(-0.55, key(u, [[0, 0], [0.12, 0.6], [0.36, 0.6], [0.5, 0], [0.62, -0.6], [0.86, -0.6], [1, 0]]), 0);
+      p.arm('L', 0.95, 0.12, 1.3);
+      p.arm('R', 0.75, 0.16, 1.1);
+      p.brows.dy = 0.012;
+      blink(p, t, [0.6, 1.7, 1.9]);
+    },
+  },
   hit: {
     seconds: 0.55, once: true, mood: 'gasp',
     pose(p, u) {

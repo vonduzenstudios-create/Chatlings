@@ -3,7 +3,7 @@ import type { NameTag } from '../shared';
 import { clock, either, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
-import { openEvent } from './panels/events';
+import { headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 
 describe('times', () => {
@@ -58,5 +58,18 @@ describe('the event people can join', () => {
     expect(openEvent({ live: null, upcoming: [{ ...next, joined: null }] })).toBeNull();
     expect(openEvent({ live: null, upcoming: [{ ...next, joined: 0 }] })?.name).toBe('Fishing derby');
     expect(openEvent({ live, upcoming: [{ ...next, joined: 0 }] })?.name).toBe('Dojo contest');
+  });
+});
+
+describe('the arena on the events panel', () => {
+  const later = [{ name: 'Fishing derby', command: '!fish', startsIn: 300, joined: null }];
+  const live = { name: 'Arena', command: '!arena', endsIn: 0, scores: [], joined: 24 };
+  const arena = { phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
+
+  it('counts down to the start, then counts who is left', () => {
+    const entries = { live: null, entrants: [], arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
+    expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
+    expect(headline({ live, upcoming: later, entrants: [], arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
+    expect(headline({ live, upcoming: later, entrants: [], arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
   });
 });

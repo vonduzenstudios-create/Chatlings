@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ISLAND, islandHeight, shoreAt } from '../arena/island';
 import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z } from '../sim/world';
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
@@ -24,7 +25,7 @@ export function groundHeight(x: number, z: number): number {
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
   const sea = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
   const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(-18, 22, z)); // Low ground by the railway and the sea.
-  return sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7));
+  return Math.max(sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7)), islandHeight(x, z));
 }
 
 const C = (hex: string) => new THREE.Color(hex);
@@ -70,6 +71,43 @@ function ground(): THREE.BufferGeometry {
         colors.push(color.r, color.g, color.b);
       }
     }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The arena island: rings of triangles from the middle out to below the water. */
+function island(): THREE.BufferGeometry {
+  const RINGS = [0, 0.06, 0.13, 0.2, 0.27, 0.34, 0.41, 0.48, 0.55, 0.62, 0.69, 0.76, 0.82, 0.87, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
+  const AROUND = 72;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const color = new THREE.Color();
+  const point = (i: number, j: number) => {
+    // Every other ring is turned by half a step, which makes neater triangles.
+    const a = ((j + (i % 2) / 2) / AROUND) * Math.PI * 2, d = RINGS[i] * shoreAt(a);
+    return [ISLAND.x + Math.sin(a) * d, ISLAND.z + Math.cos(a) * d] as const;
+  };
+  const triangle = (...corners: (readonly [number, number])[]) => {
+    const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
+    const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - ISLAND.x, z - ISLAND.z) / shoreAt(Math.atan2(x - ISLAND.x, z - ISLAND.z));
+    color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
+    color.lerp(SAND, smooth(0.82, 0.88, k + n * 0.02));
+    color.lerp(WET_SAND, smooth(0.95, 1, k));
+    for (const [px, pz] of corners) {
+      positions.push(px, islandHeight(px, pz), pz);
+      colors.push(color.r, color.g, color.b);
+    }
+  };
+  for (let i = 1; i < RINGS.length; i++) for (let j = 0; j < AROUND; j++) {
+    const shift = i % 2 ? 0 : 1;
+    const inner = point(i - 1, j), innerNext = point(i - 1, j + 1);
+    const outer = point(i, j), outerNext = point(i, j + 1);
+    if (shift) { triangle(inner, outer, outerNext); if (i > 1) triangle(inner, outerNext, innerNext); }
+    else { triangle(outer, outerNext, innerNext); if (i > 1) triangle(inner, outer, innerNext); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -199,6 +237,10 @@ const SEA_FRAGMENT = /* glsl */ `
     normal = normalize(normal + vec3(sin(spot.x * 1.7 + time * 1.3) * .05, 0., sin(spot.z * 2.1 - time * 1.1) * .05));
     vec3 toEye = normalize(cameraPosition - spot);
     float out_ = spot.z - ${SHORE_Z.toFixed(1)};
+    vec2 isle = spot.xz - vec2(${ISLAND.x.toFixed(1)}, ${ISLAND.z.toFixed(1)});
+    float way = atan(isle.x, isle.y);
+    // The same outline as shoreAt in src/engine/arena/island.ts.
+    out_ = min(out_, length(isle) - ${ISLAND.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
     vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.)) * light;
     float mirror = pow(1. - max(dot(normal, toEye), 0.), 4.);
     color = mix(color, sky, mirror * .65);
@@ -222,7 +264,7 @@ export interface Terrain {
 export function makeTerrain(): Terrain {
   const object = new THREE.Group();
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
-  for (const g of [ground(), streets(), places()]) {
+  for (const g of [ground(), streets(), places(), island()]) {
     const m = new THREE.Mesh(g, matte);
     m.receiveShadow = true;
     object.add(m);
@@ -237,8 +279,15 @@ export function makeTerrain(): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(640, 260, 200, 100).rotateX(-Math.PI / 2).translate(0, SEA_LEVEL, SHORE_Z - 4 + 130), sea);
-  water.frustumCulled = false;
-  object.add(water);
+  // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
+  const north = SHORE_Z - 4;
+  const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.ceil(w / step), Math.ceil(d / step)).rotateX(-Math.PI / 2).translate(x, y, z), sea);
+    m.frustumCulled = false;
+    object.add(m);
+  };
+  water(0, north + 190, 640, 380, 3);
+  for (const side of [-1, 1]) water(side * 518, north + 190, 400, 380, 20, SEA_LEVEL - 0.12);
+  water(0, north + 578, 1436, 400, 20, SEA_LEVEL - 0.12);
   return { object, sea };
 }
