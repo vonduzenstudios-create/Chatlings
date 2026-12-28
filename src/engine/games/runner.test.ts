@@ -27,10 +27,11 @@ const dull = (home: GameRules['home']): GameRules => ({
   },
 });
 const event: EventDef = { kind: 'game', id: 'chairs', name: 'Dull game', command: '!chairs', places: ['square'], gathers: 60 };
-const before = GAMES.chairs, known = EVENTS.length;
+/** Its own place in the running order is taken for as long as this lasts. */
+const before = GAMES.chairs, at = EVENTS.findIndex((e) => e.id === 'chairs'), real = EVENTS[at];
 
-beforeAll(() => { EVENTS.push(event); });
-afterAll(() => { GAMES.chairs = before; EVENTS.length = known; });
+beforeAll(() => { EVENTS[at] = event; });
+afterAll(() => { GAMES.chairs = before; EVENTS[at] = real; });
 
 const say = (sim: Sim, name: string, command: 'birth' | 'chairs' | 'fish' | 'mine') => sim.hear({ userId: name, name, color: null, command })!;
 
