@@ -166,3 +166,28 @@ it('stays with a find from its reveal until its owner wears it', () => {
   }
   expect(seen).toBe(4);
 });
+
+it('names someone only when the main camera has them in view, also after flying down from an aerial', () => {
+  const { sim, feed, director } = film(5);
+  let named = 0, flights = 0, before = '';
+  const point = new THREE.Vector3();
+  while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const { caption } = director.info('main', STEP);
+    const { kind, subjects } = director.showing('main');
+    if (kind !== before) {
+      if (before.startsWith('aerial') && subjects.length && !caption) flights++;
+      before = kind;
+    }
+    const who = subjects.length ? feed.people[subjects[0]] : null;
+    if (!who || !caption.startsWith(who.name)) continue;
+    named++;
+    const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
+    expect(z).toBeLessThan(1);
+  }
+  expect(named).toBeGreaterThan(500);
+  expect(flights).toBeGreaterThan(0);
+});

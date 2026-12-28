@@ -191,8 +191,13 @@ export class Director {
     const before = op.shot;
     // From high above the town, fly down to the next subject instead of cutting.
     if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && shot.subjects.length && shot.kind !== 'loot' && op.age > 1) {
-      shot.rig = flyInto(op.pose, shot.rig, 3.2 + random() * 0.8);
+      const flight = 3.2 + random() * 0.8, { place, caption } = shot;
+      shot.rig = flyInto(op.pose, shot.rig, flight);
       shot.seconds = Math.max(shot.seconds, 10);
+      // Until they can be seen, their name would seem to belong to somebody the camera passes on the way.
+      const isThere = () => op.age > flight * 0.85;
+      shot.place = () => (isThere() ? place() : before.place());
+      shot.caption = () => (isThere() ? caption() : '');
     }
     op.begin(shot);
     if (which === MAIN) this.sinceWide = shot.wide ? 0 : this.sinceWide + 1;
