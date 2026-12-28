@@ -102,9 +102,10 @@ export class Sim {
 
   /** Somewhere to stand in the square with nobody in the way of a newborn's big moment. */
   private roomyPlace(): Spot {
-    const others = this.characters.filter((c) => !c.inside && Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < 14);
+    const { square } = this.world.spots;
+    const others: { x: number; z: number }[] = [...square.filter((s) => s.sit), ...this.characters.filter((c) => !c.inside && Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < 14)];
     const room = (s: Spot) => Math.min(6, ...others.map((c) => Math.hypot(c.x - s.x, c.z - s.z)));
-    const open = this.world.spots.square.filter((s) => !s.sit);
+    const open = square.filter((s) => !s.sit);
     const few = Array.from({ length: 8 }, () => pick(this.r, open));
     return few.reduce((a, b) => (room(b) > room(a) ? b : a));
   }

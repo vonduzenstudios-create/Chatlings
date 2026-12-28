@@ -215,7 +215,9 @@ export class Director {
   }
 
   private birthShot(m: Moment): Shot | null {
-    const angle = bestAngle(this.around, m.subjects, 8, 1.2, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
+    // Plan for where they will land, not for up in the air where nothing is in the way.
+    const landed = { ...this.around, lift: () => 0 };
+    const angle = bestAngle(landed, m.subjects, 9.5, 1, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
     if (angle === null) return null;
     const p = this.feed.people[m.subjects[0]];
     return {
