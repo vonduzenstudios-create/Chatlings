@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BRAWL_TIMING } from '../brawl/brawls';
 import type { Ground } from '../brawl/ground';
+import { WIDTH } from '../brawl/site';
 import type { BrawlStatus } from '../feed';
 import { clearView } from '../sim/world';
 import { groundHeight } from '../view/terrain';
@@ -50,7 +51,7 @@ const LOOKS: Record<BrawlPart, Look[]> = {
     { turn: [-40, 0], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
     { turn: [40, 5], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
   ],
-  'brawl-over': [{ turn: [12, -8], away: [5.4, 4.5], up: [0.9, 1.3], at: 0.9, fov: 40, seconds: BRAWL_TIMING.over }],
+  'brawl-over': [[12, -8], [-12, 8], [0, 0]].map(([from, to]) => ({ turn: [from, to], away: [5.4, 4.5], up: [0.9, 1.3], at: 0.9, fov: 40, seconds: BRAWL_TIMING.over })),
 };
 
 /** The order in which a fight is shown. It keeps coming back to the side view. */
@@ -66,21 +67,23 @@ export function brawlPart(b: BrawlStatus, shown: number): BrawlPart {
 const ease = (k: number) => k * k * (3 - 2 * k);
 
 export function brawlRig(part: BrawlPart, s: Surroundings, ground: Ground, b: BrawlStatus): { rig: Rig; seconds: number } {
-  const looks = LOOKS[part].filter((l) => part === 'brawl-side' || isClear(s, ground, b, l));
-  // The site was picked for its view from straight ahead, so the side view always works.
-  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : LOOKS['brawl-side'][0];
   const [left, right] = b.ids.map((id) => s.people[id]);
   // Whoever is down lies stretched out behind where they stood, so make room for them on that side.
   const lean = b.winner === null ? 0 : b.winner ? -FALLEN : FALLEN;
-  const middle = (out: THREE.Vector3) => out.set((left.x + right.x) / 2 + Math.cos(b.front) * lean, b.y + look.at, (left.z + right.z) / 2 - Math.sin(b.front) * lean);
+  const middle = (out: THREE.Vector3, l: Look) => out.set((left.x + right.x) / 2 + Math.cos(b.front) * lean, b.y + l.at, (left.z + right.z) / 2 - Math.sin(b.front) * lean);
+  const at = new THREE.Vector3(), goal = new THREE.Vector3();
+  const centre = (l: Look) => (part === 'brawl-intro' ? goal.set(b.x, b.y + l.at, b.z) : middle(goal, l));
+  const looks = LOOKS[part].filter((l) => isClear(s, ground, b, l, centre(l)));
+  // The site was picked for its view from straight ahead, so the side view always works.
+  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : LOOKS['brawl-side'][0];
   const home = new THREE.Vector3(b.x, b.y + look.at, b.z);
-  const at = middle(new THREE.Vector3()), goal = new THREE.Vector3();
+  middle(at, look);
   return {
     seconds: look.seconds,
     rig: {
       move(t, dt, out) {
         // A fight drifts, and the camera slides along with it.
-        middle(goal);
+        middle(goal, look);
         if (goal.distanceTo(at) < 6) at.lerp(goal, 1 - Math.exp(-dt / 0.35));
         // At first they may still be on their way here, so wait for them where they will fight.
         place(b, look, Math.min(1, t / look.seconds), part === 'brawl-intro' ? home : at, out);
@@ -100,13 +103,13 @@ function place(b: BrawlStatus, l: Look, t: number, at: THREE.Vector3, out: Pose)
   out.fov = l.fov;
 }
 
-function isClear(s: Surroundings, ground: Ground, b: BrawlStatus, l: Look): boolean {
-  const at = new THREE.Vector3(b.x, b.y + l.at, b.z);
+/** Is there a clear view of all of a fight around `at` for the whole of a shot? */
+function isClear(s: Surroundings, ground: Ground, b: BrawlStatus, l: Look, at: THREE.Vector3): boolean {
   const out: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
   return [0, 0.5, 1].every((t) => {
     place(b, l, t, at, out);
     // Lamps and benches don't stop a camera elsewhere, but here one would hide half the fight.
-    for (let k = 0.15; k <= 1; k += 0.08) if (ground.isTaken({ x: b.x + (out.eye.x - b.x) * k, z: b.z + (out.eye.z - b.z) * k })) return false;
-    return openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at);
+    return [-WIDTH, 0, WIDTH].every((side) => ground.inView({ x: at.x + Math.cos(b.front) * side, z: at.z - Math.sin(b.front) * side }, out.eye))
+      && openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at);
   });
 }

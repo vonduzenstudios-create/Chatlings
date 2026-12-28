@@ -4,8 +4,11 @@ import type { Character } from '../sim/character';
 import { EVENT_TIMING } from '../sim/events';
 import { makeRng } from '../sim/rng';
 import { Sim } from '../sim/sim';
+import { makeWorld } from '../sim/world';
 import { BRAWL_TIMING, type Brawl } from './brawls';
+import { Ground } from './ground';
 import { reactionOf } from './reactions';
+import { findSite } from './site';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command })!;
 
@@ -143,6 +146,21 @@ describe('bystanders', () => {
   });
 });
 
+it('nobody goes on fishing in the middle of a fight, or on top of whoever lost it', () => {
+  for (const seed of [3, 4, 5]) {
+    const { sim, brawl } = fight(seed);
+    const still = () => sim.characters.filter((c) => !c.brawl && !c.moving && !c.inside);
+    sim.tick(BRAWL_TIMING.faceOff + 3);
+    expect(still().filter((c) => Math.hypot(c.x - brawl.site.x, c.z - brawl.site.z) < 2).map((c) => c.name)).toEqual([]);
+    const { loser } = finish(sim, brawl);
+    const lies = { x: loser.x - Math.sin(loser.heading) * 0.75, z: loser.z - Math.cos(loser.heading) * 0.75 };
+    for (let t = 0; t < 90; t += 10) {
+      sim.tick(10);
+      expect(still().filter((c) => Math.hypot(c.x - lies.x, c.z - lies.z) < 1.1).map((c) => c.name)).toEqual([]);
+    }
+  }
+});
+
 it('fights break out by themselves, now and then, and nobody stays caught up in one', () => {
   const sim = new Sim({ seed: 2 });
   let fights = 0;
@@ -158,4 +176,15 @@ it('fights break out by themselves, now and then, and nobody stays caught up in 
   }
   expect(fights).toBeGreaterThan(4);
   expect(fights).toBeLessThan(40);
+});
+
+it('keeps the lamps on the pier out of the picture', () => {
+  const world = makeWorld();
+  const ground = new Ground(world);
+  const [a, b] = world.spots.pier.slice(4);
+  const site = findSite(ground, world.blockers, a, b)!;
+  const camera = { x: site.x + Math.sin(site.front) * 6, z: site.z + Math.cos(site.front) * 6 };
+  for (const side of [-2, 0, 2]) expect(ground.inView({ x: site.x + Math.cos(site.front) * side, z: site.z - Math.sin(site.front) * side }, camera)).toBe(true);
+  // The line between two people on either side of a lamp.
+  expect(ground.inView({ x: 31.8, z: 57 }, { x: 31.8, z: 62 })).toBe(false);
 });

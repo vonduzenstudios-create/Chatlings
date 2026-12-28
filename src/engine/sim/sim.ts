@@ -360,7 +360,8 @@ export class Sim {
   private arrive(c: Character) {
     c.moving = false;
     c.phase = 'doing';
-    c.offX = c.offZ = 0;
+    const at = this.brawls.beside({ x: c.baseX, z: c.baseZ });
+    [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home';
     const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };

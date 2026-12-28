@@ -39,6 +39,11 @@ const AT_THE_RING = 6.6;
 const LOOK_EVERY = 0.7;
 /** Some people just walk on. */
 const NOT_THEIR_BUSINESS = 0.12;
+/** Closer than this they are in the way, and nobody can mind their own business there. */
+const IN_THE_WAY = 3;
+/** Room to leave around somebody who is lying on the ground, and how far back from their feet their middle is. */
+const LYING_ROOM = 1.15;
+const LYING_BACK = 0.75;
 
 const HEALTH = 100;
 /** Distance between the two, on guard and when a blow is on its way. */
@@ -247,9 +252,9 @@ export class Brawls {
     const [p, q] = b.fighters.map((f) => f.role.c);
     const near: { c: Character; d: number }[] = [];
     for (const c of host.characters) {
-      if (Math.abs(c.x - b.site.x) > NOTICED || Math.abs(c.z - b.site.z) > NOTICED || b.noticed.has(c.id) || !host.isIdle(c)) continue;
+      if (Math.abs(c.x - b.site.x) > NOTICED || Math.abs(c.z - b.site.z) > NOTICED || !host.isIdle(c)) continue;
       const d = gap(c, b.site);
-      if (d < NOTICED) near.push({ c, d });
+      if (d < IN_THE_WAY || (d < NOTICED && !b.noticed.has(c.id))) near.push({ c, d });
     }
     near.sort((m, n) => m.d - n.d);
     for (const { c, d } of near) {
@@ -259,11 +264,12 @@ export class Brawls {
       if (reaction === 'flee') {
         const away = d < TOO_CLOSE && this.wayOut(b, c);
         if (away) this.send(this.involve(c, b, 'flee'), [away]);
-        continue;
+        if (away || d >= IN_THE_WAY) continue;
       }
-      if (!knows && random() < NOT_THEIR_BUSINESS) continue;
+      if (d >= IN_THE_WAY && !knows && random() < NOT_THEIR_BUSINESS) continue;
       const way = this.wayToRing(b, c);
-      if (way) this.send(this.involve(c, b, reaction), way);
+      if (way && reaction === 'flee') this.send(this.involve(c, b, 'watch'), way);
+      else if (way) this.send(this.involve(c, b, reaction), way);
     }
     b.crowd = b.crowd.filter((r) => r.c.brawl === r);
   }
@@ -524,14 +530,30 @@ export class Brawls {
     }
     r.way = r.behind.reverse();
     r.behind = [];
+    if (c.phase === 'doing') r.way.push(this.beside(r.way.pop()!));
   }
 
   private finish(r: Role) {
     const { c } = r;
     c.brawl = null;
+    if (c.phase === 'doing') [c.offX, c.offZ] = [c.x - c.baseX, c.z - c.baseZ];
     this.host.settle(c);
     if (c.phase === 'doing') c.heading = c.spot?.heading ?? r.faced;
     c.socialReadyAt = this.host.time + between(this.host.random, 25, 60);
+  }
+
+  /** Where to stand instead, if somebody lies knocked out on this very spot. */
+  beside(p: Point): Point {
+    for (const { c, task } of this.roles) {
+      if (task !== 'out' && task !== 'getting-up') continue;
+      const middle = { x: c.x - Math.sin(c.heading) * LYING_BACK, z: c.z - Math.cos(c.heading) * LYING_BACK };
+      if (gap(p, middle) >= LYING_ROOM) continue;
+      const y = this.ground.at(p.x, p.z);
+      const free = Array.from({ length: 12 }, (_, k) => ({ x: middle.x + Math.sin(k * 0.5236) * LYING_ROOM * 1.1, z: middle.z + Math.cos(k * 0.5236) * LYING_ROOM * 1.1 }))
+        .filter((q) => { const at = this.ground.at(q.x, q.z); return at !== null && Math.abs(at - (y ?? c.y)) < 0.3; });
+      if (free.length) return free.reduce((m, n) => (gap(m, p) <= gap(n, p) ? m : n));
+    }
+    return p;
   }
 
   // --- Telling others -----------------------------------------------------

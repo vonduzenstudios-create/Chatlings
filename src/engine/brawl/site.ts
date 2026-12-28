@@ -17,6 +17,8 @@ export interface Site extends Place {
 
 /** How far the camera stands back, and how high. */
 const CAMERA = { away: 6, up: 1.7 };
+/** How far to either side of the middle a fight reaches, with somebody stretched out on the ground. */
+export const WIDTH = 2;
 const ROWS = [3.4, 4.4, 5.4];
 const ELBOW_ROOM = 0.95;
 /** Half the width of the ring's open side. */
@@ -64,8 +66,9 @@ function stands(ground: Ground, centre: Place, p: Point): boolean {
 const roomToFight = (ground: Ground, centre: Place, front: number) => [-1.8, 1.8].every((s) => stands(ground, centre, from(centre, across(front), s)));
 
 function roomToFilm(ground: Ground, blockers: Blocker[], centre: Place, front: number): boolean {
-  // Nothing in between, not even a lamp or a bench. A little to either side as well, so that the camera can move.
-  for (const turn of [-0.42, -0.21, 0, 0.21, 0.42]) for (let d = 1; d <= CAMERA.away; d += 0.5) if (ground.isTaken(from(centre, front + turn, d))) return false;
+  // Both of them in full view, also when the camera moves to the side and one of them is on the ground.
+  const ends = [-WIDTH, 0, WIDTH].map((s) => from(centre, across(front), s));
+  for (const turn of [-0.42, -0.2, 0, 0.2, 0.42]) if (!ends.every((p) => ground.inView(p, from(centre, front + turn, CAMERA.away), !turn))) return false;
   return [-0.45, 0, 0.45].every((turn) => {
     const eye = { ...from(centre, front + turn, CAMERA.away), y: centre.y + CAMERA.up };
     return clearView(blockers, eye, { ...centre, y: centre.y + 1.2 }) && !blockers.some((b) => eye.x > b.x0 && eye.x < b.x1 && eye.z > b.z0 && eye.z < b.z1);

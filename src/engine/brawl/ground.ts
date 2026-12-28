@@ -21,6 +21,20 @@ const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers'
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
+/** What stands on the edge of the pier. It is part of the pier's own model. */
+const PIER_Z = (PIER.z0 + PIER.z1) / 2;
+const PIER_LAMPS = [-8, 1, 10].map((z) => ({ x: PIER.x + 1.86, z: PIER_Z + z }));
+const PIER_POSTS = [-8.4, -4.2, 0, 4.2, 8.4, 12.6].flatMap((z) => [-1.8, 1.8].map((x) => ({ x: PIER.x + x, z: PIER_Z + z })));
+/** How close to one of those a line of sight may pass. */
+const SLIM = 0.25;
+
+/** How far a point is from the line between two others. */
+function fromLine(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+}
+
 export class Ground {
   private solid = new Uint8Array(COLUMNS * ROWS);
 
@@ -43,6 +57,15 @@ export class Ground {
   isTaken({ x, z }: Point): boolean {
     if (x <= X0 || x >= X1 || z <= Z0 || z >= Z1) return false;
     return this.solid[Math.floor((z - Z0) / CELL) * COLUMNS + Math.floor((x - X0) / CELL)] === 1;
+  }
+
+  /** Does nothing at all stand between a camera and someone, not even a lamp or a bench? `low` includes the posts of the pier, which only hide legs. */
+  inView(who: Point, camera: Point, low = true): boolean {
+    if ([...PIER_LAMPS, ...(low ? PIER_POSTS : [])].some((p) => fromLine(p, who, camera) < SLIM)) return false;
+    const steps = Math.ceil(Math.hypot(camera.x - who.x, camera.z - who.z) / 0.4);
+    // Whatever is within arm's reach of them can't hide them.
+    for (let k = 2; k <= steps; k++) if (this.isTaken({ x: who.x + ((camera.x - who.x) * k) / steps, z: who.z + ((camera.z - who.z) * k) / steps })) return false;
+    return true;
   }
 
   /** Height of the ground, or null where nobody can stand. */
