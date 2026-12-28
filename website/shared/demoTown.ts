@@ -81,6 +81,10 @@ export class DemoTown implements TownApi {
     return this.sim.equip(...args);
   }
 
+  restyle(...args: Parameters<TownApi['restyle']>) {
+    return this.sim.restyle(...args);
+  }
+
   onScreen() {
     const jorm = this.sim.byUser.get('demo-jorm')!;
     return { main: [], alt: Math.floor(this.sim.time / 25) % 2 === 0 ? [jorm.id] : [] };

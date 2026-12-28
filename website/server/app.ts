@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ITEMS, SLOTS, type ItemId, type Slot, type TownApi } from '../../src/shared';
-import { dress, viewOf, type DemoPlayer, type Session } from '../shared/api';
+import { LOOKS } from '../../src/models/people/looks';
+import { ITEMS, SLOTS, type Appearance, type ItemId, type Slot, type TownApi } from '../../src/shared';
+import { dress, restyle, viewOf, type DemoPlayer, type Session } from '../shared/api';
 import { readCookies, seal, setCookie, unseal } from './cookies';
 import { serveFile } from './files';
 
@@ -120,6 +121,15 @@ export function createApp(options: AppOptions): Handler {
         return json(res, result.ok ? 200 : 409, result);
       }
 
+      case 'POST /api/character/restyle': {
+        requireSameSite(req);
+        const user = requireUser(req);
+        const { part, value } = await readJson(req);
+        if (!isLookPart(part) || typeof value !== 'string') throw new HttpError(400, 'bad-request');
+        const result = restyle(town, user.id, part, value);
+        return json(res, result.ok ? 200 : 409, result);
+      }
+
       case 'POST /auth/demo': {
         if (!demoPlayers) throw new HttpError(404, 'not-found');
         requireSameSite(req);
@@ -168,6 +178,7 @@ export function createApp(options: AppOptions): Handler {
 }
 
 const isSlot = (value: unknown): value is Slot => SLOTS.includes(value as Slot);
+const isLookPart = (value: unknown): value is keyof Appearance => typeof value === 'string' && Object.hasOwn(LOOKS, value);
 const isItem = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 
 function json(res: ServerResponse, status: number, body: unknown): void {

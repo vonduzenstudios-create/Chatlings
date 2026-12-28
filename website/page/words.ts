@@ -1,8 +1,9 @@
 /** Turns what the town knows into the words on the page. */
 import {
   COMMANDS, ITEMS, minutesForNext, SLOTS, TEACHES,
-  type Clip, type CommandName, type FigureLook, type ItemId, type Skill, type Slot, type Temperament,
+  type Appearance, type Clip, type CommandName, type FigureLook, type ItemId, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
+import { DYED_HAIR_COLORS, HAIR_COLORS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../src/models/people/looks';
 import type { CharacterView } from '../shared/api';
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -56,6 +57,40 @@ export function changed(name: string, slot: Slot, item: ItemId | null): string {
     ? `${name} changed back into their own ${{ top: 'top', legs: 'trousers', feet: 'shoes' }[slot]}.`
     : `${name} put it away.`;
 }
+
+type LookPart = keyof Appearance;
+
+/** The shelves of the looks editor. `close` brings the camera to the face, and `off` takes away what would cover the change. */
+export const LOOK_TABS: { name: string; parts: LookPart[]; close?: true; off?: Slot[]; hint?: string }[] = [
+  { name: 'Body', parts: ['body', 'build', 'height', 'skin'] },
+  { name: 'Hair', parts: ['hair', 'hairColor'], close: true, off: ['hat'] },
+  { name: 'Face', parts: ['eyes', 'face', 'beard', 'glasses'], close: true, off: ['hat'] },
+  { name: 'Own clothes', parts: ['topColor', 'legsColor'], off: ['top', 'legs', 'back'], hint: 'These show whenever nothing else is worn over them.' },
+];
+
+export const LOOK_WORDS: Record<LookPart, string> = {
+  body: 'Shape', build: 'Build', height: 'Height', skin: 'Skin', face: 'Face shape', eyes: 'Eyes', beard: 'Beard', glasses: 'Glasses',
+  hair: 'Hairstyle', hairColor: 'Hair color', topColor: 'Top', legsColor: 'Trousers',
+};
+
+const colors = (part: LookPart, values: readonly string[], names: string[]) => values.map((value, i) => [`${part} ${value}`, names[i]!]);
+/** Options whose id doesn't say it well enough. */
+const OPTION_WORDS: Record<string, string> = {
+  'body curvy': 'Wide hips', 'body straight': 'Straight', 'body broad': 'Broad shoulders',
+  'height small': 'Very short', 'height towering': 'Very tall',
+  'eyes wide': 'Wide open', 'eyes keen': 'Bold brows', 'eyes wide-lashes': 'Wide, long lashes', 'eyes sleepy-lashes': 'Sleepy, long lashes', 'eyes lashes': 'Long lashes',
+  'beard full': 'Full beard', 'beard chops': 'Mutton chops',
+  ...Object.fromEntries([
+    ...colors('skin', SKIN_COLORS, ['Porcelain', 'Peach', 'Honey', 'Tan', 'Bronze', 'Brown', 'Deep brown']),
+    ...colors('hairColor', [...HAIR_COLORS, ...DYED_HAIR_COLORS], ['Black', 'Dark brown', 'Brown', 'Light brown', 'Dark blond', 'Blond', 'Red', 'Gray', 'Silver', 'Pink', 'Blue', 'Green', 'Purple']),
+    ...colors('topColor', SHIRT_COLORS, ['Red', 'Orange', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'Cream', 'Slate', 'Lime']),
+    ...colors('legsColor', TROUSER_COLORS, ['Navy', 'Brown', 'Charcoal', 'Khaki', 'Dark blue', 'Plum', 'Sand', 'Forest']),
+  ]),
+};
+export const optionName = (part: LookPart, value: string) => OPTION_WORDS[`${part} ${value}`] ?? capital(value.replaceAll('-', ' '));
+export const isColor = (part: LookPart) => LOOKS[part][0]!.startsWith('#');
+
+export const restyled = (name: string, part: LookPart, value: string) => `${name} has a new look. ${LOOK_WORDS[part]}: ${optionName(part, value).toLowerCase()}.`;
 
 export function commandFor(skill: Skill): string | null {
   for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])

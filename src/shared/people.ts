@@ -25,8 +25,17 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
 export interface Temperament { bold: number; patient: number; kind: number; sociable: number }
 
-/** How a character was born. Hair is a style id from the models; the rest are colours such as "#c98e62". */
-export interface Appearance { skin: string; hair: string; hairColor: string; topColor: string; legsColor: string }
+/**
+ * How a character looks, apart from the items they wear. Players can change all of it, at any time.
+ * Skin and the names ending in Color are colours such as "#c68a5c"; the rest are ids. LOOKS in models/people/looks.ts lists them.
+ */
+export interface Appearance {
+  body: string; build: string; height: string;
+  skin: string; face: string; eyes: string; beard: string; glasses: string;
+  hair: string; hairColor: string;
+  /** Their own plain clothes. */
+  topColor: string; legsColor: string;
+}
 
 /** Everything about one character that others may show, as plain JSON. */
 export interface CharacterProfile {
@@ -59,6 +68,7 @@ export interface CharacterProfile {
 }
 
 export type EquipResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'not-owned' | 'wrong-slot' };
+export type RestyleResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'no-such-look' };
 
 /** What the website may ask of the running town. */
 export interface TownApi {
@@ -67,6 +77,8 @@ export interface TownApi {
   profileOfUser(userId: string): CharacterProfile | null;
   /** Put an owned item on, or pass null to take the slot's item off. The character changes in the world at once. */
   equip(id: number, slot: Slot, item: ItemId | null): EquipResult;
+  /** Change one part of someone's look. Free, and open to everyone. The character changes in the world at once. */
+  restyle(id: number, part: keyof Appearance, value: string): RestyleResult;
   /** Ids of the characters each camera is showing now. */
   onScreen(): { main: number[]; alt: number[] };
 }

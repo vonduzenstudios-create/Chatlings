@@ -27,7 +27,7 @@ export function faceZ(x: number, y: number): number {
 
 const HANDS = [[B.handL, 1], [B.handR, -1]] as const;
 
-/** Head, neck and hands. Three face shapes. */
+/** Head, neck and hands. `shape` counts through FACES. */
 export function head(s: Sculpt, shape: number, withHands = true) {
   s.bone(B.head, () => {
     const wide = [1, 0.95, 1.05][shape], long = [1, 1.03, 0.98][shape];
@@ -77,13 +77,15 @@ export function farBody(s: Sculpt) {
 const EYE_X = 0.098, EYE_Y = 1.37;
 const INK = 0x26212b;
 
-/** Eyes and brows. */
+/** Eyes and brows, in the order of EYE_SHAPES. */
 export const EYES: ((s: Sculpt) => void)[] = [
   (s) => { eyes(s, [0.031, 0.047]); brows(s, 0.014, 0.012, 0.055); },
   (s) => { eyes(s, [0.038, 0.043]); brows(s, 0.011, 0.02, 0.05); },
   (s) => { eyes(s, [0.027, 0.041], { lid: 0.42 }); brows(s, 0.015, 0.004, 0.055); },
   (s) => { eyes(s, [0.033, 0.05], { lashes: true }); brows(s, 0.009, 0.02, 0.045); },
   (s) => { eyes(s, [0.029, 0.034]); brows(s, 0.02, 0.006, 0.062); },
+  (s) => { eyes(s, [0.038, 0.045], { lashes: true }); brows(s, 0.008, 0.022, 0.045); },
+  (s) => { eyes(s, [0.029, 0.043], { lid: 0.42, lashes: true }); brows(s, 0.009, 0.012, 0.05); },
 ];
 
 function eyes(s: Sculpt, [w, h]: V2, o: { lid?: number; lashes?: boolean } = {}) {
@@ -145,7 +147,7 @@ function openMouth(s: Sculpt, w: number, h: number, teeth: boolean) {
   s.ball(0, MOUTH_Y + 0.014 - h * 0.78, faceZ(0, MOUTH_Y - h * 0.6) + 0.001, [w * 0.5, h * 0.22, 0.006], 0xe0707a, { seg: 8 });
 }
 
-/** Beards and moustaches. The first is a clean shave. */
+/** Beards and moustaches, in the order of BEARD_STYLES. */
 export const BEARDS: ((s: Sculpt) => void)[] = [
   () => {},
   // Full beard.
@@ -168,7 +170,7 @@ function moustache(s: Sculpt, w: number, r: number, curl = 0) {
   s.both(() => s.tube([[0.004, 1.277, faceZ(0, 1.277) + 0.008], [w * 0.55, 1.27, faceZ(w * 0.55, 1.27) + 0.008], [w, 1.255 + curl, faceZ(w, 1.255) + 0.006]], [r, r * 0.95, r * 0.35], hair(0.9), { seg: 7, smooth: 5 }));
 }
 
-/** Glasses, for a few people. The first is none. */
+/** Glasses, in the order of GLASSES_STYLES. */
 export const GLASSES: ((s: Sculpt) => void)[] = [
   () => {},
   (s) => glasses(s, 0.062, 0x2b2b33, 20),

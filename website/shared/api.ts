@@ -1,4 +1,4 @@
-import type { CharacterProfile, EquipResult, ItemId, Slot, TownApi } from '../../src/shared';
+import type { Appearance, CharacterProfile, EquipResult, ItemId, RestyleResult, Slot, TownApi } from '../../src/shared';
 
 /** What the server sends the page about the player's character. */
 export interface CharacterView extends CharacterProfile {
@@ -33,9 +33,9 @@ export interface Session {
   channelUrl: string | null;
 }
 
-export type EquipReply =
+export type ChangeReply =
   | { ok: true; character: CharacterView }
-  | { ok: false; reason: Extract<EquipResult, { ok: false }>['reason'] | 'town-closed' };
+  | { ok: false; reason: Extract<EquipResult | RestyleResult, { ok: false }>['reason'] | 'town-closed' };
 
 export function viewOf(town: TownApi, userId: string): CharacterView | null {
   const profile = town.profileOfUser(userId);
@@ -44,9 +44,15 @@ export function viewOf(town: TownApi, userId: string): CharacterView | null {
   return { ...profile, camera: main.includes(profile.id) ? 'main' : alt.includes(profile.id) ? 'alt' : null };
 }
 
-export function dress(town: TownApi, userId: string, slot: Slot, item: ItemId | null): EquipReply {
+export const dress = (town: TownApi, userId: string, slot: Slot, item: ItemId | null) =>
+  change(town, userId, (id) => town.equip(id, slot, item));
+
+export const restyle = (town: TownApi, userId: string, part: keyof Appearance, value: string) =>
+  change(town, userId, (id) => town.restyle(id, part, value));
+
+function change(town: TownApi, userId: string, make: (id: number) => EquipResult | RestyleResult): ChangeReply {
   const id = town.profileOfUser(userId)?.id;
   if (id === undefined) return { ok: false, reason: 'no-such-character' };
-  const result = town.equip(id, slot, item);
+  const result = make(id);
   return result.ok ? { ok: true, character: viewOf(town, userId)! } : result;
 }

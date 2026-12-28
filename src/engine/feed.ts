@@ -92,12 +92,13 @@ export class LocalFeed implements TownFeed {
       const pose = poseOf(c, this.sim.time);
       const inEvent = this.sim.isTakingPart(c);
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
-      const key = `${battle}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
+      const key = `${battle}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : { ...g };
+      p.appearance = { ...c.appearance };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
       p.rev++;

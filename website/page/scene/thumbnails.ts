@@ -1,6 +1,6 @@
-import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
 import type { Appearance, ItemId, Slot } from '../../../src/shared';
-import { createItem } from '../../../src/models/figure';
+import { createFigure, createItem, type Figure } from '../../../src/models/figure';
 
 const SIZE = 192;
 const TILT = 0.34;
@@ -21,6 +21,26 @@ function openStudio() {
   }
 }
 
+let model: Figure | undefined;
+
+/** A picture of someone's whole body or of their head, in their own plain clothes. Null if this browser cannot draw it. */
+export function lookPicture(appearance: Appearance, of: 'body' | 'head'): string | null {
+  const key = `${of} ${Object.values(appearance)}`;
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  studio ??= studio === undefined ? openStudio() : null;
+  let picture: string | null = null;
+  if (studio) {
+    model ??= createFigure(appearance);
+    model.restyle(appearance);
+    model.object.rotation.y = of === 'head' ? -0.3 : 0;
+    // Always from the same spot, so that a tall body looks taller than a short one.
+    picture = shoot(model.object, of === 'head' ? { reach: 0.55, at: new Vector3(0, 1.42, 0) } : { reach: 0.98, at: new Vector3(0, 0.88, 0) }, 0.05);
+  }
+  cache.set(key, picture);
+  return picture;
+}
+
 /** A picture of one item, or null if this browser cannot draw it. Each is drawn once. */
 export function thumbnail(slot: Slot, item: ItemId | null, appearance: Appearance): string | null {
   const key = item ?? `${slot} ${Object.values(appearance)}`;
@@ -35,16 +55,20 @@ export function thumbnail(slot: Slot, item: ItemId | null, appearance: Appearanc
     const [size, middle] = [box.getSize(new Vector3()), box.getCenter(new Vector3())];
     // Seen from a little above, so depth adds to the height.
     const reach = (Math.max(size.x, size.y * Math.cos(TILT) + size.z * Math.sin(TILT)) / 2) * 1.12;
-    const { camera, scene, renderer } = studio;
-    Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach });
-    camera.position.copy(middle).add(new Vector3(0, 15 * Math.sin(TILT), 15 * Math.cos(TILT)));
-    camera.lookAt(middle);
-    camera.updateProjectionMatrix();
-    scene.add(object);
-    renderer.render(scene, camera);
-    picture = renderer.domElement.toDataURL('image/png');
-    scene.remove(object);
+    picture = shoot(object, { reach, at: middle }, TILT);
   }
   cache.set(key, picture);
   return picture;
+}
+
+function shoot(object: Object3D, { reach, at }: { reach: number; at: Vector3 }, tilt: number): string {
+  const { camera, scene, renderer } = studio!;
+  Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+  camera.position.copy(at).add(new Vector3(0, 15 * Math.sin(tilt), 15 * Math.cos(tilt)));
+  camera.lookAt(at);
+  camera.updateProjectionMatrix();
+  scene.add(object);
+  renderer.render(scene, camera);
+  scene.remove(object);
+  return renderer.domElement.toDataURL('image/png');
 }
