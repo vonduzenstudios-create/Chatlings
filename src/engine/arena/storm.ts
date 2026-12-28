@@ -13,8 +13,13 @@ export interface Storm {
 }
 
 const SHRINK = 0.6;
+/** On a large island the first circles shrink faster, or its battles would never end. */
+const LARGE = 70;
+const SHRINK_LARGE = 0.48;
 const SMALLEST = 4.5;
 const CLOSING_TAKES = 11;
+/** Metres per second that its edge may move at most, a little slower than people run. */
+const FASTEST = 2.7;
 /** How long it waits before each time it closes in. The last one repeats. */
 const WAITS = [26, 18, 15, 13, 11];
 
@@ -25,10 +30,10 @@ export function circleAt(s: Storm, time: number): Circle {
 
 /** The next move, starting from where the storm stands now. In the end there is no safe place left. */
 export function nextStorm(r: Rng, from: Circle, time: number, round: number): Storm {
-  const radius = from.r > SMALLEST ? from.r * SHRINK : 0;
+  const radius = from.r > SMALLEST ? from.r * (from.r > LARGE ? SHRINK_LARGE : SHRINK) : 0;
   const a = r() * Math.PI * 2, d = between(r, 0.2, 0.9) * (from.r - radius) * (radius ? 1 : 0);
   const closesAt = time + WAITS[Math.min(round, WAITS.length - 1)];
-  return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + CLOSING_TAKES };
+  return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + Math.max(CLOSING_TAKES, (from.r - radius + d) / FASTEST) };
 }
 
 /** Health lost for each second outside, more every round. */

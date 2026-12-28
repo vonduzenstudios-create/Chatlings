@@ -54,8 +54,8 @@ export const ADMIRE_FOR = 2.6;
 const STEP_TAKES = 0.45;
 /** A winner has their moment first, and shows off the prize when the cameras are done with that. */
 const PRIZE_WAITS = 11;
-/** Then silver and bronze, each in their turn. */
-const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR + 1;
+/** Then silver and bronze, each while the one before is putting theirs on, so that the camera goes straight on to them. */
+const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR - 0.5;
 /** The champion of the arena may get a Legendary. */
 const LEGENDARY_CHANCE = 0.3;
 /** How long the screen says who won what. */
@@ -650,7 +650,7 @@ export class Sim {
     c.nextResult += over - this.time;
     const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
     this.moment({
-      kind: 'loot', score: 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
+      kind: 'loot', score: medal ? 92 : 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
       title: medal && medal.kind !== 'gold' ? { text: c.name, note: `Won ${medal.kind} in the ${medal.event}` } : special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
     });
   }
@@ -869,37 +869,46 @@ export class Sim {
 
   /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
   private endContest({ joined, there, scores }: OpenEvent, { prize, wonWith }: Contest) {
-    const entered = there.size;
-    if (!entered) return;
     const ranking = Schedule.ranking({ scores });
-    const brackets = bracketsFor(entered, { joined: joined.size, placed: ranking.length });
-    const inOrder = [...ranking.map(([id]) => id), ...[...there].filter((id) => !scores.has(id))];
+    const ids = [...ranking.map(([id]) => id), ...[...there].filter((id) => !scores.has(id))];
+    this.payOut(prize, ids.map((id) => this.characters[id]), {
+      joined: joined.size, placed: ranking.length, won: ranking.length ? `won the ${prize} with ${wonWith(ranking[0][1])}` : undefined,
+    });
+  }
+
+  /**
+   * Ends an event: names the winner, and pays everyone who took part. `event` reads on from "the", and `inOrder` has the best first.
+   * Only the first `placed` have a place. The others get the prize for taking part.
+   */
+  payOut(event: string, inOrder: Character[], { joined = inOrder.length, placed = inOrder.length, won = `won the ${event}` } = {}) {
+    const entered = inOrder.length;
+    if (!entered) return;
+    const brackets = bracketsFor(entered, { joined, placed });
     const top: Character[] = [], rest: Character[] = [];
-    inOrder.forEach((id, i) => {
-      const c = this.characters[id];
+    inOrder.forEach((c, i) => {
       const place = i + 1;
-      const got = this.award(c, place, brackets, prize, 0, this.time + PRIZE_WAITS + i * NEXT_MEDAL);
-      if (i === 0 && ranking.length) {
-        const won = `won the ${prize} with ${wonWith(ranking[0][1])}`;
+      const got = this.award(c, place, brackets, event, 0, this.time + PRIZE_WAITS + i * NEXT_MEDAL);
+      const { medal } = bracketAt(brackets, place);
+      if (medal === 'gold') {
         this.emit(PRIORITY.event, 'event-end', [c], `${won}, and got ${got}`);
         this.moment({
-          kind: 'winner', score: 95, subjects: [id], caption: `${c.name} won the ${prize}`, place: this.placeOf(c),
+          kind: 'winner', score: 95, subjects: [c.id], caption: `${c.name} won the ${event}`, place: this.placeOf(c),
           title: { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
         });
         return;
       }
-      const text = `${i < ranking.length ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${prize}, and got ${got}`;
-      if (bracketAt(brackets, place).medal) this.emit(PRIORITY.big, 'medal', [c], text);
+      const text = `${place <= placed ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${event}, and got ${got}`;
+      if (medal) this.emit(PRIORITY.big, 'medal', [c], text);
       else if (c.userId) {
-        (i < ranking.length && place < brackets.at(-1)!.from ? top : rest).push(c);
+        (place < brackets.at(-1)!.from ? top : rest).push(c);
         this.note(c, text, true);
         this.tell({ at: this.time, kind: 'prize', who: [personRef(c)], text, place: this.placeOf(c), priority: PRIORITY.milestone });
       }
     });
-    if (!ranking.length) this.showResults(brackets);
+    if (!placed) this.showResults(brackets);
     // One line for all of them together, because a line each would fill the ticker for an hour.
-    this.thank(top, `won top prizes in the ${prize}`);
-    this.thank(rest, `got prizes in the ${prize}`);
+    this.thank(top, `won top prizes in the ${event}`);
+    this.thank(rest, `got prizes in the ${event}`);
   }
 
   /** Names a few people on the ticker, whoever it is this time, and counts the others. */

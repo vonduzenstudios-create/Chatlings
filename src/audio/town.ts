@@ -1,6 +1,6 @@
 import type { Scene } from '../engine';
 import type { Person } from '../engine/feed';
-import { ISLAND } from '../engine/arena/island';
+import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { trainAt, TRAIN_LENGTH } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
@@ -20,7 +20,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -28,6 +28,10 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   punch: { every: 1.5, at: [[0.135, 'jab'], [0.69, 'cross']] },
   kick: { every: 1.4, at: [[0.644, 'kick']] },
   swing: { every: 1.15, at: [[0.42, 'swing']] },
+  shoot: { every: 1.7, at: [[1.05, 'loose']] },
+  cast: { every: 1.5, at: [[0.72, 'cast']] },
+  throw: { every: 1.2, at: [[0.5, 'throw']] },
+  panic: { every: 0.5, at: [[0, 'step'], [0.25, 'step']] },
   fish: { every: 8, at: [[4.9, 'nibble']] },
   talk: { every: 4, at: [[0.15, 'talk']] },
   argue: { every: 2.6, at: [[0.05, 'argue'], [1.35, 'argue']] },
@@ -68,6 +72,7 @@ export class TownSounds {
   private trainRan = false;
   private trainStood = false;
   private landing = new Map<number, number>();
+  private island: Island = islandOf(FIRST_ISLAND);
 
   constructor(private desk: Desk, private random: () => number = Math.random) {}
 
@@ -168,11 +173,13 @@ export class TownSounds {
   private surroundings(scene: Scene) {
     const { eye, night, status, time, people, climate } = scene;
     const { battle } = status;
-    const toIsland = Math.hypot(eye.x - ISLAND.x, eye.z - ISLAND.z);
-    const onIsland = toIsland < ISLAND.r * 2.2;
+    if (battle) this.island = islandOf(battle.island);
+    const { island } = this;
+    const toIsland = Math.hypot(eye.x - island.x, eye.z - island.z);
+    const onIsland = toIsland < island.r + 90 && eye.z > 150;
     const up = Math.max(0, eye.y);
     const toWater = Math.min(Math.max(0, SHORE_Z + 3 - eye.z), 999);
-    const inland = onIsland ? Math.max(0, ISLAND.r - toIsland) : toWater;
+    const inland = onIsland ? Math.max(0, island.r - toIsland) : toWater;
     const near = 1 / (1 + (Math.hypot(inland, up * 0.8) / 17) ** 2);
     this.loop('shore', 0.3 * near);
     this.loop('sea', 0.03 + 0.13 / (1 + (Math.hypot(inland, up) / 60) ** 2));
@@ -328,7 +335,9 @@ export class TownSounds {
       const weapon = by?.pose === 'swing' ? by.gear.held : null;
       // A street fight in close-up is all about the blows.
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
-      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, starring ? 0.5 : 0.42, 10);
+      // Nobody near: it came through the air.
+      const sound = !by && p.pose === 'hit' ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch';
+      this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }
     if (clip === 'knocked-down') {
@@ -336,6 +345,8 @@ export class TownSounds {
       this.say(scene, p, 'down', 0.5);
     }
     if (clip === 'film' && this.rested('phone', 1.5)) this.at(scene, 'phone', head, 0.12, 8);
+    if (clip === 'panic' && this.random() < 0.6 && this.rested('panic', 1.2)) this.say(scene, p, 'ouch', 0.34);
+    if (clip === 'dodge') this.at(scene, 'swish', head, 0.22, 8);
     if (clip === 'get-up') this.say(scene, p, 'down', 0.3);
   }
 
@@ -344,7 +355,7 @@ export class TownSounds {
     const fighting = p.pose === 'punch' || p.pose === 'kick';
     switch (cue) {
       case 'step': {
-        const ground = groundUnder(p), level = p.pose === 'run' ? 0.2 : 0.13;
+        const ground = groundUnder(p), level = p.pose === 'run' || p.pose === 'panic' ? 0.2 : 0.13;
         if (scene.climate.snowCover > 0.3 && ground !== 'wood' && p.z < 150) return this.at(scene, 'snow', p, level, 6);
         if (ground === 'stone' && this.random() < scene.climate.wetness * 0.5) this.at(scene, 'puddle', p, level * 0.7, 6);
         return this.at(scene, ground, p, level, 6);
@@ -356,6 +367,9 @@ export class TownSounds {
         if (cue !== 'jab' && this.random() < (fighting ? 0.3 : 0.4) && this.rested('effort', 0.35)) this.say(scene, p, 'effort', 0.26);
         return;
       case 'swing': return this.at(scene, 'swish', head, 0.3, 9);
+      case 'loose': return this.at(scene, p.gear.held === 'slingshot' ? 'sling' : 'bowstring', head, 0.5, 12);
+      case 'cast': return this.at(scene, 'spell', head, 0.5, 13);
+      case 'throw': return this.at(scene, 'swish', head, 0.3, 9);
       case 'nibble':
         if (this.rested('nibble', 1.2)) this.at(scene, 'nibble', { x: p.x + Math.sin(p.yaw) * 4, y: 0, z: p.z + Math.cos(p.yaw) * 4 }, 0.2, 9);
         if (this.random() < 0.35 && this.rested('reel', 5)) this.at(scene, 'reel', head, 0.12, 8, 0.4);
