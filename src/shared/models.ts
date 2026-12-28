@@ -92,8 +92,27 @@ export interface Crowd {
 export interface Models {
   field: Field;
   crowd: Crowd;
+  animals: Animals;
   /** One item by itself, standing up with its best side to the front. It is a new object each time, so keep it for reuse. */
   item(id: ItemId): Object3D;
 }
+
+export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull';
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. */
+export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
+
+/** Draws the town's animals. */
+export interface Animals {
+  readonly object: Object3D;
+  /** The seed picks the coat. */
+  add(kind: AnimalKind, seed: number): number;
+  setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** For walk and run, speed 1 matches the speeds in ANIMALS in src/models/catalogue.ts. */
+  play(i: number, clip: AnimalClip, options?: { fade?: number; speed?: number }): void;
+  setNight(night: number): void;
+  update(dt: number): void;
+  prepare(camera: Camera, pixels?: number): void;
+}
+
 /** src/models/index.ts exports a function of this type, called createModels. */
 export type CreateModels = () => Promise<Models>;

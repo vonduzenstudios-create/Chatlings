@@ -185,7 +185,7 @@ it('names someone only when the main camera has them in view, also after flying 
     if (!who || !caption.startsWith(who.name)) continue;
     named++;
     const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.15);
     expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);

@@ -4,6 +4,7 @@ import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { World } from '../sim/world';
+import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { Finds } from './finds';
@@ -39,6 +40,7 @@ export class Stage {
   private free = 1;
   private age: number | null = null;
   private traffic: Traffic;
+  readonly wildlife: Wildlife;
   private arena: ArenaView;
   private finds: Finds;
   private fightLight = new FightLight();
@@ -53,9 +55,10 @@ export class Stage {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration);
     this.finds = new Finds(models, this.celebration);
     this.scene.add(this.arena.object, this.finds.object);
@@ -103,6 +106,7 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
+    this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
@@ -183,6 +187,7 @@ export class Stage {
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
+      this.models.animals.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
