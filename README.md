@@ -78,6 +78,17 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
 - **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
 
+## The land and its places
+
+`src/engine/sim/land.ts` has the height of the ground anywhere, for the simulation and the pictures alike. `plots.ts` lists the level ground that is set aside for places, `rail.ts` the railway's line.
+
+Each place out of town, or with a plot of its own, is built by one function in `src/engine/sim/places/`:
+
+- It gets a `Builder` (`put`, `node`, `link`, `track`, `spot`, `extra`), its `Plot`, and the path node of its gate. Read positions from the plot, never write them out, so that a plot can move.
+- `spot` gives somewhere to stand and do what the place is for. `extra` is for any second list, such as tables.
+- To add one: a plot in `plots.ts`, a `PlaceId` and its name in `src/shared/layout.ts`, a shot in `PLACE_SHOTS`, a file here, and a line at the end of `places/index.ts`.
+- Front doors come before all of this, because their node numbers are saved with the characters. New nodes go after them.
+
 ## Nights
 
 `src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.
