@@ -156,17 +156,17 @@ export class Sound {
     if (!news) return;
     if (b.phase === 'face-off') this.jukebox.drum('taikoLow', 0.6);
     if (b.phase === 'fight') {
-      this.town.announce('ringBell', 0.26);
-      this.jukebox.drum('crash', 0.35);
+      this.town.announce('ringBell', 0.2);
+      this.jukebox.drum('crash', 0.25);
     }
     if (b.phase === 'over' && b.winner !== null) {
       this.desk.duck(0, 6);
-      this.town.announce('haymaker', 0.55);
+      this.town.announce('haymaker', 0.34);
       if (b.watching) this.town.announce('gasp', 0.1 + 0.2 * Math.min(1, b.watching / 12), 0.15);
-      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.22, wait);
+      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.16, wait);
       // The winner's name comes up when "K.O." has gone.
       const named = 1.7;
-      this.jukebox.sting('brawlWon', 0.85, named);
+      this.jukebox.sting('brawlWon', 0.7, named);
       if (b.watching > 2) this.town.announce('smallCheer', 0.26, named + 0.2);
       if (b.taken) this.town.announce('coins', 0.3, named + 2);
       this.rests.set('good news', this.now + 8);
