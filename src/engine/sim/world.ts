@@ -120,7 +120,7 @@ export function makeWorld(seed = 7): World {
         const central = Math.abs(bx + 12) < 30;
         // Drawn for the bank's lot as well, so that the rest of the town stays as it was.
         const home = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
-        const model = bank ? 'townhouse_2' : home;
+        const model = bank ? 'bank' : home;
         const { d, anchors } = MODELS[model];
         put(model, x, z, { yaw: north ? Math.PI : 0 });
         const side = north ? -1 : 1;
@@ -132,7 +132,8 @@ export function makeWorld(seed = 7): World {
         if (tavern) {
           for (let i = 0; i < 6; i++) spots.tavern.push({ x: x - 3 + i * 1.2, y: 0, z: z + d / 2 + 1, node: door, heading: 0.4 - i * 0.16, place: 'tavern' });
         } else if (bank) {
-          for (const row of [0, 1]) for (let i = 0; i < 5; i++) spots.bank.push({ x: x - 2.6 + i * 1.3, y: 0, z: z + d / 2 + 0.9 + row * 1.2, node: door, heading: Math.PI, place: 'bank' });
+          // One at each teller window, then a line behind them.
+          for (const row of [0, 1.1]) for (const t of MODELS.bank.anchors.stand) spots.bank.push({ x: x + t.x, y: t.y, z: z + t.z + row, node: door, heading: Math.PI, place: 'bank' });
         } else homes.push(door);
       }
       dressBlock(bx, bz, depth);

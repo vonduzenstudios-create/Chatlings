@@ -49,7 +49,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
                 <span><strong>{number(c.coins)}</strong> {c.coins === 1 ? 'coin' : 'coins'} carried</span>
                 <span><strong>{number(c.banked)}</strong> in the bank</span>
               </p>
-              {c.coins > 0 && <p>Carried coins can be lost in a street fight. Type <code>!bank</code> to put them away.</p>}
+              {c.coins > 0 && <p>Type <code>!bank</code> to put the carried coins away.</p>}
             </div>
             <div class="now">
               <div>
