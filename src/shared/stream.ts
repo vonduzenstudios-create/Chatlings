@@ -30,6 +30,18 @@ export interface ArenaState {
   winner: string | null;
 }
 
+/** The game that is being played, such as hide and seek. Shown at the top of the events panel, in place of the countdown. */
+export interface GameBoard {
+  name: string;
+  /** The number that matters most: "12 hidden". */
+  value: string;
+  /** Under the name, and under the number. Either may be empty. */
+  note: string;
+  until: string;
+  /** Short lists, the most important first. There is room for about nine rows in all. */
+  blocks: { heading: string; rows: { rank?: string; name: string; player: boolean; text: string }[] }[];
+}
+
 export interface BrawlFighter {
   name: string;
   player: boolean;
@@ -73,11 +85,13 @@ export interface StreamState {
   alt: CameraInfo;
   /** Soonest first. Seconds until each starts. `joined` is null until people start gathering for it. */
   upcoming: { name: string; command: string; startsIn: number; joined: number | null }[];
-  /** The latest people to enter the arena, newest first. Empty unless its entries are open. `ago` is in seconds. */
+  /** The latest people to enter the arena or a game, newest first. Empty unless entries are open. `ago` is in seconds. */
   entrants: { name: string; player: boolean; ago: number }[];
   arena: ArenaState | null;
+  /** Null while people are still gathering for a game. */
+  board: GameBoard | null;
   brawl: BrawlState | null;
-  /** The event going on now, best score first. For the arena `endsIn` is 0, because nobody knows. */
+  /** The event going on now, best score first. For the arena and for games `endsIn` is 0, because nobody knows. */
   live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
   title: { text: string; note: string } | null;

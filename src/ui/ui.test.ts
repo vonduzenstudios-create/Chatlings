@@ -68,10 +68,10 @@ describe('the arena on the events panel', () => {
   const arena = { phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
 
   it('counts down to the start, then counts who is left', () => {
-    const entries = { live: null, entrants: [], arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
+    const entries = { live: null, board: null, entrants: [], arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
-    expect(headline({ live, upcoming: later, entrants: [], arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
-    expect(headline({ live, upcoming: later, entrants: [], arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+    expect(headline({ live, upcoming: later, board: null, entrants: [], arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
+    expect(headline({ live, upcoming: later, board: null, entrants: [], arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
   });
 });
 

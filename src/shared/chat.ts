@@ -3,7 +3,8 @@ import type { Activity } from './people';
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home'
-  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend';
+  | 'mine' | 'chop' | 'cook' | 'build' | 'explore' | 'arena' | 'defend'
+  | 'hide' | 'cheese' | 'ice' | 'chairs';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -27,6 +28,10 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   defend: { ready: false, activity: null, help: 'Defend the town' },
+  hide: { ready: false, activity: null, help: 'Play the next hide and seek' },
+  cheese: { ready: false, activity: null, help: 'Chase the cheese down the mountain' },
+  ice: { ready: false, activity: null, help: 'Go out on the thin ice' },
+  chairs: { ready: false, activity: null, help: 'Play the next musical chairs' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

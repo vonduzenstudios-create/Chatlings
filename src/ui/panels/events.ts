@@ -1,4 +1,4 @@
-import type { ArenaState, StreamState } from '../../shared';
+import type { ArenaState, GameBoard, StreamState } from '../../shared';
 import { el, setText } from '../dom';
 import { clock, count, wait } from '../format';
 
@@ -10,12 +10,13 @@ const FIGHTERS_SHOWN = 3;
 const KNOCKOUTS_SHOWN = 4;
 const JUST_NOW = 3;
 
-type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena'>;
+type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board'>;
 interface Row { rank?: string; who: string; player: boolean; what: string }
 interface Block { heading: string; rows: Row[] }
 
 /** The top of the panel: a name, a number, and a line under each. */
-export function headline({ live, upcoming, arena }: Shown): [title: string, value: string, note: string, until: string] {
+export function headline({ live, upcoming, arena, board }: Shown): [title: string, value: string, note: string, until: string] {
+  if (board) return [board.name, board.value, board.note, board.until];
   if (arena) return battle(arena);
   const next = upcoming[0];
   if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, 'left'];
@@ -29,8 +30,13 @@ function battle({ phase, left, storm, winner }: ArenaState): [string, string, st
   return ['Arena', `${count(left)} left`, storm.closing ? 'The storm is closing in' : 'Storm closes in', clock(storm.seconds)];
 }
 
+/** Empty lists are left out. */
+const boardBlocks = ({ blocks }: GameBoard): Block[] => blocks.filter((b) => b.rows.length)
+  .map(({ heading, rows }) => ({ heading, rows: rows.map(({ rank, name, player, text }) => ({ rank, who: name, player, what: text })) }));
+
 /** What fills the space between the headline and the later events. */
-function blocks({ live, entrants, arena }: Shown): Block[] {
+function blocks({ live, entrants, arena, board }: Shown): Block[] {
+  if (board) return boardBlocks(board);
   if (arena && arena.phase !== 'fight' && arena.phase !== 'won') return [];
   const scores = (live?.scores ?? []).map((s, i): Row => ({ rank: String(i + 1), who: s.name, player: s.player, what: s.score }));
   if (arena) {
@@ -78,7 +84,7 @@ export class EventsPanel {
   }
 
   update(state: Shown): void {
-    const { live, upcoming, arena } = state;
+    const { live, upcoming, arena, board } = state;
     const next = live ? undefined : upcoming[0];
     const event = live ?? next;
     const open = openEvent({ live, upcoming });
@@ -92,7 +98,7 @@ export class EventsPanel {
       setText(this.until, until);
     }
 
-    this.joined.hidden = typeof open?.joined !== 'number' || arena !== null;
+    this.joined.hidden = typeof open?.joined !== 'number' || arena !== null || board !== null;
     this.showJoined(open?.joined ?? Infinity);
 
     const parts = blocks(state);

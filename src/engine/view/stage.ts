@@ -8,6 +8,7 @@ import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { Finds } from './finds';
+import { GameViews } from './games';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
@@ -44,6 +45,7 @@ export class Stage {
   readonly wildlife: Wildlife;
   private arena: ArenaView;
   private finds: Finds;
+  private games: GameViews;
   private fightLight = new FightLight();
   private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number }[] = [];
   private arrivals = new Map<number, Arrival>();
@@ -63,6 +65,7 @@ export class Stage {
     this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
+    this.games = new GameViews(this.scene, models, this.celebration);
     this.scene.add(this.arena.object, this.finds.object);
   }
 
@@ -95,7 +98,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -110,6 +113,7 @@ export class Stage {
     this.traffic.update(dt, time, people, brawls);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
+    this.games.update(dt, time, game, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     this.finds.update(time, people, eyes);
@@ -187,6 +191,7 @@ export class Stage {
       this.sky.follow(camera, this.arena.island);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
+      this.games.prepare(camera, r.height * ratio);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       this.models.animals.prepare(camera, r.height * ratio);
