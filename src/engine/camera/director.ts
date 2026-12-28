@@ -4,12 +4,15 @@ import type { Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
-import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { openingPart, openingRig, type OpeningPart } from './openings';
+import { bestAngle, city, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
  * The main camera tells stories: a look at the town, then a few people, then the town again.
  * The other camera shows whatever the main one doesn't, and only ever cuts.
+ * While an event is on, the main camera films nothing else, from its opening to its winner,
+ * and the other camera keeps an eye on the rest of the town.
  */
 
 interface Shot {
@@ -25,6 +28,9 @@ interface Shot {
   tagRange: number;
   /** Rests between people, seen from far away. */
   wide: boolean;
+  /** Set while an event is being opened. */
+  opening?: OpeningPart;
+  title?: { text: string; note: string };
 }
 
 interface Waiting { moment: Moment; since: number }
@@ -35,6 +41,8 @@ const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
 const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, scuffle: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
+/** How long a winner's title stays up. */
+const TITLE_FOR = 7;
 const UNSEEN_MATTERS = 300;
 
 class Operator {
@@ -74,7 +82,6 @@ export class Director {
   private sinceWide = 99;
   private around: Surroundings;
   private status: TownStatus;
-  private spotlight: number | null = null;
 
   constructor(private feed: TownFeed, private blockers: Blocker[], opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
     this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
@@ -83,13 +90,6 @@ export class Director {
 
   get mainCamera() { return this.ops[MAIN].camera; }
   get altCamera() { return this.ops[ALT].camera; }
-
-  /** Keep the main camera on one person, for testing. Null hands it back. */
-  follow(id: number | null) {
-    this.spotlight = id;
-    if (id !== null) this.lastSeen[id] = -Infinity;
-    this.ops[MAIN].age = Math.max(this.ops[MAIN].age, 99);
-  }
 
   update(dt: number, moments: Moment[], status: TownStatus) {
     this.now += dt;
@@ -109,11 +109,18 @@ export class Director {
 
   private isOver(op: Operator, which: number): boolean {
     const { shot, age } = op;
-    if (!shot || age >= shot.seconds) return true;
+    const opening = which === MAIN ? this.opening : null;
+    if (!shot || shot.opening !== (opening ?? undefined)) return true;
+    if (opening) return false;
+    if (age >= shot.seconds) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
     if (op.blocked > 1.2 && age > 2) return true;
-    if (which !== MAIN || age < SHORTEST || this.spotlight !== null) return false;
+    if (which !== MAIN) return false;
+    // Turn to an event as soon as its opening is over, whatever was on.
+    if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
     const urgent = this.bestMoment(which);
+    if (urgent?.moment.kind === 'winner' && shot.title === undefined) return true;
+    if (age < SHORTEST) return false;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
@@ -138,18 +145,33 @@ export class Director {
     if (which === MAIN) this.sinceWide = shot.wide ? 0 : this.sinceWide + 1;
   }
 
+  /** The part of an event's opening that should be on the main camera now. */
+  private get opening(): OpeningPart | null {
+    const { event } = this.status;
+    return event && openingPart(event.startsAt - this.feed.time);
+  }
+
+  /** Is an event under way, so that the main camera belongs to it? */
+  private get covering() {
+    const { event } = this.status;
+    return event !== null && event.startsAt <= this.feed.time;
+  }
+
+  private isVenue(place: string) { return !!this.status.event?.places.some((id) => PLACE_NAMES[id] === place); }
+
+  /** While an event is on, the main camera films only the people in it, and the other camera everyone else. */
+  private mayFilm(which: number, p: Person) { return p.visible && (!this.covering || p.inEvent === (which === MAIN)); }
+
   private choose(op: Operator, which: number): Shot {
     const { random } = this.around;
-    if (which === MAIN && this.spotlight !== null) {
-      const p = this.feed.people[this.spotlight];
-      if (p?.visible) return this.personShot(op, [p.id], () => sentence(p), 60) ?? this.cityShot();
-    }
+    if (which === MAIN && this.opening) return this.openingShot(this.opening);
+    const covering = this.covering && which === MAIN;
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
     const urgent = best && best.moment.score >= INTERRUPTS;
 
-    const wideDue = which === MAIN ? this.sinceWide >= 3 + Math.floor(random() * 2) : random() < 0.4;
+    const wideDue = which === MAIN ? this.sinceWide >= (covering ? 2 : 3) + Math.floor(random() * 2) : random() < 0.4;
     if (wideDue && !urgent) {
       const wide = this.wideShot(op, which);
       if (wide) return wide;
@@ -169,6 +191,25 @@ export class Director {
     return this.wideShot(op, which) ?? this.cityShot();
   }
 
+  private openingShot(part: OpeningPart): Shot {
+    const { name, places } = this.status.event!;
+    return {
+      kind: `opening-${part}`, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 40, opening: part,
+      rig: openingRig(places[0], part), place: () => PLACE_NAMES[places[0]], caption: () => name,
+    };
+  }
+
+  /** The large title for the main camera, if it wants one. */
+  title(): { text: string; note: string } | null {
+    const { event } = this.status;
+    if (event && this.opening) {
+      const left = Math.ceil(event.startsAt - this.feed.time);
+      return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
+    }
+    const { shot, age } = this.ops[MAIN];
+    return (shot?.title && age < TITLE_FOR && shot.title) || null;
+  }
+
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
 
   private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
@@ -179,8 +220,10 @@ export class Director {
     const taken = this.busyElsewhere(which);
     let best: Waiting | null = null;
     for (const w of this.waiting) {
-      const { subjects } = w.moment;
-      if (subjects.some((id) => taken.includes(id) || !this.feed.people[id]?.visible)) continue;
+      const { subjects, kind } = w.moment;
+      // Winners belong on the main camera, even though the event is over by the time they are named.
+      if (kind === 'winner' && which === ALT) continue;
+      if (subjects.some((id) => taken.includes(id) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
     return best;
@@ -192,7 +235,7 @@ export class Director {
     const { random } = this.around;
     let best: { id: number; worth: number } | null = null;
     for (const p of this.feed.people) {
-      if (!p.visible || taken.includes(p.id)) continue;
+      if (taken.includes(p.id) || !this.mayFilm(which, p)) continue;
       const rank = this.status.liveLeaders.indexOf(p.id);
       const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : 0) + random() * 9;
       if (!best || worth > best.worth) best = { id: p.id, worth };
@@ -206,6 +249,10 @@ export class Director {
     const { people } = this.feed;
     if (m.kind === 'birth') return this.birthShot(m);
     const shot = this.personShot(op, m.subjects, () => m.caption, m.score);
+    if (shot && m.title) {
+      shot.title = m.title;
+      shot.seconds = Math.max(shot.seconds, TITLE_FOR + 3);
+    }
     if (shot && m.subjects.length > 1) {
       // Once they have finished, say what the first of them is doing instead.
       const kind = people[m.subjects[0]].pose;
@@ -279,34 +326,39 @@ export class Director {
 
   private wideShot(op: Operator, which: number): Shot | null {
     const { random } = this.around;
-    const train = this.trainShot(op);
-    if (train) return train;
-    if (which === MAIN && op.shot?.kind !== 'city' && random() < 0.55) return this.cityShot();
+    const covering = this.covering && which === MAIN;
+    if (!covering) {
+      const train = this.trainShot(op);
+      if (train) return train;
+    }
+    if (which === MAIN && !covering && op.shot?.kind !== 'city' && random() < 0.55) return this.cityShot();
     const other = this.ops[1 - which].shot?.place();
-    const live = this.status.livePlace;
     const crowd = new Map<string, number>();
     for (const p of this.feed.people) if (p.visible) crowd.set(p.place, (crowd.get(p.place) ?? 0) + 1);
     const places = (Object.keys(PLACE_NAMES) as PlaceId[])
-      .filter((id) => PLACE_NAMES[id] !== other && PLACE_NAMES[id] !== op.shot?.place() && (crowd.get(PLACE_NAMES[id]) ?? 0) > 0)
-      .map((id) => ({ id, key: random() * (2 + Math.min(10, crowd.get(PLACE_NAMES[id])!) + (PLACE_NAMES[id] === live ? 25 : 0)) }))
+      .filter((id) => (this.covering ? this.isVenue(PLACE_NAMES[id]) === covering : true) && (crowd.get(PLACE_NAMES[id]) ?? 0) > 0)
+      .filter((id) => covering || (PLACE_NAMES[id] !== other && PLACE_NAMES[id] !== op.shot?.place()))
+      .map((id) => ({ id, key: random() * (2 + Math.min(10, crowd.get(PLACE_NAMES[id])!)) }))
       .sort((a, b) => b.key - a.key);
-    return places.length ? this.placeShot(places[0].id) : null;
+    if (places.length) return this.placeShot(places[0].id, covering);
+    // Nobody has turned up yet: film the place itself.
+    return covering ? this.placeShot(this.status.event!.places[0], false) : null;
   }
 
-  private placeShot(id: PlaceId): Shot {
+  private placeShot(id: PlaceId, faces: boolean): Shot {
     const { random } = this.around;
     const seconds = 8 + random() * 3;
     const { time } = this.feed;
     const trainIsNear = trainAt(time).running || trainAt(time + seconds).running;
-    const options = id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : PLACE_SHOTS[id];
+    const options = id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...PLACE_SHOTS[id], ...((faces && FACE_SHOTS[id]) || [])];
     const { from, to } = options[Math.floor(random() * options.length)];
     const name = PLACE_NAMES[id];
     return {
       kind: `place-${id}`, subjects: [], seconds, weight: 20, wide: true, tagRange: 45,
       rig: glide(from, to, 42, seconds + 1), place: () => name,
       caption: () => {
-        const { live, livePlace } = this.status;
-        if (live && livePlace === name && live.scores.length) return `${live.name}: ${live.scores[0].name} leads with ${live.scores[0].score}`;
+        const { live } = this.status;
+        if (live?.scores.length && this.isVenue(name)) return `${live.name}: ${live.scores[0].name} leads with ${live.scores[0].score}`;
         const n = this.feed.people.filter((p) => p.visible && p.place === name).length;
         return n > 1 ? `${n} people are here` : '';
       },

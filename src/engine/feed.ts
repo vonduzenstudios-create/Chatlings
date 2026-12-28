@@ -1,4 +1,4 @@
-import type { Appearance, Gear, StreamState, TickerLine } from '../shared';
+import type { Appearance, Gear, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Character } from './sim/character';
 import { Schedule } from './sim/events';
 import type { Moment, Sim } from './sim/sim';
@@ -18,6 +18,8 @@ export interface Person {
   /** Metres per second right now. */
   speed: number;
   pose: Pose;
+  /** Taking part in the event that is open now, and already there. */
+  inEvent: boolean;
   /** False while indoors. */
   visible: boolean;
   appearance: Appearance;
@@ -30,8 +32,8 @@ export interface Person {
 }
 
 export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population'> & {
-  /** Where the live event is held, so the cameras can visit it. */
-  livePlace: string | null;
+  /** The event that is open: people are gathering, or it has started. For the cameras. */
+  event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** Best first. */
   liveLeaders: number[];
 };
@@ -48,8 +50,6 @@ export interface TownFeed {
   takeMoments(): Moment[];
   nextTickerLine(): TickerLine | null;
 }
-
-const EVENT_PLACES = { fish: 'The pier', train: 'The dojo', work: 'The market', home: null, hangout: null } as const;
 
 export class LocalFeed implements TownFeed {
   readonly people: Person[] = [];
@@ -70,10 +70,11 @@ export class LocalFeed implements TownFeed {
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);
-      const key = `${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
+      const inEvent = this.sim.isTakingPart(c);
+      const key = `${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = !c.inside;
+      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = !c.inside; p.inEvent = inEvent;
       p.gear = { ...g };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
@@ -83,17 +84,17 @@ export class LocalFeed implements TownFeed {
 
   status(): TownStatus {
     const { time, schedule, characters } = this.sim;
-    const { live } = schedule;
+    const { live, open } = schedule;
     let players = 0, asleep = 0;
     for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
     const ranking = live ? Schedule.ranking(live) : [];
     return {
-      upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time) })),
+      upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
       live: live && {
-        name: live.def.name, command: live.def.command, endsIn: Math.max(0, live.end - time),
+        name: live.def.name, command: live.def.command, endsIn: Math.max(0, live.end - time), joined: live.joined.size,
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: live.def.score(n) })),
       },
-      livePlace: live && EVENT_PLACES[live.def.activity],
+      event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       population: { residents: characters.length - players, players, asleep },
     };
@@ -106,7 +107,7 @@ export class LocalFeed implements TownFeed {
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
-    pose: 'stand', visible: false, appearance: { ...c.appearance }, gear: { ...c.gear }, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, appearance: { ...c.appearance }, gear: { ...c.gear }, place: '', doing: '', rev: 0,
   };
 }
 

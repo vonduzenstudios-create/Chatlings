@@ -4,7 +4,7 @@ import {
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../models/people/hairStyles';
 import type { Character, Social } from './character';
-import { Schedule, type LiveEvent } from './events';
+import { EVENT_TIMING, Schedule, type OpenEvent } from './events';
 import { article, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
@@ -20,6 +20,8 @@ export interface Moment {
   subjects: number[];
   caption: string;
   place: string;
+  /** Shown large while the camera is on it. */
+  title?: { text: string; note: string };
 }
 
 const CHEERS = new Set<Moment['kind']>(['catch', 'loot', 'level', 'winner']);
@@ -154,8 +156,8 @@ export class Sim {
   private choose(c: Character) {
     const t = c.temperament;
     const lean = (v: number) => 1 + v / 130;
-    const live = this.schedule.live?.def.activity;
-    const weight = (a: Activity, w: number) => [a, w * (live === a ? 3 : 1)] as const;
+    const open = this.schedule.open?.def.activity;
+    const weight = (a: Activity, w: number) => [a, w * (open === a ? 4 : 1)] as const;
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
@@ -166,6 +168,8 @@ export class Sim {
   }
 
   private assign(c: Character, activity: Activity, ordered: boolean) {
+    const { open } = this.schedule;
+    if (open?.def.activity === activity) open.joined.add(c.id);
     if (c.activity === activity && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
       c.ordered = ordered;
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
@@ -352,7 +356,7 @@ export class Sim {
     if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
   }
 
-  private landFish(c: Character, derby: LiveEvent | null) {
+  private landFish(c: Character, derby: OpenEvent | null) {
     const level = this.skill(c, 'Fishing');
     c.nextResult = this.time + between(this.r, 16, 38) / (1 + level / 600);
     if (this.r() < 0.05) {
@@ -508,29 +512,50 @@ export class Sim {
   // --- Events -------------------------------------------------------------
 
   private runSchedule() {
-    const { started, ended } = this.schedule.update(this.time);
-    if (started) {
-      const text = `has started. Type ${started.def.command} to take part`;
-      this.ticker.push({ priority: PRIORITY.event, names: [started.def.name], text }, this.time);
-      this.tell({ at: this.time, kind: 'event-start', who: [], text: `${started.def.name} ${text}`, place: '', priority: PRIORITY.event });
+    const { gathering, started, ended } = this.schedule.update(this.time);
+    if (gathering) {
+      const { def, joined } = gathering;
+      this.announce(def.name, `starts in ${EVENT_TIMING.gathers} seconds. Type ${def.command} to join in`);
       // Some people drop what they are doing and go. Players who were given an order stay with it.
-      for (const c of this.characters)
-        if (!c.ordered && !c.asleep && c.activity !== started.def.activity && this.r() < 0.35) this.assign(c, started.def.activity, false);
+      for (const c of this.characters) {
+        if (c.asleep) continue;
+        if (c.activity === def.activity) joined.add(c.id);
+        else if (!c.ordered && this.r() < 0.4) this.assign(c, def.activity, false);
+      }
+    }
+    if (started) {
+      this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
+      for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
     if (ended) {
       const [best] = Schedule.ranking(ended);
       if (!best) return;
       const winner = this.characters[best[0]];
-      this.emit(PRIORITY.event, 'event-end', [winner], ended.def.won(best[1]));
-      this.moment({ kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} wins the ${ended.def.name.toLowerCase()}`, place: this.placeOf(winner) });
+      const { prize, wonWith } = ended.def;
+      this.emit(PRIORITY.event, 'event-end', [winner], `won the ${prize} with ${wonWith(best[1])}`);
+      this.moment({
+        kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} won the ${prize}`, place: this.placeOf(winner),
+        title: { text: winner.name, note: `Won the ${prize} with ${wonWith(best[1])}` },
+      });
       this.find(winner, rollLoot(this.r, 20), 'in the prize box');
     }
+  }
+
+  /** Here for the event that is open, rather than still on the way or off doing something else. */
+  isTakingPart(c: Character): boolean {
+    const { open } = this.schedule;
+    return !!open && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
   // --- Reporting ----------------------------------------------------------
 
   /** Be told about everything that happens. */
   onEvent(listener: (e: GameEvent) => void) { this.listeners.push(listener); }
+
+  private announce(event: string, text: string, kind?: GameEvent['kind']) {
+    this.ticker.push({ priority: PRIORITY.event, names: [event], text }, this.time);
+    if (kind) this.tell({ at: this.time, kind, who: [], text: `${event} ${text}`, place: '', priority: PRIORITY.event });
+  }
 
   private tell(e: GameEvent) { for (const l of this.listeners) l(e); }
 

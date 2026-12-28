@@ -24,10 +24,12 @@ export interface StreamState {
   dayTime: number;
   main: CameraInfo;
   alt: CameraInfo;
-  /** Soonest first. Seconds until each starts. */
-  upcoming: { name: string; command: string; startsIn: number }[];
+  /** Soonest first. Seconds until each starts. `joined` is null until people start gathering for it. */
+  upcoming: { name: string; command: string; startsIn: number; joined: number | null }[];
   /** The event going on now, best score first. */
-  live: { name: string; command: string; endsIn: number; scores: ScoreRow[] } | null;
+  live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
+  /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
+  title: { text: string; note: string } | null;
   population: { residents: number; players: number; asleep: number };
 }
 

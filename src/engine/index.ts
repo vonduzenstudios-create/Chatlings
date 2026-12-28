@@ -1,5 +1,6 @@
 import type { ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
 import { Director } from './camera/director';
+import { openingCentre } from './camera/openings';
 import { LocalFeed, type TownFeed } from './feed';
 export { RemoteFeed } from './remoteFeed';
 import { Sim } from './sim/sim';
@@ -27,6 +28,8 @@ export class Show implements StreamSource {
   readonly director: Director;
   readonly stage: Stage;
   private latest: StreamState;
+  /** The start time of the last event that got its fireworks. */
+  private celebrated = 0;
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
@@ -36,21 +39,36 @@ export class Show implements StreamSource {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
-    this.latest = { time: 0, dayTime: 0, main: NOTHING, alt: NOTHING, ...feed.status() };
+    this.latest = { time: 0, dayTime: 0, main: NOTHING, alt: NOTHING, title: null, ...feed.status() };
   }
 
   /** Move the cameras on by some real seconds, after the town has moved. `townDt` is game time. */
   update(dt: number, townDt: number) {
     const { feed, director, stage } = this;
     const moments = feed.takeMoments();
-    for (const m of moments) if (m.kind === 'birth') stage.welcome(m.subjects[0], feed.time);
-    const { upcoming, live, population, ...rest } = feed.status();
-    director.update(dt, moments, { upcoming, live, population, ...rest });
+    const status = feed.status();
+    for (const m of moments) {
+      const p = feed.people[m.subjects[0]];
+      if (m.kind === 'birth') stage.welcome(p.id, feed.time);
+      if (m.kind === 'winner') stage.celebration.confetti(p, feed.time, 5, 260, 7);
+    }
+    const { event } = status;
+    if (event && event.startsAt <= feed.time && event.startsAt !== this.celebrated) {
+      this.celebrated = event.startsAt;
+      // Not for a page that opened in the middle of an event.
+      if (feed.time - event.startsAt < 2) {
+        const centre = openingCentre(event.places[0]);
+        stage.celebration.fireworks(centre, feed.time, 7.5, 16);
+        stage.celebration.confetti(centre, feed.time, 5, 900, 20);
+      }
+    }
+    director.update(dt, moments, status);
     stage.update(townDt, feed.time, feed.people);
     this.latest = {
       time: feed.time, dayTime: dayTimeAt(feed.time),
       main: director.info('main', dt), alt: director.info('alt', dt),
-      upcoming, live, population,
+      title: director.title(),
+      upcoming: status.upcoming, live: status.live, population: status.population,
     };
   }
 
