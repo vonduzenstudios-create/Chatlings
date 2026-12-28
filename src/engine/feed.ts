@@ -71,7 +71,7 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
-  /** How many have gone to bed for the night. */
+  /** How many are in bed for the night. */
   abed: number;
   /** Best first. */
   liveLeaders: number[];
@@ -131,7 +131,7 @@ export class LocalFeed implements TownFeed {
     const { time, schedule, characters, arena, brawls } = this.sim;
     const { live, open } = schedule;
     let players = 0, asleep = 0, abed = 0;
-    for (const c of characters) if (c.abed) abed++;
+    for (const c of characters) if (c.abed && c.phase === 'doing') abed++;
     for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
     const ranking = live ? Schedule.ranking(live) : [];
     return {
