@@ -33,7 +33,8 @@ describe('at night', () => {
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);
-    expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
+    // Whoever is out cold after a street fight gets up later.
+    expect(sim.characters.filter((c) => c.abed && !c.brawl)).toHaveLength(0);
   });
 
   /** A player with a house who has been told to fish, and is not one of those who stay up. */
@@ -161,7 +162,8 @@ describe('people without a home', () => {
     until(sim, 20.55);
     for (const c of sim.characters) c.turnAt = sim.time;
     until(sim, 2);
-    const beds = sim.characters.filter(sleepsRough);
+    // One may be out cold after a street fight on the way there.
+    const beds = sim.characters.filter((c) => sleepsRough(c) || (c.abed && c.brawl));
     expect(beds).toHaveLength(sim.world.camp.filter((s) => !s.sit).length);
     expect(new Set(beds.map((c) => c.spot)).size).toBe(beds.length);
   });
