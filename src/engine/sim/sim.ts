@@ -8,7 +8,7 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
-import { dayTimeAt } from './clock';
+import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
@@ -20,7 +20,7 @@ import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
-import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
+import { findPath, FOUNTAIN, makeWorld, RAIL_Z, sandHeight, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -59,6 +59,8 @@ export class Sim {
   time = 0;
   /** When the town first opened, on this clock. Earlier runs of the town put it before 0. */
   private opened = 0;
+  season: Season;
+  weather: WeatherKind;
   readonly world: World;
   readonly characters: Character[] = [];
   readonly byUser = new Map<string, Character>();
@@ -85,6 +87,8 @@ export class Sim {
   constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
     this.r = makeRng(opts.seed ?? 1);
     this.world = opts.world ?? makeWorld();
+    this.season = seasonAt(0);
+    this.weather = weatherKindAt(0);
     const sim = this;
     this.arena = new Arena({
       get time() { return sim.time; },
@@ -196,6 +200,7 @@ export class Sim {
     this.time += dt;
     this.mindTheHour();
     this.runSchedule();
+    this.lookOutside();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
     for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
@@ -326,6 +331,11 @@ export class Sim {
       const crowd = before && 0.6 * Math.sqrt(before + 1);
       this.taken.set(spot, before + 1);
       end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
+      if (activity === 'fish' && crowd) {
+        // Further into the water, never back onto the sand.
+        end.z = spot.z + this.r() * Math.min(crowd, 2);
+        end.y = sandHeight(end.z);
+      }
     }
     this.route(c, goalNode, end);
     c.phase = 'going';
@@ -356,8 +366,8 @@ export class Sim {
       const free = list.filter((spot) => !this.taken.get(spot));
       if (free.length) return pick(this.r, free.slice(0, 14));
     }
-    // Full house: join the least crowded of a few.
-    const all = lists.flat();
+    // Full house: join the least crowded of a few. The pier has no room to squeeze in.
+    const all = activity === 'fish' ? s.beach : lists.flat();
     return [pick(this.r, all), pick(this.r, all), pick(this.r, all)].reduce((a, b) => (this.taken.get(a)! <= this.taken.get(b)! ? a : b));
   }
 
@@ -467,6 +477,8 @@ export class Sim {
 
   private act(c: Character, dt: number) {
     c.moving = false;
+    // Whatever made them look elsewhere is over: back to the sea, the dummy or the stall.
+    if (c.spot) c.heading = turnTo(c.heading, c.spot.heading, dt * 4);
     if (c.asleep) return;
     if (c.abed) {
       c.restedUntil = this.time + RESTED_FOR;
@@ -686,7 +698,7 @@ export class Sim {
     const place = this.placeOf(a);
     const who = `${a.name} and ${b.name}`;
     const players = (a.userId ? 6 : 0) + (b.userId ? 6 : 0);
-    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : pick(this.r, CHATS)}`, place });
+    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : pick(this.r, [aboutWeather(this.weather).talk, ...CHATS])}`, place });
     if (kind === 'argue') this.moment({ kind, score: 52 + players, subjects: [a.id, b.id], caption: `${who} are arguing about ${about}`, place });
   }
 
@@ -758,6 +770,18 @@ export class Sim {
       });
       this.find(winner, rollLoot(this.r, 20), 'in the prize box');
     }
+  }
+
+  /** Notices a new season, or a change in the weather. */
+  private lookOutside() {
+    const season = seasonAt(this.age), weather = weatherKindAt(this.age);
+    if (season !== this.season) this.announce(season[0].toUpperCase() + season.slice(1), 'has begun');
+    if (weather !== this.weather && this.arena.phase === 'closed') {
+      const [who, what] = aboutWeather(weather).news;
+      this.ticker.push({ priority: PRIORITY.filler, names: [who], text: what }, this.time);
+    }
+    this.season = season;
+    this.weather = weather;
   }
 
   /** Here for the event that is open, rather than still on the way or off doing something else. */
@@ -951,8 +975,15 @@ export class Sim {
 
   // --- Keeping people while the town is off --------------------------------
 
-  /** Seconds the town has been open, over all its runs. */
+  /** Seconds the town has been open, over all its runs. The hour, the season and the weather follow from it. */
   get age() { return this.time - this.opened; }
+
+  /** Changes how long the town has existed, and with it the hour, the season and the weather. */
+  skipTo(age: number) {
+    this.opened = this.time - age;
+    this.season = seasonAt(age);
+    this.weather = weatherKindAt(age);
+  }
 
   /** What to keep of someone, and the name to keep it under. */
   save(id: number): { key: string; data: SavedCharacter } {
@@ -968,7 +999,7 @@ export class Sim {
   restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age: number) {
     // Should the age have been lost, then nobody can have been born later than now.
     for (const { bornAt } of saves.values()) age = Math.max(age, bornAt ?? 0);
-    this.opened = this.time - age;
+    this.skipTo(age);
     const byKey = new Map(this.characters.map((c) => [keyOf(c), c]));
     const back: [Character, Partial<SavedCharacter>][] = [];
     for (const [key, saved] of saves) {
@@ -1012,7 +1043,7 @@ export class Sim {
   }
 }
 
-const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
+const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
 const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, mine: 0.2, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
