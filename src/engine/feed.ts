@@ -4,9 +4,11 @@ import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighte
 import type { Spot } from './arena/report';
 import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
+import type { GameStatus } from './games/game';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 import type { Felled } from './sim/woodland';
 
@@ -80,8 +82,9 @@ export interface BattleStatus {
   island: { r: number; seed: number };
 }
 
-export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena'> & {
+export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'board' | 'pool' | 'results'> & {
   battle: BattleStatus | null;
+  game: GameStatus | null;
   brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
@@ -125,8 +128,8 @@ export class LocalFeed implements TownFeed {
       const c = characters[i];
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
-      const f = c.arena;
-      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace : 0;
+      const f = c.arena, m = c.game;
+      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -134,14 +137,15 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}`;
+      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
-      p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : null;
+      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside; p.inEvent = inEvent;
+      p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : null;
       p.shot = f?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
-      p.gear = f ? { ...g, held: f.weapon } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
+      p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
       p.appearance = { ...c.appearance };
       p.place = this.sim.placeOf(c);
@@ -151,7 +155,7 @@ export class LocalFeed implements TownFeed {
   }
 
   status(): TownStatus {
-    const { time, schedule, characters, arena, brawls } = this.sim;
+    const { time, schedule, characters, arena, brawls, games } = this.sim;
     const { live, open } = schedule;
     let players = 0, asleep = 0, abed = 0;
     for (const c of characters) if (c.abed && c.phase === 'doing') abed++;
@@ -160,16 +164,20 @@ export class LocalFeed implements TownFeed {
     return {
       upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
       live: live && {
-        name: live.def.name, command: live.def.command, endsIn: live.def.kind === 'arena' ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
+        name: live.def.name, command: live.def.command, endsIn: live.end === Infinity ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
       },
-      entrants: arena.phase === 'entries' ? arena.entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
+      pool: open && poolOf(open.joined.size),
+      results: this.sim.results,
+      entrants: arena.phase === 'entries' || games.stage === 'gathering' ? (arena.phase === 'entries' ? arena : games).entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
       arena: arenaState(arena, time),
       battle: arena.phase === 'closed' ? null : {
         phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
         island: { r: arena.island.r, seed: arena.island.seed },
         supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
+      game: games.status(),
+      board: games.board(),
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       dog: { ...this.sim.scrapyard.dog },
@@ -209,7 +217,7 @@ export class LocalFeed implements TownFeed {
 /** In steps, so that a scratch doesn't count as news. */
 const barOf = (health: number) => Math.ceil((Math.max(0, health) / HEALTH) * 25) / 25;
 
-const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
+const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : def.kind === 'game' ? '' : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
 
 function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
   if (phase === 'closed' || phase === 'entries') return null;
@@ -231,6 +239,7 @@ function newPerson(c: Character): Person {
 
 function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.arena) return c.arena.pose;
+  if (c.game) return c.game.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
   // People on a bench stay seated for a chat.

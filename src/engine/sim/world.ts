@@ -14,7 +14,7 @@ export { RAIL_Z, SHORE_Z };
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
 
 /** A solid box the camera must not look through. */
-export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number }
+export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number; /** Low or full of holes: one can look past it, but a camera must not stand in it. */ open?: true }
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number }[] }
 
@@ -527,6 +527,7 @@ function toBlocker(p: Placement): Blocker[] {
 export function clearView(blockers: Blocker[], a: Vec3, b: Vec3): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
   for (const k of blockers) {
+    if (k.open) continue;
     let t0 = 0, t1 = 1;
     const cut = (o: number, d: number, lo: number, hi: number) => {
       if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;

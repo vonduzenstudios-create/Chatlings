@@ -1,6 +1,6 @@
 import {
-  amountOf, COMMANDS, item, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  amountOf, COMMANDS, item, ITEMS, material, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -10,14 +10,16 @@ import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
-import type { Character, Social } from './character';
+import { Games } from '../games/runner';
+import { isAway, type Character, type Find, type Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Crowd } from './crowd';
-import { Schedule, type OpenEvent } from './events';
+import { EVENTS, Schedule, type Contest, type OpenEvent } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
+import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
 import { MOUNTAIN_Y } from './rail';
 import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
@@ -40,6 +42,8 @@ export interface Moment {
   place: string;
   /** What was found, for loot. */
   item?: ItemId;
+  /** Someone showing off what came with a medal. That belongs on the main camera. */
+  medal?: boolean;
   /** Shown large while the camera is on it. */
   title?: { text: string; note: string };
   /** The tree that is about to come down, and the game time that it starts to topple. */
@@ -59,6 +63,12 @@ export const ADMIRE_FOR = 2.6;
 const STEP_TAKES = 0.45;
 /** A winner has their moment first, and shows off the prize when the cameras are done with that. */
 const PRIZE_WAITS = 11;
+/** Then silver and bronze, each while the one before is putting theirs on, so that the camera goes straight on to them. */
+const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR - 0.5;
+/** The champion of the arena may get a Legendary. */
+const LEGENDARY_CHANCE = 0.3;
+/** How long the screen says who won what. */
+const RESULTS_FOR = 45;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
 /** From a seat to where someone stands up in front of it. */
@@ -95,8 +105,11 @@ export class Sim {
   readonly arena: Arena;
   readonly brawls: Brawls;
   readonly woodland: Woodland;
+  readonly games: Games;
   readonly scrapyard: Scrapyard;
   private diggings: Diggings;
+  /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
+  private outcome: EventResults & { at: number } = { event: '', medals: [], brackets: [], at: -Infinity };
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -126,17 +139,12 @@ export class Sim {
       random: this.r,
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
-      freeUp: (c) => {
-        if (c.social) this.endSocial(c, false);
-        if (c.brawl) this.brawls.drop(c);
-        if (c.sneak) this.scrapyard.leave(c, true);
-        if (c.show) this.endShow(c);
-      },
+      freeUp: (c) => this.freeUp(c),
       settle: (c) => this.place(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
-      reward: (c, item) => this.reward(c, item, `won ${oneOf(item, item.grade)} in the arena`, true),
+      award: (c, place, entered) => this.award(c, place, bracketsFor(entered), 'arena', LEGENDARY_CHANCE),
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -168,6 +176,30 @@ export class Sim {
     this.standing = new Standing(this.world, ground);
     this.lanes = new Lanes(this.world.nodes, ground);
     this.crowd = new Crowd(this.characters, ground);
+    this.games = new Games({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      world: this.world,
+      ground,
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      tell: (priority, who, text, more) => this.emit(priority, 'game', who, text, more),
+      send: (p, node, end, hurry = 1) => this.send(p.c, node, end, hurry),
+      stride: (p, dt) => {
+        const there = this.stride(p.c, dt);
+        p.speed = p.c.moving ? p.c.walkSpeed * p.c.pace * p.c.hurry : 0;
+        return there;
+      },
+      wayTo: (c, node) => this.wayTo(c, node),
+      put: (p, x, y, z, heading) => this.put(p.c, x, y, z, heading),
+      nodeBy: (x, z) => this.nodeBy(x, z),
+      freeUp: (c) => this.freeUp(c),
+      resume: (c) => this.resumeLife(c),
+      announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
+      moment: (m) => this.moment(m),
+      finish: (event, places, won, together) => this.finishGame(event, places, won, together),
+    });
     this.diggings = {
       get time() { return sim.time; },
       random: this.r,
@@ -204,6 +236,8 @@ export class Sim {
       if (c.abed) return c;
     } else if (c.abed) this.getUp(c);
     if (m.command === 'arena') this.arena.enter(c);
+    const game = m.command && gameOf(m.command);
+    if (game) this.games.enter(c, game);
     const activity = m.command && COMMANDS[m.command].activity;
     if (activity) this.assign(c, activity, true);
     return c;
@@ -247,12 +281,12 @@ export class Sim {
     this.mindTheHour();
     this.runSchedule();
     this.lookOutside();
-    if (this.arena.step(dt)) this.schedule.open!.end = this.time;
+    if (this.arena.step(dt) || this.games.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
     for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.scrapyard.step(dt);
     this.crowd.sort(this.time);
-    for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
+    for (const c of this.characters) if (!isAway(c) && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -376,6 +410,8 @@ export class Sim {
     c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
     c.activity = activity;
     c.ordered = ordered;
+    // They set out for it when the game lets them go.
+    if (c.game) { c.phase = 'going'; return; }
     if (!bunk && (activity !== 'home' || c.homeless)) this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
     else this.setOut(c, bunk ? this.world.boardingHouse : c.home, null);
     c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
@@ -456,6 +492,14 @@ export class Sim {
   }
 
   private walk(c: Character, dt: number) {
+    if (this.stride(c, dt)) this.arrive(c);
+    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
+    else c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
+    this.place(c);
+  }
+
+  /** Moves someone on along their route, past everybody they meet. True once they are there. */
+  private stride(c: Character, dt: number): boolean {
     this.crowd.look(c, this.time);
     if (this.trainInTheWay(c)) c.queues = true;
     if (c.queues) {
@@ -464,9 +508,9 @@ export class Sim {
       c.pace = 0.35;
       c.moving = this.stepAside(c, (x - c.baseX) / d, (z - c.baseZ) / d, c.aside, dt * c.pace) > 0.08;
       this.place(c);
-      return;
+      return false;
     }
-    let left = c.walkSpeed * c.pace * dt;
+    let left = c.walkSpeed * c.pace * c.hurry * dt;
     c.moving = true;
     while (left > 0 && c.route.length) {
       const next = c.route[0];
@@ -485,14 +529,79 @@ export class Sim {
       left = 0;
       // Ease over to where there is room, and back onto the route in time to arrive.
       const aside = c.route.length > 1 ? c.aside : Math.max(-d * 0.7, Math.min(d * 0.7, c.aside));
-      const { offX, offZ } = c, speed = c.walkSpeed * c.pace;
+      const { offX, offZ } = c, speed = c.walkSpeed * c.pace * c.hurry;
       this.stepAside(c, dx / d, dz / d, aside, dt);
       c.heading = turnTo(c.heading, Math.atan2((dx / d) * speed + (c.offX - offX) / dt, (dz / d) * speed + (c.offZ - offZ) / dt), dt * 7);
     }
-    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
-    c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
-    if (!c.route.length) this.arrive(c);
     this.place(c);
+    return !c.route.length;
+  }
+
+  // --- Lending people to a game -------------------------------------------
+
+  /** Breaks off whatever somebody is caught up in, so that an event can have them. */
+  private freeUp(c: Character) {
+    if (c.social) this.endSocial(c, false);
+    if (c.brawl) this.brawls.drop(c);
+    if (c.sneak) this.scrapyard.leave(c, true);
+    if (c.show) this.endShow(c);
+  }
+
+  private send(c: Character, node: number, end: Vec3 | null, hurry: number) {
+    this.findFeet(c);
+    c.hurry = hurry;
+    c.inside = false;
+    this.route(c, node, end);
+  }
+
+  private put(c: Character, x: number, y: number, z: number, heading = c.heading) {
+    [c.x, c.y, c.z, c.heading] = [x, y, z, heading];
+    c.route = [];
+    // Worked out only when they walk again.
+    c.lastNode = -1;
+  }
+
+  /** After somebody was put down anywhere: which path are they on? */
+  private findFeet(c: Character) {
+    if (c.lastNode >= 0) return;
+    c.lastNode = this.nodeBy(c.x, c.z);
+    c.baseY = c.y;
+  }
+
+  /** The nearest path node with nothing in between, or just the nearest one. */
+  private nodeBy(x: number, z: number): number {
+    const { nodes } = this.world, { ground } = this.brawls;
+    const far = nodes.map((n) => ({ n, d: Math.hypot(n.x - x, n.z - z) })).sort((a, b) => a.d - b.d).slice(0, 6);
+    return (far.find(({ n }) => ground.clear({ x, z }, n)) ?? far[0]).n.id;
+  }
+
+  private wayTo(c: Character, node: number): number {
+    const from = c.lastNode >= 0 ? c.lastNode : this.nodeBy(c.x, c.z);
+    const n = this.world.nodes[from];
+    return Math.hypot(n.x - c.x, n.z - c.z) + this.lanes.length(from, node);
+  }
+
+  /** Back to what they were doing, or to whatever they have been told to do since, from where they are now. */
+  private resumeLife(c: Character) {
+    this.findFeet(c);
+    [c.hurry, c.moving, c.phase, c.route] = [1, false, 'going', []];
+    this.place(Object.assign(c, { baseX: c.x, baseY: c.y, baseZ: c.z, offX: 0, offZ: 0 }));
+    const { resume } = c;
+    if (c.abed && this.night) this.goToBed(c);
+    else this.assign(c, c.activity, c.ordered);
+    c.resume = resume;
+  }
+
+  /** The result of a game. The runner has given the winner their moment on camera. */
+  private finishGame(event: string, [best]: Character[][], won: string, together: boolean) {
+    if (together) {
+      this.announce(event, `is over. The town ${won}`, 'event-end');
+      return;
+    }
+    const [winner] = best;
+    this.emit(PRIORITY.event, 'event-end', [winner], won);
+    const item = rollLoot(this.r, 20);
+    this.reward(winner, item, `won ${oneOf(item, item.grade)} in ${event.toLowerCase()}`, { prize: true, after: this.time + PRIZE_WAITS });
   }
 
   /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
@@ -559,6 +668,7 @@ export class Sim {
     const inEvent = activityOf(live) === c.activity;
     // Watching a tree fall teaches nobody anything.
     if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
+    if (inEvent) live!.there.add(c.id);
     switch (c.activity) {
       case 'fish':
         this.drift(c, 'patient', 5 * minutes);
@@ -727,11 +837,11 @@ export class Sim {
   }
 
   /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
-  private reward(c: Character, item: Item, story: string, prize = false, after = 0) {
+  private reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
-    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${oneOf(item, item.grade)}`, { item: item.id });
+    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `${story.startsWith('won') ? 'won' : 'found'} ${oneOf(item, item.grade)}`, { item: item.id });
     c.owned.add(item.id);
-    c.finds.push({ item: item.id, story, prize, after });
+    c.finds.push({ item: item.id, story, prize: false, after: 0, ...won });
   }
 
   private find(c: Character, item: Item, where: string) {
@@ -748,7 +858,7 @@ export class Sim {
 
   /** They stop what they are doing and hold it up. Only when everyone has seen it do they put it on. */
   private startShow(c: Character) {
-    const [{ item: id, story, prize }] = c.finds;
+    const [{ item: id, story, prize, medal }] = c.finds;
     const { grade, name, slot } = ITEMS[id];
     const wears = gearAfter({ ...c, finds: c.finds.slice(0, 1) })[slot] === id;
     const until = this.time + SHOW_FOR, over = until + (wears ? ADMIRE_FOR : 0);
@@ -763,8 +873,8 @@ export class Sim {
     c.nextResult += over - this.time;
     const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
     this.moment({
-      kind: 'loot', score: 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
-      title: special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
+      kind: 'loot', score: medal ? 92 : 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, medal: !!medal, caption: `${c.name} ${story}`, place: this.placeOf(c),
+      title: medal && medal.kind !== 'gold' ? { text: c.name, note: `Won ${medal.kind} in the ${medal.event}` } : special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
     });
   }
 
@@ -882,7 +992,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !c.arena && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -965,6 +1075,10 @@ export class Sim {
         this.arena.openEntries(gathering);
         return;
       }
+      if (def.kind === 'game') {
+        this.games.openEntries(gathering, def.id);
+        return;
+      }
       // Some people drop what they are doing and go. Players who were given an order stay with it.
       for (const c of this.characters) {
         if (c.asleep) continue;
@@ -979,23 +1093,98 @@ export class Sim {
         this.announce('Arena', 'is called off, because nobody came to fight');
         started.end = this.time;
       }
+    } else if (started?.def.kind === 'game') {
+      if (!this.games.begin()) {
+        this.announce(started.def.name, 'is called off, because nobody came');
+        started.end = this.time;
+      }
     } else if (started) {
       this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
-    if (ended?.def.kind === 'contest') {
-      const [best] = Schedule.ranking(ended);
-      if (!best) return;
-      const winner = this.characters[best[0]];
-      const { prize, wonWith } = ended.def;
-      this.emit(PRIORITY.event, 'event-end', [winner], `won the ${prize} with ${wonWith(best[1])}`);
-      this.moment({
-        kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} won the ${prize}`, place: this.placeOf(winner),
-        title: { text: winner.name, note: `Won the ${prize} with ${wonWith(best[1])}` },
-      });
-      const item = rollLoot(this.r, 20);
-      this.reward(winner, item, `won ${oneOf(item, item.grade)} in the ${prize}`, true, this.time + PRIZE_WAITS);
-    }
+    if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
+    if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
+  }
+
+  /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
+  private endContest({ joined, there, scores }: OpenEvent, { prize, wonWith }: Contest) {
+    const ranking = Schedule.ranking({ scores });
+    const ids = [...ranking.map(([id]) => id), ...[...there].filter((id) => !scores.has(id))];
+    this.payOut(prize, ids.map((id) => this.characters[id]), {
+      joined: joined.size, placed: ranking.length, won: ranking.length ? `won the ${prize} with ${wonWith(ranking[0][1])}` : undefined,
+    });
+  }
+
+  /**
+   * Ends an event: names the winner, and pays everyone who took part. `event` reads on from "the", and `inOrder` has the best first.
+   * Only the first `placed` have a place. The others get the prize for taking part.
+   */
+  payOut(event: string, inOrder: Character[], { joined = inOrder.length, placed = inOrder.length, won = `won the ${event}` } = {}) {
+    const entered = inOrder.length;
+    if (!entered) return;
+    const brackets = bracketsFor(entered, { joined, placed });
+    const top: Character[] = [], rest: Character[] = [];
+    inOrder.forEach((c, i) => {
+      const place = i + 1;
+      const got = this.award(c, place, brackets, event, 0, this.time + PRIZE_WAITS + i * NEXT_MEDAL);
+      const { medal } = bracketAt(brackets, place);
+      if (medal === 'gold') {
+        this.emit(PRIORITY.event, 'event-end', [c], `${won}, and got ${got}`);
+        this.moment({
+          kind: 'winner', score: 95, subjects: [c.id], caption: `${c.name} won the ${event}`, place: this.placeOf(c),
+          title: { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
+        });
+        return;
+      }
+      const text = `${place <= placed ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${event}, and got ${got}`;
+      if (medal) this.emit(PRIORITY.big, 'medal', [c], text);
+      else if (c.userId) {
+        (place < brackets.at(-1)!.from ? top : rest).push(c);
+        this.note(c, text, true);
+        this.tell({ at: this.time, kind: 'prize', who: [personRef(c)], text, place: this.placeOf(c), priority: PRIORITY.milestone });
+      }
+    });
+    if (!placed) this.showResults(brackets);
+    // One line for all of them together, because a line each would fill the ticker for an hour.
+    this.thank(top, `won top prizes in the ${event}`);
+    this.thank(rest, `got prizes in the ${event}`);
+  }
+
+  /** Names a few people on the ticker, whoever it is this time, and counts the others. */
+  private thank(people: Character[], text: string) {
+    if (!people.length) return;
+    const first = Math.floor(this.r() * people.length);
+    const names = [...people.slice(first), ...people.slice(0, first)].slice(0, 3).map((c) => c.name);
+    const more = people.length - names.length;
+    this.ticker.push({ priority: PRIORITY.milestone, names, text: more ? `and ${more.toLocaleString('en')} more ${text}` : text }, this.time);
+  }
+
+  /** Pays someone what their place in an event is worth. Returns what they got, apart from the item that they will show off. */
+  private award(c: Character, place: number, brackets: Bracket[], event: string, legendary: number, after = 0): string {
+    const bracket = bracketAt(brackets, place);
+    const { medal } = bracket;
+    c.coins += bracket.coins;
+    const item = prizeItem(this.r, bracket, legendary);
+    if (item) this.reward(c, item, `won ${oneOf(item, item.grade)} in the ${event}`, medal ? { prize: true, after, medal: { kind: medal, event } } : {});
+    if (!medal) return coins(bracket.coins);
+    c.medals[medal]++;
+    // The cameras come to them one by one, so they had better still be there.
+    c.doingUntil = Math.max(c.doingUntil, after + 2);
+    this.outcome.medals.push({ medal, name: c.name, player: c.userId !== null, coins: bracket.coins });
+    if (medal === 'gold') this.showResults(brackets);
+    return `a ${medal} medal and ${coins(bracket.coins)}`;
+  }
+
+  private showResults(brackets: Bracket[]) {
+    this.outcome.brackets = bracketRows(brackets);
+    this.outcome.at = this.time;
+  }
+
+  /** Who won what, for a while after an event. */
+  get results(): EventResults | null {
+    const { at, event, medals, brackets } = this.outcome;
+    if (this.time - at > RESULTS_FOR) return null;
+    return { event, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
   }
 
   /** Notices a new season, or a change in the weather. */
@@ -1014,7 +1203,8 @@ export class Sim {
   isTakingPart(c: Character): boolean {
     const { open } = this.schedule;
     if (open?.def.kind === 'arena') return this.arena.inBattle(c);
-    return !!open && !c.arena && !c.brawl && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
+    if (open?.def.kind === 'game') return this.games.has(c);
+    return !!open && !isAway(c) && !c.brawl && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
   // --- Reporting ----------------------------------------------------------
@@ -1064,7 +1254,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => !c.arena && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !isAway(c) && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const money = c.banked > c.coins ? `has ${coins(c.banked)} in the bank` : c.coins > 0 && `is carrying ${coins(c.coins)}`;
@@ -1075,6 +1265,7 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && onIsland(c.z)) return ISLAND_NAME;
     if (c.arena) return 'Up in the air';
+    if (c.game?.place) return c.game.place;
     if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
@@ -1089,6 +1280,7 @@ export class Sim {
   /** What a character is up to, as the end of a sentence that starts "Rook is…". */
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
+    if (c.game) return c.game.doing;
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
@@ -1142,7 +1334,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: c.bestArenaFinish,
+      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals },
     };
   }
 
@@ -1161,10 +1353,10 @@ export class Sim {
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
-      walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
+      walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -1328,6 +1520,9 @@ function makeRoom({ sit, place, z }: Spot): { ahead: number; turn: number } | nu
 }
 
 const coins = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'coin' : 'coins'}`;
+
+/** The game that a command joins, if it is for one. */
+const gameOf = (command: string) => EVENTS.find((e) => e.kind === 'game' && e.command === `!${command}`)?.id;
 
 const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 

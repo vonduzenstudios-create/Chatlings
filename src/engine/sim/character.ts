@@ -1,6 +1,7 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
+import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
 import type { Spot } from './world';
@@ -14,6 +15,8 @@ export interface Find {
   story: string;
   /** Won in an event, so the cameras should not miss it. */
   prize: boolean;
+  /** What they won with it: a medal, and in which event. */
+  medal?: { kind: Medal; event: string };
   /** Not before this game time. */
   after: number;
 }
@@ -68,6 +71,8 @@ export interface Character {
   walkSpeed: number;
   /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
   pace: number;
+  /** How many times faster than their normal walk they are going. */
+  hurry: number;
   aside: number;
   queues: boolean;
   /** Metres to the level crossing on the way there, or infinity. */
@@ -115,8 +120,11 @@ export interface Character {
   cheerUntil: number;
   /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */
   arena: Fighter | null;
+  /** Set while they take part in a game such as hide and seek, which moves them. */
+  game: Player | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
+  medals: Medals;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
@@ -126,3 +134,8 @@ export interface Character {
   /** Latest last. Only players have one. */
   diary: { at: number; text: string; minor: boolean }[];
 }
+
+/** Taking part in an event that moves them itself. Their life in town waits until they are back. */
+export const isAway = (c: Character) => c.arena !== null || c.game !== null;
+/** Not out on the streets of the town, so nobody has to step aside for them. */
+export const isGone = (c: Character) => c.inside || c.arena !== null || (c.game !== null && !(c.game.inTown && c.game.visible));
