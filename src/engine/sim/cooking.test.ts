@@ -74,9 +74,9 @@ describe('a meal', () => {
     expect(dan.ordered).toBe(true);
     say(sim, 'Eve', 'train');
     until(sim, () => eve.phase === 'doing');
-    const start = [dan, eve].map((c) => c.progress.Toughness! + total(c.skills.Toughness ?? 0));
+    const start = [dan, eve].map((c) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0));
     sim.tick(4 * 60);
-    const [d, e] = [dan, eve].map((c, i) => c.progress.Toughness! + total(c.skills.Toughness ?? 0) - start[i]);
+    const [d, e] = [dan, eve].map((c, i) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0) - start[i]);
     expect(d / e).toBeCloseTo(1.24, 2);
     sim.tick(FED_FOR);
     expect(sim.profile(dan.id)!.fed).toBeNull();

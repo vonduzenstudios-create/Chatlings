@@ -183,24 +183,26 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
   ],
   market: [
-    { from: { eye: V(3, 7.5, 30), at: V(11, 1.4, 10) }, to: { eye: V(12, 6, 28), at: V(12, 1.6, 8) } },
-    { from: { eye: V(20, 5.5, 14), at: V(9, 1.2, 6) }, to: { eye: V(16.8, 4, 9.6), at: V(8, 1.3, 5) } },
+    { from: { eye: V(12.2, 6.4, 20), at: V(17, 1.4, 9) }, to: { eye: V(13.4, 4.4, 17.4), at: V(17.4, 1.4, 8) } },
+    { from: { eye: V(-13, 5.8, -1), at: V(-17, 1.2, 10) }, to: { eye: V(-13.6, 3.8, 1.6), at: V(-17.4, 1.3, 11.5) } },
   ],
   square: [
-    { from: { eye: V(2.6, 7.2, 30.5), at: V(11, 1.6, 13.5) }, to: { eye: V(16, 8.5, 30), at: V(12, 1.2, 13) } },
-    { from: { eye: V(12, 17, 29), at: V(12, 0, 13) }, to: { eye: V(20, 5, 24), at: V(11, 1.4, 12) } },
+    { from: { eye: V(-9, 7.2, 32), at: V(0, 5.4, 8) }, to: { eye: V(6, 8.5, 33), at: V(0, 6, 8) } },
+    { from: { eye: V(-1, 24, 36), at: V(0, 1, 8) }, to: { eye: V(12, 9, 27.5), at: V(0, 5, 8) } },
+    // Low over the paving, with the monument against the sky and the clock tower beside it.
+    { from: { eye: V(-5.8, 1.5, 18.3), at: V(0.5, 6.6, 6) }, to: { eye: V(-3.4, 1.7, 18.6), at: V(0.3, 7, 6) } },
   ],
   station: [
     { from: { eye: V(-26, 6, 43), at: V(-12, 1.5, 33) }, to: { eye: V(-16, 4.5, 42), at: V(-9, 1.5, 33) } },
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
-  tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
+  tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
   kitchen: [
     // Down over the tables to the stoves, then along the cooks' faces.
     { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
     { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
   ],
-  bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
+  bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
   mine: [
     // In over the gate towards the tunnel, then along one side past the rocks.
     { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
@@ -222,7 +224,10 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(12, 1.2, 57), at: V(17, 0.9, 51.5) }, to: { eye: V(22, 1.2, 57), at: V(26, 0.9, 51.5) } },
   ],
   dojo: [{ from: { eye: V(42, 2.1, 9.7), at: V(39, 1.3, 14) }, to: { eye: V(31, 1.9, 9.7), at: V(33, 1.3, 14) } }],
-  market: [{ from: { eye: V(20, 2, 9.6), at: V(18.4, 1.4, 5.4) }, to: { eye: V(11, 2, 8.4), at: V(9.6, 1.4, 4.4) } }],
+  market: [
+    { from: { eye: V(14, 2, 18.6), at: V(18, 1.4, 14.6) }, to: { eye: V(14, 2, 9.4), at: V(18, 1.4, 5.4) } },
+    { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
+  ],
   // From between the two rows of rocks, over the front one.
   mine: [
     { from: { eye: M(5.6, 2.4, -3.6), at: M(9.4, 1.2, 1) }, to: { eye: M(15.4, 2.4, -3.4), at: M(13, 1.2, 1.2) } },
@@ -238,7 +243,7 @@ export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2
 
 /** Is this point clear of walls and trees? */
 export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
-  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin);
+  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin);
 }
 
 /** How many people would stand between the camera and its subject. */

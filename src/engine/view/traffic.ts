@@ -118,9 +118,9 @@ export class Traffic {
     this.vehicles.push(
       new Vehicle(field, loop(0, 4, 1, 3), 'bus', 7, 6, 0.1, 1),
       new Vehicle(field, back(0, 4, 0, 3), 'car', 3.6, 7.5, 0.3, 2),
-      new Vehicle(field, back(1, 3, 0, 2), 'car', 3.6, 7, 0.7, 3),
-      new Vehicle(field, loop(1, 4, 0, 2), 'car', 3.6, 7.8, 0.5, 4),
-      new Vehicle(field, back(0, 2, 1, 3), 'car', 3.6, 7.2, 0.9, 5),
+      new Vehicle(field, back(1, 3, 0, 3), 'car', 3.6, 7, 0.7, 3),
+      new Vehicle(field, loop(3, 4, 0, 2), 'car', 3.6, 7.8, 0.5, 4),
+      new Vehicle(field, back(0, 1, 1, 3), 'car', 3.6, 7.2, 0.9, 5),
     );
   }
 

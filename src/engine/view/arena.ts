@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { Field, PlaceOptions } from '../../shared';
 import { CRATE_FALLS_FOR } from '../arena/battle';
-import { ISLAND, ISLAND_PLAN, islandHeight } from '../arena/island';
+import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
 import { circleAt } from '../arena/storm';
 import type { BattleStatus, Person } from '../feed';
 import type { Celebration } from './celebration';
-import { groundHeight } from './terrain';
+import { HealthBars } from './healthBars';
+import { Missiles } from './missiles';
+import { groundHeight, type Terrain } from './terrain';
 
 /** The arena on screen: the island's scenery, the weapons on it, the beams that carry people, and the storm. */
 
@@ -27,11 +29,16 @@ export class ArenaView {
   private beamPlaces = new THREE.InstancedBufferAttribute(new Float32Array(MOST_BEAMS * 3), 3);
   private beamMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private storm: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
+  private missiles: Missiles;
+  private health = new HealthBars();
+  private scenery: number[] = [];
+  island: Island = islandOf(FIRST_ISLAND);
   private down = new Set<number>();
   private stormShows = 0;
 
-  constructor(private field: Field, private celebration: Celebration) {
-    for (const p of ISLAND_PLAN.placements) field.add(p.model, p);
+  constructor(private field: Field, private celebration: Celebration, private terrain: Terrain) {
+    this.settle(this.island);
+    this.missiles = new Missiles(celebration);
 
     const g = new THREE.InstancedBufferGeometry();
     const shape = new THREE.CylinderGeometry(0.7, 1.15, BEAM_HEIGHT, 14, 1, true).translate(0, BEAM_HEIGHT / 2, 0);
@@ -48,11 +55,24 @@ export class ArenaView {
       m.frustumCulled = false;
       this.object.add(m);
     }
+    this.object.add(this.missiles.object, this.health.object);
     this.storm.renderOrder = 1;
     this.beamMesh.renderOrder = 2;
   }
 
+  /** Clears away the old island and builds another. */
+  private settle(island: Island) {
+    this.island = island;
+    for (const handle of this.scenery) this.field.remove(handle);
+    this.scenery = island.placements.map((p) => this.field.add(p.model, p));
+    this.terrain.settle(island);
+  }
+
   update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[]) {
+    // This happens as the beams come down over the town, when nobody can see the island.
+    if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) this.settle(islandOf(battle.island));
+    this.missiles.update(time, people);
+    this.health.update(dt, time, people);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
     this.knock(time, people);
@@ -63,7 +83,7 @@ export class ArenaView {
     storm.visible = this.stormShows > 0;
     if (s) {
       const c = circleAt(s, time);
-      storm.position.set(c.x, islandHeight(ISLAND.x, ISLAND.z), c.z);
+      storm.position.set(c.x, this.island.heightAt(this.island.x, this.island.z), c.z);
       storm.scale.set(Math.max(0.1, c.r), 1, Math.max(0.1, c.r));
       storm.material.uniforms.radius.value = c.r;
       storm.material.uniforms.closing.value = time > s.closesAt ? 1 : 0;
@@ -77,7 +97,7 @@ export class ArenaView {
     for (const s of supplies) {
       gone.delete(s.id);
       const known = this.supplies.get(s.id);
-      const y = islandHeight(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
+      const y = this.island.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
       if (!known) {
         const at = { x: s.x, y: s.landsAt > time ? y + CRATE_FROM * (1 - u) : y, z: s.z, yaw: s.yaw, seed: s.id };
         this.supplies.set(s.id, { handle: this.field.add(MODEL[s.kind], at), at, landsAt: s.landsAt });
