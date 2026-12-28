@@ -1,8 +1,9 @@
-import type { ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
+import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
 import { Director } from './camera/director';
 import { ISLAND_PLAN } from './arena/island';
 import { openingCentre } from './camera/openings';
-import { LocalFeed, type TownFeed } from './feed';
+import { Ground } from './brawl/ground';
+import { LocalFeed, type BrawlStatus, type TownFeed } from './feed';
 import type { Moment } from './sim/sim';
 import type { Scene } from './scene';
 export { RemoteFeed } from './remoteFeed';
@@ -40,11 +41,11 @@ export class Show implements StreamSource {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
     this.stage = new Stage(canvas, models, world);
-    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], {
+    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
-    this.latest = { time: 0, dayTime: 0, main: NOTHING, alt: NOTHING, title: null, ...feed.status() };
+    this.latest = { time: 0, dayTime: 0, main: NOTHING, alt: NOTHING, title: null, brawl: null, ...feed.status() };
   }
 
   /** Move the cameras on by some real seconds, after the town has moved. `townDt` is game time. */
@@ -75,7 +76,7 @@ export class Show implements StreamSource {
       time: feed.time, dayTime: dayTimeAt(feed.time),
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
-      upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, population: status.population,
+      upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,
     };
   }
 
@@ -102,6 +103,11 @@ export class Show implements StreamSource {
   state() { return this.latest; }
   nextTickerLine(): TickerLine | null { return this.feed.nextTickerLine(); }
   onScreen() { return { main: this.director.onScreen('main'), alt: this.director.onScreen('alt') }; }
+}
+
+/** What the screen shows of a street fight. */
+function brawlState({ id, phase, endsAt, about, fighters, winner, taken }: BrawlStatus, time: number): BrawlState {
+  return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken };
 }
 
 const NOTHING = { shot: 0, place: '', caption: '', tags: [] };

@@ -30,7 +30,7 @@ export interface SavedCharacter {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['coins', 'banked'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
 const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, bank: true, hangout: true };

@@ -24,6 +24,7 @@ export class Town {
   private sentRev: number[] = [];
   private sentPlace: Place[] = [];
   private linesWanted = 0;
+  private sentBrawls = '';
   private timers: NodeJS.Timeout[] = [];
 
   readonly api: TownApi = {
@@ -47,7 +48,7 @@ export class Town {
         this.sim.tick(dt * this.rate);
       }, TICK_MS),
       setInterval(() => this.sendChanges(), SEND_MS),
-      setInterval(() => this.broadcast({ type: 'status', status: this.feed.status() }), STATUS_MS),
+      setInterval(() => this.sendStatus(), STATUS_MS),
     ];
   }
 
@@ -90,6 +91,8 @@ export class Town {
     }
   }
 
+  private sendStatus() { this.broadcast({ type: 'status', status: this.feed.status() }); }
+
   private sendChanges() {
     if (!this.pages.size) {
       this.sim.takeMoments();
@@ -113,6 +116,12 @@ export class Town {
 
     const moments = this.feed.takeMoments();
     if (moments.length) this.broadcast({ type: 'moments', moments });
+    // A health bar has to drop when the blow lands, not half a second later.
+    const brawls = this.feed.brawlKey();
+    if (brawls !== this.sentBrawls) {
+      this.sentBrawls = brawls;
+      this.sendStatus();
+    }
     // Every page shows the same lines, so opening a second page doesn't use them up.
     while (this.linesWanted > 0) {
       const line = this.feed.nextTickerLine();

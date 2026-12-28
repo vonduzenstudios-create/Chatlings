@@ -26,6 +26,7 @@ function busyTown() {
   sim.tick(700);
   sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
   sim.byUser.get('11')!.banked = 120;
+  sim.byUser.get('11')!.fightsWon = 3;
   return sim;
 }
 
@@ -51,6 +52,7 @@ describe('a town that opens again', () => {
     }
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
+    expect(next.byUser.get('11')!.fightsWon).toBe(3);
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
 

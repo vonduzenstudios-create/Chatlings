@@ -1,5 +1,5 @@
 import { C, hair, skin, Slot, type Paint } from '../kit/paint';
-import type { Sculpt, V2, V3 } from '../kit/sculpt';
+import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
 import { B, HEAD_Y } from './rig';
 
 /** Shape of the head. Hair and hats are fitted to this. */
@@ -116,7 +116,7 @@ function brows(s: Sculpt, thick: number, arch: number, len: number) {
 const MOUTH_Y = 1.235;
 const line = (s: Sculpt, pts: V2[], r = 0.0085) => s.tube(pts.map(([x, y]): V3 => [x, MOUTH_Y + y, faceZ(x, MOUTH_Y + y) + 0.002]), r, 0x6d2f33, { seg: 5, smooth: 8 });
 
-export type Mood = 'calm' | 'happy' | 'joy' | 'sad' | 'angry' | 'gasp' | 'talk';
+export type Mood = 'calm' | 'happy' | 'joy' | 'sad' | 'angry' | 'gasp' | 'talk' | 'wail';
 
 /** Mouths. The clip that is playing picks one. */
 export const MOUTHS: Record<Mood, (s: Sculpt) => void> = {
@@ -130,6 +130,16 @@ export const MOUTHS: Record<Mood, (s: Sculpt) => void> = {
     s.ball(0, MOUTH_Y, z - 0.007, [0.056, 0.024, 0.013], 0x6d2f33, { seg: 10, pow: 3 });
     s.ball(0, MOUTH_Y, z - 0.003, [0.048, 0.016, 0.013], C.white, { seg: 10, pow: 3 });
     if (s.fine) for (const x of [-0.024, 0, 0.024]) s.box(x, MOUTH_Y, z + 0.0095, 0.003, 0.03, 0.002, 0x9a8f90, { centre: true });
+  }),
+  // Wide open and pulled down at the corners.
+  wail: (s) => mouth(s, () => {
+    const shape = (w: number, h: number, up: number, c: number, out: number) => s.cloth(10, 4, (u, v) => {
+      const k = u * 2 - 1, x = k * w * (0.72 + 0.28 * v), top = up - k * k * 0.026, low = -0.036 - k * k * 0.004;
+      const y = MOUTH_Y + top + (low * h - top) * v;
+      return [x, y, faceZ(x, y) + out];
+    }, c, { centre: [0, MOUTH_Y, 0] });
+    shape(0.056, 1, 0.026, 0x5a2229, 0.004);
+    if (s.fine) s.ball(0, MOUTH_Y - 0.026, faceZ(0, MOUTH_Y - 0.026) + 0.002, [0.027, 0.01, 0.006], 0xe0707a, { seg: 8 });
   }),
   gasp: (s) => mouth(s, () => s.ball(0, MOUTH_Y - 0.006, faceZ(0, MOUTH_Y) - 0.004, [0.026, 0.034, 0.011], 0x5a2229, { seg: 10 })),
 };
@@ -145,6 +155,19 @@ function openMouth(s: Sculpt, w: number, h: number, teeth: boolean) {
   if (!s.fine) return;
   if (teeth) s.cloth(8, 1, (u, v) => { const x = (u * 2 - 1) * w * 0.86, y = MOUTH_Y + 0.013 - v * 0.013; return [x, y, z(x, y) + 0.002]; }, C.white, { centre: [0, MOUTH_Y, 0] });
   s.ball(0, MOUTH_Y + 0.014 - h * 0.78, faceZ(0, MOUTH_Y - h * 0.6) + 0.001, [w * 0.5, h * 0.22, 0.006], 0xe0707a, { seg: 8 });
+}
+
+/** Cartoon tears for the sob clip: a stream down each cheek, and drops that fly off to the sides. */
+export function tears(s: Sculpt) {
+  const water = { c: 0x8fd8f7, shine: 0.7 };
+  s.bone(B.head, () => s.both(() => {
+    const cheek = (y: number, x: number, out: number): V3 => [x, y, faceZ(x, y) + out];
+    s.tube([cheek(1.335, 0.108, 0.002), cheek(1.27, 0.118, 0.006), cheek(1.2, 0.112, 0.006), cheek(1.135, 0.096, 0.004)], [0.01, 0.016, 0.018, 0.021], water, { seg: 7, smooth: 6 });
+    if (!s.mid) return;
+    s.moving(Motion.bob, [0.2, 1.4, 0.2], () => {
+      for (const [x, y, z, r] of [[0.2, 1.43, 0.3, 0.019], [0.265, 1.455, 0.32, 0.023], [0.33, 1.42, 0.32, 0.018], [0.37, 1.35, 0.31, 0.014]]) s.ball(x, y, z, [r, r * 1.25, r], water, { seg: 8 });
+    });
+  }));
 }
 
 /** Beards and moustaches, in the order of BEARD_STYLES. */

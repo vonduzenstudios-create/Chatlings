@@ -1,8 +1,9 @@
 import type { Activity, Appearance, Gear, ItemId, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/battle';
+import type { Role } from '../brawl/brawls';
 import type { Spot } from './world';
 
-export interface Social { kind: 'chat' | 'argue' | 'scuffle'; other: number; until: number }
+export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
 
 export interface Character {
   id: number;
@@ -64,6 +65,10 @@ export interface Character {
   arena: Fighter | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
+  /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
+  brawl: Role | null;
+  fightsWon: number;
+  fightsLost: number;
   /** Latest last. Only players have one. */
   diary: { at: number; text: string; minor: boolean }[];
 }

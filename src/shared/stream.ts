@@ -30,6 +30,37 @@ export interface ArenaState {
   winner: string | null;
 }
 
+export interface BrawlFighter {
+  name: string;
+  player: boolean;
+  /** Their chat colour, if they have one. */
+  color: string | null;
+  /** 1 is unhurt, 0 is knocked out. */
+  health: number;
+  selfDefense: number;
+  toughness: number;
+  /** Street fights before this one. */
+  won: number;
+  lost: number;
+}
+
+/** The street fight that the main camera is on. */
+export interface BrawlState {
+  /** Different for every fight. */
+  id: number;
+  /** They square up, they fight, and then one of them is on the ground. */
+  phase: 'face-off' | 'fight' | 'over';
+  /** Seconds until the fight has to end. Null before it starts and once it is over. */
+  left: number | null;
+  /** What it is about. Reads on from "over": "the last bun". */
+  about: string;
+  /** In the order they stand in the picture, from left to right. */
+  fighters: [BrawlFighter, BrawlFighter];
+  winner: 0 | 1 | null;
+  /** Coins that the winner took. Usually 0. */
+  taken: number;
+}
+
 export interface StreamState {
   /** Game time in seconds. */
   time: number;
@@ -42,6 +73,7 @@ export interface StreamState {
   /** The latest people to enter the arena, newest first. Empty unless its entries are open. `ago` is in seconds. */
   entrants: { name: string; player: boolean; ago: number }[];
   arena: ArenaState | null;
+  brawl: BrawlState | null;
   /** The event going on now, best score first. For the arena `endsIn` is 0, because nobody knows. */
   live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
