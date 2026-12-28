@@ -1,6 +1,6 @@
 import {
-  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  COMMANDS, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -579,6 +579,23 @@ export class Sim {
     if (!c.chosen.has(item.slot)) wearIfBetter(c.gear, item);
   }
 
+  /** Adds to what they have of a material, as far as they can hold it. Returns how many they took. The pay is up to the caller. */
+  gather(c: Character, id: MaterialId, n = 1): number {
+    const have = c.materials[id] ?? 0;
+    const took = Math.max(0, Math.min(n, (material(id).most ?? Infinity) - have));
+    if (took) c.materials[id] = have + took;
+    return took;
+  }
+
+  /** Uses some of a material up. Without enough of it nothing happens, and the answer is false. */
+  spend(c: Character, id: MaterialId, n = 1): boolean {
+    const left = (c.materials[id] ?? 0) - n;
+    if (left < 0) return false;
+    if (left) c.materials[id] = left;
+    else delete c.materials[id];
+    return true;
+  }
+
   /** A viewer dresses their character by hand. */
   equip(id: number, slot: Slot, item: ItemId | null): EquipResult {
     const c = this.characters[id];
@@ -870,7 +887,7 @@ export class Sim {
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
-      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked,
+      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials },
       temperament: { ...c.temperament },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
@@ -894,7 +911,7 @@ export class Sim {
       }),
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
-      skills: {}, progress: {}, coins: 0, banked: 0,
+      skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
