@@ -3,6 +3,7 @@ import './styles.css';
 import { el } from './dom';
 import { DEFAULT_LAYOUT, PANEL_IDS, STAGE, type Layout, type PanelId, type Rect } from './layout';
 import { AltLabelPanel } from './panels/altLabel';
+import { BrawlPanel } from './panels/brawl';
 import { CaptionPanel } from './panels/caption';
 import { EventsPanel, openEvent } from './panels/events';
 import { JoinPanel } from './panels/join';
@@ -32,6 +33,7 @@ export class StreamScreen implements StreamUi {
   private readonly events: EventsPanel;
   private readonly ticker: TickerPanel;
   private readonly title: TitlePanel;
+  private readonly brawl: BrawlPanel;
 
   constructor(private readonly root: HTMLElement, source: StreamSource) {
     const tagLayer = el('div', 'slot tags');
@@ -55,6 +57,7 @@ export class StreamScreen implements StreamUi {
     new JoinPanel(this.panels.join);
     this.ticker = new TickerPanel(this.panels.ticker, () => source.nextTickerLine());
 
+    this.brawl = new BrawlPanel(this.panels.main);
     this.title = new TitlePanel(this.panels.main);
 
     this.setLayout(DEFAULT_LAYOUT);
@@ -76,8 +79,10 @@ export class StreamScreen implements StreamUi {
       this.events.update(state);
       this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
+    // Every frame, because a health bar has to drop when the blow lands.
+    this.brawl.update(state.brawl, dt);
     if (!this.measurable) return;
-    this.tags.frame(state.main.shot, state.main.tags, this.captionArea(), dt);
+    this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea()], dt);
     this.ticker.frame(openEvent(state)?.name ?? null, dt);
   }
 
@@ -94,6 +99,12 @@ export class StreamScreen implements StreamUi {
     const { size } = this.caption;
     const { caption, main } = this.layout;
     return size ? [{ x: caption.x - main.x, y: caption.y + caption.h - size.h - main.y, ...size }] : [];
+  }
+
+  /** The health bars and names along the top of the main camera. */
+  private brawlArea(): Rect[] {
+    const h = this.brawl.height;
+    return h ? [{ x: 0, y: 0, w: this.layout.main.w, h }] : [];
   }
 
   /** At 1920 × 1080, as in OBS, the stage is drawn 1:1. */
