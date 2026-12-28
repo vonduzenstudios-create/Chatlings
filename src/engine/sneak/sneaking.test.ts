@@ -29,7 +29,7 @@ const count = (events: GameEvent[], text: RegExp) => events.filter((e) => text.t
 describe('the plan of the scrapyard', () => {
   /** Whether a point is inside something that stands in the yard. */
   const hit = (p: Point) => YARD.things.find(({ model, x, z, yaw, scale }) => {
-    if (model === 'yard_gate' || model === 'scrap_fence') return false;
+    if (model === 'yard_gate' || model === 'scrap_fence' || model === 'yard_ground') return false;
     const { w, d } = MODELS[model], turned = Math.abs(Math.sin(yaw)) > 0.5;
     return Math.abs(p.x - x) < ((turned ? d : w) * scale) / 2 && Math.abs(p.z - z) < ((turned ? w : d) * scale) / 2;
   })?.model;

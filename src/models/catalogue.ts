@@ -97,6 +97,7 @@ export const MODELS = {
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
 
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
+  yard_ground: { w: 26, d: 30, h: 0.03, solid: false },
   scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },
   tyre_stack: { w: 1, d: 1, h: 1.2, solid: true },
   wrecked_car: { w: 1.7, d: 3.5, h: 1.6, solid: true },

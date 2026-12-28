@@ -115,6 +115,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
 
+  yard_ground: { build: S.yardGround, shadow: false },
   scrap_heap: { build: S.scrapHeap },
   tyre_stack: { build: S.tyreStack, variants: 3 },
   wrecked_car: { build: S.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },

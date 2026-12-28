@@ -39,7 +39,7 @@ const HAUL = { coinsPerMinute: 7, coinsForMastery: 10, lootPerMinute: 0.13, most
 const LESSON = 0.4;
 
 export type DogMood = 'asleep' | 'stirring' | 'awake' | 'barking';
-export interface Dog { mood: DogMood; since: number; until: number; /** Who it is barking at. */ target: number | null }
+export interface Dog { mood: DogMood; since: number; until: number; /** Who it is barking at. */ target: number | null; /** The last time that somebody trod on something, and where. For the sound of it. */ clatter: { at: number; x: number; z: number } | null }
 
 type Task =
   /** By the gate, before and after a turn. */
@@ -94,7 +94,7 @@ const SCRAP = [
 ];
 
 export class Scrapyard {
-  readonly dog: Dog = { mood: 'asleep', since: 0, until: 0, target: null };
+  readonly dog: Dog = { mood: 'asleep', since: 0, until: 0, target: null, clatter: null };
   private people: Sneaker[] = [];
   private nextTurn = 0;
 
@@ -267,6 +267,7 @@ export class Scrapyard {
     if (resumed || this.dog.mood !== 'asleep' || host.random() > CLATTER * (1 - 0.8 * Math.sqrt(this.mastery(s)))) return;
     // Something was lying there.
     if (this.dog.since + 6 > host.time) return;
+    this.dog.clatter = { at: host.time, x: s.c.x, z: s.c.z };
     if (s.c.userId) host.emit(PRIORITY.progress, 'sneak', [s.c], `trod on ${withArticle(pick(host.random, CLATTERS))} and woke the scrapyard dog`);
     this.stir();
   }

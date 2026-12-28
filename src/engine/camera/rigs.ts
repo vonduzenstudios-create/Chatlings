@@ -201,7 +201,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     // In through the gate, under the sign.
     { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },
     // Over the heap, with the dog's back in front and everybody it is about to see beyond.
-    { from: { eye: yard(5.5, 7.5, -16.5), at: yard(-0.5, 0.6, 1) }, to: { eye: yard(-3.5, 6.4, -16), at: yard(0.5, 0.6, 2.5) } },
+    { from: { eye: yard(10.5, 9.5, -14), at: yard(0, 0.4, 0) }, to: { eye: yard(6.5, 7.6, -10.5), at: yard(-0.5, 0.8, 1.5) } },
     { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
   ],
 };

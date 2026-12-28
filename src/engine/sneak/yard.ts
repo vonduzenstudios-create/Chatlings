@@ -102,6 +102,7 @@ export function planYard(plot: Pick<Plot, 'x' | 'z' | 'gate'>): YardPlan {
     if (solid) block(t, w * k, d * k);
   };
 
+  put({ x: 0, z: 0, model: 'yard_ground' }, false);
   block(DOG, DOG_SIZE.w, DOG_SIZE.d);
   put(KENNEL);
   put(HEAP);
