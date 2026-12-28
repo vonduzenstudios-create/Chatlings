@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ITEMS, noGear, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
-import { MODELS, type ModelId } from '../catalogue';
+import { Beast } from '../beast';
+import { BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
 import { CLIPS } from '../people/clips';
@@ -90,6 +91,33 @@ function people(figures: Figure[], o: PersonOptions = {}) {
   scene.remove(crowd.object);
 }
 
+/** Moments of the beast's clips: [clip, 0 to 1]. */
+function beasts(shots: [BeastClip, number][], o: SheetOptions = {}) {
+  const cell = o.cell ?? 400, cols = o.cols ?? 4, rows = Math.ceil(shots.length / cols);
+  const { renderer, scene } = stage;
+  const b = new Beast();
+  scene.add(b.object);
+  stage.night(o.night ?? 0);
+  b.setNight(o.night ?? 0);
+  renderer.setSize(cell * cols, cell * rows, false);
+  renderer.setScissorTest(true);
+  const cam = new THREE.PerspectiveCamera(25, 1, 0.1, 5000), at = new THREE.Vector3(0, 8, -1);
+  stage.lightAt(at, 20);
+  shots.forEach(([clip, u], i) => {
+    b.play('idle', { fade: 0 });
+    b.play(clip, { fade: 0 });
+    b.update(u * BEAST.clips[clip].seconds);
+    stage.frame(cam, at, (o.far ?? 1) * 17, o.turn ?? 0.7, o.tilt ?? 0.2);
+    b.prepare(cam);
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    renderer.setViewport(x, y, cell, cell);
+    renderer.setScissor(x, y, cell, cell);
+    renderer.render(scene, cam);
+  });
+  scene.remove(b.object);
+  return renderer.info.render.triangles;
+}
+
 /** Items as worn, one person each, framed on the part of the body where they go. */
 function wear(slot: Slot, o: PersonOptions & { clip?: Clip; ids?: ItemId[] } = {}) {
   const frame = { hat: [1.45, 0.5], top: [0.75, 0.62], legs: [0.42, 0.52], feet: [0.16, 0.28], back: [0.9, 0.95], held: [0.85, 1.1] }[slot];
@@ -161,4 +189,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, beasts, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

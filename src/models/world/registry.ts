@@ -1,7 +1,9 @@
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
+import * as A from './arena';
 import * as H from './houses';
+import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
 import * as V from './vehicles';
@@ -43,6 +45,30 @@ export const RECIPES: Record<ModelId, Recipe> = {
   boarding_house: { build: H.boardingHouse, tints: homely },
   tavern: { build: H.tavern, tints: () => ({ primary: 0xf3e3c2, secondary: 0x8f4a35, accent: 0x74492c }) },
   dojo: { build: H.dojo, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f5f73, accent: 0xb8402f }) },
+
+  town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }) },
+  lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
+  windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },
+  boathouse: { build: L.boathouse, tints: (r) => ({ primary: r.pick([0x8fb7c4, 0xa9cdd2, 0xe8967a]), secondary: r.pick([0x44687f, 0xb84a36]), accent: 0xfaf5e8 }) },
+  smithy: { build: L.smithy, tints: () => ({ secondary: 0x5a5672, accent: 0x74492c }) },
+  sawmill: { build: L.sawmill, tints: () => ({ secondary: 0x8f5a3c }) },
+  mine_entrance: { build: L.mineEntrance },
+  warehouse: { build: L.warehouse, tints: urban },
+  shrine: { build: L.shrine, variants: 3 },
+  town_wall: { build: L.townWall },
+  wall_tower: { build: L.wallTower, tints: () => ({ accent: 0xd9483b }) },
+  town_gate: { build: L.townGate, tints: () => ({ accent: 0xd9483b, secondary: 0x74492c }) },
+  ruin: { build: L.ruin, variants: 3 },
+
+  weapon_rack: { build: A.weaponRack },
+  weapon_pile: { build: A.weaponPile, variants: 4 },
+  supply_crate: { build: A.supplyCrate },
+  beam_pad: { build: A.beamPad },
+  light_beam: { build: A.lightBeam, shadow: false },
+  champion_statue: { build: A.championStatue },
+  grandstand: { build: A.grandstand, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4]), accent: r.pick([0xe8c66a, 0x2f8f93]) }) },
+  catapult: { build: A.catapult },
+  barricade: { build: A.barricade },
 
   tree_oak: { build: N.treeOak, variants: 3, tints: leafy },
   tree_pine: { build: N.treePine, variants: 3, tints: (r) => ({ primary: r.pick(pines) }) },

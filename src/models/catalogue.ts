@@ -22,6 +22,32 @@ export const MODELS = {
   tavern: { w: 7.3, d: 6, h: 8.2, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.7 }] } },
   dojo: { w: 15.1, d: 5.6, h: 7.8, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 2.9 }] } },
 
+  // Landmarks and places of work.
+  town_hall: { w: 12.7, d: 13.6, h: 17.9, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 4.4 }], stand: [{ x: 0, y: 3.78, z: 4.7 }] } },
+  lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
+  windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
+  boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },
+  smithy: { w: 7.3, d: 6.2, h: 6.7, solid: true, anchors: { stand: [{ x: 1.75, y: 0.2, z: 1.5 }] } },
+  sawmill: { w: 12, d: 6.2, h: 5.5, solid: true, anchors: { stand: [{ x: -0.6, y: 0.2, z: 1.3 }, { x: 1.6, y: 0.2, z: 1.3 }] } },
+  mine_entrance: { w: 10.6, d: 9.4, h: 7, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.4 }], stand: [{ x: -1.5, y: 0, z: 2.6 }, { x: 1.5, y: 0, z: 2.6 }] } },
+  warehouse: { w: 10.2, d: 10.7, h: 7.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 4.1 }] } },
+  shrine: { w: 4.2, d: 4.2, h: 5.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 2.6 }, { x: -1.2, y: 0, z: 2.5 }, { x: 1.2, y: 0, z: 2.5 }] } },
+  town_wall: { w: 6, d: 1.9, h: 4.4, solid: true, anchors: { stand: [{ x: -2, y: 3.8, z: 0 }, { x: 0, y: 3.8, z: 0 }, { x: 2, y: 3.8, z: 0 }] } },
+  wall_tower: { w: 4, d: 4, h: 9.5, solid: true, anchors: { stand: [{ x: 0.9, y: 6.2, z: 0.4 }, { x: -0.9, y: 6.2, z: 0.4 }] } },
+  town_gate: { w: 10.1, d: 3.8, h: 7.4, solid: true, anchors: { stand: [{ x: -1, y: 6.73, z: 0 }, { x: 1, y: 6.73, z: 0 }] } },
+  ruin: { w: 7.6, d: 7.8, h: 5.6, solid: false },
+
+  // The arena and the town's defence.
+  weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
+  weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
+  supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },
+  beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
+  light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
+  champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
+  grandstand: { w: 8.2, d: 4.3, h: 4.5, solid: true, anchors: { seat: [0, 1, 2].flatMap((row) => [-3, -2, -1, 0, 1, 2, 3].map((x) => ({ x, y: 0.67 + row * 0.55, z: 0.75 - row * 1.05 }))) } },
+  catapult: { w: 4.6, d: 5.4, h: 2.9, solid: false, anchors: { stand: [{ x: -1.5, y: 0, z: -0.9 }] } },
+  barricade: { w: 2.8, d: 1.7, h: 1.3, solid: false },
+
   // Nature.
   tree_oak: { w: 2.6, d: 2.6, h: 3.8, solid: true },
   tree_pine: { w: 2.4, d: 2.4, h: 4.4, solid: true },
@@ -81,3 +107,25 @@ export const MODELS = {
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
+
+/**
+ * The giant beast. Sizes are in metres. `hits` says when a blow lands, in seconds after the clip starts, and `at`
+ * where, measured from the beast with +z in front of it.
+ */
+export type BeastClip = 'idle' | 'walk' | 'roar' | 'stomp' | 'swipe' | 'hurt' | 'collapse' | 'rise';
+interface BeastClipInfo { seconds: number; once?: boolean; stays?: boolean; hits?: { time: number; at: { x: number; z: number }; radius: number } }
+export const BEAST: { w: number; d: number; h: number; walkSpeed: number; clips: Record<BeastClip, BeastClipInfo> } = {
+  w: 15, d: 32, h: 18,
+  /** Metres per second that match the walk at speed 1. */
+  walkSpeed: 3.2,
+  clips: {
+    idle: { seconds: 60 },
+    walk: { seconds: 2.62 },
+    roar: { seconds: 3.4, once: true },
+    stomp: { seconds: 3, once: true, hits: { time: 1.68, at: { x: 0, z: 6 }, radius: 8 } },
+    swipe: { seconds: 2.4, once: true, hits: { time: 1.2, at: { x: 0, z: 9 }, radius: 7 } },
+    hurt: { seconds: 1.3, once: true },
+    collapse: { seconds: 5, once: true, stays: true },
+    rise: { seconds: 6, once: true },
+  },
+};
