@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline/promises';
 import { channelFrom } from './channel';
 import './settings';
 
-/** What `npm start` and "Start the town.cmd" run: asks which chat to read, starts the town, and opens its pages. */
+/** What `npm start` and "Start the town.cmd" run: asks which chat to read, starts the town, and says where its pages are. */
 const env = process.env;
 
 if (env.TWITCH_CHANNEL === undefined) {
@@ -23,10 +23,13 @@ process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
 
 const { saving } = await import('./main');
 
-open(`http://localhost:${env.PORT || 8080}/`);
-open(`http://localhost:${env.WEBSITE_PORT || 8787}/`);
+// A town with a real channel is shown by OBS. Every restart would only add more browser tabs, each drawing the whole town.
+if (!env.TWITCH_CHANNEL) {
+  open(`http://localhost:${env.PORT || 8080}/`);
+  open(`http://localhost:${env.WEBSITE_PORT || 8787}/`);
+}
 console.log(`
-The town is running. Your pages are opening in the browser.
+The town is running. ${env.TWITCH_CHANNEL ? 'To see it here, hold Ctrl and click an address in this window.' : 'Its pages are opening in the browser.'}
 ${env.TWITCH_CHANNEL ? `Type !birth in the chat of twitch.tv/${env.TWITCH_CHANNEL}, then enter your Twitch name on the player website.` : 'Pick a name you see in town, and enter it on the player website.'}
 Closing this window stops the town. ${saving ? 'Its characters are saved, and come back when you start it again.' : 'Its characters are not saved.'}
 `);
