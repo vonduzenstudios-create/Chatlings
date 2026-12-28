@@ -1,7 +1,7 @@
-import { MAX_SKILL, PRIORITY, type GameEvent, type Item, type ItemId, type Skill } from '../../shared';
+import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
-import type { OpenEvent } from '../sim/events';
-import { rollGrade, rollLoot } from '../sim/loot';
+import { EVENT_TIMING, type OpenEvent } from '../sim/events';
+import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
 import type { Moment } from '../sim/sim';
 import { winChance } from '../sim/skills';
@@ -38,11 +38,16 @@ export interface Host {
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
   moment(m: Moment): void;
-  reward(c: Character, item: Item): void;
+  /** Pays someone what their place is worth. Returns what they got: "a silver medal and 126 coins". */
+  award(c: Character, place: number, entered: number): string;
 }
 
 export interface Knockout { name: string; player: boolean; by: string | null; at: number }
 
+/** How much the fighting skills weigh: 0 is not at all. Both are small on purpose, see the test about strong fighters. */
+const EDGE = 0.05;
+/** Toughness that would halve every blow. The most anyone can have is 1000. */
+const TOUGH = 20000;
 const REACH = 1.45;
 /** Health won back by knocking someone out, and for every second in a hiding place. */
 const BREATHER = 25;
@@ -70,8 +75,6 @@ const ROLL = 0.8;
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
 
-export const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-
 export class Arena {
   phase: ArenaPhase = 'closed';
   /** When this phase began. */
@@ -93,6 +96,8 @@ export class Arena {
   /** Everyone who is not in the town right now, winners and losers included. */
   private away: Fighter[] = [];
   private open: OpenEvent | null = null;
+  /** Still taking late entries, though the first are on their way up. */
+  private forgiving = false;
   /** Players who typed !arena while it was closed. They enter as soon as it opens. */
   private early = new Set<number>();
   private volunteers: { id: number; at: number }[] = [];
@@ -112,6 +117,7 @@ export class Arena {
   /** A player asks to fight. Too early or too late counts for the next battle. */
   enter(c: Character) {
     if (this.phase === 'entries') this.join(c);
+    else if (this.forgiving) this.joinLate(c);
     else this.early.add(c.id);
   }
 
@@ -121,6 +127,17 @@ export class Arena {
     joined.add(c.id);
     this.entrants.unshift({ id: c.id, at: this.host.time });
     this.entrants.length = Math.min(this.entrants.length, 6);
+  }
+
+  /** Straight into a beam, behind the others. */
+  private joinLate(c: Character) {
+    if (this.open!.joined.has(c.id)) return;
+    this.join(c);
+    const f = this.call(c);
+    f.delay = 0;
+    this.away.push(f);
+    this.fighting.push(f);
+    this.entered = this.left = this.fighting.length;
   }
 
   openEntries(event: OpenEvent) {
@@ -140,7 +157,7 @@ export class Arena {
     this.early.clear();
   }
 
-  /** Entries close and the beams come down. False when there is nobody to fight. */
+  /** The countdown is over and the beams come down. False when there is nobody to fight. */
   liftOff(): boolean {
     const { host } = this;
     const { joined } = this.open!;
@@ -153,12 +170,21 @@ export class Arena {
     }
     const chosen = [...joined].map((id) => host.characters[id]);
     this.star = this.pickStar(chosen).id;
-    this.away.push(...(this.fighting = chosen.map((c) => this.call(c))));
+    this.fighting = chosen.map((c) => this.call(c));
+    this.away.push(...this.fighting);
     this.entered = this.left = chosen.length;
-    this.island = islandOf({ r: islandSize(chosen.length), seed: Math.floor(host.random() * 1e6) });
-    this.cells = Array.from({ length: this.island.side ** 2 }, () => []);
     this.setPhase('lift-off');
+    this.forgiving = true;
     return true;
+  }
+
+  /** From here on nobody gets in, so the island can be made to fit. */
+  private closeEntries() {
+    const { host, entered } = this;
+    this.forgiving = false;
+    this.island = islandOf({ r: islandSize(entered), seed: Math.floor(host.random() * 1e6) });
+    this.cells = Array.from({ length: this.island.side ** 2 }, () => []);
+    host.announce('Arena', `has closed its entries. ${entered.toLocaleString('en')} are going up`, 'event-start');
   }
 
   /** Someone out in the open, and a player if there is one. */
@@ -199,6 +225,7 @@ export class Arena {
     const lasted = (seconds: number) => time - this.phaseAt >= seconds;
     let over = false;
     if (this.phase === 'entries') while (this.volunteers.length && this.volunteers[0].at <= time) this.join(this.host.characters[this.volunteers.shift()!.id]);
+    if (this.forgiving && lasted(Math.min(EVENT_TIMING.forgives, ARENA_TIMING.lift))) this.closeEntries();
     if (this.phase === 'lift-off' && lasted(ARENA_TIMING.lift)) this.drop();
     if (this.phase === 'drop' && lasted(ARENA_TIMING.drop)) this.begin();
     // Leftover weapons are cleared away before the cameras close in on the winner.
@@ -736,6 +763,9 @@ export class Arena {
     return host.skill(f.c, 'Self-defense') + (f.weapon ? host.skill(f.c, 'Weapons') : 0);
   }
 
+  /** What skill adds to the chance of a hit. It tilts the odds but never decides them, and small steps add up over a whole battle. */
+  private edge(f: Fighter, o: Fighter) { return EDGE * (winChance(this.might(f), this.might(o)) - 0.5); }
+
   private strike(f: Fighter, time: number) {
     const { random } = this.host;
     // A bow is no use up close, so its owner kicks.
@@ -753,8 +783,7 @@ export class Arena {
     if (!o || o.stage !== 'fighting' || o.upAt > time || gap(o.c, f.c) > REACH + 0.7) return;
     const surprise = time < f.surpriseUntil;
     f.surpriseUntil = 0;
-    // Skill tilts the odds but never decides them.
-    if (!surprise && random() > 0.38 + 0.34 * winChance(this.might(f), this.might(o))) {
+    if (!surprise && random() > 0.55 + this.edge(f, o)) {
       if (random() < 0.3) this.dodge(o, f.c, time);
       return;
     }
@@ -764,7 +793,7 @@ export class Arena {
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
     const { random } = this.host;
-    o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / 2500));
+    o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
     o.hitAt = time;
     if (o.mode === 'hide' || o.health < o.nerve) o.thinkAt = time;
@@ -835,7 +864,7 @@ export class Arena {
     if (!o || o.stage !== 'fighting') return;
     const d = gap(o.c, c), lands = time + d / aim.speed;
     // Hard to hit from far away, on the run, or in a bush.
-    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + 0.24 * (winChance(this.might(f), this.might(o)) - 0.5);
+    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + this.edge(f, o);
     const hit = random() < chance && o.upAt < time;
     const lead = o.speed * (lands - time);
     let x = o.c.x + Math.sin(o.c.heading) * lead, z = o.c.z + Math.cos(o.c.heading) * lead;
@@ -878,10 +907,10 @@ export class Arena {
     this.practice(f);
     const best = c.bestArenaFinish;
     c.bestArenaFinish = Math.min(best ?? Infinity, place);
-    if (c.userId || place <= 10)
-      host.emit(c.userId ? PRIORITY.milestone : PRIORITY.progress, 'knockout', [c], `finished ${ordinal(place)} of ${entered} in the arena${best && place < best ? ', a personal best' : ''}`, { group: 'arena-out', plural: 'were knocked out of the arena' });
-    // The last few standing take something home.
-    if (place <= Math.max(3, Math.ceil(entered * 0.05))) host.reward(c, rollLoot(host.random, 15));
+    const got = host.award(c, place, entered);
+    const finished = `finished ${ordinal(place)} of ${entered.toLocaleString('en')} in the arena${best && place < best ? ', a personal best' : ''}, and got ${got}`;
+    if (place <= MEDALS.length) host.emit(PRIORITY.big, 'medal', [c], finished);
+    else if (c.userId || place <= 10) host.emit(c.userId ? PRIORITY.milestone : PRIORITY.progress, 'knockout', [c], finished, { group: 'arena-out', plural: 'were knocked out of the arena' });
     if (by) {
       by.knockouts++;
       // A moment to breathe before the next one.
@@ -915,13 +944,12 @@ export class Arena {
     this.spots = [];
     this.setPhase('won');
     const others = entered - 1;
-    host.emit(PRIORITY.event, 'event-end', [c], `won the arena, the last of ${entered}`);
+    host.emit(PRIORITY.event, 'event-end', [c], `won the arena, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
     const { name } = c;
     host.moment({
       kind: 'winner', score: 95, subjects: [c.id], place: ISLAND_NAME, caption: `${name} is the last one standing`,
       title: { text: name, note: others === 1 ? 'Won the arena' : `Won the arena against ${others.toLocaleString('en')} others` },
     });
-    host.reward(c, rollGrade(host.random, host.random() < 0.3 ? 'Legendary' : 'Epic'));
   }
 
   // --- Telling the screen -------------------------------------------------

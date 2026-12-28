@@ -7,6 +7,8 @@ import { BOARDING_HOUSE, onPlot, PLOTS } from './plots';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL_Z } from './rail';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick } from './rng';
+import { treeBlockers } from './places/forest';
+import type { TreePlan } from './woodland';
 
 export { findPath } from './paths';
 export { RAIL_Z, SHORE_Z };
@@ -14,11 +16,11 @@ export { RAIL_Z, SHORE_Z };
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
 
 /** A solid box the camera must not look through. */
-export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number }
+export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number; /** Low or full of holes: one can look past it, but a camera must not stand in it. */ open?: true }
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -34,6 +36,8 @@ export interface World {
   extra: Record<string, Spot[]>;
   /** The node of each station that a train leaves from. */
   stops: Record<StopId, number>;
+  /** The trees people cut down. They aren't in `placements`, because they come and go. */
+  trees: TreePlan[];
   /** One front-door node per house. */
   homes: number[];
   /** The front door of the boarding house at the mine. */
@@ -96,7 +100,7 @@ export const onStreet = (x: number, z: number, margin = 0) => {
 };
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number) => onPlot(x, z, 2) || (Math.abs(x - PLOTS.scrapyard.gate.x - 8) < 9 && Math.abs(z - PLOTS.scrapyard.gate.z) < 9);
+const isReserved = (x: number, z: number) => onPlot(x, z, 3) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 10);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -454,6 +458,7 @@ export function makeWorld(seed = 7): World {
 
   const tracks: Track[] = [];
   const extra: World['extra'] = {};
+  const trees: TreePlan[] = [];
   const track = (from: number, through: { x: number; z: number }[], y: number, width = 2.4) => {
     const made = through.map((p) => node(p.x, p.z, y));
     made.forEach((n, i) => link(i ? made[i - 1] : from, n));
@@ -481,6 +486,11 @@ export function makeWorld(seed = 7): World {
       extra: (list, s) => {
         const made: Spot = { y: plot.y, place: plot.place, ...s };
         (extra[list] ??= []).push(made);
+        return made;
+      },
+      tree: (t) => {
+        const made = { id: trees.length, ...t };
+        trees.push(made);
         return made;
       },
     };
@@ -511,7 +521,7 @@ export function makeWorld(seed = 7): World {
   track(boardingHouse, [{ x: BOARDING_HOUSE.x + 9, z: BOARDING_HOUSE.z + 6.5 }], BOARDING_HOUSE.y, 2);
   link(nodes.length - 1, toMine);
 
-  return { placements, nodes, spots, camp, extra, stops, homes, boardingHouse, tracks, blockers: placements.flatMap(toBlocker) };
+  return { placements, nodes, spots, camp, extra, trees, stops, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 function toBlocker(p: Placement): Blocker[] {
@@ -549,6 +559,7 @@ function toBlocker(p: Placement): Blocker[] {
 export function clearView(blockers: Blocker[], a: Vec3, b: Vec3): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
   for (const k of blockers) {
+    if (k.open) continue;
     let t0 = 0, t1 = 1;
     const cut = (o: number, d: number, lo: number, hi: number) => {
       if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
