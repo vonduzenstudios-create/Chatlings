@@ -21,7 +21,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   bank: { ready: true, activity: 'bank', help: 'Put the coins you carry in the bank, then carry on' },
   home: { ready: true, activity: 'home', help: 'Rest, then learn faster for a while' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
-  chop: { ready: false, activity: null, help: 'Cut wood' },
+  chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
   cook: { ready: false, activity: null, help: 'Cook what you caught' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },

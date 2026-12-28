@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import type { Rocket } from '../scene';
 
-/** Fireworks and confetti. Everything is worked out on the graphics card from when each speck was launched. */
+/** Fireworks, confetti, and everything else that flies about in small pieces. Everything is worked out on the graphics card from when each speck was launched. */
 
 const ROOM = 6000;
 const COLORS = ['#ff5a4d', '#ffc23d', '#4fd08a', '#4aa8ff', '#ff7ad1', '#fff1c4'].map((c) => new THREE.Color(c));
@@ -11,30 +11,34 @@ const FUSE = 0.9;
 const VERTEX = /* glsl */ `
   uniform float time, zoom;
   attribute vec3 velocity, tint;
-  /** Launch time, life in seconds, size in metres, and 1 for confetti or 0 for sparks. */
+  /** Launch time, life in seconds, size in metres, and 0 for sparks, 1 for confetti, 2 for chips of wood or 3 for dust. */
   attribute vec4 facts;
   varying vec3 color;
-  varying float fade, paper, turn;
+  varying float fade, paper, turn, puff;
   void main() {
     float age = time - facts.x;
-    paper = facts.w;
+    paper = facts.w == 1. || facts.w == 2. ? 1. : 0.;
+    puff = facts.w == 3. ? 1. : 0.;
     float k = age / facts.y;
     vec3 p = position;
     // Sparks burst and slow down in the air. Paper drifts and sways.
     vec3 spark = velocity * (1. - exp(-2.2 * age)) / 2.2 + vec3(0., -1.6 * age * age, 0.);
     vec3 sheet = velocity * age + vec3(sin(age * 2. + position.x * 9.) * .35, 0., cos(age * 1.7 + position.z * 9.) * .35);
-    p += mix(spark, sheet, paper);
+    if (facts.w == 2.) p += velocity * age + vec3(0., -4.9 * age * age, 0.);
+    else if (puff > .5) p += velocity * (1. - exp(-2.5 * age)) / 2.5;
+    else p += mix(spark, sheet, paper);
     turn = age * 5. + position.x * 40.;
     fade = mix(1. - k * k, 1. - smoothstep(.85, 1., k), paper);
+    if (puff > .5) fade = .45 * smoothstep(0., .08, k) * (1. - k) * (1. - k);
     color = tint;
     vec4 seen = modelViewMatrix * vec4(p, 1.);
     gl_Position = age < 0. || k > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
-    gl_PointSize = facts.z * zoom / max(.1, -seen.z);
+    gl_PointSize = facts.z * (puff > .5 ? .5 + k : 1.) * zoom / max(.1, -seen.z);
   }`;
 
 const FRAGMENT = /* glsl */ `
   varying vec3 color;
-  varying float fade, paper, turn;
+  varying float fade, paper, turn, puff;
   void main() {
     vec2 at = gl_PointCoord - .5;
     if (paper > .5) {
@@ -43,6 +47,9 @@ const FRAGMENT = /* glsl */ `
       // Flat pieces of paper look thin when they turn edge-on.
       if (abs(at.x) > .34 || abs(at.y) > .34 * (.2 + .8 * abs(cos(turn)))) discard;
       gl_FragColor = vec4(color * (.75 + .25 * cos(turn)), fade);
+    } else if (puff > .5) {
+      float d = length(at) * 2.;
+      gl_FragColor = vec4(color, fade * smoothstep(1., .1, d));
     } else {
       float d = length(at) * 2.;
       if (d > 1.) discard;
@@ -131,6 +138,35 @@ export class Celebration {
     this.sent();
   }
 
+  /** Chips of wood from under an axe, flying back at whoever swings it. `ahead` is where they face. */
+  chips(at: Vec3, ahead: { x: number; z: number }, time: number, hex: number, night: number) {
+    const color = shaded(hex, night);
+    for (let k = 0; k < 7; k++) {
+      const side = (Math.random() - 0.5) * 3.4, back = 0.4 + Math.random() * 1.2;
+      this.launch(at, { x: ahead.z * side - ahead.x * back, y: 1 + Math.random() * 2, z: -ahead.x * side - ahead.z * back }, color, time, 0.55 + Math.random() * 0.2, 0.07 + Math.random() * 0.07, 2);
+    }
+    this.sent();
+  }
+
+  /** A tree hits the ground: dust along the trunk, and leaves from the crown. */
+  crash(foot: Vec3, tree: { yaw: number; length: number; crown: number; wide: number }, time: number, hex: { leaves: number; bark: number; dust: number }, night: number) {
+    const [leaves, bark, dust] = [hex.leaves, hex.bark, hex.dust].map((h) => shaded(h, night));
+    const dx = Math.sin(tree.yaw), dz = Math.cos(tree.yaw), size = Math.min(3, tree.length / 8);
+    const beside = (along: number, off: number, y: number) => ({ x: foot.x + dx * along + dz * off, y: foot.y + y, z: foot.z + dz * along - dx * off });
+    for (let k = 0; k < 80 * size; k++) {
+      const side = Math.random() < 0.5 ? -1 : 1, out = 1.5 + Math.random() * 3.5;
+      this.launch(beside(tree.length * (0.15 + Math.random() * 0.85), side * 0.4, 0.3), { x: dz * side * out, y: 0.6 + Math.random() * 1.4, z: -dx * side * out }, dust, time, 1.3 + Math.random() * 1.3, (1.3 + Math.random() * 1.4) * size, 3);
+    }
+    for (let k = 0; k < 110 * size; k++) {
+      const off = (Math.random() - 0.5) * 2 * tree.wide;
+      const at = beside(tree.crown + Math.random() * (tree.length - tree.crown), off, 0.4 + Math.random() * tree.wide);
+      // Leaves drift like confetti, bits of bark drop like chips.
+      if (k % 5) this.launch(at, { x: (Math.random() - 0.5) * 2.4, y: 0.5 + Math.random() * 0.7, z: (Math.random() - 0.5) * 2.4 }, leaves, time, 1.6 + Math.random() * 1.6, 0.16 + Math.random() * 0.1, 1);
+      else this.launch(at, { x: (Math.random() - 0.5) * 6, y: 2 + Math.random() * 3, z: (Math.random() - 0.5) * 6 }, bark, time, 0.8, 0.14, 2);
+    }
+    this.sent();
+  }
+
   /** Paper falling over an area for a few seconds. */
   confetti(centre: Vec3, time: number, seconds: number, count: number, spread: number) {
     for (let n = 0; n < count; n++) {
@@ -140,3 +176,6 @@ export class Celebration {
     this.sent();
   }
 }
+
+/** These specks have no light on them, so they have to get darker by themselves at night. */
+const shaded = (hex: number, night: number) => new THREE.Color(hex).multiplyScalar(1 - night * 0.72);

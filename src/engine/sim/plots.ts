@@ -22,5 +22,8 @@ export const PLOTS = {
 /** Where miners sleep, beside the mine. */
 export const BOARDING_HOUSE: Vec3 = { x: 50, y: MOUNTAIN_Y, z: -181 };
 
+/** The plot that somebody is on, if any. */
+export const plotAt = (x: number, z: number): Plot | undefined => Object.values(PLOTS).find((p) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2);
+
 export const onPlot = (x: number, z: number, margin = 0) =>
   Object.values(PLOTS).some((p) => Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin);

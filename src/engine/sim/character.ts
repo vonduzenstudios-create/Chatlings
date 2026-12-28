@@ -83,6 +83,8 @@ export interface Character {
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
+  /** Part of a log cut so far, in work that no tree falls at the end of. */
+  split: number;
   spot: Spot | null;
   /** Points still to walk through. The last one is the spot itself, or the front door. */
   route: RoutePoint[];

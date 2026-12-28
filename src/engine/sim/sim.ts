@@ -1,5 +1,5 @@
 import {
-  COMMANDS, item, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  amountOf, COMMANDS, item, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
   type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -17,6 +17,7 @@ import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
 import { MOUNTAIN_Y } from './rail';
+import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { dig, type Diggings } from './mining';
@@ -25,11 +26,12 @@ import { squeezeIn, Standing } from './standing';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
+import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
 import { FOUNTAIN, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
+  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber';
   score: number;
   subjects: number[];
   caption: string;
@@ -38,6 +40,8 @@ export interface Moment {
   item?: ItemId;
   /** Shown large while the camera is on it. */
   title?: { text: string; note: string };
+  /** The tree that is about to come down, and the game time that it starts to topple. */
+  tree?: { id: number; at: number };
 }
 
 const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'level', 'winner']);
@@ -83,6 +87,7 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  readonly woodland: Woodland;
   private diggings: Diggings;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
@@ -105,6 +110,7 @@ export class Sim {
     this.world = opts.world ?? makeWorld();
     this.season = seasonAt(0);
     this.weather = weatherKindAt(0);
+    this.woodland = new Woodland(this.world.trees, this.world.spots.forest.filter((s) => s.tree === undefined));
     const sim = this;
     this.arena = new Arena({
       get time() { return sim.time; },
@@ -225,6 +231,7 @@ export class Sim {
     this.lookOutside();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
+    for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.crowd.sort(this.time);
     for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
@@ -324,6 +331,7 @@ export class Sim {
       // Seldom, because the trip is long and so is the shift. A few are always up there.
       weight('mine', 0.3 * lean(t.bold) * lean(-t.sociable)),
       weight('work', 0.9 * lean(-t.sociable)),
+      weight('chop', 0.9 * lean((t.bold - t.sociable) / 2)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
       weight('bank', c.userId ? 0 : Math.min(1, c.coins / 150)),
@@ -346,20 +354,23 @@ export class Sim {
     c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
     c.activity = activity;
     c.ordered = ordered;
-    let goalNode: number;
-    let end: { x: number; y: number; z: number } | null = null;
-    if (bunk) goalNode = this.world.boardingHouse;
-    else if (activity === 'home' && !c.homeless) goalNode = c.home;
-    else {
-      const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
-      c.spot = spot;
-      goalNode = spot.node;
-      // When every spot is taken, squeeze in beside whoever is there.
-      const others = this.standing.on(spot);
-      end = others ? squeezeIn(spot, others, activity === 'fish', this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
-      this.standing.claim(spot);
+    if (!bunk && (activity !== 'home' || c.homeless)) {
+      this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
+      return;
     }
-    this.route(c, goalNode, end);
+    this.route(c, bunk ? this.world.boardingHouse : c.home, null);
+    c.phase = 'going';
+    c.inside = false;
+  }
+
+  /** Claims a spot and sets off for it. */
+  private headFor(c: Character, spot: Spot) {
+    c.spot = spot;
+    // When every spot is taken, squeeze in beside whoever is there.
+    const others = this.standing.on(spot);
+    const end = others ? squeezeIn(spot, others, c.activity === 'fish', this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
+    this.standing.claim(spot);
+    this.route(c, spot.node, end);
     c.phase = 'going';
     c.inside = false;
   }
@@ -372,7 +383,8 @@ export class Sim {
   }
 
   private findSpot(c: Character, activity: Activity): Spot {
-    const options: Record<Exclude<Activity, 'home'>, PlaceId[]> = {
+    if (activity === 'chop') return this.woodland.findSpot(this.skill(c, 'Woodcutting'), c, this.standing, this.r, activityOf(this.schedule.open) === 'chop');
+    const options: Record<Exclude<Activity, 'home' | 'chop'>, PlaceId[]> = {
       fish: ['pier', 'beach'],
       train: ['dojo'],
       mine: ['mine'],
@@ -380,7 +392,7 @@ export class Sim {
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
       hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
     };
-    const places = options[activity as Exclude<Activity, 'home'>];
+    const places = options[activity as Exclude<Activity, 'home' | 'chop'>];
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) places.reverse();
     return this.standing.find(places, this.r);
@@ -501,8 +513,9 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
-    c.doingUntil = this.time + between(this.r, ...span[c.activity]);
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320] };
+    // Going from one tree to the next isn't a fresh start.
+    if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
 
@@ -520,7 +533,8 @@ export class Sim {
     const minutes = dt / 60;
     const live = this.schedule.live;
     const inEvent = activityOf(live) === c.activity;
-    for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
+    // Watching a tree fall teaches nobody anything.
+    if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     switch (c.activity) {
       case 'fish':
         this.drift(c, 'patient', 5 * minutes);
@@ -544,6 +558,10 @@ export class Sim {
           if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + pay);
           if (this.r() < 0.012) this.find(c, rollLoot(this.r), 'behind the counter');
         }
+        break;
+      case 'chop':
+        this.drift(c, 'bold', 3 * minutes);
+        this.chop(c, dt, inEvent ? live : null);
         break;
       case 'bank':
         if (this.time < c.doingUntil) break;
@@ -599,6 +617,83 @@ export class Sim {
       this.emit(PRIORITY.milestone, 'catch', [c], caught);
       this.moment({ kind: 'catch', score: 55 + Math.min(20, weight / 2), subjects: [c.id], caption: `${c.name} ${caught}`, place: this.placeOf(c) });
     } else if (c.userId) this.emit(PRIORITY.progress, 'catch', [c], caught);
+  }
+
+  // --- Woodcutting --------------------------------------------------------
+
+  private chop(c: Character, dt: number, contest: OpenEvent | null) {
+    const { woodland, time } = this;
+    const level = this.skill(c, 'Woodcutting'), tree = c.spot?.tree;
+    if (tree !== undefined && !woodland.stands(tree)) {
+      // Watch it come down, cheer, and go on to the next one.
+      if (time >= c.nextResult) this.nextTree(c);
+      return;
+    }
+    if (contest) contest.scores.set(c.id, (contest.scores.get(c.id) ?? 0) + (dt / 1.5) * strength(level) * between(this.r, 0.6, 1.4));
+    if (tree === undefined) {
+      // Go and see now and then whether there is room at a tree.
+      if (this.cutLog(c, 'pine', dt, level) && this.r() < 0.15) this.nextTree(c);
+      return;
+    }
+    const { spots, wood } = woodland.trees[tree];
+    const busy = spots.reduce((n, s) => n + this.standing.on(s), 0);
+    // The giant takes too long to wait for, so every log of it counts at once. With few people there, they give up on it after a while.
+    if (wood === 'elder' && this.cutLog(c, wood, dt, level) && busy < 6 && !contest && this.r() < 0.08) return this.nextTree(c);
+    if (!woodland.chop(tree, c, level, dt, busy, time)) return;
+    const at = time + CREAKS;
+    const there = this.characters.filter((o) => o.spot?.tree === tree && o.phase === 'doing');
+    for (const o of there) o.nextResult = at + TOPPLES + between(this.r, 2.5, 4.5);
+    const giant = wood === 'elder';
+    const names = there.length > 2 ? `${c.name} and ${there.length - 1} others` : there.map((o) => o.name).join(' and ');
+    this.moment({
+      kind: 'timber', score: giant ? 88 : 44 + levelFor(wood) / 25 + Math.min(4, there.length) * 2 + (there.some((o) => o.userId) ? 6 : 0),
+      subjects: there.slice(0, 5).map((o) => o.id), tree: { id: tree, at }, place: PLACE_NAMES.forest,
+      caption: `${names} ${there.length > 1 ? 'are' : 'is'} bringing down ${theTree(wood)}`,
+      ...(giant && { title: { text: 'Timber!', note: 'The elder tree is coming down' } }),
+    });
+  }
+
+  /** One log at a time, for work that no tree falls at the end of. Says whether there is another one done. */
+  private cutLog(c: Character, wood: WoodId, dt: number, level: number): boolean {
+    c.split += (dt * strength(level)) / WOODS[wood].perLog;
+    if (c.split < 1) return false;
+    c.split = 0;
+    this.takeLogs(c, wood, 1);
+    return true;
+  }
+
+  private takeLogs(c: Character, wood: WoodId, n: number) {
+    const id = logOf(wood);
+    this.gather(c, id, n);
+    c.coins += n * material(id).value;
+  }
+
+  /** On to another tree, without forgetting how long they meant to be out here. */
+  private nextTree(c: Character) {
+    this.release(c);
+    this.headFor(c, this.findSpot(c, 'chop'));
+  }
+
+  /** A tree has hit the ground: everybody gets the logs they cut. */
+  private shareOut({ plan: { id: tree, wood }, cutters }: FallenTree) {
+    const giant = wood === 'elder';
+    for (const [place, { id: who, logs }] of cutters.entries()) {
+      const c = this.characters[who];
+      // Part of a log is a chance of one, so that nobody loses by sharing a tree.
+      const n = giant ? 0 : Math.floor(logs + this.r());
+      if (c.spot?.tree === tree && c.phase === 'doing') c.cheerUntil = this.time + between(this.r, 2, 3.5);
+      if (n) {
+        this.takeLogs(c, wood, n);
+        if (c.userId) this.emit(PRIORITY.progress, 'timber', [c], `cut ${amountOf(logOf(wood), n)}`);
+      }
+      // About as often as somebody with a fishing rod: once in nine minutes of work.
+      const minutes = (logs * WOODS[wood].perLog) / strength(this.skill(c, 'Woodcutting')) / 60;
+      if ((giant && place === 0) || this.r() < minutes / 9) this.find(c, rollLoot(this.r, giant ? 15 : 0), giant ? 'in the hollow of the elder tree' : pick(this.r, HIDING_PLACES));
+      else if (c.userId && this.r() < minutes / 14) this.emit(PRIORITY.progress, 'timber', [c], pick(this.r, MISHAPS));
+    }
+    if (!giant) return;
+    const others = cutters.length - 1;
+    this.emit(PRIORITY.big, 'timber', [this.characters[cutters[0].id]], `${others > 0 ? `and ${others.toLocaleString('en')} ${others === 1 ? 'other' : 'others'} ` : ''}brought down the elder tree`);
   }
 
   /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
@@ -721,7 +816,7 @@ export class Sim {
       // New characters hear about their first few levels; after that, every tenth.
       const early = c.userId && [1, 3, 5].includes(level);
       if (level % 10 === 0 || early) {
-        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}`, { group: `${s} ${level}`, skill: s, level });
+        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}${opens(s, level)}`, { group: `${s} ${level}`, skill: s, level });
         if (level % 50 === 0) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached ${s} ${level}`, place: this.placeOf(c) });
       }
     }
@@ -814,6 +909,7 @@ export class Sim {
 
   private runSchedule() {
     const { gathering, started, ended } = this.schedule.update(this.time);
+    if (activityOf(gathering ?? null) === 'chop') this.woodland.regrowElder(this.time);
     if (gathering) {
       const { def, joined } = gathering;
       this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
@@ -894,7 +990,7 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'bank');
+    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'timber' || kind === 'bank');
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -934,6 +1030,8 @@ export class Sim {
     if (c.arena) return 'Up in the air';
     if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
+    const plot = plotAt(c.x, c.z);
+    if (plot) return PLACE_NAMES[plot.place];
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
@@ -961,6 +1059,12 @@ export class Sim {
       case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
       case 'train': return 'training at the dojo';
       case 'mine': return 'mining up in the mountains';
+      case 'chop': {
+        const tree = c.spot?.tree;
+        if (tree === undefined) return 'splitting logs in the forest';
+        const what = theTree(this.woodland.trees[tree].wood);
+        return this.woodland.stands(tree) ? `chopping at ${what}` : `watching ${what} come down`;
+      }
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
@@ -1009,7 +1113,7 @@ export class Sim {
       skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
-      activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
+      activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
@@ -1036,7 +1140,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -1136,7 +1240,20 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, mine: 0.2, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2 };
+
+/** Reads after "found a top hat". */
+const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];
+/** Small things that go wrong in the forest. */
+const MISHAPS = ['woke up a very angry owl', 'was hit on the head by a pine cone', 'lost their lunch to a squirrel', 'got sap in their hair'];
+
+const theTree = (wood: WoodId) => (wood === 'elder' ? 'the elder tree' : `${article(WOODS[wood].name)} ${WOODS[wood].name}`);
+
+/** What a new level makes possible, to go with the news of it. */
+const opens = (s: Skill, level: number) => {
+  const wood = s === 'Woodcutting' && woodAt(level);
+  return wood ? ` and can now cut ${WOODS[wood].name}` : '';
+};
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

@@ -4,11 +4,13 @@ import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import { plotAt } from './sim/plots';
 import { sleepsRough, type Moment, type Sim } from './sim/sim';
+import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep'
   /** Only in the arena. `float` is inside a beam of light. */
   | 'swing' | 'float'
   /** In the arena and in street fights. */
@@ -75,6 +77,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** How many are in bed for the night. */
   abed: number;
+  /** Trees in the forest that aren't fully grown: about to fall, lying there, or growing back. */
+  felled: Felled[];
   /** Best first. */
   liveLeaders: number[];
   /** When the town first opened, in game time: 0 or before. The hour, the season and the weather follow from it. */
@@ -113,12 +117,12 @@ export class LocalFeed implements TownFeed {
       p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
-      const pose = poseOf(c, this.sim.time);
+      const pose = poseOf(c, this.sim);
       const inEvent = this.sim.isTakingPart(c);
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${c.z < -66}|${c.y > 20}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.z > 43}|${c.z < -66}|${plotAt(c.x, c.z)?.place}|${c.y > 20}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
@@ -155,6 +159,7 @@ export class LocalFeed implements TownFeed {
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
+      felled: this.sim.woodland.felled,
       population: { residents: characters.length - players, players, asleep },
       opened: time - this.sim.age,
     };
@@ -205,7 +210,7 @@ function newPerson(c: Character): Person {
   };
 }
 
-function poseOf(c: Character, time: number): Pose {
+function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
@@ -218,6 +223,8 @@ function poseOf(c: Character, time: number): Pose {
     case 'fish': return 'fish';
     case 'train': return 'train';
     case 'mine': return 'mine';
+    // Everybody stands back while it falls.
+    case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }

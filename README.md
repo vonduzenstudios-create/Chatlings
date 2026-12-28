@@ -105,6 +105,15 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - Whoever is mining at bedtime sleeps in the bunkhouse beside the mine, also without a home of their own.
 - The gold rush lets people gather for longer than other events, because of the train ride. If the trip gets longer, raise `rushGathers` in `events.ts`.
 
+## Woodcutting
+
+`!chop` sends someone to the forest north of town. `src/engine/sim/woodland.ts` has the table of trees (`WOODS`), who goes to which tree, and when one falls and grows back. The skill that each kind takes and what a log pays are in `src/shared/materials.ts`.
+
+- Everyone at an ordinary tree gets the logs they cut once it is down. The giant elder tree takes a crowd a while, so its logs count as they are cut.
+- `src/engine/sim/places/forest.ts` lays out the trails and plants the trees, the common ones near the gate and the rare ones deep in. Trees that can be cut down are in `world.trees`, not in `world.placements`, because they come and go.
+- A tree falls towards its `yaw`, away from the people at it. `src/engine/view/woodland.ts` draws that with `tilt`, which any model in the field can use, and `src/engine/camera/timberShots.ts` finds a spot to film it from.
+- `status.felled` says which trees are down or about to be: `at` is when it topples, `CREAKS` before that it starts to creak, and `TOPPLES` after that it hits the ground.
+
 ## Chat
 
 The page address picks where chat comes from:
