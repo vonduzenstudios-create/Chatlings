@@ -130,3 +130,39 @@ it('gives a street fight the main camera from the first shove to the winner, but
   run(() => sim.schedule.open !== null && sim.time > start - EVENT_TIMING.arenaGathers + 1);
   expect(director.showing('main').kind).toBe('arena-call');
 });
+
+it('stays with a find from its reveal until its owner wears it', () => {
+  const { sim, feed, director } = film(11);
+  sim.schedule.upcoming[0].start += 3000;
+  const step = () => {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    return director.info('main', STEP);
+  };
+  let seen = 0;
+  for (let i = 0; i < 12_000 && seen < 4; i++) {
+    step();
+    const { kind, subjects } = director.showing('main');
+    if (kind !== 'loot') continue;
+    seen++;
+    const [id] = subjects;
+    const { show } = feed.people[id];
+    expect(show!.until - feed.time).toBeGreaterThan(3);
+    const { shotNumber } = director;
+    while (feed.time < show!.until) {
+      const { tags } = step();
+      expect(director.shotNumber, `cut away at ${feed.time}`).toBe(shotNumber);
+      expect(tags.some((t) => t.id === id)).toBe(true);
+      // The find floats 2.4 m up, and all of it is in the picture.
+      const { x, y, z } = feed.people[id];
+      const top = new THREE.Vector3(x, y + 2.85, z).project(director.mainCamera);
+      expect(top.y).toBeLessThan(1);
+    }
+    const { caption } = step();
+    expect(director.shotNumber).toBe(shotNumber);
+    if (show!.wears) expect(caption).toMatch(/ (put (it|them) on|is keeping it to hand)$/);
+    while (director.shotNumber === shotNumber) step();
+  }
+  expect(seen).toBe(4);
+});
