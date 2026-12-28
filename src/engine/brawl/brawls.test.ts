@@ -57,7 +57,7 @@ describe('a street fight', () => {
     // A small chance, not a certainty.
     expect(took).toBeGreaterThan(1);
     expect(took).toBeLessThan(18);
-  }, 30_000);
+  });
 
   it('leaves the loser on the ground for a few minutes, and then they carry on', () => {
     const { sim, brawl } = fight();

@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+import type { Bulk } from '../arena/island';
+import { groundHeight } from '../view/terrain';
+
+/** Room to leave between the lens and anything large. */
+const ROOM = 1.3;
+const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+
+/**
+ * Keeps a camera that moves along with somebody out of what it passes on the way: it rises over bushes and
+ * loose rocks, and swings around trees, boulders and ruins.
+ */
+export class ElbowRoom {
+  private offset = new THREE.Vector3();
+  private goal = new THREE.Vector3();
+
+  /** Moves `eye` clear. False if it is so deep inside something that only another shot will help. */
+  clear(eye: THREE.Vector3, bulky: readonly Bulk[], fresh: boolean, dt: number): boolean {
+    const { goal, offset } = this;
+    goal.set(0, 0, 0);
+    let fits = true;
+    for (const b of bulky) {
+      const dx = eye.x + goal.x - b.x, dz = eye.z + goal.z - b.z;
+      const reach = b.r + ROOM + 2;
+      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+      const d = Math.hypot(dx, dz);
+      if (b.low) {
+        // Starts to rise well before it gets there, so that nobody notices.
+        const rise = b.top + 0.5 - eye.y;
+        if (rise > 0) goal.y = Math.max(goal.y, rise * smooth((reach - d) / 2));
+      } else if (eye.y < b.top + 0.4 && d < b.r + ROOM) {
+        const out = b.r + ROOM - d;
+        if (d < b.r * 0.5) fits = false;
+        goal.x += (dx / (d || 1)) * out;
+        goal.z += (dz / (d || 1)) * out;
+      }
+    }
+    if (fresh) offset.copy(goal);
+    else offset.lerp(goal, 1 - Math.exp(-dt / 0.12));
+    eye.add(offset);
+    // It lags a little, which looks natural, but it may not end up inside.
+    for (const b of bulky) {
+      const dx = eye.x - b.x, dz = eye.z - b.z, d = Math.hypot(dx, dz), least = b.r + 0.6;
+      if (b.low || d >= least || eye.y > b.top + 0.4) continue;
+      eye.x += (dx / (d || 1)) * (least - d);
+      eye.z += (dz / (d || 1)) * (least - d);
+    }
+    eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.5);
+    return fits;
+  }
+}

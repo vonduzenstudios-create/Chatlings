@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { FIRST_ISLAND, ISLAND_NAME, islandOf, type Island } from '../arena/island';
+import { FIRST_ISLAND, ISLAND_NAME, islandOf, onIsland, type Bulk, type Island } from '../arena/island';
 import type { Spot } from '../arena/report';
 import { circleAt } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
@@ -12,6 +12,7 @@ import { groundHeight, placeIsland } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
+import { ElbowRoom } from './elbowRoom';
 import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
@@ -85,18 +86,24 @@ class Operator {
   tagTimer = 0;
   /** 0 to 1: how far the picture has moved up to make room for a large title along the bottom. */
   private room = 0;
+  private elbows = new ElbowRoom();
+  /** In the middle of a tree or a ruin. */
+  stuck = false;
 
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
     this.age = this.blocked = this.tagTimer = 0;
+    this.stuck = false;
   }
 
-  move(dt: number, titled: boolean) {
+  move(dt: number, titled: boolean, bulky: readonly Bulk[]) {
+    const fresh = this.age === 0;
     this.age += dt;
     this.room = Math.min(1, Math.max(0, this.room + (titled ? dt : -dt) / 0.6));
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
+    if (onIsland(pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
     camera.lookAt(pose.at);
@@ -115,6 +122,8 @@ export class Director {
   private flown: string[] = [];
   private around: Surroundings;
   private island: Island;
+  /** What is on it that a camera could end up inside of. */
+  private bulky: readonly Bulk[] = [];
   private crates = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
@@ -140,7 +149,7 @@ export class Director {
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
       if (this.isOver(op, which)) this.cut(op, which);
-      op.move(dt, which === MAIN && this.title() !== null);
+      op.move(dt, which === MAIN && this.title() !== null, this.bulky);
       this.watchTheView(op, dt);
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
@@ -150,6 +159,7 @@ export class Director {
   private visit(island: Island): Island {
     placeIsland(island);
     this.around.blockers = [...this.blockers, ...island.blockers];
+    this.bulky = island.bulky;
     return (this.island = island);
   }
 
@@ -164,6 +174,7 @@ export class Director {
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
+    this.bulky = [...this.island.bulky, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
     this.around.blockers = [...this.blockers, ...this.island.blockers, ...big.map(({ kind, x, z }) => {
       const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
       // Smaller than they are, or everyone reaching into one would count as hidden.
@@ -192,6 +203,7 @@ export class Director {
       const [a, b] = shot.subjects.map((id) => this.feed.people[id]);
       if (Math.hypot(a.x - b.x, a.z - b.z) > 3.2) return true;
     }
+    if (op.stuck && age > 1 && !this.title()) return true;
     if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
