@@ -47,6 +47,15 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 - **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
 - OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
 
+## Saved characters
+
+With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
+
+- The town doesn't open until it has the characters, so it needs the internet to start. Losing the connection later is harmless: changes wait for the next save.
+- After a crash or a power cut, up to half a minute is lost, and the next start waits up to 25 seconds to be sure the old town is gone.
+- Only the town that started last may save. A version from before saving can't connect to the database any more once there are saves. To go back to one, or to start with an empty town, delete everything in `private.saves` first.
+- Pretend chat is never saved.
+
 ## Chat
 
 The page address picks where chat comes from:

@@ -15,7 +15,7 @@ export interface TownLinkOptions {
   url: string;
   /** The secret key: it may do anything in the database, so it stays on the computer that runs the town. */
   secretKey: string;
-  /** Differs every time the town starts. The database forgets the characters of an earlier run. */
+  /** Differs every time the town starts. The database listens to one run at a time. */
   run: string;
   fetch?: typeof fetch;
   log?: (line: string) => void;
@@ -47,20 +47,26 @@ export class TownLink {
   private state = '';
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
+  /** The round trip under way, or the last one. */
+  private trip: Promise<unknown> = Promise.resolve();
 
   constructor(private options: TownLinkOptions) {}
 
   start(): void {
     const again = async () => {
-      const wait = await this.sync();
+      const trip = this.sync();
+      this.trip = trip;
+      const wait = await trip;
       if (!this.stopped) this.timer = setTimeout(again, wait);
     };
     void again();
   }
 
-  stop(): void {
+  /** Resolves when nothing is on its way to the database any more. */
+  async stop(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.timer);
+    await this.trip;
   }
 
   /** One round trip. Returns how long to wait before the next one. */

@@ -12,6 +12,7 @@ import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
+import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
@@ -53,6 +54,8 @@ const FISH: { name: string; level: number; max: number }[] = [
 
 export class Sim {
   time = 0;
+  /** When the town first opened, on this clock. Earlier runs of the town put it before 0. */
+  private opened = 0;
   readonly world: World;
   readonly characters: Character[] = [];
   readonly byUser = new Map<string, Character>();
@@ -807,10 +810,65 @@ export class Sim {
     this.choose(c);
     if (c.activity === 'home') c.doingUntil = between(r, 1, 40);
     // Start with the day already under way instead of fifty front doors opening at once.
-    if (r() < 0.7 && c.activity !== 'home') {
-      const end = c.route[c.route.length - 1];
-      this.putAt(c, end.x, end.y, end.z, c.spot!.node);
-      this.arrive(c);
+    if (r() < 0.7 && c.activity !== 'home') this.skipWalk(c);
+  }
+
+  /** Puts someone where they were going. */
+  private skipWalk(c: Character) {
+    const end = c.route.at(-1);
+    if (end) this.putAt(c, end.x, end.y, end.z, c.spot?.node ?? c.home);
+    this.arrive(c);
+  }
+
+  // --- Keeping people while the town is off --------------------------------
+
+  /** Seconds the town has been open, over all its runs. */
+  get age() { return this.time - this.opened; }
+
+  /** What to keep of someone, and the name to keep it under. */
+  save(id: number): { key: string; data: SavedCharacter } {
+    const c = this.characters[id];
+    const bonds = Object.fromEntries([...this.bonds[id]].filter(([, bond]) => bond).map(([other, bond]) => [keyOf(this.characters[other]), bond]));
+    return { key: keyOf(c), data: pack(c, this.opened, bonds) };
+  }
+
+  /**
+   * Brings everyone back who was saved, busy with what they were doing. For a town that has only just been made.
+   * Residents take up the life of the resident who has their name now.
+   */
+  restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age: number) {
+    // Should the age have been lost, then nobody can have been born later than now.
+    for (const { bornAt } of saves.values()) age = Math.max(age, bornAt ?? 0);
+    this.opened = this.time - age;
+    const byKey = new Map(this.characters.map((c) => [keyOf(c), c]));
+    const back: [Character, Partial<SavedCharacter>][] = [];
+    for (const [key, saved] of saves) {
+      let c = byKey.get(key);
+      if (!c) {
+        // A resident from before the town had fewer of them.
+        if (key.startsWith('resident:')) continue;
+        byKey.set(key, (c = this.makeCharacter(saved.name ?? key, key)));
+      }
+      back.push([c, saved]);
+    }
+    for (const [c, saved] of back) {
+      const before = c.home;
+      const { activity, ordered } = unpack(c, saved, this.opened);
+      if (!this.world.homes.includes(c.home)) c.home = before;
+      this.release(c);
+      const home = this.world.nodes[c.home];
+      this.putAt(c, home.x, home.y, home.z, home.id);
+      c.activity = 'home';
+      if (activity !== 'home' && !c.asleep) this.assign(c, activity, ordered);
+      c.ordered = ordered && !c.asleep;
+      this.skipWalk(c);
+      // What they felt when the town closed, and nothing they were made with.
+      for (const other of this.bonds[c.id].keys()) this.bonds[other].delete(c.id);
+      this.bonds[c.id].clear();
+    }
+    for (const [c, saved] of back) for (const [key, bond] of Object.entries(saved.bonds ?? {})) {
+      const other = byKey.get(key);
+      if (other && other !== c) this.setBond(c.id, other.id, bond);
     }
   }
 }
