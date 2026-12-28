@@ -7,10 +7,11 @@ import type { Clip } from '../shared';
 import { parseNotes } from './band/theory';
 import { TIPTOE } from './band/tunes';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
+import { babble, grunt, number, shout, sneeze, sob, timber, voiceOf } from './effects/voices';
 import { moodOf, type Jukebox } from './jukebox';
 import { ChairsMusic } from './chairs';
 import type { Desk } from './desk';
+import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { ScrapyardSounds } from './scrapyard';
@@ -53,6 +54,8 @@ describe('sounds made from scratch', () => {
     sound(shout(voiceOf(5), r));
     sound(sob(voiceOf(6), r));
     sound(timber(voiceOf(7), r));
+    sound(number(voiceOf(7), r));
+    sound(sneeze(voiceOf(7), r));
     for (const kind of ['effort', 'ouch', 'down', 'hey'] as const) sound(grunt(voiceOf(8), kind, r));
   });
 });
@@ -139,6 +142,18 @@ it('breaks each floe once, in time, and not too many of them', () => {
   expect(run(2, { breaks: [[4, 303.5]] })).toEqual([['iceCreak', 302.4], ['iceBreak', 303.5]]);
   expect(run(3, { breaks: [[4, 303.5]], bolt: { at: 305, x0: 0, z0: 0, x1: 1, z1: 1 } })).toEqual([['bolt', 305]]);
   expect(run(1, { breaks: Array.from({ length: 20 }, (_, i) => [i, 308]) }).filter(([name]) => name === 'iceBreak').length).toBeLessThan(7);
+});
+
+it('sighs with whoever is found on camera, but not for everybody', () => {
+  let sighs = 0;
+  const hide = new HideMusic({ duck: () => {} } as unknown as Desk, { sting: () => ++sighs } as unknown as Jukebox);
+  const at = (time: number, marks: object[], subjects: number[]) => hide.update({ time, shot: { subjects }, status: { game: { id: 'hide', left: 9, facts: { marks } } } } as unknown as Scene);
+  at(400, [{ id: 3, kind: 'found', at: 399.9 }], [8]);
+  expect(sighs).toBe(0);
+  at(410, [{ id: 4, kind: 'found', at: 409.9 }, { id: 3, kind: 'found', at: 399.9 }], [4, 8]);
+  at(410.1, [{ id: 4, kind: 'found', at: 409.9 }], [4, 8]);
+  at(412, [{ id: 5, kind: 'found', at: 411.9 }], [5]);
+  expect(sighs).toBe(1);
 });
 
 describe('the music', () => {

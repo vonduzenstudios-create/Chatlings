@@ -485,6 +485,8 @@ export const STINGERS = {
       { by: 'xylophone', level: 0.6, notes: 'r:2 C6:.5 A5:.5 F#5:.5 Eb5:.5 C5:.5 A4:.5 F#4:.5 Eb4:.5' }, { by: 'bassoon', level: 0.7, notes: 'r:6 A2 r D2:2' },
     ],
   },
+  /** Oh well. */
+  found: { bpm: 132, parts: [{ by: 'mutedTrumpet', level: 0.65, notes: 'A4 G#4 G4 F#4:3' }, { by: 'bassoon', level: 0.6, notes: 'D3 C#3 C3 B2:3' }, { by: 'xylophone', level: 0.4, notes: 'r:3 F#5:.5 r:.5 D5:.5' }] },
   dish: {
     bpm: 116,
     parts: [{ by: 'bells', level: 0.5, notes: 'G5 C6:4' }, { by: 'celesta', level: 0.5, notes: 'r C5:.5 E5:.5 G5:3' }, { by: 'clarinet', level: 0.5, notes: 'r:2 E5:.5 F5:.5 G5:3' }, { by: 'bassoon', level: 0.5, notes: 'r:2 G3 C3:3' }],

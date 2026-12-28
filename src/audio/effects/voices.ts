@@ -1,4 +1,4 @@
-import { add, filter, finish, loop, mix, RATE, silence, type Rng, type Sound } from './dsp';
+import { add, decay, filter, finish, loop, mix, noise, RATE, shape, silence, type Rng, type Sound } from './dsp';
 
 /** The language of the town: nobody has ever understood a word of it. */
 
@@ -88,6 +88,23 @@ export function grunt(v: Voice, kind: 'effort' | 'ouch' | 'down' | 'hey', r: Rng
   const s = kind === 'effort' ? one(0.16, ah, ah, 1.5, 'hiss') : kind === 'ouch' ? one(0.22, ah, oo, 1.7, 'open') : kind === 'down' ? one(0.6, oh, oo, 1.25, 'open') : one(0.3, VOWELS[1], ah, 1.6, 'hiss');
   const out = speak(s.length + 0.06, [s, { ...s, at: s.length * 0.55, length: s.length * 0.45, pitch: s.pitch * (kind === 'down' ? 0.55 : 0.75), start: 'open', from: s.to }], v, r);
   return finish(out, 0.8);
+}
+
+/** One number, said by somebody with their face against a wall. */
+export function number(v: Voice, r: Rng): Sound {
+  const pitch = v.pitch * (1.35 + r() * 0.12);
+  return finish(speak(0.36, [{ at: 0.01, length: 0.3, from: pickOne(VOWELS, r), to: pickOne(VOWELS, r), pitch, start: pickOne(['stop', 'hum', 'hiss'] as const, r), level: 1 }], v, r), 0.8);
+}
+
+/** Two hitches, a pause for hope, and then all of it. The sneeze itself comes at 0.98 seconds, as in the animation. */
+export function sneeze(v: Voice, r: Rng): Sound {
+  const [ah, , , , , oo] = VOWELS;
+  const voice = speak(1.5, [
+    { at: 0.06, length: 0.2, from: ah, to: ah, pitch: v.pitch * 1.25, start: 'open', level: 0.4 },
+    { at: 0.42, length: 0.3, from: ah, to: ah, pitch: v.pitch * 1.6, start: 'open', level: 0.55 },
+    { at: 0.98, length: 0.34, from: ah, to: oo, pitch: v.pitch * 1.9, start: 'hiss', level: 1.1 },
+  ], v, r);
+  return finish(add(voice, filter(shape(noise(0.3, r), (t) => decay(t, 0.05, 0.004)), 'high', 2300), 0.96, 0.7), 0.85);
 }
 
 /** Advice for somebody who is in a fight. */

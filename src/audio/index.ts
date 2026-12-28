@@ -4,8 +4,10 @@ import { ITEMS } from '../shared';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
+import { BeastSounds } from './beast';
 import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
+import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
@@ -36,6 +38,8 @@ export class Sound {
   private town: TownSounds;
   private chairs: ChairsMusic;
   private ice: IceSounds;
+  private beast: BeastSounds;
+  private hide: HideMusic;
   private cheese: CheeseSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
@@ -57,6 +61,8 @@ export class Sound {
     this.town = new TownSounds(this.desk, () => this.tiptoe());
     this.chairs = new ChairsMusic(this.jukebox, this.town);
     this.ice = new IceSounds(this.desk, this.town);
+    this.beast = new BeastSounds(this.desk, this.jukebox, this.town);
+    this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
@@ -73,11 +79,11 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted', 'dish']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted', 'dish', 'found']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
-    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples']);
+    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe']);
   }
 
   setMix(mix: Mix) {
@@ -108,6 +114,8 @@ export class Sound {
     this.jukebox.set(moodOf(scene), scene.night);
     this.chairs.update(scene);
     this.ice.update(scene);
+    this.beast.update(scene);
+    this.hide.update(scene);
     this.cheese.update(scene);
     this.town.update(scene, dt);
   }

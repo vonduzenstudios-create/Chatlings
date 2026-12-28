@@ -10,7 +10,7 @@ import type { Clip, ItemId, Vec3 } from '../shared';
 import { ScrapyardSounds } from './scrapyard';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, shout, sob, timber, voiceOf, type Mood } from './effects/voices';
+import { babble, grunt, number, shout, sneeze, sob, timber, voiceOf, type Mood } from './effects/voices';
 
 /** What the main camera can hear: the sea, the train, footsteps, people talking. Everything fades with distance. */
 
@@ -22,7 +22,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'number' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -44,6 +44,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   eat: { every: 3, at: [[0.95, 'slurp'], [1.85, 'spoon']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
+  count: { every: 1, at: [[0.02, 'number']] },
   strut: { every: 0.72, at: [[0, 'step'], [0.36, 'step']] },
   plop: { every: 0.6, at: [[0.29, 'plop']] },
   swim: { every: 1, at: [[0.1, 'paddle'], [0.6, 'paddle']] },
@@ -398,6 +399,9 @@ export class TownSounds {
       this.at(scene, 'dip', p, 0.32, 10);
       if (clip === 'cling') this.say(scene, p, 'hey', 0.4);
     }
+    if (clip === 'sneeze') this.voice(scene, p, 'sneeze', 0.6, () => sneeze(voiceOf(p.id), this.random));
+    if (clip === 'found') this.say(scene, p, 'hey', 0.5);
+    if (clip === 'net') this.at(scene, 'swish', head, 0.3, 9, 0.4);
     if (clip === 'leap' && this.random() < 0.5) this.say(scene, p, 'effort', 0.3);
     if (clip === 'bumped') {
       this.at(scene, 'land', p, 0.4, 10, 0.3);
@@ -454,6 +458,7 @@ export class TownSounds {
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
         return;
       // A whole table of soup eaters would be unbearable. One at a time is a character trait.
+      case 'number': return this.voice(scene, p, `number${Math.floor(this.random() * 6)}`, 0.42, () => number(voiceOf(p.id), this.random));
       case 'teeth':
         if (this.rested('teeth', 0.7)) this.at(scene, 'chatter', head, 0.16, 7);
         return;
