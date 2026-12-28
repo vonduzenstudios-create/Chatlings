@@ -1,4 +1,5 @@
 import type { GameId, GameRules } from './game';
+import { HIDE } from './hide/hide';
 
-/** Every game there is. To add one, see "Games" in the README. */
-export const GAMES: Partial<Record<GameId, GameRules>> = {};
+/** Every game that can be played. A new one needs a line here, one in EVENTS and one in the list of commands. */
+export const GAMES: Partial<Record<GameId, GameRules>> = { hide: HIDE };
