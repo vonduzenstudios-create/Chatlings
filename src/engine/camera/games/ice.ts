@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FREEZES_FOR, ICE_TOP, iceField, type IceFacts } from '../../games/ice/field';
-import { PLACE } from '../../games/ice/ice';
+import { DIVE_Y, PLACE } from '../../games/ice/ice';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { duelRig } from '../arenaShots';
 import { bestAngle, glide, orbit, type Rig, type Surroundings } from '../rigs';
@@ -63,7 +63,7 @@ export const ICE_CAMERA: GameCamera = {
       case 'last-two': return dry(duelRig(s, spot.subjects, true)!);
       // From the ice, looking down at whoever hangs on to it.
       case 'cling': case 'back': return round(s, [first], 4.4, 1.7, 0.15, 2);
-      case 'splash': return round(s, [first], 6, 2.6, 0.15);
+      case 'splash': return above(s, first, round(s, [first], 6, 2.6, 0.15));
       case 'crowd': return round(s, [first], 7.5, 2.4 + s.random() * 2, 0.15);
       case 'alone': case 'leap': case 'slip': return round(s, [first], 5.6, 0.7 + s.random() * 1.6, 0.15);
       case 'bowled': return round(s, spot.subjects, 5.6, 1.8, 0.1);
@@ -79,6 +79,17 @@ function round(s: Surroundings, ids: GameSpot['subjects'], radius: number, low: 
   const turn = (s.random() < 0.5 ? -1 : 1) * 0.07;
   const angle = bestAngle(s, ids, radius, height, { turn, seconds: 8, push, face }) ?? s.random() * Math.PI * 2;
   return dry(orbit(s, ids, { angle, radius, height, turn, fov: 42, push, seconds: 8 }));
+}
+
+/** Stays where it is once they swim off under the ice, because there is nothing to see of them there. */
+function above(s: Surroundings, id: number, rig: Rig): Rig {
+  let gone = false;
+  return {
+    move(t, dt, out) {
+      if (!gone) rig.move(t, dt, out);
+      gone ||= t > 1.5 && s.people[id].y < DIVE_Y + 0.4;
+    },
+  };
 }
 
 /** Keeps the camera itself out of the water, whoever it follows down there. */

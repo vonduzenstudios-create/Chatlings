@@ -73,7 +73,7 @@ const GRABS = 0.36;
 const HAULS_OUT = 0.6;
 /** Feet, when only head and shoulders are above the water. */
 const SWIM_Y = -1.62;
-const DIVE_Y = -2.5;
+export const DIVE_Y = -2.5;
 const CLING_Y = ICE_TOP - 1.25;
 const SWIMS = 1.9;
 
