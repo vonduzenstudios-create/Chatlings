@@ -400,7 +400,8 @@ export class Sim {
     const places = options[activity as Exclude<Activity, 'home'>];
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) places.reverse();
-    return this.standing.find(places, this.r);
+    // The six stoves fill up before the pots outside, so that the cookhouse looks alive.
+    return this.standing.find(places, this.r, activity === 'cook' ? 3 : undefined);
   }
 
   private release(c: Character) {

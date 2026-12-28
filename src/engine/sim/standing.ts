@@ -76,9 +76,9 @@ export class Standing {
   free(place: Place, most: number) { return this.places[place].free(most); }
 
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
-  find(places: Place[], r: Rng): Spot {
+  find(places: Place[], r: Rng, choice = CHOICE): Spot {
     for (const p of places) {
-      const free = this.free(p, CHOICE);
+      const free = this.free(p, choice);
       if (free.length) return pick(r, free);
     }
     // The pier has no room to squeeze in.
@@ -129,7 +129,8 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
   const fill = (around: Spot[], each: (x: number, z: number, nearest: Spot) => void) => {
     const xs = around.map((s) => s.x), zs = around.map((s) => s.z);
     const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, z0 = Math.min(...zs) - 1, z1 = Math.max(...zs) + 1;
-    const level = ground.at(around.find((s) => ground.at(s.x, s.z) !== null)!.x, around.find((s) => ground.at(s.x, s.z) !== null)!.z)!;
+    const open = around.find((s) => ground.at(s.x, s.z) !== null);
+    const level = open ? ground.at(open.x, open.z)! : around[0].y;
     for (const round of [0, 1, 2]) for (let j = 0; z0 + j * 0.62 <= z1; j++) for (let i = 0; x0 + i * 0.68 <= x1; i++) {
       if ((i % 2 ? 2 : j % 2) !== round) continue;
       const x = x0 + (i + (j % 2) / 2) * 0.68, z = z0 + j * 0.62, y = ground.at(x, z);
