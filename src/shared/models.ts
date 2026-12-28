@@ -110,6 +110,22 @@ export interface Animals {
   prepare(camera: Camera, pixels?: number): void;
 }
 
+/** Stirring lifts its head within 1.5 seconds and then holds still, listening. All the others go on until the next. */
+export type GuardDogClip = 'asleep' | 'stirring' | 'awake' | 'barking';
+
+/** The giant dog on a chain that guards the scrapyard. It lies, sits and leaps on one spot, facing its yaw. */
+export interface GuardDog {
+  readonly object: Object3D;
+  /** The chain runs to the stake: a place in the world, or left out for one just behind the dog. It is as long as the leap needs. */
+  setTransform(x: number, y: number, z: number, yaw: number, stake?: { x: number; y: number; z: number }): void;
+  play(clip: GuardDogClip): void;
+  /** Turns its head while awake or barking: radians from straight ahead, to its left if above 0. It turns there smoothly. */
+  look(angle: number): void;
+  setNight(night: number): void;
+  update(dt: number): void;
+  prepare(camera?: Camera): void;
+}
+
 export interface Models { field: Field; crowd: Crowd; animals: Animals }
 /** src/models/index.ts exports a function of this type, called createModels. */
 export type CreateModels = () => Promise<Models>;

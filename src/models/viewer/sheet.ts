@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { ITEMS, noGear, type AnimalClip, type AnimalKind, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
+import { ITEMS, noGear, type AnimalClip, type AnimalKind, GuardDogClip, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
 import { Herd } from '../animals';
 import { Beast } from '../beast';
+import { GuardDog } from '../guardDog';
 import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
@@ -154,6 +155,39 @@ function beasts(shots: [BeastClip, number][], o: SheetOptions = {}) {
   return renderer.info.render.triangles;
 }
 
+/** The guard dog, one per cell: [clip, seconds into it, look]. With a person next to it, for size. */
+function guardDogs(shots: [GuardDogClip, number, number?, number?][], o: SheetOptions = {}) {
+  const cell = o.cell ?? 400, cols = o.cols ?? 4, rows = Math.ceil(shots.length / cols);
+  const { renderer, scene } = stage, crowd = new PeopleCrowd();
+  stage.night(o.night ?? 0);
+  scene.add(crowd.object);
+  crowd.pose(crowd.add(randomLook(4)), 'idle', 0.3);
+  crowd.setTransform(0, 1.7, 0.04, 0.3, 0.3);
+  crowd.update(0);
+  renderer.setSize(cell * cols, cell * rows, false);
+  renderer.setScissorTest(true);
+  const cam = new THREE.PerspectiveCamera(25, 1, 0.1, 5000), at = new THREE.Vector3(0, 1.2, 0.2);
+  stage.lightAt(at, 6);
+  shots.forEach(([clip, t, look, turn], i) => {
+    const dog = new GuardDog();
+    scene.add(dog.object);
+    dog.setNight(o.night ?? 0);
+    dog.play(clip);
+    dog.look(look ?? 0);
+    for (let k = 0; k < 60; k++) dog.update(t / 60);
+    stage.frame(cam, at, (o.far ?? 1) * 2.9, turn ?? o.turn ?? 0.6, o.tilt ?? 0.15);
+    dog.prepare(cam);
+    crowd.prepare(cam);
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    renderer.setViewport(x, y, cell, cell);
+    renderer.setScissor(x, y, cell, cell);
+    renderer.render(scene, cam);
+    scene.remove(dog.object);
+  });
+  scene.remove(crowd.object);
+  return renderer.info.render.triangles;
+}
+
 /** Animals at a moment of a clip, one per cell: [kind, clip, 0 to 1, seed, turn]. `far` 2 or 3 shows the simpler shapes. */
 function animals(shots: [AnimalKind, AnimalClip, number, number?, number?][], o: SheetOptions & { size?: number; lod?: Lod } = {}) {
   const cell = o.cell ?? 260, cols = o.cols ?? 7, rows = Math.ceil(shots.length / cols);
@@ -281,4 +315,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, load, beasts, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

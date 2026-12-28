@@ -9,4 +9,5 @@ export * from './people/looks';
 /** Everything the world view draws: the town, the people and the animals. */
 export const createModels: CreateModels = async () => ({ field: new WorldField(), crowd: new PeopleCrowd(), animals: new Herd() });
 export { Beast } from './beast';
+export { GuardDog } from './guardDog';
 export { BEAST, type BeastClip } from './catalogue';
