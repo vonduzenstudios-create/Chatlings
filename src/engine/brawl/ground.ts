@@ -1,6 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
-import { inSquare, onStreet, PIER, PLATFORM, RAIL_Z, SHORE_Z, SQUARE, type World } from '../sim/world';
+import { inSquare, onStreet, PIER, PLATFORM, RAIL_Z, sandHeight, SHORE_Z, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
 
@@ -147,13 +147,13 @@ export class Ground {
 function height(x: number, z: number): number | null {
   const besidePier = Math.abs(x - PIER.x);
   if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
-  if (z > SHORE_Z - 0.2 || Math.abs(z - RAIL_Z) < 2.6) return null;
+  if (z > SHORE_Z + 2 || Math.abs(z - RAIL_Z) < 2.6) return null;
   const { x0, x1, z0, z1, y } = PLATFORM;
   if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) return x > x0 + BODY && x < x1 - BODY && z > z0 + BODY && z < z1 - BODY ? y : null;
   if (inSquare(x, z)) return SQUARE.y;
   if (x > 26.5 && x < 45.5 && z > 9 && z < 22) return 0.05;
   const down = Math.min(1, Math.max(0, (z - 42) / 4));
-  return -0.3 * down * down * (3 - 2 * down);
+  return sandHeight(z, -0.3 * down * down * (3 - 2 * down));
 }
 
 /** In the way of cars. */
