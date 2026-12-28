@@ -24,3 +24,7 @@ export const BOARDING_HOUSE: Vec3 = { x: 50, y: MOUNTAIN_Y, z: -181 };
 
 export const isOn = (p: Plot, x: number, z: number, margin = 0) => Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin;
 export const onPlot = (x: number, z: number, margin = 0) => Object.values(PLOTS).some((p) => isOn(p, x, z, margin));
+
+const ALL = Object.values(PLOTS);
+/** The plot that somebody is on, if any. */
+export const plotAt = (x: number, z: number): Plot | undefined => ALL.find((p) => isOn(p, x, z));
