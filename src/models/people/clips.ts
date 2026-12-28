@@ -1,7 +1,7 @@
 import type { Clip } from '../../shared';
 import type { Mood } from './body';
 import { ROD_TILT } from './held';
-import { B, type Pose } from './rig';
+import { B, HIP_Y, type Pose } from './rig';
 
 /**
  * Every animation, written as a pose for each moment. `u` runs from 0 to 1 over the clip and `t` is seconds.
@@ -94,6 +94,16 @@ function walk(p: Pose, u: number, k = 1) {
 function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
   p.hips.dy = -deep;
   p.stand(wide, { z: front }, { z: -front });
+}
+
+/** Flat on the back with the eyes shut, as `knocked-down` ends. */
+const flat = (p: Pose) => CLIPS['knocked-down'].pose(p, 1, CLIPS['knocked-down'].seconds);
+
+/** Puts the hips at a height and distance from the feet, with the body leaning by `lean` (0 upright, below 0 backwards). */
+function hipsAt(p: Pose, y: number, z: number, lean: number) {
+  p.root.x = lean;
+  p.root.dy = y - HIP_Y * Math.cos(lean);
+  p.root.dz = z - HIP_Y * Math.sin(lean);
 }
 
 /** The clips the game asks for, plus a few used only for portraits. */
@@ -412,6 +422,116 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.leg('L', 0.3 * Math.sin(fall * Math.PI) + 0.35 * fall, 0.16 * fall, 0.75 * fall, -0.2);
       p.leg('R', 0.9 * Math.sin(fall * Math.PI) + 0.05 * fall, 0.22 * fall, 0.1 * fall, -0.25);
       p.eyes.sy = 1 - fall * 0.9;
+    },
+  },
+  'out-cold': {
+    seconds: 4, mood: 'gasp', empty: true,
+    pose(p, u) {
+      flat(p);
+      const b = (1 - cos(u)) / 2;
+      p.chest.sz = 1 + b * 0.055;
+      p.chest.sx = 1 + b * 0.02;
+      p.head.x -= b * 0.03;
+      // Snoring a little.
+      p.mouth.sy = 0.8 + b * 0.5;
+    },
+  },
+  'get-up': {
+    seconds: 2.4, once: true, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // Sit up, gather the feet, push off the knees, sway, and feel for the bump.
+      flat(p);
+      const k = (...ks: Key[]) => key(u, ks);
+      const from = { head: [p.head.x, p.head.y], arm: [0, 1.45, 0.45, 0, 1.8, 0.75] };
+      hipsAt(p, k([0.04, 0.152], [0.26, 0.16], [0.36, 0.2], [0.5, 0.33], [0.68, 0.588]), k([0.04, -0.75], [0.26, -0.5], [0.36, -0.42], [0.5, -0.13], [0.68, 0]), k([0.04, p.root.x], [0.28, -0.12], [0.4, 0.35], [0.5, 0.6], [0.7, 0]));
+      const woozy = k([0.5, 0], [0.66, 1], [0.86, 0.35], [1, 0.15]);
+      p.root.z = woozy * 0.05 * sin(u, 2.6);
+      p.chest.set(k([0, 0], [0.12, 0.3], [0.28, 0.32], [0.5, 0.35], [0.7, 0.04]), 0, -woozy * 0.08 * sin(u, 2.6));
+      p.head.set(k([0, from.head[0]], [0.1, 0.45], [0.28, 0.15], [0.5, -0.5], [0.7, 0.1], [1, 0.12]), k([0.05, from.head[1]], [0.25, 0]), woozy * 0.2 * sin(u, 2.6, 0.1) + k([0.72, 0], [0.8, 0.16]));
+      // Feet slide in under the body and then stay put.
+      const inL = k([0.12, 0], [0.34, 1]), inR = k([0.2, 0], [0.42, 1]);
+      const at = (a: number, b: number, q: number) => a + (b - a) * q;
+      p.footL = { x: at(0.171, 0.12, inL), y: at(0.133, 0.1, inL), z: at(-0.289, 0, inL), bend: [0.15, 0.7, 0.7] };
+      p.footR = { x: at(-0.209, -0.12, inR), y: at(0.142, 0.1, inR), z: at(-0.263, 0, inR), bend: [-0.15, 0.7, 0.7] };
+      p.flatL = at(-0.95, 0, inL);
+      p.flatR = at(-1.25, 0, inR);
+      // Hands: flung out, then on the ground behind, on the knees, and one to the head.
+      const [lf, lo, lb, rf, ro, rb] = from.arm;
+      p.arm('L', k([0.02, lf], [0.2, -0.75], [0.32, -0.6], [0.48, 0.75], [0.7, 0.05]), k([0.02, lo], [0.2, 0.35], [0.7, 0.16]), k([0.02, lb], [0.2, 0.15], [0.48, 0.7], [0.7, 0.25]));
+      p.arm('R', k([0.02, rf], [0.2, -0.75], [0.32, -0.6], [0.48, 0.75], [0.62, 0.3]), k([0.02, ro], [0.2, 0.35], [0.6, 0.2]), k([0.02, rb], [0.2, 0.15], [0.48, 0.7], [0.62, 0.6]));
+      if (u > 0.6) {
+        const up = k([0.6, 0], [0.8, 1]), rub = k([0.78, 0], [0.84, 1]);
+        p.t[B.armR].dy = 0.03 * up;
+        p.handR = { x: -0.31 - 0.07 * Math.sin(up * Math.PI) - up * 0.02, y: 0.53 + up * 0.83 + rub * 0.03 * sin(u, 11), z: 0.18 - up * 0.17 + rub * 0.045 * cos(u, 11), bend: [-1, -0.1 - (1 - up) * 0.8, 0.25 - (1 - up) * 0.7] };
+      }
+      p.eyes.sy = k([0.02, 0.1], [0.08, 0.7], [0.12, 0.15], [0.2, 1], [0.76, 1], [0.8, 0.35]);
+      p.brows.dy = 0.01;
+    },
+  },
+  film: {
+    seconds: 7, mood: 'gasp',
+    pose(p, u, t) {
+      // Phone in front of the face, following what happens. Then up on the toes to film over the heads in front.
+      const up = key(u, [[0.52, 0], [0.6, 1], [0.84, 1], [0.93, 0]]);
+      const pan = key(u, [[0, 0], [0.1, 0.24], [0.2, 0.2], [0.3, -0.26], [0.42, -0.2], [0.52, 0.05], [0.66, 0.18], [0.78, -0.18], [0.9, 0], [1, 0]]);
+      const b = sin(u, 3);
+      p.root.dy = up * 0.07;
+      p.hips.dy = -0.012 + b * 0.004;
+      p.stand(0.125, { y: 0.1 + up * 0.07, z: 0.03 }, { y: 0.1 + up * 0.07, z: -0.03 });
+      p.flatL = p.flatR = up * 0.5;
+      p.chest.set(-0.03 - up * 0.05, pan * 0.7, up * 0.1);
+      p.head.set(0.02 - up * 0.3, pan * 0.35 - up * 0.12, -0.05 - up * 0.02);
+      const swing = Math.sin(pan * 0.9), lift = (a: number, z: number) => a + (z - a) * up;
+      p.t[B.armR].dy = up * 0.1;
+      p.handR = { x: lift(-0.1, -0.27) + swing * 0.3, y: lift(1.125, 1.62) + b * 0.004, z: lift(0.34, 0.16), bend: [-0.9, -0.6, 0.1] };
+      p.aim = { tilt: lift(1.5, 1.85), turn: pan * 1.05 };
+      // The other hand steadies it, or hangs by the side.
+      p.handL = { x: lift(0.0, 0.3) + swing * 0.3, y: lift(1.08, 0.62), z: lift(0.33, 0.06), bend: [0.8, -0.8, -0.1] };
+      p.brows.dy = 0.012 + 0.006 * Math.max(0, sin(u, 2));
+      blink(p, t, [1.3, 3.1, 5.2]);
+    },
+  },
+  sob: {
+    seconds: 3.6, mood: 'wail', empty: true,
+    pose(p, u) {
+      // Face in the hands, then a howl at the sky with a wipe of the eyes.
+      const howl = key(u, [[0.5, 0], [0.62, 1], [0.86, 1], [0.98, 0]]);
+      const shake = sin(u, 13), gulp = Math.max(0, sin(u, 4));
+      stand(p, u);
+      p.hips.dy = -0.05 + 0.02 * howl;
+      p.stand(0.1, { z: 0.02 }, { z: -0.02 });
+      p.chest.set(0.34 - howl * 0.32 - gulp * 0.05, howl * 0.3, 0.02 * shake);
+      p.head.set(0.3 - howl * 0.55 + 0.03 * shake, howl * (0.1 * sin(u, 4) - 0.3), 0.03 * shake);
+      const shrug = 0.03 + 0.014 * shake + 0.02 * gulp;
+      p.t[B.armL].dy = p.t[B.armR].dy = shrug;
+      p.t[B.armL].dz = 0.05;
+      p.t[B.armR].dz = 0.05 + howl * 0.03;
+      const wipe = howl * 0.05 * sin(u, 7), mix = (a: number, z: number) => a + (z - a) * howl;
+      p.handL = { x: mix(0.12, 0.3), y: mix(1.1, 0.72), z: mix(0.47, 0.16), bend: [0.7, -0.8, -0.1] };
+      p.handR = { x: mix(-0.12, -0.1) + wipe, y: mix(1.1, 1.24), z: mix(0.47, 0.36), bend: [-0.9, -0.5, 0.1] };
+      p.eyes.sy = 0.14;
+      p.brows.dy = 0.016;
+      p.mouth.sy = 0.8 + howl * 0.45 + 0.12 * shake;
+      p.mouth.sx = 1 + howl * 0.15;
+      p.back.set(-0.05 + 0.03 * shake);
+    },
+  },
+  'egg-on': {
+    seconds: 1.5, mood: 'joy',
+    pose(p, u) {
+      // Two pumps of the fist, shouting through the other hand.
+      const pump = Math.abs(sin(u, 1)) ** 0.8, beat = 1 - pump;
+      stance(p, 0.15, 0.03 + beat * 0.04, 0.07);
+      p.hips.y = 0.12;
+      p.hips.dx = sin(u) * 0.02;
+      p.chest.set(0.1 - pump * 0.08, -0.22 + pump * 0.12, -pump * 0.06);
+      p.head.set(-0.08 + beat * 0.1, 0.08, sin(u) * 0.05);
+      p.arm('R', 0.15, 2.62 - beat * 0.7, 0.25 + beat * 1.0);
+      p.t[B.armR].dy = pump * 0.12;
+      p.handL = { x: 0.24, y: 1.14 - beat * 0.02, z: 0.3, bend: [0.9, -0.6, -0.1] };
+      p.mouth.sy = 0.85 + 0.45 * pump;
+      p.brows.dy = -0.006 + pump * 0.012;
+      p.back.set(-0.1 - pump * 0.1);
     },
   },
   float: {

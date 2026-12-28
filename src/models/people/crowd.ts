@@ -4,7 +4,7 @@ import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { Sculpt, type Lod } from '../kit/sculpt';
-import { BEARDS, EYES, farBody, GLASSES, head, MOUTHS, type Mood } from './body';
+import { BEARDS, EYES, farBody, GLASSES, head, MOUTHS, tears, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
 import { buildHair } from './hair';
 import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, type HairStyle } from './looks';
@@ -301,6 +301,7 @@ export class PeopleCrowd implements Crowd {
         for (const q of outfit.parts) q.batch(lod)?.push(i);
         this.mouth(clip.mood).batch(lod)?.push(i);
       }
+      if (p.clip === 'sob' && lod < 2) this.part('tears', tears).batch(lod)?.push(i);
       if (p.clip === 'fish' && lod < 2) this.part('tool_line', HAND_TOOLS.line).batch(lod)?.push(i);
     }
     for (const b of this.live) b.done();
@@ -319,8 +320,9 @@ export class PeopleCrowd implements Crowd {
 
   /** What the hands hold: the activity's tool first, then a tool the clip needs, then their own item. */
   private inHand(outfit: Outfit, clip: AnyClip): Part | null {
-    if (outfit.tool) return outfit.tool;
     const c = CLIPS[clip];
+    // A phone goes in the pocket when the hands are needed. Other tools stay.
+    if (outfit.tool) return c.empty && outfit.look.tool === 'phone' ? null : outfit.tool;
     if (clip === 'fish') return outfit.heldFor?.includes('rod') ? outfit.held : this.part('tool_fishing-rod', HAND_TOOLS['fishing-rod']);
     if (c.tool) return HAND_TOOLS[c.tool] ? this.part(`tool_${c.tool}`, HAND_TOOLS[c.tool]) : null;
     return c.empty ? null : outfit.held;
