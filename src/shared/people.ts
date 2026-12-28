@@ -7,8 +7,20 @@ export const SKILLS = [
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
 
+/** Active minutes needed to go from one level to the next: one minute, plus a little more each time. */
+export const minutesForNext = (level: number) => 1 + level / 25;
+
 /** What a character is busy with. */
 export type Activity = 'fish' | 'train' | 'work' | 'home' | 'hangout';
+
+/** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
+export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
+  fish: [{ skill: 'Fishing', pace: 1 }],
+  train: [{ skill: 'Self-defense', pace: 1 }, { skill: 'Toughness', pace: 0.5 }],
+  work: [],
+  home: [],
+  hangout: [],
+};
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
 export interface Temperament { bold: number; patient: number; kind: number; sociable: number }

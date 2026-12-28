@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import type { NameTag } from '../shared';
+import { clock, either, wait } from './format';
+import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
+import { altText } from './panels/altLabel';
+import { findLift } from './panels/nameTags';
+
+describe('times', () => {
+  it('reads as on the mockup', () => {
+    expect(clock(240)).toBe('04:00');
+    expect(clock(0.1)).toBe('00:01');
+    expect(clock(-5)).toBe('00:00');
+    expect(clock(3900)).toBe('1:05:00');
+    expect(wait(59.5)).toBe('1 min');
+    expect(wait(19 * 60)).toBe('19 min');
+    expect(wait(59.5 * 60)).toBe('1 hr');
+    expect(wait(64 * 60)).toBe('1 hr 4 min');
+    expect(wait(0)).toBe('now');
+    expect(either(['!fish', '!train', '!work'])).toBe('!fish, !train or !work');
+  });
+});
+
+describe('layout', () => {
+  it('survives broken saved layouts', () => {
+    expect(parseLayout('nonsense')).toEqual(DEFAULT_LAYOUT);
+    expect(parseLayout('{"alt":{"x":"a"}}')).toEqual(DEFAULT_LAYOUT);
+    expect(parseLayout('{"alt":{"x":5000,"y":0,"w":400,"h":200}}').alt).toEqual({ x: 1520, y: 0, w: 400, h: 200 });
+    expect(clampRect({ x: -9, y: 0, w: 1, h: 9999 })).toEqual({ x: 0, y: 0, w: 40, h: 1080 });
+  });
+});
+
+describe('name tags', () => {
+  it('lifts a tag clear of another, and gives up when too crowded', () => {
+    const box = { x: 0, y: 200, w: 100, h: 40 };
+    expect(findLift(box, [])).toBe(0);
+    expect(findLift(box, [{ ...box, x: 50 }])).toBe(44);
+    expect(findLift(box, [0, 44, 88, 132, 176].map((d) => ({ ...box, y: 200 - d })))).toBeNull();
+  });
+});
+
+describe('second camera label', () => {
+  const tag = (name: string, player: boolean): NameTag => ({ id: 1, name, player, color: null, x: 0, y: 0 });
+
+  it('names players before residents', () => {
+    const camera = { shot: 1, place: 'The pier', caption: '', tags: [tag('Ada', false), tag('Jorm', true), tag('Ana', true)] };
+    expect(altText(camera)).toBe('The pier: Jorm, Ana');
+    expect(altText({ ...camera, tags: [] })).toBe('The pier');
+  });
+});

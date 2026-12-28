@@ -50,8 +50,8 @@ export interface Character {
   awakeUntil: number;
   asleep: boolean;
   restedUntil: number;
-  /** Real time when a camera last showed them, for the director. */
-  lastSeen: number;
+  /** Celebrating something that just happened. */
+  cheerUntil: number;
   /** Latest last. Only players have one. */
-  diary: { at: number; text: string }[];
+  diary: { at: number; text: string; minor: boolean }[];
 }

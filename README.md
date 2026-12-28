@@ -4,10 +4,12 @@ An idle life sim that a whole Twitch chat plays together. Viewers type `!birth`,
 
 ```
 npm install
-npm run dev        # the stream screen, with pretend chat
+npm run dev        # the stream screen with a small town living in the page, for trying things
 npm test
 npm run typecheck
 ```
+
+On the stream page, press **L** to move and resize the panels by dragging. "Copy layout" gives the text to paste into `src/ui/layout.ts`, which sets the positions for everyone.
 
 ## Who works where
 
@@ -21,9 +23,22 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/models/` | Buildings, props, vehicles, people, animation, and the size list in `catalogue.ts` | `createModels(): Promise<Models>` |
 | `website/` | The player's character page and its small server | |
+| `server/` | The town program: keeps the simulation running, feeds the stream page, starts the website | `Town` |
 | `docs/reference/` | Code behind the approved mockups, to borrow looks and colours from | |
 
 Two files are shared but belong to one job: the models work owns `src/shared/items.ts` (an item is added together with its model) and `src/models/catalogue.ts`.
+
+## Chat
+
+The page address picks where chat comes from:
+
+| Address ends in | Chat |
+| --- | --- |
+| nothing | Pretend chat with just you, typed into the box on screen |
+| `?crowd=200` | Pretend chat with 200 made-up viewers |
+| `?channel=name` | Real Twitch chat from that channel. It is read as a guest, so it needs no account and can't post. |
+
+Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. Twitch supports guest reading in practice but doesn't document it, so `TwitchChat` also accepts a login and token as a fallback.
 
 ## Ground rules
 

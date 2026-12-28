@@ -1,0 +1,397 @@
+import * as THREE from 'three';
+import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../shared';
+import type { Person, TownFeed, TownStatus } from '../feed';
+import type { Moment } from '../sim/sim';
+import { trainAt } from '../sim/transit';
+import { clearView, type Blocker } from '../sim/world';
+import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+
+/**
+ * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
+ * The main camera tells stories: a look at the town, then a few people, then the town again.
+ * The other camera shows whatever the main one doesn't, and only ever cuts.
+ */
+
+interface Shot {
+  kind: string;
+  subjects: number[];
+  rig: Rig;
+  seconds: number;
+  /** How much it would take to interrupt this. */
+  weight: number;
+  place: (() => string);
+  caption: (() => string);
+  /** Which people get a name tag, by distance from the camera. */
+  tagRange: number;
+  /** Rests between people, seen from far away. */
+  wide: boolean;
+}
+
+interface Waiting { moment: Moment; since: number }
+
+const MAIN = 0, ALT = 1;
+const SHORTEST = 4;
+const TAG_LIMIT = [14, 2];
+/** How long a moment is still worth cutting to, in real seconds. */
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, scuffle: 8, level: 6, winner: 14 };
+const INTERRUPTS = 74;
+const UNSEEN_MATTERS = 300;
+
+class Operator {
+  readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 900);
+  readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40 };
+  shot: Shot | null = null;
+  number = 0;
+  age = 0;
+  blocked = 0;
+  tagged: number[] = [];
+  tagTimer = 0;
+  lastKind = '';
+
+  begin(shot: Shot) {
+    this.lastKind = this.shot?.kind ?? '';
+    this.shot = shot;
+    this.number++;
+    this.age = this.blocked = this.tagTimer = 0;
+  }
+
+  move(dt: number) {
+    this.age += dt;
+    this.shot!.rig.move(this.age, dt, this.pose);
+    const { camera, pose } = this;
+    camera.position.copy(pose.eye);
+    camera.fov = pose.fov;
+    camera.lookAt(pose.at);
+    camera.updateMatrixWorld();
+  }
+}
+
+export class Director {
+  private ops = [new Operator(), new Operator()];
+  private waiting: Waiting[] = [];
+  private lastSeen: number[] = [];
+  private now = 0;
+  private sinceWide = 99;
+  private around: Surroundings;
+  private status: TownStatus;
+  private spotlight: number | null = null;
+
+  constructor(private feed: TownFeed, private blockers: Blocker[], opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
+    this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
+    this.status = feed.status();
+  }
+
+  get mainCamera() { return this.ops[MAIN].camera; }
+  get altCamera() { return this.ops[ALT].camera; }
+
+  /** Keep the main camera on one person, for testing. Null hands it back. */
+  follow(id: number | null) {
+    this.spotlight = id;
+    if (id !== null) this.lastSeen[id] = -Infinity;
+    this.ops[MAIN].age = Math.max(this.ops[MAIN].age, 99);
+  }
+
+  update(dt: number, moments: Moment[], status: TownStatus) {
+    this.now += dt;
+    this.status = status;
+    for (const moment of moments) this.waiting.push({ moment, since: this.now });
+    this.waiting = this.waiting.filter((w) => this.now - w.since < FRESH[w.moment.kind]);
+    for (const which of [MAIN, ALT]) {
+      const op = this.ops[which];
+      if (this.isOver(op, which)) this.cut(op, which);
+      op.move(dt);
+      this.watchTheView(op, dt);
+      for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
+    }
+  }
+
+  // --- When to cut --------------------------------------------------------
+
+  private isOver(op: Operator, which: number): boolean {
+    const { shot, age } = op;
+    if (!shot || age >= shot.seconds) return true;
+    if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
+    if (op.blocked > 1.2 && age > 2) return true;
+    if (which !== MAIN || age < SHORTEST || this.spotlight !== null) return false;
+    const urgent = this.bestMoment(which);
+    return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
+  }
+
+  private watchTheView(op: Operator, dt: number) {
+    const { shot, pose } = op;
+    if (!shot!.subjects.length) return;
+    op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
+  }
+
+  // --- What to show -------------------------------------------------------
+
+  private cut(op: Operator, which: number) {
+    const shot = this.choose(op, which);
+    const { random } = this.around;
+    const before = op.shot;
+    // From high above, fly down to the next subject instead of cutting.
+    if (which === MAIN && before?.kind === 'city' && shot.subjects.length && op.age > 1) {
+      shot.rig = flyInto(op.pose, shot.rig, 3.2 + random() * 0.8);
+      shot.seconds = Math.max(shot.seconds, 10);
+    }
+    op.begin(shot);
+    if (which === MAIN) this.sinceWide = shot.wide ? 0 : this.sinceWide + 1;
+  }
+
+  private choose(op: Operator, which: number): Shot {
+    const { random } = this.around;
+    if (which === MAIN && this.spotlight !== null) {
+      const p = this.feed.people[this.spotlight];
+      if (p?.visible) return this.personShot(op, [p.id], () => sentence(p), 60) ?? this.cityShot();
+    }
+    const best = this.bestMoment(which);
+    const person = this.bestPerson(which);
+    const momentWorth = best ? this.worth(best.moment) + 14 : -1;
+    const urgent = best && best.moment.score >= INTERRUPTS;
+
+    const wideDue = which === MAIN ? this.sinceWide >= 3 + Math.floor(random() * 2) : random() < 0.4;
+    if (wideDue && !urgent) {
+      const wide = this.wideShot(op, which);
+      if (wide) return wide;
+    }
+    if (best && momentWorth >= (person?.worth ?? 0)) {
+      this.waiting.splice(this.waiting.indexOf(best), 1);
+      const shot = this.momentShot(op, best.moment);
+      if (shot) return shot;
+    }
+    if (person) {
+      const p = this.feed.people[person.id];
+      const shot = this.personShot(op, [p.id], () => sentence(p), 30);
+      if (shot) return shot;
+      // No clear view of them right now: try someone else next time.
+      this.lastSeen[p.id] = this.now - UNSEEN_MATTERS / 2;
+    }
+    return this.wideShot(op, which) ?? this.cityShot();
+  }
+
+  private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
+
+  private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
+
+  private worth(m: Moment) { return m.score + 20 * Math.max(...m.subjects.map((id) => this.unseen(id))); }
+
+  private bestMoment(which: number): Waiting | null {
+    const taken = this.busyElsewhere(which);
+    let best: Waiting | null = null;
+    for (const w of this.waiting) {
+      const { subjects } = w.moment;
+      if (subjects.some((id) => taken.includes(id) || !this.feed.people[id]?.visible)) continue;
+      if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
+    }
+    return best;
+  }
+
+  /** Whoever most deserves a turn: players before residents, and whoever has waited longest. */
+  private bestPerson(which: number): { id: number; worth: number } | null {
+    const taken = this.busyElsewhere(which);
+    const { random } = this.around;
+    let best: { id: number; worth: number } | null = null;
+    for (const p of this.feed.people) {
+      if (!p.visible || taken.includes(p.id)) continue;
+      const rank = this.status.liveLeaders.indexOf(p.id);
+      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' ? -8 : 0) + random() * 9;
+      if (!best || worth > best.worth) best = { id: p.id, worth };
+    }
+    return best;
+  }
+
+  // --- Building shots -----------------------------------------------------
+
+  private momentShot(op: Operator, m: Moment): Shot | null {
+    const { people } = this.feed;
+    if (m.kind === 'birth') return this.birthShot(m);
+    const shot = this.personShot(op, m.subjects, () => m.caption, m.score);
+    if (shot && m.subjects.length > 1) {
+      // Once they have finished, say what the first of them is doing instead.
+      const kind = people[m.subjects[0]].pose;
+      shot.caption = () => (people[m.subjects[0]].pose === kind ? m.caption : sentence(people[m.subjects[0]]));
+    }
+    return shot;
+  }
+
+  private birthShot(m: Moment): Shot | null {
+    const angle = bestAngle(this.around, m.subjects, 8, 1.2, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
+    if (angle === null) return null;
+    const p = this.feed.people[m.subjects[0]];
+    return {
+      kind: 'birth', subjects: m.subjects, seconds: 9, weight: 92, wide: false, tagRange: 30,
+      rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.42, seconds: 7 }),
+      place: () => p.place, caption: () => m.caption,
+    };
+  }
+
+  private personShot(op: Operator, ids: number[], caption: () => string, weight: number): Shot | null {
+    const s = this.around;
+    const { random } = s;
+    const p = this.feed.people[ids[0]];
+    const seconds = 8 + random() * 5;
+    const turn = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.07);
+    const f = focusOf(s, ids, new THREE.Vector3());
+
+    const circling = (radius: number, height: number, fov: number, more: { push?: number; rise?: number; turn?: number } = {}) => () => {
+      const spin = more.turn ?? turn;
+      const angle = bestAngle(s, ids, radius, height, { turn: spin, seconds, push: more.push, rise: more.rise });
+      return angle === null ? null : orbit(s, ids, { angle, radius, height, turn: spin, fov, push: more.push, rise: more.rise, seconds });
+    };
+    const alongside = (angle: number, radius: number, height: number, fov: number) => () => {
+      const at = (yaw: number, ahead: number) => new THREE.Vector3(f.x + Math.sin(p.yaw) * ahead + Math.sin(yaw) * radius, f.y + height, f.z + Math.cos(p.yaw) * ahead + Math.cos(yaw) * radius);
+      const clear = [0, 5, 10].every((ahead) => {
+        const eye = at(p.yaw + angle, ahead);
+        return openAir(s.blockers, eye) && clearView(s.blockers, eye, { x: f.x + Math.sin(p.yaw) * ahead, y: f.y, z: f.z + Math.cos(p.yaw) * ahead });
+      });
+      return clear ? escort(s, p.id, { angle, radius, height, fov }) : null;
+    };
+    const planted = () => {
+      const radius = 9 + random() * 5;
+      const angle = bestAngle(s, ids, radius, 1.6);
+      return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 2.3);
+    };
+
+    const side = random() < 0.5 ? 1 : -1;
+    const options: [string, number, () => Rig | null][] = ids.length > 1
+      ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]
+      : p.speed > 0
+        ? [['follow', 2, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5, planted]]
+        : [['close', 2, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', 1, planted]];
+
+    // Try them in a random order that favours the likelier ones and avoids repeating the last move.
+    const order = options
+      .map(([kind, chance, make]) => ({ kind, make, key: random() ** (1 / (kind === op.shot?.kind ? chance * 0.15 : chance)) }))
+      .sort((a, b) => b.key - a.key);
+    for (const { kind, make } of order) {
+      const rig = make();
+      if (rig) return { kind, subjects: ids, rig, seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
+    }
+    // Closed in on all sides: look down from above.
+    for (const height of [9, 14]) {
+      const angle = bestAngle(s, ids, 6, height);
+      if (angle !== null) return { kind: 'above', subjects: ids, rig: orbit(s, ids, { angle, radius: 6, height, turn, fov: 36, seconds }), seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
+    }
+    return null;
+  }
+
+  private wideShot(op: Operator, which: number): Shot | null {
+    const { random } = this.around;
+    const train = this.trainShot(op);
+    if (train) return train;
+    if (which === MAIN && op.shot?.kind !== 'city' && random() < 0.55) return this.cityShot();
+    const other = this.ops[1 - which].shot?.place();
+    const live = this.status.livePlace;
+    const crowd = new Map<string, number>();
+    for (const p of this.feed.people) if (p.visible) crowd.set(p.place, (crowd.get(p.place) ?? 0) + 1);
+    const places = (Object.keys(PLACE_NAMES) as PlaceId[])
+      .filter((id) => PLACE_NAMES[id] !== other && PLACE_NAMES[id] !== op.shot?.place() && (crowd.get(PLACE_NAMES[id]) ?? 0) > 0)
+      .map((id) => ({ id, key: random() * (2 + Math.min(10, crowd.get(PLACE_NAMES[id])!) + (PLACE_NAMES[id] === live ? 25 : 0)) }))
+      .sort((a, b) => b.key - a.key);
+    return places.length ? this.placeShot(places[0].id) : null;
+  }
+
+  private placeShot(id: PlaceId): Shot {
+    const { random } = this.around;
+    const seconds = 8 + random() * 3;
+    const { time } = this.feed;
+    const trainIsNear = trainAt(time).running || trainAt(time + seconds).running;
+    const options = id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : PLACE_SHOTS[id];
+    const { from, to } = options[Math.floor(random() * options.length)];
+    const name = PLACE_NAMES[id];
+    return {
+      kind: `place-${id}`, subjects: [], seconds, weight: 20, wide: true, tagRange: 45,
+      rig: glide(from, to, 42, seconds + 1), place: () => name,
+      caption: () => {
+        const { live, livePlace } = this.status;
+        if (live && livePlace === name && live.scores.length) return `${live.name}: ${live.scores[0].name} leads with ${live.scores[0].score}`;
+        const n = this.feed.people.filter((p) => p.visible && p.place === name).length;
+        return n > 1 ? `${n} people are here` : '';
+      },
+    };
+  }
+
+  private cityShot(): Shot {
+    const { random } = this.around;
+    const turn = (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012);
+    // Mostly from over the sea, where the whole town is in view.
+    const angle = (random() - 0.5) * 2.4;
+    return {
+      kind: 'city', subjects: [], seconds: 8 + random() * 3, weight: 10, wide: true, tagRange: 170,
+      rig: city(angle, turn, 78 + random() * 22, 36 + random() * 22), place: () => 'The town',
+      caption: () => {
+        const { residents, players, asleep } = this.status.population;
+        const awake = players - asleep;
+        return awake ? `${awake} ${awake === 1 ? 'player' : 'players'} and ${residents} residents` : `${residents} residents`;
+      },
+    };
+  }
+
+  private trainShot(op: Operator): Shot | null {
+    const t = this.feed.time;
+    const soon = trainAt(t + 7);
+    if (!trainAt(t).running || trainAt(t).x < -115 || soon.atStation || !soon.running || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
+    return {
+      kind: 'train', subjects: [], seconds: 7, weight: 20, wide: true, tagRange: 30,
+      rig: onTheTrain(this.around), place: () => 'On the train', caption: () => '',
+    };
+  }
+
+  // --- Telling the screen -------------------------------------------------
+
+  onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }
+
+  info(which: 'main' | 'alt', dt: number): CameraInfo {
+    const i = which === 'main' ? MAIN : ALT;
+    const op = this.ops[i];
+    op.tagTimer -= dt;
+    if (op.tagTimer <= 0) {
+      op.tagTimer = 0.3;
+      op.tagged = this.chooseTags(op, i);
+      // Being in the background counts as being seen, but only a little.
+      for (const id of op.tagged) this.lastSeen[id] = Math.max(this.lastSeen[id] ?? -UNSEEN_MATTERS, this.now - UNSEEN_MATTERS * 0.6);
+    }
+    const tags = op.tagged.map((id) => this.tag(op, this.feed.people[id])).filter((t): t is NameTag => t !== null);
+    return { shot: op.number, place: op.shot!.place(), caption: op.shot!.caption(), tags };
+  }
+
+  private point = new THREE.Vector3();
+
+  private tag(op: Operator, p: Person): NameTag | null {
+    const v = this.point.set(p.x, p.y + this.around.lift(p.id) + 2.35, p.z).project(op.camera);
+    const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
+    if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible) return null;
+    return { id: p.id, name: p.name, player: p.player, color: p.color, x, y };
+  }
+
+  private chooseTags(op: Operator, which: number): number[] {
+    const { shot, pose, camera, tagged } = op;
+    const subjects = shot!.subjects;
+    const near: { p: Person; order: number }[] = [];
+    for (const p of this.feed.people) {
+      if (!p.visible) continue;
+      const main = subjects.includes(p.id);
+      const d = Math.hypot(p.x - pose.eye.x, p.y - pose.eye.y, p.z - pose.eye.z);
+      if (!main && (d > shot!.tagRange || (shot!.kind === 'city' && !p.player))) continue;
+      near.push({ p, order: (main ? 0 : p.player ? 1000 : 2000) + d - (tagged.includes(p.id) ? 6 : 0) });
+    }
+    near.sort((a, b) => a.order - b.order);
+    const boxes: { x: number; y: number; w: number }[] = [];
+    const chosen: number[] = [];
+    const height = which === MAIN ? 0.045 : 0.15;
+    for (const { p } of near.slice(0, 60)) {
+      if (chosen.length >= TAG_LIMIT[which]) break;
+      if (which === ALT && !subjects.includes(p.id) && subjects.length) continue;
+      const t = this.tag(op, p);
+      if (!t) continue;
+      const w = (which === MAIN ? 1 : 3) * (0.02 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
+      if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
+      if (!subjects.includes(p.id) && !clearView(this.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;
+      boxes.push({ x: t.x, y: t.y, w });
+      chosen.push(p.id);
+    }
+    return chosen;
+  }
+}
+
+const sentence = (p: Person) => `${p.name} ${p.doing}`;

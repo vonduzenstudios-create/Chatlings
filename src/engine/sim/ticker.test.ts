@@ -34,3 +34,12 @@ it('drops small news that has gone stale, but keeps big news', () => {
   expect(t.next(500)!.names).toEqual(['Bram']);
   expect(t.next(501)).toBeNull();
 });
+
+it('gives merged lines plural wording, and keeps a turn for those who were only counted', () => {
+  const t = new Ticker();
+  for (const n of ['A', 'B', 'C', 'D']) t.push({ ...line(n, 'was born', PRIORITY.big, 'born'), plural: 'were born' }, 0);
+  expect(t.next(1)!.text).toBe('and 1 more were born');
+  t.push(line('A', 'caught a perch'), 2);
+  t.push(line('D', 'caught an eel'), 3);
+  expect(t.next(4)!.names).toEqual(['D']);
+});

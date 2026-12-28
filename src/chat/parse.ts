@@ -1,0 +1,39 @@
+import { COMMANDS, type CommandName } from '../shared';
+
+/** Other words people will naturally try. */
+const ALIASES: Record<string, CommandName> = {
+  born: 'birth', spawn: 'birth',
+  fishing: 'fish',
+  mining: 'mine',
+  wood: 'chop', woodcut: 'chop', chopping: 'chop',
+  dojo: 'train', training: 'train',
+  cooking: 'cook',
+  building: 'build', craft: 'build',
+  job: 'work', working: 'work',
+  adventure: 'explore', exploring: 'explore',
+  sleep: 'home', rest: 'home',
+  fight: 'arena',
+  defence: 'defend', defense: 'defend',
+};
+
+const LOOKUP = new Map<string, CommandName>([
+  ...Object.entries(ALIASES),
+  ...(Object.keys(COMMANDS) as CommandName[]).map((name) => [name, name] as const),
+]);
+
+/**
+ * Invisible characters. Some chat apps add one to get around Twitch's block on sending the
+ * same message twice, so "!fish" sent again would otherwise not be recognized.
+ */
+const INVISIBLE = /[\p{Cf}\p{Cc}\u034f\u{e0000}-\u{e0fff}]/gu;
+
+/**
+ * Finds the command in a chat message, or null if it is just talk. A command has to come
+ * first ("!fish please" counts, "try !fish" does not), so people can talk about commands
+ * without setting them off. Capitals, a space after the "!" and full-width "！" are all fine.
+ */
+export function parseCommand(text: string): CommandName | null {
+  const clean = text.replace(INVISIBLE, '').normalize('NFKC').trimStart();
+  const word = /^!+\s*([a-z]+)(?![\p{L}\p{N}_])/iu.exec(clean)?.[1];
+  return (word && LOOKUP.get(word.toLowerCase())) || null;
+}

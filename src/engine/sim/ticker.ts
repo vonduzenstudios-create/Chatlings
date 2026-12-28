@@ -1,6 +1,12 @@
 import { PRIORITY, type TickerLine } from '../../shared';
 
-interface Queued extends TickerLine { group?: string; at: number; order: number }
+export interface NewLine extends TickerLine {
+  /** Lines with the same group can be merged when there are several. */
+  group?: string;
+  /** How a merged line reads, if that differs: "were born". */
+  plural?: string;
+}
+interface Queued extends NewLine { at: number; order: number }
 
 const GROUP_FROM = 3;
 const NAMES_SHOWN = 3;
@@ -16,7 +22,7 @@ export class Ticker {
   private lastNamed = new Map<string, number>();
   private order = 0;
 
-  push(line: TickerLine & { group?: string }, now: number) {
+  push(line: NewLine, now: number) {
     this.queue.push({ ...line, at: now, order: this.order++ });
     if (this.queue.length > MAX_QUEUED) {
       const worst = Math.max(...this.queue.map((q) => q.priority));
@@ -38,15 +44,17 @@ export class Ticker {
       return a.order < b.order ? a : b;
     });
     const same = best.group ? this.queue.filter((q) => q.group === best.group) : [best];
-    const merged = same.length >= GROUP_FROM ? same : [best];
-    this.queue = this.queue.filter((q) => !merged.includes(q));
-    let names = [...new Set(merged.flatMap((q) => q.names))];
+    if (same.length < GROUP_FROM) return this.show([best], best.names, best.text, now);
+    // Name the ones who have waited longest. The rest are only counted, so they keep their turn for later.
+    const everyone = [...new Set(same.sort((a, b) => heard(a) - heard(b) || a.order - b.order).flatMap((q) => q.names))];
+    const more = everyone.length - NAMES_SHOWN;
+    const text = best.plural ?? best.text;
+    return this.show(same, everyone.slice(0, NAMES_SHOWN), more > 0 ? `and ${more} more ${text}` : text, now);
+  }
+
+  private show(used: Queued[], names: string[], text: string, now: number): TickerLine {
+    this.queue = this.queue.filter((q) => !used.includes(q));
     for (const n of names) this.lastNamed.set(n, now);
-    let text = best.text;
-    if (merged.length > 1 && names.length > NAMES_SHOWN) {
-      text = `and ${names.length - NAMES_SHOWN} more ${text}`;
-      names = names.slice(0, NAMES_SHOWN);
-    }
-    return { priority: best.priority, names, text };
+    return { priority: used[0].priority, names, text };
   }
 }
