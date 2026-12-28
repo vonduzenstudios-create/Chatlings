@@ -940,8 +940,7 @@ export class Sim {
       }
     }
     if (started?.def.kind === 'arena') {
-      if (this.arena.liftOff()) this.announce('Arena', `has closed its entries. ${this.arena.entered.toLocaleString('en')} are going up`, 'event-start');
-      else {
+      if (!this.arena.liftOff()) {
         this.announce('Arena', 'is called off, because nobody came to fight');
         started.end = this.time;
       }
