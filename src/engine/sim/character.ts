@@ -1,6 +1,7 @@
 import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/battle';
 import type { Role } from '../brawl/brawls';
+import type { Cooking } from './cooking';
 import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
@@ -68,6 +69,13 @@ export interface Character {
   awakeUntil: number;
   asleep: boolean;
   restedUntil: number;
+  /** What is in their pan. */
+  cooking: Cooking | null;
+  /** What is on their plate: "Bram's trout pie". */
+  meal: string;
+  /** How much faster they learn after a meal, and until when. 0.1 is a tenth faster. */
+  fed: number;
+  fedUntil: number;
   /** Celebrating something that just happened. */
   cheerUntil: number;
   /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */

@@ -146,6 +146,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .next-track { flex: 1; height: 6px; border-radius: 3px; background: #dbe6dc; overflow: hidden; }
 .next-track div { height: 100%; background: var(--ink); transition: width 1s linear; }
 
+.meal { margin: -12px 0 24px; }
 .gathered { display: grid; gap: 12px; margin-top: clamp(28px, 3cqw, 40px); }
 .gathered h2 { font-size: 28px; }
 

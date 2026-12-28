@@ -54,6 +54,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   smithy: { build: L.smithy, tints: () => ({ secondary: 0x5a5672, accent: 0x74492c }) },
   sawmill: { build: L.sawmill, tints: () => ({ secondary: 0x8f5a3c }) },
   mine_entrance: { build: L.mineEntrance },
+  kitchen: { build: L.sawmill, tints: () => ({ secondary: 0x8f5a3c }) },
+  cook_pot: { build: P.campfire },
   warehouse: { build: L.warehouse, tints: urban },
   shrine: { build: L.shrine, variants: 3 },
   town_wall: { build: L.townWall },

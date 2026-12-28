@@ -141,16 +141,25 @@ function known(view: CharacterView): CharacterView {
   const isKnown = (id: ItemId | null) => id !== null && Object.hasOwn(ITEMS, id);
   const gear = { ...view.gear };
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
-  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, materials: Object.fromEntries(Object.entries(view.materials ?? {}).filter(([id]) => Object.hasOwn(MATERIALS, id))), gear, owned: view.owned.filter(isKnown) };
+  return {
+    ...view, gear,
+    appearance: { ...withFeatures(view.appearance), ...view.appearance },
+    banked: view.banked ?? 0,
+    materials: Object.fromEntries(Object.entries(view.materials ?? {}).filter(([id]) => Object.hasOwn(MATERIALS, id))),
+    fed: view.fed ?? null,
+    owned: view.owned.filter(isKnown),
+  };
 }
 
 /** The same character some seconds after the town described them. In a closed town nobody grows older. */
 export function later(view: CharacterView, seconds: number, open: boolean): CharacterView {
   const lived = open ? seconds : 0;
+  const { fed } = view;
   return {
     ...view,
     age: view.age + lived,
     sleepsIn: view.sleepsIn === null ? null : Math.max(0, view.sleepsIn - lived),
+    fed: fed && fed.left > lived ? { ...fed, left: fed.left - lived } : null,
     diary: view.diary.map((d) => ({ ...d, ago: d.ago + seconds })),
   };
 }
