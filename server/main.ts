@@ -72,8 +72,9 @@ if (saves) {
     if (closing) return;
     closing = true;
     console.log('Saving everybody...');
-    link.stop();
     town.stop();
+    // A visit that arrives after the last save would tell the database that this town still runs.
+    await Promise.race([link.stop(), new Promise((done) => setTimeout(done, 2_000))]);
     console.log((await saves.close()) ? 'Everybody is saved.' : 'The database could not be reached. Changes since the last save are lost.');
     process.exit(0);
   };

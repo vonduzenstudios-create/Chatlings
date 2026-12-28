@@ -3,8 +3,8 @@ import type { Sim } from '../src/engine/sim/sim';
 
 const SAVE_EVERY_MS = 30_000;
 const RETRY_MS = 5_000;
-/** A closing window leaves about ten seconds. */
-const CLOSE_WITHIN_MS = 8_000;
+/** A closing window leaves about ten seconds, and the website link may have used two of them. */
+const CLOSE_WITHIN_MS = 6_000;
 /** How many characters are looked at, or fetched, at once. Keeps the town moving while a big crowd is saved. */
 const PAGE = 250;
 /** The save that isn't a character: how long the town has existed. */
