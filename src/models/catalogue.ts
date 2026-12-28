@@ -39,6 +39,12 @@ export const MODELS = {
   town_gate: { w: 10.1, d: 3.8, h: 7.4, solid: true, anchors: { stand: [{ x: -1, y: 6.73, z: 0 }, { x: 1, y: 6.73, z: 0 }] } },
   ruin: { w: 7.6, d: 7.8, h: 5.6, solid: false },
 
+  // The town square.
+  /** The heart of the square. People sit on the step round its water, facing out. */
+  monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.47, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.47 })) } },
+  /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
+  string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
+
   // The arena and the town's defence.
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },

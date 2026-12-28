@@ -6,6 +6,7 @@ import * as H from './houses';
 import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
+import * as S from './square';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -60,6 +61,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
   wall_tower: { build: L.wallTower, tints: () => ({ accent: 0xd9483b }) },
   town_gate: { build: L.townGate, tints: () => ({ accent: 0xd9483b, secondary: 0x74492c }) },
   ruin: { build: L.ruin, variants: 3 },
+
+  monument: { build: S.monument },
+  string_lights: { build: S.stringLights },
 
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },

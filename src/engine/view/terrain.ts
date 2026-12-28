@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLAND, islandHeight, shoreAt } from '../arena/island';
-import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z } from '../sim/world';
+import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, CROSSINGS, FOUNTAIN, onStreet, SHORE_Z, SQUARE, STREETS } from '../sim/world';
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
@@ -9,7 +9,6 @@ export const SEA_LEVEL = -0.5;
 const GRASS = -0.05;
 const ROAD = -0.02;
 const KERB = 0.012;
-const CROSSINGS = [0, 24];
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -144,50 +143,69 @@ function streets(): THREE.BufferGeometry {
   const asphalt = '#73777d', pavement = '#c9c1ae', line = '#efe8d2';
   const half = ROAD_WIDTH / 2;
   const kerbWidth = 1.75;
-  const x0 = -ROAD_END_X - 1, x1 = ROAD_END_X + 1;
-  const roadEnd = (x: number) => (CROSSINGS.includes(x) ? ROAD_END_Z : ROADS_Z[ROADS_Z.length - 1] + half);
+  const edge = ROAD_END_X + 1;
 
-  // Road surfaces, then a pavement on every edge between two crossings.
-  for (const z of ROADS_Z) p.slab(0, z, x1 - x0, ROAD_WIDTH, ROAD, asphalt);
-  for (const x of ROADS_X) {
-    const from = ROADS_Z[0] - half, to = roadEnd(x);
-    p.slab(x, (from + to) / 2, ROAD_WIDTH, to - from, ROAD + 0.002, asphalt);
-  }
-  const stopsX = [x0, ...ROADS_X, x1], stopsZ = [...ROADS_Z];
-  for (const z of ROADS_Z) for (let i = 1; i < stopsX.length; i++) for (const side of [-1, 1]) {
-    const a = stopsX[i - 1] + (i === 1 ? 0 : half), b = stopsX[i] - (i === stopsX.length - 1 ? 0 : half);
-    p.slab((a + b) / 2, z + side * (half + kerbWidth / 2), b - a, kerbWidth, KERB, pavement);
-  }
-  for (const x of ROADS_X) for (const side of [-1, 1]) {
-    const px = x + side * (half + kerbWidth / 2);
-    for (let i = 1; i < stopsZ.length; i++) {
-      const a = stopsZ[i - 1] + half + kerbWidth, b = stopsZ[i] - half - kerbWidth;
-      p.slab(px, (a + b) / 2, kerbWidth, b - a, KERB, pavement);
-    }
-    if (CROSSINGS.includes(x)) {
-      p.slab(px, (26 + half + kerbWidth + RAIL_Z - 1.6) / 2, kerbWidth, RAIL_Z - 1.6 - 26 - half - kerbWidth, KERB, pavement);
-      p.slab(px, (RAIL_Z + 1.6 + ROAD_END_Z) / 2, kerbWidth, ROAD_END_Z - RAIL_Z - 1.6, KERB, pavement);
+  // Road surfaces, with a pavement along both sides of each stretch between two corners.
+  for (const s of STREETS) {
+    const alongX = s.z0 === s.z1;
+    if (alongX) {
+      const from = s.x0 === -ROAD_END_X ? -edge : s.x0 - half, to = s.x1 === ROAD_END_X ? edge : s.x1 + half;
+      p.slab((from + to) / 2, s.z0, to - from, ROAD_WIDTH, ROAD, asphalt);
+      const a = from < -ROAD_END_X ? from : s.x0 + half, b = to > ROAD_END_X ? to : s.x1 - half;
+      for (const side of [-1, 1]) p.slab((a + b) / 2, s.z0 + side * (half + kerbWidth / 2), b - a, kerbWidth, KERB, pavement);
+      for (let x = a + 3.6; x < b - 2.6; x += 3.2) p.slab(x, s.z0, 1.5, 0.14, ROAD + 0.012, line, 0.02);
+    } else {
+      const toSea = s.z1 === ROAD_END_Z, to = toSea ? s.z1 : s.z1 + half;
+      p.slab(s.x0, (s.z0 - half + to) / 2, ROAD_WIDTH, to - s.z0 + half, ROAD + 0.002, asphalt);
+      // Room for the railway.
+      const a = s.z0 + half + kerbWidth;
+      for (const [from, till] of toSea ? [[a, RAIL_Z - 1.6], [RAIL_Z + 1.6, s.z1]] : [[a, s.z1 - half - kerbWidth]])
+        for (const side of [-1, 1]) p.slab(s.x0 + side * (half + kerbWidth / 2), (from + till) / 2, kerbWidth, till - from, KERB, pavement);
+      for (let z = s.z0 + half + 3; z < s.z1 - (toSea ? 0 : half + 2.6); z += 3.2) if (Math.abs(z - RAIL_Z) > half + 2.6) p.slab(s.x0, z, 0.14, 1.5, ROAD + 0.012, line, 0.02);
     }
   }
-  // Centre lines stop short of the crossings; zebra stripes sit on them.
-  const clear = (v: number, stops: number[]) => stops.every((s) => Math.abs(v - s) > half + 2.6);
-  for (const z of ROADS_Z) for (let x = x0 + 2; x < x1; x += 3.2) if (clear(x, ROADS_X)) p.slab(x, z, 1.5, 0.14, ROAD + 0.012, line, 0.02);
-  for (const x of ROADS_X) for (let z = ROADS_Z[0] + 2; z < roadEnd(x); z += 3.2) if (clear(z, [...ROADS_Z, RAIL_Z])) p.slab(x, z, 0.14, 1.5, ROAD + 0.012, line, 0.02);
-  for (const x of ROADS_X) for (const z of ROADS_Z) for (let k = -2; k <= 2; k++) {
-    for (const side of [-1, 1]) {
-      p.slab(x + side * (half + 0.95), z + k * 0.95, 1.5, 0.5, ROAD + 0.012, line, 0.02);
-      if (z !== ROADS_Z[0] || side > 0) p.slab(x + k * 0.95, z + side * (half + 0.95), 0.5, 1.5, ROAD + 0.012, line, 0.02);
+  // At each corner, zebra stripes where a street goes on and pavement where none does.
+  for (const x of ROADS_X) for (const z of ROADS_Z) {
+    if (!onStreet(x, z)) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (onStreet(x + dx * 6, z + dz * 6)) for (let k = -2; k <= 2; k++) {
+        const along = half + 0.95, across = k * 0.95;
+        p.slab(x + dx * along + dz * across, z + dz * along + dx * across, dx ? 1.5 : 0.5, dz ? 1.5 : 0.5, ROAD + 0.012, line, 0.02);
+      } else {
+        const wide = ROAD_WIDTH + (dx ? kerbWidth * 2 : 0);
+        p.slab(x + dx * (half + kerbWidth / 2), z + dz * (half + kerbWidth / 2), dx ? kerbWidth : wide, dz ? kerbWidth : wide, KERB, pavement);
+      }
     }
   }
   return p.join();
 }
 
+/** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
+function townSquare(p: Paint) {
+  const { x0, x1, z0, z1, y } = SQUARE;
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  p.slab(cx, cz, w, d, y - 0.03, '#a8946c');
+  const across = 20, along = 13, border = 0.7, tw = (w - border * 2) / across, td = (d - border * 2) / along;
+  for (let i = 0; i < across; i++) for (let j = 0; j < along; j++)
+    p.slab(x0 + border + (i + 0.5) * tw, z0 + border + (j + 0.5) * td, tw, td, y - 0.022, (i + j) % 2 ? '#cdb98f' : '#d6c59d', 0.02);
+  const flat = (g: THREE.BufferGeometry, top: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(FOUNTAIN.x, top, FOUNTAIN.z), hex);
+  // The tail points at the corner nearest to the sea and the pier. Corners are x and minus z, from the middle.
+  const tail = (grow: number) => {
+    const s = new THREE.Shape([[4.4 - grow, -8 + grow], [10.4 + grow, -3.4 + grow], [15 + grow * 1.7, -11.3 - grow * 1.5]].map(([a, b]) => new THREE.Vector2(a, b)));
+    return new THREE.ShapeGeometry(s);
+  };
+  const teal = '#3d8a8c';
+  flat(new THREE.CircleGeometry(11.8, 64), y - 0.012, teal);
+  flat(tail(0.7), y - 0.012, teal);
+  flat(new THREE.CircleGeometry(11.1, 64), y - 0.003, '#f6efdb');
+  flat(tail(0), y - 0.003, '#f6efdb');
+  for (let i = 0; i < 24; i += 2) flat(new THREE.RingGeometry(8.6, 10.6, 4, 1, (i / 24) * Math.PI * 2, Math.PI / 12), y + 0.005, '#eadcb6');
+  flat(new THREE.RingGeometry(7.9, 8.3, 64), y + 0.005, '#e08a6a');
+}
+
 function places(): THREE.BufferGeometry {
   const p = new Paint();
-  // Town square: chequered paving up to the pavements.
-  p.slab(12, 13, 15.5, 17.5, 0.1, '#ddd0ae');
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) p.slab(5.2 + i * 1.94, 5.2 + j * 1.94, 1.94, 1.94, 0.108, '#cbbb93', 0.02);
-  p.slab(12, 23, 5, 2.6, 0.06, '#ddd0ae');
+  townSquare(p);
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);

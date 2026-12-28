@@ -1,6 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
-import { PIER, PLATFORM, RAIL_Z, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, type World } from '../sim/world';
+import { inSquare, onStreet, PIER, PLATFORM, RAIL_Z, SHORE_Z, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
 
@@ -148,14 +148,11 @@ function height(x: number, z: number): number | null {
   if (z > SHORE_Z - 0.2 || Math.abs(z - RAIL_Z) < 2.6) return null;
   const { x0, x1, z0, z1, y } = PLATFORM;
   if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) return x > x0 + BODY && x < x1 - BODY && z > z0 + BODY && z < z1 - BODY ? y : null;
-  if (x > 4.25 && x < 19.75 && z > 4.25 && z < 21.75) return 0.1;
+  if (inSquare(x, z)) return SQUARE.y;
   if (x > 26.5 && x < 45.5 && z > 9 && z < 22) return 0.05;
   const down = Math.min(1, Math.max(0, (z - 42) / 4));
   return -0.3 * down * down * (3 - 2 * down);
 }
 
 /** In the way of cars. */
-export function onRoad(x: number, z: number): boolean {
-  const near = (v: number) => (at: number) => Math.abs(at - v) < ROAD_WIDTH / 2;
-  return z < ROAD_END_Z && (ROADS_Z.some(near(z)) || (ROADS_X.some(near(x)) && z < ROADS_Z[ROADS_Z.length - 1] + ROAD_WIDTH / 2) || (x > -3 && [0, 24].some(near(x))));
-}
+export const onRoad = (x: number, z: number) => onStreet(x, z);

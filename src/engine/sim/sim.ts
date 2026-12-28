@@ -17,7 +17,7 @@ import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
-import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
+import { findPath, FOUNTAIN, inSquare, makeWorld, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -709,7 +709,7 @@ export class Sim {
     if (c.inside) return 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
     if (c.z > 43) return PLACE_NAMES.beach;
-    if (Math.abs(c.x - FOUNTAIN.x) < 10 && Math.abs(c.z - FOUNTAIN.z) < 10) return PLACE_NAMES.square;
+    if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
     return 'Out in the streets';
   }
 
