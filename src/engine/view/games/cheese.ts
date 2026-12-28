@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { createCheese } from '../../../models';
 import type { Models, PlaceOptions } from '../../../shared';
 import type { Person } from '../../feed';
 import type { CheeseFacts } from '../../games/cheese/cheeseRoll';
-import { WHEEL, wheelAt, wheelInWorld } from '../../games/cheese/wheel';
+import { wheelAt, wheelInWorld } from '../../games/cheese/wheel';
 import type { GameStatus } from '../../games/game';
 import { HILL, onHill } from '../../sim/cheeseHill';
 import type { Celebration } from '../celebration';
@@ -19,8 +20,7 @@ const FLAGS = 14;
 
 export class CheeseView implements GameView {
   readonly object = new THREE.Group();
-  private wheel = cheese();
-  private line = finishLine();
+  private wheel = createCheese();
   private props: number[] = [];
   private shown = false;
   private down = new Set<number>();
@@ -29,7 +29,7 @@ export class CheeseView implements GameView {
   private air = 0;
 
   constructor(private models: Models, private celebration: Celebration) {
-    this.object.add(this.wheel, this.line);
+    this.object.add(this.wheel);
     this.object.visible = false;
   }
 
@@ -79,39 +79,13 @@ export class CheeseView implements GameView {
       for (let s = 4; s < HILL.finish - 4; s += FLAGS) put('banner', s, side * (HILL.half + 0.9), Math.PI);
       for (const u of [HILL.half - 0.4, HILL.half - 3, HILL.half - 5.6]) put('hay', HILL.end - 4, side * u, side * u);
       // The finish.
-      for (const u of [8, 10.2, 12.4]) put('banner', HILL.finish + 1, side * u, Math.PI, { scale: 1.3 });
       put('barrel', HILL.finish + 2.5, side * 13.6);
       put('table', HILL.finish + 7, side * 15);
       put('bench', HILL.finish + 11, side * 14.6, side * Math.PI / 2);
     }
+    put('cheese_arch', HILL.finish + 0.4, 0, Math.PI);
     // Something soft for the cheese.
     for (let i = -4; i <= 4; i++) put('hay', HILL.finish + 17.5 + Math.abs(i) * -0.35, i * 1.3, i);
     for (let i = -3; i <= 3; i++) { const p = onHill(HILL.finish + 18, i * 1.3 + 0.2); put('hay', HILL.finish + 18, i * 1.3 + 0.2, i * 2, { y: p.y + 1.12 }); }
   }
-}
-
-/** Until the models have a better one. The axle runs along x. */
-function cheese(): THREE.Object3D {
-  const g = new THREE.CylinderGeometry(WHEEL.radius, WHEEL.radius, WHEEL.width, 40, 1, false, 0, Math.PI * 1.82).rotateZ(Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#f4c02e', roughness: 0.6, side: THREE.DoubleSide }));
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-/** Chequers across the hill, laid over the grass. */
-function finishLine(): THREE.Object3D {
-  const positions: number[] = [], colors: number[] = [];
-  const dark = C('#2b2b30'), pale = C('#f7f3e6');
-  for (let i = 0; i < 3; i++) for (let u = -HILL.half; u < HILL.half; u++) {
-    const s = HILL.finish - 0.5 + i, color = (i + u) % 2 ? dark : pale;
-    const [a, b, c, d] = [onHill(s, u), onHill(s + 1, u), onHill(s, u + 1), onHill(s + 1, u + 1)];
-    for (const p of [a, c, b, b, c, d]) { positions.push(p.x, p.y + 0.06, p.z); colors.push(color.r, color.g, color.b); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
-  m.receiveShadow = true;
-  return m;
 }

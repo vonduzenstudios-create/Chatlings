@@ -48,6 +48,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
+  // It is a long walk, so people get more time to come.
+  { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
 ];
 
@@ -59,6 +61,8 @@ export interface OpenEvent {
   end: number;
   /** Everyone who has set out for it since people began to gather. */
   joined: Set<number>;
+  /** Everyone who was there and did something while it was on. They all get a prize. The arena keeps its own count. */
+  there: Set<number>;
   scores: Map<number, number>;
 }
 
@@ -109,7 +113,7 @@ export class Schedule {
     }
     if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), scores: new Map() };
+      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {
@@ -122,7 +126,7 @@ export class Schedule {
   }
 
   /** Best scores first. */
-  static ranking(e: OpenEvent): [number, number][] {
+  static ranking(e: Pick<OpenEvent, 'scores'>): [number, number][] {
     return [...e.scores].sort((a, b) => b[1] - a[1]);
   }
 }

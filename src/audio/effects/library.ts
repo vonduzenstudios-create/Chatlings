@@ -1,4 +1,5 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
+import { ANIMAL_SOUNDS, growl } from './animals';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -8,10 +9,11 @@ const TAU = Math.PI * 2;
 const knock = (r: Rng, seconds: number, hz: number, half: number, sharp = 6) => filter(shape(noise(seconds, r), (t) => decay(t, half * 0.5)), 'band', hz, sharp);
 const thump = (from: number, to: number, half: number, seconds = half * 6) => tone(seconds, (t) => to + (from - to) * 2 ** (-t / 0.018), (t) => decay(t, half, 0.001));
 
-function step(r: Rng, ground: 'grass' | 'sand' | 'wood' | 'stone' | 'snow'): Sound {
+function step(r: Rng, ground: 'grass' | 'sand' | 'wood' | 'stone' | 'snow' | 'dirt'): Sound {
   const heel = 0.9 + r() * 0.25;
   switch (ground) {
     case 'grass': return layer(0.2, [filter(shape(noise(0.18, r), (t) => swell(t, 0, 0.09) + 0.4 * swell(t, 0.05, 0.17)), 'band', 2100 * heel, 0.8), 0, 0.7], [thump(110, 70, 0.02), 0, 0.5]);
+    case 'dirt': return layer(0.18, [filter(shape(noise(0.16, r), (t) => swell(t, 0, 0.1) + 0.3 * swell(t, 0.06, 0.15)), 'band', 1100 * heel, 0.7), 0, 0.8], [thump(120, 65, 0.022), 0, 0.7]);
     case 'sand': return layer(0.24, [filter(shape(noise(0.24, r), (t) => swell(t, 0, 0.14) + 0.6 * swell(t, 0.08, 0.23)), 'band', 3400 * heel, 0.6), 0, 0.8]);
     case 'wood': return layer(0.2, [knock(r, 0.16, 330 * heel, 0.03, 5), 0, 3], [thump(190 * heel, 120, 0.025), 0, 0.8], [knock(r, 0.05, 1700, 0.006, 1), 0.004, 0.5]);
     // Snow gives way in many small steps.
@@ -214,6 +216,7 @@ export const ONE_SHOTS = {
   wood: { versions: 4, make: (r) => step(r, 'wood') },
   stone: { versions: 4, make: (r) => step(r, 'stone') },
   snow: { versions: 4, make: (r) => step(r, 'snow') },
+  dirt: { versions: 4, make: (r) => step(r, 'dirt') },
   /** A foot in a puddle. */
   puddle: { versions: 3, make: (r) => splash(r, 0.02) },
   cast: { versions: 2, make: (r) => layer(1.25, [whoosh(r, 0.4, 500, 2400), 0, 0.7], [splash(r, 0.05), 0.72, 0.5]) },
@@ -264,6 +267,13 @@ export const ONE_SHOTS = {
   drip: { versions: 4, make: (r) => { const hz = 700 + r() * 700; return layer(0.9, ...[1, 0.3, 0.12].map((level, i): [Sound, number, number] => [tone(0.12, (t) => hz * (1 + t * 5), (t) => decay(t, 0.014)), i * 0.23, level])); } },
   /** A mine cart that nobody has oiled. */
   cart: { versions: 2, make: (r) => layer(3.2, [filter(shape(noise(3, r), (t) => swell(t, 0, 3)), 'low', 260), 0, 1.6], ...Array.from({ length: 5 }, (_, i): [Sound, number, number] => [filter(tone(0.34, (t) => 640 + 190 * Math.sin((t / 0.34) * Math.PI) + r() * 12, (t) => swell(t, 0, 0.34), (p) => (p < 0.5 ? 1 : -1)), 'band', 1500, 3), 0.25 + i * 0.52, 0.22]), ...Array.from({ length: 9 }, (_, i): [Sound, number, number] => [metal(420 + r() * 60, 0.03), 0.2 + i * 0.31, 0.25])) },
+  /** Something empty, trodden on by somebody who was being quiet. */
+  tin: { versions: 3, make: (r) => layer(1.5, ...[0, 0.13, 0.31, 0.44, 0.7, 0.81, 0.9].map((at, i): [Sound, number, number] => [layer(0.3, [metal(780 + r() * 420, 0.028, [1, 1.47, 2.09, 2.56, 3.9]), 0, 0.8], [knock(r, 0.05, 2600, 0.006, 1), 0, 0.8]), at + r() * 0.03, 1 / (1 + i * 0.35)])) },
+  chain: { versions: 3, make: (r) => layer(0.8, ...Array.from({ length: 16 }, (): [Sound, number, number] => [metal(2100 + r() * 1900, 0.016, [1, 1.9, 2.7]), r() ** 1.5 * 0.55, 0.25 + r() * 0.6])) },
+  /** Going through scrap, one regrettable piece at a time. */
+  scrap: { versions: 4, make: (r) => layer(1.4, ...Array.from({ length: 5 }, (): [Sound, number, number] => [metal(700 + r() * 1700, 0.03 + r() * 0.03, [1, 1.6, 2.35, 3.4]), r() * 0.9, 0.3 + r() * 0.6]), [filter(shape(noise(0.9, r), (t) => swell(t, 0, 0.9)), 'band', 2200, 1), 0.1, 0.12]) },
+  /** Cardboard on dirt, with somebody in it. */
+  box: { versions: 3, make: (r) => layer(0.25, [filter(shape(noise(0.2, r), (t) => swell(t, 0, 0.2)), 'band', 800 + r() * 200, 1.1), 0, 0.9], [knock(r, 0.1, 210, 0.016, 2), 0.02, 1.2]) },
   coins: { versions: 4, make: coins },
   hammer: { versions: 2, make: (r) => layer(0.3, [knock(r, 0.12, 1100, 0.012, 3), 0, 2], [metal(1900, 0.03), 0, 0.3], [thump(200, 100, 0.02), 0, 0.5]) },
   flutter: { versions: 1, make: (r) => shape(filter(noise(1.4, r), 'band', 900, 0.7), (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 34))) * swell(t, 0, 1.4)) },
@@ -283,6 +293,7 @@ export const ONE_SHOTS = {
   shipHorn: { versions: 1, make: shipHorn },
   hiss: { versions: 1, make: (r) => shape(filter(noise(1.8, r), 'high', 2400), (t) => decay(t, 0.35, 0.05)) },
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
+  ...ANIMAL_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -301,6 +312,7 @@ export const LOOPS = {
   howl,
   /** Wind in a great many leaves. */
   leaves: (r) => wind(r, 1500, 3400),
+  growl: (r) => finish(growl(r), 0.8, 0),
   /** A pot on the boil and something in a pan. */
   stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
   campfire: (r) => crackling(r),

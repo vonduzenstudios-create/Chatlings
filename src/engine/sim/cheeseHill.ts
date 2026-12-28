@@ -19,6 +19,8 @@ export const HILL = {
   /** How far behind the start there is level ground. */
   back: 28,
   finish: 178,
+  /** How far from the middle people can go through the gate at the finish. */
+  gate: 6.4,
   /** Where the level field below the finish ends. */
   end: 208,
   /** The two level stretches on the way down. */

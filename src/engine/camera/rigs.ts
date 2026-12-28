@@ -4,6 +4,7 @@ import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { CAR_SPACING, trainAt } from '../sim/transit';
+import { ELDER } from '../sim/places/forest';
 import { clearView, RAIL_Z, type Blocker } from '../sim/world';
 import { groundHeight } from '../view/terrain';
 
@@ -199,13 +200,18 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
+  forest: [
+    // Over the gate and the sawmill, then in under the trees towards the giant one.
+    { from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } },
+    { from: { eye: V(ELDER.x + 5, 1.8, ELDER.z + 9), at: V(ELDER.x, 5, ELDER.z) }, to: { eye: V(ELDER.x - 3, 2.2, ELDER.z + 8.6), at: V(ELDER.x, 3, ELDER.z) } },
+    { from: { eye: V(ELDER.x + 16, 30, ELDER.z + 34), at: V(ELDER.x, 2, ELDER.z + 6) }, to: { eye: V(ELDER.x + 4, 25, ELDER.z + 28), at: V(ELDER.x, 3, ELDER.z) } },
+  ],
   mine: [
     // In over the gate towards the tunnel, then along one side past the rocks.
     { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
-  forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
   kitchen: [{ from: { eye: V(72, 8, 32), at: V(60, 1, 13) }, to: { eye: V(64, 5, 29), at: V(60, 1.4, 13) } }],
   scrapyard: [
     // In through the gate, under the sign.

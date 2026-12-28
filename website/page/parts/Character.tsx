@@ -5,6 +5,7 @@ import { awakeLine, born, doing, inBed, LOOK_TABS, number, pastime, USED_SLOTS }
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
+import { Medals } from './Medals';
 import { Portrait } from './Portrait';
 import { Skills } from './Skills';
 import { Wardrobe } from './Wardrobe';
@@ -50,6 +51,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
                 <span><strong>{number(c.coins)}</strong> {c.coins === 1 ? 'coin' : 'coins'} carried</span>
                 <span><strong>{number(c.banked)}</strong> in the bank</span>
               </p>
+              <Medals medals={c.medals} />
               {c.coins > 0 && <p>Carried coins can be lost in a street fight. Type <code>!bank</code> to put them away.</p>}
             </div>
             <div class="now">

@@ -1,4 +1,4 @@
-import type { ArenaState, GameBoard, StreamState } from '../../shared';
+import type { ArenaState, EventResults, GameBoard, Medal, StreamState } from '../../shared';
 import { el, setText } from '../dom';
 import { clock, count, wait } from '../format';
 
@@ -10,14 +10,22 @@ const FIGHTERS_SHOWN = 3;
 const KNOCKOUTS_SHOWN = 4;
 const JUST_NOW = 3;
 
-type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board'>;
-interface Row { rank?: string; who: string; player: boolean; what: string }
+type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board' | 'results' | 'pool'>;
+interface Row { rank?: string; medal?: Medal; who: string; player: boolean; what: string }
 interface Block { heading: string; rows: Row[] }
 
+/** Who won what, unless people can already join the next event. */
+function resultsToShow({ results, arena, ...open }: Shown): EventResults | null {
+  return results && (arena?.phase === 'won' || !openEvent(open)) ? results : null;
+}
+
 /** The top of the panel: a name, a number, and a line under each. */
-export function headline({ live, upcoming, arena, board }: Shown): [title: string, value: string, note: string, until: string] {
+export function headline(state: Shown): [title: string, value: string, note: string, until: string] {
+  const { live, upcoming, arena, board } = state;
   if (board) return [board.name, board.value, board.note, board.until];
   if (arena) return battle(arena);
+  const results = resultsToShow(state);
+  if (results) return [results.event, 'Over', results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored', ''];
   const next = upcoming[0];
   if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, 'left'];
   if (typeof next?.joined === 'number') return [next.name, clock(next.startsIn), `Type ${next.command} to join in`, 'to start'];
@@ -35,8 +43,11 @@ const boardBlocks = ({ blocks }: GameBoard): Block[] => blocks.filter((b) => b.r
   .map(({ heading, rows }) => ({ heading, rows: rows.map(({ rank, name, player, text }) => ({ rank, who: name, player, what: text })) }));
 
 /** What fills the space between the headline and the later events. */
-function blocks({ live, entrants, arena, board }: Shown): Block[] {
+export function blocks(state: Shown): Block[] {
+  const { live, entrants, arena, board } = state;
   if (board) return boardBlocks(board);
+  const results = resultsToShow(state);
+  if (results) return prizes(results);
   if (arena && arena.phase !== 'fight' && arena.phase !== 'won') return [];
   const scores = (live?.scores ?? []).map((s, i): Row => ({ rank: String(i + 1), who: s.name, player: s.player, what: s.score }));
   if (arena) {
@@ -48,6 +59,15 @@ function blocks({ live, entrants, arena, board }: Shown): Block[] {
   if (live) return [{ heading: scores.length ? 'In the lead' : 'Nobody has scored yet', rows: scores.slice(0, SCORES_SHOWN) }];
   if (entrants.length) return [{ heading: 'Just entered', rows: entrants.slice(0, SCORES_SHOWN).map((e) => ({ who: e.name, player: e.player, what: e.ago < JUST_NOW ? 'just now' : `${wait(e.ago)} ago` })) }];
   return [];
+}
+
+const coins = (n: number) => `${count(n)} ${n === 1 ? 'coin' : 'coins'}`;
+
+function prizes({ medals, brackets }: EventResults): Block[] {
+  return [
+    { heading: 'Medals', rows: medals.map((m) => ({ medal: m.medal, who: m.name, player: m.player, what: coins(m.coins) })) },
+    { heading: 'More prizes', rows: brackets.map(({ label, people, coins: n }) => ({ who: people === 1 ? label : `${label} (${count(people)})`, player: false, what: people === 1 ? coins(n) : `${coins(n)} each` })) },
+  ].filter((b) => b.rows.length);
 }
 
 /** The event people can join right now: one they are gathering for, or the one under way. */
@@ -71,7 +91,8 @@ export class EventsPanel {
     el('div', 'ev-note', this.note, this.until),
   );
   private readonly joinedNumber = el('span', 'ev-joined-number');
-  private readonly joined = el('div', 'ev-joined', this.joinedNumber, 'joined so far');
+  private readonly pool = el('strong');
+  private readonly joined = el('div', 'ev-joined', this.joinedNumber, 'joined', el('span', 'ev-pool', this.pool, el('span', '', 'in prizes')));
   private joinedShown = Infinity;
   private readonly scores = el('div', 'ev-scores');
   private readonly list = el('div', 'ev-list');
@@ -85,12 +106,13 @@ export class EventsPanel {
 
   update(state: Shown): void {
     const { live, upcoming, arena, board } = state;
-    const next = live ? undefined : upcoming[0];
-    const event = live ?? next;
+    const showsNext = !live && !resultsToShow(state);
+    const next = showsNext ? upcoming[0] : undefined;
     const open = openEvent({ live, upcoming });
-    this.head.hidden = !event;
+    const empty = showsNext && !next;
+    this.head.hidden = empty;
     this.head.classList.toggle('is-live', open !== null);
-    if (event) {
+    if (!empty) {
       const [title, value, note, until] = headline(state);
       setText(this.title, title);
       setText(this.value, value);
@@ -100,6 +122,7 @@ export class EventsPanel {
 
     this.joined.hidden = typeof open?.joined !== 'number' || arena !== null || board !== null;
     this.showJoined(open?.joined ?? Infinity);
+    setText(this.pool, coins(state.pool ?? 0));
 
     const parts = blocks(state);
     this.scores.hidden = !parts.length;
@@ -131,9 +154,10 @@ export class EventsPanel {
   }
 }
 
-function drawRow({ rank, who, player, what }: Row): HTMLElement {
+function drawRow({ rank, medal, who, player, what }: Row): HTMLElement {
   const row = el('div', player ? 'ev-score is-player' : 'ev-score', el('span', 'ev-who', who), el('span', 'ev-what', what));
-  if (rank) row.prepend(el('span', 'ev-rank', rank));
+  if (medal) row.prepend(el('span', `ev-medal is-${medal}`));
+  else if (rank) row.prepend(el('span', 'ev-rank', rank));
   else row.classList.add('is-unranked');
   return row;
 }

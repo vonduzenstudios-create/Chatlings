@@ -1,10 +1,10 @@
-import type { GameBoard } from '../../../shared';
+import { PRIORITY, type GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import { HILL, onHill, steepness } from '../../sim/cheeseHill';
 import type { Character } from '../../sim/character';
+import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
-import { lineFor } from '../runner';
 import { LAP, TOPPLES, WHEEL, wheelAt, type Leg } from './wheel';
 
 /**
@@ -277,7 +277,7 @@ export class CheeseRoll implements Game {
       case 'tumble': case 'slide':
         r.v = Math.max(r.task === 'slide' ? 3 : 0.8, r.v - (r.task === 'slide' ? 0.8 : 1.7) * dt);
         r.s += r.v * dt;
-        r.u = clampU(r.u + r.w * dt);
+        r.u = clampU(r.u + r.w * dt, roomAt(r.s));
         this.takeDown(r);
         if (r.s >= HILL.finish) return this.arrive(r);
         if (time < r.until || r.air > 0) return;
@@ -332,7 +332,7 @@ export class CheeseRoll implements Game {
     r.w += (Math.max(-2.8, Math.min(2.8, push)) - r.w) * Math.min(1, dt * 4);
     const before = r.s;
     r.s += r.v * dt;
-    r.u = clampU(r.u + r.w * dt);
+    r.u = clampU(r.u + r.w * dt, roomAt(r.s));
     if (r.s >= HILL.finish) return this.arrive(r);
     if (r.air > 0) return;
     const luck = 1 - TILT * r.lucky;
@@ -391,7 +391,7 @@ export class CheeseRoll implements Game {
       r.takes = 1;
       this.hits.unshift({ id: r.c.id, at: time });
       this.hits.length = Math.min(this.hits.length, 8);
-      this.host.tell(lineFor(r.c), [r.c], 'got run over by the cheese', { group: 'cheese-hit' });
+      this.host.tell(r.c.userId ? PRIORITY.milestone : PRIORITY.filler, [r.c], 'got run over by the cheese', { group: 'cheese-hit' });
     }
   }
 
@@ -484,7 +484,7 @@ export class CheeseRoll implements Game {
         if (next.length) add('chased', [next[next.length > 3 ? 1 : 0]], 88, `The cheese is right behind ${next[0].c.name}`, this.ledge === 1 ? { text: 'Loose cheese!', note: 'And it is behind them now' } : { text: 'Here it comes again', note: 'Mind your backs' });
       }
       const climber = racing.filter((r) => r.task === 'run' && r.was - r.rank > Math.max(3, this.runners.length * 0.12) && r.rank < this.runners.length * 0.3).sort((x, y) => y.was - y.rank - (x.was - x.rank))[0];
-      if (climber) add('climb', [climber], 56, `${climber.c.name} was ${nth(climber.was + 1)}, and is ${nth(climber.rank + 1)} now`);
+      if (climber) add('climb', [climber], 56, `${climber.c.name} was ${ordinal(climber.was + 1)}, and is ${ordinal(climber.rank + 1)} now`);
       const last = racing[racing.length - 1];
       if (racing.length > 4) add('last', [last], 18, `${last.c.name} is last, but still going`);
     }
@@ -539,5 +539,6 @@ export class CheeseRoll implements Game {
 }
 
 const cellOf = (s: number, u: number) => Math.floor(s) * 64 + Math.floor(u) + 32;
-const clampU = (u: number, most = HILL.half - 0.8) => Math.max(-most, Math.min(most, u));
-const nth = (n: number) => `${n.toLocaleString('en')}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** How far from the middle people can run. The hill narrows towards the gate at the bottom. */
+const roomAt = (s: number) => HILL.half - 0.8 - (HILL.half - 0.8 - HILL.gate) * Math.max(0, Math.min(1, (s - 142) / 32));
+const clampU = (u: number, most: number) => Math.max(-most, Math.min(most, u));

@@ -2,7 +2,7 @@ import type { Clip } from '../../shared';
 import { SNEAK } from '../catalogue';
 import type { Mood } from './body';
 import { BOWL, ROD_TILT } from './held';
-import { B, HIP_Y, type Pose } from './rig';
+import { B, BONES, HIP_Y, Pose, Solver } from './rig';
 
 /**
  * Every animation, written as a pose for each moment. `u` runs from 0 to 1 over the clip and `t` is seconds.
@@ -108,6 +108,25 @@ function hipsAt(p: Pose, y: number, z: number, lean: number) {
 }
 
 /** The clips the game asks for, plus a few used only for portraits. */
+const tester = new Solver(), nowhere = new Float32Array(BONES * 12);
+/** Moves the whole body up or down until its lowest part just touches the ground, however it is turned. */
+function rest(p: Pose) {
+  tester.solve(p, nowhere, 0);
+  const crown = tester.pos[B.head].clone().set(0, 0.29, 0).applyQuaternion(tester.rot[B.head]).add(tester.pos[B.head]);
+  let low = crown.y - 0.28;
+  for (const [b, r] of [[B.hips, 0.16], [B.chest, 0.17], [B.shinL, 0.08], [B.shinR, 0.08], [B.footL, 0.1], [B.footR, 0.1], [B.foreL, 0.06], [B.foreR, 0.06]]) low = Math.min(low, tester.pos[b].y - r);
+  p.root.dy -= low;
+}
+/** Where the hands are at a moment of a clip, for another clip to end or begin there. */
+function handsIn(clip: AnyClip, u: number) {
+  const p = new Pose();
+  CLIPS[clip].pose(p.reset(), u, u * CLIPS[clip].seconds);
+  tester.solve(p, nowhere, 0);
+  // Which way the elbow is from the shoulder, so that the arm bends alike.
+  const arm = (shoulder: number, elbow: number, hand: number) => ({ hand: tester.pos[hand].clone(), bend: tester.pos[elbow].clone().sub(tester.pos[shoulder]).normalize().toArray() });
+  return { L: arm(B.armL, B.foreL, B.handL), R: arm(B.armR, B.foreR, B.handR) };
+}
+
 export type AnyClip = Clip | 'doze';
 
 export const CLIPS: Record<AnyClip, ClipInfo> = {
@@ -501,6 +520,319 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [0.6, 1.7, 1.9]);
     },
   },
+  count: {
+    // One number a second.
+    seconds: 1, mood: 'talk', empty: true,
+    pose(p, u) {
+      const nod = key(u, [[0, 0], [0.16, 1, 'fast'], [0.6, 0], [1, 0]]);
+      stand(p, u);
+      p.hips.dy = -0.03 - nod * 0.012;
+      p.stand(0.12, { z: 0.02 }, { z: -0.02 });
+      p.chest.set(0.3 + nod * 0.05);
+      p.head.set(0.22 + nod * 0.15);
+      p.t[B.armL].dy = p.t[B.armR].dy = 0.07;
+      p.t[B.armL].dz = p.t[B.armR].dz = 0.06;
+      // Flat over the eyes, with the elbows out. The hands go along with the nod.
+      p.handL = { x: 0.1, y: 1.145 - nod * 0.035, z: 0.46 + nod * 0.012, bend: [1, -0.45, 0.1] };
+      p.handR = { x: -0.1, y: 1.145 - nod * 0.035, z: 0.46 + nod * 0.012, bend: [-1, -0.45, 0.1] };
+      p.eyes.sy = 0.1;
+      p.mouth.sy = 0.45 + 0.75 * key(u, [[0, 0], [0.12, 1], [0.45, 0], [1, 0]]);
+    },
+  },
+  sneeze: {
+    seconds: 1.6, once: true, mood: 'gasp', empty: true,
+    pose(p, _u, t) {
+      // It comes in two hitches, seems to pass, and doesn't.
+      const ah = key(t, [[0.05, 0], [0.28, 0.45, 'fast'], [0.4, 0.38], [0.62, 0.85, 'fast'], [0.76, 1], [0.86, 1], [1.0, 0], [1.6, 0]]);
+      const choo = key(t, [[0.86, 0], [1.0, 1], [1.08, 1], [1.5, 0]]), shake = key(t, [[1.0, 0], [1.02, 1], [1.45, 0]]) * Math.sin(t * 62), hop = Math.max(0, Math.sin(clamp((t - 0.97) / 0.2) * Math.PI));
+      // The whole body goes, so that a cardboard box goes with it.
+      p.root.dy = hop * 0.07;
+      p.root.x = choo * 0.1 - ah * 0.05;
+      p.root.z = shake * 0.025;
+      p.hips.dy = -0.27 + ah * 0.03 - choo * 0.03;
+      p.hips.x = 0.3;
+      p.stand(0.13, { z: 0.09, y: 0.1 + hop * 0.07 }, { z: -0.09, y: 0.1 + hop * 0.07 });
+      p.chest.set(0.42 - ah * 0.4 + choo * 0.22, 0, shake * 0.06);
+      p.head.set(-0.55 - ah * 0.45 + choo * 0.5, 0, shake * 0.12);
+      p.arm('L', 0.95 - ah * 0.2 - choo * 0.85, 0.12 + ah * 0.35 + choo * 0.5, 1.3 - choo * 0.9);
+      p.arm('R', 0.75 - ah * 0.1 - choo * 0.7, 0.16 + ah * 0.35 + choo * 0.45, 1.1 - choo * 0.7);
+      p.eyes.sy = 1 - 0.55 * ah - 0.92 * clamp(choo * 1.5) * (1 - 0.55 * ah);
+      p.brows.dy = 0.012 + 0.02 * ah - 0.03 * choo;
+      p.mouth.sy = 1 + 0.25 * ah + 0.6 * choo;
+      p.mouth.sx = 1 + 0.35 * choo;
+      p.back.set(-0.3 * choo + 0.1 * shake);
+    },
+  },
+  found: {
+    seconds: 1.2, once: true, mood: 'gasp', empty: true,
+    pose(p, _u, t) {
+      const up = key(t, [[0.03, 0], [0.29, 1], [0.46, 1], [0.62, 0], [1.2, 0]]), jump = Math.max(0, Math.sin(clamp((t - 0.1) / 0.36) * Math.PI)) * 0.24;
+      const land = key(t, [[0.44, 0], [0.52, 1], [0.7, 0]]), slump = key(t, [[0.6, 0], [0.98, 1], [1.2, 1]]), dip = key(t, [[0, 0], [0.09, 1], [0.16, 0]]);
+      p.root.dy = jump;
+      p.hips.dy = -0.012 - dip * 0.07 - land * 0.09 - slump * 0.035;
+      const wide = 0.115 + up * 0.09, tuck = jump * 0.35;
+      p.stand(wide, { z: 0.02, y: 0.1 + jump + tuck }, { z: -0.02, y: 0.1 + jump + tuck });
+      p.flatL = p.flatR = jump * 2;
+      p.chest.set(-0.2 * up + 0.12 * land + 0.3 * slump);
+      // A sigh goes through the shoulders on the way down.
+      p.t[B.armL].dy = p.t[B.armR].dy = up * 0.03 - slump * 0.045;
+      p.t[B.armL].dz = p.t[B.armR].dz = slump * 0.04;
+      p.head.set(-0.18 * up + 0.34 * slump, 0.12 * slump);
+      const fling = Math.sin(t * 40) * 0.12 * up;
+      p.arm('L', 0.05 + up * 0.3 - slump * 0.03, 0.13 + up * 2.3 + fling - slump * 0.08, 0.22 + up * 0.15 - slump * 0.12);
+      p.arm('R', 0.05 + up * 0.3 - slump * 0.03, 0.13 + up * 2.3 - fling - slump * 0.08, 0.22 + up * 0.15 - slump * 0.12);
+      p.eyes.sy = 1 + 0.18 * up - 0.5 * slump;
+      p.eyes.sx = 1 + 0.1 * up;
+      p.brows.dy = 0.02 * up + 0.006 * slump;
+      p.mouth.sy = 1 + 0.3 * up - 0.55 * slump;
+      p.mouth.sx = 1 - 0.25 * slump;
+    },
+  },
+  net: {
+    seconds: 1, once: true, mood: 'joy',
+    pose(p, u) {
+      // Way back over the head, up on the toes, and down flat in front. Then a look at what is in it.
+      const up = key(u, [[0, 0], [0.32, 1], [0.42, 1.06], [0.52, 0, 'slow'], [1, 0]]), down = key(u, [[0.42, 0], [0.55, 1, 'slow'], [0.8, 1], [1, 0]]);
+      const thud = key(u, [[0.55, 0], [0.57, 1], [0.72, 0]]) * Math.sin(u * 95);
+      const settle = Math.max(up, down);
+      p.stand(0.115 + settle * 0.05, { z: 0.01 + settle * 0.12 + down * 0.08, y: 0.1 + up * 0.03 }, { z: -0.01 - settle * 0.12, y: 0.1 + up * 0.03 });
+      p.flatL = up * 0.35;
+      p.flatR = up * 0.35 + down * 0.3;
+      p.hips.dy = -0.012 + up * 0.02 - down * 0.15;
+      p.hips.x = down * 0.35;
+      p.hips.dz = down * 0.05;
+      p.chest.set(0.02 - up * 0.42 + down * 0.45, -up * 0.2);
+      p.head.set(-0.02 + up * 0.12 - down * 0.42, up * 0.15, 0.05 * thud);
+      p.handR = { x: -0.25 + up * 0.13 + down * 0.09, y: 0.63 + up * 0.68 - down * 0.05, z: 0.02 + up * 0.02 + down * 0.47, bend: [-1, -0.2 + up * 0.3, -0.3] };
+      aimHeld(p, 1.5 + up * 0.95 - down * (2.03 + 0.03 * thud), 0);
+      p.handL = { x: 0.25 - up * 0.17 - down * 0.31, y: 0.61 + up * 0.62 + down * 0.06, z: 0.02 + up * 0.08 + down * 0.35, bend: [1, -0.2 + up * 0.3, -0.3] };
+      p.brows.dy = 0.014 * up - 0.006 * down;
+      p.back.set(-0.25 * up + 0.1 * down);
+    },
+  },
+  tumble: {
+    seconds: 0.7, mood: 'wail', empty: true,
+    pose(p, u) {
+      // Nobody is steering. The arms and legs lag behind the turn, each in its own time.
+      const a = u * TAU, middle = 0.72;
+      p.root.x = a;
+      p.root.dz = -middle * Math.sin(a);
+      p.root.z = 0.12 * sin(u);
+      p.hips.x = 0.35 + 0.15 * sin(u, 1, 0.1);
+      p.chest.set(0.4 + 0.2 * sin(u, 1, 0.3), 0.25 * sin(u, 1, 0.6), 0.1 * sin(u, 2));
+      p.head.set(0.1 + 0.3 * sin(u, 1, 0.75), 0.2 * sin(u), 0.15 * sin(u, 1, 0.4));
+      p.arm('L', 1.5 + 0.9 * sin(u, 1, 0.1), 0.75 + 0.4 * sin(u, 1, 0.5), 0.5 + 0.4 * sin(u, 1, 0.7));
+      p.arm('R', 1.5 + 0.9 * sin(u, 1, 0.55), 0.75 + 0.4 * sin(u, 1, 0.9), 0.5 + 0.4 * sin(u, 1, 0.2));
+      p.leg('L', 1.0 + 0.55 * sin(u, 1, 0.3), 0.25 + 0.15 * sin(u, 1, 0.1), 1.1 + 0.6 * sin(u, 1, 0.8));
+      p.leg('R', 0.8 + 0.55 * sin(u, 1, 0.75), 0.25 + 0.15 * sin(u, 1, 0.6), 1.1 + 0.6 * sin(u, 1, 0.35));
+      rest(p);
+      p.back.set(-0.5 + 0.3 * sin(u));
+      p.brows.dy = 0.016;
+      p.mouth.sy = 1.15;
+    },
+  },
+  slide: {
+    seconds: 0.6, mood: 'wail', empty: true,
+    pose(p, u) {
+      const bump = Math.max(0, sin(u, 2)), kick = sin(u, 2);
+      p.root.x = Math.PI / 2 - 0.06 + 0.03 * sin(u, 2, 0.2);
+      p.root.dz = -0.8;
+      p.root.z = 0.03 * sin(u);
+      p.hips.z = 0.08 * sin(u);
+      p.chest.set(-0.2 - 0.04 * kick, 0, -0.08 * sin(u));
+      // Chin up, or it would be a different clip.
+      p.head.set(-0.95 + 0.08 * bump, 0, 0.08 * sin(u, 1, 0.3));
+      p.arm('L', 2.75 + 0.1 * kick, 0.25, 0.12 + 0.1 * bump);
+      p.arm('R', 2.75 - 0.1 * kick, 0.25, 0.12 + 0.1 * bump);
+      p.leg('L', -0.12, 0.2, 0.35 + 0.25 * kick, -0.7);
+      p.leg('R', -0.12, 0.2, 0.35 - 0.25 * kick, -0.7);
+      rest(p);
+      p.root.dy += 0.025 * bump;
+      p.back.set(-0.3 + 0.1 * kick);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.1;
+    },
+  },
+  swim: {
+    seconds: 1, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // The water is 1.15 m above the feet. Chin over it, and the hands come down flat on it by turns.
+      const b = sin(u, 2);
+      hipsAt(p, 0.82 + 0.02 * b, -0.12, 0.42);
+      p.root.z = 0.07 * sin(u);
+      p.chest.set(-0.05, 0.16 * sin(u), 0);
+      p.head.set(-0.42 - 0.04 * b, -0.1 * sin(u), -0.04 * sin(u));
+      const paddle = (side: 1 | -1, k: number) => ({ x: side * (0.19 + 0.03 * cos(k)), y: 1.15 + 0.13 * sin(k) + 0.03 * b, z: 0.42 + 0.1 * cos(k), bend: [side * 0.8, -0.3, -0.3] as [number, number, number] });
+      p.handL = paddle(1, u);
+      p.handR = paddle(-1, u + 0.5);
+      p.t[B.handL].x = p.t[B.handR].x = 0.5;
+      p.leg('L', 0.35 + 0.5 * sin(u, 2), 0.12, 0.7 - 0.4 * sin(u, 2, 0.15));
+      p.leg('R', 0.35 - 0.5 * sin(u, 2), 0.12, 0.7 + 0.4 * sin(u, 2, 0.15));
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.1;
+      p.mouth.sy = 0.85 + 0.2 * sin(u, 2, 0.3);
+    },
+  },
+  wobble: {
+    seconds: 1.6, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // Too far back, too far forward, and the arms go round to make up for it.
+      const lean = 0.8 * sin(u) + 0.3 * sin(u, 2, 0.15), side = sin(u, 1, 0.3);
+      hipsAt(p, 0.53 - 0.03 * Math.abs(lean), 0.11 * lean, 0.24 * lean);
+      p.hips.dx = 0.05 * side;
+      p.hips.z = -0.06 * side;
+      p.stand(0.2, { z: 0.05, y: 0.1 + 0.03 * Math.max(0, lean) }, { z: -0.05, y: 0.1 + 0.03 * Math.max(0, lean) });
+      // Heels up when it goes forward, toes up when it goes back.
+      p.flatL = p.flatR = 0.3 * lean;
+      p.chest.set(0.05 + 0.25 * lean, 0.1 * side, 0.16 * side);
+      p.head.set(-0.05 - 0.22 * lean, 0, -0.14 * side);
+      p.arm('L', -u * TAU * 2, 0.75 + 0.15 * side, 0.25);
+      p.arm('R', -(u + 0.27) * TAU * 2, 0.75 - 0.15 * side, 0.25);
+      p.back.set(-0.2 * lean);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.08;
+    },
+  },
+  shiver: {
+    seconds: 1.2, mood: 'angry', empty: true,
+    pose(p, u, t) {
+      const shake = sin(u, 9), knock = 0.5 + 0.5 * sin(u, 6), b = sin(u);
+      p.hips.dy = -0.05 - 0.006 * b;
+      p.hips.dx = 0.004 * shake;
+      p.stand(0.1);
+      // Knees together, and apart, and together.
+      p.footL = { x: 0.1, y: 0.1, z: 0, bend: [-0.75 * knock, 0, 1] };
+      p.footR = { x: -0.1, y: 0.1, z: 0, bend: [0.75 * knock, 0, 1] };
+      p.chest.set(0.2 - 0.02 * b, 0.015 * shake);
+      p.head.set(0.02, 0.05 * shake, 0.03 * b);
+      p.t[B.armL].dy = p.t[B.armR].dy = 0.045 + 0.005 * shake;
+      // Arms crossed, rubbing up and down.
+      const rub = 0.025 * sin(u, 3);
+      p.handL = { x: -0.12, y: 0.95 + rub, z: 0.3, bend: [0.8, -0.7, 0.35] };
+      p.handR = { x: 0.12, y: 0.87 - rub, z: 0.33, bend: [-0.8, -0.7, 0.35] };
+      p.brows.dy = 0.012;
+      p.mouth.sy = 1 + 0.5 * sin(u, 10);
+      p.eyes.sy = 0.8;
+      blink(p, t, [0.55]);
+    },
+  },
+  leap: {
+    seconds: 0.8, once: true, mood: 'gasp', empty: true,
+    pose(p, u) {
+      const push = key(u, [[0, 1], [0.12, 1], [0.25, 0]]) * 0.5, air = key(u, [[0.08, 0], [0.3, 1], [0.6, 1], [0.9, 0]]), land = key(u, [[0.72, 0], [0.92, 1], [1, 1]]), low = push + land;
+      p.hips.dy = -0.012 - 0.26 * low + 0.05 * air;
+      p.hips.x = 0.3 * low + 0.12 * air;
+      const reach = key(u, [[0.15, 0], [0.4, 1], [0.65, 0.8], [0.9, 0]]);
+      p.footL = { x: 0.115, y: 0.1 + 0.24 * air, z: 0.05 + 0.04 * land + 0.4 * reach };
+      p.footR = { x: -0.115, y: 0.1 + 0.2 * air, z: -0.05 - 0.04 * land - 0.36 * reach };
+      p.flatL = -0.45 * air;
+      p.flatR = 0.9 * air;
+      p.chest.set(0.05 + 0.37 * low + 0.05 * air);
+      p.head.set(-0.1 - 0.45 * low - 0.12 * air);
+      p.arm('L', 0.95 * land - 0.9 * push + 2.5 * air, 0.12 + 0.45 * air, 0.3 + land);
+      p.arm('R', 0.75 * land - 0.9 * push + 2.5 * air, 0.16 + 0.45 * air, 0.3 + 0.8 * land);
+      p.back.set(-0.45 * air + 0.2 * land);
+      p.brows.dy = 0.014;
+    },
+  },
+  cling: {
+    seconds: 1.5, mood: 'gasp', empty: true,
+    pose(p, u) { onTheEdge(p, u); },
+  },
+  'haul-out': {
+    seconds: 1.4, once: true, mood: 'angry', empty: true,
+    pose(p, u) {
+      onTheEdge(p, 0);
+      // Chest over the edge, one knee up, then the other, and there they sit.
+      const line = (from: number, ...ks: Key[]) => key(u, [[0, from], ...ks]);
+      const start = { y: p.root.dy + HIP_Y * Math.cos(p.root.x), z: p.root.dz + HIP_Y * Math.sin(p.root.x) }, up = 1.25, on = 0.7;
+      const end = (from: number, to: number) => from + (to - from) * key(u, [[0.62, 0], [1, 1]]);
+      p.root.x = p.root.dy = p.root.dz = 0;
+      p.hips.x = line(0.16, [0.12, 0.05], [0.45, 1.15], [0.68, 0.95], [1, 0.3]);
+      p.hips.dy = line(start.y, [0.12, start.y - 0.06], [0.45, 1.44], [0.68, 1.74], [1, up + HIP_Y - 0.27]) - HIP_Y;
+      p.hips.dz = line(start.z, [0.12, start.z - 0.02], [0.45, 0.26], [0.68, 0.45], [1, on]);
+      p.chest.set(line(0.02, [0.45, 0.25], [1, 0.42]));
+      p.head.set(line(-0.3, [0.45, -1.0], [0.68, -0.85], [1, -0.55]));
+      const foot = (x: number, a: [number, number], back: [number, number], step: number, z: number) => ({
+        x, y: key(u, [[0, a[0]], [0.42, back[0]], [step, up + 0.15], [step + 0.16, up + 0.1], [1, up + 0.1]]), z: key(u, [[0, a[1]], [0.42, back[1]], [step, 0.3], [step + 0.16, on + z], [1, on + z]]),
+      });
+      p.footL = foot(0.13, [p.footL!.y, p.footL!.z], [0.95, -0.12], 0.6, 0.09);
+      p.footR = foot(-0.13, [p.footR!.y, p.footR!.z], [0.9, -0.2], 0.74, -0.09);
+      p.flatL = key(u, [[0, 0.8], [0.42, 1.3], [0.72, 0]]);
+      p.flatR = key(u, [[0, 0.8], [0.45, 1.3], [0.88, 0]]);
+      const to = (crouchHands ??= handsIn('crouch', 0));
+      const hand = (h: NonNullable<Pose['handL']>, { hand: goal, bend }: ReturnType<typeof handsIn>['L'], late: number) => {
+        // They walk forward on the ice first.
+        const z = key(u, [[0, h.z], [0.14 + late, h.z], [0.32 + late, 0.92], [0.62, 0.98]]);
+        return { x: end(h.x * 1.6, goal.x), y: end(1.31, goal.y + up), z: end(z, goal.z + on), bend: [0, 1, 2].map((i) => end(h.bend![i], bend[i])) as [number, number, number] };
+      };
+      p.handL = hand(p.handL!, to.L, 0);
+      p.handR = hand(p.handR!, to.R, 0.06);
+      p.brows.dy = 0.002;
+      p.eyes.sy = 1 - 0.6 * key(u, [[0.1, 0], [0.3, 1], [0.6, 1], [0.75, 0]]);
+    },
+  },
+  strut: {
+    // Each foot is down for 55% of the clip and covers 0.51 m, which is 1.3 m/s.
+    seconds: 0.72, mood: 'joy', empty: true,
+    pose(p, u) {
+      stride(p, u, 0.257, 0.2, 0.55, 0.085);
+      const sw = sin(u, 1, 0.25), bounce = cos(u, 2, 0.1);
+      p.root.dy = -0.03 + 0.045 * bounce;
+      p.hips.set(0, sw * 0.16, sin(u) * 0.13);
+      p.hips.dx = -0.03 * sin(u, 1, 0.05);
+      p.chest.set(-0.1 + 0.05 * bounce, -sw * 0.38, -sin(u) * 0.16);
+      p.head.set(0.02 - 0.09 * bounce, sw * 0.16, 0.1 * sin(u));
+      p.arm('L', 0.15 - sw * 0.75, 0.55, 1.75);
+      p.arm('R', 0.15 + sw * 0.75, 0.55, 1.75);
+      p.back.set(-0.1 + 0.08 * bounce);
+      p.brows.dy = 0.01;
+    },
+  },
+  plop: {
+    seconds: 0.6, once: true, mood: 'gasp', empty: true,
+    pose(p, _u, t) {
+      const go = key(t, [[0.05, 0], [0.3, 1]]), hop = Math.sin(clamp((t - 0.05) / 0.25) * Math.PI), dip = key(t, [[0, 0], [0.05, 1], [0.12, 0]]);
+      const squash = key(t, [[0.28, 0], [0.34, 1], [0.44, -0.45], [0.54, 0.1], [0.6, 0]]), mix = (a: number, b: number) => a + (b - a) * go;
+      p.hips.dy = mix(-0.012, -0.09) + hop * 0.24 - dip * 0.06 - squash * 0.035;
+      p.hips.dz = mix(0.3, -0.02);
+      p.chest.set(mix(0.02, 0.06) + hop * 0.25 + squash * 0.2);
+      p.head.set(-0.03 - hop * 0.1 + squash * 0.22);
+      const kick = key(t, [[0.12, 0], [0.32, 1], [0.6, 0]]);
+      p.footL = { x: 0.12, y: mix(0.1, 0.265) + hop * 0.1 + kick * 0.13, z: mix(0.31, 0.27) + kick * 0.09 };
+      p.footR = { x: -0.12, y: mix(0.1, 0.265) + hop * 0.1 + kick * 0.09, z: mix(0.29, 0.27) + kick * 0.09 };
+      p.flatL = p.flatR = 0.25 * go - kick * 0.7;
+      const fly = key(t, [[0.04, 0], [0.2, 1], [0.34, 0.8], [0.5, 0]]), lap = key(t, [[0.3, 0], [0.55, 1]]);
+      const hand = (side: 1 | -1) => ({ x: side * (0.25 + fly * 0.2 - lap * 0.12), y: 0.61 + fly * 0.45 + lap * 0.04, z: mix(0.32, 0) + fly * 0.08 + lap * 0.19 });
+      p.handL = hand(1);
+      p.handR = hand(-1);
+      p.eyes.sy = 1 - 0.75 * Math.max(0, squash);
+      p.brows.dy = 0.014 * (1 - lap);
+    },
+  },
+  bumped: {
+    seconds: 1.2, once: true, mood: 'gasp', empty: true,
+    pose(p, u, t) {
+      // Knocked on the right hip: the hips leave first, and the rest catches up over three short steps.
+      const knock = key(t, [[0, 0], [0.09, 1, 'fast'], [0.3, 0.5], [0.7, 0]]), tip = key(t, [[0, 0], [0.1, -0.6], [0.32, 1], [0.6, -0.45], [0.82, 0]]), busy = key(t, [[0, 0], [0.12, 1], [0.6, 1], [0.85, 0]]);
+      stand(p, u);
+      p.hips.dx = 0.1 * knock + 0.05 * tip;
+      p.hips.dy = -0.03 - 0.05 * busy;
+      p.hips.z = 0.2 * knock - 0.05 * tip;
+      p.chest.set(0.06 * busy, 0, -0.32 * tip - 0.1 * knock);
+      const look = key(t, [[0.72, 0], [0.86, -0.75], [1.02, -0.7], [1.12, 0.15], [1.2, 0]]);
+      p.head.set(-0.04, look, 0.28 * tip);
+      // Out with the left foot, over with the right, out with the left.
+      const step = (from: number) => Math.sin(clamp((t - from) / 0.2) * Math.PI);
+      const l = Math.max(0, step(0.08), step(0.48)), r = Math.max(0, step(0.28), step(0.66) * 0.6);
+      p.stand(0.115, { z: 0.01, x: 0.115 + 0.14 * busy, y: 0.1 + 0.15 * l }, { z: -0.01, x: -0.115 + 0.13 * r - 0.03 * busy, y: 0.1 + 0.15 * r });
+      p.arm('L', 0.1 * busy, 0.13 + busy * (1.35 + 0.65 * Math.sin(t * 17)), 0.22 + 0.15 * busy);
+      p.arm('R', 0.1 * busy, 0.13 + busy * (1.35 + 0.65 * Math.sin(t * 17 + 2.2)), 0.22 + 0.15 * busy);
+      p.back.set(0, 0, -0.15 * tip);
+      p.brows.dy = 0.014 * busy;
+      blink(p, t, [0.95]);
+    },
+  },
   hit: {
     seconds: 0.55, once: true, mood: 'gasp',
     pose(p, u) {
@@ -787,4 +1119,24 @@ function bigSwing(p: Pose, k: number, sideways: number) {
 /** Points the held item: `tilt` up from level, `turn` towards the left. Works however the arm is bent. */
 function aimHeld(p: Pose, tilt: number, turn: number) {
   p.aim = { tilt, turn };
+}
+
+let crouchHands: ReturnType<typeof handsIn> | undefined;
+
+/** Hanging on an edge 1.25 m up and 0.35 m in front, with the legs kicking under it. */
+function onTheEdge(p: Pose, u: number) {
+  // Slips a little, and pulls up again.
+  const slip = key(u, [[0, 0], [0.55, 1], [0.75, 0], [1, 0]]);
+  hipsAt(p, 0.86 - 0.045 * slip, 0.05, 0.16);
+  p.root.z = 0.03 * sin(u);
+  p.chest.set(0.02, 0, 0.05 * sin(u));
+  p.head.set(-0.3 + 0.12 * slip, 0.1 * sin(u), 0.05 * sin(u, 1, 0.2));
+  p.handL = { x: 0.1, y: 1.31, z: 0.5 - 0.02 * slip, bend: [1, 0.12, -0.2] };
+  p.handR = { x: -0.1, y: 1.31, z: 0.5 - 0.03 * slip, bend: [-1, 0.12, -0.2] };
+  p.footL = { x: 0.12, y: 0.38 + 0.07 * sin(u, 2), z: 0.02 + 0.17 * cos(u, 2) };
+  p.footR = { x: -0.12, y: 0.38 - 0.07 * sin(u, 2), z: 0.02 - 0.17 * cos(u, 2) };
+  p.flatL = 0.8 - 0.3 * sin(u, 2);
+  p.flatR = 0.8 + 0.3 * sin(u, 2);
+  p.brows.dy = 0.016;
+  p.eyes.sy = 1.05;
 }
