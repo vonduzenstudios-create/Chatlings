@@ -16,11 +16,11 @@ npm run build:website-demo   # one HTML file that needs no server, website/dist/
 
 ## Running it for real
 
-The program that runs the town also starts the website, and hands it the `TownApi`:
+The town program starts the website when `SITE_URL` is set:
 
-```ts
-import { startWebsite } from './website/server';
-startWebsite(engine.town);
+```
+npm run build && npm run build:website
+npm run town
 ```
 
 It reads these settings from the environment:
@@ -40,4 +40,4 @@ Sign-in asks Twitch for no permissions. The site keeps the player's Twitch id an
 - Characters are found by Twitch user id, the same id the chat work puts in `ChatInput.userId`.
 - `page/scene/models.ts` is a stand-in. Swap it for the real models by keeping `createFigure` and `createItem`.
 - The slots shown are those with at least one item in `src/shared/items.ts`, so new kinds of gear appear by themselves.
-- `words.ts` repeats two facts from the simulation: which activity teaches which skill, and what each temperament does. Keep them in step.
+- `words.ts` describes what each temperament does, so keep it in step with `choose` and `meet` in the simulation.

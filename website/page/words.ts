@@ -1,9 +1,8 @@
 /** Turns what the town knows into the words on the page. */
 import {
-  COMMANDS, ITEMS, SLOTS,
-  type Activity, type CommandName, type ItemId, type Skill, type Slot, type Temperament,
+  COMMANDS, ITEMS, minutesForNext, SLOTS, TEACHES,
+  type CommandName, type ItemId, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
-import { minutesForNext } from '../../src/engine/sim/skills';
 import type { CharacterView } from '../shared/api';
 
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -51,21 +50,15 @@ export function changed(name: string, slot: Slot, item: ItemId | null): string {
     : `${name} put it away.`;
 }
 
-/** What each activity teaches, and how fast compared with the clock. */
-const TEACHES: Partial<Record<Activity, Partial<Record<Skill, number>>>> = {
-  fish: { Fishing: 1 },
-  train: { 'Self-defense': 1, Toughness: 0.5 },
-};
-
 export function commandFor(skill: Skill): string | null {
   for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
-    if (info.ready && info.activity && TEACHES[info.activity]?.[skill]) return `!${name}`;
+    if (info.ready && info.activity && TEACHES[info.activity].some((t) => t.skill === skill)) return `!${name}`;
   return null;
 }
 
 /** Minutes until the next point if they carry on, or null when they are not practicing this. */
 export function minutesLeft(c: CharacterView, skill: Skill, level: number, progress: number): number | null {
-  const pace = c.asleep ? undefined : TEACHES[c.activity]?.[skill];
+  const pace = c.asleep ? undefined : TEACHES[c.activity].find((t) => t.skill === skill)?.pace;
   return pace ? ((1 - progress) * minutesForNext(level)) / pace : null;
 }
 

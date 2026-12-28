@@ -177,7 +177,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   market: [
     { from: { eye: V(3, 7.5, 30), at: V(11, 1.4, 10) }, to: { eye: V(12, 6, 28), at: V(12, 1.6, 8) } },
-    { from: { eye: V(21, 5, 13), at: V(9, 1.2, 6) }, to: { eye: V(15.5, 4, 12), at: V(8, 1.4, 5.5) } },
+    { from: { eye: V(20, 5.5, 14), at: V(9, 1.2, 6) }, to: { eye: V(16.8, 4, 9.6), at: V(8, 1.3, 5) } },
   ],
   square: [
     { from: { eye: V(2.6, 7.2, 30.5), at: V(11, 1.6, 13.5) }, to: { eye: V(16, 8.5, 30), at: V(12, 1.2, 13) } },
@@ -189,6 +189,9 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
 };
+
+/** The station from the town side, for when the train stands between it and the sea. */
+export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2, 33) }, to: { eye: V(-19, 4.2, 26), at: V(-10, 1.6, 33) } };
 
 /** Is this point clear of walls and trees? */
 export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {

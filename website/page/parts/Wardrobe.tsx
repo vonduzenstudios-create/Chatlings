@@ -25,7 +25,7 @@ export function Wardrobe({ character: c, note, onWear }: {
       </div>
       <div class="items">
         {[...found, null].map((id) => (
-          <button type="button" key={id ?? 'own'} class="item" aria-pressed={c.gear[slot] === id} onClick={() => onWear(slot, id)}>
+          <button type="button" key={id ?? 'own'} class="item" aria-pressed={c.gear[slot] === id} onClick={() => c.gear[slot] !== id && onWear(slot, id)}>
             <Picture slot={slot} id={id} character={c} />
             <span class="item-name">{id ? capital(ITEMS[id].name) : words.own}</span>
             <span class={`grade ${id ? ITEMS[id].grade.toLowerCase() : ''}`}>{id ? ITEMS[id].grade : 'Always theirs'}</span>

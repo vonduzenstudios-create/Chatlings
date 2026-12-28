@@ -1,43 +1,80 @@
 import { chatForPage } from './chat/page';
-import { LocalTown, Show } from './engine';
+import { LocalTown, RemoteFeed, Show } from './engine';
 import { createPlaceholderModels } from './engine/view/placeholder';
 import { createStreamUi } from './ui';
 
-/** The stream page: a town living inside it, filmed and laid out for the stream. */
+/**
+ * The stream page. With ?live it shows the town program that served it.
+ * Without, a small town lives inside the page, for trying things out; ?speed=4 makes that one live faster.
+ */
 
 const LONGEST_FRAME = 0.1;
+const query = new URLSearchParams(location.search);
 
+/** Something to film. `tick` takes real seconds and gives back how many passed in the game. */
+interface Source { feed: LocalTown['feed'] | RemoteFeed; tick(dt: number): number; after?(show: Show): void }
+
+function localTown(): Source {
+  const { chat, say } = chatForPage(query);
+  const town = new LocalTown(chat);
+  const speed = Number(query.get('speed')) || 1;
+  void chat.start();
+  // For trying things from the browser console: town.say('Dan', '!birth')
+  Object.assign(testing, { sim: town.sim, say });
+  return {
+    feed: town.feed,
+    tick(dt) {
+      town.tick(dt * speed);
+      return dt * speed;
+    },
+  };
+}
+
+async function liveTown(): Promise<Source> {
+  const feed = new RemoteFeed(`${location.origin.replace(/^http/, 'ws')}/live`, () => location.reload());
+  await feed.arrived;
+  let told = 0;
+  return {
+    feed,
+    tick: (dt) => feed.update(dt),
+    after(show) {
+      const now = performance.now();
+      if (now - told < 500) return;
+      told = now;
+      feed.tellOnScreen(show.onScreen());
+    },
+  };
+}
+
+const testing: Record<string, unknown> = {};
 const canvas = document.createElement('canvas');
-canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block';
+canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
+document.body.style.background = '#15241f';
 document.body.prepend(canvas);
 
-const { chat, say } = chatForPage();
-const town = new LocalTown(chat);
-const show = new Show(town.feed, canvas, await createPlaceholderModels());
+const source = query.has('live') ? await liveTown() : localTown();
+const show = new Show(source.feed, canvas, await createPlaceholderModels());
 const ui = createStreamUi(document.querySelector<HTMLElement>('#app')!, show);
 
-/** One frame. `speed` makes the town live faster, for testing; the cameras keep to real time. */
-function step(dt: number, speed = 1) {
-  town.tick(dt * speed);
-  show.update(dt, dt * speed);
+function step(dt: number) {
+  const passed = source.tick(dt);
+  show.update(dt, passed);
+  source.after?.(show);
   ui.update(show.state());
 }
 
-let last = performance.now();
 let running = true;
-const speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
+let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(LONGEST_FRAME, (now - last) / 1000);
   last = now;
   if (running) {
-    step(dt, speed);
+    step(dt);
     show.draw(ui);
   }
   requestAnimationFrame(frame);
 }
-
-void chat.start();
 requestAnimationFrame(frame);
 
-// For trying things from the browser console: town.say('Dan', '!birth')
-Object.assign(window, { town: { town, show, ui, say, step, draw: () => show.draw(ui), pause: () => (running = false), play: () => (running = true) } });
+Object.assign(testing, { show, ui, feed: source.feed, step, draw: () => show.draw(ui), pause: () => (running = false), play: () => (running = true) });
+Object.assign(window, { town: testing });

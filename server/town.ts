@@ -1,0 +1,138 @@
+import type { IncomingMessage, Server } from 'node:http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { LocalFeed } from '../src/engine/feed';
+import { Sim } from '../src/engine/sim/sim';
+import { packPlaces, type PageMessage, type Place, type TownMessage } from '../src/engine/wire';
+import type { ChatSource, TownApi } from '../src/shared';
+
+const TICK_MS = 50;
+const SEND_MS = 100;
+const STATUS_MS = 500;
+/** After the computer has slept or stalled, don't try to live through all the missed time at once. */
+const LONGEST_STEP = 1;
+/** Stop queueing updates for a page that can't keep up. */
+const MAX_BACKLOG = 4_000_000;
+
+/** The town itself: it keeps living whether or not anybody is watching. */
+export class Town {
+  readonly sim = new Sim({ seed: Date.now() });
+  private feed = new LocalFeed(this.sim);
+  private run = `${Date.now()}`;
+  private pages = new Set<WebSocket>();
+  private shown = { main: [] as number[], alt: [] as number[] };
+  private sentRev: number[] = [];
+  private sentPlace: Place[] = [];
+  private linesWanted = 0;
+  private timers: NodeJS.Timeout[] = [];
+
+  readonly api: TownApi = {
+    profile: (id) => this.sim.profile(id),
+    profileOfUser: (userId) => this.sim.profileOfUser(userId),
+    equip: (id, slot, item) => this.sim.equip(id, slot, item),
+    onScreen: () => this.shown,
+  };
+
+  constructor(private chat: ChatSource, private rate = 1) {}
+
+  start() {
+    let last = performance.now();
+    this.timers = [
+      setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min(LONGEST_STEP, (now - last) / 1000);
+        last = now;
+        for (const m of this.chat.drain()) this.sim.hear(m);
+        this.sim.tick(dt * this.rate);
+      }, TICK_MS),
+      setInterval(() => this.sendChanges(), SEND_MS),
+      setInterval(() => this.broadcast({ type: 'status', status: this.feed.status() }), STATUS_MS),
+    ];
+  }
+
+  stop() {
+    this.timers.forEach(clearInterval);
+    for (const p of this.pages) p.terminate();
+  }
+
+  /** Accept stream pages at /live on this web server. */
+  listenOn(server: Server) {
+    const sockets = new WebSocketServer({ server, path: '/live', maxPayload: 64_000, verifyClient: ({ req }: { req: IncomingMessage }) => sameSite(req) });
+    sockets.on('connection', (page) => this.welcome(page));
+  }
+
+  private welcome(page: WebSocket) {
+    this.feed.sync();
+    this.send(page, { type: 'hello', run: this.run, rate: this.rate, time: this.sim.time });
+    this.send(page, { type: 'people', people: this.feed.people });
+    this.send(page, { type: 'status', status: this.feed.status() });
+    this.pages.add(page);
+    page.on('close', () => {
+      this.pages.delete(page);
+      if (!this.pages.size) this.shown = { main: [], alt: [] };
+    });
+    page.on('error', () => page.terminate());
+    page.on('message', (data) => {
+      try {
+        this.hear(JSON.parse(String(data)) as PageMessage);
+      } catch {
+        page.terminate();
+      }
+    });
+  }
+
+  private hear(m: PageMessage) {
+    if (m.type === 'want-line') this.linesWanted = Math.min(3, this.linesWanted + 1);
+    if (m.type === 'on-screen') {
+      const ids = (list: unknown) => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)).slice(0, 50) : []);
+      this.shown = { main: ids(m.main), alt: ids(m.alt) };
+    }
+  }
+
+  private sendChanges() {
+    if (!this.pages.size) {
+      this.sim.takeMoments();
+      return;
+    }
+    this.feed.sync();
+    const { people } = this.feed;
+    const changed = people.filter((p) => this.sentRev[p.id] !== p.rev);
+    for (const p of changed) this.sentRev[p.id] = p.rev;
+    if (changed.length) this.broadcast({ type: 'people', people: changed });
+
+    const moved: Place[] = [];
+    for (const p of people) {
+      const was = this.sentPlace[p.id];
+      if (was && was.x === p.x && was.y === p.y && was.z === p.z && was.yaw === p.yaw && was.speed === p.speed) continue;
+      const { id, x, y, z, yaw, speed } = p;
+      moved.push((this.sentPlace[id] = { id, x, y, z, yaw, speed }));
+    }
+    const packed = packPlaces(this.sim.time, moved);
+    for (const page of this.pages) if (page.bufferedAmount < MAX_BACKLOG) page.send(packed);
+
+    const moments = this.feed.takeMoments();
+    if (moments.length) this.broadcast({ type: 'moments', moments });
+    // Every page shows the same lines, so opening a second page doesn't use them up.
+    while (this.linesWanted > 0) {
+      const line = this.feed.nextTickerLine();
+      if (!line) break;
+      this.linesWanted--;
+      this.broadcast({ type: 'line', line });
+    }
+  }
+
+  private broadcast(m: TownMessage) {
+    const text = JSON.stringify(m);
+    for (const page of this.pages) page.send(text);
+  }
+
+  private send(page: WebSocket, m: TownMessage) { page.send(JSON.stringify(m)); }
+}
+
+/** Only pages served from this address may connect, not other websites open in the same browser. */
+function sameSite(req: IncomingMessage): boolean {
+  try {
+    return new URL(req.headers.origin ?? '').host === req.headers.host;
+  } catch {
+    return false;
+  }
+}

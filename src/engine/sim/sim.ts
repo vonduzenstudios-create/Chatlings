@@ -1,5 +1,5 @@
 import {
-  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS,
+  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
   type Activity, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
 import type { Character, Social } from './character';
@@ -55,9 +55,10 @@ export class Sim {
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
-  private bonds = new Map<string, number>();
-  /** Who has claimed each spot. */
-  private taken = new Map<Spot, Character>();
+  /** How each character feels about the others they have met, by id. */
+  private bonds: Map<number, number>[] = [];
+  /** How many have claimed each spot. */
+  private taken = new Map<Spot, number>();
   private meetTimer = 0;
   private fillerTimer = 0;
   private r: Rng;
@@ -171,9 +172,10 @@ export class Sim {
       const spot = this.findSpot(c, activity);
       c.spot = spot;
       goalNode = spot.node;
-      // When every spot is taken, squeeze in beside someone.
-      const crowd = this.taken.has(spot) ? 0.7 : 0;
-      if (!crowd) this.taken.set(spot, c);
+      // When every spot is taken, squeeze in beside whoever is there.
+      const before = this.taken.get(spot) ?? 0;
+      const crowd = before && 0.6 * Math.sqrt(before + 1);
+      this.taken.set(spot, before + 1);
       end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
     }
     this.route(c, goalNode, end);
@@ -193,14 +195,16 @@ export class Sim {
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) lists.reverse();
     for (const list of lists) {
-      const free = list.filter((spot) => !this.taken.has(spot));
-      if (free.length) return pick(this.r, free);
+      const free = list.filter((spot) => !this.taken.get(spot));
+      if (free.length) return pick(this.r, free.slice(0, 14));
     }
-    return pick(this.r, lists.flat());
+    // Full house: join the least crowded of a few.
+    const all = lists.flat();
+    return [pick(this.r, all), pick(this.r, all), pick(this.r, all)].reduce((a, b) => (this.taken.get(a)! <= this.taken.get(b)! ? a : b));
   }
 
   private release(c: Character) {
-    if (c.spot && this.taken.get(c.spot) === c) this.taken.delete(c.spot);
+    if (c.spot) this.taken.set(c.spot, this.taken.get(c.spot)! - 1);
     c.spot = null;
   }
 
@@ -308,15 +312,13 @@ export class Sim {
     const minutes = dt / 60;
     const live = this.schedule.live;
     const inEvent = live?.def.activity === c.activity;
+    for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     switch (c.activity) {
       case 'fish':
-        this.gain(c, 'Fishing', minutes);
         this.drift(c, 'patient', 5 * minutes);
         if (this.time >= c.nextResult) this.landFish(c, inEvent ? live : null);
         break;
       case 'train':
-        this.gain(c, 'Self-defense', minutes);
-        this.gain(c, 'Toughness', minutes / 2);
         this.drift(c, 'bold', 5 * minutes);
         if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * (1 + this.skill(c, 'Self-defense') / 200) * between(this.r, 0.6, 1.4));
         break;
@@ -444,7 +446,12 @@ export class Sim {
     }
   }
 
-  bond(a: Character, b: Character) { return this.bonds.get(bondKey(a.id, b.id)) ?? 0; }
+  bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
+
+  private setBond(a: number, b: number, bond: number) {
+    this.bonds[a].set(b, bond);
+    this.bonds[b].set(a, bond);
+  }
 
   meet(a: Character, b: Character) {
     const bond = this.bond(a, b);
@@ -475,7 +482,7 @@ export class Sim {
     b.socialReadyAt = this.time + between(this.r, 25, 60);
     const before = this.bond(a, b);
     const after = Math.max(-5, Math.min(6, before + (kind === 'chat' ? 1 : -1)));
-    this.bonds.set(bondKey(a.id, b.id), after);
+    this.setBond(a.id, b.id, after);
     if (kind === 'scuffle') {
       const aWins = this.r() < winChance(this.skill(a, 'Self-defense'), this.skill(b, 'Self-defense'));
       const [w, l] = aWins ? [a, b] : [b, a];
@@ -526,13 +533,16 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text);
+    } else this.note(who[0], text, kind === 'catch');
   }
 
-  private note(c: Character, text: string) {
+  private note(c: Character, text: string, minor = false) {
     if (!c.userId) return;
-    c.diary.push({ at: this.time, text });
-    if (c.diary.length > DIARY_LENGTH) c.diary.shift();
+    c.diary.push({ at: this.time, text, minor });
+    if (c.diary.length <= DIARY_LENGTH) return;
+    // Forget an everyday catch before anything they would want to look back on.
+    const forget = c.diary.findIndex((d) => d.minor);
+    c.diary.splice(Math.max(0, forget), 1);
   }
 
   private moment(m: Moment) {
@@ -577,7 +587,7 @@ export class Sim {
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'home': return 'resting at home';
-      case 'hangout': return place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
+      case 'hangout': return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
   }
 
@@ -589,7 +599,7 @@ export class Sim {
   profile(id: number): CharacterProfile | null {
     const c = this.characters[id];
     if (!c) return null;
-    const known = (test: (bond: number) => boolean) => this.characters.filter((o) => o !== c && test(this.bond(c, o))).map((o) => o.name);
+    const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins,
@@ -621,6 +631,7 @@ export class Sim {
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, diary: [],
     };
     this.characters.push(c);
+    this.bonds.push(new Map());
     if (userId) this.byUser.set(userId, c);
     return c;
   }
@@ -631,7 +642,7 @@ export class Sim {
     if (n < 3) return;
     for (let i = 0; i < n * 1.25; i++) {
       const a = Math.floor(this.r() * n), b = Math.floor(this.r() * n);
-      if (a !== b) this.bonds.set(bondKey(a, b), i < n * 0.75 ? 3 + Math.floor(this.r() * 3) : RIVALS_AT);
+      if (a !== b) this.setBond(a, b, i < n * 0.75 ? 3 + Math.floor(this.r() * 3) : RIVALS_AT);
     }
   }
 
@@ -665,8 +676,6 @@ const CHATS = ['are talking about the weather', 'are swapping gossip', 'are gett
 const ROWS = ['a boat', 'a hat', 'whose turn it is', 'the price of trout', 'a borrowed ladder', 'nothing in particular', 'the last bun'];
 
 export const personRef = (c: Character): PersonRef => ({ id: c.id, name: c.name, player: c.userId !== null });
-
-const bondKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
 function turnTo(from: number, to: number, max: number) {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
