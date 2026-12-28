@@ -3,7 +3,10 @@ import { Director } from './camera/director';
 import { ISLAND_PLAN } from './arena/island';
 import { openingCentre } from './camera/openings';
 import { LocalFeed, type TownFeed } from './feed';
+import type { Moment } from './sim/sim';
+import type { Scene } from './scene';
 export { RemoteFeed } from './remoteFeed';
+export type { Scene } from './scene';
 import { Sim } from './sim/sim';
 import { makeWorld } from './sim/world';
 import { Stage } from './view/stage';
@@ -31,6 +34,7 @@ export class Show implements StreamSource {
   private latest: StreamState;
   /** The start time of the last event that got its fireworks. */
   private celebrated = 0;
+  private moments: Moment[] = [];
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
@@ -46,7 +50,7 @@ export class Show implements StreamSource {
   /** Move the cameras on by some real seconds, after the town has moved. `townDt` is game time. */
   update(dt: number, townDt: number) {
     const { feed, director, stage } = this;
-    const moments = feed.takeMoments();
+    const moments = (this.moments = feed.takeMoments());
     const status = feed.status();
     for (const m of moments) {
       const p = feed.people[m.subjects[0]];
@@ -80,6 +84,19 @@ export class Show implements StreamSource {
       { element: ui.mainView, camera: this.director.mainCamera },
       { element: ui.altView, camera: this.director.altCamera },
     ]);
+  }
+
+  /** What there is to hear now. Ask once, after every update. */
+  scene(): Scene {
+    const { feed, director, stage } = this;
+    const { matrixWorld, position } = director.mainCamera;
+    const { shot } = this.latest.main;
+    return {
+      time: feed.time, night: stage.night, people: feed.people, status: feed.status(), moments: this.moments,
+      eye: position, right: { x: matrixWorld.elements[0], z: matrixWorld.elements[2] },
+      shot: { number: shot, ...director.showing('main') },
+      clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines,
+    };
   }
 
   state() { return this.latest; }
