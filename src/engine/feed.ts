@@ -108,7 +108,7 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena;
-      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed : 0;
+      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);

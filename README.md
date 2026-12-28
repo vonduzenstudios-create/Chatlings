@@ -64,6 +64,12 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
 - During an arena battle the sky clears, because the battle has a storm of its own.
 
+## Walking and standing
+
+- **Routes** (`src/engine/sim/lanes.ts`): everybody keeps right, in a lane of their own, on the pavement where there is a road. The shortest ways are worked out once, when the town opens.
+- **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
+- **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
+
 ## Nights
 
 `src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.

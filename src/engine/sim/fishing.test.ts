@@ -39,3 +39,19 @@ it('turns people back to the water after a talk', () => {
   expect(talks).toBeGreaterThan(0);
   expect(checked).toBeGreaterThan(1000);
 });
+
+it('still has water under every float when the shore is packed', () => {
+  const sim = new Sim({ residents: 0, seed: 6 });
+  const say = (name: string, text: CommandName) => sim.hear({ userId: name, name, color: null, command: text })!;
+  for (const text of ['birth', 'fish'] as const) for (let i = 0; i < 900; i++) say(`Angler${i}`, text);
+  sim.tick(110);
+  const there = sim.characters.filter((c) => c.phase === 'doing' && c.activity === 'fish' && !c.social && !c.brawl);
+  expect(there.length).toBeGreaterThan(600);
+  for (const { spot, baseX: x, baseZ: z, y } of there) {
+    const floatX = x + Math.sin(spot!.heading) * CAST, floatZ = z + Math.cos(spot!.heading) * CAST;
+    expect(isDeck(floatX, floatZ), `${x} ${z}`).toBe(false);
+    expect(groundHeight(floatX, floatZ), `${x} ${z}`).toBeLessThan(SEA_LEVEL - 0.05);
+    if (!isDeck(x, z)) expect(Math.abs(groundHeight(x, z) - y), `${x} ${z}`).toBeLessThan(0.02);
+    expect(y).toBeGreaterThan(-1.2);
+  }
+});

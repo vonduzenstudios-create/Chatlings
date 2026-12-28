@@ -29,7 +29,7 @@ const PIER_POSTS = [-8.4, -4.2, 0, 4.2, 8.4, 12.6].flatMap((z) => [-1.8, 1.8].ma
 const SLIM = 0.25;
 
 /** How far a point is from the line between two others. */
-function fromLine(p: Point, a: Point, b: Point): number {
+export function fromLine(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x, dz = b.z - a.z;
   const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);

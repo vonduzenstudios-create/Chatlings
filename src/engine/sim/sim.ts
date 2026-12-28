@@ -1,6 +1,6 @@
 import {
   COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -9,17 +9,20 @@ import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
+import { Crowd } from './crowd';
 import { Schedule, type OpenEvent } from './events';
+import { Lanes, rounded } from './lanes';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { minutesForNext } from './skills';
+import { squeezeIn, Standing } from './standing';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
-import { findPath, FOUNTAIN, makeWorld, RAIL_Z, sandHeight, type Spot, type World } from './world';
+import { FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -35,7 +38,8 @@ export interface Moment {
 const CHEERS = new Set<Moment['kind']>(['catch', 'loot', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
-const SIDEWALK = 3.15;
+/** Metres per second that people step aside, at most. */
+const SIDESTEP = 1.3;
 const REST_FOR = 90;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
@@ -72,8 +76,9 @@ export class Sim {
   private moments: Moment[] = [];
   /** How each character feels about the others they have met, by id. */
   private bonds: Map<number, number>[] = [];
-  /** How many have claimed each spot. */
-  private taken = new Map<Spot, number>();
+  private standing: Standing;
+  private lanes: Lanes;
+  private crowd: Crowd;
   private meetTimer = 0;
   private fillerTimer = 0;
   /** Whether it is the time of day to be in bed. */
@@ -121,6 +126,10 @@ export class Sim {
       note: (c, text) => this.note(c, text),
       settle: (c) => this.place(c),
     }, this.world);
+    const { ground } = this.brawls;
+    this.standing = new Standing(this.world, ground);
+    this.lanes = new Lanes(this.world.nodes, ground);
+    this.crowd = new Crowd(this.characters, ground);
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -155,6 +164,7 @@ export class Sim {
   private birth(userId: string, name: string): Character {
     const c = this.makeCharacter(name, userId);
     const place = this.roomyPlace();
+    this.standing.claim((c.spot = place));
     this.putAt(c, place.x, 0.1, place.z, place.node);
     c.heading = 0;
     c.activity = 'hangout';
@@ -170,10 +180,10 @@ export class Sim {
    * Looks only at the square's own spots and the latest arrivals, so a rush of births stays quick.
    */
   private roomyPlace(): Spot {
-    const { square } = this.world.spots;
-    const others: { x: number; z: number }[] = [...square.filter((s) => s.sit || this.taken.get(s)), ...this.characters.slice(-20).filter((c) => !c.inside)];
+    const free = this.standing.free('square', 40).filter((s) => !s.sit);
+    const open = free.length ? free : this.world.spots.square.filter((s) => !s.sit);
+    const others: { x: number; z: number }[] = [...this.world.spots.square.filter((s) => s.sit || this.standing.on(s)), ...this.characters.slice(-20).filter((c) => !c.inside)];
     const room = (s: Spot) => Math.min(6, ...others.map((c) => Math.hypot(c.x - s.x, c.z - s.z)));
-    const open = square.filter((s) => !s.sit);
     const few = Array.from({ length: 8 }, () => pick(this.r, open));
     return few.reduce((a, b) => (room(b) > room(a) ? b : a));
   }
@@ -191,6 +201,7 @@ export class Sim {
     this.lookOutside();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
+    this.crowd.sort(this.time);
     for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
@@ -268,7 +279,7 @@ export class Sim {
     else this.choose(c);
   }
 
-  private freeAtCamp(sit: boolean) { return this.world.camp.filter((s) => !!s.sit === sit && !this.taken.get(s)); }
+  private freeAtCamp(sit: boolean) { return this.standing.free('camp', Infinity).filter((s) => !!s.sit === sit); }
 
   // --- Deciding -----------------------------------------------------------
 
@@ -312,15 +323,9 @@ export class Sim {
       c.spot = spot;
       goalNode = spot.node;
       // When every spot is taken, squeeze in beside whoever is there.
-      const before = this.taken.get(spot) ?? 0;
-      const crowd = before && 0.6 * Math.sqrt(before + 1);
-      this.taken.set(spot, before + 1);
-      end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
-      if (activity === 'fish' && crowd) {
-        // Further into the water, never back onto the sand.
-        end.z = spot.z + this.r() * Math.min(crowd, 2);
-        end.y = sandHeight(end.z);
-      }
+      const others = this.standing.on(spot);
+      end = others ? squeezeIn(spot, others, this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
+      this.standing.claim(spot);
     }
     this.route(c, goalNode, end);
     c.phase = 'going';
@@ -335,62 +340,64 @@ export class Sim {
   }
 
   private findSpot(c: Character, activity: Activity): Spot {
-    const s = this.world.spots;
-    const options: Record<Exclude<Activity, 'home'>, Spot[][]> = {
-      fish: [s.pier, s.beach],
-      train: [s.dojo],
-      bank: [s.bank],
-      work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
-      hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
+    const options: Record<Exclude<Activity, 'home'>, PlaceId[]> = {
+      fish: ['pier', 'beach'],
+      train: ['dojo'],
+      bank: ['bank'],
+      work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
+      hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
     };
-    const lists = options[activity as Exclude<Activity, 'home'>];
+    const places = options[activity as Exclude<Activity, 'home'>];
     // Quiet people prefer the beach to the busy pier.
-    if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) lists.reverse();
-    for (const list of lists) {
-      const free = list.filter((spot) => !this.taken.get(spot));
-      if (free.length) return pick(this.r, free.slice(0, 14));
-    }
-    // Full house: join the least crowded of a few. The pier has no room to squeeze in.
-    const all = activity === 'fish' ? s.beach : lists.flat();
-    return [pick(this.r, all), pick(this.r, all), pick(this.r, all)].reduce((a, b) => (this.taken.get(a)! <= this.taken.get(b)! ? a : b));
+    if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) places.reverse();
+    return this.standing.find(places, this.r);
   }
 
   private release(c: Character) {
-    if (c.spot) this.taken.set(c.spot, this.taken.get(c.spot)! - 1);
+    if (c.spot) this.standing.release(c.spot);
     c.spot = null;
   }
 
   // --- Walking ------------------------------------------------------------
 
-  private route(c: Character, goal: number, end: { x: number; y: number; z: number } | null) {
+  private route(c: Character, goal: number, end: Vec3 | null) {
     const { nodes } = this.world;
-    const at = nodes[c.lastNode];
+    // Set out from exactly where they stand.
+    [c.baseX, c.baseZ, c.offX, c.offZ, c.aside] = [c.x, c.z, 0, 0, 0];
     const dist = (n: { x: number; z: number }) => Math.hypot(n.x - c.baseX, n.z - c.baseZ);
-    const starts = [{ node: c.lastNode, cost: dist(at) }];
+    const starts = [{ node: c.lastNode, cost: dist(nodes[c.lastNode]) }];
     // Part-way along a path, the character may also carry on to the node ahead.
-    const ahead = c.route[0];
-    if (ahead && ahead.node >= 0) starts.push({ node: ahead.node, cost: dist(ahead) });
-    c.route = findPath(this.world, starts, goal).map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z, node: n, road: nodes[n].road }));
+    const ahead = c.route[0] && c.route[0].node >= 0 && c.route[0].node !== c.lastNode ? c.route[0].node : null;
+    if (ahead !== null) starts.push({ node: ahead, cost: dist(nodes[ahead]) });
+    const path = this.lanes.path(starts, goal);
+    if (path.length === 1 && end && ahead === null && this.brawls.ground.clear(c, end)) {
+      c.route = [{ ...end, node: -1 }];
+      return;
+    }
+    const turnsBack = ahead !== null && path[0] === c.lastNode;
+    const before = ahead === null ? null : turnsBack ? ahead : c.lastNode;
+    const line = this.lanes.line(path, c.habit, before, !end);
+    if (turnsBack) line.unshift(this.lanes.across({ x: c.baseX, y: c.baseY, z: c.baseZ }, ahead!, c.lastNode, c.habit));
     if (end) {
-      const from = nodes[goal];
-      const via = aroundFountain(from, end);
-      if (via) c.route.push({ ...via, y: end.y, node: -1, road: false });
-      c.route.push({ ...end, node: -1, road: false });
+      line.push(...aroundFountain(line[line.length - 1], end).map((p) => ({ ...p, y: end.y, node: -1 })), { ...end, node: -1 });
     }
     // Leaving a spot in the square may also mean going round the fountain first.
-    const first = c.route[0];
-    if (first) {
-      const via = aroundFountain({ x: c.baseX, z: c.baseZ }, first);
-      if (via) c.route.unshift({ ...via, y: c.baseY, node: -1, road: false });
-    }
+    line.unshift(...aroundFountain({ x: c.baseX, z: c.baseZ }, line[0]).map((p) => ({ ...p, y: c.baseY, node: -1 })));
+    c.route = rounded({ x: c.baseX, z: c.baseZ }, line);
   }
 
   private walk(c: Character, dt: number) {
-    if (this.trainInTheWay(c)) {
-      c.moving = false;
+    this.crowd.look(c, this.time);
+    if (this.trainInTheWay(c)) c.queues = true;
+    if (c.queues) {
+      // Shuffle up sideways to make room, and otherwise stand still.
+      const { x, z } = c.route[0], d = Math.hypot(x - c.baseX, z - c.baseZ) || 1;
+      c.pace = 0.35;
+      c.moving = this.stepAside(c, (x - c.baseX) / d, (z - c.baseZ) / d, c.aside, dt * c.pace) > 0.08;
+      this.place(c);
       return;
     }
-    let left = c.walkSpeed * dt;
+    let left = c.walkSpeed * c.pace * dt;
     c.moving = true;
     while (left > 0 && c.route.length) {
       const next = c.route[0];
@@ -407,16 +414,23 @@ export class Sim {
       c.baseZ += (dz / d) * left;
       c.baseY += (next.y - c.baseY) * (left / d);
       left = 0;
-      // Keep to the right-hand pavement on roads, and to the middle everywhere else.
-      const onRoad = next.road && this.world.nodes[c.lastNode].road;
-      const want = onRoad ? c.side : 0;
-      const k = Math.min(1, dt * 2.2);
-      c.offX += ((-dz / d) * want - c.offX) * k;
-      c.offZ += ((dx / d) * want - c.offZ) * k;
-      c.heading = turnTo(c.heading, Math.atan2(dx, dz), dt * 7);
+      // Ease over to where there is room, and back onto the route in time to arrive.
+      const aside = c.route.length > 1 ? c.aside : Math.max(-d * 0.7, Math.min(d * 0.7, c.aside));
+      const { offX, offZ } = c, speed = c.walkSpeed * c.pace;
+      this.stepAside(c, dx / d, dz / d, aside, dt);
+      c.heading = turnTo(c.heading, Math.atan2((dx / d) * speed + (c.offX - offX) / dt, (dz / d) * speed + (c.offZ - offZ) / dt), dt * 7);
     }
     if (!c.route.length) this.arrive(c);
     this.place(c);
+  }
+
+  /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
+  private stepAside(c: Character, dirX: number, dirZ: number, aside: number, dt: number): number {
+    const x = -dirZ * aside - c.offX, z = dirX * aside - c.offZ, far = Math.hypot(x, z);
+    const k = Math.min(1, dt * 4, (SIDESTEP * dt) / (far || 1));
+    c.offX += x * k;
+    c.offZ += z * k;
+    return far;
   }
 
   /** Stop at the level crossing when the train is there or about to be. */
@@ -841,7 +855,7 @@ export class Sim {
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
       case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
-        return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
+        return !place || this.time - c.bornAt < 12 ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
   }
 
@@ -881,8 +895,8 @@ export class Sim {
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, coins: 0, banked: 0,
-      x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,
-      walkSpeed: between(r, 1.9, 2.6), moving: false,
+      x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
+      walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
@@ -1022,15 +1036,17 @@ const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'c
 
 export const personRef = (c: Character): PersonRef => ({ id: c.id, name: c.name, player: c.userId !== null });
 
-/** A point beside the fountain to walk through, if the straight line would go through the water. */
-function aroundFountain(a: { x: number; z: number }, b: { x: number; z: number }) {
+/** Points beside the fountain to walk through, if the straight line would go through the water. */
+function aroundFountain(a: { x: number; z: number }, b: { x: number; z: number }, detours = 3): { x: number; z: number }[] {
   const dx = b.x - a.x, dz = b.z - a.z;
   const len2 = dx * dx + dz * dz;
-  if (len2 < 0.01) return null;
+  if (len2 < 0.01 || !detours) return [];
   const t = Math.max(0, Math.min(1, ((FOUNTAIN.x - a.x) * dx + (FOUNTAIN.z - a.z) * dz) / len2));
   const px = a.x + dx * t - FOUNTAIN.x, pz = a.z + dz * t - FOUNTAIN.z;
   const d = Math.hypot(px, pz);
-  if (d > FOUNTAIN.r + 0.3) return null;
+  // Whoever sits on the rim starts or ends there, and only has to stay off the water in between.
+  if (d > FOUNTAIN.r + 0.3 || t === 0 || t === 1) return [];
   const [nx, nz] = d > 0.05 ? [px / d, pz / d] : [-dz / Math.sqrt(len2), dx / Math.sqrt(len2)];
-  return { x: FOUNTAIN.x + nx * (FOUNTAIN.r + 1.6), z: FOUNTAIN.z + nz * (FOUNTAIN.r + 1.6) };
+  const via = { x: FOUNTAIN.x + nx * (FOUNTAIN.r + 1.6), z: FOUNTAIN.z + nz * (FOUNTAIN.r + 1.6) };
+  return [...aroundFountain(a, via, detours - 1), via, ...aroundFountain(via, b, detours - 1)];
 }
