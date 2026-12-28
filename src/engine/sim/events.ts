@@ -45,7 +45,7 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
  * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 150, forgives: 5 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, forgives: 5 };
 
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },

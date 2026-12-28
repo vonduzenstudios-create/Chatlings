@@ -70,8 +70,8 @@ export class Games {
     if (this.stage !== 'gathering' || c.arena || c.game) return;
     const meet = this.rules!.meet(joined.size - 1, host);
     this.meets.set(c.id, meet);
-    // Those who are too far away, or up in the mountains, carry on until the start, and come down from the sky.
-    if (c.y > 2 || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
+    // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
+    if (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
     const p = this.take(c, meet);
     p.task = 'coming';
     p.doing = `on the way to ${this.name}`;

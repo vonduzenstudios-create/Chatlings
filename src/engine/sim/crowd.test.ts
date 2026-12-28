@@ -96,11 +96,11 @@ describe('walking', () => {
     for (let k = 0; k < 900; k++) {
       step(k);
       for (const c of sim.characters) {
-        if (c.phase !== 'going' || c.arena || c.brawl || c.social || c.moving) since.set(c.id, sim.time);
+        if (c.phase !== 'going' || c.arena || c.brawl || c.social || c.show || c.ride || c.moving) since.set(c.id, sim.time);
         longest = Math.max(longest, sim.time - (since.get(c.id) ?? sim.time));
       }
     }
-    // A train takes 48 seconds to come, stop and go. Nobody stands waiting for longer than that and a bit.
+    // Not counting those who take the train. The others wait at most until it has passed the crossing. Nobody stands waiting for longer than that and a bit.
     expect(longest).toBeLessThan(60);
   });
 });

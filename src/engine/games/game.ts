@@ -32,7 +32,7 @@ export interface Player {
   visible: boolean;
   /** Reads on from their name and "is": "hiding behind the bakery". */
   doing: string;
-  /** Where they are: "Town square". */
+  /** Where they are: "Town square". Left empty, it is worked out from where they stand. */
   place: string;
   /** What they hold instead of their own things. Null is nothing, undefined their own. */
   held?: ItemId | null;

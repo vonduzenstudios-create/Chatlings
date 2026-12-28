@@ -9,6 +9,7 @@ import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
 import type { GamePose } from './games/game';
+import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 import type { Felled } from './sim/woodland';
@@ -141,10 +142,10 @@ export class LocalFeed implements TownFeed {
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}`;
-      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside; p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : null;
       p.shot = f?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
@@ -166,10 +167,11 @@ export class LocalFeed implements TownFeed {
     const ranking = live ? Schedule.ranking(live) : [];
     return {
       upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
-      live: live && {
+      // A game is over as soon as somebody has won it, and the prizes take its place on the screen.
+      live: live && games.stage !== 'won' ? {
         name: live.def.name, command: live.def.command, endsIn: live.end === Infinity ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
-      },
+      } : null,
       pool: open && poolOf(open.joined.size),
       results: this.sim.results,
       entrants: arena.phase === 'entries' || games.stage === 'gathering' ? (arena.phase === 'entries' ? arena : games).entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
@@ -245,6 +247,7 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.game) return c.game.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
+  if (c.ride && !c.moving) return c.ride.phase === 'aboard' ? 'sit' : 'stand';
   // People on a bench stay seated for a chat.
   if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
   if (c.moving) return 'walk';
