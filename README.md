@@ -118,6 +118,15 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - To add one: a plot in `plots.ts`, a `PlaceId` and its name in `src/shared/layout.ts`, a shot in `PLACE_SHOTS`, a file here, and a line at the end of `places/index.ts`.
 - Front doors come before all of this, because their node numbers are saved with the characters. New nodes go after them.
 
+## Cooking and meals
+
+`src/engine/sim/cooking.ts` has the recipes, prices and odds. `RECIPES` lists the ways to cook by level; add one there and it works.
+
+- Whoever fishes keeps up to 10 of each fish in `materials`, on top of the coins. `!cook` uses up one per dish, the hardest that the cook can manage. Without fish it is vegetables, which make weaker meals.
+- Dishes wait on the kitchen's counter, which isn't saved. They get cheaper while they wait, and the oldest goes when there are more than 60.
+- `!eat` is an errand like `!bank`: they eat and go back to what they were told to do. `fed` and `fedUntil` say how much faster they learn every skill, and until when.
+- The kitchen pays the cook half the price at once, and half of what the eater pays later. There is always a free bowl of soup.
+
 ## The trains
 
 Two trains go round the loop between town and the mountains, half a round apart. The mine can only be reached by train.

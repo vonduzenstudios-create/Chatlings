@@ -144,8 +144,10 @@ export class TownLink {
 
 /** Everything about a character except the seconds that tick by. */
 function newsIn(view: CharacterView, now: number): string {
-  const { age: _, sleepsIn, diary, ...rest } = tidy(view);
-  return JSON.stringify([rest, diary.map((d) => d.text), sleepsIn === null ? null : Math.round(now / 60_000 + sleepsIn / 60)]);
+  const { age: _, sleepsIn, fed, diary, ...rest } = tidy(view);
+  /** The minute at which that many seconds are over. */
+  const minute = (seconds: number) => Math.round(now / 60_000 + seconds / 60);
+  return JSON.stringify([rest, diary.map((d) => d.text), sleepsIn === null ? null : minute(sleepsIn), fed && [fed.boost, minute(fed.left)]]);
 }
 
 /** Shorter numbers, which the page can't tell apart from the long ones. */
@@ -154,6 +156,7 @@ function tidy(view: CharacterView): CharacterView {
     ...view,
     age: Math.round(view.age),
     sleepsIn: view.sleepsIn === null ? null : Math.round(view.sleepsIn),
+    fed: view.fed && { boost: Math.round(view.fed.boost * 100) / 100, left: Math.round(view.fed.left) },
     skills: view.skills.map((s) => ({ ...s, progress: Math.round(s.progress * 100) / 100 })),
     diary: view.diary.map((d) => ({ ...d, ago: Math.round(d.ago) })),
   };

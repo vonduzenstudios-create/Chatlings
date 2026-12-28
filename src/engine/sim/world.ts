@@ -533,6 +533,8 @@ function toBlocker(p: Placement): Blocker[] {
     // Low basin, slim column.
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  // The front of the kitchen is open, so just its back wall blocks the view.
+  if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

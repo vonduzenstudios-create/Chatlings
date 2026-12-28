@@ -190,6 +190,8 @@ const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, 
 
 /** A point on the mine's ledge, measured from its middle. */
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+/** Measured from the middle of the kitchen's plot. */
+const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -220,6 +222,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
   tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
+  kitchen: [
+    // Down over the tables to the stoves, then along the cooks' faces.
+    { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
+    { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
+  ],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
   forest: [
     // Over the gate and the sawmill, then in under the trees towards the giant one.
@@ -233,7 +240,6 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
-  kitchen: [{ from: { eye: V(74, 8, 32), at: V(62, 1, 13) }, to: { eye: V(66, 5, 29), at: V(62, 1.4, 13) } }],
   scrapyard: [
     // In through the gate, under the sign.
     { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },

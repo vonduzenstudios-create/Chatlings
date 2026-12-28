@@ -106,6 +106,19 @@ function rain(r: Rng, seconds: number, drops: number, hush: number, low: number)
   return loop(out, 1.5, 0.75);
 }
 
+/** A bit of a record that is pulled to and fro under the needle. */
+function scratch(r: Rng, seconds: number): Sound {
+  const groove = add(tone(1.2, () => 330, () => 0.5, (p) => 1 - 2 * p), add(tone(1.2, () => 494, () => 0.4, (p) => 1 - 2 * p), shape(noise(1.2, r), () => 0.7)));
+  const pulls = 1 + Math.round(seconds * 7);
+  let at = 0.5 * RATE;
+  return finish(filter(layer(seconds + 0.05, [make(seconds, (t) => {
+    const speed = 4.2 * Math.cos((t / seconds) * Math.PI * pulls) * (1 - 0.6 * (t / seconds));
+    at = Math.min(groove.length - 2, Math.max(1, at + speed));
+    const i = Math.floor(at);
+    return mix(groove[i], groove[i + 1], at - i) * Math.min(1, Math.abs(speed) / 1.5) * decay(t, seconds);
+  })]), 'band', 1500, 0.5), 0.9);
+}
+
 /** Wood under strain: it holds, and slips, and holds, more and more often. */
 function creak(r: Rng): Sound {
   const seconds = 3.6, out = silence(seconds + 0.2);
@@ -274,6 +287,17 @@ export const ONE_SHOTS = {
   scrap: { versions: 4, make: (r) => layer(1.4, ...Array.from({ length: 5 }, (): [Sound, number, number] => [metal(700 + r() * 1700, 0.03 + r() * 0.03, [1, 1.6, 2.35, 3.4]), r() * 0.9, 0.3 + r() * 0.6]), [filter(shape(noise(0.9, r), (t) => swell(t, 0, 0.9)), 'band', 2200, 1), 0.1, 0.12]) },
   /** Cardboard on dirt, with somebody in it. */
   box: { versions: 3, make: (r) => layer(0.25, [filter(shape(noise(0.2, r), (t) => swell(t, 0, 0.2)), 'band', 800 + r() * 200, 1.1), 0, 0.9], [knock(r, 0.1, 210, 0.016, 2), 0.02, 1.2]) },
+  /** A needle across a record. */
+  scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
+  /** It only sticks for a moment. */
+  skip: { versions: 3, make: (r) => scratch(r, 0.16) },
+  needle: { versions: 1, make: (r) => layer(0.5, [thump(150, 80, 0.03), 0, 0.6], [knock(r, 0.05, 1800, 0.006, 1.5), 0, 0.8], [filter(shape(noise(0.45, r), (t) => swell(t, 0, 0.45)), 'band', 3000, 0.7), 0, 0.16]) },
+  /** A chair comes up through the floor. */
+  chair: { versions: 4, make: (r) => layer(0.4, [tone(0.12, (t) => 240 + 2600 * t, (t) => decay(t, 0.035)), 0, 0.9], [knock(r, 0.2, 520 + r() * 120, 0.025, 5), 0.07, 2.4]) },
+  sit: { versions: 4, make: (r) => layer(0.35, [thump(130, 65, 0.045), 0, 1], [knock(r, 0.2, 300 + r() * 80, 0.03, 4), 0.01, 1.6]) },
+  /** Two boards give way, and somebody goes. */
+  trapdoor: { versions: 2, make: (r) => layer(1.9, [knock(r, 0.2, 480, 0.02, 3), 0, 2.6], [knock(r, 0.25, 260, 0.04, 4), 0.09, 3.4], [thump(150, 60, 0.05), 0.09, 0.8], [tone(1.5, (t) => (1750 + 26 * Math.sin(t * 38)) * 2 ** (-t * 1.15), (t) => swell(t, -0.1, 1.5) * 0.8), 0.22, 0.42]) },
+  umbrella: { versions: 2, make: (r) => layer(0.5, [whoosh(r, 0.25, 500, 1900), 0, 0.7], [thump(230, 120, 0.03), 0.14, 0.9], [filter(shape(noise(0.2, r), (t) => decay(t, 0.03)), 'band', 1500, 0.8), 0.14, 0.9]) },
   coins: { versions: 4, make: coins },
   hammer: { versions: 2, make: (r) => layer(0.3, [knock(r, 0.12, 1100, 0.012, 3), 0, 2], [metal(1900, 0.03), 0, 0.3], [thump(200, 100, 0.02), 0, 0.5]) },
   flutter: { versions: 1, make: (r) => shape(filter(noise(1.4, r), 'band', 900, 0.7), (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 34))) * swell(t, 0, 1.4)) },
@@ -310,6 +334,12 @@ export const LOOPS = {
   rain: (r) => rain(r, 11, 70, 0.1, 1500),
   downpour: (r) => rain(r, 13, 160, 0.4, 350),
   howl,
+  /** Dust in the groove. */
+  vinyl: (r) => {
+    const out = shape(filter(noise(5.5, r), 'band', 2400, 0.4), () => 0.05);
+    for (let i = 0; i < 46; i++) add(out, knock(r, 0.03, 1800 + r() * 3200, 0.002, 1), r() * 5.4, 0.25 + r() ** 4 * 1.6);
+    return loop(out, 0.5, 0.8);
+  },
   /** Wind in a great many leaves. */
   leaves: (r) => wind(r, 1500, 3400),
   growl: (r) => finish(growl(r), 0.8, 0),
