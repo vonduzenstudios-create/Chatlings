@@ -64,6 +64,14 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
 - During an arena battle the sky clears, because the battle has a storm of its own.
 
+## Nights
+
+`src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.
+
+- `abed` means in bed for the night. `asleep` is something else: a player who has said nothing for half an hour.
+- A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
+- Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
+
 ## Chat
 
 The page address picks where chat comes from:
