@@ -17,11 +17,17 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!beast': 'beast', '!cheese': 'cheese', '!ice': 'ice', '!chairs': 'chairs' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
 const GAP: [number, number] = [7, 16];
+/** How much faster the record turns when somebody has wound it up. That makes it two semitones higher. */
+const WOUND = 2 ** (2 / 12);
+/** By measurement: as loud as any other event's tune. */
+const RECORD = 0.86;
+/** Games in which people drop out one by one. For the last two, only the pulse is left. */
+const THINS = new Set(['hide', 'ice']);
 /** Tunes don't come back until this many others have been played. */
 const REST = 6;
 
@@ -38,18 +44,21 @@ function townMood(scene: Pick<Scene, 'shot' | 'status'>): Mood {
 
 export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   const { status, time } = scene;
-  const { event, battle } = status;
+  const { event, battle, game } = status;
   if (!event) return townMood(scene);
   if (battle) {
     if (battle.phase === 'drop') return { kind: 'event', tune: 'arena', part: 'waiting' };
     if (battle.phase === 'fight') return { kind: 'event', tune: 'arena', part: battle.left <= 2 ? 'last-two' : 'whole' };
     if (battle.phase !== 'entries') return { kind: 'hush' };
   }
+  // Musical chairs has a record player of its own, and a winner has a fanfare.
+  if (game && (game.stage === 'won' || (game.stage === 'playing' && game.id === 'chairs'))) return { kind: 'hush' };
   const startsIn = event.startsAt - time;
   if (startsIn > HUSH) return townMood(scene);
   // The fanfare that opens the event needs its moment too.
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
-  return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: 'whole' };
+  const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
+  return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };
 }
 
 export class Jukebox {
@@ -69,12 +78,74 @@ export class Jukebox {
   private round = 0;
   private ready = new Map<StingerId, Performance>();
 
+  /** The record in musical chairs, and where in it the needle was lifted. */
+  private record: { performance: Performance; playing: Playing | null; from: number; wound: boolean } | null = null;
+  private gramophone: Orchestra;
+
   constructor(private desk: Desk, private random: () => number = Math.random) {
     const { ctx } = desk;
     this.orchestra = new Orchestra({ ctx, out: desk.into('music'), echo: desk.echo });
     this.stingers = new Orchestra({ ctx, out: desk.into('moments'), echo: desk.townEcho }, this.orchestra);
+    // A large brass horn makes everything narrow and proud. It has no echo, because the silence has to be sudden.
+    const horn = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 260 });
+    horn.connect(new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1300, gain: 5, Q: 0.8 })).connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 5200 })).connect(desk.into('music'));
+    this.gramophone = new Orchestra({ ctx, out: horn, echo: new GainNode(ctx, { gain: 0 }) }, this.orchestra);
     this.nextAt = ctx.currentTime + 1.5;
   }
+
+  // --- The record player --------------------------------------------------
+
+  /** Fetches a new record. Do this a while before it has to play. */
+  async layOn(id: Tune['when'] = 'chairs') {
+    const tune = TUNES.find((t) => t.when === id)!;
+    const performance = arrange(tune, { random: this.random, choruses: 3, intro: 0, full: true });
+    this.record = { performance, playing: null, from: 0, wound: false };
+    try {
+      await this.gramophone.prepare(performance);
+    } catch (error) {
+      console.warn('The record is missing', error);
+    }
+  }
+
+  /** Puts the needle where it was lifted, at the start of that bar. `wound` is for the last round: faster, and so higher. */
+  needleDown(wound: boolean) {
+    const { record } = this;
+    if (!record || record.playing) return;
+    const tune = TUNES.find((t) => t.id === record.performance.id)!;
+    if (wound && !record.wound) record.performance = arrange({ ...tune, bpm: tune.bpm * WOUND }, { random: this.random, choruses: 3, shift: 2, intro: 0, full: true });
+    if (wound !== record.wound) record.from = 0;
+    record.wound = wound;
+    const bar = (tune.bar * 60) / (tune.beat * tune.bpm * (wound ? WOUND : 1));
+    const from = record.from + 20 > record.performance.seconds ? 0 : Math.floor(record.from / bar + 0.01) * bar;
+    record.playing = new Playing(this.gramophone, record.performance, this.desk.ctx.currentTime + 0.06 - from, RECORD);
+    this.playing.push(record.playing);
+    this.title = tune.title;
+  }
+
+  /** It stops dead, some seconds from now. */
+  needleUp(wait: number) {
+    const { record } = this;
+    if (!record?.playing) return;
+    const when = this.desk.ctx.currentTime + wait;
+    record.playing.cut(when);
+    record.from = when - record.playing.startsAt;
+    record.playing = null;
+    this.title = null;
+  }
+
+  /** It sticks between two moments, in seconds from now. */
+  needleSticks(from: number, until: number) {
+    const { currentTime } = this.desk.ctx;
+    this.record?.playing?.skip(currentTime + from, currentTime + until, RECORD);
+  }
+
+  /** After the game, or when the camera has moved on. */
+  putAway() {
+    this.record?.playing?.fadeOut(0.5);
+    this.record = null;
+  }
+
+  // --- The band -----------------------------------------------------------
 
   set(mood: Mood, night: number) {
     this.night = night;

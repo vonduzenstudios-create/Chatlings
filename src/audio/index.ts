@@ -4,6 +4,7 @@ import { ITEMS } from '../shared';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
+import { ChairsMusic } from './chairs';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -31,6 +32,7 @@ export class Sound {
   private desk: Desk;
   private jukebox: Jukebox;
   private town: TownSounds;
+  private chairs: ChairsMusic;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -49,6 +51,7 @@ export class Sound {
     this.desk = new Desk(this.ctx, this.mix);
     this.jukebox = new Jukebox(this.desk);
     this.town = new TownSounds(this.desk, () => this.tiptoe());
+    this.chairs = new ChairsMusic(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -97,6 +100,7 @@ export class Sound {
     this.fireworks(scene);
     this.moments(scene);
     this.jukebox.set(moodOf(scene), scene.night);
+    this.chairs.update(scene);
     this.town.update(scene, dt);
   }
 

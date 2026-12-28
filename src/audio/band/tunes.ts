@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -312,6 +312,75 @@ export const TUNES: Tune[] = [
     backing: [{ by: 'guitar', style: 'jig' }, { by: 'banjo', style: 'ripple' }], counter: ['clarinet', 'strings'], answers: ['pizzicato', 'mutedTrumpet'],
     // Two axes, taking turns.
     beat1: { kick: '5..4..', claves: '...5..' }, beat2: { kick: '5..5..', clap: '...4..', claves: '4..4..', tambourine: '3.23.2' },
+  },
+  {
+    id: 'hide', title: 'You Can See My Feet', when: 'hide', bpm: 112, beat: 2, bar: 8, swing: 0.4, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'Dm | A7 | Dm | A7 | Gm | Dm | E7 A7 | Dm',
+        melody: 'D4:2 r:2 F4:2 r:2 | E4:2 r:2 C#4:2 r:2 | D4 F4 A4 D5 F5:2 r:2 | E5 C#5 A4 G4 E4:2 r:2 | Bb4:2 G4 Bb4 D5:2 r:2 | A4:2 F4 A4 D5:2 r:2 | G#4 B4 E4:2 A4 G4 E4 C#4 | D4:2 r:6',
+      },
+      B: {
+        chords: 'Bb | F | C7 | F | Bb | F | E7 | A7',
+        melody: 'D5:3 C5 Bb4:2 F4:2 | C5:3 Bb4 A4:2 F4:2 | E4 G4 Bb4 C5 E5:2 C5:2 | F5:2 r:2 A4:2 r:2 | D5:3 F5 Bb5:2 F5:2 | C5:3 F5 A5:2 F5:2 | G#5:2 E5:2 D5:2 B4:2 | C#5:2 r:2 E5 r:3',
+      },
+    },
+    leads: ['bassoon', 'clarinet', 'mutedTrumpet', 'marimba'], bass: { by: 'bass', style: 'walk' },
+    backing: [{ by: 'pizzicato', style: 'offbeat' }, { by: 'vibraphone', style: 'stabs' }], counter: ['clarinet', 'vibraphone'], answers: ['xylophone', 'pizzicato'],
+    beat1: { hat: '..3...3.', blockHigh: '......3.' }, beat2: { hat: '..3..23.', sidestick: '..3...3.', blockHigh: '....2.3.', blockLow: '.......3' },
+  },
+  {
+    id: 'beast', title: 'It Followed Somebody Home', when: 'beast', bpm: 138, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'Dm | Dm | Bb | A7 | Dm | Gm | Bb A7 | Dm',
+        melody: 'D4:3 D4 D4:2 F4:2 | A4:3 G4 F4:2 D4:2 | D4:3 F4 Bb4:2 F4:2 | A4:4 C#4:2 E4:2 | D4:3 D4 D4:2 F4:2 | Bb4:3 A4 G4:2 D4:2 | F4:2 D4:2 E4:2 C#4:2 | D4:6 r:2',
+      },
+      B: {
+        chords: 'F | C | Gm | Dm | Bb | F | E7 | A7',
+        melody: 'A4:3 C5 F5:4 | G4:3 C5 E5:4 | D5:3 Bb4 G4:2 D5:2 | A4:8 | D5:3 F5 Bb5:4 | A5:3 F5 C5:4 | B4:3 D5 G#5:4 | A5:4 E5:2 C#5:2',
+      },
+    },
+    leads: ['trombone', 'horns', 'trumpet'], bass: { by: 'tuba', style: 'two' },
+    backing: [{ by: 'strings', style: 'chug' }, { by: 'choir', style: 'stabs' }], counter: ['choir', 'horns'], answers: ['xylophone'],
+    // Something heavy is walking about.
+    beat1: { taikoLow: '7...5...', bassDrum: '5.......' }, beat2: { taikoLow: '7...6...', taiko: '..4..45.', snare: '..4...42', bassDrum: '5...5...' },
+  },
+  {
+    id: 'cheese', title: 'Gravity Is Undefeated', when: 'cheese', bpm: 134, beat: 3, bar: 6, form: 'AABB',
+    sections: {
+      A: { chords: 'G | G | C | D7 | G | Em | Am D7 | G', melody: 'G4 B4 D5 G5 D5 B4 | D5 B4 D5 G5:2 D5 | E5 C5 E5 G5:2 E5 | D5 C5 A4 F#4:2 A4 | G4 B4 D5 G5 D5 B4 | E5 G5 B5 G5:2 E5 | C5 E5 C5 A4 D5 F#4 | G4:4 r:2' },
+      B: { chords: 'C | G | D7 | G | C | G | A7 | D7', melody: 'C6:2 G5 E5:2 G5 | B5:2 G5 D5:2 G5 | A5:2 F#5 D5:2 F#5 | G5 A5 G5 D5:3 | C6:2 G5 E5:2 G5 | B5:2 G5 D5:2 B4 | C#5 E5 A5 G5 E5 C#5 | D5:3 r:3' },
+    },
+    leads: ['recorder', 'accordion', 'fiddle'], bass: { by: 'tuba', style: 'jig' },
+    backing: [{ by: 'accordion', style: 'jig' }, { by: 'guitar', style: 'ripple' }], counter: ['clarinet', 'horns'],
+    beat1: { bassDrum: '4..3..', tambourine: '..2..3' }, beat2: { bassDrum: '5..4..', snare: '..3..3', tambourine: '3.23.2', cowbell: '...2..' },
+  },
+  {
+    id: 'ice', title: 'Mostly Load-Bearing', when: 'ice', bpm: 126, beat: 2, bar: 6, form: 'AABA',
+    sections: {
+      A: { chords: 'Em | B7 | Em | Am | Em | C | Am B7 | Em', melody: 'B5:2 G5:2 E5:2 | D#5:4 F#5:2 | G5:2 E5:2 B4:2 | C5:4 E5:2 | B5:2 G5:2 E5:2 | C6:4 G5:2 | A5:3 F#5:3 | E5:4 r:2' },
+      B: { chords: 'G | D | Am | Em | C | G | F#7 | B7', melody: 'D5:2 G5:2 B5:2 | A5:4 F#5:2 | C5:2 E5:2 A5:2 | G5:6 | E5:2 G5:2 C6:2 | B5:4 G5:2 | A#5:4 C#5:2 | B4:4 r:2' },
+    },
+    leads: ['celesta', 'clarinet', 'glockenspiel'], bass: { by: 'pizzicato', style: 'waltz' },
+    backing: [{ by: 'harp', style: 'waltz' }, { by: 'strings', style: 'pad' }], counter: ['strings', 'flute'],
+    beat1: { triangle: '3.....' }, beat2: { triangle: '3...2.', brush: '..3.3.', bassDrum: '3.....' },
+  },
+  {
+    id: 'chairs', title: 'Nobody Sit Down', when: 'chairs', bpm: 144, beat: 2, bar: 8, swing: 0.2, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'C | C | G7 | C | C | A7 | D7 G7 | C',
+        melody: 'E5 C5 r E5 r C5 E5:2 | G5 E5 r G5 r E5 G5:2 | F5 D5 r F5 r D5 B4:2 | C5 E5 G5 E5 C5:2 r:2 | E5 C5 r E5 r C5 E5:2 | E5 C#5 r E5 r G5 A5:2 | F#5 D5 A4 D5 F5 D5 B4 G4 | C5:2 G4:2 C5:2 r:2',
+      },
+      B: {
+        chords: 'F | C | D7 | G7 | F | C | D7 G7 | C',
+        melody: 'A5:3 G5 F5:2 C5:2 | G5:3 F5 E5:2 C5:2 | F#5 E5 D5 F#5 A5:2 F#5:2 | G5:2 F5 D5 B4:2 D5:2 | A5 r C6 A5 F5:2 A5:2 | G5 r C6 G5 E5:2 G5:2 | F#5:2 A5 F#5 G5:2 F5 D5 | C5:4 r:4',
+      },
+    },
+    leads: ['piano', 'clarinet', 'mutedTrumpet'], bass: { by: 'tuba', style: 'two' },
+    backing: [{ by: 'banjo', style: 'offbeat' }, { by: 'trombone', style: 'stabs' }], counter: ['clarinet', 'trombone'],
+    beat1: { kick: '4...4...', blockHigh: '..3...3.' }, beat2: { kick: '5...5...', snare: '..3...3.', blockHigh: '3.3323.2', pedal: '..3...3.' },
   },
   {
     id: 'gold-rush', title: 'Mostly Gravel', when: 'gold-rush', bpm: 134, beat: 2, bar: 8, form: 'AABA',
