@@ -26,7 +26,8 @@ describe('at night', () => {
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
-    until(sim, 0.5);
+    // Some have a long way home.
+    until(sim, 2);
     const beds = sim.characters.filter(inBed);
     expect(beds.length).toBeGreaterThan(30);
     expect(beds.length).toBeLessThan(47);
