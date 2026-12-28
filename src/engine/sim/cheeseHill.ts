@@ -31,7 +31,7 @@ export const HILL = {
 
 /** The height of the middle of the slope, at some places along it. */
 const PROFILE: [s: number, y: number][] = [
-  [-60, 72.3], [-6, 72], [3, 70.8], [30, 57.5], [62, 43.6], [68, 42.3], [80, 41.7], [88, 38.6], [118, 25.6], [124, 24.4], [134, 23.9], [142, 20.8], [168, 9.6], [177, 8.2], [215, 7.8],
+  [-60, 72.3], [-6, 72], [3, 70.8], [30, 57.5], [62, 43.6], [68, 42.3], [80, 41.7], [88, 38.6], [118, 25.6], [124, 24.4], [134, 23.9], [142, 20.8], [164, 9.8], [173, 8.2], [215, 8],
 ];
 const SLOPES = PROFILE.map(([s, y], i) => {
   const [a, b] = [PROFILE[Math.max(0, i - 1)], PROFILE[Math.min(PROFILE.length - 1, i + 1)]];
@@ -48,8 +48,8 @@ function middle(s: number): number {
   return y;
 }
 
-/** What people walk on. The sides curve up a little, which keeps everybody and the cheese on the hill. */
-export const hillHeight = (s: number, u: number) => middle(s) + 0.011 * u * u;
+/** What people walk on. The sides curve up a little, which keeps everybody and the cheese on the hill, until it gets level at the finish. */
+export const hillHeight = (s: number, u: number) => middle(s) + 0.011 * u * u * Math.max(0, Math.min(1, (HILL.finish - 4 - s) / 14));
 
 /** How steep it is, as metres down for every metre along. */
 export const steepness = (s: number) => (middle(s - 2) - middle(s + 2)) / 4;

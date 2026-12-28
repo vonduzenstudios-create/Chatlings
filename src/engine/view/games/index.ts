@@ -15,7 +15,7 @@ export interface GameView {
 }
 
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {
-  cheese: (models, celebration) => new CheeseView(models, celebration),
+  cheese: (models) => new CheeseView(models),
 };
 
 /** Makes the view of a game the first time it is played, and keeps it up to date. */

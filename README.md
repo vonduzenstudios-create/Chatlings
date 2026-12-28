@@ -70,6 +70,14 @@ Whatever people gather to use later (wood, ore, raw fish) is a row in `src/share
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
 
+### The cheese roll
+
+`!cheese`: a wheel of cheese goes down Cheese Hill and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
+
+- `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
+- `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
+- `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
+
 ## Prizes
 
 `src/engine/sim/prizes.ts` says what an event pays, with the numbers at the top. Every event uses it, so a new contest in `events.ts` needs nothing here.

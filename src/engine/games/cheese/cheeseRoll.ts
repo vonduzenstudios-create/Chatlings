@@ -1,6 +1,6 @@
 import { PRIORITY, type GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
-import { HILL, onHill, steepness } from '../../sim/cheeseHill';
+import { HILL, hillAt, onHill, steepness } from '../../sim/cheeseHill';
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
@@ -34,7 +34,7 @@ const SLIDES = 0.24;
 /** How many people somebody can take down with them, and how likely each of those is. */
 const TAKES_DOWN = 2, TAKE_DOWN = 0.4;
 /** The most that skills do, at 1000: Toughness gets people up sooner, Luck keeps them on their feet, both by this share. */
-const TILT = 0.12;
+const TILT = 0.08;
 /** The cheese comes loose when this share of the field has passed it, or this many people. */
 const PASSED = 0.12, PASSED_LEAST = 2, PASSED_MOST = 90;
 /** Metres per second of a loose cheese. */
@@ -44,6 +44,8 @@ const MEDALS = 3.6;
 const GRAVITY = 13;
 /** Runners start this far apart, unless there are too many for that. */
 const APART = { s: 1, u: 0.95 };
+/** People in each row of the start. */
+const WIDE = 25;
 
 type Task = 'wait' | 'run' | 'tumble' | 'slide' | 'lie' | 'rise' | 'home';
 
@@ -94,16 +96,15 @@ export const cheeseRoll: GameRules = {
   id: 'cheese', fewest: 14, home: 'beam',
   meet(i, host): Meeting {
     // Shoulder to shoulder on the summit, the first to enter in front.
-    const { s, u } = gridAt(i, 0), p = onHill(s, u);
+    const { s, u } = gridAt(i), p = onHill(s, u);
     return { x: p.x, y: p.y, z: p.z, node: host.world.spots.mine[0].node, heading: p.heading };
   },
   start: (host, players) => new CheeseRoll(host, players),
 };
 
-/** The place on the starting grid, for a field of `count` people. 0 when nobody knows yet how many come. */
-function gridAt(i: number, count: number) {
-  const wide = count && count < 60 ? Math.max(7, Math.ceil(count / 3)) : 25;
-  const row = Math.floor(i / wide), column = i % wide;
+/** The place on the starting grid. Nobody knows yet how many will come. */
+function gridAt(i: number) {
+  const row = Math.floor(i / WIDE), column = i % WIDE;
   // From the middle outwards.
   const u = Math.ceil(column / 2) * (column % 2 ? 1 : -1) * APART.u;
   // A field of thousands starts in as many layers as it takes.
@@ -133,6 +134,8 @@ export class CheeseRoll implements Game {
   /** Whom the cheese is after. They only look back when it is too late. */
   private prey: Runner | null = null;
   private aim = 0;
+  /** Whom the cheese is about to run over. */
+  private chased: Runner | null = null;
   private nextLook = 0;
   private nextRemember = 0;
   private cells = new Map<number, Runner[]>();
@@ -148,7 +151,7 @@ export class CheeseRoll implements Game {
 
   add(p: Player) {
     const { random } = this.host, r = this.runners.length;
-    const { s, u } = gridAt(r, 0);
+    const { s, u } = hillAt(p.meet.x, p.meet.z)!;
     p.place = HILL.name;
     p.held = null;
     p.inTown = false;
@@ -441,7 +444,9 @@ export class CheeseRoll implements Game {
     const speed = Math.hypot(r.v, r.w);
     p.speed = r.task === 'run' || r.task === 'home' ? speed : 0;
     const way = heading - Math.atan2(r.w, Math.max(r.v, r.task === 'home' ? -9 : 1));
-    if (r.task === 'home' && speed < 0.4) c.heading = r.place === 1 ? heading + Math.PI : heading - Math.atan2(-r.u, wheelAt(this.legs, this.host.time).s - r.s + 0.01);
+    // The winner looks down the hill, where the camera is.
+    if (r.place === 1) c.heading = heading;
+    else if (r.task === 'home' && speed < 0.4) c.heading = heading - Math.atan2(-r.u, wheelAt(this.legs, this.host.time).s - r.s + 0.01);
     else if (r.task !== 'lie' && r.task !== 'rise') c.heading = way;
     [p.pose, p.doing] = this.poseOf(r, speed);
   }
@@ -475,13 +480,14 @@ export class CheeseRoll implements Game {
     if (this.part === 'race' && a) {
       const toGo = HILL.finish - a.s;
       if (home.length) add('line', [home[0]], 96, `${home[0].c.name} is first over the line`);
-      else if (toGo < 40) add('sprint', b && a.s - b.s < 6 ? [a, b] : [a], 92, b ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The last stretch', note: `${Math.round(toGo)} metres to go` });
+      else if (toGo < 34 && (toGo < 15 || wheel.kind !== 'roll' || wheel.s > a.s + 2 || this.ledge < 2)) add('sprint', b && a.s - b.s < 6 ? [a, b] : [a], 92, b ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The last stretch', note: `${a.c.name} is in front` });
       else if (b && a.s - b.s < 2.5) add('lead', [a, b], 52, `${a.c.name} and ${b.c.name} are neck and neck`);
       else add('lead', [a], 46, b ? `${a.c.name} leads by ${Math.round(a.s - b.s)} metres` : `${a.c.name} leads`);
       // The cheese is coming up behind them.
       if (wheel.kind === 'roll' && this.ledge > 0 && time > this.looseAt) {
-        const next = racing.filter((r) => r.s > wheel.s + 0.5 && r.s < wheel.s + 28 && (r.task === 'run' || r.hitAt === time)).sort((x, y) => x.s - y.s);
-        if (next.length) add('chased', [next[next.length > 3 ? 1 : 0]], 88, `The cheese is right behind ${next[0].c.name}`, this.ledge === 1 ? { text: 'Loose cheese!', note: 'And it is behind them now' } : { text: 'Here it comes again', note: 'Mind your backs' });
+        const { chased } = this, away = (r: Runner) => r.s - wheel.s;
+        if (!chased || away(chased) < -1 || chased.place !== null) this.chased = this.prey && away(this.prey) > 1 ? this.prey : racing.filter((r) => away(r) > 1 && away(r) < 30).sort((x, y) => x.s - y.s)[0] ?? null;
+        if (this.chased) add('chased', [this.chased], 88, `The cheese is after ${this.chased.c.name}`, this.ledge === 1 ? { text: 'Loose cheese!', note: 'And it is behind them now' } : { text: 'Here it comes again', note: 'Mind your backs' });
       }
       const climber = racing.filter((r) => r.task === 'run' && r.was - r.rank > Math.max(3, this.runners.length * 0.12) && r.rank < this.runners.length * 0.3).sort((x, y) => y.was - y.rank - (x.was - x.rank))[0];
       if (climber) add('climb', [climber], 56, `${climber.c.name} was ${ordinal(climber.was + 1)}, and is ${ordinal(climber.rank + 1)} now`);
@@ -511,7 +517,7 @@ export class CheeseRoll implements Game {
     return {
       name: 'Cheese roll',
       value: home.length ? (this.result ? 'Over' : 'Finish!') : running ? `${Math.max(1, Math.round(HILL.finish - lead))} m` : `${this.runners.length.toLocaleString('en')}`,
-      note: home.length ? `${home[0].c.name} won` : running ? `${first.c.name} is in front` : 'First to the bottom wins',
+      note: home.length ? `${home[0].c.name} won` : running ? `${first.c.name} leads` : 'First to the bottom wins',
       until: home.length ? '' : running ? 'to go' : 'runners',
       blocks: [
         {

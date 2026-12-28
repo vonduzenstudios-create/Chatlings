@@ -35,9 +35,21 @@ function follow(s: Surroundings, id: number, seconds: number) {
   };
 }
 
+/** Rises over the heads of a crowd that it would otherwise be stuck in. */
+function overHeads(s: Surroundings) {
+  let more = 0;
+  return (eye: THREE.Vector3, dt: number) => {
+    let near = 0;
+    for (const p of s.people) if (p.inEvent && p.visible && Math.abs(p.x - eye.x) < 3.4 && Math.abs(p.z - eye.z) < 3.4) near++;
+    const goal = Math.min(6, Math.max(0, near - 1) * 0.9);
+    more += (goal - more) * (dt ? softly(dt, goal > more ? 0.35 : 1.2) : 1);
+    eye.y += more;
+  };
+}
+
 /** Runs down the hill in front of somebody, looking back up at them and at whatever comes after them. */
 function inFront(s: Surroundings, id: number, o: { ahead: number; side: number; up: number; fov: number; look?: number }): Rig {
-  const track = follow(s, id, 0.3);
+  const track = follow(s, id, 0.3), rise = overHeads(s);
   return {
     move(t, dt, out) {
       const p = track(dt);
@@ -45,6 +57,7 @@ function inFront(s: Surroundings, id: number, o: { ahead: number; side: number; 
       const eye = Math.min(p.s + o.ahead, Math.max(HILL.finish + 8, p.s + 3.5));
       set(out.eye, at(eye, p.u * 0.8 + o.side * (1 + t * 0.03), o.up));
       aboveGround(out.eye, 0.5);
+      rise(out.eye, t < 0.05 ? 0 : dt);
       set(out.at, at(p.s - (o.look ?? 1), p.u * 0.9, 1.2 + p.up * 0.6));
       out.fov = o.fov;
     },
@@ -53,14 +66,32 @@ function inFront(s: Surroundings, id: number, o: { ahead: number; side: number; 
 
 /** Alongside somebody, from the open side of the hill, with the mountain behind them. */
 function beside(s: Surroundings, id: number, away: number, up: number, fov: number): Rig {
-  const track = follow(s, id, 0.28);
+  const track = follow(s, id, 0.28), rise = overHeads(s);
   return {
     move(t, dt, out) {
       const p = track(dt);
       set(out.eye, at(p.s + 2.6 + t * 0.15, p.u - away, 0));
       out.eye.y = Math.max(out.eye.y, at(p.s, p.u, 0).y) + up;
+      rise(out.eye, t < 0.05 ? 0 : dt);
       set(out.at, at(p.s + 0.3, p.u, 0.8 + p.up * 0.7));
       out.fov = fov;
+    },
+  };
+}
+
+/** Backs away down the hill in front of the loose cheese, with everybody it is after in between. */
+function fromTheCheese(g: GameStatus, s: Surroundings, side: number): Rig {
+  const { legs } = factsOf(g), first = wheelAt(legs, s.time());
+  let down = first.s, across = first.u;
+  return {
+    move(t, dt, out) {
+      const w = wheelAt(legs, s.time());
+      down += (w.s - down) * softly(dt, 0.35);
+      across += (w.u - across) * softly(dt, 0.6);
+      set(out.eye, at(Math.min(HILL.end - 3, down + mix(17, 12, ease(t / 5))), across * 0.7 + side * 3.4, 4.2));
+      aboveGround(out.eye, 1);
+      set(out.at, at(down + 1.5, across, 1 + w.air * 0.5));
+      out.fov = 44;
     },
   };
 }
@@ -146,14 +177,18 @@ export const cheeseCamera: GameCamera = {
   wide(g, s) {
     return {
       rig: helicopter(g, s, s.random() < 0.4), seconds: 6 + s.random() * 1.5, place: HILL.name, tagRange: 60,
-      caption: (now) => { const [first] = factsOf(now).front; return `${s.people[first].name} is in front, with ${Math.max(1, Math.round(HILL.finish - factsOf(now).lead))} metres to go`; },
+      caption: (now) => {
+        const [first] = factsOf(now).front;
+        const { name } = s.people[first], left = Math.round(HILL.finish - factsOf(now).lead);
+        return factsOf(now).wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;
+      },
     };
   },
 
-  spot(spot, _g, s) {
+  spot(spot, g, s) {
     const [id] = spot.subjects, side = s.random() < 0.6 ? -1 : 1;
     switch (spot.kind) {
-      case 'chased': return inFront(s, id, { ahead: 8, side: side * 2.6, up: 2, fov: 46, look: 3.5 });
+      case 'chased': return fromTheCheese(g, s, side);
       case 'sprint': return inFront(s, id, { ahead: 9, side: -3, up: 1.7, fov: 44, look: 2.5 });
       case 'line': return {
         move(t, _dt, out) {

@@ -23,7 +23,7 @@ const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8b6f52': 0.6, '#b08d5f': 0.62 };
 const HILLSIDE = C('#5f9358');
 /** Cheese Hill, in bands. */
-const MOWN = [C('#8cc763'), C('#79b554')];
+const MOWN = [C('#93cc67'), C('#74b04f')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const SNOW_CAP = C('#f1f5f8');
