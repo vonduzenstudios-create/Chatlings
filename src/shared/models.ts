@@ -40,13 +40,17 @@ export interface Field {
 
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
-  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch';
+  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** Bystanders at a street fight. `film` goes with the phone tool. */
+  | 'film' | 'sob' | 'egg-on'
+  /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
+  | 'out-cold' | 'get-up';
 
 export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */

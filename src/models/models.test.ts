@@ -8,7 +8,9 @@ import { createFigure, createItem } from './figure';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { BEARDS, EYES, GLASSES } from './people/body';
 import { buildPart, PeopleCrowd } from './people/crowd';
+import { CLIPS, type AnyClip } from './people/clips';
 import { motion } from './people/motion';
+import { B, BONES, Pose, Solver } from './people/rig';
 import { LOOKS, withFeatures } from './people/looks';
 import { SHAPES } from './people/wardrobe';
 import { RECIPES } from './world/registry';
@@ -64,6 +66,44 @@ describe('town', () => {
 describe('people', () => {
   it('has sound animations', () => {
     expect((motion().texture.image.data as Float32Array).every(Number.isFinite)).toBe(true);
+  });
+  describe('street fights', () => {
+    const pose = new Pose(), solver = new Solver();
+    /** Where every joint is at a moment of a clip. */
+    const joints = (clip: AnyClip, u: number) => {
+      CLIPS[clip].pose(pose.reset(), u, u * CLIPS[clip].seconds);
+      solver.solve(pose, new Float32Array(BONES * 12), 0);
+      return solver.pos.map((p) => p.clone());
+    };
+    const furthest = (a: THREE.Vector3[], b: THREE.Vector3[]) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
+
+    it('lies still between falling and getting up', () => {
+      expect(furthest(joints('knocked-down', 1), joints('out-cold', 0))).toBeLessThan(0.02);
+      expect(furthest(joints('out-cold', 0), joints('get-up', 0))).toBeLessThan(0.02);
+    });
+    it('gets up on the spot', () => {
+      const end = joints('get-up', 1);
+      for (const [foot, x] of [[B.footL, 0.12], [B.footR, -0.12]]) expect(end[foot].distanceTo(new THREE.Vector3(x, 0.1, 0))).toBeLessThan(0.03);
+    });
+    it('moves without jumps', () => {
+      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up'] as const) {
+        const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
+        for (let f = 0; f < frames; f++) {
+          const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
+          expect(furthest(joints(clip, f / frames), joints(clip, next)), `${clip} at frame ${f}`).toBeLessThan(0.14);
+        }
+      }
+    });
+    it('swaps what they hold for a phone, and pockets it when the hands are busy', () => {
+      const crowd = new PeopleCrowd();
+      const i = crowd.add({ appearance: someone, gear: { ...noGear(), held: items.find(([, m]) => m.slot === 'held')![0] }, tool: 'phone' });
+      const shown = () => { crowd.update(0.016); crowd.prepare(); return crowd.object.children.filter((c) => c.visible && /_0_seen$/.test(c.name)).map((c) => c.name); };
+      crowd.play(i, 'film');
+      expect(shown()).toContain('tool_phone_0_seen');
+      expect(shown()).not.toContain(`${items.find(([, m]) => m.slot === 'held')![0]}_0_seen`);
+      crowd.play(i, 'sob');
+      expect(shown()).not.toContain('tool_phone_0_seen');
+    });
   });
   it('changes one slot at a time', () => {
     const f = createFigure(someone);

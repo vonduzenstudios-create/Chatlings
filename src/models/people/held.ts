@@ -1,4 +1,4 @@
-import { C, metal, type PaintSpec } from '../kit/paint';
+import { C, Glow, lit, metal, type PaintSpec } from '../kit/paint';
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { B, joint } from './rig';
 
@@ -36,6 +36,23 @@ export const TOOLS = {
     s.ball(0, 0.43, 0.03, [0.05, 0.05, 0.035], metal(C.steel), { seg: 10 });
   }),
   'fishing-rod': (s) => inHand(s, () => rod(s, C.wood, C.woodDark, metal(C.steelDark))),
+  // A little bigger than life, so that it reads as a phone from across the street. The screen faces the owner.
+  phone: (s) => inHand(s, () => {
+    s.box(0, -0.035, 0, 0.15, 0.285, 0.026, C.white, { bevel: 0.012 });
+    const screen = (x: number, y: number, w: number, h: number, c: number, z = 0) => s.box(x, y, -0.0125 - z, w, h, 0.004, lit(c, Glow.always), { bevel: 0.001 });
+    s.box(0, -0.028, -0.0115, 0.138, 0.271, 0.006, C.ink, { bevel: 0.002 });
+    screen(0, -0.012, 0.124, 0.239, 0x9fdcf5);
+    // The picture on it: a street with two people having a go at each other, and a red dot for "recording".
+    screen(0, -0.012, 0.124, 0.075, 0x8f98a3, 0.001);
+    if (s.mid) {
+      for (const [x, c] of [[-0.024, C.coral], [0.024, C.teal]] as const) { screen(x, 0.03, 0.026, 0.05, c, 0.002); screen(x * 0.9, 0.083, 0.024, 0.024, C.woodLight, 0.002); }
+      screen(0.043, 0.196, 0.016, 0.016, C.red, 0.002);
+    }
+    // Lenses and the light on the back.
+    s.box(0.036, 0.168, 0.015, 0.058, 0.066, 0.012, C.ink, { bevel: 0.005 });
+    if (s.mid) for (const y of [0.186, 0.216]) s.at(0.036, y, 0.02, () => s.cyl(0, 0, 0, 0.012, 0.011, 0.007, metal(C.steelDark), { seg: 10 }), { rx: Math.PI / 2 });
+    s.ball(-0.022, 0.2, 0.014, [0.013, 0.013, 0.006], lit(0xfff6d8, Glow.always), { seg: 8 });
+  }),
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });
     if (!s.mid) return;
