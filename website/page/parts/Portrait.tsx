@@ -22,5 +22,5 @@ export function Portrait({ look, label }: { look: Look; label: string }) {
   useEffect(() => stage.current?.show(look));
 
   if (failed) return <p class="portrait no-3d">This browser cannot draw the 3D character. Everything else on the page still works.</p>;
-  return <canvas ref={canvas} class="portrait" role="img" aria-label={label} />;
+  return <canvas ref={canvas} class={look.close ? 'portrait close' : 'portrait'} role="img" aria-label={label} />;
 }

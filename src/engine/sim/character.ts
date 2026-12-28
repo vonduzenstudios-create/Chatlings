@@ -12,6 +12,8 @@ export interface Character {
   color: string | null;
   bornAt: number;
   appearance: Appearance;
+  /** How often their player changed their look. */
+  restyled: number;
   gear: Gear;
   owned: Set<ItemId>;
   /** Slots their viewer has dressed by hand. New finds no longer replace what is there. */

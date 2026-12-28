@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { Gear, ItemId, Slot } from '../../src/shared';
-import type { CharacterView, Contact, Session, SignIn } from '../shared/api';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
+import type { Appearance, Gear } from '../../src/shared';
+import type { ChangeReply, CharacterView, Contact, Session, SignIn } from '../shared/api';
 import type { Backend } from './backend/backend';
 import { Character } from './parts/Character';
 import { ChatPlace, Welcome } from './parts/Welcome';
-import { changed } from './words';
+import { changed, restyled } from './words';
 
 const REFUSED = {
   'no-such-character': 'The town could not find your character. Try again in a moment.',
   'not-owned': 'That item is no longer yours.',
   'wrong-slot': 'That does not go there.',
-  'town-closed': 'The town is closed right now, so clothes have to wait until it opens.',
+  'no-such-look': 'The town does not know that look yet. Try again later.',
+  'town-closed': 'The town is closed right now, so changes have to wait until it opens.',
 };
 
 export function App({ backend, onClose }: { backend: Backend; /** Set when the page is a panel that can be closed. */ onClose?: () => void }) {
@@ -131,7 +132,8 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   const [character, setCharacter] = useState<CharacterView | null | undefined>(undefined);
   const [contact, setContact] = useState<Contact>('live');
   /** Changes the town has not confirmed yet, shown at once so dressing up feels instant. */
-  const [trying, setTrying] = useState<Partial<Gear>>({});
+  const [gear, tryGear] = useState<Partial<Gear>>({});
+  const [look, tryLook] = useState<Partial<Appearance>>({});
   const [note, setNote] = useState('');
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
@@ -168,15 +170,16 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
       </main>
     );
 
-  const wear = async (slot: Slot, item: ItemId | null) => {
-    setTrying((t) => ({ ...t, [slot]: item }));
-    setNote(changed(character.name, slot, item));
-    const reply = await backend.equip(slot, item).catch(() => null);
-    // A later choice for the same slot is still on its way: leave that one showing.
+  /** Shows a change at once, and asks the town to make it. */
+  const change = async <T,>(setTrying: Dispatch<StateUpdater<Partial<T>>>, key: keyof T, value: T[keyof T], said: string, ask: Promise<ChangeReply>) => {
+    setTrying((t) => ({ ...t, [key]: value }));
+    setNote(said);
+    const reply = await ask.catch(() => null);
+    // A later choice for the same thing is still on its way: leave that one showing.
     setTrying((t) => {
-      if (t[slot] !== item) return t;
-      const { [slot]: _, ...rest } = t;
-      return rest;
+      if (t[key] !== value) return t;
+      const { [key]: _, ...rest } = t;
+      return rest as Partial<T>;
     });
     if (reply?.ok) setCharacter(reply.character);
     else setNote(reply ? REFUSED[reply.reason] : 'That did not reach the town. Check your connection and try again.');
@@ -184,10 +187,11 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
 
   return (
     <Character
-      character={{ ...character, gear: { ...character.gear, ...trying } }}
+      character={{ ...character, gear: { ...character.gear, ...gear }, appearance: { ...character.appearance, ...look } }}
       contact={contact}
       note={note}
-      onWear={wear}
+      onWear={(slot, item) => void change<Gear>(tryGear, slot, item, changed(character.name, slot, item), backend.equip(slot, item))}
+      onRestyle={(part, value) => void change<Appearance>(tryLook, part, value, restyled(character.name, part, value), backend.restyle(part, value))}
     />
   );
 }

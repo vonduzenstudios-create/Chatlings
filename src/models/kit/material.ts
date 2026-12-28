@@ -93,7 +93,7 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, unused
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), unused
 mat4x3 skin;
 {
   #ifdef FAR
@@ -120,11 +120,23 @@ vec3 fat = mPos;
   float g = iBody.x - 1.;
   int b = int( aBone.x + .5 );
   float isTrunk = b <= 2 ? 1. : 0.;
-  float isArm = ( b >= 4 && b <= 9 ) || b == 19 || b >= 21 ? 1. : 0.;
+  float isHeld = b == 19 || b >= 21 ? 1. : 0.;
+  float isArm = ( b >= 4 && b <= 9 ) || isHeld > .5 ? 1. : 0.;
   float isLeg = b >= 10 && b <= 15 ? 1. : 0.;
   float sx = sign( position.x );
-  fat.xz *= 1. + g * isTrunk;
-  fat.x += sx * g * ( isArm * .2 + isLeg * .07 );
+  float curvy = max( 0., -iBody.z ), broad = max( 0., iBody.z );
+  float atShoulder = smoothstep( .76, .97, position.y ), atHip = 1. - smoothstep( .6, .78, position.y );
+  float shoulder = broad * .2 - curvy * .13;
+  float hip = curvy * .23 - broad * .05;
+  float across = shoulder * atShoulder + hip * atHip - curvy * .13 * ( 1. - atShoulder ) * ( 1. - atHip );
+  fat.x *= 1. + ( g + across ) * isTrunk;
+  fat.z *= 1. + ( g + across * .6 ) * isTrunk;
+  // Arms start at the shoulder and hang clear of the hips. Whatever they hold moves with the hand.
+  float hang = mix( max( hip, shoulder ), shoulder, smoothstep( .55, .95, position.y ) * ( 1. - isHeld ) );
+  fat.x += sx * isArm * ( g + hang ) * .2;
+  // Legs spread under wide hips, and get thinner so that they never stick out from narrow ones.
+  float wide = g + hip;
+  fat.x = fat.x * ( 1. + isLeg * min( 0., wide ) ) + sx * isLeg * max( 0., wide ) * .08;
   if ( b == 20 ) fat.z -= g * .14;
 }
 mat3 iTurn = turnY( iPlace.w );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandName, GameEvent } from '../../shared';
+import { LOOKS } from '../../models/people/looks';
+import type { Appearance, CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
 import { AWAKE_FOR, Sim } from './sim';
@@ -59,6 +60,33 @@ describe('viewers', () => {
     expect(sim.equip(c.id, 'top', 'top-hat')).toEqual({ ok: false, reason: 'wrong-slot' });
     expect(sim.equip(c.id, 'hat', 'top-hat')).toEqual({ ok: true });
     expect(sim.profile(c.id)!.gear.hat).toBe('top-hat');
+  });
+});
+
+describe('looks', () => {
+  it('can be changed by anyone to anything on the list, and the stream hears of it', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    const feed = new LocalFeed(sim);
+    const { rev } = feed.people[c.id]!;
+    for (const [part, values] of Object.entries(LOOKS) as [keyof Appearance, readonly string[]][]) {
+      expect(values).toContain(c.appearance[part]);
+      for (const value of values) expect(sim.restyle(c.id, part, value)).toEqual({ ok: true });
+      expect(sim.profile(c.id)!.appearance[part]).toBe(values.at(-1));
+    }
+    feed.sync();
+    expect(feed.people[c.id]!.rev).toBe(rev + 1);
+    expect(feed.people[c.id]!.appearance).toEqual(c.appearance);
+  });
+
+  it('cannot be set to anything else', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = say(sim, 'Dan', 'birth')!;
+    const before = { ...c.appearance };
+    for (const [part, value] of [['hair', 'toString'], ['skin', '#00ff00'], ['toString', 'x'], ['__proto__', 'x']])
+      expect(sim.restyle(c.id, part as keyof Appearance, value!)).toEqual({ ok: false, reason: 'no-such-look' });
+    expect(sim.restyle(99, 'hair', 'bob')).toEqual({ ok: false, reason: 'no-such-character' });
+    expect(c.appearance).toEqual(before);
   });
 });
 

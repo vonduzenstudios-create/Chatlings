@@ -3,12 +3,11 @@ import { SLOTS, type Crowd, type FigureLook, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
-import { hash, rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { BEARDS, EYES, farBody, GLASSES, head, MOUTHS, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
 import { buildHair } from './hair';
-import { HAIR_STYLES, type HairStyle } from './hairStyles';
+import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, type HairStyle } from './looks';
 import { motion, type Track } from './motion';
 import { HAND_TOOLS, hatRim, PLAIN, SHAPES } from './wardrobe';
 
@@ -151,13 +150,8 @@ export class PeopleCrowd implements Crowd {
 
   private dress(i: number, look: FigureLook): Outfit {
     const { appearance: a, gear, tool } = look;
-    // Features that a look does not name come from the colours and hair, so the same look always has the same face.
-    const r = rng(hash(`${a.skin}${a.hair}${a.hairColor}${a.topColor}${a.legsColor}`));
-    const shape = r.int(0, 2), eyes = r.int(0, EYES.length - 1);
-    const beard = r.chance(0.24) ? r.int(1, BEARDS.length - 1) : 0;
-    const glasses = r.chance(0.13) ? r.int(1, GLASSES.length - 1) : 0;
-    const girth = r.chance(0.3) ? r.range(1.08, 1.28) : r.range(0.93, 1.06);
-    const height = r.range(0.92, 1.08);
+    const shape = nth(FACES, a.face), eyes = nth(EYE_SHAPES, a.eyes);
+    const beard = nth(BEARD_STYLES, a.beard), glasses = nth(GLASSES_STYLES, a.glasses);
 
     const style = ((HAIR_STYLES as readonly string[]).includes(a.hair) ? a.hair : 'short') as HairStyle;
     const rim = hatRim(gear.hat);
@@ -195,8 +189,8 @@ export class PeopleCrowd implements Crowd {
     paint(6, gear.legs ? mainColour('legs', gear.legs) : a.legsColor);
     paint(7, style === 'bald' ? a.skin : a.hairColor);
     const o = this.place.offset(i, 1);
-    this.place.data[o + 3] = height;
-    this.place.set(i, 2, girth, 0, 0, 0);
+    this.place.data[o + 3] = size(HEIGHTS, a.height, 1);
+    this.place.set(i, 2, size(BUILDS, a.build, 1), 0, size(BODIES, a.body, 0), 0);
 
     const held = worn('held');
     return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null };
@@ -332,6 +326,10 @@ export class PeopleCrowd implements Crowd {
     return c.empty ? null : outfit.held;
   }
 }
+
+/** Where an option is in its list. Anything unknown counts as the first one. */
+const nth = (list: readonly string[], id: string) => Math.max(0, list.indexOf(id));
+const size = (sizes: Record<string, number>, id: string, otherwise: number) => sizes[id] ?? otherwise;
 
 /** Row of the animation texture for a clip at a time. */
 function row(k: Track, time: number): number {

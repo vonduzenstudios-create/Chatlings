@@ -1,8 +1,8 @@
 import {
   COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
-import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../models/people/hairStyles';
+import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
 import { ISLAND_NAME, onIsland } from '../arena/island';
 import type { Character, Social } from './character';
@@ -434,6 +434,16 @@ export class Sim {
     return { ok: true };
   }
 
+  /** A viewer changes how their character looks, apart from clothes. */
+  restyle(id: number, part: keyof Appearance, value: string): RestyleResult {
+    const c = this.characters[id];
+    if (!c) return { ok: false, reason: 'no-such-character' };
+    if (!Object.hasOwn(LOOKS, part) || !LOOKS[part].includes(value)) return { ok: false, reason: 'no-such-look' };
+    c.appearance[part] = value;
+    c.restyled++;
+    return { ok: true };
+  }
+
   // --- Growing ------------------------------------------------------------
 
   skill(c: Character, s: Skill) { return c.skills[s] ?? 0; }
@@ -694,11 +704,11 @@ export class Sim {
     const roll = () => between(r, -35, 35);
     const c: Character = {
       id: this.characters.length, name, userId, color: null, bornAt: this.time,
-      appearance: {
+      appearance: withFeatures({
         skin: pick(r, SKIN_COLORS), hair: pickWeighted(r, HAIR_STYLES.map((h) => [h, h === 'bald' ? 0.3 : 1] as const)),
         hairColor: pick(r, r() < 0.12 ? DYED_HAIR_COLORS : HAIR_COLORS), topColor: pick(r, SHIRT_COLORS), legsColor: pick(r, TROUSER_COLORS),
-      },
-      gear: noGear(), owned: new Set(), chosen: new Set(),
+      }),
+      restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, coins: 0,
       x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,

@@ -21,6 +21,8 @@ export interface Figure {
   readonly object: THREE.Object3D;
   /** Changes one slot and leaves the rest alone. Null shows their own plain clothes. */
   wear(slot: Slot, item: ItemId | null): void;
+  /** Changes their body, face, hair or colours. */
+  restyle(appearance: Appearance): void;
   /** Something their activity puts in their hands. */
   carry(tool: FigureLook['tool']): void;
   /** Plays any animation. They start out idle. */
@@ -47,6 +49,11 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
     object: crowd.object,
     wear(slot, item) {
       look.gear[slot] = item;
+      crowd.setLook(me, look);
+      pose(last);
+    },
+    restyle(appearance) {
+      look.appearance = appearance;
       crowd.setLook(me, look);
       pose(last);
     },

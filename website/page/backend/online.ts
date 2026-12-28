@@ -1,6 +1,7 @@
 import { AuthClient } from '@supabase/auth-js';
-import { ITEMS, SLOTS, type ItemId, type Slot } from '../../../src/shared';
-import type { CharacterView, EquipReply, Session } from '../../shared/api';
+import { ITEMS, SLOTS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
+import { withFeatures } from '../../../src/models/people/looks';
+import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
 import type { Backend, Watcher } from './backend';
 
@@ -16,7 +17,7 @@ interface Answer {
   open: boolean;
 }
 
-type Refusal = { refused: Extract<EquipReply, { ok: false }>['reason'] };
+type Refusal = { refused: Extract<ChangeReply, { ok: false }>['reason'] };
 
 class SignedOut extends Error {}
 
@@ -32,7 +33,7 @@ export class OnlineBackend implements Backend {
     autoRefreshToken: true,
   });
   private last: { hash: string; view: CharacterView | null } | null = null;
-  /** Counts clothes changes, to ignore answers that were on their way before one. */
+  /** Counts changes, to ignore answers that were on their way before one. */
   private changes = 0;
 
   async session(): Promise<Session> {
@@ -63,9 +64,17 @@ export class OnlineBackend implements Backend {
     await this.auth.signOut({ scope: 'local' });
   }
 
-  async equip(slot: Slot, item: ItemId | null): Promise<EquipReply> {
+  async equip(slot: Slot, item: ItemId | null): Promise<ChangeReply> {
+    return this.change('wear', { wanted_slot: slot, wanted_item: item });
+  }
+
+  async restyle(part: keyof Appearance, value: string): Promise<ChangeReply> {
+    return this.change('restyle', { wanted_part: part, wanted_value: value });
+  }
+
+  private async change(name: string, body: object): Promise<ChangeReply> {
     this.changes++;
-    const answer = await this.call<Answer | Refusal>('wear', { wanted_slot: slot, wanted_item: item });
+    const answer = await this.call<Answer | Refusal>(name, body);
     if ('refused' in answer) return { ok: false, reason: answer.refused };
     this.changes++;
     const character = this.read(answer);
@@ -124,12 +133,15 @@ export class OnlineBackend implements Backend {
   }
 }
 
-/** Leaves out items this page has no picture of, in case the town is running a newer version of the game. */
+/**
+ * Makes up for a town that runs another version of the game: leaves out items this page has no picture of,
+ * and fills in a body and face for a town that doesn't send them.
+ */
 function known(view: CharacterView): CharacterView {
   const isKnown = (id: ItemId | null) => id !== null && Object.hasOwn(ITEMS, id);
   const gear = { ...view.gear };
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
-  return { ...view, gear, owned: view.owned.filter(isKnown) };
+  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, gear, owned: view.owned.filter(isKnown) };
 }
 
 /** The same character some seconds after the town described them. In a closed town nobody grows older. */

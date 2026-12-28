@@ -75,6 +75,19 @@ describe('who can see and change a character', () => {
     expect(town.profileOfUser('demo-jorm')?.gear).toMatchObject({ hat: 'rain-hat', top: null });
   });
 
+  it.each([
+    ['a new hairstyle', { part: 'hair', value: 'pigtails' }, 200],
+    ['a hairstyle that does not exist', { part: 'hair', value: 'toString' }, 409],
+    ['a part that does not exist', { part: 'constructor', value: 'x' }, 400],
+    ['a value that is not text', { part: 'hair', value: 3 }, 400],
+  ])('answers a wish for %s', async (_, body, status) => {
+    const town = new DemoTown();
+    const before = town.profileOfUser('demo-jorm')!.appearance;
+    const get = await start({ town });
+    expect((await get('/api/character/restyle', post(body))).status).toBe(status);
+    expect(town.profileOfUser('demo-jorm')!.appearance).toEqual(status === 200 ? { ...before, hair: 'pigtails' } : before);
+  });
+
   it('refuses changes sent from another website', async () => {
     const get = await start();
     const response = await get('/api/character/equip', post({ slot: 'hat', item: null }, undefined, 'https://elsewhere.example'));

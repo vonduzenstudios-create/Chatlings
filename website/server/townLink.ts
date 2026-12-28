@@ -1,4 +1,4 @@
-import type { ItemId, Slot, TownApi } from '../../src/shared';
+import type { Appearance, ItemId, Slot, TownApi } from '../../src/shared';
 import { viewOf, type CharacterView } from '../shared/api';
 
 /** Between two visits to the database: while somebody has the page open, and while nobody does. */
@@ -27,15 +27,14 @@ interface Player {
   sent: string;
 }
 
-interface Wish {
-  id: number;
-  userId: string;
-  slot: Slot;
-  item: ItemId | null;
-}
+/** Something a player wants changed about their character. */
+type Wish = { id: number; userId: string } & (
+  | { part: 'gear'; slot: Slot; item: ItemId | null }
+  | { part: 'appearance'; slot: keyof Appearance; item: string }
+);
 
 /**
- * Keeps the online player website up to date, and dresses characters the way their players asked there.
+ * Keeps the online player website up to date, and changes characters the way their players asked there.
  * The town always makes the call, so nothing outside ever has to reach the computer it runs on.
  */
 export class TownLink {
@@ -89,10 +88,12 @@ export class TownLink {
       this.say('Online website: connected.');
       for (const { player, news } of chosen) Object.assign(player, { sentAt: now, sent: news });
       this.watching = new Set(reply.watching);
-      // The town has the last word: it refuses what a character doesn't own or can't wear there.
-      for (const { userId, slot, item } of reply.wishes) {
-        const id = town.profileOfUser(userId)?.id;
-        if (id !== undefined) town.equip(id, slot, item);
+      // The town has the last word: it refuses what a character doesn't own or can't wear there, and looks that don't exist.
+      for (const wish of reply.wishes) {
+        const id = town.profileOfUser(wish.userId)?.id;
+        if (id === undefined) continue;
+        if (wish.part === 'appearance') town.restyle(id, wish.slot, wish.item);
+        else town.equip(id, wish.slot, wish.item);
       }
       this.done = reply.wishes;
       return this.watching.size ? BUSY_MS : QUIET_MS;
@@ -109,7 +110,7 @@ export class TownLink {
     for (let profile; (profile = town.profile(this.nextId)); this.nextId++) {
       if (profile.userId !== null) this.players.set(profile.userId, { userId: profile.userId, sentAt: -Infinity, sent: '' });
     }
-    // A granted wish must travel with the clothes it led to, or the page would show the old ones for a moment.
+    // A granted wish must travel with the character it led to, or the page would show the old one for a moment.
     const urgent = new Set([...this.watching, ...this.done.map((w) => w.userId)]);
     const others = [...this.players.values()]
       .filter((p) => !urgent.has(p.userId) && now - p.sentAt >= OTHERS_EVERY_MS)

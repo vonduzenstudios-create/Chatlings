@@ -1,5 +1,5 @@
-import type { ItemId, Slot } from '../../../src/shared';
-import type { CharacterView, Contact, EquipReply, Session } from '../../shared/api';
+import type { Appearance, ItemId, Slot } from '../../../src/shared';
+import type { CharacterView, Contact, ChangeReply, Session } from '../../shared/api';
 
 export interface Watcher {
   /** Null while the player has no character yet. */
@@ -19,7 +19,9 @@ export interface Backend {
   signInByName(name: string): Promise<boolean>;
   signOut(): Promise<void>;
   /** Rejects when the server can't be reached. */
-  equip(slot: Slot, item: ItemId | null): Promise<EquipReply>;
+  equip(slot: Slot, item: ItemId | null): Promise<ChangeReply>;
+  /** Rejects when the server can't be reached. */
+  restyle(part: keyof Appearance, value: string): Promise<ChangeReply>;
   /** Returns a function that stops watching. */
   watch(watcher: Watcher): () => void;
 }

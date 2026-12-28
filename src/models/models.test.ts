@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ITEMS, noGear, type Appearance, type ItemId } from '../shared';
+import { ITEMS, noGear, type ItemId } from '../shared';
 import { BeastPose, BEAST_BONES, solve } from './beast/rig';
 import { poseOf } from './beast/clips';
 import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
 import { createFigure, createItem } from './figure';
 import { Sculpt, type Lod } from './kit/sculpt';
+import { BEARDS, EYES, GLASSES } from './people/body';
 import { buildPart, PeopleCrowd } from './people/crowd';
 import { motion } from './people/motion';
+import { LOOKS, withFeatures } from './people/looks';
 import { SHAPES } from './people/wardrobe';
 import { RECIPES } from './world/registry';
 
-const someone: Appearance = { skin: '#c68642', hair: 'bob', hairColor: '#4a2f1d', topColor: '#d9483b', legsColor: '#3a4a63' };
+const someone = withFeatures({ skin: '#c68642', hair: 'bob', hairColor: '#4a2f1d', topColor: '#d9483b', legsColor: '#3a4a63' });
 const items = Object.entries(ITEMS) as [ItemId, (typeof ITEMS)[ItemId]][];
 const triangles = (g: THREE.BufferGeometry) => g.index!.count / 3;
 const sound = (g: THREE.BufferGeometry) => g.getAttribute('position').array.every(Number.isFinite) && g.getAttribute('normal').array.every(Number.isFinite);
@@ -73,6 +75,17 @@ describe('people', () => {
     expect(shown()).toContain('plain_legs_0_seen');
     f.wear('top', null);
     expect(shown()).toContain('plain_top_0_seen');
+  });
+  it('changes a look without touching the clothes', () => {
+    const f = createFigure(someone);
+    f.wear('top', 'hoodie');
+    f.restyle({ ...someone, hair: 'pigtails', beard: 'full' });
+    const shown = f.object.children.filter((c) => c.visible && /_0_seen$/.test(c.name)).map((c) => c.name);
+    expect(shown).toEqual(expect.arrayContaining(['hoodie_0_seen', 'hair_pigtails_0_seen', 'beard_1_0_seen']));
+    expect(shown).not.toContain('hair_bob_0_seen');
+  });
+  it('has a shape for every option', () => {
+    expect([EYES.length, BEARDS.length, GLASSES.length]).toEqual([LOOKS.eyes.length, LOOKS.beard.length, LOOKS.glasses.length]);
   });
   it('draws everyone in a crowd that keeps growing', () => {
     const crowd = new PeopleCrowd();

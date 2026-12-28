@@ -21,12 +21,17 @@ export interface Look extends FigureLook {
   clip: Clip;
   /** Turned away, to show what is on their back. */
   away: boolean;
+  /** Seen from near, to show the face. */
+  close: boolean;
 }
 
 const FRONT = -0.38;
 const HOP_SECONDS = 0.32;
 /** People are about 1.7 tall. Doubled, they fill the patch of grass. */
 const SCALE = 2;
+/** What the camera fits in: the whole figure with room above for a tall hat or a fishing rod, or a head with any hair. */
+const WHOLE = { tall: 5.2, wide: 5.5, middle: 1.95 };
+const HEAD = { tall: 2.5, wide: 2.4, middle: 2.8 };
 
 /** Shows one character on a patch of grass, which the visitor can turn by dragging. */
 export class Stage {
@@ -45,6 +50,8 @@ export class Stage {
   private turnTo: number | null = null;
   private dragX: number | null = null;
   private hopStarted = -1;
+  /** From the whole figure (0) to the face (1). */
+  private near = 0;
   private onScreen = true;
   private stillTime = 0;
   private frame = 0;
@@ -122,7 +129,9 @@ export class Stage {
     } else {
       const changed = SLOTS.filter((slot) => before.gear[slot] !== look.gear[slot]);
       for (const slot of changed) this.figure.wear(slot, look.gear[slot]);
-      if (changed.length > 0) this.hopStarted = performance.now();
+      const restyled = JSON.stringify(before.appearance) !== JSON.stringify(look.appearance);
+      if (restyled) this.figure.restyle(look.appearance);
+      if (changed.length > 0 || restyled) this.hopStarted = performance.now();
       if (before.tool !== look.tool) this.figure.carry(look.tool);
       if (before.asleep !== look.asleep) this.setNight(look.asleep);
       if (!look.asleep && (before.asleep || before.clip !== look.clip)) this.figure.play(look.clip);
@@ -170,16 +179,18 @@ export class Stage {
     if (width === 0 || height === 0) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    // Fit the whole figure, with room above for a tall hat or a fishing rod.
-    const tall = 5.2;
-    const wide = 5.5;
-    const middle = 1.95;
+    this.aim();
+    this.draw(performance.now());
+  }
+
+  private aim(): void {
+    const between = (part: keyof typeof WHOLE) => WHOLE[part] + (HEAD[part] - WHOLE[part]) * this.near;
+    const [tall, wide, middle] = [between('tall'), between('wide'), between('middle')];
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
     const distance = Math.max(tall / 2 / half, wide / 2 / (half * this.camera.aspect));
     this.camera.position.set(0, middle + distance * 0.14, distance);
     this.camera.lookAt(0, middle, 0);
     this.camera.updateProjectionMatrix();
-    this.draw(performance.now());
   }
 
   private wake(): void {
@@ -202,6 +213,11 @@ export class Stage {
     else if (this.dragX === null) {
       this.turn += this.spin;
       this.spin = this.still.matches ? 0 : this.spin * Math.exp(-5 * elapsed);
+    }
+    const near = this.look?.close ? 1 : 0;
+    if (this.near !== near) {
+      this.near = this.still.matches || Math.abs(near - this.near) < 0.002 ? near : this.near + (near - this.near) * (1 - Math.exp(-8 * elapsed));
+      this.aim();
     }
     const hop = (now - this.hopStarted) / 1000 / HOP_SECONDS;
     const hopping = !this.still.matches && this.hopStarted >= 0 && hop < 1;
