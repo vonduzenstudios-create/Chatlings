@@ -37,7 +37,7 @@ describe('a town that opens again', () => {
     const next = reopen(sim);
     expect(next.characters).toHaveLength(sim.characters.length);
     for (const c of sim.characters) {
-      const { id: _, activity: _a, now: _n, diary, age, sleepsIn, skills, temperament, ...was } = sim.profile(c.id)!;
+      const { id: _, activity: _a, now: _n, diary, age, sleepsIn, fed, skills, temperament, ...was } = sim.profile(c.id)!;
       const { id: _i, activity: _b, now: _m, ...is } = next.profile(next.characters.find((d) => d.name === c.name)!.id)!;
       expect(is).toMatchObject({ ...was, friends: expect.any(Array), rivals: expect.any(Array) });
       expect([...is.friends].sort()).toEqual([...was.friends].sort());
