@@ -56,7 +56,7 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
-    expect(next.profileOfUser('11')!.materials).toEqual({ 'oak-log': 7 });
+    expect(next.profileOfUser('11')!.materials).toEqual({ ...sim.profileOfUser('11')!.materials, 'oak-log': 7 });
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
 

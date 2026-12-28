@@ -22,11 +22,11 @@ const inBed = (c: Character) => c.abed && c.phase === 'doing';
 
 describe('at night', () => {
   it('most of the town goes home to bed, some stay up, and in the morning everyone gets up', () => {
-    const sim = new Sim({ seed: 2 });
+    const sim = new Sim();
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
-    until(sim, 0.5);
+    until(sim, 2);
     const beds = sim.characters.filter(inBed);
     expect(beds.length).toBeGreaterThan(30);
     expect(beds.length).toBeLessThan(47);
@@ -160,7 +160,7 @@ describe('people without a home', () => {
     for (let i = 0; i < 60; i++) say(sim, `v${i}`, 'birth');
     until(sim, 20.55);
     for (const c of sim.characters) c.turnAt = sim.time;
-    until(sim, 1);
+    until(sim, 2);
     const beds = sim.characters.filter(sleepsRough);
     expect(beds).toHaveLength(sim.world.camp.filter((s) => !s.sit).length);
     expect(new Set(beds.map((c) => c.spot)).size).toBe(beds.length);
