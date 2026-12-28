@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, type ItemId, type Slot } from '../../../src/shared';
-import type { CharacterView } from '../../shared/api';
+import type { CharacterView, Contact } from '../../shared/api';
 import { awakeLine, born, doing, pastime, plural, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
@@ -8,9 +8,14 @@ import { Portrait } from './Portrait';
 import { Skills } from './Skills';
 import { Wardrobe } from './Wardrobe';
 
-export function Character({ character: c, connected, note, onWear }: {
+const CONTACT = {
+  lost: 'Lost touch with the town. Trying again…',
+  closed: 'The town is closed right now. This is how it was at closing time.',
+};
+
+export function Character({ character: c, contact, note, onWear }: {
   character: CharacterView;
-  connected: boolean;
+  contact: Contact;
   note: string;
   onWear: (slot: Slot, item: ItemId | null) => void;
 }) {
@@ -37,9 +42,9 @@ export function Character({ character: c, connected, note, onWear }: {
             <div class="now">
               <div>
                 <p class="now-title">{doing(c)}</p>
-                <p>{connected ? awakeLine(c) : 'Lost touch with the town. Trying again…'}</p>
+                <p>{contact === 'live' ? awakeLine(c) : CONTACT[contact]}</p>
               </div>
-              {connected && c.camera && <span class="on-air">On the {c.camera === 'main' ? 'main' : 'side'} camera now</span>}
+              {contact === 'live' && c.camera && <span class="on-air">On the {c.camera === 'main' ? 'main' : 'side'} camera now</span>}
             </div>
           </div>
           <Wardrobe character={c} slot={slot} onSlot={setSlot} note={note} onWear={onWear} />

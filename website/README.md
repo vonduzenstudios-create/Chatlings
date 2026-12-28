@@ -4,38 +4,47 @@ Where a player sees their own character: what they are doing, their clothes, ski
 
 ```
 npm run dev:website          # http://localhost:5174, with a small real town and pretend players
-npm run build:website        # the page for the real site, into website/dist/site
+npm run build:website-online # the public site for GitHub Pages, into website/dist/online
+npm run build:website        # the page for the town's own computer, into website/dist/site
 npm run build:website-demo   # one HTML file that needs no server, website/dist/demo/index.html
 ```
 
 | Folder | What is in it |
 | --- | --- |
 | `page/` | The page (Preact). `words.ts` holds the wording, `scene/` the 3D character |
-| `server/` | Twitch sign-in, the player's data, live updates |
-| `shared/` | What server and page both use, and the demo town |
+| `server/` | `townLink.ts` connects the town to the public site. The rest is the small site for the town's own computer |
+| `shared/` | What server and page both use, the public addresses in `online.ts`, and the demo town |
+| `../supabase/migrations/` | The database: tables, and who may read and change what |
 
-## Running it with the town
-
-The town program always starts the website:
+## The public site: https://vonduzenstudios-create.github.io/TwitchPlaysLife/
 
 ```
-npm run build && npm run build:website
-npm run town
+player's browser ── GitHub Pages (the page itself)
+        │
+        └── Supabase ◀── town program, every 3 to 10 seconds
 ```
 
-Without `SITE_URL` it is at http://localhost:8787 and only this computer can open it. No Twitch sign-in is needed there: typing a chat name opens that player's character.
+The page and the town never talk to each other directly, so nobody connects to the computer that runs the town, and the page keeps working while the town is closed.
 
-To let players in, set these in the environment:
+- **Sign-in** is Supabase's Twitch provider. The database finds a player's character by the Twitch id in `auth.identities`, never by `user_metadata`, which players can edit.
+- **The town** calls `town_sync`: it hands over characters and gets back who is watching and which clothes were asked for. Someone who has the page open gets news every 3 seconds, everybody else every 5 minutes.
+- **The page** calls `my_character` every 5 seconds while it is visible, and `wear` to change clothes. The town has the last word on clothes.
+- **Restarts:** the town doesn't save characters yet, so `town_sync` clears the table when a new run of the town begins. Remove that when saving arrives.
+- **Publishing:** `.github/workflows/player-website.yml` publishes every change on the main branch.
 
-| Name | Value |
-| --- | --- |
-| `SITE_URL` | Where players reach it, such as `https://play.example.com`. Turns on Twitch sign-in |
-| `SESSION_SECRET` | At least 32 random characters. Changing it signs everyone out |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | From an application registered at https://dev.twitch.tv/console, with `SITE_URL` + `/auth/callback` as its OAuth redirect URL |
-| `TWITCH_CHANNEL` | Optional: the channel's name, to link to it |
-| `WEBSITE_PORT` | Optional, 8787 by default |
+Set up once:
 
-Sign-in asks Twitch for no permissions. The site keeps the player's Twitch id and name in a signed cookie for 30 days, and stores nothing itself.
+1. A Supabase project, with every file in `supabase/migrations/` applied in order.
+2. Its address and publishable key in `shared/online.ts`. Both are public.
+3. An application at https://dev.twitch.tv/console with `https://<project>.supabase.co/auth/v1/callback` as its OAuth redirect URL. Its id and secret go in Supabase under Authentication, Sign In / Providers, Twitch.
+4. The address of the site in Supabase, under Authentication, URL Configuration, as both the Site URL and a redirect URL.
+5. The secret key on the town's computer: "Connect the website.cmd", or `npm run connect:website`. It is kept in `town.env`, which git ignores.
+
+The town only connects when it reads a real Twitch channel, since made-up viewers can't sign in.
+
+## On the town's own computer
+
+The town program also serves the page at http://localhost:8787, for that computer only. There, typing a chat name opens that player's character. `WEBSITE_PORT` changes the port. It needs `npm run build:website` first, which `npm start` does.
 
 ## Beside the game
 

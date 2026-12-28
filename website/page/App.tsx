@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Gear, ItemId, Slot } from '../../src/shared';
-import type { CharacterView, Session, SignIn } from '../shared/api';
+import type { CharacterView, Contact, Session, SignIn } from '../shared/api';
 import type { Backend } from './backend/backend';
 import { Character } from './parts/Character';
 import { ChatPlace, Welcome } from './parts/Welcome';
@@ -10,6 +10,7 @@ const REFUSED = {
   'no-such-character': 'The town could not find your character. Try again in a moment.',
   'not-owned': 'That item is no longer yours.',
   'wrong-slot': 'That does not go there.',
+  'town-closed': 'The town is closed right now, so clothes have to wait until it opens.',
 };
 
 export function App({ backend, onClose }: { backend: Backend; /** Set when the page is a panel that can be closed. */ onClose?: () => void }) {
@@ -45,7 +46,9 @@ export function App({ backend, onClose }: { backend: Backend; /** Set when the p
         <Welcome
           session={session}
           notice={notice}
-          signInUrl={backend.signInUrl}
+          onSignIn={() => {
+            backend.signIn().catch(() => setNotice('Could not reach Twitch. Check your connection and try again.'));
+          }}
           onDemo={async (userId) => {
             await backend.signInAsDemo(userId).catch(() => {});
             await refresh();
@@ -85,9 +88,10 @@ export function App({ backend, onClose }: { backend: Backend; /** Set when the p
 
 function signInFailed(): string {
   const query = new URLSearchParams(location.search);
-  if (query.get('signin') !== 'failed') return '';
+  const error = query.get('error');
+  if (!error) return '';
   history.replaceState(null, '', location.pathname);
-  return 'Twitch could not sign you in. Please try again.';
+  return error === 'access_denied' ? 'You are not signed in, because you said no on Twitch.' : 'Twitch could not sign you in. Please try again.';
 }
 
 const SIGNED_IN: Record<SignIn['by'], [as: string, leave: string]> = {
@@ -125,7 +129,7 @@ function Frame({ name, by = 'twitch', onSignOut, onClose, children }: {
 
 function Home({ backend, session, onSignedOut }: { backend: Backend; session: Session; onSignedOut: () => void }) {
   const [character, setCharacter] = useState<CharacterView | null | undefined>(undefined);
-  const [connected, setConnected] = useState(true);
+  const [contact, setContact] = useState<Contact>('live');
   /** Changes the town has not confirmed yet, shown at once so dressing up feels instant. */
   const [trying, setTrying] = useState<Partial<Gear>>({});
   const [note, setNote] = useState('');
@@ -133,15 +137,23 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   signedOut.current = onSignedOut;
 
   useEffect(
-    () => backend.watch({ onCharacter: setCharacter, onConnection: setConnected, onSignedOut: () => signedOut.current() }),
+    () => backend.watch({ onCharacter: setCharacter, onContact: setContact, onSignedOut: () => signedOut.current() }),
     [backend],
   );
 
   if (character === undefined)
-    return connected ? null : (
+    return contact !== 'lost' ? null : (
       <main class="message">
         <h1>The town is not answering</h1>
         <p>This page keeps trying, and will fill in by itself.</p>
+      </main>
+    );
+
+  if (character === null && contact === 'closed')
+    return (
+      <main class="message">
+        <h1>The town is closed right now</h1>
+        <p>Once it opens, type <code>!birth</code> in <ChatPlace session={session} /> and your character arrives in the town square.</p>
       </main>
     );
 
@@ -173,7 +185,7 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   return (
     <Character
       character={{ ...character, gear: { ...character.gear, ...trying } }}
-      connected={connected}
+      contact={contact}
       note={note}
       onWear={wear}
     />

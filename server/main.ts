@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { PretendChat, TwitchChat } from '../src/chat';
 import { serveFile } from '../website/server/files';
-import { startWebsite } from '../website/server';
+import { connectOnline, startWebsite } from '../website/server';
+import './settings';
 import { Town } from './town';
 
 /**
@@ -12,8 +13,8 @@ import { Town } from './town';
  *   CROWD           how many pretend viewers chat (default 0)
  *   PORT            where the stream page is served (default 8080)
  *   SPEED           game seconds per real second, for testing (default 1)
- *   SITE_URL …      open the player website to everyone; see website/README.md.
- *                   Without it, only this computer can open the website, and a chat name is enough to sign in.
+ *   SUPABASE_SECRET_KEY  connects the online player website; see website/README.md. Only used with a real channel.
+ * town.env, in the main folder, may hold any of these.
  */
 const env = process.env;
 const pages = fileURLToPath(new URL('../dist', import.meta.url));
@@ -44,6 +45,8 @@ const server = createServer((req, res) => {
 town.listenOn(server);
 town.start();
 void chat.start();
-// Only this computer can open the stream page. The player website is the part meant for the outside.
+// Only this computer can open the stream page and this copy of the player website.
 server.listen(port, '127.0.0.1', () => console.log(`Stream page: http://localhost:${port}/`));
 startWebsite(town.api);
+// Made-up viewers have no Twitch account to sign in with.
+if (channel) connectOnline(town.api);

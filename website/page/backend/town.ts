@@ -6,11 +6,11 @@ const LOOK_EVERY = 1000;
 
 /** For a town that runs in the same browser page. */
 export abstract class TownBackend<Town extends TownApi = TownApi> implements Backend {
-  readonly signInUrl = '';
-
   constructor(protected town: Town, protected userId: string | null) {}
 
   abstract session(): Promise<Session>;
+
+  async signIn(): Promise<void> {}
 
   async signInAsDemo(userId: string): Promise<void> {
     this.userId = userId;
@@ -28,10 +28,10 @@ export abstract class TownBackend<Town extends TownApi = TownApi> implements Bac
     return dress(this.town, this.userId!, slot, item);
   }
 
-  watch({ onCharacter, onConnection }: Watcher): () => void {
+  watch({ onCharacter, onContact }: Watcher): () => void {
     const send = () => onCharacter(viewOf(this.town, this.userId!));
     send();
-    onConnection(true);
+    onContact('live');
     const timer = setInterval(send, LOOK_EVERY);
     return () => clearInterval(timer);
   }

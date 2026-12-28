@@ -1,10 +1,10 @@
 import type { ItemId, Slot } from '../../../src/shared';
-import type { CharacterView, EquipReply, Session } from '../../shared/api';
+import type { CharacterView, Contact, EquipReply, Session } from '../../shared/api';
 
 export interface Watcher {
   /** Null while the player has no character yet. */
   onCharacter(character: CharacterView | null): void;
-  onConnection(connected: boolean): void;
+  onContact(contact: Contact): void;
   /** The sign-in ran out. */
   onSignedOut(): void;
 }
@@ -12,8 +12,8 @@ export interface Watcher {
 /** Where the page gets its data. */
 export interface Backend {
   session(): Promise<Session>;
-  /** The address that starts a Twitch sign-in. */
-  readonly signInUrl: string;
+  /** Leaves the page for Twitch, which sends the player back signed in. */
+  signIn(): Promise<void>;
   signInAsDemo(userId: string): Promise<void>;
   /** Resolves to false when nobody in town has that name. Rejects when the server can't be reached. */
   signInByName(name: string): Promise<boolean>;

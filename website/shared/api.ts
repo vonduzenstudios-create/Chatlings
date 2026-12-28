@@ -12,6 +12,9 @@ export interface DemoPlayer {
   about: string;
 }
 
+/** Whether the page is hearing from the town. `closed` means the website works, but the town is not running. */
+export type Contact = 'live' | 'lost' | 'closed';
+
 /** How someone says which character is theirs. */
 export type SignIn =
   | { by: 'twitch' }
@@ -32,7 +35,7 @@ export interface Session {
 
 export type EquipReply =
   | { ok: true; character: CharacterView }
-  | { ok: false; reason: Extract<EquipResult, { ok: false }>['reason'] };
+  | { ok: false; reason: Extract<EquipResult, { ok: false }>['reason'] | 'town-closed' };
 
 export function viewOf(town: TownApi, userId: string): CharacterView | null {
   const profile = town.profileOfUser(userId);

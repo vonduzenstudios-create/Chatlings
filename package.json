@@ -10,18 +10,22 @@
     "test": "vitest run",
     "start": "vite build && npm run build:website && tsx server/start.ts",
     "town": "tsx server/main.ts",
+    "connect:website": "tsx server/connect.ts",
     "dev:website": "tsx website/dev.ts",
     "build:website": "vite build --config website/vite.config.ts",
+    "build:website-online": "vite build --config website/vite.config.ts --mode online",
     "build:website-demo": "vite build --config website/vite.config.ts --mode demo"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "@supabase/auth-js": "^2.121.0",
     "preact": "^11.3.0",
     "three": "^0.188.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@types/ws": "^8.18.2",

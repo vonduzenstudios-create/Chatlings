@@ -1,0 +1,153 @@
+import type { ItemId, Slot, TownApi } from '../../src/shared';
+import { viewOf, type CharacterView } from '../shared/api';
+
+/** Between two visits to the database: while somebody has the page open, and while nobody does. */
+const BUSY_MS = 3_000;
+const QUIET_MS = 10_000;
+const LONGEST_WAIT_MS = 60_000;
+/** How many characters go along for people who aren't watching, so their page opens with something to show. */
+const OTHERS_AT_ONCE = 40;
+/** Without someone watching, news of a character can wait this long. */
+const OTHERS_EVERY_MS = 5 * 60_000;
+
+export interface TownLinkOptions {
+  town: TownApi;
+  url: string;
+  /** The secret key: it may do anything in the database, so it stays on the computer that runs the town. */
+  secretKey: string;
+  /** Differs every time the town starts. The database forgets the characters of an earlier run. */
+  run: string;
+  fetch?: typeof fetch;
+  log?: (line: string) => void;
+}
+
+interface Player {
+  userId: string;
+  sentAt: number;
+  sent: string;
+}
+
+interface Wish {
+  id: number;
+  userId: string;
+  slot: Slot;
+  item: ItemId | null;
+}
+
+/**
+ * Keeps the online player website up to date, and dresses characters the way their players asked there.
+ * The town always makes the call, so nothing outside ever has to reach the computer it runs on.
+ */
+export class TownLink {
+  private players = new Map<string, Player>();
+  private nextId = 0;
+  private watching = new Set<string>();
+  /** Wishes granted since the last call that arrived. */
+  private done: Wish[] = [];
+  private failures = 0;
+  private state = '';
+  private timer: NodeJS.Timeout | undefined;
+  private stopped = false;
+
+  constructor(private options: TownLinkOptions) {}
+
+  start(): void {
+    const again = async () => {
+      const wait = await this.sync();
+      if (!this.stopped) this.timer = setTimeout(again, wait);
+    };
+    void again();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.timer);
+  }
+
+  /** One round trip. Returns how long to wait before the next one. */
+  async sync(now = Date.now()): Promise<number> {
+    const { town, url, secretKey, run, fetch: request = fetch } = this.options;
+    const chosen = this.choose(now);
+    try {
+      const response = await request(`${url}/rest/v1/rpc/town_sync`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(15_000),
+        headers: { apikey: secretKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          town_run: run,
+          characters: Object.fromEntries(chosen.map(({ player, view }) => [player.userId, view])),
+          done: this.done.map((w) => w.id),
+        }),
+      });
+      if (!response.ok) throw new Error(`the database answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      const reply = (await response.json()) as { busy?: true; watching: string[]; wishes: Wish[] };
+      this.failures = 0;
+      if (reply.busy) {
+        this.say('Online website: another town was connected a moment ago. Waiting for it to stop.');
+        return QUIET_MS;
+      }
+      this.say('Online website: connected.');
+      for (const { player, news } of chosen) Object.assign(player, { sentAt: now, sent: news });
+      this.watching = new Set(reply.watching);
+      // The town has the last word: it refuses what a character doesn't own or can't wear there.
+      for (const { userId, slot, item } of reply.wishes) {
+        const id = town.profileOfUser(userId)?.id;
+        if (id !== undefined) town.equip(id, slot, item);
+      }
+      this.done = reply.wishes;
+      return this.watching.size ? BUSY_MS : QUIET_MS;
+    } catch (error) {
+      this.say(`Online website: not reachable, still trying (${error instanceof Error ? error.message : error}).`);
+      return Math.min(LONGEST_WAIT_MS, QUIET_MS * 2 ** this.failures++);
+    }
+  }
+
+  /** Whose news goes along this time. */
+  private choose(now: number) {
+    const { town } = this.options;
+    // Characters are numbered from 0 without gaps, and none ever leaves.
+    for (let profile; (profile = town.profile(this.nextId)); this.nextId++) {
+      if (profile.userId !== null) this.players.set(profile.userId, { userId: profile.userId, sentAt: -Infinity, sent: '' });
+    }
+    // A granted wish must travel with the clothes it led to, or the page would show the old ones for a moment.
+    const urgent = new Set([...this.watching, ...this.done.map((w) => w.userId)]);
+    const others = [...this.players.values()]
+      .filter((p) => !urgent.has(p.userId) && now - p.sentAt >= OTHERS_EVERY_MS)
+      .sort((a, b) => a.sentAt - b.sentAt)
+      .slice(0, OTHERS_AT_ONCE);
+    const first = [...urgent].flatMap((userId) => this.players.get(userId) ?? []);
+    return [...first, ...others].flatMap((player) => {
+      const view = viewOf(town, player.userId);
+      if (!view) return [];
+      const news = newsIn(view, now);
+      // Nothing to tell. The page itself keeps the clocks running.
+      if (news === player.sent) {
+        player.sentAt = now;
+        return [];
+      }
+      return [{ player, view: tidy(view), news }];
+    });
+  }
+
+  private say(line: string): void {
+    if (line !== this.state) (this.options.log ?? console.log)(line);
+    this.state = line;
+  }
+}
+
+/** Everything about a character except the seconds that tick by. */
+function newsIn(view: CharacterView, now: number): string {
+  const { age: _, sleepsIn, diary, ...rest } = tidy(view);
+  return JSON.stringify([rest, diary.map((d) => d.text), sleepsIn === null ? null : Math.round(now / 60_000 + sleepsIn / 60)]);
+}
+
+/** Shorter numbers, which the page can't tell apart from the long ones. */
+function tidy(view: CharacterView): CharacterView {
+  return {
+    ...view,
+    age: Math.round(view.age),
+    sleepsIn: view.sleepsIn === null ? null : Math.round(view.sleepsIn),
+    skills: view.skills.map((s) => ({ ...s, progress: Math.round(s.progress * 100) / 100 })),
+    diary: view.diary.map((d) => ({ ...d, ago: Math.round(d.ago) })),
+  };
+}
