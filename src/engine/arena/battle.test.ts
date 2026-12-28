@@ -149,6 +149,21 @@ describe('the arena', () => {
     expect(sim.schedule.live?.def.id).toBe('derby');
   });
 
+  it('helps strong fighters only a little: masters of everything against beginners', () => {
+    let won = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const sim = new Sim({ seed, residents: 0 });
+      for (let i = 0; i < 16; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+      const masters = sim.characters.filter((_, i) => i % 2);
+      for (const c of masters) for (const skill of ['Self-defense', 'Weapons', 'Toughness'] as const) c.skills[skill] = 1000;
+      battle(sim);
+      if (masters.some((c) => c.name === sim.arena.winner)) won++;
+    }
+    // Half of the fighters are masters, so 20 would be no help at all.
+    expect(won).toBeGreaterThan(14);
+    expect(won).toBeLessThan(30);
+  }, 60_000);
+
   it('keeps up with a big crowd, and still ends', () => {
     const sim = new Sim();
     for (let i = 0; i < 2000; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
