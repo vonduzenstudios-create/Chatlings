@@ -211,7 +211,7 @@ export class PeopleCrowd implements Crowd {
     if (p) p.visible = visible;
   }
 
-  play(i: number, clip: AnyClip, o: { fade?: number; speed?: number } = {}) {
+  play(i: number, clip: AnyClip, o: { fade?: number; speed?: number; from?: number } = {}) {
     const p = this.people[i];
     if (!p) return;
     const before = p.speed;
@@ -224,7 +224,7 @@ export class PeopleCrowd implements Crowd {
     p.fade = p.fadeLeft = fade;
     p.clip = clip;
     p.track = this.tracks[clip];
-    p.time = p.track.once ? 0 : ((i * 0.618034) % 1) * p.track.seconds;
+    p.time = o.from ?? (p.track.once ? 0 : ((i * 0.618034) % 1) * p.track.seconds);
   }
 
   /** Freezes someone at a moment of a clip, 0 to 1. For portraits and thumbnails. */

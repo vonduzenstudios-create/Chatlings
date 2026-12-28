@@ -266,6 +266,12 @@
   font-size: 30px;
   white-space: nowrap;
 }
+.ev-score.is-unranked {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+}
+.ev-score + .ev-heading {
+  margin-top: 10px;
+}
 .ev-score.is-player {
   font-weight: 700;
 }
@@ -275,6 +281,8 @@
 }
 .ev-rank,
 .ev-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
   font-weight: 500;
   font-variant-numeric: tabular-nums;

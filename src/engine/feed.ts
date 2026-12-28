@@ -1,11 +1,15 @@
-import type { Appearance, Gear, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Arena, ArenaPhase, Spot, Supply } from './arena/battle';
+import type { Storm } from './arena/storm';
 import type { Character } from './sim/character';
-import { Schedule } from './sim/events';
+import { Schedule, type OpenEvent } from './sim/events';
 import type { Moment, Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'scuffle' | 'cheer' | 'sit';
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'scuffle' | 'cheer' | 'sit'
+  /** Only in the arena. `float` is inside a beam of light. */
+  | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'float';
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -31,7 +35,22 @@ export interface Person {
   rev: number;
 }
 
-export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population'> & {
+/** What the cameras and the world view need to know about a battle. */
+export interface BattleStatus {
+  phase: Exclude<ArenaPhase, 'closed'>;
+  /** Game time that this phase began. */
+  phaseAt: number;
+  entered: number;
+  left: number;
+  storm: Storm | null;
+  supplies: Pick<Supply, 'id' | 'kind' | 'x' | 'z' | 'yaw' | 'landsAt'>[];
+  spots: Spot[];
+  /** Whoever the opening follows. */
+  star: number | null;
+}
+
+export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena'> & {
+  battle: BattleStatus | null;
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** Best first. */
@@ -66,16 +85,19 @@ export class LocalFeed implements TownFeed {
       const c = characters[i];
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
-      p.speed = c.moving ? c.walkSpeed : 0;
+      const f = c.arena;
+      p.speed = f ? f.speed : c.moving ? c.walkSpeed : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);
       const inEvent = this.sim.isTakingPart(c);
-      const key = `${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
+      const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
+      const key = `${battle}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = !c.inside; p.inEvent = inEvent;
-      p.gear = { ...g };
+      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
+      // Fighters hold what they found on the island. Their own things wait at home.
+      p.gear = f ? { ...g, held: f.weapon } : { ...g };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
       p.rev++;
@@ -83,7 +105,7 @@ export class LocalFeed implements TownFeed {
   }
 
   status(): TownStatus {
-    const { time, schedule, characters } = this.sim;
+    const { time, schedule, characters, arena } = this.sim;
     const { live, open } = schedule;
     let players = 0, asleep = 0;
     for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
@@ -91,8 +113,14 @@ export class LocalFeed implements TownFeed {
     return {
       upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
       live: live && {
-        name: live.def.name, command: live.def.command, endsIn: Math.max(0, live.end - time), joined: live.joined.size,
-        scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: live.def.score(n) })),
+        name: live.def.name, command: live.def.command, endsIn: live.def.kind === 'arena' ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
+        scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
+      },
+      entrants: arena.phase === 'entries' ? arena.entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
+      arena: arenaState(arena, time),
+      battle: arena.phase === 'closed' ? null : {
+        phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
+        supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
@@ -104,6 +132,19 @@ export class LocalFeed implements TownFeed {
   nextTickerLine() { return this.sim.ticker.next(this.sim.time); }
 }
 
+const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
+
+function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
+  if (phase === 'closed' || phase === 'entries') return null;
+  const closing = storm !== null && time >= storm.closesAt;
+  return {
+    phase, left, entered,
+    storm: storm && phase === 'fight' ? { closing, seconds: Math.max(0, (closing ? storm.closedAt : storm.closesAt) - time) } : null,
+    knockouts: knockouts.map(({ name, player, by }) => ({ name, player, by })),
+    winner,
+  };
+}
+
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
@@ -112,6 +153,7 @@ function newPerson(c: Character): Person {
 }
 
 function poseOf(c: Character, time: number): Pose {
+  if (c.arena) return c.arena.pose;
   if (c.social) return c.social.kind;
   if (c.moving) return 'walk';
   if (time < c.cheerUntil) return 'cheer';

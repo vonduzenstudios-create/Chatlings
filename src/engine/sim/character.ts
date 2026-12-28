@@ -1,4 +1,5 @@
 import type { Activity, Appearance, Gear, ItemId, Skill, Slot, Temperament } from '../../shared';
+import type { Fighter } from '../arena/battle';
 import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue' | 'scuffle'; other: number; until: number }
@@ -52,6 +53,10 @@ export interface Character {
   restedUntil: number;
   /** Celebrating something that just happened. */
   cheerUntil: number;
+  /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */
+  arena: Fighter | null;
+  /** Best place in an arena match so far. */
+  bestArenaFinish: number | null;
   /** Latest last. Only players have one. */
   diary: { at: number; text: string; minor: boolean }[];
 }

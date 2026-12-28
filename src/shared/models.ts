@@ -40,7 +40,7 @@ export interface Field {
 
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
-  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry';
+  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch';
 
 export interface FigureLook {
   appearance: Appearance;
@@ -57,8 +57,13 @@ export interface Crowd {
   setLook(i: number, look: FigureLook): void;
   setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
   setVisible(i: number, visible: boolean): void;
-  /** Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing. */
-  play(i: number, clip: Clip, options?: { fade?: number; speed?: number }): void;
+  /**
+   * Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing.
+   * Looping clips start anywhere, so that crowds don't move in step. Pass `from`, in seconds, when the timing matters.
+   */
+  play(i: number, clip: Clip, options?: { fade?: number; speed?: number; from?: number }): void;
+  /** Flashes someone white, 0 to 1, as when a blow lands. */
+  setFlash(i: number, flash: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
 }

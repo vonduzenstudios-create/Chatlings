@@ -1,5 +1,6 @@
 import type { ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
 import { Director } from './camera/director';
+import { ISLAND_PLAN } from './arena/island';
 import { openingCentre } from './camera/openings';
 import { LocalFeed, type TownFeed } from './feed';
 export { RemoteFeed } from './remoteFeed';
@@ -35,7 +36,7 @@ export class Show implements StreamSource {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
     this.stage = new Stage(canvas, models, world);
-    this.director = new Director(feed, world.blockers, {
+    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
@@ -51,9 +52,11 @@ export class Show implements StreamSource {
       const p = feed.people[m.subjects[0]];
       if (m.kind === 'birth') stage.welcome(p.id, feed.time);
       if (m.kind === 'winner') stage.celebration.confetti(p, feed.time, 5, 260, 7);
+      if (m.kind === 'winner' && status.battle) stage.celebration.fireworks(p, feed.time + 1, 8, 16);
     }
     const { event } = status;
-    if (event && event.startsAt <= feed.time && event.startsAt !== this.celebrated) {
+    // The arena opens with beams of light instead.
+    if (event && !status.battle && event.startsAt <= feed.time && event.startsAt !== this.celebrated) {
       this.celebrated = event.startsAt;
       // Not for a page that opened in the middle of an event.
       if (feed.time - event.startsAt < 2) {
@@ -63,12 +66,12 @@ export class Show implements StreamSource {
       }
     }
     director.update(dt, moments, status);
-    stage.update(townDt, feed.time, feed.people);
+    stage.update(townDt, feed.time, feed.people, status);
     this.latest = {
       time: feed.time, dayTime: dayTimeAt(feed.time),
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
-      upcoming: status.upcoming, live: status.live, population: status.population,
+      upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, population: status.population,
     };
   }
 

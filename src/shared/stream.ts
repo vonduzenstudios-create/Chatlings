@@ -17,6 +17,19 @@ export interface CameraInfo {
 
 export interface ScoreRow { name: string; player: boolean; score: string }
 
+/** The arena battle, from the moment entries close until the winner has had their cheer. */
+export interface ArenaState {
+  phase: 'lift-off' | 'drop' | 'fight' | 'won';
+  /** How many are still standing, out of how many went up. */
+  left: number;
+  entered: number;
+  /** Seconds until the storm starts to close in, or until it stops. Null when there is no storm. */
+  storm: { closing: boolean; seconds: number } | null;
+  /** Latest first. `by` is null when the storm did it. */
+  knockouts: { name: string; player: boolean; by: string | null }[];
+  winner: string | null;
+}
+
 export interface StreamState {
   /** Game time in seconds. */
   time: number;
@@ -26,7 +39,10 @@ export interface StreamState {
   alt: CameraInfo;
   /** Soonest first. Seconds until each starts. `joined` is null until people start gathering for it. */
   upcoming: { name: string; command: string; startsIn: number; joined: number | null }[];
-  /** The event going on now, best score first. */
+  /** The latest people to enter the arena, newest first. Empty unless its entries are open. `ago` is in seconds. */
+  entrants: { name: string; player: boolean; ago: number }[];
+  arena: ArenaState | null;
+  /** The event going on now, best score first. For the arena `endsIn` is 0, because nobody knows. */
   live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
   title: { text: string; note: string } | null;

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ISLAND, onIsland } from '../arena/island';
+import type { BattleStatus } from '../feed';
 import type { Terrain } from './terrain';
 
 /** One day of light: sky, sun, moon, stars, fog and shadows. */
@@ -30,6 +32,13 @@ const HOURS: Light[] = [
   { at: 24, top: '#101a38', low: '#263a62', sun: '#9db8ff', power: 1.15, fill: '#a3b4e2', ground: '#4b5270', fillPower: 1.65, night: 1 },
 ];
 
+/** What the sky turns into while the gods are calling for blood. */
+const OMEN = { top: '#2b2458', low: '#8a5f8c', sun: '#ffd9a0', fill: '#a398d6', ground: '#4d4468' };
+/** How deep the omen is in each part of a battle. It fills in slowly once entries open. */
+const OMENS: Record<BattleStatus['phase'], number> = { entries: 0.6, 'lift-off': 1, drop: 0.55, fight: 0.4, won: 0 };
+export const omenOf = (phase: BattleStatus['phase'], startsIn: number) => (phase === 'entries' && startsIn < 11 ? 1 : OMENS[phase]);
+const OMEN_SPEED = 0.2;
+
 const SHADOW_REACH = 92;
 
 export class Sky {
@@ -37,6 +46,7 @@ export class Sky {
   /** 0 by day, 1 at night. */
   night = 0;
   readonly sunDirection = new THREE.Vector3();
+  private omen = 0;
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
@@ -85,28 +95,39 @@ export class Sky {
     this.object.add(this.sun, this.sun.target, this.fill, this.dome);
   }
 
-  update(dayTime: number, time: number, terrain: Terrain) {
+  /** Before drawing each camera: shadows and the dome belong wherever it is. */
+  follow(eye: THREE.Vector3) {
+    if (onIsland(eye.z)) this.sun.target.position.set(ISLAND.x, 0, ISLAND.z);
+    else this.sun.target.position.set(0, 0, 2);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 210);
+    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130));
+    this.dome.position.set(ISLAND.x * k, 0, ISLAND.z * k);
+  }
+
+  update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null) {
+    const goal = omenGoal ?? 0;
+    this.omen += Math.max(-dt * OMEN_SPEED, Math.min(dt * OMEN_SPEED, goal - this.omen));
+    const { omen } = this;
     const hour = dayTime * 24;
     const next = HOURS.findIndex((h) => h.at >= hour && h.at > 0);
     const from = HOURS[next - 1], to = HOURS[next];
     const t = (hour - from.at) / (to.at - from.at);
-    const mix = (into: THREE.Color, key: 'top' | 'low' | 'sun' | 'fill' | 'ground') => into.set(from[key]).lerp(this.b.set(to[key]), t);
+    const mix = (into: THREE.Color, key: 'top' | 'low' | 'sun' | 'fill' | 'ground') => into.set(from[key]).lerp(this.b.set(to[key]), t).lerp(this.b.set(OMEN[key]), omen * (key === 'sun' ? 0.5 : 0.85));
     const num = (key: 'power' | 'fillPower' | 'night') => from[key] + (to[key] - from[key]) * t;
 
-    this.night = num('night');
+    this.night = Math.max(num('night'), omen * 0.8);
     // The sun crosses the southern sky, over the sea. After dark the moon takes the same road.
     const sunUp = hour > 5.6 && hour < 20.2;
     const along = sunUp ? (hour - 5.6) / 14.6 : ((hour + 3.8) % 24) / 9.4;
     const angle = Math.PI * (0.07 + 0.86 * along);
     this.sunDirection.set(-Math.cos(angle) * 0.95, Math.sin(angle) * 0.85 + 0.12, 0.42).normalize();
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 210);
     // Fade out around the hand-over so the shadows don't jump.
     const handover = Math.min(1, Math.abs(hour - 5.6) / 0.5, Math.abs(hour - 20.2) / 0.5);
-    this.sun.intensity = num('power') * handover;
+    this.sun.intensity = num('power') * handover * (1 - omen * 0.6);
     mix(this.sun.color, 'sun');
     mix(this.fill.color, 'fill');
     mix(this.fill.groundColor, 'ground');
-    this.fill.intensity = num('fillPower');
+    this.fill.intensity = num('fillPower') * (1 - omen * 0.12);
 
     const u = this.dome.material.uniforms;
     mix(u.top.value, 'top');

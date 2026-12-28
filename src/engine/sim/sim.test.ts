@@ -80,15 +80,17 @@ describe('the town', () => {
     const sim = new Sim();
     const seen: GameEvent[] = [];
     sim.onEvent((e) => seen.push(e));
-    sim.tick(EVENT_TIMING.first + EVENT_TIMING.lasts + 1);
-    expect(seen.filter((e) => e.kind === 'event-start')).toHaveLength(1);
-    expect(seen.find((e) => e.kind === 'event-end')?.who).toHaveLength(1);
+    sim.tick(EVENT_TIMING.first + EVENT_TIMING.every + EVENT_TIMING.lasts + 1);
+    // The arena, then the fishing derby.
+    expect(seen.filter((e) => e.kind === 'event-start')).toHaveLength(2);
+    expect(seen.filter((e) => e.kind === 'event-end').map((e) => e.who.length)).toEqual([1, 1]);
   });
 
   it('counts who joins an event from the moment people gather for it', () => {
     const sim = new Sim();
     const feed = new LocalFeed(sim);
-    sim.tick(EVENT_TIMING.first - EVENT_TIMING.gathers - 1);
+    // The fishing derby, second on the list.
+    sim.tick(EVENT_TIMING.first + EVENT_TIMING.every - EVENT_TIMING.gathers - 1);
     expect(feed.status().upcoming[0].joined).toBeNull();
     sim.tick(2);
     let joined = feed.status().upcoming[0].joined!;

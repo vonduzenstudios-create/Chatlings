@@ -54,7 +54,7 @@ export interface CharacterProfile {
   diary: { ago: number; text: string }[];
   friends: string[];
   rivals: string[];
-  /** Best place in an arena match. Always null until the arena exists. */
+  /** Best place in an arena match. Null until they have been in one. */
   bestArenaFinish: number | null;
 }
 

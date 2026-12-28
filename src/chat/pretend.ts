@@ -21,7 +21,8 @@ const COLORS = ['#ff4500', '#1e90ff', '#00c853', '#ff69b4', '#9acd32', '#8a2be2'
 const TALK = ['lol', 'LETS GOOO', 'where am i on the map', 'is that me by the dock??', 'hi chat', 'the camera found me', 'first time here, what is this', 'need a better hat', 'gg', 'brb food', 'when is the next event', 'that guy has been fishing for 3 hours'];
 /** What people get wrong, so testing covers more than tidy input. */
 const FUMBLES = ['!fihs', '! fish', '!FISH', '!fish!!', 'fish', 'try !work', '!dance', '!'];
-const ACTIVITIES = (Object.keys(COMMANDS) as CommandName[]).filter((c) => COMMANDS[c].ready && COMMANDS[c].activity);
+/** Everything a character can be sent to do. */
+const ORDERS = (Object.keys(COMMANDS) as CommandName[]).filter((c) => COMMANDS[c].ready && (COMMANDS[c].activity || c === 'arena'));
 
 interface Viewer extends Omit<ChatMessage, 'text'> {
   born: boolean;
@@ -111,7 +112,7 @@ export class PretendChat implements ChatSource {
     }
     if (this.rushing && this.rng() < 0.8) return this.rushing.text;
     const roll = this.rng();
-    if (roll < 0.7) return `!${pick(this.rng, ACTIVITIES)}`;
+    if (roll < 0.7) return `!${pick(this.rng, ORDERS)}`;
     return pick(this.rng, roll < 0.95 ? TALK : FUMBLES);
   }
 
