@@ -56,6 +56,17 @@ export const MODELS = {
   tree_street: { w: 1.6, d: 1.6, h: 4, solid: true },
   tree_palm: { w: 3.6, d: 3.6, h: 4.4, solid: false },
   tree_dead: { w: 1.7, d: 1.7, h: 3.3, solid: false },
+  // The forest, for felling: bare trunks up to 2 m. Not solid, since a camera can go in under the leaves.
+  tree_tall_pine: { w: 4.1, d: 4.1, h: 9.6, solid: false },
+  tree_birch: { w: 3.6, d: 3.6, h: 8, solid: false },
+  tree_maple: { w: 5.6, d: 5.6, h: 7.5, solid: false },
+  tree_yew: { w: 7, d: 7, h: 6.7, solid: false },
+  tree_moonwood: { w: 4.6, d: 4.6, h: 8.4, solid: false },
+  tree_forest_oak: { w: 7, d: 7, h: 8.5, solid: false },
+  /** Its trunk is 3 m thick. `stand` is a ring of 24 places to chop at it from, all facing the middle. */
+  tree_elder: { w: 14, d: 14, h: 18.8, solid: false, anchors: { stand: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 12) * 2.7, y: 0, z: Math.cos((i * Math.PI) / 12) * 2.7 })) } },
+  stump_big: { w: 7.4, d: 7.4, h: 1.7, solid: false },
+  log_long: { w: 4.5, d: 0.9, h: 0.8, solid: false },
   bush: { w: 1.5, d: 1.5, h: 1, solid: false },
   rock: { w: 2, d: 1.6, h: 1, solid: false },
   boulder: { w: 4.4, d: 3.4, h: 2.7, solid: true },
