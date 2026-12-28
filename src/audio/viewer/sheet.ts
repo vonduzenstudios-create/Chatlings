@@ -165,7 +165,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));

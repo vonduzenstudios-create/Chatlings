@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -301,6 +301,17 @@ export const TUNES: Tune[] = [
     leads: ['horns', 'trumpet', 'strings'], bass: { by: 'tuba', style: 'pulse' },
     backing: [{ by: 'strings', style: 'chug' }, { by: 'choir', style: 'pad' }], counter: ['trombone', 'choir'],
     beat1: { taikoLow: '6...4...', taiko: '..4..4..' }, beat2: { taikoLow: '7..5.6..', taiko: '..5..45.', snare: '2.222.22', bassDrum: '5.......' },
+  },
+  {
+    id: 'timber', title: 'The Tree Was Here First', when: 'timber', bpm: 112, beat: 3, bar: 6, form: 'AABA',
+    sections: {
+      A: { chords: 'D | D | C | G | D | D | A7 | D', melody: 'D4:2 F#4 A4:2 A4 | A4:2 B4 F#4:3 | G4:2 E4 C5:2 G4 | B4:3 D5:3 | D5:2 A4 F#4:2 A4 | A4:2 B4 D5:3 | G4:2 E4 C#4:2 E4 | D4:4 r:2' },
+      B: { chords: 'Bm | G | D | A | Bm | G | Em7 A7 | D', melody: 'F#5:3 D5:2 B4 | D5:2 B4 G4:3 | A4:2 D5 F#5:2 D5 | E5:6 | F#5:2 F#5 D5:2 B4 | G5:2 F#5 D5:3 | E5:2 D5 C#5:2 B4 | A4:4 r:2' },
+    },
+    leads: ['accordion', 'fiddle', 'bassoon'], bass: { by: 'bass', style: 'jig' },
+    backing: [{ by: 'guitar', style: 'jig' }, { by: 'banjo', style: 'ripple' }], counter: ['clarinet', 'strings'], answers: ['pizzicato', 'mutedTrumpet'],
+    // Two axes, taking turns.
+    beat1: { kick: '5..4..', claves: '...5..' }, beat2: { kick: '5..5..', clap: '...4..', claves: '4..4..', tambourine: '3.23.2' },
   },
   {
     id: 'gold-rush', title: 'Mostly Gravel', when: 'gold-rush', bpm: 134, beat: 2, bar: 8, form: 'AABA',
