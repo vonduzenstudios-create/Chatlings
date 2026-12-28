@@ -4,7 +4,7 @@ import type { PretendChat } from './pretend';
 
 const SHOWN = 9;
 const STYLE = `
-.pretend{position:fixed;left:16px;bottom:72px;z-index:50;width:345px;background:#15241ff2;color:#f5efdf;border:1px solid #f5efdf33;border-radius:8px;font:14px/1.4 system-ui,sans-serif}
+.pretend{position:fixed;left:16px;top:16px;z-index:50;width:345px;background:#15241ff2;color:#f5efdf;border:1px solid #f5efdf33;border-radius:8px;font:14px/1.4 system-ui,sans-serif}
 .pretend summary{padding:8px 12px;cursor:pointer;font-weight:600}
 .pretend form{display:grid;gap:8px;padding:0 12px 12px}
 .pretend ol{list-style:none;margin:0;padding:0;height:180px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}

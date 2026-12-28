@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import type { PlaceId, Vec3 } from '../../shared';
+import { glide, type Rig } from './rigs';
+
+/**
+ * How each event opens: a swoop out of the sky that lands as the countdown ends, a run along
+ * the faces of the people taking part, then a rise to show the whole scene under fireworks.
+ */
+
+/** Game seconds before the start that the swoop begins, and how long the two later shots last. */
+export const SWOOP = 8;
+const FACES = 4.5;
+const REVEAL = 4.5;
+
+export type OpeningPart = 'swoop' | 'faces' | 'reveal';
+
+/** Which part should be showing, from the seconds left until the start (negative after it). */
+export function openingPart(startsIn: number): OpeningPart | null {
+  if (startsIn > SWOOP) return null;
+  if (startsIn > 0) return 'swoop';
+  if (startsIn > -FACES) return 'faces';
+  if (startsIn > -FACES - REVEAL) return 'reveal';
+  return null;
+}
+
+type End = { eye: Vec3; at: Vec3 };
+interface Opening {
+  /** Flies from the first to the last, bending towards the middle one. */
+  swoop: { from: End; bend: Vec3; to: End };
+  faces: [End, End];
+  reveal: [End, End];
+  /** Where the fireworks and confetti go up. */
+  centre: Vec3;
+}
+
+const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+
+const OPENINGS: Partial<Record<PlaceId, Opening>> = {
+  pier: {
+    swoop: { from: { eye: V(112, 60, 150), at: V(0, 0, 10) }, bend: V(66, 10, 112), to: { eye: V(40.5, 3.4, 80), at: V(30, 1.6, 62) } },
+    faces: [{ eye: V(35.4, 1.7, 73), at: V(30.8, 1.4, 69) }, { eye: V(34.8, 1.7, 61), at: V(30.8, 1.4, 56.5) }],
+    reveal: [{ eye: V(18, 3, 79), at: V(30, 4, 58) }, { eye: V(8, 16, 97), at: V(30, 7, 54) }],
+    centre: V(30, 0.5, 58),
+  },
+  dojo: {
+    swoop: { from: { eye: V(112, 60, 112), at: V(10, 0, 0) }, bend: V(62, 20, 62), to: { eye: V(36, 4.4, 28), at: V(36, 2.4, 11) } },
+    faces: [{ eye: V(29, 2.7, 9.8), at: V(31, 1.2, 14.6) }, { eye: V(41, 2.5, 9.8), at: V(39.5, 1.2, 14.6) }],
+    reveal: [{ eye: V(36, 4, 27), at: V(36, 3, 12) }, { eye: V(36, 15, 45), at: V(36, 7, 8) }],
+    centre: V(36, 0, 15),
+  },
+  market: {
+    swoop: { from: { eye: V(-72, 60, 112), at: V(20, 0, 0) }, bend: V(-10, 22, 62), to: { eye: V(11.5, 4.2, 27), at: V(11.5, 1.8, 8) } },
+    faces: [{ eye: V(3.4, 1.9, 9.4), at: V(5.2, 1.4, 5.4) }, { eye: V(11.6, 1.9, 8.6), at: V(10, 1.4, 4.4) }],
+    reveal: [{ eye: V(12, 3.6, 25), at: V(12, 3, 8) }, { eye: V(12, 14, 43), at: V(12, 7, 4) }],
+    centre: V(12, 0, 11),
+  },
+};
+
+const openingAt = (place: PlaceId) => OPENINGS[place] ?? OPENINGS.market!;
+
+export const openingCentre = (place: PlaceId): Vec3 => openingAt(place).centre;
+
+export function openingRig(place: PlaceId, part: OpeningPart): Rig {
+  const o = openingAt(place);
+  if (part === 'faces') return glide(...o.faces, 46, FACES);
+  if (part === 'reveal') return rise(...o.reveal);
+  const { from, bend, to } = o.swoop;
+  const a = toVector(from.eye), b = toVector(bend), c = toVector(to.eye);
+  const curve = new THREE.QuadraticBezierCurve3(a, b, c);
+  const lookFrom = toVector(from.at), lookTo = toVector(to.at);
+  return {
+    move(t, _dt, out) {
+      const k = Math.min(1, t / SWOOP);
+      // Hangs in the sky for a moment, dives, then settles just as the countdown reaches zero.
+      const s = k * k * k * (k * (6 * k - 15) + 10);
+      curve.getPoint(s, out.eye);
+      out.at.lerpVectors(lookFrom, lookTo, Math.min(1, s * 1.15));
+      out.fov = 50 - 8 * s;
+    },
+  };
+}
+
+function rise(from: End, to: End): Rig {
+  const e0 = toVector(from.eye), e1 = toVector(to.eye), a0 = toVector(from.at), a1 = toVector(to.at);
+  return {
+    move(t, _dt, out) {
+      const k = Math.sin((Math.min(1, t / REVEAL) * Math.PI) / 2);
+      out.eye.lerpVectors(e0, e1, k);
+      out.at.lerpVectors(a0, a1, k);
+      out.fov = 48;
+    },
+  };
+}
+
+const toVector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);

@@ -63,9 +63,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid: 'portrait intro' auto 'portrait wardrobe' 1fr / minmax(0, 5fr) minmax(0, 8fr);
 }
 .hero.hello { grid: 'portrait intro' auto / minmax(0, 5fr) minmax(0, 8fr); }
-.portrait { grid-area: portrait; display: block; width: 100%; height: clamp(480px, 72vh, 640px); position: sticky; top: 16px; touch-action: pan-y; cursor: grab; }
+/* Reaches into the space on both sides, so a fishing rod is not cut short. */
+.portrait { grid-area: portrait; display: block; --reach: min(40px, var(--edge)); width: calc(100% + 2 * var(--reach)); margin: 0 calc(-1 * var(--reach)); height: clamp(480px, 72vh, 640px); position: sticky; top: 16px; touch-action: pan-y; cursor: grab; }
 .portrait:active { cursor: grabbing; }
-.no-3d { height: auto; padding: 48px 0; cursor: auto; }
+.no-3d { width: auto; margin: 0; height: auto; padding: 48px 0; cursor: auto; }
 .intro { grid-area: intro; display: grid; gap: 24px; align-content: start; min-width: 0; padding-top: clamp(0px, 2vw, 24px); }
 .lead { margin-top: 6px; font-size: 20px; }
 

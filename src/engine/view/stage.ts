@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose } from '../feed';
 import type { World } from '../sim/world';
+import { Celebration } from './celebration';
 import { dayTimeAt, Sky } from './sky';
 import { makeTerrain } from './terrain';
 import { Traffic } from './traffic';
@@ -21,6 +22,7 @@ export class Stage {
   dayTime = 0;
   private renderer: THREE.WebGLRenderer;
   private terrain = makeTerrain();
+  readonly celebration = new Celebration();
   private sky: Sky;
   private traffic: Traffic;
   private figures: { index: number; rev: number; clip: string; visible: boolean }[] = [];
@@ -34,7 +36,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, models.field.object, models.crowd.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, models.field.object, models.crowd.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
   }
@@ -60,6 +62,7 @@ export class Stage {
     this.sky.update(this.dayTime, time, this.terrain);
     this.models.field.setNight(this.sky.night);
     this.traffic.update(dt, time, people);
+    this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;

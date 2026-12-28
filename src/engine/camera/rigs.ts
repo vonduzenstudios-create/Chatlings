@@ -190,6 +190,20 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
 };
 
+/** Slow runs along the faces of people busy at each place, for covering an event. */
+export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]>> = {
+  pier: [
+    { from: { eye: V(35.6, 2, 58), at: V(30.8, 1.4, 61) }, to: { eye: V(35.6, 1.8, 69), at: V(30.8, 1.4, 72) } },
+    { from: { eye: V(24.4, 2, 71), at: V(29.2, 1.4, 67) }, to: { eye: V(24.4, 1.8, 58), at: V(29.2, 1.4, 54) } },
+  ],
+  beach: [
+    { from: { eye: V(47, 1.2, 57), at: V(42, 0.9, 51.5) }, to: { eye: V(38, 1.2, 57), at: V(34, 0.9, 51.5) } },
+    { from: { eye: V(12, 1.2, 57), at: V(17, 0.9, 51.5) }, to: { eye: V(22, 1.2, 57), at: V(26, 0.9, 51.5) } },
+  ],
+  dojo: [{ from: { eye: V(42, 2.1, 9.7), at: V(39, 1.3, 14) }, to: { eye: V(31, 1.9, 9.7), at: V(33, 1.3, 14) } }],
+  market: [{ from: { eye: V(20, 2, 9.6), at: V(18.4, 1.4, 5.4) }, to: { eye: V(11, 2, 8.4), at: V(9.6, 1.4, 4.4) } }],
+};
+
 /** The station from the town side, for when the train stands between it and the sea. */
 export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2, 33) }, to: { eye: V(-19, 4.2, 26), at: V(-10, 1.6, 33) } };
 

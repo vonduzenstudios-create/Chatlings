@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommandName, GameEvent } from '../../shared';
+import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
 import { AWAKE_FOR, Sim } from './sim';
 
@@ -82,6 +83,32 @@ describe('the town', () => {
     sim.tick(EVENT_TIMING.first + EVENT_TIMING.lasts + 1);
     expect(seen.filter((e) => e.kind === 'event-start')).toHaveLength(1);
     expect(seen.find((e) => e.kind === 'event-end')?.who).toHaveLength(1);
+  });
+
+  it('counts who joins an event from the moment people gather for it', () => {
+    const sim = new Sim();
+    const feed = new LocalFeed(sim);
+    sim.tick(EVENT_TIMING.first - EVENT_TIMING.gathers - 1);
+    expect(feed.status().upcoming[0].joined).toBeNull();
+    sim.tick(2);
+    let joined = feed.status().upcoming[0].joined!;
+    expect(joined).not.toBeNull();
+    const dan = say(sim, 'Dan', 'birth')!;
+    say(sim, 'Dan', 'fish');
+    expect(feed.status().upcoming[0].joined).toBe(joined + 1);
+    say(sim, 'Dan', 'fish');
+    expect(feed.status().upcoming[0].joined).toBe(joined + 1);
+    expect(sim.characters).toContain(dan);
+    // Leaving again doesn't take anyone off the count.
+    say(sim, 'Dan', 'home');
+    for (let i = 0; i < EVENT_TIMING.gathers + EVENT_TIMING.lasts - 5; i++) {
+      sim.tick(1);
+      const { live, upcoming } = feed.status();
+      const now = live ? live.joined : upcoming[0].joined!;
+      expect(now).toBeGreaterThanOrEqual(joined);
+      joined = now;
+    }
+    expect(feed.status().live).not.toBeNull();
   });
 
   it('makes friends and rivals over time', () => {

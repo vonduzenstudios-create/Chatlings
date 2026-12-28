@@ -36,6 +36,8 @@ export class Batch {
       const bigger = new Float32Array(this.list.length * 2);
       bigger.set(this.list);
       this.list = bigger;
+      // Three.js remembers how long the list was when it first drew this, and would leave out everyone past that.
+      this.mesh.geometry.dispose();
       this.attr = this.makeList();
       this.mesh.geometry.setAttribute('aInst', this.attr);
     }

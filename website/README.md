@@ -38,6 +38,6 @@ Sign-in asks Twitch for no permissions. The site keeps the player's Twitch id an
 ## Good to know
 
 - Characters are found by Twitch user id, the same id the chat work puts in `ChatInput.userId`.
-- `page/scene/models.ts` is a stand-in. Swap it for the real models by keeping `createFigure` and `createItem`.
+- The 3D character and item pictures come from `src/models/figure.ts`.
 - The slots shown are those with at least one item in `src/shared/items.ts`, so new kinds of gear appear by themselves.
 - `words.ts` describes what each temperament does, so keep it in step with `choose` and `meet` in the simulation.

@@ -250,7 +250,8 @@ function toBlocker(p: Placement): Blocker[] {
     const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h });
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
-  if (!m.solid) return [];
+  // People walk under a banner, but a camera can't see through one.
+  if (!m.solid && p.model !== 'banner') return [];
   // The platform is only a roof on posts, so just its middle blocks the view.
   const d = p.model === 'platform' ? 1.4 : m.d;
   const w = m.w * p.scale + 0.6, dd = d * p.scale + 0.6;

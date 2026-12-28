@@ -3,6 +3,7 @@ import type { NameTag } from '../shared';
 import { clock, either, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
+import { openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 
 describe('times', () => {
@@ -45,5 +46,17 @@ describe('second camera label', () => {
     const camera = { shot: 1, place: 'The pier', caption: '', tags: [tag('Ada', false), tag('Jorm', true), tag('Ana', true)] };
     expect(altText(camera)).toBe('The pier: Jorm, Ana');
     expect(altText({ ...camera, tags: [] })).toBe('The pier');
+  });
+});
+
+describe('the event people can join', () => {
+  const next = { name: 'Fishing derby', command: '!fish', startsIn: 40 };
+  const live = { name: 'Dojo contest', command: '!train', endsIn: 60, scores: [], joined: 4 };
+
+  it('opens when gathering starts, even with nobody there yet', () => {
+    expect(openEvent({ live: null, upcoming: [] })).toBeNull();
+    expect(openEvent({ live: null, upcoming: [{ ...next, joined: null }] })).toBeNull();
+    expect(openEvent({ live: null, upcoming: [{ ...next, joined: 0 }] })?.name).toBe('Fishing derby');
+    expect(openEvent({ live, upcoming: [{ ...next, joined: 0 }] })?.name).toBe('Dojo contest');
   });
 });

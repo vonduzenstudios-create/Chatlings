@@ -10,17 +10,21 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
-import { SLOTS, type FigureLook } from '../../../src/shared';
-import { createFigure, type Figure } from './models';
+import { SLOTS, type Clip, type FigureLook } from '../../../src/shared';
+import { createFigure, type Figure } from '../../../src/models/figure';
 
 export interface Look extends FigureLook {
   /** Whose look this is. */
   id: number;
   asleep: boolean;
+  /** What they do with themselves while awake. */
+  clip: Clip;
 }
 
 const FRONT = -0.38;
 const HOP_SECONDS = 0.32;
+/** People are about 1.7 tall. Doubled, they fill the patch of grass. */
+const SCALE = 2;
 
 /** Shows one character on a patch of grass, which the visitor can turn by dragging. */
 export class Stage {
@@ -38,6 +42,7 @@ export class Stage {
   private dragX: number | null = null;
   private hopStarted = -1;
   private onScreen = true;
+  private stillTime = 0;
   private frame = 0;
   private lastTime = 0;
   private still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -51,7 +56,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    const ground = new Mesh(new CylinderGeometry(1.75, 1.85, 0.22, 28), this.grass);
+    const ground = new Mesh(new CylinderGeometry(1.6, 1.7, 0.22, 28), this.grass);
     ground.position.y = -0.11;
     ground.receiveShadow = true;
     this.sun.position.set(-3.5, 7, 5);
@@ -103,19 +108,27 @@ export class Stage {
     this.look = look;
     if (!this.figure || before?.id !== look.id) {
       if (this.figure) this.scene.remove(this.figure.object);
-      this.figure = createFigure(look.appearance);
+      this.figure = createFigure(look.appearance, look.gear);
+      this.figure.object.scale.setScalar(SCALE);
       this.scene.add(this.figure.object);
-      for (const slot of SLOTS) this.figure.wear(slot, look.gear[slot]);
       this.figure.carry(look.tool);
       this.setNight(look.asleep);
+      if (!look.asleep) this.figure.play(look.clip);
     } else {
       const changed = SLOTS.filter((slot) => before.gear[slot] !== look.gear[slot]);
       for (const slot of changed) this.figure.wear(slot, look.gear[slot]);
       if (changed.length > 0) this.hopStarted = performance.now();
       if (before.tool !== look.tool) this.figure.carry(look.tool);
       if (before.asleep !== look.asleep) this.setNight(look.asleep);
+      if (!look.asleep && (before.asleep || before.clip !== look.clip)) this.figure.play(look.clip);
     }
+    if (this.still.matches) this.settle();
     this.wake();
+  }
+
+  /** Without motion there are no frames to finish nodding off in, so skip to the end of it. */
+  private settle(): void {
+    for (let i = 0; i < 10; i++) this.figure?.pose((this.stillTime += 0.1));
   }
 
   dispose(): void {
@@ -146,9 +159,9 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     // Fit the whole figure, with room above for a tall hat or a fishing rod.
-    const tall = 4.6;
-    const wide = 3.9;
-    const middle = 1.72;
+    const tall = 5.2;
+    const wide = 5.5;
+    const middle = 1.95;
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
     const distance = Math.max(tall / 2 / half, wide / 2 / (half * this.camera.aspect));
     this.camera.position.set(0, middle + distance * 0.14, distance);
@@ -181,7 +194,7 @@ export class Stage {
     const hopping = !this.still.matches && this.hopStarted >= 0 && hop < 1;
     this.figure.object.position.y = hopping ? Math.sin(hop * Math.PI) * 0.16 : 0;
     this.figure.object.rotation.y = this.turn;
-    this.figure.pose(this.still.matches ? 0 : now / 1000);
+    this.figure.pose(this.still.matches ? this.stillTime : now / 1000);
     this.renderer.render(this.scene, this.camera);
   }
 }
