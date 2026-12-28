@@ -85,6 +85,8 @@ class Fader {
     this.dry.connect(into.dry);
     this.wet.connect(into.wet);
   }
+  /** At once, at a moment on the audio clock. */
+  at(when: number, level: number) { for (const g of [this.dry, this.wet]) g.gain.setValueAtTime(level, when); }
   glide(to: number, now: number, seconds: number) { for (const g of [this.dry, this.wet]) glide(g.gain, to, now, seconds); }
   disconnect() { this.dry.disconnect(); this.wet.disconnect(); }
 }
@@ -153,6 +155,19 @@ export class Playing {
     if (this.stopAt < now + seconds) return;
     this.stopAt = now + seconds;
     this.master.glide(0, now, seconds);
+  }
+
+  /** Lift the needle: silence from one moment to the next. */
+  cut(when: number) {
+    if (this.stopAt <= when) return;
+    this.stopAt = when;
+    this.master.at(when, 0);
+  }
+
+  /** The needle sticks, and then it plays on. */
+  skip(from: number, until: number, level: number) {
+    this.master.at(from, 0);
+    this.master.at(until, level);
   }
 
   get stopping() { return this.stopAt < Infinity; }

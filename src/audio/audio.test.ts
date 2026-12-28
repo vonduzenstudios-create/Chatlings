@@ -8,7 +8,8 @@ import { parseNotes } from './band/theory';
 import { TIPTOE } from './band/tunes';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
 import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
-import { moodOf } from './jukebox';
+import { moodOf, type Jukebox } from './jukebox';
+import { ChairsMusic } from './chairs';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { ScrapyardSounds } from './scrapyard';
 import { CUES, groundUnder, soundOf, type TownSounds } from './town';
@@ -100,6 +101,24 @@ it('tiptoes to notes that plucked strings have', () => {
     expect(pitch, note).toBeGreaterThanOrEqual(40);
     expect(pitch, note).toBeLessThanOrEqual(80);
   }
+});
+
+it('stops the record in musical chairs at the very moment, and lets it stick in between', () => {
+  const done: string[] = [];
+  let time = 200;
+  const note = (what: string, wait = 0) => done.push(`${what} ${(time + wait).toFixed(2)}`);
+  const jukebox = { layOn: () => note('lay on'), putAway: () => note('put away'), needleDown: (wound: boolean) => note(wound ? 'faster' : 'play'), needleUp: (wait: number) => note('stop', wait), needleSticks: (from: number, until: number) => { note('stick', from); note('go on', until); } };
+  const chairs = new ChairsMusic(jukebox as unknown as Jukebox, { loop: () => {}, announce: () => {} } as unknown as TownSounds);
+  const run = (part: string, seconds: number, facts: object | null, stage = 'playing') => {
+    const partAt = time;
+    for (const end = time + seconds; time < end - 1e-6; time += 0.05) chairs.update({ time, status: { game: { id: 'chairs', stage, part, partAt, facts } } } as unknown as Scene);
+    return done.splice(0);
+  };
+  expect(run('', 2, null, 'gathering')).toEqual(['lay on 200.00']);
+  expect(run('music', 6, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual(['play 202.00', 'stick 204.50', 'go on 205.20', 'stop 208.00']);
+  expect(run('scramble', 3, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual([]);
+  expect(run('music', 5, { stopsAt: 216, hiccup: null, final: true })).toEqual(['faster 211.00', 'stop 216.00']);
+  expect(run('scramble', 1, null, 'won')).toEqual(['put away 216.00']);
 });
 
 describe('the music', () => {
