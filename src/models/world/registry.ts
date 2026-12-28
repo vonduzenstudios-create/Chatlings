@@ -1,0 +1,100 @@
+import type { ModelId } from '../catalogue';
+import type { Rng } from '../kit/rng';
+import type { Sculpt } from '../kit/sculpt';
+import * as H from './houses';
+import * as N from './nature';
+import * as P from './props';
+import * as V from './vehicles';
+
+export interface Tints { primary: number; secondary: number; accent: number }
+export interface Recipe {
+  build(s: Sculpt, variant: number): void;
+  /** How many different shapes it has. The seed picks one. */
+  variants?: number;
+  tints?(r: Rng): Partial<Tints>;
+  /** False for small things whose shadow nobody would miss. */
+  shadow?: boolean;
+}
+
+const walls = [0xf5e6c8, 0xf0c896, 0xe8967a, 0xf7f0e0, 0xa9cdd2, 0xf0d785, 0xc5d6ae, 0xe9b5a8, 0xbfc9e0, 0xd8c3a5];
+const brick = [0xb8604a, 0xc97a55, 0x9d5548, 0xd8b48a, 0xe5d3b5, 0x8d9aa5];
+const roofs = [0xb84a36, 0x44687f, 0x7d4f3f, 0x54775f, 0xa8413f, 0x5a5672, 0xc4683c];
+const trims = [0xfaf5e8, 0xfaf5e8, 0xf3e4c4, 0x6b4a35, 0x3f5f6b];
+const paintwork = [0xd9483b, 0x3f77c4, 0x4fa35a, 0xf0913a, 0x2f8f93, 0x7d55b8, 0xf7cf4d, 0xee8fa9, 0xf2ede0];
+const leaves = [0x5d9c4a, 0x6aa84f, 0x7fb552, 0x4f8f4a, 0x8fbc56];
+const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
+
+const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
+const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
+const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
+const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
+
+/** How to build and colour each model in the catalogue. */
+export const RECIPES: Record<ModelId, Recipe> = {
+  house_1: { build: H.house1, tints: homely },
+  house_2: { build: H.house2, tints: homely },
+  house_3: { build: H.house3, tints: homely },
+  house_4: { build: H.house4, tints: urban },
+  house_5: { build: H.house5, tints: homely },
+  house_6: { build: H.house6, tints: homely },
+  townhouse_1: { build: H.townhouse1, tints: urban },
+  townhouse_2: { build: H.townhouse2, tints: urban },
+  townhouse_3: { build: H.townhouse3, tints: homely },
+  boarding_house: { build: H.boardingHouse, tints: homely },
+  tavern: { build: H.tavern, tints: () => ({ primary: 0xf3e3c2, secondary: 0x8f4a35, accent: 0x74492c }) },
+  dojo: { build: H.dojo, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f5f73, accent: 0xb8402f }) },
+
+  tree_oak: { build: N.treeOak, variants: 3, tints: leafy },
+  tree_pine: { build: N.treePine, variants: 3, tints: (r) => ({ primary: r.pick(pines) }) },
+  tree_street: { build: N.treeStreet, variants: 2, tints: leafy },
+  tree_palm: { build: N.treePalm, variants: 3, tints: (r) => ({ primary: r.pick([0x6cab4f, 0x7cb557, 0x5b9d4e]) }) },
+  tree_dead: { build: N.treeDead, variants: 2 },
+  bush: { build: N.bushModel, variants: 4, tints: leafy },
+  rock: { build: N.rock, variants: 4 },
+  boulder: { build: N.boulder, variants: 3 },
+  ore_rock: { build: N.oreRock, variants: 4 },
+  grass_tuft: { build: N.grassTuft, variants: 3, tints: leafy, shadow: false },
+  flowers: { build: N.flowers, variants: 6, shadow: false },
+  reeds: { build: N.reeds, variants: 2, shadow: false },
+  log: { build: N.log },
+  stump: { build: N.stump },
+  log_pile: { build: N.logPile },
+  shell: { build: N.shell, variants: 3, shadow: false },
+  hay: { build: N.hay },
+
+  market_stall: { build: P.marketStall, variants: 4, tints: painted },
+  fountain: { build: P.fountain },
+  training_dummy: { build: P.trainingDummy },
+  platform: { build: P.platform, tints: () => ({ secondary: 0xb84a36 }) },
+  pier: { build: P.pier },
+  street_lamp: { build: P.streetLamp },
+  bench: { build: P.benchModel },
+  crate: { build: P.crate },
+  barrel: { build: P.barrelModel },
+  chest: { build: P.chest, tints: () => ({ accent: 0xf2bd3e }) },
+  sign: { build: P.sign },
+  fence: { build: P.fence, tints: () => ({ accent: 0xf5efe0 }) },
+  mailbox: { build: P.mailbox, tints: painted },
+  bin: { build: P.bin },
+  planter: { build: P.planter, variants: 4 },
+  bus_stop: { build: P.busStop, tints: () => ({ secondary: 0xf0913a }) },
+  table: { build: P.table },
+  parasol_table: { build: P.parasolTable, tints: painted },
+  campfire: { build: P.campfire },
+  anvil: { build: P.anvil },
+  banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
+  bunting: { build: P.bunting },
+  well: { build: P.well, tints: homely },
+  news_board: { build: P.newsBoard, tints: homely },
+
+  bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
+  car: { build: V.car, variants: 3, tints: painted },
+  tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
+  train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },
+  train_carriage: { build: V.trainCarriage, tints: () => ({ primary: 0xc8452f, secondary: 0x3f5f73 }) },
+  train_wagon: { build: V.trainWagon, variants: 2, tints: (r) => ({ primary: r.pick([0x7a5238, 0x4c6b5a, 0x8d4a3a]) }) },
+  rowboat: { build: V.rowboat, tints: painted },
+  fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },
+  ferry: { build: V.ferry, tints: () => ({ primary: 0x2c4470, secondary: 0xc8452f }) },
+  handcart: { build: V.handcart },
+};

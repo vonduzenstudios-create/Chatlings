@@ -1,0 +1,223 @@
+import * as THREE from 'three';
+import { DATA_GLSL } from './dataTexture';
+import { Glow, Slot } from './paint';
+import { Motion } from './sculpt';
+
+/** Cells per instance in the two data tables. */
+export const LOOK_CELLS = 8;
+export const WORLD_MOVE_CELLS = 2;
+export const PEOPLE_MOVE_CELLS = 3;
+export const BONE_CELLS = 24 * 3;
+
+export interface SharedUniforms {
+  uTime: { value: number };
+  uNight: { value: number };
+  tMove: { value: THREE.Texture };
+  tLook: { value: THREE.Texture };
+  tBones?: { value: THREE.Texture };
+}
+
+type Kind = 'world' | 'people';
+
+const HEAD = /* glsl */ `
+attribute float aInst;
+attribute vec4 aColor;
+attribute vec4 aMat;
+attribute vec4 aAnim;
+uniform highp sampler2D tMove;
+uniform highp sampler2D tLook;
+uniform float uTime;
+uniform float uNight;
+varying vec4 vPaint;
+varying vec3 vLit;
+varying float vFlash;
+${DATA_GLSL}
+mat3 turnY( float a ) { float s = sin( a ), c = cos( a ); return mat3( c, 0., -s, 0., 1., 0., s, 0., c ); }
+`;
+
+/** Works out where a world vertex goes: its own motion, then the instance's place. */
+const WORLD_PLACE = /* glsl */ `
+vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
+vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, unused
+vec3 mPos = position;
+mat3 mTurn = mat3( 1. );
+{
+  int kind = int( aAnim.x + .5 );
+  vec3 pv = aAnim.yzw;
+  float tt = uTime + iMore.z * 40.;
+  if ( kind == ${Motion.roll} ) {
+    float a = iMore.y / max( pv.y, .05 );
+    float s = sin( a ), c = cos( a );
+    mTurn = mat3( 1., 0., 0., 0., c, s, 0., -s, c );
+    mPos = mTurn * ( mPos - pv ) + pv;
+  } else if ( kind == ${Motion.spinZ} ) {
+    float a = tt * .7; float s = sin( a ), c = cos( a );
+    mTurn = mat3( c, s, 0., -s, c, 0., 0., 0., 1. );
+    mPos = mTurn * ( mPos - pv ) + pv;
+  } else if ( kind == ${Motion.spinY} ) {
+    mTurn = turnY( tt * .9 );
+    mPos = mTurn * ( mPos - pv ) + pv;
+  } else if ( kind == ${Motion.sway} ) {
+    float h = max( 0., mPos.y - pv.y );
+    float gust = sin( uTime * .9 + iPlace.x * .13 + iPlace.z * .09 ) * .6 + sin( uTime * 2.3 + iPlace.x * .7 + h ) * .4;
+    mPos.x += gust * h * h * .0045;
+    mPos.z += cos( uTime * 1.3 + iPlace.z * .4 ) * h * .012;
+  } else if ( kind == ${Motion.flag} ) {
+    float d = length( mPos.xz - pv.xz ) + abs( mPos.y - pv.y ) * .5;
+    mPos.z += sin( uTime * 5. - d * 5. + iMore.z * 9. ) * .09 * d;
+    mPos.x += sin( uTime * 3.1 - d * 3. ) * .02 * d;
+  } else if ( kind == ${Motion.bob} ) {
+    mPos.y += sin( tt * 1.1 ) * .06;
+    mPos.x += ( mPos.y - pv.y ) * sin( tt * .8 ) * .035;
+  }
+}
+mat3 iTurn = turnY( iPlace.w );
+vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
+`;
+
+/**
+ * Works out where a person's vertex goes. Every animation is stored as bone positions in a texture;
+ * each person points at a row for the current clip and one for the clip they are leaving.
+ */
+const PEOPLE_PLACE = /* glsl */ `
+vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
+vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, unused
+mat4x3 skin;
+{
+  #ifdef FAR
+    int b = int( aBone.x + .5 );
+    skin = boneAt( iClip.x, b );
+  #else
+    skin = boneAt( iClip.x, int( aBone.x + .5 ) );
+    float w = aBone.z / 255.;
+    if ( w > .002 ) skin = skin * ( 1. - w ) + boneAt( iClip.x, int( aBone.y + .5 ) ) * w;
+    if ( iClip.z > .002 ) {
+      mat4x3 old = boneAt( iClip.y, int( aBone.x + .5 ) );
+      if ( w > .002 ) old = old * ( 1. - w ) + boneAt( iClip.y, int( aBone.y + .5 ) ) * w;
+      skin = skin * ( 1. - iClip.z ) + old * iClip.z;
+    }
+  #endif
+}
+vec3 fat = position;
+{
+  // Stocky and slim people: widen the body and move the arms and legs out to match. Heads stay the same.
+  float g = iBody.x - 1.;
+  int b = int( aBone.x + .5 );
+  float isTrunk = b <= 2 ? 1. : 0.;
+  float isArm = ( b >= 4 && b <= 9 ) || b == 19 || b == 21 ? 1. : 0.;
+  float isLeg = b >= 10 && b <= 15 ? 1. : 0.;
+  float sx = sign( position.x );
+  fat.xz *= 1. + g * isTrunk;
+  fat.x += sx * g * ( isArm * .2 + isLeg * .07 );
+  if ( b == 20 ) fat.z -= g * .14;
+}
+mat3 iTurn = turnY( iPlace.w );
+vec3 placed = iTurn * ( ( skin * vec4( fat, 1. ) ) * iClip.w ) + iPlace.xyz;
+`;
+
+const BONES_GLSL = /* glsl */ `
+attribute vec4 aBone;
+uniform highp sampler2D tBones;
+mat4x3 boneRow( int row, int b ) {
+  vec4 r0 = texelFetch( tBones, ivec2( b * 3, row ), 0 );
+  vec4 r1 = texelFetch( tBones, ivec2( b * 3 + 1, row ), 0 );
+  vec4 r2 = texelFetch( tBones, ivec2( b * 3 + 2, row ), 0 );
+  return mat4x3( r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w );
+}
+mat4x3 boneAt( float row, int b ) {
+  #ifdef FAR
+    return boneRow( int( row + .5 ), b );
+  #else
+    int r = int( floor( row ) );
+    float f = row - floor( row );
+    mat4x3 m = boneRow( r, b );
+    if ( f > .001 ) m = m * ( 1. - f ) + boneRow( r + 1, b ) * f;
+    return m;
+  #endif
+}
+`;
+
+const PAINT = /* glsl */ `
+{
+  int slot = int( aMat.x + .5 );
+  vec3 c = aColor.rgb;
+  if ( slot > 0 ) c *= cell( tLook, aInst, ${LOOK_CELLS}, slot - 1 ).rgb;
+  vPaint = vec4( c, aColor.a );
+  int glow = int( aMat.y + .5 );
+  vLit = vec3( 0. );
+  if ( glow == ${Glow.window} ) {
+    float turnOn = fract( aMat.z / 255. * 7.13 + SEED * 3.7 );
+    float on = smoothstep( .25 + turnOn * .5, .3 + turnOn * .5, uNight ) * step( turnOn, .82 );
+    vLit = mix( vec3( 1., .56, .18 ), vec3( 1., .72, .38 ), fract( turnOn * 9.7 ) ) * on * 1.15;
+    vPaint.rgb *= 1. - on * .8;
+  } else if ( glow == ${Glow.lamp} ) {
+    vLit = c * smoothstep( .3, .45, uNight ) * 1.9;
+  } else if ( glow == ${Glow.always} ) {
+    vLit = c * ( .75 + uNight * .5 );
+  } else if ( glow == ${Glow.pulse} ) {
+    vLit = c * ( .5 + .3 * sin( uTime * 2.6 + position.y * 5. ) + uNight * .25 );
+  }
+}
+`;
+
+const FRAG_HEAD = /* glsl */ `
+varying vec4 vPaint;
+varying vec3 vLit;
+varying float vFlash;
+uniform float uNight;
+`;
+
+/** Polished parts reflect a simple made-up sky, and people get a soft edge light so they stand out. */
+const FINISH = (kind: Kind) => /* glsl */ `
+{
+  vec3 V = normalize( vViewPosition );
+  float up = dot( reflect( - V, normal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz );
+  float day = 1. - uNight * .8;
+  vec3 sky = mix( vec3( .32, .3, .27 ), vec3( .95, 1.02, 1.1 ), smoothstep( -.15, .5, up ) );
+  outgoingLight += vPaint.a * diffuseColor.rgb * sky * day * .75;
+  ${kind === 'people' ? 'outgoingLight += diffuseColor.rgb * pow( 1. - saturate( dot( normal, V ) ), 3. ) * .35 * day;\n  outgoingLight = mix( outgoingLight, vec3( 1. ), vFlash );' : ''}
+}
+#include <opaque_fragment>
+`;
+
+function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUniforms, depthOnly: boolean) {
+  const place = kind === 'world' ? WORLD_PLACE : PEOPLE_PLACE;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared);
+    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : '');
+    sh.vertexShader = head + sh.vertexShader;
+    if (depthOnly) {
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
+      return;
+    }
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * normal )'};
+        vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};\n${PAINT}`,
+      )
+      .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
+    sh.fragmentShader =
+      FRAG_HEAD +
+      sh.fragmentShader
+        .replace('#include <color_fragment>', 'diffuseColor.rgb = vPaint.rgb;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, .28, vPaint.a );')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vLit;')
+        .replace('#include <opaque_fragment>', FINISH(kind));
+  };
+  m.customProgramCacheKey = () => `tpl-${kind}-${far}-${depthOnly}`;
+  return m;
+}
+
+export interface MaterialSet { main: THREE.Material; depth: THREE.Material }
+
+/** The one material (and its shadow twin) that everything of a kind shares. */
+export function makeMaterials(kind: Kind, shared: SharedUniforms, far = false): MaterialSet {
+  return {
+    main: patch(new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 }), kind, far, shared, false),
+    depth: patch(new THREE.MeshDepthMaterial(), kind, far, shared, true),
+  };
+}
+
+export { Slot };

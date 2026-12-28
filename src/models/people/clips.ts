@@ -1,0 +1,436 @@
+import type { Clip } from '../../shared';
+import type { Mood } from './body';
+import { ROD_TILT } from './held';
+import { B, type Pose } from './rig';
+
+/**
+ * Every animation, written as a pose for each moment. `u` runs from 0 to 1 over the clip and `t` is seconds.
+ * Looping clips must end where they start. Hands and feet given as points are in metres from the person's feet.
+ */
+export interface ClipInfo {
+  seconds: number;
+  /** Plays once and holds the last frame. */
+  once?: boolean;
+  mood: Mood;
+  /** Shown in the hand when the person has nothing better for the job. */
+  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle';
+  /** The hands are busy or the item would look wrong, so what they hold is put away. */
+  empty?: boolean;
+  pose(p: Pose, u: number, t: number): void;
+}
+
+const TAU = Math.PI * 2;
+const sin = (u: number, turns = 1, shift = 0) => Math.sin((u * turns + shift) * TAU);
+const cos = (u: number, turns = 1, shift = 0) => Math.cos((u * turns + shift) * TAU);
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+const soft = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
+
+type Key = readonly [at: number, value: number, how?: 'fast' | 'slow' | 'line'];
+/** Value at u along a list of moments. `fast` arrives with a snap, `slow` starts gently and speeds up. */
+function key(u: number, ks: readonly Key[]): number {
+  if (u <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    const [b, vb, how] = ks[i], [a, va] = ks[i - 1];
+    if (u > b) continue;
+    let x = (u - a) / (b - a);
+    x = how === 'fast' ? 1 - (1 - x) ** 3 : how === 'slow' ? x ** 2.4 : how === 'line' ? x : soft(x);
+    return va + (vb - va) * x;
+  }
+  return ks[ks.length - 1][1];
+}
+
+/** Eyes close for a moment at each of these times. */
+function blink(p: Pose, t: number, at: number[]) {
+  for (const b of at) {
+    const d = Math.abs(t - b);
+    if (d < 0.09) p.eyes.sy = Math.min(p.eyes.sy, 0.08 + 0.92 * (d / 0.09));
+  }
+}
+
+/** Relaxed standing, used under many clips. */
+function stand(p: Pose, u: number, breath = 1) {
+  const b = sin(u, 1);
+  p.hips.dy = -0.012 + b * 0.004 * breath;
+  p.chest.set(0.02 - b * 0.018 * breath);
+  p.head.set(-0.02 + b * 0.012 * breath);
+  p.stand(0.115, { z: 0.01 }, { z: -0.01 });
+  p.arm('L', 0.05 + b * 0.02, 0.13, 0.22);
+  p.arm('R', 0.05 + b * 0.02, 0.13, 0.22);
+}
+
+/** Feet for walking and running. `reach` is half a step, `lift` how high the foot comes up. */
+function stride(p: Pose, u: number, reach: number, lift: number, ground: number, narrow = 0.075) {
+  const foot = (ph: number) => {
+    const q = ((ph % 1) + 1) % 1;
+    if (q < ground) {
+      const k = q / ground;
+      // On the ground, sliding back: heel lands first, toes leave last.
+      return { z: reach * (1 - 2 * k), y: 0.1 + 0.035 * soft((k - 0.72) / 0.28), pitch: k < 0.18 ? -0.3 * (1 - k / 0.18) : 0.6 * soft((k - 0.68) / 0.32) };
+    }
+    const k = (q - ground) / (1 - ground);
+    return { z: reach * (-1 + 2 * soft(k)), y: 0.1 + 0.035 * (1 - k) + lift * Math.sin(Math.PI * k) ** 1.2, pitch: 0.6 * (1 - soft(k * 1.6)) - 0.3 * soft((k - 0.5) * 2) };
+  };
+  const l = foot(u), r = foot(u + 0.5);
+  p.footL = { x: narrow, y: l.y, z: l.z };
+  p.footR = { x: -narrow, y: r.y, z: r.z };
+  p.flatL = l.pitch;
+  p.flatR = r.pitch;
+}
+
+function walk(p: Pose, u: number, k = 1) {
+  stride(p, u, 0.27 * k, 0.085, 0.55);
+  p.root.dy = -0.04 + 0.017 * cos(u, 2, -0.02);
+  p.hips.set(0.02, sin(u, 1, 0.25) * 0.13, sin(u) * 0.045);
+  p.hips.dx = -sin(u, 1, 0.05) * 0.014;
+  p.chest.set(0.045, -sin(u, 1, 0.25) * 0.24, -sin(u) * 0.05);
+  p.head.set(-0.05, sin(u, 1, 0.25) * 0.1, sin(u) * 0.02);
+  const sw = sin(u, 1, 0.25);
+  p.arm('L', 0.04 - sw * 0.52, 0.12, 0.28 + 0.16 * Math.max(0, -sw));
+  p.arm('R', 0.04 + sw * 0.52, 0.12, 0.28 + 0.16 * Math.max(0, sw));
+  p.back.set(-0.08 + 0.05 * cos(u, 2));
+}
+
+/** Feet apart, knees bent, ready for anything. */
+function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
+  p.hips.dy = -deep;
+  p.stand(wide, { z: front }, { z: -front });
+}
+
+export const CLIPS: Record<Clip, ClipInfo> = {
+  idle: {
+    seconds: 6, mood: 'happy',
+    pose(p, u, t) {
+      stand(p, (u * 2) % 1);
+      // Shift weight, look one way, then the other.
+      const look = key(u, [[0, 0], [0.12, 0], [0.2, 0.5], [0.4, 0.45], [0.48, -0.05], [0.62, -0.05], [0.7, -0.42], [0.86, -0.38], [0.94, 0], [1, 0]]);
+      const lean = sin(u) * 0.02;
+      p.hips.dx = lean;
+      p.hips.z = -lean * 1.3;
+      p.chest.z = lean * 1.6;
+      p.chest.y = look * 0.22;
+      p.head.y = look * 0.8;
+      p.head.z = look * 0.06;
+      p.brows.dy = 0.006 * Math.abs(look);
+      blink(p, t, [0.7, 2.55, 2.8, 4.9]);
+    },
+  },
+  walk: {
+    // The feet cover 0.54 m in 55% of the clip, which keeps them planted at 1.5 m/s.
+    seconds: 0.655, mood: 'calm',
+    pose: (p, u) => walk(p, u),
+  },
+  run: {
+    // Matches about 3.3 m/s.
+    seconds: 0.6, mood: 'talk',
+    pose(p, u) {
+      stride(p, u, 0.36, 0.2, 0.36, 0.06);
+      p.root.dy = -0.03 + 0.05 * cos(u, 2, 0.12);
+      p.root.x = 0.14;
+      p.hips.set(0.04, sin(u, 1, 0.25) * 0.2, 0);
+      p.chest.set(0.12, -sin(u, 1, 0.25) * 0.42, 0);
+      p.head.set(-0.2, sin(u, 1, 0.25) * 0.2, 0);
+      const sw = sin(u, 1, 0.25);
+      p.arm('L', 0.1 - sw * 0.95, 0.16, 1.45);
+      p.arm('R', 0.1 + sw * 0.95, 0.16, 1.45);
+      p.back.set(-0.5 + 0.1 * cos(u, 2));
+    },
+  },
+  sit: {
+    seconds: 5, mood: 'happy',
+    pose(p, u, t) {
+      // Seat height is 0.45 m, and the person's origin is on the ground under the seat.
+      const b = sin(u, 2);
+      p.hips.dy = -0.09 + b * 0.002;
+      p.hips.dz = -0.02;
+      p.chest.set(0.06 - b * 0.015);
+      p.head.set(-0.03 + b * 0.01, sin(u) * 0.4);
+      // Short legs: the feet hang off the front and swing.
+      const kick = sin(u, 3) * 0.06;
+      p.footL = { x: 0.12, y: 0.265, z: 0.27 + kick };
+      p.footR = { x: -0.12, y: 0.265, z: 0.27 - kick };
+      p.flatL = 0.25 - kick * 2;
+      p.flatR = 0.25 + kick * 2;
+      p.handL = { x: 0.13, y: 0.65, z: 0.19 };
+      p.handR = { x: -0.13, y: 0.65, z: 0.19 };
+      blink(p, t, [1.1, 3.4, 3.7]);
+    },
+  },
+  sleep: {
+    seconds: 4, mood: 'calm', empty: true,
+    pose(p, u) {
+      // Flat on the back, head towards -z.
+      const b = sin(u);
+      p.root.x = -Math.PI / 2;
+      p.root.dy = 0.15;
+      p.root.dz = 0.8;
+      p.chest.set(0.05 + b * 0.03);
+      p.chest.sz = 1.03 + b * 0.03;
+      p.head.set(0.15, 0.35, 0.05);
+      p.arm('L', 0.35 + b * 0.03, 0.12, 1.75, 0.75);
+      p.arm('R', 0.02, 0.4, 0.3);
+      p.leg('L', 0.12, 0.12, 0.22, -0.3);
+      p.leg('R', 0.02, 0.1, 0.05, -0.3);
+      p.eyes.sy = 0.09;
+    },
+  },
+  fish: {
+    seconds: 8, mood: 'calm',
+    pose(p, u, t) {
+      stand(p, (u * 2) % 1);
+      p.stand(0.13, { z: 0.08 }, { z: -0.06 });
+      p.chest.set(0.05 + sin(u, 2) * 0.012, -0.1);
+      // A nibble makes the rod twitch, then they lean in and wait again.
+      const nibble = key(u, [[0.6, 0], [0.62, 1, 'fast'], [0.66, 0.1], [0.68, 0.9, 'fast'], [0.76, 0], [1, 0]]);
+      p.chest.x += nibble * 0.05;
+      p.head.set(0.1 - nibble * 0.04, -0.04 + key(u, [[0.1, 0], [0.18, 0.45], [0.34, 0.45], [0.42, 0], [1, 0]]), 0);
+      p.brows.dy = nibble * 0.014;
+      const y = 0.8 + sin(u, 2) * 0.004;
+      p.handR = { x: -0.09, y, z: 0.29, bend: [-0.8, -0.6, -0.2] };
+      p.grip = -0.17;
+      // Hold the rod at a fixed slope whatever the arm does.
+      aimHeld(p, ROD_TILT - nibble * 0.07 + sin(u, 2) * 0.008, 0);
+      blink(p, t, [1.6, 3.8, 6.9]);
+    },
+  },
+  punch: {
+    seconds: 1.5, mood: 'angry', empty: true,
+    pose(p, u) {
+      stance(p, 0.13, 0.075, 0.13);
+      const bounce = Math.abs(sin(u, 1.5)) * 0.018;
+      p.hips.dy += bounce;
+      const jab = key(u, [[0.02, 0], [0.09, 1, 'fast'], [0.16, 1], [0.3, 0], [1, 0]]);
+      const cross = key(u, [[0.3, 0], [0.38, -0.25], [0.46, 1, 'fast'], [0.54, 1], [0.72, 0], [1, 0]]);
+      p.hips.y = 0.32 - jab * 0.2 - cross * -0.1 + cross * 0.5;
+      p.chest.set(0.1 + cross * 0.08, 0.1 - jab * 0.42 + cross * 0.55, 0);
+      p.head.set(0.02, -0.4 + jab * 0.5 - cross * 1.0, 0);
+      const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+      p.handL = { x: mix(0.13, 0.03, jab), y: mix(1.06, 1.1, jab), z: mix(0.27, 0.56, jab), bend: [0.8, -0.8, -0.2] };
+      p.handR = { x: mix(-0.13, -0.02, cross), y: mix(1.04, 1.08, cross), z: mix(0.2, 0.55, Math.max(0, cross)) + Math.min(0, cross) * 0.15, bend: [-0.8, -0.8, -0.2] };
+      p.brows.dy = -0.012;
+    },
+  },
+  kick: {
+    seconds: 1.4, mood: 'angry', empty: true,
+    pose(p, u) {
+      const k = key(u, [[0.12, 0], [0.32, 0.45], [0.46, 1, 'fast'], [0.56, 1], [0.78, 0], [1, 0]]);
+      p.hips.dy = -0.05 + k * 0.03;
+      p.hips.set(-0.32 * k, 0.35 - 0.5 * k, 0);
+      p.chest.set(0.12 + 0.1 * k, -0.1 + 0.25 * k, 0);
+      p.head.set(0.1 * k, -0.25 + 0.3 * k);
+      p.stand(0.12, { z: 0.1 }, {});
+      const up = soft(k * 1.6);
+      p.footR = { x: -0.12 + 0.08 * up, y: 0.1 + 0.72 * up, z: -0.12 + (k < 0.45 ? 0.32 * (k / 0.45) : 0.32 + 0.32 * ((k - 0.45) / 0.55)) };
+      p.flatR = up > 0.05 ? null : 0;
+      p.t[B.footR].set(-0.5 * up);
+      p.arm('L', 0.9, 0.35, 1.9, 0.3);
+      p.arm('R', 0.7 - k * 0.9, 0.35 + k * 0.3, 1.7 - k * 0.7, 0.2);
+      p.brows.dy = -0.012;
+    },
+  },
+  hammer: {
+    seconds: 1.1, mood: 'calm', tool: 'hammer',
+    pose(p, u, t) {
+      const up = key(u, [[0, 0], [0.42, 1], [0.5, 1], [0.62, -0.05, 'slow'], [0.7, 0.05, 'fast'], [1, 0]]);
+      stance(p, 0.13, 0.04, 0.08);
+      p.chest.set(0.24 - up * 0.2, -0.15 * up, 0);
+      p.head.set(0.2 + up * 0.02, 0.1 * up);
+      p.arm('R', 0.62 + up * 0.75, 0.12, 0.85 + up * 0.75);
+      p.handL = { x: 0.13, y: 0.76, z: 0.34 };
+      blink(p, t, [0.68]);
+    },
+  },
+  chop: {
+    seconds: 1.5, mood: 'angry', tool: 'wood-axe',
+    pose(p, u) { bigSwing(p, key(u, [[0, 0.15], [0.42, 1], [0.52, 1], [0.64, -0.3, 'slow'], [0.76, -0.24], [1, 0.15]]), 0.5); },
+  },
+  mine: {
+    seconds: 1.4, mood: 'angry', tool: 'pickaxe',
+    pose(p, u) { bigSwing(p, key(u, [[0, 0.1], [0.42, 1], [0.5, 1], [0.62, -0.45, 'slow'], [0.74, -0.38], [1, 0.1]]), 0.1); },
+  },
+  cook: {
+    seconds: 2.4, mood: 'happy', tool: 'ladle',
+    pose(p, u, t) {
+      stand(p, u);
+      p.chest.set(0.12, sin(u, 2) * 0.05);
+      p.head.set(0.22 + (u > 0.6 && u < 0.85 ? -0.1 : 0), sin(u) * 0.1);
+      // Stir in circles.
+      p.handR = { x: -0.09 + sin(u, 2) * 0.06, y: 0.93, z: 0.33 + cos(u, 2) * 0.05, bend: [-1, -0.2, -0.3] };
+      aimHeld(p, -1.15, 0);
+      p.arm('L', 0.1, 0.42, 1.5, 1.1);
+      blink(p, t, [0.9]);
+    },
+  },
+  talk: {
+    seconds: 4, mood: 'talk',
+    pose(p, u, t) {
+      stand(p, (u * 2) % 1);
+      const nod = sin(u, 6) * 0.05 * (u < 0.7 ? 1 : 0.2);
+      p.head.set(nod, sin(u) * 0.14, sin(u, 2) * 0.06);
+      p.chest.y = sin(u) * 0.09;
+      const g = key(u, [[0, 0], [0.1, 1], [0.32, 0.8], [0.42, 0], [1, 0]]), h = key(u, [[0.36, 0], [0.48, 1], [0.78, 0.8], [0.9, 0], [1, 0]]);
+      p.arm('R', 0.05 + g * 0.42, 0.13 + g * 0.2, 0.22 + g * (1.25 + sin(u, 5) * 0.25), -g * 0.3);
+      p.arm('L', 0.05 + h * 0.42, 0.13 + h * 0.22, 0.22 + h * (1.3 + sin(u, 4) * 0.25), -h * 0.35);
+      p.mouth.sy = 0.55 + 0.45 * Math.abs(sin(u, 7)) + 0.2 * sin(u, 3);
+      p.brows.dy = 0.01 * Math.max(0, sin(u, 2));
+      blink(p, t, [0.8, 2.6]);
+    },
+  },
+  argue: {
+    seconds: 2.6, mood: 'angry', empty: true,
+    pose(p, u) {
+      stance(p, 0.13, 0.03, 0.07);
+      const jab = Math.max(0, sin(u, 3)) * (u < 0.66 ? 1 : 0), both = u >= 0.66 ? Math.sin(((u - 0.66) / 0.34) * Math.PI) : 0;
+      p.chest.set(0.14 + jab * 0.06 - both * 0.14, 0.1 - jab * 0.12, 0);
+      p.head.set(0.04 + jab * 0.08, 0, sin(u, 6) * 0.03);
+      p.arm('R', 0.85 + jab * 0.25 + both * 0.3, 0.12 + both * 0.55, 1.15 - jab * 0.75 + both * 0.1);
+      p.arm('L', -0.35 + both * 1.45, 0.5 + both * 0.2, 1.7 - both * 0.4, 0.75 * (1 - both));
+      p.mouth.sy = 0.9 + 0.7 * Math.abs(sin(u, 5));
+      p.brows.dy = -0.014;
+      p.brows.sy = 1.2;
+    },
+  },
+  wave: {
+    seconds: 1.8, mood: 'joy', empty: true,
+    pose(p, u, t) {
+      stand(p, u);
+      p.chest.set(0, 0.08, 0.06);
+      p.head.set(-0.05, 0, -0.09);
+      p.arm('R', 0.25, 2.45 + sin(u, 3) * 0.12, 0.35 + sin(u, 3) * 0.3);
+      p.t[B.foreR].set(-0.15, 0, -(0.25 + sin(u, 3) * 0.4));
+      p.hips.dy += Math.abs(sin(u, 1.5)) * 0.01;
+      blink(p, t, [1.2]);
+    },
+  },
+  cheer: {
+    seconds: 1.1, mood: 'joy',
+    pose(p, u) {
+      const air = Math.max(0, Math.sin((u - 0.18) / 0.5 * Math.PI)) * (u > 0.18 && u < 0.68 ? 1 : 0);
+      const dip = key(u, [[0, 0.5], [0.12, 1], [0.24, 0], [0.62, 0], [0.76, 1], [1, 0.5]]);
+      const y = air * 0.26;
+      p.root.dy = y;
+      p.hips.dy = -0.075 * dip;
+      const feetUp = 0.1 + y + air * 0.05;
+      p.footL = { x: 0.13, y: feetUp, z: -air * 0.06 };
+      p.footR = { x: -0.13, y: feetUp, z: -air * 0.06 };
+      p.flatL = p.flatR = air * 0.6;
+      p.chest.set(-0.1 * air + dip * 0.12);
+      p.head.set(-0.22 * air, 0, sin(u) * 0.05);
+      const lift = 2.75 - dip * 0.75;
+      p.arm('L', 0.1, lift, 0.35 + dip * 0.7);
+      p.arm('R', 0.1, lift, 0.35 + dip * 0.7);
+      p.brows.dy = 0.012;
+      p.back.set(-0.15 - air * 0.3);
+    },
+  },
+  swing: {
+    seconds: 1.15, mood: 'angry',
+    pose(p, u) {
+      // One big cut from the shoulder, across the body, and back.
+      const k = key(u, [[0, 0], [0.3, 1], [0.38, 1], [0.54, -1, 'slow'], [0.66, -1.05], [1, 0]]);
+      stance(p, 0.15, 0.08, 0.15);
+      p.hips.y = 0.15 - k * 0.35;
+      p.chest.set(0.14, -k * 0.55, 0);
+      p.head.set(0, k * 0.8 - 0.15, 0);
+      const up = Math.max(0, k), across = Math.max(0, -k);
+      p.handR = { x: -0.3 + across * 0.42, y: 0.92 + up * 0.36 - across * 0.12, z: 0.26 - up * 0.32 + across * 0.06 + (1 - Math.abs(k)) * 0.22, bend: [-0.9, -0.4, -0.4] };
+      aimHeld(p, 0.45 + up * 1.0 - across * 0.35, -0.2 - up * 0.3 + across * 1.7);
+      p.arm('L', 0.6 - k * 0.3, 0.35 + across * 0.3, 1.4);
+      p.brows.dy = -0.012;
+    },
+  },
+  hit: {
+    seconds: 0.55, once: true, mood: 'gasp',
+    pose(p, u) {
+      const k = key(u, [[0, 0], [0.18, 1, 'fast'], [1, 0]]);
+      stance(p, 0.13, 0.03 + k * 0.05, 0.04 + k * 0.08);
+      p.root.dz = -k * 0.09;
+      p.chest.set(-0.42 * k + 0.05, 0.35 * k, 0.1 * k);
+      p.head.set(-0.35 * k, -0.3 * k, 0.12 * k);
+      p.arm('L', 0.3 + k * 0.6, 0.2 + k * 0.7, 0.6);
+      p.arm('R', 0.2 + k * 0.4, 0.2 + k * 0.8, 0.7);
+      p.eyes.sy = 1 - k * 0.8;
+    },
+  },
+  'knocked-down': {
+    seconds: 1.1, once: true, mood: 'gasp', empty: true,
+    pose(p, u) {
+      const fall = key(u, [[0, 0], [0.5, 1, 'slow'], [1, 1]]);
+      const bump = u > 0.5 ? Math.abs(Math.sin((u - 0.5) * 2 * Math.PI)) * (1 - u) * 0.16 : 0;
+      p.root.x = -fall * (Math.PI / 2 - 0.02) + bump * 0.6;
+      p.root.dy = fall * 0.14 + Math.sin(fall * Math.PI) * 0.12 + bump * 0.5;
+      p.root.dz = -fall * 0.15;
+      p.chest.set(0.15 * Math.sin(fall * Math.PI));
+      p.head.set(0.25 * (1 - bump) * fall, 0.25 * fall);
+      p.arm('L', 0.5 * (1 - fall), 0.3 + fall * 1.15, 0.45);
+      p.arm('R', 0.7 * (1 - fall), 0.3 + fall * 1.5, 0.75);
+      p.leg('L', 0.3 * Math.sin(fall * Math.PI) + 0.35 * fall, 0.16 * fall, 0.75 * fall, -0.2);
+      p.leg('R', 0.9 * Math.sin(fall * Math.PI) + 0.05 * fall, 0.22 * fall, 0.1 * fall, -0.25);
+      p.eyes.sy = 1 - fall * 0.9;
+    },
+  },
+  float: {
+    seconds: 3, mood: 'gasp',
+    pose(p, u, t) {
+      // Lifted by the beam: chest first, limbs trailing.
+      p.root.dy = sin(u) * 0.05;
+      p.root.set(-0.35 + sin(u) * 0.08, sin(u) * 0.25, cos(u) * 0.08);
+      p.chest.set(-0.28 + sin(u, 1, 0.2) * 0.06);
+      p.head.set(-0.3 + sin(u, 1, 0.3) * 0.08, sin(u, 1, 0.1) * 0.2);
+      p.arm('L', -0.2 + sin(u, 1, 0.1) * 0.3, 0.95 + cos(u) * 0.2, 0.45);
+      p.arm('R', -0.2 + sin(u, 1, 0.6) * 0.3, 0.95 + cos(u, 1, 0.5) * 0.2, 0.45);
+      p.leg('L', -0.05 + sin(u, 1, 0.35) * 0.35, 0.12, 0.5 + sin(u, 1, 0.1) * 0.25, -0.5);
+      p.leg('R', -0.05 + sin(u, 1, 0.85) * 0.35, 0.12, 0.5 + sin(u, 1, 0.6) * 0.25, -0.5);
+      p.brows.dy = 0.016;
+      p.back.set(0.3 + sin(u, 2) * 0.1);
+      blink(p, t, [1.5]);
+    },
+  },
+  dance: {
+    seconds: 2, mood: 'joy',
+    pose(p, u) {
+      // Step side to side with the arms pumping on every beat.
+      const side = sin(u), beat = Math.abs(sin(u, 2));
+      p.hips.dx = side * 0.09;
+      p.hips.dy = -0.03 - (1 - beat) * 0.045;
+      p.hips.set(0, side * 0.2, -side * 0.12);
+      p.chest.set(0.05, -side * 0.3, side * 0.16);
+      p.head.set(-0.03 + (1 - beat) * 0.12, side * 0.15, side * 0.12);
+      p.stand(0.13, { y: 0.1 + Math.max(0, -side) * 0.07 }, { y: 0.1 + Math.max(0, side) * 0.07 });
+      p.flatL = Math.max(0, -side) * 0.35;
+      p.flatR = Math.max(0, side) * 0.35;
+      p.arm('L', 0.5 + side * 0.35, 0.6 + Math.max(0, side) * 1.5, 1.5 - Math.max(0, side) * 0.8);
+      p.arm('R', 0.5 - side * 0.35, 0.6 + Math.max(0, -side) * 1.5, 1.5 - Math.max(0, -side) * 0.8);
+      p.back.set(-0.1, 0, side * 0.12);
+      if (u > 0.7 && u < 0.95) p.eyes.sy = 0.12;
+    },
+  },
+  carry: {
+    seconds: 1, mood: 'calm', empty: true,
+    pose(p, u) {
+      walk(p, u, 0.85);
+      p.chest.set(-0.08, -sin(u, 1, 0.25) * 0.05, -sin(u) * 0.03);
+      p.head.set(0.02, 0, 0);
+      const y = 0.84 + p.root.dy;
+      p.handL = { x: 0.25, y, z: 0.32, bend: [0.8, -0.7, -0.4] };
+      p.handR = { x: -0.25, y, z: 0.32, bend: [-0.8, -0.7, -0.4] };
+    },
+  },
+};
+
+/** Two-handed swing from over the shoulder. k is 1 at the top and below 0 when it lands. */
+function bigSwing(p: Pose, k: number, sideways: number) {
+  const up = Math.max(0, k), down = Math.max(0, -k);
+  stance(p, 0.17, 0.05 + down * 0.16, 0.08);
+  p.hips.x = 0.1 + down * 0.35;
+  p.chest.set(0.22 - up * 0.38 + down * 0.55, up * -0.3 * sideways, 0);
+  p.head.set(-0.05 + up * 0.05 - down * 0.4, up * 0.2 * sideways);
+  p.handR = { x: -0.07 - up * 0.1, y: 0.84 + up * 0.52 - down * 0.35, z: 0.36 - up * 0.32 + down * 0.1, bend: [-1, -0.1, -0.1] };
+  aimHeld(p, 0.35 + up * 1.65 - down * 1.1, -up * 0.35 * sideways);
+  p.grip = -0.2;
+  p.brows.dy = -0.01;
+}
+
+/** Points the held item: `tilt` up from level, `turn` towards the left. Works however the arm is bent. */
+function aimHeld(p: Pose, tilt: number, turn: number) {
+  p.aim = { tilt, turn };
+}

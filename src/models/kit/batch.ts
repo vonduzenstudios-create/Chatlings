@@ -1,0 +1,78 @@
+import * as THREE from 'three';
+import type { MaterialSet } from './material';
+
+/** Draws one shape many times. The list of who to draw is filled again for every camera. */
+export class Batch {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>;
+  private list = new Float32Array(16);
+  private attr: THREE.InstancedBufferAttribute;
+  count = 0;
+
+  constructor(shape: THREE.BufferGeometry, materials: MaterialSet, castShadow = true) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setIndex(shape.index);
+    for (const name of Object.keys(shape.attributes)) g.setAttribute(name, shape.getAttribute(name));
+    this.attr = this.makeList();
+    g.setAttribute('aInst', this.attr);
+    g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(g, materials.main);
+    this.mesh.customDepthMaterial = materials.depth;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = castShadow;
+    this.mesh.receiveShadow = true;
+    this.mesh.matrixAutoUpdate = false;
+    this.mesh.visible = false;
+  }
+
+  private makeList() {
+    return new THREE.InstancedBufferAttribute(this.list, 1).setUsage(THREE.DynamicDrawUsage);
+  }
+
+  clear() {
+    this.count = 0;
+  }
+  push(i: number) {
+    if (this.count === this.list.length) {
+      const bigger = new Float32Array(this.list.length * 2);
+      bigger.set(this.list);
+      this.list = bigger;
+      this.attr = this.makeList();
+      this.mesh.geometry.setAttribute('aInst', this.attr);
+    }
+    this.list[this.count++] = i;
+  }
+  done() {
+    this.mesh.visible = this.count > 0;
+    this.mesh.geometry.instanceCount = this.count;
+    if (!this.count) return;
+    this.attr.clearUpdateRanges();
+    this.attr.addUpdateRange(0, this.count);
+    this.attr.needsUpdate = true;
+  }
+}
+
+const frustum = new THREE.Frustum();
+const pv = new THREE.Matrix4();
+const sphere = new THREE.Sphere();
+
+/** What a camera can see, with distances corrected for how far it is zoomed in. */
+export class View {
+  private eye = new THREE.Vector3();
+  private zoom = 1;
+
+  set(camera: THREE.Camera) {
+    camera.updateMatrixWorld();
+    pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(pv);
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
+    // projectionMatrix[5] is 1 / tan(half the field of view); 2.14 is a 50 degree lens.
+    this.zoom = 2.14 / Math.max(0.1, Math.abs(camera.projectionMatrix.elements[5]));
+  }
+  /** Distance as it looks through a normal lens, or -1 when out of view. */
+  distance(x: number, y: number, z: number, radius: number): number {
+    sphere.center.set(x, y, z);
+    sphere.radius = radius;
+    if (!frustum.intersectsSphere(sphere)) return -1;
+    return Math.max(0, this.eye.distanceTo(sphere.center) - radius) * this.zoom;
+  }
+}

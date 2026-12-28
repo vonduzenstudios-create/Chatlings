@@ -1,2 +1,9 @@
+import type { CreateModels } from '../shared';
+import { PeopleCrowd } from './people/crowd';
+import { WorldField } from './world/field';
+
 export { MODELS, type ModelId } from './catalogue';
-// The models work adds createModels here, of type CreateModels from ../shared.
+export * from './people/hairStyles';
+
+/** Everything the world view draws: the town in one, the people in the other. */
+export const createModels: CreateModels = async () => ({ field: new WorldField(), crowd: new PeopleCrowd() });
