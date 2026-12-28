@@ -3,7 +3,7 @@ import type { PlaceId, Placement, Vec3 } from '../../shared';
 import { SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
-import { BOARDING_HOUSE } from './plots';
+import { BOARDING_HOUSE, onPlot, PLOTS } from './plots';
 import { RAIL_Z } from './rail';
 import { makeRng, pick } from './rng';
 
@@ -121,8 +121,11 @@ export function makeWorld(seed = 7): World {
 
   const put = (model: ModelId, x: number, z: number, more: Partial<Placement> = {}) =>
     placements.push({ model, x, y: 0, z, yaw: 0, scale: 1, ...more, seed: more.seed ?? Math.floor(r() * 1e6) });
-  const tree = (x: number, z: number, scale = 1) =>
-    put(r() < 0.5 ? 'tree_pine' : 'tree_oak', x, z, { scale, yaw: r() * Math.PI * 2 });
+  /** Grows anywhere but on a plot or in front of its gate. */
+  const tree = (x: number, z: number, scale = 1) => {
+    const kind = r() < 0.5 ? 'tree_pine' : 'tree_oak', yaw = r() * Math.PI * 2;
+    if (!onPlot(x, z, 3) && !Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 10)) put(kind, x, z, { scale, yaw });
+  };
 
   /** Seats of a bench or table, as places to sit. */
   const seats = (model: 'bench' | 'parasol_table', x: number, y: number, z: number, yaw: number, at: number, place: PlaceId) => {
