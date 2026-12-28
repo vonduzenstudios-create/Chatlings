@@ -7,7 +7,7 @@ npm install
 npm run dev        # the stream screen with a small town living in the page, for trying things
 npm test
 npm run typecheck
-npm start          # the whole thing: asks for a Twitch channel, starts the town, opens the stream page and the player website
+npm start          # the whole thing: asks for a Twitch channel, starts the town, and opens its pages if there is no channel
 ```
 
 On Windows, double-click `Start the town.cmd` instead of typing `npm start`. It needs [Node.js](https://nodejs.org/en/download).
