@@ -7,8 +7,12 @@ import { HAIR_STYLES, type HairStyle } from './hairStyles';
 import type { HatShape } from './hatKit';
 import { HATS } from './hats';
 import { fishingLine, TOOLS } from './held';
+import { BACKS } from './backs';
+import { LEGS } from './legs';
 import { B } from './rig';
+import { FEET } from './shoes';
 import { TOPS } from './tops';
+import { WEAPONS } from './weapons';
 
 type Build = (s: Sculpt) => void;
 
@@ -16,10 +20,10 @@ type Build = (s: Sculpt) => void;
 export const SHAPES: Record<Slot, Record<string, Build>> = {
   hat: Object.fromEntries(Object.entries(HATS as Record<string, HatShape>).map(([id, h]) => [id, (s: Sculpt) => s.bone(B.head, () => h.build(s))])),
   top: { ...TOPS },
-  legs: {},
-  feet: {},
-  back: {},
-  held: {},
+  legs: { ...LEGS },
+  feet: { ...FEET },
+  back: { ...BACKS },
+  held: { ...WEAPONS },
 };
 
 /** What people wear when a slot is empty. */

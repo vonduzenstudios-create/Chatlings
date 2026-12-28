@@ -120,7 +120,7 @@ export const FANCY_HATS = {
     },
   },
   'knight-helm': {
-    rim: 1.1,
+    rim: 0,
     build(s) {
       const steel = metal(0xa9b4c2, 0.85), dark = metal(C.steelDark, 0.7);
       shell(s, steel, 1.08, 2.05, 2.4, 1.17, 0.02);
@@ -139,7 +139,7 @@ export const FANCY_HATS = {
     build(s) {
       const c = 0x3b4a9c, star1 = pulse(0xffd873);
       s.cloth(28, 4, (u, v) => { const a = u * Math.PI * 2, r = 0.24 + v * 0.24; return [Math.sin(a) * r, 1.505 + Math.sin(a * 3 + 0.6) * 0.02 * v + v * 0.035 * Math.cos(a), Math.cos(a) * r]; }, c, { closed: true, back: darker(c, 0.25) });
-      s.tube([[0, 1.5, 0], [0, 1.64, 0], [0.01, 1.79, -0.015], [0.03, 1.94, -0.06], [0.065, 2.05, -0.15], [0.07, 2.08, -0.26]], [0.285, 0.232, 0.172, 0.112, 0.06, 0.016], c, { seg: 18, smooth: 14, shade: [0.88, 1.08] });
+      s.tube([[0, 1.5, 0], [0, 1.64, 0], [0.01, 1.79, -0.015], [0.03, 1.94, -0.06], [0.065, 2.05, -0.15], [0.07, 2.08, -0.26]], [0.285, 0.232, 0.172, 0.112, 0.06, 0.016], c, { seg: 18, smooth: 14, caps: 'none', shade: [0.88, 1.08] });
       s.lathe(0, 0, 0, [[0.28, 1.51], [0.293, 1.513], [0.272, 1.57], [0.258, 1.572]], metal(C.gold, 0.6), { seg: 24 });
       if (s.mid) for (const [a, y, r, k] of [[0.1, 1.68, 0.234, 0.05], [-0.95, 1.76, 0.203, 0.036], [1.1, 1.63, 0.253, 0.04], [2.2, 1.72, 0.22, 0.048], [-2.3, 1.64, 0.25, 0.042], [0.55, 1.83, 0.165, 0.03]] as const) s.at(Math.sin(a) * r, y, Math.cos(a) * r, () => star(s, 0, 0, 0, k, star1), { ry: a, rx: -0.38, rz: a });
     },

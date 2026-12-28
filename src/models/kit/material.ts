@@ -120,7 +120,7 @@ vec3 fat = mPos;
   float g = iBody.x - 1.;
   int b = int( aBone.x + .5 );
   float isTrunk = b <= 2 ? 1. : 0.;
-  float isArm = ( b >= 4 && b <= 9 ) || b == 19 || b == 21 ? 1. : 0.;
+  float isArm = ( b >= 4 && b <= 9 ) || b == 19 || b >= 21 ? 1. : 0.;
   float isLeg = b >= 10 && b <= 15 ? 1. : 0.;
   float sx = sign( position.x );
   fat.xz *= 1. + g * isTrunk;
