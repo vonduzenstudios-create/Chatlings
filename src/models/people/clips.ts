@@ -96,7 +96,21 @@ function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
   p.stand(wide, { z: front }, { z: -front });
 }
 
-export const CLIPS: Record<Clip, ClipInfo> = {
+/** The clips the game asks for, plus a few used only for portraits. */
+export type AnyClip = Clip | 'doze';
+
+export const CLIPS: Record<AnyClip, ClipInfo> = {
+  doze: {
+    seconds: 4, mood: 'calm',
+    pose(p, u) {
+      // Asleep on their feet.
+      const b = sin(u);
+      stand(p, u, 1.6);
+      p.chest.x += 0.1;
+      p.head.set(0.24 + b * 0.05, 0.1, 0.16 + b * 0.02);
+      p.eyes.sy = 0.09;
+    },
+  },
   idle: {
     seconds: 6, mood: 'happy',
     pose(p, u, t) {

@@ -28,7 +28,7 @@ export function faceZ(x: number, y: number): number {
 const HANDS = [[B.handL, 1], [B.handR, -1]] as const;
 
 /** Head, neck and hands. Three face shapes. */
-export function head(s: Sculpt, shape: number) {
+export function head(s: Sculpt, shape: number, withHands = true) {
   s.bone(B.head, () => {
     const wide = [1, 0.95, 1.05][shape], long = [1, 1.03, 0.98][shape];
     s.ball(0, HEAD_Y, 0, HEAD, skin(), { pow: POW, seg: 20, shade: [0.9, 1.02], bend: (x, y, z) => { const q = jaw(x, y, z); return y < 0 ? [q[0] * (1 + (wide - 1) * (-y / HEAD[1])), q[1] * long, q[2]] : q; } });
@@ -43,7 +43,7 @@ export function head(s: Sculpt, shape: number) {
     }
     if (s.fine) for (const x of [-0.152, 0.152]) s.at(x, 1.286, faceZ(x, 1.286) - 0.0035, () => s.ball(0, 0, 0, [0.037, 0.025, 0.006], { c: 0xffd0c4, slot: Slot.skin }, { seg: 12 }), { ry: x * 4.6, rx: 0.12 });
   });
-  hands(s, skin());
+  if (withHands) hands(s, skin());
 }
 
 export function hands(s: Sculpt, paint: Paint, grow = 1) {

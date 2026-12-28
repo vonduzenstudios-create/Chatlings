@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { ITEMS, SLOTS, type Clip, type Crowd, type FigureLook, type Slot } from '../../shared';
+import { SLOTS, type Crowd, type FigureLook, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { hash, rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { BEARDS, EYES, farBody, GLASSES, head, MOUTHS, type Mood } from './body';
-import { CLIPS } from './clips';
+import { CLIPS, type AnyClip } from './clips';
 import { buildHair } from './hair';
 import { HAIR_STYLES, type HairStyle } from './hairStyles';
 import { motion, type Track } from './motion';
@@ -58,7 +58,7 @@ interface Outfit {
 interface Person {
   outfit: Outfit;
   visible: boolean;
-  clip: Clip;
+  clip: AnyClip;
   track: Track;
   time: number;
   speed: number;
@@ -193,7 +193,7 @@ export class PeopleCrowd implements Crowd {
     if (p) p.visible = visible;
   }
 
-  play(i: number, clip: Clip, o: { fade?: number; speed?: number } = {}) {
+  play(i: number, clip: AnyClip, o: { fade?: number; speed?: number } = {}) {
     const p = this.people[i];
     if (!p) return;
     const before = p.speed;
@@ -210,7 +210,7 @@ export class PeopleCrowd implements Crowd {
   }
 
   /** Freezes someone at a moment of a clip, 0 to 1. For portraits and thumbnails. */
-  pose(i: number, clip: Clip, u: number) {
+  pose(i: number, clip: AnyClip, u: number) {
     this.play(i, clip, { fade: 0, speed: 0 });
     const p = this.people[i];
     if (p) p.time = u * p.track.seconds;
@@ -242,8 +242,15 @@ export class PeopleCrowd implements Crowd {
     this.look.flush();
   }
 
-  prepare(camera: THREE.Camera) {
-    this.view.set(camera);
+  /** Sets where someone is in their current clip, in seconds. */
+  setTime(i: number, seconds: number) {
+    const p = this.people[i];
+    if (p) p.time = seconds;
+  }
+
+  /** With no camera, everyone is drawn close up. */
+  prepare(camera?: THREE.Camera) {
+    if (camera) this.view.set(camera);
     for (const b of this.live) b.clear();
     const d = this.place.data;
     const far = this.part('far', farBody);
@@ -251,7 +258,7 @@ export class PeopleCrowd implements Crowd {
       const p = this.people[i];
       if (!p || !p.visible) continue;
       const o = this.place.offset(i, 0);
-      const dist = this.view.distance(d[o], d[o + 1] + 0.9, d[o + 2], 2.6);
+      const dist = camera ? this.view.distance(d[o], d[o + 1] + 0.9, d[o + 2], 2.6) : 0;
       if (dist < 0) continue;
       const lod: Lod = dist < CLOSE ? 0 : dist < STREET ? 1 : 2;
       const { outfit } = p, clip = CLIPS[p.clip];
@@ -274,7 +281,7 @@ export class PeopleCrowd implements Crowd {
   }
 
   /** What the hands hold: the activity's tool first, then a tool the clip needs, then their own item. */
-  private inHand(outfit: Outfit, clip: Clip): Part | null {
+  private inHand(outfit: Outfit, clip: AnyClip): Part | null {
     if (outfit.tool) return outfit.tool;
     const c = CLIPS[clip];
     if (clip === 'fish') return outfit.heldFor?.includes('rod') ? outfit.held : this.part('tool_fishing-rod', HAND_TOOLS['fishing-rod']);
@@ -319,5 +326,3 @@ function averageColour(g: THREE.BufferGeometry): number {
   }
   return sum.multiplyScalar(1 / Math.max(1e-6, total)).getHex();
 }
-
-export { ITEMS };

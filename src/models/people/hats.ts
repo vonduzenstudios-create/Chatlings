@@ -18,10 +18,13 @@ function shell(s: Sculpt, paint: Paint, front: number, side: number, back: numbe
     return [p[0], p[1] + lift * (1 - t * t), p[2]];
   }, paint, { centre: [0, HEAD_Y, 0], closed: true, shade: [0.84, 1.04] });
 }
+/** Leans everything in `fn` back (negative) or forward around the middle of the head at height y. */
+const tilted = (s: Sculpt, y: number, tilt: number, fn: () => void) => s.at(0, y, 0, () => s.at(0, -y, 0, fn), { rx: tilt });
+
 /** A ring round the head, sitting at height y. */
 function band(s: Sculpt, y: number, h: number, paint: Paint, k = 1.12, tilt = 0) {
   const r = (yy: number) => { const p = headPoint(Math.PI / 2, Math.acos(Math.min(1, Math.max(-1, (yy - HEAD_Y) / 0.28))), k); return p[0]; };
-  s.at(0, 0, 0, () => s.lathe(0, 0, 0, [[r(y) - 0.02, y], [r(y), y], [r(y + h), y + h], [r(y + h) - 0.02, y + h]], paint, { seg: 22, flat: 0.95 }), { rx: tilt });
+  tilted(s, y, tilt, () => s.lathe(0, 0, 0, [[r(y) - 0.02, y], [r(y), y], [r(y + h), y + h], [r(y + h) - 0.02, y + h]], paint, { seg: 22, flat: 0.95 }));
 }
 /** A round brim with thickness. */
 const brim = (s: Sculpt, y: number, r0: number, r1: number, droop: number, paint: Paint, t = 0.022) =>
@@ -40,13 +43,10 @@ export const HATS = {
   'wool-cap': {
     rim: 1.44,
     build(s) {
-      shell(s, 0xc8553f, 1.0, 1.32, 1.6, 1.13, 0.02);
-      s.at(0, 0.01, 0, () => {
-        // Ribbed turn-up.
-        const n = s.fine ? 26 : 1;
-        band(s, 1.43, 0.085, 0xe0dccb, 1.17, -0.1);
-        if (s.fine) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; s.at(0, 0, 0, () => s.box(Math.sin(a) * 0.298, 1.432, Math.cos(a) * 0.283, 0.022, 0.08, 0.022, 0xcfcab6, { bevel: 0.01 }), { rx: -0.1 }); }
-      });
+      shell(s, 0xc8553f, 1.0, 1.3, 1.55, 1.13, 0.02);
+      // Ribbed turn-up.
+      band(s, 1.43, 0.085, 0xe0dccb, 1.18, -0.16);
+      if (s.fine) tilted(s, 1.43, -0.16, () => { for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; s.at(Math.sin(a) * 0.303, 1.432, Math.cos(a) * 0.288, () => s.box(0, 0, 0, 0.026, 0.08, 0.02, 0xcfcab6, { bevel: 0.009 }), { ry: a }); } });
       s.blob(0, 1.725, -0.02, 0.07, 0xe0dccb, { lumps: 0.09, seed: 4 });
     },
   },
@@ -57,8 +57,8 @@ export const HATS = {
       shell(s, c, 1.05, 1.3, 1.5, 1.14, 0.03);
       // Brim that dips lower at the back.
       s.cloth(26, 4, (u, v) => {
-        const a = u * Math.PI * 2, k = Math.cos(a), r = 0.285 + v * (k < 0 ? 0.15 : 0.1);
-        return [Math.sin(a) * r, 1.475 - v * (0.05 - k * 0.055), Math.cos(a) * r * 0.96];
+        const a = u * Math.PI * 2, k = Math.cos(a), r = 0.262 + v * (k < 0 ? 0.17 : 0.125);
+        return [Math.sin(a) * r, 1.487 - v * (0.075 - k * 0.035), Math.cos(a) * r * 0.96];
       }, c, { closed: true, back: 0xd9a81f });
       if (s.fine) for (const a of [0, 1.57, -1.57]) s.tube([0.1, 0.6, 1.1].map((d) => headPoint(a, d, 1.15)).map((p): V3 => [p[0], p[1] + 0.02, p[2]]), 0.008, 0xd9a81f, { seg: 5, smooth: 6 });
     },
