@@ -16,12 +16,12 @@ const legSkin = (l: boolean) => (_x: number, y: number) => [l ? B.thighL : B.thi
 export const skirtSkin = (x: number, y: number): readonly [number, number, number] => [B.hips, x >= 0 ? B.thighL : B.thighR, (1 - ease(0.2, 0.62, y)) * 0.75 * ease(0, 0.07, Math.abs(x)) + 0.0];
 
 /** Trunk outline as [half width, height], from the hem up. */
-const TORSO: V2[] = [[0.19, 0.55], [0.176, 0.62], [0.167, 0.72], [0.175, 0.84], [0.188, 0.94], [0.17, 1.01], [0.088, 1.06]];
+const TORSO: V2[] = [[0.196, 0.55], [0.178, 0.62], [0.167, 0.72], [0.175, 0.84], [0.188, 0.94], [0.17, 1.01], [0.088, 1.06]];
 
 /** The body of a shirt. `puff` makes it thicker, `hem` how far down it goes. */
 export function torso(s: Sculpt, paint: Paint, o: { puff?: number; hem?: number; flat?: number; collar?: number } = {}) {
   const puff = o.puff ?? 0, hem = o.hem ?? 0.515;
-  const pts: V2[] = [[0, hem], [0.188 + puff * 0.8, hem]];
+  const pts: V2[] = [[0, hem], [0.196 + puff * 0.8, hem]];
   for (const [r, y] of TORSO) if (y > hem + 0.02) pts.push([r + puff * (y > 1 ? 0.6 : 1), y]);
   pts.push([0.07, 1.075]);
   s.bone(trunk, () => s.lathe(0, 0, 0, pts, paint, { seg: 18, flat: o.flat ?? 0.74, smooth: true, shade: [0.84, 1.03] }));

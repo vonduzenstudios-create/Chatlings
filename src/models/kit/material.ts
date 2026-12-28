@@ -35,18 +35,16 @@ ${DATA_GLSL}
 mat3 turnY( float a ) { float s = sin( a ), c = cos( a ); return mat3( c, 0., -s, 0., 1., 0., s, 0., c ); }
 `;
 
-/** Works out where a world vertex goes: its own motion, then the instance's place. */
-const WORLD_PLACE = /* glsl */ `
-vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
-vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, unused
+/** The motion of a moving part. Needs iPlace, TIME (seconds, different for everyone) and TRAVEL (metres rolled). */
+const MOTION = /* glsl */ `
 vec3 mPos = position;
 mat3 mTurn = mat3( 1. );
 {
   int kind = int( aAnim.x + .5 );
   vec3 pv = aAnim.yzw;
-  float tt = uTime + iMore.z * 40.;
+  float tt = TIME;
   if ( kind == ${Motion.roll} ) {
-    float a = iMore.y / max( pv.y, .05 );
+    float a = TRAVEL / max( pv.y, .05 );
     float s = sin( a ), c = cos( a );
     mTurn = mat3( 1., 0., 0., 0., c, s, 0., -s, c );
     mPos = mTurn * ( mPos - pv ) + pv;
@@ -55,7 +53,7 @@ mat3 mTurn = mat3( 1. );
     mTurn = mat3( c, s, 0., -s, c, 0., 0., 0., 1. );
     mPos = mTurn * ( mPos - pv ) + pv;
   } else if ( kind == ${Motion.spinY} ) {
-    mTurn = turnY( tt * .9 );
+    mTurn = turnY( tt * SPIN );
     mPos = mTurn * ( mPos - pv ) + pv;
   } else if ( kind == ${Motion.sway} ) {
     float h = max( 0., mPos.y - pv.y );
@@ -64,13 +62,26 @@ mat3 mTurn = mat3( 1. );
     mPos.z += cos( uTime * 1.3 + iPlace.z * .4 ) * h * .012;
   } else if ( kind == ${Motion.flag} ) {
     float d = length( mPos.xz - pv.xz ) + abs( mPos.y - pv.y ) * .5;
-    mPos.z += sin( uTime * 5. - d * 5. + iMore.z * 9. ) * .09 * d;
+    mPos.z += sin( uTime * 5. - d * 5. + tt * .22 ) * .09 * d;
     mPos.x += sin( uTime * 3.1 - d * 3. ) * .02 * d;
   } else if ( kind == ${Motion.bob} ) {
     mPos.y += sin( tt * 1.1 ) * .06;
     mPos.x += ( mPos.y - pv.y ) * sin( tt * .8 ) * .035;
+  } else if ( kind == ${Motion.flap} ) {
+    mTurn = turnY( ( sin( tt * 2.6 ) * .3 + .08 ) * sign( pv.x ) );
+    mPos = mTurn * ( mPos - pv ) + pv;
   }
 }
+`;
+
+/** Works out where a world vertex goes: its own motion, then the instance's place. */
+const WORLD_PLACE = /* glsl */ `
+vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
+vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, unused
+#define TIME ( uTime + iMore.z * 40. )
+#define TRAVEL iMore.y
+#define SPIN .9
+${MOTION}
 mat3 iTurn = turnY( iPlace.w );
 vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 `;
@@ -99,7 +110,11 @@ mat4x3 skin;
     }
   #endif
 }
-vec3 fat = position;
+#define TIME ( uTime + aInst * 1.7 )
+#define TRAVEL 0.
+#define SPIN 7.
+${MOTION}
+vec3 fat = mPos;
 {
   // Stocky and slim people: widen the body and move the arms and legs out to match. Heads stay the same.
   float g = iBody.x - 1.;
@@ -194,7 +209,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <beginnormal_vertex>',
-        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * normal )'};
+        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * ( mTurn * normal ) )'};
         vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};\n${PAINT}`,
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
