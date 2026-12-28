@@ -6,6 +6,15 @@ export interface CurvePoint extends Vec3 { /** Metres from the start. */ s: numb
 export interface OnCurve extends CurvePoint { /** Which way it runs here, as a yaw: 0 is towards +z. */ heading: number }
 export interface Near extends OnCurve { /** How far away it is. */ d: number; /** 1 on its right-hand side, -1 on its left. */ side: 1 | -1 }
 
+type Flat = { x: number; z: number };
+
+/** How far a point is from the line between two others. */
+export function fromLine(p: Flat, a: Flat, b: Flat): number {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+}
+
 const STEP = 1.5;
 const CELL = 12;
 
@@ -14,6 +23,7 @@ export class Curve {
   readonly length: number;
   /** Which samples lie in each square of a coarse grid, so that finding the nearest stays quick. */
   private cells = new Map<number, number[]>();
+  private box: { x0: number; x1: number; z0: number; z1: number };
 
   constructor(through: readonly Vec3[], readonly closed = false) {
     const n = through.length;
@@ -31,6 +41,8 @@ export class Curve {
       this.points.push({ x: p.x, y: p.y, z: p.z, s });
     });
     this.length = s;
+    const xs = this.points.map((p) => p.x), zs = this.points.map((p) => p.z);
+    this.box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
     for (let i = 1; i < this.points.length; i++) {
       const p = this.points[i - 1], key = cellOf(p.x, p.z);
       const cell = this.cells.get(key);
@@ -54,19 +66,23 @@ export class Curve {
 
   /** The nearest point of the line, or null when that is further away than `within`. */
   nearest(x: number, z: number, within: number): Near | null {
-    let best: Near | null = null, bestD = within;
-    const reach = Math.ceil((within + STEP) / CELL);
-    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) for (const k of this.cells.get(keyOf(cx + i, cz + j)) ?? []) {
-      const a = this.points[k], b = this.points[k + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
-      const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz);
-      if (d >= bestD) continue;
-      bestD = d;
-      best = { x: px, z: pz, y: a.y + (b.y - a.y) * t, s: a.s + (b.s - a.s) * t, heading: Math.atan2(dx, dz), d, side: dx * (z - a.z) - dz * (x - a.x) > 0 ? 1 : -1 };
+    const { x0, x1, z0, z1 } = this.box;
+    if (x < x0 - within || x > x1 + within || z < z0 - within || z > z1 + within) return null;
+    const { points } = this, reach = within + STEP;
+    const i1 = Math.floor((x + reach) / CELL), j0 = Math.floor((z - reach) / CELL), j1 = Math.floor((z + reach) / CELL);
+    let best = -1, bestD2 = within * within, bestT = 0;
+    for (let i = Math.floor((x - reach) / CELL); i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const cell = this.cells.get(keyOf(i, j));
+      if (cell) for (const k of cell) {
+        const a = points[k], b = points[k + 1], dx = b.x - a.x, dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const d2 = (a.x + dx * t - x) ** 2 + (a.z + dz * t - z) ** 2;
+        if (d2 < bestD2) [best, bestD2, bestT] = [k, d2, t];
+      }
     }
-    return best;
+    if (best < 0) return null;
+    const a = points[best], b = points[best + 1], dx = b.x - a.x, dz = b.z - a.z, t = bestT;
+    return { x: a.x + dx * t, z: a.z + dz * t, y: a.y + (b.y - a.y) * t, s: a.s + (b.s - a.s) * t, heading: Math.atan2(dx, dz), d: Math.sqrt(bestD2), side: dx * (z - a.z) - dz * (x - a.x) > 0 ? 1 : -1 };
   }
 }
 

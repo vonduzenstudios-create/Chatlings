@@ -1,5 +1,6 @@
 import type { PlaceId } from '../../shared';
-import { fromLine, type Ground } from '../brawl/ground';
+import { type Ground } from '../brawl/ground';
+import { fromLine } from './curve';
 import { between, pick, type Rng } from './rng';
 import { groundHeight } from './land';
 import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
@@ -117,7 +118,7 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
   const spokes = [...new Set(spots.square.map((s) => s.node))].map((n) => [nodes[n], FOUNTAIN] as const);
-  const inTheWay = (p: { x: number; z: number }) => paths.some(([a, b]) => fromLine(p, a, b) < WALKWAY) || spokes.some(([a, b]) => fromLine(p, a, b) < WALKWAY);
+  const walked = [...paths, ...spokes];
 
   /** Adds a spot, unless it is too close to another one. */
   const add = (list: Spot[], like: Spot, x: number, z: number, heading: number, node = like.node) => {
@@ -129,12 +130,13 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
   const fill = (around: Spot[], each: (x: number, z: number, nearest: Spot) => void) => {
     const xs = around.map((s) => s.x), zs = around.map((s) => s.z);
     const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, z0 = Math.min(...zs) - 1, z1 = Math.max(...zs) + 1;
+    const here = walked.filter(([a, b]) => Math.max(a.x, b.x) > x0 - WALKWAY && Math.min(a.x, b.x) < x1 + WALKWAY && Math.max(a.z, b.z) > z0 - WALKWAY && Math.min(a.z, b.z) < z1 + WALKWAY);
     const open = around.find((s) => ground.at(s.x, s.z) !== null);
     const level = open ? ground.at(open.x, open.z)! : around[0].y;
     for (const round of [0, 1, 2]) for (let j = 0; z0 + j * 0.62 <= z1; j++) for (let i = 0; x0 + i * 0.68 <= x1; i++) {
       if ((i % 2 ? 2 : j % 2) !== round) continue;
       const x = x0 + (i + (j % 2) / 2) * 0.68, z = z0 + j * 0.62, y = ground.at(x, z);
-      if (y === null || Math.abs(y - level) > 0.02 || inTheWay({ x, z })) continue;
+      if (y === null || Math.abs(y - level) > 0.02 || here.some(([a, b]) => fromLine({ x, z }, a, b) < WALKWAY)) continue;
       each(x, z, around.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b)));
     }
   };

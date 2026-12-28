@@ -29,6 +29,10 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-rise', seconds: 12, fov: 46, eye: [V(7, 12, 32), V(13, 26, 46), V(18, 42, 62), V(22, 58, 80)], at: [V(0, 7, 8), V(0, 3, 8), V(1, 0, 6), V(2, 0, 2)] },
   // A wide turn round the far side, over the houses at the edge of town.
   { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(88, 34, 34), V(84, 30, -8), V(62, 30, -48), V(22, 34, -76)], at: [V(22, 0, 8), V(14, 2, 4), V(6, 3, 2), V(0, 3, 4)] },
+  // From the last houses over the sawmill and the tree tops, until the mountains stand behind the giant tree.
+  { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(2, 22, -40), V(-8, 19, -62), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(20, 26, -178)] },
+  // Along the railway to the mine, high up, with the town far below at the end.
+  { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
 ];
 
 /** `back` flies it the other way round. */

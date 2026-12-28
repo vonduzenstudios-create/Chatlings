@@ -4,9 +4,13 @@ import { Ground } from '../brawl/ground';
 import { findSite } from '../brawl/site';
 import { Traffic } from '../view/traffic';
 import { Lanes } from './lanes';
-import { PLOTS } from './plots';
 import { Sim } from './sim';
-import { FOUNTAIN, inSquare, makeWorld, onStreet, ROAD_END_X, ROAD_END_Z, ROADS_Z } from './world';
+import { MODELS } from '../../models/catalogue';
+import { HOUSES } from './houses';
+import { onPlot } from './plots';
+import { RAIL } from './rail';
+import { PAVEMENT_WIDTH } from './streets';
+import { FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
 
 const world = makeWorld();
 
@@ -17,11 +21,32 @@ it('keeps the number of every front door, because homes are saved by it', () => 
     76, 78, 80, 84, 86, 88, 89, 92, 94, 96, 98, 100, 102, 104, 106, 108, 110, 112, 114, 116, 118, 120, 122, 124, 126, 128, 130, 132,
   ];
   expect(world.homes.slice(0, doors.length)).toEqual(doors);
-  // A few houses have stayed where they were from the start, one from each side of town.
   const at = (door: number) => [Math.round(world.nodes[door].x), Math.round(world.nodes[door].z)];
-  expect([21, 62, 86, 104].map(at)).toEqual([[-66, -30], [-32, 22], [7, -30], [30, -4]]);
   // No two homes share a door.
   expect(new Set(world.homes.map((h) => at(h).join())).size).toBe(world.homes.length);
+});
+
+it('numbers every point of the paths by its place on the list', () => {
+  world.nodes.forEach((n, i) => expect(n.id).toBe(i));
+  expect(world.nodes.length).toBeGreaterThan(Math.max(...world.homes));
+});
+
+it('gives every house a plot of its own beside a street, with its door facing it', () => {
+  const corners = HOUSES.map(([, model, x, z, yaw]) => {
+    const { w, d } = MODELS[model];
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: x + (i * w * Math.cos(yaw) + j * d * Math.sin(yaw)) / 2, z: z + (j * d * Math.cos(yaw) - i * w * Math.sin(yaw)) / 2 }));
+  });
+  HOUSES.forEach(([door, model, x, z, yaw], i) => {
+    for (const c of corners[i]) expect(onStreet(c.x, c.z, PAVEMENT_WIDTH) || onPlot(c.x, c.z) || inSquare(c.x, c.z) || !!RAIL.nearest(c.x, c.z, 3), `house ${door}`).toBe(false);
+    // No corner of one house inside another.
+    corners.forEach((theirs, k) => { if (k !== i) for (const c of theirs) {
+      const dx = c.x - x, dz = c.z - z, { w, d } = MODELS[model];
+      expect(Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < w / 2 && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < d / 2, `houses ${door} and ${HOUSES[k][0]}`).toBe(false);
+    } });
+    const { x: dx, z: dz } = world.nodes[door];
+    expect(Math.hypot(dx - x, dz - z)).toBeLessThan(5);
+    expect(onStreet(dx, dz, 3.5), `the door of ${door}`).toBe(true);
+  });
 });
 
 it('has a way from every home to every place', () => {
@@ -82,9 +107,7 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], []);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  const { x, z, w, d } = PLOTS.kitchen; // has its own lamps
-  const atKitchen = (px: number, pz: number) => Math.abs(px - x) < w / 2 && Math.abs(pz - z) < d / 2;
-  for (const p of world.placements) if (p.model === 'street_lamp' && Math.abs(p.x) < ROAD_END_X && p.z > ROADS_Z[0] - 5 && p.z < ROAD_END_Z) expect(inSquare(p.x, p.z) || atKitchen(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && !onPlot(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {

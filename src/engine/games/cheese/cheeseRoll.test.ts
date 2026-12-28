@@ -51,7 +51,8 @@ describe('the cheese roll', () => {
     expect(new Set(places.flat()).size).toBe(everybody);
     expect(game.leadChanges).toBeGreaterThan(0);
     const [winner] = places[0];
-    sim.tick(6);
+    // The cheese may still be rolling when the result stands, and the winner runs after it.
+    sim.tick(8);
     const flat = wheelAt(game.facts().legs, sim.time), there = hillAt(winner.x, winner.z)!;
     expect(flat.kind).toBe('flat');
     expect(Math.hypot(there.s - flat.s, there.u - flat.u)).toBeLessThan(0.3);
