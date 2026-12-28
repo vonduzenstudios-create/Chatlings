@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -301,6 +301,22 @@ export const TUNES: Tune[] = [
     leads: ['horns', 'trumpet', 'strings'], bass: { by: 'tuba', style: 'pulse' },
     backing: [{ by: 'strings', style: 'chug' }, { by: 'choir', style: 'pad' }], counter: ['trombone', 'choir'],
     beat1: { taikoLow: '6...4...', taiko: '..4..4..' }, beat2: { taikoLow: '7..5.6..', taiko: '..5..45.', snare: '2.222.22', bassDrum: '5.......' },
+  },
+  {
+    id: 'gold-rush', title: 'Mostly Gravel', when: 'gold-rush', bpm: 134, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'G | G | C | G | G | Em | D7 | G',
+        melody: 'B4 D5 G5 D5 B4 D5 G4:2 | B4 D5 G5 A5 B5:2 G5:2 | E5 G5 C6 G5 E5 G5 C5:2 | D5:2 B4:2 G4:4 | B4 D5 G5 D5 B4 D5 G4:2 | E5 G5 B5 G5 E5:2 B4:2 | F#5 E5 D5 C5 A4:2 C5:2 | B4:2 G4:2 r:4',
+      },
+      B: {
+        chords: 'Em | Em | C | G | Am | C | D7 | D7',
+        melody: 'G5:3 F#5 E5:2 B4:2 | E5:2 G5:2 B5:4 | C6:3 B5 G5:2 E5:2 | D5:2 G5:2 B5:4 | A5:3 G5 E5:2 C5:2 | E5:2 G5:2 C5:4 | D5 F#5 A5 F#5 D5 F#5 A5 C6 | B5 A5 F#5 D5 C5:2 A4:2',
+      },
+    },
+    leads: ['banjo', 'fiddle', 'accordion'], bass: { by: 'bass', style: 'two' },
+    backing: [{ by: 'guitar', style: 'offbeat' }, { by: 'banjo', style: 'ripple' }], counter: ['fiddle', 'clarinet'], answers: ['pizzicato', 'mutedTrumpet'],
+    beat1: { kick: '4...4...', claves: '..4...4.' }, beat2: { kick: '5...5...', clap: '..4...4.', tambourine: '3.4.3.4.' },
   },
   {
     id: 'brawl', title: 'It Was About a Bun', when: 'brawl', bpm: 152, beat: 2, bar: 8, form: 'ABAB',

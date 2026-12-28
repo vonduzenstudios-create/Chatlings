@@ -21,7 +21,7 @@ const FANFARES: Record<StingerId, string> = {
 const SOUNDS: Record<OneShot, string> = {
   grass: 'Step on grass', sand: 'Step on sand', wood: 'Step on wood', stone: 'Step on paving', snow: 'Step in snow', puddle: 'Step in a puddle', cast: 'Casting a line', nibble: 'A nibble', splash: 'A catch', reel: 'Reeling in',
   punch: 'Punch', kick: 'Kick', haymaker: 'Knockout blow', ringBell: 'Ringside bell', gasp: 'Onlookers gasp', snore: 'Out cold', phone: 'Somebody starts filming', post: 'Practice post', clang: 'Metal weapon', bonk: 'Wooden weapon', slap: 'Swordfish, as a weapon', squeak: 'Rubber chicken, as a weapon', swish: 'Missing somebody',
-  land: 'Landing on the ground', crate: 'Weapon crate lands', flutter: 'Parachute', coins: 'Coins', hammer: 'Hammer', pick: 'Pickaxe on rock', axe: 'Axe in a tree', creak: 'Tree about to fall', treeFall: 'Tree falls', giantFall: 'Giant tree falls', ladle: 'Stirring a pot', knife: 'Chopping vegetables', cutlery: 'Knife and fork', slurp: 'Eating soup', dive: 'Camera dives to an event', rush: 'Camera crosses the sea',
+  land: 'Landing on the ground', crate: 'Weapon crate lands', flutter: 'Parachute', coins: 'Coins', hammer: 'Hammer', pick: 'Pickaxe on rock', drip: 'Drip in the mine', cart: 'Mine cart', axe: 'Axe in a tree', creak: 'Tree about to fall', treeFall: 'Tree falls', giantFall: 'Giant tree falls', ladle: 'Stirring a pot', knife: 'Chopping vegetables', cutlery: 'Knife and fork', slurp: 'Eating soup', dive: 'Camera dives to an event', rush: 'Camera crosses the sea',
   beamUp: 'Taken by a beam', arrive: 'Falling from the sky', rocket: 'Firework goes up', burst: 'Firework bursts', cheer: 'Crowd cheers', smallCheer: 'A few people cheer',
   bird: 'Bird', gull: 'Seagull', owl: 'Owl', frog: 'Frog', trainWhistle: 'Train whistle', shipHorn: 'Ferry horn', hiss: 'Train brakes', thunder: 'Thunder',
 };
@@ -163,7 +163,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));
