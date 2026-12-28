@@ -9,6 +9,8 @@ npm test
 npm run typecheck
 ```
 
+On the stream page, press **L** to move and resize the panels by dragging. "Copy layout" gives the text to paste into `src/ui/layout.ts`, which sets the positions for everyone.
+
 ## Who works where
 
 Each job stays in its own folder, so work can go on side by side.
