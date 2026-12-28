@@ -29,7 +29,9 @@ export type Pose =
   /** On thin ice, and in the water under it. */
   | IcePose
   /** In games. */
-  | GamePose;
+  | GamePose
+  /** In the cheese roll: head over heels, and on the belly. */
+  | 'tumble' | 'slide';
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {

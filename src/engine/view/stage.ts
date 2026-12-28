@@ -258,7 +258,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
-    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
+    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': return pose;

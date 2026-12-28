@@ -47,17 +47,19 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
  */
 export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, forgives: 5 };
 
+/** They come round in this order, contests and games in turn. */
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
   { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'hide', name: 'Hide and seek', command: '!hide', places: ['square'], prize: 'game of hide and seek' },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
+  { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
+  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['square'], gathers: 60 },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
+  { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'], prize: 'thin ice contest' },
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
-  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['square'], gathers: 60 },
-  { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'], prize: 'thin ice contest' },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

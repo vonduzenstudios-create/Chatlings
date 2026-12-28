@@ -1,4 +1,5 @@
 import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { hillAt, hillShare } from './cheeseHill';
 import { PLOTS } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
@@ -65,6 +66,8 @@ export function groundHeight(x: number, z: number): number {
   const wild = 1 - smooth(-18, 26, z);
   h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
+  const hill = hillAt(x, z);
+  if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { HILL, hillAt } from '../sim/cheeseHill';
 import { Curve } from '../sim/curve';
 import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
@@ -21,7 +22,9 @@ const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
 const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62 };
-const HILL = C('#5f9358');
+const HILLSIDE = C('#5f9358');
+/** Cheese Hill, in bands. */
+const MOWN = [C('#93cc67'), C('#74b04f')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
@@ -54,7 +57,7 @@ function ground(): THREE.BufferGeometry {
     const n = noise(x * 2.1, z * 2.1);
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
     const h = groundHeight(x, z);
-    color.lerp(HILL, smooth(2, 14, h));
+    color.lerp(HILLSIDE, smooth(2, 14, h));
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
     // Miners and carts keep the ledge by the mine bare.
@@ -65,28 +68,47 @@ function ground(): THREE.BufferGeometry {
     color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+    const hill = hillAt(x, z);
+    if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
+    // Cheese Hill is mown in bands, light and dark.
+    const mown = 1 - smooth(HILL.half - 0.5, HILL.half + 3, hill.d + n * 1.5);
+    color.lerp(MOWN[Math.floor(hill.s / 8) & 1], mown);
+    rock *= 1 - mown;
   };
   const this_ = new THREE.Color();
   const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
-  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
-    const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]];
-    // Each corner by its place in the grid.
-    const triangles = (i + j) % 2
-      ? [[i - 1, j - 1, i - 1, j, i, j - 1], [i, j - 1, i - 1, j, i, j]]
-      : [[i - 1, j - 1, i - 1, j, i, j], [i - 1, j - 1, i, j, i, j - 1]];
-    const hs = [heights[i - 1][j - 1], heights[i][j - 1], heights[i - 1][j], heights[i][j]];
-    const steep = Math.hypot((hs[1] + hs[3] - hs[0] - hs[2]) / 2 / (x1 - x0), (hs[2] + hs[3] - hs[0] - hs[1]) / 2 / (z1 - z0));
-    for (const t of triangles) {
-      // One colour per triangle gives the ground its cut-paper look.
-      paint((xs[t[0]] + xs[t[2]] + xs[t[4]]) / 3, (zs[t[1]] + zs[t[3]] + zs[t[5]]) / 3, steep);
-      for (let k = 0; k < 6; k += 2) {
-        const x = xs[t[k]], z = zs[t[k + 1]];
-        positions.push(x, heights[t[k]][t[k + 1]], z);
-        colors.push(color.r, color.g, color.b);
-        const [grass, holds] = lieAt(x, z);
-        lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
-      }
+  const triangle = (steep: number, ...corners: number[][]) => {
+    // One colour per triangle gives the ground its cut-paper look.
+    paint((corners[0][0] + corners[1][0] + corners[2][0]) / 3, (corners[0][2] + corners[1][2] + corners[2][2]) / 3, steep);
+    for (const [x, y, z] of corners) {
+      positions.push(x, y, z);
+      colors.push(color.r, color.g, color.b);
+      const [grass, holds] = lieAt(x, z);
+      lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
     }
+  };
+  /** Corners in the order (x0, z0), (x1, z0), (x0, z1), (x1, z1). */
+  const square = (odd: boolean, a: number[], b: number[], c: number[], d: number[]) => {
+    const steep = Math.hypot((b[1] + d[1] - a[1] - c[1]) / 2 / (d[0] - a[0]), (c[1] + d[1] - a[1] - b[1]) / 2 / (d[2] - a[2]));
+    if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
+    else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
+  };
+  // People run down Cheese Hill, so its squares are cut up into smaller ones.
+  const PARTS = 4;
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && !!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)));
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+    const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
+    if (!fine[i][j]) {
+      square((i + j) % 2 === 1, [x0, corner(0, 0), z0], [x1, corner(1, 0), z0], [x0, corner(0, 1), z1], [x1, corner(1, 1), z1]);
+      continue;
+    }
+    const at = (a: number, b: number): number[] => {
+      const k = a / PARTS, l = b / PARTS, x = lerp(x0, x1, k), z = lerp(z0, z1, l);
+      // Along a large neighbour the edge has to be straight, or there would be gaps.
+      const straight = (a === 0 && !fine[i - 1]?.[j]) || (a === PARTS && !fine[i + 1]?.[j]) || (b === 0 && !fine[i][j - 1]) || (b === PARTS && !fine[i][j + 1]);
+      return [x, straight ? lerp(lerp(corner(0, 0), corner(1, 0), k), lerp(corner(0, 1), corner(1, 1), k), l) : groundHeight(x, z), z];
+    };
+    for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) square((a + b) % 2 === 1, at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
