@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { CommandName } from '../../shared';
+import { LocalFeed } from '../feed';
+import { groundHeight } from './land';
+import { MOUNTAIN_Y, RAIL } from './rail';
+import { Sim } from './sim';
+import { carAt, RIDE, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
+import { WAITING } from './world';
+
+function town(players = 1, seed = 1) {
+  const sim = new Sim({ seed, residents: 0 });
+  // No events, so nobody is called away.
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  const say = (command: CommandName | null, i = 0) => sim.hear({ userId: `${i}`, name: `Dan${i}`, color: null, command })!;
+  const people = Array.from({ length: players }, (_, i) => say('birth', i));
+  const until = (done: () => boolean, most = 400) => { for (let t = 0; t < most && !done(); t += 0.1) sim.tick(0.1); expect(done()).toBe(true); };
+  return { sim, say, people, c: people[0], until };
+}
+
+describe('the trains', () => {
+  it('go round without a jump, stop at both stations and never meet', () => {
+    const stood = new Set<string>();
+    for (let t = 0; t < TRAIN_PERIOD * 2; t += 0.1) {
+      const now = Array.from({ length: TRAINS }, (_, i) => trainAt(t, i)), next = Array.from({ length: TRAINS }, (_, i) => trainAt(t + 0.1, i));
+      now.forEach((a, i) => {
+        const b = next[i], moved = (((b.s - a.s) % RAIL.length) + RAIL.length) % RAIL.length;
+        expect(moved).toBeLessThan(1.6);
+        if (a.at) stood.add(`${i} ${a.at}`);
+      });
+      const apart = Math.abs(now[0].s - now[1].s);
+      expect(Math.min(apart, RAIL.length - apart)).toBeGreaterThan(100);
+    }
+    expect(stood.size).toBe(TRAINS * STOPS.length);
+  });
+
+  it('stand beside the platform', () => {
+    for (const stop of STOPS) {
+      let t = 0;
+      while (trainIn(stop, t) === null) t += 0.5;
+      const { s } = trainAt(t, trainIn(stop, t)!), p = WAITING[stop];
+      const cars = Array.from({ length: TRAIN_CARS }, (_, k) => carAt(s, k));
+      expect(cars.filter((c) => c.x > p.x0 && c.x < p.x1).length).toBeGreaterThanOrEqual(2);
+      for (const c of cars) expect(Math.abs(c.z - p.z1 - 1.7)).toBeLessThan(0.3);
+    }
+  });
+});
+
+describe('taking the train', () => {
+  it('brings somebody to the mine and back, always on the ground, on a platform or on the train', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { sim, say, c, until } = town(1, seed);
+      sim.tick(seed * 17);
+      say('mine');
+      const seen = new Set<string>();
+      let trips = 0, was = false;
+      const watch = () => {
+        seen.add(sim.placeOf(c));
+        if (c.z < 44 && (!c.ride || c.ride.phase === 'wait')) expect(c.y - groundHeight(c.x, c.z), `${c.x} ${c.z}`).toBeLessThan(0.75);
+        const on = c.ride?.phase === 'aboard';
+        if (on && !was) trips++;
+        was = on;
+        return c.phase === 'doing';
+      };
+      const start = sim.time;
+      until(watch);
+      expect(sim.time - start).toBeLessThan(165);
+      expect(c.y).toBeCloseTo(MOUNTAIN_Y);
+      expect(seen).toContain('On the train');
+      expect(seen).toContain('The mountain station');
+      say('fish');
+      until(watch);
+      expect(c.y).toBeLessThan(1);
+      // There and back, without going round in circles.
+      expect(trips).toBe(2);
+    }
+  });
+
+  it('never moves anybody faster than the train goes', () => {
+    const { sim, say, people } = town(40);
+    people.forEach((_, i) => say('mine', i));
+    let last = people.map(({ x, z }) => ({ x, z }));
+    for (let t = 0; t < 420; t += 0.1) {
+      // Some change their mind on the way.
+      if (Math.round(t * 10) % 130 === 0) say(t % 2 < 1 ? 'fish' : 'mine', Math.floor(t) % 40);
+      sim.tick(0.1);
+      people.forEach((c, i) => { if (!c.brawl) expect(Math.hypot(c.x - last[i].x, c.z - last[i].z), `${c.name} ${sim.describe(c)}`).toBeLessThan(1.7); });
+      last = people.map(({ x, z }) => ({ x, z }));
+    }
+  });
+
+  it('seats people in the open carriages, one to a seat, and hides the rest in the closed ones', () => {
+    const { sim, say, people, until } = town(60);
+    const feed = new LocalFeed(sim);
+    people.forEach((_, i) => say('mine', i));
+    const aboard = () => people.filter((c) => c.ride?.phase === 'aboard' && !trainAt(sim.time, c.ride.train).at);
+    until(() => aboard().length > 25);
+    feed.sync();
+    const seated = aboard().filter((c) => c.ride!.seat >= 0);
+    expect(seated.length).toBeGreaterThan(10);
+    expect(new Set(seated.map((c) => `${c.ride!.train} ${c.ride!.seat}`)).size).toBe(seated.length);
+    for (const c of aboard()) expect(feed.people[c.id].visible).toBe(c.ride!.seat >= 0);
+    for (const c of seated) expect(feed.people[c.id].pose).toBe('sit');
+  });
+
+  it('takes someone who changes their mind on board to the next station first', () => {
+    const { sim, say, c, until } = town();
+    say('mine');
+    until(() => c.ride?.phase === 'aboard' && trainAt(sim.time, c.ride.train).speed > 10);
+    say('fish');
+    expect(c.ride?.phase).toBe('aboard');
+    until(() => c.phase === 'doing', 2 * TRAIN_PERIOD + RIDE.town);
+    expect(c.activity).toBe('fish');
+    expect(c.y).toBeLessThan(1);
+  });
+
+  it('lets someone on the platform walk off when they get something else to do', () => {
+    const { say, c, until } = town();
+    say('mine');
+    until(() => c.ride?.phase === 'wait');
+    say('fish');
+    expect(c.ride).toBe(null);
+    until(() => c.phase === 'doing');
+  });
+
+  it('lets trains go by for a medal winner, until the cameras have been to them', () => {
+    const { sim, say, c, until } = town();
+    say('mine');
+    until(() => c.ride?.phase === 'wait' && !c.moving);
+    const after = sim.time + 80;
+    c.finds.push({ item: 'straw-hat', story: 'won a straw hat', prize: true, after, medal: { kind: 'silver', event: 'Arena' } });
+    let trains = 0, was = false;
+    until(() => {
+      if (!c.show) expect(c.ride?.phase).toBe('wait');
+      const now = trainIn('town', sim.time) !== null;
+      if (now && !was) trains++;
+      was = now;
+      return !!c.show;
+    });
+    expect(sim.time).toBeGreaterThanOrEqual(after);
+    expect(trains).toBeGreaterThan(0);
+    until(() => c.ride?.phase === 'aboard');
+    expect(c.finds).toHaveLength(0);
+  });
+});
