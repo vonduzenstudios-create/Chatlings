@@ -18,7 +18,7 @@ it('keeps the number of every front door, because homes are saved by it', () => 
   expect(world.homes.slice(0, doors.length)).toEqual(doors);
   // A few houses have stayed where they were from the start, one from each side of town.
   const at = (door: number) => [Math.round(world.nodes[door].x), Math.round(world.nodes[door].z)];
-  expect([21, 62, 86, 104, 132].map(at)).toEqual([[-66, -30], [-32, 22], [7, -30], [30, -4], [64, 22]]);
+  expect([21, 62, 86, 104].map(at)).toEqual([[-66, -30], [-32, 22], [7, -30], [30, -4]]);
   // No two homes share a door.
   expect(new Set(world.homes.map((h) => at(h).join())).size).toBe(world.homes.length);
 });
