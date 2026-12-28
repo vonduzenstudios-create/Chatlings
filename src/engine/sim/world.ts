@@ -183,6 +183,11 @@ export function makeWorld(seed = 7): World {
 
 function toBlocker(p: Placement): Blocker[] {
   const m = MODELS[p.model as ModelId];
+  if (p.model === 'fountain') {
+    // Low basin, slim column.
+    const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h });
+    return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
+  }
   if (!m.solid) return [];
   // The platform is only a roof on posts, so just its middle blocks the view.
   const d = p.model === 'platform' ? 1.4 : m.d;

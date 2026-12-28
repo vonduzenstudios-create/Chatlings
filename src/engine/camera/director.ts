@@ -4,7 +4,7 @@ import type { Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
-import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -120,8 +120,7 @@ export class Director {
   private watchTheView(op: Operator, dt: number) {
     const { shot, pose } = op;
     if (!shot!.subjects.length) return;
-    const f = focusOf(this.around, shot!.subjects, new THREE.Vector3());
-    op.blocked = clearView(this.blockers, pose.eye, f) ? 0 : op.blocked + dt;
+    op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
   }
 
   // --- What to show -------------------------------------------------------
@@ -132,9 +131,8 @@ export class Director {
     const before = op.shot;
     // From high above, fly down to the next subject instead of cutting.
     if (which === MAIN && before?.kind === 'city' && shot.subjects.length && op.age > 1) {
-      const seconds = 3.2 + random() * 0.8;
-      shot.rig = flyInto(op.pose, shot.rig, seconds);
-      shot.seconds += seconds;
+      shot.rig = flyInto(op.pose, shot.rig, 3.2 + random() * 0.8);
+      shot.seconds = Math.max(shot.seconds, 10);
     }
     op.begin(shot);
     if (which === MAIN) this.sinceWide = shot.wide ? 0 : this.sinceWide + 1;
@@ -217,7 +215,7 @@ export class Director {
   }
 
   private birthShot(m: Moment): Shot | null {
-    const angle = bestAngle(this.around, m.subjects, 8, 1.2, { face: 0.4 });
+    const angle = bestAngle(this.around, m.subjects, 8, 1.2, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
     if (angle === null) return null;
     const p = this.feed.people[m.subjects[0]];
     return {
@@ -237,7 +235,7 @@ export class Director {
 
     const circling = (radius: number, height: number, fov: number, more: { push?: number; rise?: number; turn?: number } = {}) => () => {
       const spin = more.turn ?? turn;
-      const angle = bestAngle(s, ids, radius, height, { turn: spin, seconds });
+      const angle = bestAngle(s, ids, radius, height, { turn: spin, seconds, push: more.push, rise: more.rise });
       return angle === null ? null : orbit(s, ids, { angle, radius, height, turn: spin, fov, push: more.push, rise: more.rise, seconds });
     };
     const alongside = (angle: number, radius: number, height: number, fov: number) => () => {
@@ -259,7 +257,7 @@ export class Director {
       ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]
       : p.speed > 0
         ? [['follow', 2, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5, planted]]
-        : [['close', 2, circling(3.6, 0.25, 36, { push: 0.12 })], ['orbit', 2, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', 1, planted]];
+        : [['close', 2, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', 1, planted]];
 
     // Try them in a random order that favours the likelier ones and avoids repeating the last move.
     const order = options
@@ -330,7 +328,7 @@ export class Director {
   private trainShot(op: Operator): Shot | null {
     const t = this.feed.time;
     const soon = trainAt(t + 7);
-    if (!trainAt(t).running || soon.atStation || !soon.running || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
+    if (!trainAt(t).running || trainAt(t).x < -115 || soon.atStation || !soon.running || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
     return {
       kind: 'train', subjects: [], seconds: 7, weight: 20, wide: true, tagRange: 30,
       rig: onTheTrain(this.around), place: () => 'On the train', caption: () => '',

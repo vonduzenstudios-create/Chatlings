@@ -195,29 +195,52 @@ export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
   return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin);
 }
 
+/** How many people would stand between the camera and its subject. */
+function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
+  const dx = Math.sin(angle), dz = Math.cos(angle);
+  return others.filter((o) => {
+    const along = (o.x - f.x) * dx + (o.z - f.z) * dz;
+    const beside = Math.abs((o.x - f.x) * dz - (o.z - f.z) * dx);
+    // The line of sight rises towards the camera, and passes over heads that are far enough below it.
+    const lineHeight = f.y + (height * along) / radius;
+    return along > 0.4 && beside < 0.75 && lineHeight < o.y + 2.1;
+  }).length;
+}
+
+/** Can everyone in the shot be seen from here? */
+export function seesAll(s: Surroundings, eye: Vec3, ids: number[]): boolean {
+  return ids.every((id) => {
+    const p = s.people[id];
+    return clearView(s.blockers, eye, { x: p.x, y: p.y + HEAD + s.lift(id), z: p.z });
+  });
+}
+
 /**
  * Finds the best side to film someone from: an open view for the whole shot, their face rather than
  * their back, sunlight on them, and a little chance. Returns null if there is no clear side.
  */
-export function bestAngle(s: Surroundings, ids: number[], radius: number, height: number, opts: { turn?: number; seconds?: number; face?: number } = {}): number | null {
+export function bestAngle(s: Surroundings, ids: number[], radius: number, height: number, opts: { turn?: number; seconds?: number; push?: number; rise?: number; face?: number } = {}): number | null {
   const f = focusOf(s, ids, new THREE.Vector3());
   const p = s.people[ids[0]];
   const turn = (opts.turn ?? 0) * (opts.seconds ?? 0);
   const eye = new THREE.Vector3();
   const later = new THREE.Vector3(f.x + Math.sin(p.yaw) * p.speed * 4, f.y, f.z + Math.cos(p.yaw) * p.speed * 4);
+  const bystanders = s.people.filter((o) => o.visible && !ids.includes(o.id) && Math.hypot(o.x - f.x, o.z - f.z) < radius + 1);
   let best: number | null = null, bestScore = -Infinity;
   for (let i = 0; i < 20; i++) {
     const a = ((i + s.random()) / 20) * Math.PI * 2;
-    const open = [0, 0.5, 1].every((k) => {
+    const open = [0, 0.25, 0.5, 0.75, 1].every((k) => {
       const from = k && p.speed ? later : f;
-      eye.set(from.x + Math.sin(a + turn * k) * radius, from.y + height, from.z + Math.cos(a + turn * k) * radius);
+      const r = radius * (1 - (opts.push ?? 0) * k);
+      eye.set(from.x + Math.sin(a + turn * k) * r, from.y + height + (opts.rise ?? 0) * k, from.z + Math.cos(a + turn * k) * r);
       aboveGround(eye);
-      return openAir(s.blockers, eye) && clearView(s.blockers, eye, from);
+      return openAir(s.blockers, eye) && seesAll(s, eye, k && p.speed ? [] : ids) && clearView(s.blockers, eye, from);
     });
     if (!open) continue;
     // With a pair, the yaw of the first points at the second, so film across it.
     const facing = Math.cos(a - p.yaw);
     const score = (ids.length === 2 ? -Math.abs(facing) : facing) * (opts.face ?? 0.8)
+      - Math.min(2, inFront(bystanders, f, a, radius, height) * 0.7)
       + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5 + s.random() * 0.7;
     if (score > bestScore) { bestScore = score; best = a; }
   }

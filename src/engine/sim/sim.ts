@@ -360,7 +360,7 @@ export class Sim {
       derby.scores.set(c.id, weight);
       if (weight > leader && leader > 0) {
         this.emit(PRIORITY.big, 'event-lead', [c], `took the derby lead with ${article(kind.name)} ${kind.name} of ${weight.toFixed(1)} lb`);
-        this.moment({ kind: 'catch', score: 74, subjects: [c.id], caption: `${c.name} takes the derby lead`, place: this.placeOf(c) });
+        this.moment({ kind: 'catch', score: 74, subjects: [c.id], caption: `${c.name} took the derby lead`, place: this.placeOf(c) });
         return;
       }
     }

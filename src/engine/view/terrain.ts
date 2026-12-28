@@ -23,7 +23,7 @@ const noise = (x: number, z: number) =>
 export function groundHeight(x: number, z: number): number {
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
   const sea = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
-  const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(20, 60, z));
+  const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(-18, 22, z)); // Low ground by the railway and the sea.
   return sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7));
 }
 
@@ -188,8 +188,7 @@ const SEA_VERTEX = /* glsl */ `
 
 const SEA_FRAGMENT = /* glsl */ `
   uniform float time;
-  uniform vec3 shallow, deep, sky, sunColor, sunDirection;
-  uniform float light;
+  uniform vec3 light, shallow, deep, sky, sunColor, sunDirection;
   varying vec3 spot;
   varying float lift;
   #include <common>
@@ -233,7 +232,7 @@ export function makeTerrain(): Terrain {
     fragmentShader: SEA_FRAGMENT,
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      time: { value: 0 }, light: { value: 1 },
+      time: { value: 0 }, light: { value: C('#ffffff') },
       shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') },
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),

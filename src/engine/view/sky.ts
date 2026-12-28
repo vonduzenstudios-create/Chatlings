@@ -18,16 +18,16 @@ export function dayTimeAt(time: number): number {
 interface Light { at: number; top: string; low: string; sun: string; power: number; fill: string; ground: string; fillPower: number; night: number }
 
 const HOURS: Light[] = [
-  { at: 0, top: '#101a38', low: '#263a62', sun: '#9db8ff', power: 0.75, fill: '#6f8fd6', ground: '#2b3350', fillPower: 0.95, night: 1 },
-  { at: 4.8, top: '#18244a', low: '#41507e', sun: '#9db8ff', power: 0.65, fill: '#7a93d2', ground: '#30384f', fillPower: 0.95, night: 1 },
+  { at: 0, top: '#101a38', low: '#263a62', sun: '#9db8ff', power: 1.15, fill: '#86a2e0', ground: '#3a4468', fillPower: 1.35, night: 1 },
+  { at: 4.8, top: '#18244a', low: '#41507e', sun: '#9db8ff', power: 1, fill: '#8aa3dc', ground: '#3f4865', fillPower: 1.35, night: 1 },
   { at: 6.2, top: '#6d8fc4', low: '#ffc79c', sun: '#ffb27a', power: 1.7, fill: '#b9c4e6', ground: '#6d6656', fillPower: 1.2, night: 0.35 },
   { at: 7.8, top: '#77b6e0', low: '#e4efe8', sun: '#ffe2b8', power: 2.8, fill: '#d6ebff', ground: '#8a7f62', fillPower: 1.4, night: 0 },
   { at: 12, top: '#5fb0e2', low: '#d3ecf2', sun: '#fff4dc', power: 3.2, fill: '#dff1ff', ground: '#8f8565', fillPower: 1.5, night: 0 },
   { at: 16.5, top: '#6cb0da', low: '#f1e9d2', sun: '#ffe6b4', power: 3, fill: '#d9eaf7', ground: '#8f8060', fillPower: 1.35, night: 0 },
   { at: 18.6, top: '#6a78b4', low: '#ffb27c', sun: '#ff9f5e', power: 2.4, fill: '#b3add6', ground: '#7d6656', fillPower: 1.15, night: 0.35 },
   { at: 19.8, top: '#2d3568', low: '#c0708a', sun: '#ff8f70', power: 0.9, fill: '#7f86c0', ground: '#453f58', fillPower: 1, night: 0.85 },
-  { at: 20.8, top: '#131d40', low: '#33466f', sun: '#9db8ff', power: 0.7, fill: '#6f8fd6', ground: '#2b3350', fillPower: 0.95, night: 1 },
-  { at: 24, top: '#101a38', low: '#263a62', sun: '#9db8ff', power: 0.75, fill: '#6f8fd6', ground: '#2b3350', fillPower: 0.95, night: 1 },
+  { at: 20.8, top: '#131d40', low: '#33466f', sun: '#9db8ff', power: 1.1, fill: '#86a2e0', ground: '#3a4468', fillPower: 1.35, night: 1 },
+  { at: 24, top: '#101a38', low: '#263a62', sun: '#9db8ff', power: 1.15, fill: '#86a2e0', ground: '#3a4468', fillPower: 1.35, night: 1 },
 ];
 
 const SHADOW_REACH = 92;
@@ -118,7 +118,7 @@ export class Sky {
 
     const s = terrain.sea.uniforms;
     s.time.value = time;
-    s.light.value = 1 - this.night * 0.72;
+    s.light.value.setScalar(1).lerp(this.a.copy(u.low.value).lerp(this.fill.color, 0.4), this.night * 0.85);
     s.sky.value.copy(this.a.copy(u.low.value).lerp(u.top.value, 0.4));
     s.sunColor.value.copy(this.sun.color);
     s.sunDirection.value.copy(this.sunDirection);
