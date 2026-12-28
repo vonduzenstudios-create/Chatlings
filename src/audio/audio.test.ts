@@ -8,7 +8,8 @@ import { parseNotes } from './band/theory';
 import { TIPTOE } from './band/tunes';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
 import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
-import { moodOf } from './jukebox';
+import { moodOf, type Jukebox } from './jukebox';
+import { ChairsMusic } from './chairs';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { ScrapyardSounds } from './scrapyard';
 import { CUES, groundUnder, soundOf, type TownSounds } from './town';
@@ -102,6 +103,24 @@ it('tiptoes to notes that plucked strings have', () => {
   }
 });
 
+it('stops the record in musical chairs at the very moment, and lets it stick in between', () => {
+  const done: string[] = [];
+  let time = 200;
+  const note = (what: string, wait = 0) => done.push(`${what} ${(time + wait).toFixed(2)}`);
+  const jukebox = { layOn: () => note('lay on'), putAway: () => note('put away'), needleDown: (wound: boolean) => note(wound ? 'faster' : 'play'), needleUp: (wait: number) => note('stop', wait), needleSticks: (from: number, until: number) => { note('stick', from); note('go on', until); } };
+  const chairs = new ChairsMusic(jukebox as unknown as Jukebox, { loop: () => {}, announce: () => {} } as unknown as TownSounds);
+  const run = (part: string, seconds: number, facts: object | null, stage = 'playing') => {
+    const partAt = time;
+    for (const end = time + seconds; time < end - 1e-6; time += 0.05) chairs.update({ time, status: { game: { id: 'chairs', stage, part, partAt, facts } } } as unknown as Scene);
+    return done.splice(0);
+  };
+  expect(run('', 2, null, 'gathering')).toEqual(['lay on 200.00']);
+  expect(run('music', 6, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual(['play 202.00', 'stick 204.50', 'go on 205.20', 'stop 208.00']);
+  expect(run('scramble', 3, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual([]);
+  expect(run('music', 5, { stopsAt: 216, hiccup: null, final: true })).toEqual(['faster 211.00', 'stop 216.00']);
+  expect(run('scramble', 1, null, 'won')).toEqual(['put away 216.00']);
+});
+
 describe('the music', () => {
   const at = (time: number, more: Partial<TownStatus> = {}, shot = { number: 1, kind: 'follow', subjects: [] as number[] }) => moodOf({ time, shot, status: { event: null, battle: null, brawls: [], ...more } as unknown as TownStatus });
   const event = { name: 'Fishing derby', command: '!fish', places: [], startsAt: 100 } as TownStatus['event'];
@@ -120,6 +139,14 @@ describe('the music', () => {
     expect(battle('fight', 16)).toMatchObject({ tune: 'arena', part: 'whole' });
     expect(battle('fight', 2)).toMatchObject({ part: 'last-two' });
     expect(battle('won', 1)).toEqual({ kind: 'hush' });
+  });
+
+  it('gives every game its own tune, and leaves musical chairs to its record player', () => {
+    const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: id === 'beast' ? '!defend' : `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
+    for (const id of ['hide', 'beast', 'cheese', 'ice']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
+    expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
+    expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
+    expect(game('ice', 'won', 1)).toEqual({ kind: 'hush' });
   });
 
   it('turns to a street fight only while the camera is on it', () => {

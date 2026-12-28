@@ -1,6 +1,7 @@
 import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
+import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
@@ -116,6 +117,13 @@ export interface Character {
   awakeUntil: number;
   asleep: boolean;
   restedUntil: number;
+  /** What is in their pan. */
+  cooking: Cooking | null;
+  /** What is on their plate: "Bram's trout pie". */
+  meal: string;
+  /** How much faster they learn after a meal, and until when. 0.1 is a tenth faster. */
+  fed: number;
+  fedUntil: number;
   /** Oldest first. The first one is on show while `show` is set. */
   finds: Find[];
   show: ShowOff | null;

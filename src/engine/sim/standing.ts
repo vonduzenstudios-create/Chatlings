@@ -20,7 +20,7 @@ const WALKWAY = 1.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
 
-type Place = PlaceId | 'camp';
+export type Place = PlaceId | 'camp' | 'kitchen tables';
 
 /** The spots of one place, best first, and how many people have claimed each. */
 class Claims {
@@ -53,29 +53,33 @@ class Claims {
 
 export class Standing {
   private places: Record<Place, Claims>;
-  /** The campfire is on the beach, but its spots are kept apart from the ones for fishing. */
-  private byFire: Set<Spot>;
+  /** Spots kept apart from the others at the same place: the campfire's from the ones for fishing, the tables' from the stoves'. */
+  private apart = new Map<Spot, Place>();
 
   constructor(world: World, ground: Ground) {
     const spare = spareRoom(world, ground);
     const all = Object.entries(world.spots).map(([place, spots]) => [place, new Claims([...spots, ...(spare[place as PlaceId] ?? [])])]);
     this.places = { ...Object.fromEntries(all), camp: new Claims(world.camp) } as Record<Place, Claims>;
-    this.byFire = new Set(world.camp);
+    for (const s of world.camp) this.apart.set(s, 'camp');
+    for (const [list, spots] of Object.entries(world.extra)) {
+      this.places[list as Place] = new Claims([...spots, ...(spare[list as Place] ?? [])]);
+      for (const s of this.places[list as Place].spots) this.apart.set(s, list as Place);
+    }
   }
 
   /** How many have claimed a spot. */
   on(s: Spot) { return this.claimsOf(s).on(s); }
   claim(s: Spot) { this.claimsOf(s).change(s, 1); }
   release(s: Spot) { this.claimsOf(s).change(s, -1); }
-  private claimsOf(s: Spot) { return this.places[this.byFire.has(s) ? 'camp' : s.place]; }
+  private claimsOf(s: Spot) { return this.places[this.apart.get(s) ?? s.place]; }
 
   /** The best free spots of a place. */
   free(place: Place, most: number) { return this.places[place].free(most); }
 
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
-  find(places: PlaceId[], r: Rng): Spot {
+  find(places: Place[], r: Rng, choice = CHOICE): Spot {
     for (const p of places) {
-      const free = this.free(p, CHOICE);
+      const free = this.free(p, choice);
       if (free.length) return pick(r, free);
     }
     // The pier has no room to squeeze in.
@@ -109,7 +113,7 @@ export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Gro
 }
 
 /** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
-function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): Partial<Record<PlaceId, Spot[]>> {
+function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Ground): Partial<Record<Place, Spot[]>> {
   const taken = Object.values(spots).flat();
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
@@ -127,7 +131,8 @@ function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): P
     const xs = around.map((s) => s.x), zs = around.map((s) => s.z);
     const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, z0 = Math.min(...zs) - 1, z1 = Math.max(...zs) + 1;
     const here = walked.filter(([a, b]) => Math.max(a.x, b.x) > x0 - WALKWAY && Math.min(a.x, b.x) < x1 + WALKWAY && Math.max(a.z, b.z) > z0 - WALKWAY && Math.min(a.z, b.z) < z1 + WALKWAY);
-    const level = ground.at(around.find((s) => ground.at(s.x, s.z) !== null)!.x, around.find((s) => ground.at(s.x, s.z) !== null)!.z)!;
+    const open = around.find((s) => ground.at(s.x, s.z) !== null);
+    const level = open ? ground.at(open.x, open.z)! : around[0].y;
     for (const round of [0, 1, 2]) for (let j = 0; z0 + j * 0.62 <= z1; j++) for (let i = 0; x0 + i * 0.68 <= x1; i++) {
       if ((i % 2 ? 2 : j % 2) !== round) continue;
       const x = x0 + (i + (j % 2) / 2) * 0.68, z = z0 + j * 0.62, y = ground.at(x, z);
@@ -167,5 +172,20 @@ function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): P
   // The platform: between the others.
   const station: Spot[] = [];
   for (const s of spots.station) if (s.x + 1.65 < PLATFORM.x1 - 0.5) add(station, s, s.x + 0.825, s.z, 0);
-  return { pier, beach, dojo, square, market, station };
+
+  // The kitchen: round the pots outside when the stoves are taken, and between the tables with a bowl in the hand.
+  const kitchen: Spot[] = [], tables: Spot[] = [], pots = placements.filter((p) => p.model === 'cook_pot');
+  const nearestPot = (x: number, z: number) => pots.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+  const outside = spots.kitchen.filter((s) => pots.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 1.2));
+  if (outside.length) fill(outside, (x, z, near) => {
+    const pot = nearestPot(x, z);
+    if (Math.hypot(pot.x - x, pot.z - z) < 2.4) add(kitchen, near, x, z, Math.atan2(pot.x - x, pot.z - z));
+  });
+  const eaters = extra['kitchen tables'] ?? [], standing = eaters.filter((s) => !s.sit);
+  if (standing.length) fill(eaters, (x, z) => {
+    if (eaters.some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS) || kitchen.some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
+    const near = standing.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+    add(tables, near, x, z, (x * 7 + z * 3) % (Math.PI * 2));
+  });
+  return { pier, beach, dojo, square, market, station, kitchen, 'kitchen tables': tables };
 }
