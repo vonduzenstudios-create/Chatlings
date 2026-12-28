@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/battle';
 import type { Role } from '../brawl/brawls';
 import type { RoutePoint } from './lanes';
@@ -13,6 +13,8 @@ export interface Find {
   story: string;
   /** Won in an event, so the cameras should not miss it. */
   prize: boolean;
+  /** What they won with it: a medal, and in which event. */
+  medal?: { kind: Medal; event: string };
   /** Not before this game time. */
   after: number;
 }
@@ -114,6 +116,7 @@ export interface Character {
   arena: Fighter | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
+  medals: Medals;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
   fightsWon: number;

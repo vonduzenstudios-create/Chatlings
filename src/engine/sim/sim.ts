@@ -1,6 +1,6 @@
 import {
-  COMMANDS, item, ITEMS, material, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  COMMANDS, item, ITEMS, material, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -8,14 +8,15 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
-import type { Character, Social } from './character';
+import type { Character, Find, Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Crowd } from './crowd';
-import { Schedule, type OpenEvent } from './events';
+import { Schedule, type Contest, type OpenEvent } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
+import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
 import { MOUNTAIN_Y } from './rail';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
@@ -53,6 +54,12 @@ export const ADMIRE_FOR = 2.6;
 const STEP_TAKES = 0.45;
 /** A winner has their moment first, and shows off the prize when the cameras are done with that. */
 const PRIZE_WAITS = 11;
+/** Then silver and bronze, each in their turn. */
+const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR + 1;
+/** The champion of the arena may get a Legendary. */
+const LEGENDARY_CHANCE = 0.3;
+/** How long the screen says who won what. */
+const RESULTS_FOR = 45;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
 const MEET_DISTANCE = 2.4;
@@ -84,6 +91,8 @@ export class Sim {
   readonly arena: Arena;
   readonly brawls: Brawls;
   private diggings: Diggings;
+  /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
+  private outcome: EventResults & { at: number } = { event: '', medals: [], brackets: [], at: -Infinity };
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -121,7 +130,7 @@ export class Sim {
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
-      reward: (c, item) => this.reward(c, item, `won ${oneOf(item, item.grade)} in the arena`, true),
+      award: (c, place, entered) => this.award(c, place, bracketsFor(entered), 'arena', LEGENDARY_CHANCE),
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -520,6 +529,7 @@ export class Sim {
     const minutes = dt / 60;
     const live = this.schedule.live;
     const inEvent = activityOf(live) === c.activity;
+    if (inEvent) live!.there.add(c.id);
     for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     switch (c.activity) {
       case 'fish':
@@ -602,11 +612,11 @@ export class Sim {
   }
 
   /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
-  private reward(c: Character, item: Item, story: string, prize = false, after = 0) {
+  private reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
-    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${oneOf(item, item.grade)}`, { item: item.id });
+    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `${story.startsWith('won') ? 'won' : 'found'} ${oneOf(item, item.grade)}`, { item: item.id });
     c.owned.add(item.id);
-    c.finds.push({ item: item.id, story, prize, after });
+    c.finds.push({ item: item.id, story, prize: false, after: 0, ...won });
   }
 
   private find(c: Character, item: Item, where: string) {
@@ -623,7 +633,7 @@ export class Sim {
 
   /** They stop what they are doing and hold it up. Only when everyone has seen it do they put it on. */
   private startShow(c: Character) {
-    const [{ item: id, story, prize }] = c.finds;
+    const [{ item: id, story, prize, medal }] = c.finds;
     const { grade, name, slot } = ITEMS[id];
     const wears = gearAfter({ ...c, finds: c.finds.slice(0, 1) })[slot] === id;
     const until = this.time + SHOW_FOR, over = until + (wears ? ADMIRE_FOR : 0);
@@ -639,7 +649,7 @@ export class Sim {
     const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
     this.moment({
       kind: 'loot', score: 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
-      title: special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
+      title: medal && medal.kind !== 'gold' ? { text: c.name, note: `Won ${medal.kind} in the ${medal.event}` } : special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
     });
   }
 
@@ -840,19 +850,78 @@ export class Sim {
       this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
-    if (ended?.def.kind === 'contest') {
-      const [best] = Schedule.ranking(ended);
-      if (!best) return;
-      const winner = this.characters[best[0]];
-      const { prize, wonWith } = ended.def;
-      this.emit(PRIORITY.event, 'event-end', [winner], `won the ${prize} with ${wonWith(best[1])}`);
-      this.moment({
-        kind: 'winner', score: 95, subjects: [winner.id], caption: `${winner.name} won the ${prize}`, place: this.placeOf(winner),
-        title: { text: winner.name, note: `Won the ${prize} with ${wonWith(best[1])}` },
-      });
-      const item = rollLoot(this.r, 20);
-      this.reward(winner, item, `won ${oneOf(item, item.grade)} in the ${prize}`, true, this.time + PRIZE_WAITS);
-    }
+    if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
+    if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
+  }
+
+  /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
+  private endContest({ joined, there, scores }: OpenEvent, { prize, wonWith }: Contest) {
+    const entered = there.size;
+    if (!entered) return;
+    const ranking = Schedule.ranking({ scores });
+    const brackets = bracketsFor(entered, { joined: joined.size, placed: ranking.length });
+    const inOrder = [...ranking.map(([id]) => id), ...[...there].filter((id) => !scores.has(id))];
+    const top: Character[] = [], rest: Character[] = [];
+    inOrder.forEach((id, i) => {
+      const c = this.characters[id];
+      const place = i + 1;
+      const got = this.award(c, place, brackets, prize, 0, this.time + PRIZE_WAITS + i * NEXT_MEDAL);
+      if (i === 0 && ranking.length) {
+        const won = `won the ${prize} with ${wonWith(ranking[0][1])}`;
+        this.emit(PRIORITY.event, 'event-end', [c], `${won}, and got ${got}`);
+        this.moment({
+          kind: 'winner', score: 95, subjects: [id], caption: `${c.name} won the ${prize}`, place: this.placeOf(c),
+          title: { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
+        });
+        return;
+      }
+      const text = `${i < ranking.length ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${prize}, and got ${got}`;
+      if (bracketAt(brackets, place).medal) this.emit(PRIORITY.big, 'medal', [c], text);
+      else if (c.userId) {
+        (i < ranking.length && place < brackets.at(-1)!.from ? top : rest).push(c);
+        this.note(c, text, true);
+        this.tell({ at: this.time, kind: 'prize', who: [personRef(c)], text, place: this.placeOf(c), priority: PRIORITY.milestone });
+      }
+    });
+    if (!ranking.length) this.showResults(brackets);
+    // One line for all of them together, because a line each would fill the ticker for an hour.
+    this.thank(top, `won top prizes in the ${prize}`);
+    this.thank(rest, `got prizes in the ${prize}`);
+  }
+
+  /** Names a few people on the ticker, whoever it is this time, and counts the others. */
+  private thank(people: Character[], text: string) {
+    if (!people.length) return;
+    const first = Math.floor(this.r() * people.length);
+    const names = [...people.slice(first), ...people.slice(0, first)].slice(0, 3).map((c) => c.name);
+    const more = people.length - names.length;
+    this.ticker.push({ priority: PRIORITY.milestone, names, text: more ? `and ${more.toLocaleString('en')} more ${text}` : text }, this.time);
+  }
+
+  /** Pays someone what their place in an event is worth. Returns what they got, apart from the item that they will show off. */
+  private award(c: Character, place: number, brackets: Bracket[], event: string, legendary: number, after = 0): string {
+    const bracket = bracketAt(brackets, place);
+    const { medal } = bracket;
+    c.coins += bracket.coins;
+    const item = prizeItem(this.r, bracket, legendary);
+    if (item) this.reward(c, item, `won ${oneOf(item, item.grade)} in the ${event}`, medal ? { prize: true, after, medal: { kind: medal, event } } : {});
+    if (!medal) return coins(bracket.coins);
+    c.medals[medal]++;
+    this.outcome.medals.push({ medal, name: c.name, player: c.userId !== null, coins: bracket.coins });
+    if (medal === 'gold') this.showResults(brackets);
+    return `a ${medal} medal and ${coins(bracket.coins)}`;
+  }
+
+  private showResults(brackets: Bracket[]) {
+    this.outcome.brackets = bracketRows(brackets);
+    this.outcome.at = this.time;
+  }
+
+  /** Who won what, for a while after an event. */
+  get results(): EventResults | null {
+    const { at, event, medals, brackets } = this.outcome;
+    if (this.time - at > RESULTS_FOR) return null;
+    return { event, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
   }
 
   /** Notices a new season, or a change in the weather. */
@@ -989,7 +1058,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: c.bestArenaFinish,
+      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals },
     };
   }
 
@@ -1011,7 +1080,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), pace: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());

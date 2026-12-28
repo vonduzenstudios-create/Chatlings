@@ -1,4 +1,5 @@
 import type { TickerLine } from './gameEvents';
+import type { Medal } from './people';
 
 /** What the engine tells the stream screen. Everything is ready to show; the screen does no game logic. */
 
@@ -61,6 +62,16 @@ export interface BrawlState {
   taken: number;
 }
 
+/** Who won what in the event that has just ended. */
+export interface EventResults {
+  /** "Fishing derby" */
+  event: string;
+  /** Best first. `coins` is what each of them got. */
+  medals: { medal: Medal; name: string; player: boolean; coins: number }[];
+  /** Everyone after the medals. `coins` is for each person. */
+  brackets: { label: string; people: number; coins: number }[];
+}
+
 export interface StreamState {
   /** Game time in seconds. */
   time: number;
@@ -75,6 +86,10 @@ export interface StreamState {
   upcoming: { name: string; command: string; startsIn: number; joined: number | null }[];
   /** The latest people to enter the arena, newest first. Empty unless its entries are open. `ago` is in seconds. */
   entrants: { name: string; player: boolean; ago: number }[];
+  /** Coins to be won in the event that people can join now. It grows with everyone who joins. Null when there is none. */
+  pool: number | null;
+  /** Shown for a while after each event. */
+  results: EventResults | null;
   arena: ArenaState | null;
   brawl: BrawlState | null;
   /** The event going on now, best score first. For the arena `endsIn` is 0, because nobody knows. */

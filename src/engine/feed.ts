@@ -4,6 +4,7 @@ import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import { poolOf } from './sim/prizes';
 import { sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
@@ -68,7 +69,7 @@ export interface BattleStatus {
   star: number | null;
 }
 
-export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena'> & {
+export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'pool' | 'results'> & {
   battle: BattleStatus | null;
   brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
@@ -146,6 +147,8 @@ export class LocalFeed implements TownFeed {
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
       },
       entrants: arena.phase === 'entries' ? arena.entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
+      pool: open && poolOf(open.joined.size),
+      results: this.sim.results,
       arena: arenaState(arena, time),
       battle: arena.phase === 'closed' ? null : {
         phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,

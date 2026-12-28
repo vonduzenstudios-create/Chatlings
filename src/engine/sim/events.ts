@@ -50,6 +50,8 @@ export interface OpenEvent {
   end: number;
   /** Everyone who has set out for it since people began to gather. */
   joined: Set<number>;
+  /** Everyone who was there and did something while it was on. They all get a prize. The arena keeps its own count. */
+  there: Set<number>;
   scores: Map<number, number>;
 }
 
@@ -83,7 +85,7 @@ export class Schedule {
     }
     if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: def.kind === 'arena' ? Infinity : start + EVENT_TIMING.lasts, joined: new Set(), scores: new Map() };
+      this.open = { def, start, end: def.kind === 'arena' ? Infinity : start + EVENT_TIMING.lasts, joined: new Set(), there: new Set(), scores: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {
@@ -96,7 +98,7 @@ export class Schedule {
   }
 
   /** Best scores first. */
-  static ranking(e: OpenEvent): [number, number][] {
+  static ranking(e: Pick<OpenEvent, 'scores'>): [number, number][] {
     return [...e.scores].sort((a, b) => b[1] - a[1]);
   }
 }

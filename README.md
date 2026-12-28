@@ -55,6 +55,16 @@ Whatever people gather to use later (wood, ore, raw fish) is a row in `src/share
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
 
+## Prizes
+
+`src/engine/sim/prizes.ts` says what an event pays, with the numbers at the top. Every event uses it, so a new contest in `events.ts` needs nothing here.
+
+- The pool is 400 coins and 15 more for everyone who joins. The first three get a medal and an Epic, a Rare and an Uncommon item. The champion of the arena has a 30% chance of a Legendary instead.
+- After the medals it goes by percentages: 60 coins and an ordinary find for the top 5%, 30 coins for the next 5%, and 10 coins for everyone else who was there. Each part rounds up, so an event with ten people still has somebody in all of them.
+- What is left of the pool goes to the medals, split 50/30/20.
+- Someone without a score, such as an angler who caught nothing, only gets the prize for taking part.
+- `Sim.award` pays one person, `Sim.results` is what the screen shows afterwards, and `Character.medals` counts what they have won. A street fight can take the coins, but never a medal.
+
 ## Saved characters
 
 With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.

@@ -11,6 +11,12 @@ export const MAX_SKILL = 1000;
 /** Active minutes needed to go from one level to the next: one minute, plus a little more each time. */
 export const minutesForNext = (level: number) => 1 + level / 25;
 
+/** For the first three places in an event, best first. */
+export const MEDALS = ['gold', 'silver', 'bronze'] as const;
+export type Medal = (typeof MEDALS)[number];
+/** How many someone has won of each. */
+export type Medals = Record<Medal, number>;
+
 /** What a character is busy with. */
 export type Activity = 'fish' | 'train' | 'mine' | 'work' | 'home' | 'bank' | 'hangout';
 
@@ -73,6 +79,7 @@ export interface CharacterProfile {
   rivals: string[];
   /** Best place in an arena match. Null until they have been in one. */
   bestArenaFinish: number | null;
+  medals: Medals;
 }
 
 export type EquipResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'not-owned' | 'wrong-slot' };

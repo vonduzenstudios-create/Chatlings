@@ -90,7 +90,7 @@ describe('mining', () => {
     sim.tick(100);
     expect(sim.schedule.live!.scores.size).toBeGreaterThan(8);
     while (sim.schedule.live) sim.tick(1);
-    expect(seen.find((e) => e.kind === 'event-end')!.text).toMatch(/^won the gold rush with \d+ ore$/);
+    expect(seen.find((e) => e.kind === 'event-end')!.text).toMatch(/^won the gold rush with \d+ ore, and got a gold medal and [\d,]+ coins$/);
   });
 });
 
