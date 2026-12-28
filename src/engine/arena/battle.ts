@@ -44,6 +44,10 @@ export interface Host {
 
 export interface Knockout { name: string; player: boolean; by: string | null; at: number }
 
+/** How much the fighting skills weigh: 0 is not at all. Both are small on purpose, see the test about strong fighters. */
+const EDGE = 0.05;
+/** Toughness that would halve every blow. The most anyone can have is 1000. */
+const TOUGH = 20000;
 const REACH = 1.45;
 /** Health won back by knocking someone out, and for every second in a hiding place. */
 const BREATHER = 25;
@@ -759,6 +763,9 @@ export class Arena {
     return host.skill(f.c, 'Self-defense') + (f.weapon ? host.skill(f.c, 'Weapons') : 0);
   }
 
+  /** What skill adds to the chance of a hit. It tilts the odds but never decides them, and small steps add up over a whole battle. */
+  private edge(f: Fighter, o: Fighter) { return EDGE * (winChance(this.might(f), this.might(o)) - 0.5); }
+
   private strike(f: Fighter, time: number) {
     const { random } = this.host;
     // A bow is no use up close, so its owner kicks.
@@ -776,8 +783,7 @@ export class Arena {
     if (!o || o.stage !== 'fighting' || o.upAt > time || gap(o.c, f.c) > REACH + 0.7) return;
     const surprise = time < f.surpriseUntil;
     f.surpriseUntil = 0;
-    // Skill tilts the odds but never decides them.
-    if (!surprise && random() > 0.38 + 0.34 * winChance(this.might(f), this.might(o))) {
+    if (!surprise && random() > 0.55 + this.edge(f, o)) {
       if (random() < 0.3) this.dodge(o, f.c, time);
       return;
     }
@@ -787,7 +793,7 @@ export class Arena {
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
     const { random } = this.host;
-    o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / 2500));
+    o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
     o.hitAt = time;
     if (o.mode === 'hide' || o.health < o.nerve) o.thinkAt = time;
@@ -858,7 +864,7 @@ export class Arena {
     if (!o || o.stage !== 'fighting') return;
     const d = gap(o.c, c), lands = time + d / aim.speed;
     // Hard to hit from far away, on the run, or in a bush.
-    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + 0.24 * (winChance(this.might(f), this.might(o)) - 0.5);
+    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + this.edge(f, o);
     const hit = random() < chance && o.upAt < time;
     const lead = o.speed * (lands - time);
     let x = o.c.x + Math.sin(o.c.heading) * lead, z = o.c.z + Math.cos(o.c.heading) * lead;

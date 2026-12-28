@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME } from '../arena/island';
+import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
@@ -113,6 +113,26 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   expect(titles.at(-1)).toBe(sim.arena.winner);
   expect(onOtherFighters).toBeGreaterThan(50);
 });
+
+it('never puts a camera inside a rock, a tree or a ruin on the arena island', () => {
+  let frames = 0, inside = 0;
+  for (const seed of [3, 4, 5]) {
+    const { sim, feed, director } = film(seed);
+    while (sim.arena.phase !== 'won') {
+      sim.tick(STEP);
+      feed.sync();
+      director.update(STEP, feed.takeMoments(), feed.status());
+      if (sim.arena.phase !== 'fight') continue;
+      for (const { position: eye } of [director.mainCamera, director.altCamera]) {
+        if (!onIsland(eye.z)) continue;
+        frames++;
+        if (sim.arena.island.bulky.some((b) => eye.y < b.top + 0.1 && Math.hypot(eye.x - b.x, eye.z - b.z) < b.r + 0.3)) inside++;
+      }
+    }
+  }
+  expect(frames).toBeGreaterThan(3000);
+  expect(inside / frames).toBeLessThan(0.002);
+}, 30_000);
 
 it('gives a street fight the main camera from the first shove to the winner, but never over an event', () => {
   const { sim, feed, director } = film(5);
