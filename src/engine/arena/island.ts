@@ -38,6 +38,11 @@ interface Hill { x: number; z: number; r: number; h: number }
 
 const CELL = 4;
 
+/** Something round to keep a camera out of. */
+export interface Bulk { x: number; z: number; r: number; /** Height of its top. */ top: number; /** Low enough to rise over it. Around anything else, a camera has to go. */ low: boolean }
+
+const BULKY = new Set<ModelId>(['ruin', 'boulder', 'rock', 'bush', 'barricade', 'tree_pine', 'tree_oak', 'tree_palm', 'champion_statue']);
+
 export class Island {
   readonly x = MIDDLE_X;
   readonly z: number;
@@ -48,6 +53,8 @@ export class Island {
   readonly hides: { x: number; z: number }[] = [];
   /** Things that a camera can't look through. */
   readonly blockers: Blocker[] = [];
+  /** Everything large enough to fill the picture when a camera gets too close to it. */
+  readonly bulky: Bulk[] = [];
   readonly hills: Hill[] = [];
   /** Squares of ground are numbered row by row, `side` to a row. */
   readonly cell = CELL;
@@ -121,7 +128,7 @@ export class Island {
 
   private grow() {
     const r = makeRng(this.seed);
-    const { placements, obstacles, hides, blockers, hills } = this;
+    const { placements, obstacles, hides, blockers, bulky, hills } = this;
     /** How many times more of everything than on the smallest island. */
     const much = (this.r / SMALLEST) ** 2;
 
@@ -140,9 +147,14 @@ export class Island {
     const put = (model: ModelId, x: number, z: number, scale = 1, yaw = r() * Math.PI * 2) => {
       placements.push({ model, x, y: this.heightAt(x, z) - 0.04, z, yaw, scale, seed: Math.floor(r() * 1e6) });
       const m = MODELS[model];
+      const half = (Math.max(m.w, m.d) * scale) / 2 + 0.2, top = this.heightAt(x, z) + m.h * scale;
+      if (BULKY.has(model)) {
+        const low = m.h * scale < 1.7, room = half + (low ? 0 : 0.8);
+        bulky.push({ x, z, r: half - 0.2, top, low });
+        blockers.push({ x0: x - room, x1: x + room, z0: z - room, z1: z + room, h: top, open: true });
+      }
       if (!m.solid) return;
-      const half = (Math.max(m.w, m.d) * scale) / 2 + 0.2;
-      blockers.push({ x0: x - half, x1: x + half, z0: z - half, z1: z + half, h: this.heightAt(x, z) + m.h * scale });
+      blockers.push({ x0: x - half, x1: x + half, z0: z - half, z1: z + half, h: top });
     };
     /** A random point on the grass, at least `from` metres from the middle. */
     const spot = (from: number, to = this.grass) => {

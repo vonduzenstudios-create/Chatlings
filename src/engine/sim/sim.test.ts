@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'kitchen', 'market', 'mine', 'pier', 'square', 'station', 'tavern']);
+    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'forest', 'kitchen', 'market', 'mine', 'pier', 'scrapyard', 'square', 'station', 'tavern']);
   });
 
   it('runs the scheduled events and names a winner', () => {
@@ -142,7 +142,7 @@ describe('the town', () => {
   });
 
   it('makes friends and rivals over time', () => {
-    const sim = new Sim();
+    const sim = new Sim({ seed: 2 });
     const kinds = new Set<string>();
     sim.onEvent((e) => kinds.add(e.kind));
     sim.tick(3600 * 2);

@@ -54,6 +54,9 @@ export class Lanes {
     return room;
   }
 
+  /** Metres from one node to another along the shortest way. */
+  length(from: number, to: number) { return (this.ways[to] ??= this.work(to)).lengths[from]; }
+
   /** `habit`, from 0 to 1, is how far to the right this person likes to walk. */
   leg(a: number, b: number, habit: number): Leg {
     const p = this.nodes[a], q = this.nodes[b];

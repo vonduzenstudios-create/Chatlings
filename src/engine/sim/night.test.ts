@@ -26,7 +26,7 @@ describe('at night', () => {
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
-    // Some have a long way home.
+    // The last of them come all the way from the forest.
     until(sim, 2);
     const beds = sim.characters.filter(inBed);
     expect(beds.length).toBeGreaterThan(30);
@@ -34,7 +34,7 @@ describe('at night', () => {
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);
-    // Whoever is out cold after a street fight gets up later.
+    // Whoever was knocked out on the way to bed is still lying there.
     expect(sim.characters.filter((c) => c.abed && !c.brawl)).toHaveLength(0);
   });
 
@@ -122,6 +122,9 @@ describe('people without a home', () => {
     const sim = new Sim({ residents: 0 });
     noEvents(sim);
     const c = say(sim, 'Dan', 'birth');
+    // Not up at the mine, where they would sleep in the bunkhouse.
+    until(sim, 19.5);
+    say(sim, 'Dan', 'fish').awakeUntil -= STAYS_UP_FOR;
     until(sim, 20.55);
     c.turnAt = sim.time;
     until(sim, 1);
@@ -159,7 +162,8 @@ describe('people without a home', () => {
   it('stay up when there is no room by the fire, and never share a place', () => {
     const sim = new Sim({ residents: 0 });
     noEvents(sim);
-    for (let i = 0; i < 60; i++) say(sim, `v${i}`, 'birth');
+    // By the sea, so that nobody has far to go.
+    for (let i = 0; i < 60; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'fish'); }
     until(sim, 20.55);
     for (const c of sim.characters) c.turnAt = sim.time;
     // Time enough for the last of them to walk there, also if they stop to talk on the way.

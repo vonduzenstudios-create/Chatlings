@@ -429,6 +429,37 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* What there is to win, across from how many are in. */
+.ev-pool {
+  margin-left: auto;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 26px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.ev-medal {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border: 4px solid var(--rim);
+  border-radius: 50%;
+  background: var(--metal);
+}
+.ev-medal.is-gold {
+  --metal: #f7c744;
+  --rim: #c98f1d;
+}
+.ev-medal.is-silver {
+  --metal: #dfe5e8;
+  --rim: #98a5ab;
+}
+.ev-medal.is-bronze {
+  --metal: #d78f57;
+  --rim: #9c5c2e;
+}
 .ev-scores {
   flex: none;
   display: flex;
@@ -443,7 +474,7 @@
 }
 .ev-score {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 12px;
   font-size: 30px;
   white-space: nowrap;

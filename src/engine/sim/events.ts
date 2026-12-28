@@ -1,4 +1,5 @@
 import type { Activity, PlaceId } from '../../shared';
+import type { GameId } from '../games/game';
 
 interface EventBase {
   id: string;
@@ -25,14 +26,21 @@ export interface Contest extends EventBase {
 /** The battle in src/engine/arena. It begins in the town square's sky, and lasts until one fighter is left. */
 export interface ArenaEvent extends EventBase { kind: 'arena' }
 
-export type EventDef = Contest | ArenaEvent;
+/** A game with rules of its own, from src/engine/games. Its id is the game's. It lasts until somebody has won. */
+export interface GameEventDef extends EventBase { kind: 'game'; id: GameId }
+
+export type EventDef = Contest | ArenaEvent | GameEventDef;
 
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
  * The gold rush needs time for a train ride.
+ *
+ * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
+ * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
+ * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 170 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 170, forgives: 5 };
 
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },
@@ -40,16 +48,20 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
+  // It is a long walk, so people get more time to come.
+  { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }
 export interface OpenEvent {
   def: EventDef;
   start: number;
-  /** Infinity for the arena, until it has a winner. */
+  /** Infinity for the arena and for games, until there is a winner. */
   end: number;
   /** Everyone who has set out for it since people began to gather. */
   joined: Set<number>;
+  /** Everyone who was there and did something while it was on. They all get a prize. The arena keeps its own count. */
+  there: Set<number>;
   scores: Map<number, number>;
 }
 
@@ -60,6 +72,8 @@ export class Schedule {
   open: OpenEvent | null = null;
   private started = false;
   private count = 0;
+  /** Seconds that everything has been put off by. */
+  private late = 0;
 
   constructor() { this.fill(); }
 
@@ -68,9 +82,24 @@ export class Schedule {
 
   private fill() {
     while (this.upcoming.length < 5) {
-      this.upcoming.push({ def: EVENTS[this.count % EVENTS.length], start: EVENT_TIMING.first + this.count * EVENT_TIMING.every });
+      this.upcoming.push({ def: EVENTS[this.count % EVENTS.length], start: EVENT_TIMING.first + this.count * EVENT_TIMING.every + this.late });
       this.count++;
     }
+  }
+
+  /** For trying things out: puts this event in front of all the others, unless one is open already. */
+  bringForward(id: string, now: number): boolean {
+    const def = EVENTS.find((e) => e.id === id);
+    if (!def || this.open) return false;
+    this.upcoming.unshift({ def, start: now + def.gathers });
+    const [first, second] = this.upcoming;
+    // Leave time for it to finish.
+    const wait = first.start + EVENT_TIMING.every - second.start;
+    if (wait > 0) {
+      for (const e of this.upcoming.slice(1)) e.start += wait;
+      this.late += wait;
+    }
+    return true;
   }
 
   /** Advance to `now`. Returns what changed, if anything did. */
@@ -83,7 +112,7 @@ export class Schedule {
     }
     if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: def.kind === 'arena' ? Infinity : start + EVENT_TIMING.lasts, joined: new Set(), scores: new Map() };
+      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {
@@ -96,7 +125,7 @@ export class Schedule {
   }
 
   /** Best scores first. */
-  static ranking(e: OpenEvent): [number, number][] {
+  static ranking(e: Pick<OpenEvent, 'scores'>): [number, number][] {
     return [...e.scores].sort((a, b) => b[1] - a[1]);
   }
 }

@@ -121,4 +121,24 @@ describe('taking the train', () => {
     expect(c.ride).toBe(null);
     until(() => c.phase === 'doing');
   });
+
+  it('lets trains go by for a medal winner, until the cameras have been to them', () => {
+    const { sim, say, c, until } = town();
+    say('mine');
+    until(() => c.ride?.phase === 'wait' && !c.moving);
+    const after = sim.time + 80;
+    c.finds.push({ item: 'straw-hat', story: 'won a straw hat', prize: true, after, medal: { kind: 'silver', event: 'Arena' } });
+    let trains = 0, was = false;
+    until(() => {
+      if (!c.show) expect(c.ride?.phase).toBe('wait');
+      const now = trainIn('town', sim.time) !== null;
+      if (now && !was) trains++;
+      was = now;
+      return !!c.show;
+    });
+    expect(sim.time).toBeGreaterThanOrEqual(after);
+    expect(trains).toBeGreaterThan(0);
+    until(() => c.ride?.phase === 'aboard');
+    expect(c.finds).toHaveLength(0);
+  });
 });

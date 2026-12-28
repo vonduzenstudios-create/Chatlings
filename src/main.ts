@@ -24,6 +24,9 @@ function localTown(): Source {
   const oneOf = <T extends string>(list: readonly T[], word: string | null) => list.find((x) => x === word);
   const season = oneOf(SEASONS, query.get('season')), weather = oneOf(WEATHER_KINDS, query.get('weather')), hour = query.get('hour');
   if (season || weather || hour) town.visit({ season, weather, hour: hour ? Number(hour) : undefined });
+  // ?event=derby, or the id of any other event: people start to gather for it right away.
+  const event = query.get('event');
+  if (event) town.sim.schedule.bringForward(event, town.sim.time + 1);
   void chat.start();
   // For trying things from the browser console: town.say('Dan', '!birth')
   Object.assign(testing, { sim: town.sim, say, visit: (want: Parameters<LocalTown['visit']>[0]) => town.visit(want) });

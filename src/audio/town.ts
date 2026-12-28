@@ -4,11 +4,13 @@ import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
+import { CREAKS } from '../engine/sim/woodland';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, Vec3 } from '../shared';
+import { ScrapyardSounds } from './scrapyard';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, shout, sob, voiceOf, type Mood } from './effects/voices';
+import { babble, grunt, shout, sob, timber, voiceOf, type Mood } from './effects/voices';
 
 /** What the main camera can hear: the sea, the train, footsteps, people talking. Everything fades with distance. */
 
@@ -20,7 +22,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -41,11 +43,19 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   chop: { every: 1.5, at: [[0.96, 'axe']] },
   cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
+  sneak: { every: 1.1, at: [[0, 'tiptoe'], [0.55, 'tiptoe']] },
+  shuffle: { every: 0.4, at: [[0, 'box']] },
+  load: { every: 5, at: [[1.9, 'rummage'], [3.6, 'rummage']] },
   'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
   sob: { every: 3.6, at: [[1.85, 'sob']] },
   sleep: { every: 4, at: [[0.4, 'snore']] },
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
+
+const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull' };
+
+/** Seconds from when a tree begins to topple. */
+const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
 
 /** Where the tunnel goes into the mountain. */
 const TUNNEL = { x: PLOTS.mine.x, y: PLOTS.mine.y + 1, z: PLOTS.mine.z - 7 };
@@ -74,7 +84,12 @@ export class TownSounds {
   private landing = new Map<number, number>();
   private island: Island = islandOf(FIRST_ISLAND);
 
-  constructor(private desk: Desk, private random: () => number = Math.random) {}
+  /** The trees that are down, and how much of their fall has been heard. */
+  private falls = new Map<number, { at: number; heard: number }>();
+  private scrapyard = new ScrapyardSounds(this);
+
+  /** `tiptoe` is told of every quiet step that the main camera follows. */
+  constructor(private desk: Desk, private tiptoe: () => void = () => {}, private random: () => number = Math.random) {}
 
   update(scene: Scene, dt: number) {
     this.now += dt;
@@ -82,11 +97,13 @@ export class TownSounds {
     this.lightning(scene);
     this.nowAndThen(scene);
     this.people(scene);
+    this.scrapyard.update(scene);
+    this.trees(scene);
   }
 
   // --- Playing sounds -----------------------------------------------------
 
-  private heard(scene: Scene, at: Vec3, reference: number): Heard {
+  heard(scene: Scene, at: Vec3, reference: number): Heard {
     const { eye, right } = scene;
     const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
     const distance = Math.hypot(dx, dy, dz);
@@ -117,9 +134,9 @@ export class TownSounds {
   }
 
   /** Play something at a place in the world. */
-  at(scene: Scene, name: OneShot, place: Vec3, level: number, reference = 9, wait = 0) {
+  at(scene: Scene, name: OneShot, place: Vec3, level: number, reference = 9, wait = 0, vary = 0.12) {
     const h = this.heard(scene, place, reference);
-    if (h.level * level > 0.004) this.emit(this.shot(name), h.level * level, h.pan, { rate: 0.94 + this.random() * 0.12, far: 1 - h.level, wait });
+    if (h.level * level > 0.004) this.emit(this.shot(name), h.level * level, h.pan, { rate: 1 + (this.random() - 0.5) * vary, far: 1 - h.level, wait });
   }
 
   /** Play something for the whole audience, wherever the camera is. */
@@ -144,7 +161,7 @@ export class TownSounds {
 
   // --- Things that go on --------------------------------------------------
 
-  private loop(name: LoopName, level: number, pan = 0, rate = 1) {
+  loop(name: LoopName, level: number, pan = 0, rate = 1) {
     let l = this.loops.get(name);
     if (!l) {
       if (level < 0.004) return;
@@ -187,6 +204,8 @@ export class TownSounds {
     const { rain, wind } = climate;
     this.loop('breeze', 0.05 + 0.07 * high + (onIsland ? 0.08 : 0) + 0.12 * wind);
     this.loop('highWind', 0.2 * high + (onIsland && battle ? 0.05 : 0) + 0.12 * wind ** 2);
+    const { forest } = PLOTS, toTrees = Math.hypot(Math.max(0, Math.abs(eye.x - forest.x) - forest.w / 2), Math.max(0, Math.abs(eye.z - forest.z) - forest.d / 2));
+    this.loop('leaves', (0.07 + 0.2 * wind) / (1 + (Math.hypot(toTrees, Math.max(0, up - 8)) / 22) ** 2));
     this.loop('howl', 0.1 * Math.max(0, wind - 0.45) / 0.55);
     // From high up the drops can't be told apart, but it still pours.
     this.loop('rain', 0.19 * Math.sqrt(rain) * (1 - 0.6 * high));
@@ -293,6 +312,11 @@ export class TownSounds {
     if (Math.hypot(eye.x - TUNNEL.x, eye.z - TUNNEL.z) < 45) {
       if (seldom('drip', 1, 5)) this.at(scene, 'drip', TUNNEL, 0.16, 12);
       if (seldom('cart', 14, 40)) this.at(scene, 'cart', TUNNEL, 0.2, 12);
+    }
+    if (seldom('animal', 2.5, 9)) {
+      const close = scene.animals.filter((a) => a.clip !== 'sleep' && Math.hypot(a.x - eye.x, a.y - eye.y, a.z - eye.z) < EARSHOT);
+      const one = close[Math.floor(this.random() * close.length)];
+      if (one) this.at(scene, CALLS[one.kind], one, 0.24, 9);
     }
     if (seldom('ship', 240, 600)) quietly('shipHorn', 0.07);
   }
@@ -404,6 +428,14 @@ export class TownSounds {
       case 'knife':
         if (this.random() < 0.3 && this.rested('knife', 3)) this.at(scene, 'knife', head, 0.14, 7);
         return;
+      case 'tiptoe':
+        this.at(scene, scene.climate.snowCover > 0.3 && p.z < 150 ? 'snow' : groundUnder(p), p, 0.07, 6);
+        if (scene.shot.kind.startsWith('sneak') && scene.shot.subjects[0] === p.id) this.tiptoe();
+        return;
+      case 'box': return this.at(scene, 'box', p, 0.09, 6);
+      case 'rummage':
+        if (p.pose === 'rummage') this.at(scene, 'scrap', { x: p.x, y: 0.6, z: p.z }, 0.26, 9);
+        return;
       case 'shout':
         if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));
         return;
@@ -435,6 +467,29 @@ export class TownSounds {
     this.emit(buffer, h.level * level, h.pan, { far: 1 - h.level });
   }
 
+  /** It creaks, somebody shouts, and it falls. */
+  private trees(scene: Scene) {
+    const { status: { felled }, trees, time, people } = scene;
+    for (const { tree, at, by } of felled) {
+      let fall = this.falls.get(tree);
+      if (fall?.at !== at) this.falls.set(tree, (fall = { at, heard: 0 }));
+      const { x, y, z, wood } = trees[tree], elder = wood === 'elder';
+      for (; fall.heard < FALL.length && time >= at + FALL[fall.heard][0]; fall.heard++) {
+        const [when, what] = FALL[fall.heard];
+        // Old news: the page has just opened, or was asleep.
+        if (time - at - when > 0.7) continue;
+        // The band stops for the giant one.
+        if (elder && what === 'creak' && scene.shot.kind === 'timber') this.desk.duck(0.15, CREAKS + 3);
+        if (what === 'creak') this.at(scene, 'creak', { x, y: y + 1.5, z }, elder ? 0.7 : 0.5, elder ? 30 : 14, 0, 0);
+        else if (what === 'fall') this.at(scene, elder ? 'giantFall' : 'treeFall', { x, y: y + 2, z }, elder ? 0.95 : 0.7, elder ? 45 : 18, 0, 0);
+        else {
+          const p = people.find((p) => p.id === by);
+          if (p) this.voice(scene, p, 'timber', 0.8, () => timber(voiceOf(p.id), this.random));
+        }
+      }
+    }
+  }
+
   /** Crates come down under a parachute, and land with a crunch. */
   private crates(scene: Scene) {
     const { supplies } = scene.status.battle!;
@@ -458,14 +513,15 @@ export function soundOf(weapon: ItemId): OneShot {
   return METAL.has(weapon) ? 'clang' : 'bonk';
 }
 
-const onMine = ({ x, z }: { x: number; z: number }) => Math.abs(x - PLOTS.mine.x) < PLOTS.mine.w / 2 && Math.abs(z - PLOTS.mine.z) < PLOTS.mine.d / 2;
+const onPlot = (p: { x: number; z: number; w: number; d: number }, x: number, z: number) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2;
 
 /** What someone is walking on. */
-export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' {
+export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
   if (z > 150) return 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (onPlatform(x, z)) return 'wood';
   if (z > 41) return 'sand';
-  if (onMine({ x, z })) return 'stone';
+  if (onPlot(PLOTS.mine, x, z)) return 'stone';
+  if (onPlot(PLOTS.scrapyard, x, z)) return 'dirt';
   return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';
 }

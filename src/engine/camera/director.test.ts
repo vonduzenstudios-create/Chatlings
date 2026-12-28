@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME } from '../arena/island';
+import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
@@ -54,6 +54,31 @@ it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its
   expect(kinds.at(-1)).toBe('winner');
 });
 
+it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
+  const { sim, feed, director } = film(seed);
+  // A street fight would keep the camera.
+  sim.brawls.mayStart = () => false;
+  sim.tick(EVENT_TIMING.first + EVENT_TIMING.every + EVENT_TIMING.lasts - 2);
+  feed.sync();
+  feed.takeMoments();
+  const shows = new Set<number>(), filmed = new Set<number>(), titles = new Set<string>();
+  for (const until = sim.time + 80; sim.time < until; ) {
+    sim.tick(STEP);
+    feed.sync();
+    const moments = feed.takeMoments();
+    // One that begins at the very end can't be filmed any more.
+    if (sim.time < until - 10) for (const m of moments) if (m.medal) shows.add(m.subjects[0]);
+    director.update(STEP, moments, feed.status());
+    const { kind, subjects } = director.showing('main');
+    if (kind === 'loot') filmed.add(subjects[0]);
+    const title = director.title();
+    if (title) titles.add(title.note.replace(/ with .*/, ''));
+  }
+  expect(shows.size).toBeGreaterThanOrEqual(2);
+  for (const id of shows) expect(filmed).toContain(id);
+  expect(titles).toContain('Won the fishing derby');
+});
+
 it('films the arena from the call to fight to the winner, and nothing else once the battle is on', () => {
   const { sim, feed, director } = film(3);
   const kinds: string[] = [];
@@ -66,8 +91,9 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     director.update(STEP, feed.takeMoments(), status);
     const main = director.info('main', STEP);
     const { kind, subjects } = director.showing('main');
-    // The moment the battle closes, the camera may be back in town.
-    if (kinds.at(-1) !== kind && !kinds.includes('winner')) kinds.push(kind);
+    // Once it is over, the camera may turn to something else in the same moment.
+    const over = sim.arena.phase === 'closed' && feed.time > EVENT_TIMING.first;
+    if (kinds.at(-1) !== kind && !over) kinds.push(kind);
     const title = director.title();
     if (title && titles.at(-1) !== title.text) titles.push(title.text);
     if (kinds.includes('winner') && status.battle) expect(kind).toBe('winner');
@@ -88,6 +114,26 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   expect(titles.at(-1)).toBe(sim.arena.winner);
   expect(onOtherFighters).toBeGreaterThan(50);
 });
+
+it('never puts a camera inside a rock, a tree or a ruin on the arena island', () => {
+  let frames = 0, inside = 0;
+  for (const seed of [3, 4, 5]) {
+    const { sim, feed, director } = film(seed);
+    while (sim.arena.phase !== 'won') {
+      sim.tick(STEP);
+      feed.sync();
+      director.update(STEP, feed.takeMoments(), feed.status());
+      if (sim.arena.phase !== 'fight') continue;
+      for (const { position: eye } of [director.mainCamera, director.altCamera]) {
+        if (!onIsland(eye.z)) continue;
+        frames++;
+        if (sim.arena.island.bulky.some((b) => eye.y < b.top + 0.1 && Math.hypot(eye.x - b.x, eye.z - b.z) < b.r + 0.3)) inside++;
+      }
+    }
+  }
+  expect(frames).toBeGreaterThan(3000);
+  expect(inside / frames).toBeLessThan(0.002);
+}, 30_000);
 
 it('gives a street fight the main camera from the first shove to the winner, but never over an event', () => {
   const { sim, feed, director } = film(5);
@@ -190,7 +236,8 @@ it('names someone only when the main camera has them in view, also after flying 
     director.mainCamera.aspect = 1456 / 1008;
     director.mainCamera.updateProjectionMatrix();
     const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
+    // The caption goes once nothing of them is left on screen, which is a little past the edge.
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.12);
     expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);

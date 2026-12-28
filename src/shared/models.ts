@@ -23,7 +23,15 @@ export interface ModelInfo {
   anchors?: Record<string, Vec3[]>;
 }
 
-export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number; /** How much a vehicle climbs for every metre forwards. */ climb?: number }
+export interface PlaceOptions {
+  x: number; y: number; z: number; yaw: number; scale?: number; seed?: number;
+  /** How far it is tipped over on its foot, towards its front, in radians. For trees that fall. */
+  tilt?: number;
+  /** Which way it tips instead, in radians from its front. */
+  tips?: number;
+  /** How much a vehicle climbs for every metre forwards. */
+  climb?: number;
+}
 
 export interface FieldClimate {
   /** 0 to 4. Whole numbers are the first morning of spring, summer, fall and winter. */
@@ -66,6 +74,11 @@ export type Clip =
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
   | 'out-cold' | 'get-up'
+  /**
+   * Hide and seek. `count` covers the eyes and nods once a second. `sneeze` (once, 1.6 s) begins and ends in a crouch and
+   * goes off at 1 s. `found` (once, 1.2 s) is a jump with fright, then slumped shoulders. `net` (once, 1 s) lands at 0.55 s.
+   */
+  | 'count' | 'sneeze' | 'found' | 'net'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 
