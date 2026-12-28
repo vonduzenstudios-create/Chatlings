@@ -48,6 +48,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
+  { kind: 'game', gathers: 60, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'] },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

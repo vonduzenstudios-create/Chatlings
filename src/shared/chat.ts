@@ -31,7 +31,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   defend: { ready: false, activity: null, help: 'Defend the town' },
   hide: { ready: false, activity: null, help: 'Play the next hide and seek' },
   cheese: { ready: false, activity: null, help: 'Chase the cheese down the mountain' },
-  ice: { ready: false, activity: null, help: 'Go out on the thin ice' },
+  ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },
   chairs: { ready: false, activity: null, help: 'Play the next musical chairs' },
 };
 

@@ -254,6 +254,10 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sneak': case 'freeze': return 'sneak';
     case 'box': return moving ? 'shuffle' : 'crouch';
     case 'rummage': return 'load';
+    case 'wobble': case 'swim': return 'panic';
+    case 'leap': return 'run';
+    case 'cling': return 'crouch';
+    case 'shiver': return 'sob';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }
