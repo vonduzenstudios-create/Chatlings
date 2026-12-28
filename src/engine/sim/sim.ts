@@ -320,7 +320,7 @@ export class Sim {
     c.ordered = ordered;
     let goalNode: number;
     let end: { x: number; y: number; z: number } | null = null;
-    if (bunk) goalNode = this.world.bunkhouse;
+    if (bunk) goalNode = this.world.boardingHouse;
     else if (activity === 'home' && !c.homeless) goalNode = c.home;
     else {
       const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
@@ -867,8 +867,8 @@ export class Sim {
       if (c.phase === 'going') return 'walking to the campfire';
       return `${c.abed ? 'asleep' : c.activity === 'home' ? 'resting' : 'sitting'} by the campfire`;
     }
-    if (c.abed && c.inside) return c.lastNode === this.world.bunkhouse ? `asleep in the miners' bunkhouse` : 'asleep at home';
-    if (c.abed && c.route.at(-1)?.node === this.world.bunkhouse) return `walking to the miners' bunkhouse`;
+    if (c.abed && c.inside) return c.lastNode === this.world.boardingHouse ? `asleep in the miners' bunkhouse` : 'asleep at home';
+    if (c.abed && c.route.at(-1)?.node === this.world.boardingHouse) return `walking to the miners' bunkhouse`;
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
     if (c.phase === 'going') return c.activity === 'home' && !c.homeless ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
     switch (c.activity) {

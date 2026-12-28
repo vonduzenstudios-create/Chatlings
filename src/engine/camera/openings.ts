@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
-import { MINE } from '../sim/places/mine';
+import { PLOTS } from '../sim/plots';
 import { glide, type Rig } from './rigs';
 
 /**
@@ -36,7 +36,7 @@ interface Opening {
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-const M = (x: number, y: number, z: number): Vec3 => V(MINE.x + x, MINE.y + y, MINE.z + z);
+const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
 
 const OPENINGS: Partial<Record<PlaceId, Opening>> = {
   pier: {

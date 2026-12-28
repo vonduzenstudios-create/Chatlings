@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { CAR_SPACING, trainAt } from '../sim/transit';
-import { MINE } from '../sim/places/mine';
+import { PLOTS } from '../sim/plots';
 import { clearView, RAIL_Z, type Blocker } from '../sim/world';
 import { groundHeight } from '../view/terrain';
 
@@ -164,7 +164,7 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 /** A point on the mine's ledge, measured from its middle. */
-const M = (x: number, y: number, z: number): Vec3 => V(MINE.x + x, MINE.y + y, MINE.z + z);
+const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
