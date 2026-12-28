@@ -179,7 +179,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'fish': return 'fish';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
-    case 'carry': return 'carry';
+    case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
     case 'cheer': return 'cheer';
