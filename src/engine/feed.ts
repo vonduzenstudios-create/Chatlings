@@ -73,6 +73,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** Best first. */
   liveLeaders: number[];
+  /** When the town first opened, in game time: 0 or before. The hour, the season and the weather follow from it. */
+  opened: number;
 };
 
 /**
@@ -147,6 +149,7 @@ export class LocalFeed implements TownFeed {
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       population: { residents: characters.length - players, players, asleep },
+      opened: time - this.sim.age,
     };
   }
 

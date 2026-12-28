@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
-import { Motion } from './sculpt';
+import { Motion, SHED_STEPS } from './sculpt';
 
 /** Cells per instance in the two data tables. */
 export const LOOK_CELLS = 8;
@@ -15,6 +15,10 @@ export interface SharedUniforms {
   tMove: { value: THREE.Texture };
   tLook: { value: THREE.Texture };
   tBones?: { value: THREE.Texture };
+  /** Only the world has weather. */
+  uSnow?: { value: number };
+  uWet?: { value: number };
+  uWind?: { value: number };
 }
 
 type Kind = 'world' | 'people';
@@ -58,7 +62,7 @@ mat3 mTurn = mat3( 1. );
   } else if ( kind == ${Motion.sway} ) {
     float h = max( 0., mPos.y - pv.y );
     float gust = sin( uTime * .9 + iPlace.x * .13 + iPlace.z * .09 ) * .6 + sin( uTime * 2.3 + iPlace.x * .7 + h ) * .4;
-    mPos.x += gust * h * h * .0045;
+    mPos.x += ( gust * SWAY + LEAN ) * h * h * .0045;
     mPos.z += cos( uTime * 1.3 + iPlace.z * .4 ) * h * .012;
   } else if ( kind == ${Motion.flag} ) {
     float d = length( mPos.xz - pv.xz ) + abs( mPos.y - pv.y ) * .5;
@@ -77,11 +81,18 @@ mat3 mTurn = mat3( 1. );
 /** Works out where a world vertex goes: its own motion, then the instance's place. */
 const WORLD_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
-vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, unused
+vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, how bare of leaves 0-1
+#define SWAY ( .6 + uWind * 3. )
+#define LEAN ( uWind * uWind * 5. )
 #define TIME ( uTime + iMore.z * 40. )
 #define TRAVEL iMore.y
 #define SPIN .9
 ${MOTION}
+if ( aMat.w > .5 ) {
+  // Leaves shrink into the middle of their clump, which moves with the wind like the rest of the tree.
+  vec3 middle = vec3( aAnim.y, ( aMat.w - 1. ) / ${SHED_STEPS}., aAnim.w ) + ( mPos - position );
+  mPos = mix( mPos, middle, iMore.w );
+}
 mat3 iTurn = turnY( iPlace.w );
 vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 `;
@@ -113,6 +124,8 @@ mat4x3 skin;
 #define TIME ( uTime + aInst * 1.7 )
 #define TRAVEL 0.
 #define SPIN 7.
+#define SWAY 1.
+#define LEAN 0.
 ${MOTION}
 vec3 fat = mPos;
 {
@@ -195,6 +208,16 @@ varying float vFlash;
 uniform float uNight;
 `;
 
+/** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
+const WEATHER = /* glsl */ `
+if ( aMat.y < .5 ) {
+  float up = objectNormal.y;
+  float white = uSnow * smoothstep( .3, .62, up + .12 * sin( position.x * 5. + position.z * 7. + iMore.z * 9. ) );
+  float damp = uWet * ( .35 + .65 * max( 0., up ) );
+  vPaint = mix( vec4( vPaint.rgb * ( 1. - damp * .3 ), max( vPaint.a, damp * .4 ) ), vec4( .8, .86, .94, 0. ), white );
+}
+`;
+
 /** Polished parts reflect a simple made-up sky, and people get a soft edge light so they stand out. */
 const FINISH = (kind: Kind) => /* glsl */ `
 {
@@ -212,7 +235,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
   const place = kind === 'world' ? WORLD_PLACE : PEOPLE_PLACE;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared);
-    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : '');
+    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\n');
     sh.vertexShader = head + sh.vertexShader;
     if (depthOnly) {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
@@ -222,7 +245,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       .replace(
         '#include <beginnormal_vertex>',
         `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * ( mTurn * normal ) )'};
-        vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};\n${PAINT}`,
+        vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};\n${PAINT}${kind === 'world' ? WEATHER : ''}`,
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     sh.fragmentShader =

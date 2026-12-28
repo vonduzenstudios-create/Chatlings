@@ -8,6 +8,7 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
+import { aboutWeather, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
@@ -56,6 +57,8 @@ export class Sim {
   time = 0;
   /** When the town first opened, on this clock. Earlier runs of the town put it before 0. */
   private opened = 0;
+  season: Season;
+  weather: WeatherKind;
   readonly world: World;
   readonly characters: Character[] = [];
   readonly byUser = new Map<string, Character>();
@@ -77,6 +80,8 @@ export class Sim {
   constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
     this.r = makeRng(opts.seed ?? 1);
     this.world = opts.world ?? makeWorld();
+    this.season = seasonAt(0);
+    this.weather = weatherKindAt(0);
     const sim = this;
     this.arena = new Arena({
       get time() { return sim.time; },
@@ -172,6 +177,7 @@ export class Sim {
   private step(dt: number) {
     this.time += dt;
     this.runSchedule();
+    this.lookOutside();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
     for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
@@ -569,7 +575,7 @@ export class Sim {
     const place = this.placeOf(a);
     const who = `${a.name} and ${b.name}`;
     const players = (a.userId ? 6 : 0) + (b.userId ? 6 : 0);
-    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : pick(this.r, CHATS)}`, place });
+    if (kind === 'chat') this.moment({ kind, score: 24 + players + bond, subjects: [a.id, b.id], caption: `${who} ${bond >= FRIENDS_AT ? 'are catching up' : pick(this.r, [aboutWeather(this.weather).talk, ...CHATS])}`, place });
     if (kind === 'argue') this.moment({ kind, score: 52 + players, subjects: [a.id, b.id], caption: `${who} are arguing about ${about}`, place });
   }
 
@@ -639,6 +645,18 @@ export class Sim {
       });
       this.find(winner, rollLoot(this.r, 20), 'in the prize box');
     }
+  }
+
+  /** Notices a new season, or a change in the weather. */
+  private lookOutside() {
+    const season = seasonAt(this.age), weather = weatherKindAt(this.age);
+    if (season !== this.season) this.announce(season[0].toUpperCase() + season.slice(1), 'has begun');
+    if (weather !== this.weather) {
+      const [who, what] = aboutWeather(weather).news;
+      this.ticker.push({ priority: PRIORITY.filler, names: [who], text: what }, this.time);
+    }
+    this.season = season;
+    this.weather = weather;
   }
 
   /** Here for the event that is open, rather than still on the way or off doing something else. */
@@ -822,8 +840,15 @@ export class Sim {
 
   // --- Keeping people while the town is off --------------------------------
 
-  /** Seconds the town has been open, over all its runs. */
+  /** Seconds the town has been open, over all its runs. The hour, the season and the weather follow from it. */
   get age() { return this.time - this.opened; }
+
+  /** Changes how long the town has existed, and with it the hour, the season and the weather. */
+  skipTo(age: number) {
+    this.opened = this.time - age;
+    this.season = seasonAt(age);
+    this.weather = weatherKindAt(age);
+  }
 
   /** What to keep of someone, and the name to keep it under. */
   save(id: number): { key: string; data: SavedCharacter } {
@@ -839,7 +864,7 @@ export class Sim {
   restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age: number) {
     // Should the age have been lost, then nobody can have been born later than now.
     for (const { bornAt } of saves.values()) age = Math.max(age, bornAt ?? 0);
-    this.opened = this.time - age;
+    this.skipTo(age);
     const byKey = new Map(this.characters.map((c) => [keyOf(c), c]));
     const back: [Character, Partial<SavedCharacter>][] = [];
     for (const [key, saved] of saves) {
@@ -873,7 +898,7 @@ export class Sim {
   }
 }
 
-const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
+const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** Has something to do where they stand, rather than walking somewhere or passing the time. */
 const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';

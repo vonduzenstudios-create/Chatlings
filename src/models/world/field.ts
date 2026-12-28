@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Field, PlaceOptions } from '../../shared';
+import type { Field, FieldClimate, PlaceOptions } from '../../shared';
 import { MODELS, type ModelId } from '../catalogue';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
@@ -7,6 +7,7 @@ import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type Sha
 import { Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
+import { bareness, leafColor } from './foliage';
 import { RECIPES } from './registry';
 
 /** One shape at three levels of detail, each built the first time it is needed. */
@@ -39,6 +40,8 @@ class Shape {
   }
 }
 
+const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'bush', 'grass_tuft', 'flowers']);
+
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {
   const s = new Sculpt(lod);
@@ -54,15 +57,19 @@ export class WorldField implements Field {
 
   private move_ = new DataTable(WORLD_MOVE_CELLS);
   private look = new DataTable(LOOK_CELLS);
-  private uniforms: SharedUniforms;
+  private uniforms: SharedUniforms & Required<Pick<SharedUniforms, 'uSnow' | 'uWet' | 'uWind'>>;
   private shapes = new Map<string, Shape>();
   private items: (Shape | null)[] = [];
   private free: number[] = [];
   private view = new View();
+  /** Everything whose leaves change with the seasons: its model, its own colour, and a number of its own from 0 to 1. */
+  private plants = new Map<number, { id: ModelId; color: number; own: number }>();
+  /** The time of year that the plants show now. */
+  private year = NaN;
 
   constructor() {
     this.object.name = 'field';
-    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.move_.uniform, tLook: this.look.uniform };
+    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.move_.uniform, tLook: this.look.uniform, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.15 } };
     this.materials = makeMaterials('world', this.uniforms);
   }
 
@@ -88,7 +95,14 @@ export class WorldField implements Field {
     this.move_.data[o + 1] = 0;
     this.move_.data[o + 2] = r();
     this.write(i, at);
-    this.tint(i, recipe.tints?.(r) ?? {});
+    const tints = recipe.tints?.(r) ?? {};
+    this.tint(i, tints);
+    this.move_.data[o + 3] = 0;
+    if (SEASONAL.has(id)) {
+      this.plants.set(i, { id, color: tints.primary ?? 0, own: rng(seed + 77)() });
+      // Added while the year is under way, so it has to catch up with the others.
+      this.year = NaN;
+    }
     return i;
   }
 
@@ -123,11 +137,27 @@ export class WorldField implements Field {
   remove(handle: number) {
     if (!this.items[handle]) return;
     this.items[handle] = null;
+    this.plants.delete(handle);
     this.free.push(handle);
   }
 
   setNight(night: number) {
     this.uniforms.uNight.value = night;
+  }
+
+  setClimate({ year, snowCover, wetness, wind }: FieldClimate) {
+    this.uniforms.uSnow.value = snowCover;
+    this.uniforms.uWet.value = wetness;
+    this.uniforms.uWind.value = wind;
+    // Leaves turn over hours, so a few small steps a minute are enough.
+    if (Math.abs(year - this.year) < 0.001) return;
+    this.year = year;
+    for (const [i, { id, color, own }] of this.plants) {
+      if (color) this.tint(i, { primary: leafColor(id, color, own, year) });
+      if (id === 'bush' || id === 'grass_tuft') continue;
+      this.move_.data[this.move_.offset(i, 1) + 3] = bareness(own, year);
+      this.move_.touch(i);
+    }
   }
 
   update(dt: number) {

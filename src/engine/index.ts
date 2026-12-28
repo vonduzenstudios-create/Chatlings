@@ -11,7 +11,8 @@ export type { Scene } from './scene';
 import { Sim } from './sim/sim';
 import { makeWorld } from './sim/world';
 import { Stage } from './view/stage';
-import { dayTimeAt } from './view/sky';
+import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt } from './sim/climate';
+export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/climate';
 
 /** A town living inside this page. */
 export class LocalTown {
@@ -19,6 +20,9 @@ export class LocalTown {
   readonly feed = new LocalFeed(this.sim);
 
   constructor(private chat: ChatSource) {}
+
+  /** Goes to a time with this season, weather and hour, for trying things out. The people don't notice. */
+  visit(want: Parameters<typeof findAge>[0]) { this.sim.skipTo(findAge(want, this.sim.age)); }
 
   /** Move the town on by some seconds of game time. */
   tick(dt: number) {
@@ -45,7 +49,7 @@ export class Show implements StreamSource {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
-    this.latest = { time: 0, dayTime: 0, main: NOTHING, alt: NOTHING, title: null, brawl: null, ...feed.status() };
+    this.latest = { time: 0, dayTime: 0, season: '', weather: '', main: NOTHING, alt: NOTHING, title: null, brawl: null, ...feed.status() };
   }
 
   /** Move the cameras on by some real seconds, after the town has moved. `townDt` is game time. */
@@ -72,8 +76,9 @@ export class Show implements StreamSource {
     }
     director.update(dt, moments, status);
     stage.update(townDt, feed.time, feed.people, status);
+    const age = feed.time - status.opened;
     this.latest = {
-      time: feed.time, dayTime: dayTimeAt(feed.time),
+      time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(weatherKindAt(age)).name,
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
       upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,
@@ -93,7 +98,7 @@ export class Show implements StreamSource {
     const { matrixWorld, position } = director.mainCamera;
     const { shot } = this.latest.main;
     return {
-      time: feed.time, night: stage.night, people: feed.people, status: feed.status(), moments: this.moments,
+      time: feed.time, night: stage.night, climate: stage.climate, people: feed.people, status: feed.status(), moments: this.moments,
       eye: position, right: { x: matrixWorld.elements[0], z: matrixWorld.elements[2] },
       shot: { number: shot, ...director.showing('main') },
       clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines,
@@ -109,5 +114,7 @@ export class Show implements StreamSource {
 function brawlState({ id, phase, endsAt, about, fighters, winner, taken }: BrawlStatus, time: number): BrawlState {
   return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken };
 }
+
+const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 const NOTHING = { shot: 0, place: '', caption: '', tags: [] };
