@@ -84,12 +84,27 @@
 
 /* While a title is up, the caption and names make way for it. */
 .tags,
-.p-caption {
+.p-caption,
+.p-weather {
   transition: opacity 250ms;
 }
 .has-title :is(.tags, .p-caption),
-.has-call .p-caption {
+.has-call :is(.p-caption, .p-weather) {
   opacity: 0;
+}
+.we-card {
+  display: flex;
+  gap: 14px;
+  width: fit-content;
+  padding: 6px 16px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--mint);
+  white-space: nowrap;
+}
+.we-season {
+  color: var(--paper);
+  font-weight: 700;
 }
 .title-band {
   position: absolute;

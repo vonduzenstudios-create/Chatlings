@@ -26,6 +26,9 @@ export const Motion = {
   flap: 7,
 } as const;
 
+/** The height of a clump of leaves is kept in steps of this many to a metre. */
+export const SHED_STEPS = 50;
+
 interface Common {
   /** Darkens (or lightens) from the bottom of this piece to its top. */
   shade?: V2;
@@ -77,6 +80,7 @@ export class Sculpt {
   private skinFn: SkinFn | null = null;
   private motion: [number, number, number, number] = [0, 0, 0, 0];
   private windowSeed = 0;
+  private shed = 0;
 
   constructor(readonly lod: Lod = 0, readonly skinned = false) {}
 
@@ -139,6 +143,18 @@ export class Sculpt {
     return this;
   }
 
+  /** Leaves made in `fn` can shrink away to nothing around `centre`, for trees in winter. Use inside `moving` with sway. */
+  shedding(centre: V3, fn: () => void) {
+    const [motion, shed] = [this.motion, this.shed];
+    tmpV.set(...centre).applyMatrix4(this.m);
+    // Sway only needs the height of its pivot, so the other two numbers are free for this.
+    this.motion = [Motion.sway, tmpV.x, motion[2], tmpV.z];
+    this.shed = Math.min(255, Math.max(1, 1 + Math.round(tmpV.y * SHED_STEPS)));
+    fn();
+    [this.motion, this.shed] = [motion, shed];
+    return this;
+  }
+
   // ---- raw vertices ----------------------------------------------------------------------
 
   private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, p: PaintSpec, rand: number) {
@@ -148,7 +164,7 @@ export class Sculpt {
     this.nor.push(tmpN.x, tmpN.y, tmpN.z);
     colour.setHex(p.c, THREE.SRGBColorSpace);
     this.col.push(colour.r, colour.g, colour.b, p.shine ?? 0);
-    this.mat.push(p.slot ?? 0, p.glow ?? 0, rand, 0);
+    this.mat.push(p.slot ?? 0, p.glow ?? 0, rand, this.shed);
     this.localY.push(y);
     if (this.skinned) {
       const w = this.skinFn ? this.skinFn(tmpV.x, tmpV.y, tmpV.z) : ([0, 0, 0] as const);
