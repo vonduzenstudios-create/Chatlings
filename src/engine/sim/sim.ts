@@ -40,6 +40,8 @@ export interface Moment {
   place: string;
   /** What was found, for loot. */
   item?: ItemId;
+  /** Someone showing off what came with a medal. That belongs on the main camera. */
+  medal?: boolean;
   /** Shown large while the camera is on it. */
   title?: { text: string; note: string };
 }
@@ -680,7 +682,7 @@ export class Sim {
     c.nextResult += over - this.time;
     const special = { Common: 0, Uncommon: 0, Rare: 10, Epic: 20, Legendary: 30 }[grade];
     this.moment({
-      kind: 'loot', score: medal ? 92 : 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, caption: `${c.name} ${story}`, place: this.placeOf(c),
+      kind: 'loot', score: medal ? 92 : 58 + special + (prize ? 20 : 0), subjects: [c.id], item: id, medal: !!medal, caption: `${c.name} ${story}`, place: this.placeOf(c),
       title: medal && medal.kind !== 'gold' ? { text: c.name, note: `Won ${medal.kind} in the ${medal.event}` } : special >= 20 ? { text: name[0].toUpperCase() + name.slice(1), note: `${article(grade) === 'an' ? 'An' : 'A'} ${grade} ${prize ? 'prize for' : 'find by'} ${c.name}` } : undefined,
     });
   }

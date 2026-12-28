@@ -193,6 +193,8 @@ export class Director {
       if (Math.hypot(a.x - b.x, a.z - b.z) > 3.2) return true;
     }
     if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
+    // The main camera has turned to the same person, for their medal.
+    if (which === ALT && this.ops[MAIN].shot?.kind === 'loot' && shot.subjects.some((id) => this.busyElsewhere(ALT).includes(id))) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
     if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
@@ -338,10 +340,10 @@ export class Director {
     const taken = this.busyElsewhere(which);
     let best: Waiting | null = null;
     for (const w of this.waiting) {
-      const { subjects, kind } = w.moment;
-      // Winners belong on the main camera, even though the event is over by the time they are named.
-      if (kind === 'winner' && which === ALT) continue;
-      if (subjects.some((id) => taken.includes(id) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
+      const { subjects, kind, medal } = w.moment;
+      // Winners belong on the main camera, even though the event is over by the time they are named. So do the other medals.
+      if ((kind === 'winner' || medal) && which === ALT) continue;
+      if (subjects.some((id) => (taken.includes(id) && !medal) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
     return best;
