@@ -38,7 +38,8 @@ const COLUMNS = 84, ROWS = 68;
 const cellX = (x: number) => Math.max(0, Math.min(COLUMNS - 1, Math.floor((x - X0) / CELL)));
 const cellZ = (z: number) => Math.max(0, Math.min(ROWS - 1, Math.floor((z - Z0) / CELL)));
 
-const isLying = (c: Character) => c.brawl !== null && (c.brawl.task === 'out' || c.brawl.task === 'getting-up');
+const isAsleep = (c: Character) => c.abed && c.phase === 'doing';
+const isKnockedOut = (c: Character) => c.brawl !== null && (c.brawl.task === 'out' || c.brawl.task === 'getting-up');
 
 /** How far someone still has to walk to the railway, or infinity if that is not where they are going next. */
 function wayToTrack({ route, baseX, baseZ }: Character): number {
@@ -126,7 +127,8 @@ export class Crowd {
         const o = characters[k];
         if (o.inside || o.arena) continue;
         let rx = o.x - c.x, rz = o.z - c.z, size = CLEAR;
-        if (isLying(o)) {
+        if (isAsleep(o)) size = 1.15;
+        else if (isKnockedOut(o)) {
           // Their feet are where they stood, and the rest of them is behind that.
           rx -= Math.sin(o.heading) * 0.75;
           rz -= Math.cos(o.heading) * 0.75;

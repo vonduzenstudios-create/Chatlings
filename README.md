@@ -62,6 +62,14 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
 - **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
 
+## Nights
+
+`src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.
+
+- `abed` means in bed for the night. `asleep` is something else: a player who has said nothing for half an hour.
+- A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
+- Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
+
 ## Chat
 
 The page address picks where chat comes from:

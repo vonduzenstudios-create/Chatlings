@@ -4,11 +4,11 @@ import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
-import type { Moment, Sim } from './sim/sim';
+import { sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep'
   /** Only in the arena. `float` is inside a beam of light. */
   | 'swing' | 'float'
   /** In the arena and in street fights. */
@@ -71,6 +71,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
+  /** How many are in bed for the night. */
+  abed: number;
   /** Best first. */
   liveLeaders: number[];
 };
@@ -112,7 +114,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
@@ -128,7 +130,8 @@ export class LocalFeed implements TownFeed {
   status(): TownStatus {
     const { time, schedule, characters, arena, brawls } = this.sim;
     const { live, open } = schedule;
-    let players = 0, asleep = 0;
+    let players = 0, asleep = 0, abed = 0;
+    for (const c of characters) if (c.abed && c.phase === 'doing') abed++;
     for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
     const ranking = live ? Schedule.ranking(live) : [];
     return {
@@ -146,6 +149,7 @@ export class LocalFeed implements TownFeed {
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
+      abed,
       population: { residents: characters.length - players, players, asleep },
     };
   }
@@ -200,6 +204,7 @@ function poseOf(c: Character, time: number): Pose {
   if (c.brawl) return c.brawl.pose;
   if (c.social) return c.social.kind;
   if (c.moving) return 'walk';
+  if (sleepsRough(c)) return 'sleep';
   if (time < c.cheerUntil) return 'cheer';
   if (c.phase === 'going') return 'stand';
   switch (c.activity) {

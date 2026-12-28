@@ -12,7 +12,7 @@ import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
 import { arenaPart, arenaRig, arenaTitle, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
-import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -317,7 +317,7 @@ export class Director {
     for (const p of this.feed.people) {
       if (taken.includes(p.id) || !this.mayFilm(which, p)) continue;
       const rank = this.status.liveLeaders.indexOf(p.id);
-      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : 0) + random() * 9;
+      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : p.pose === 'sleep' ? -24 : 0) + random() * 9;
       if (!best || worth > best.worth) best = { id: p.id, worth };
     }
     return best;
@@ -571,7 +571,8 @@ export class Director {
     const seconds = 8 + random() * 3;
     const { time } = this.feed;
     const trainIsNear = trainAt(time).running || trainAt(time + seconds).running;
-    const options = id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...PLACE_SHOTS[id], ...((faces && FACE_SHOTS[id]) || [])];
+    const camping = id === 'beach' && !faces && this.feed.people.some((p) => p.pose === 'sleep');
+    const options = camping ? [CAMPFIRE_AT_NIGHT] : id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...PLACE_SHOTS[id], ...((faces && FACE_SHOTS[id]) || [])];
     const { from, to } = options[Math.floor(random() * options.length)];
     const name = PLACE_NAMES[id];
     return {
@@ -594,6 +595,9 @@ export class Director {
       place: () => 'The town',
       caption: () => {
         const { residents, players, asleep } = this.status.population;
+        const { abed } = this.status;
+        const up = residents + players - asleep - abed;
+        if (abed > up) return `${abed.toLocaleString('en')} are asleep, ${up.toLocaleString('en')} are still up`;
         const awake = players - asleep;
         return awake ? `${awake} ${awake === 1 ? 'player' : 'players'} and ${residents} residents` : `${residents} residents`;
       },

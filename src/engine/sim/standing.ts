@@ -7,10 +7,14 @@ import { FOUNTAIN, PIER, PLATFORM, SHORE_Z, type Spot, type World } from './worl
 
 /** How close together people stand when a place is full. */
 const ELBOWS = 0.66;
+/** Room to leave round those who sleep by the campfire. */
+const BED = 1.6;
 /** Room to leave on either side of a path. */
 const WALKWAY = 1.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
+
+type Place = PlaceId | 'camp';
 
 /** The spots of one place, best first, and how many people have claimed each. */
 class Claims {
@@ -42,20 +46,25 @@ class Claims {
 }
 
 export class Standing {
-  private places: Record<PlaceId, Claims>;
+  private places: Record<Place, Claims>;
+  /** The campfire is on the beach, but its spots are kept apart from the ones for fishing. */
+  private byFire: Set<Spot>;
 
   constructor(world: World, ground: Ground) {
     const spare = spareRoom(world, ground);
-    this.places = Object.fromEntries(Object.entries(world.spots).map(([place, spots]) => [place, new Claims([...spots, ...(spare[place as PlaceId] ?? [])])])) as Record<PlaceId, Claims>;
+    const all = Object.entries(world.spots).map(([place, spots]) => [place, new Claims([...spots, ...(spare[place as PlaceId] ?? [])])]);
+    this.places = { ...Object.fromEntries(all), camp: new Claims(world.camp) } as Record<Place, Claims>;
+    this.byFire = new Set(world.camp);
   }
 
   /** How many have claimed a spot. */
-  on(s: Spot) { return this.places[s.place].on(s); }
-  claim(s: Spot) { this.places[s.place].change(s, 1); }
-  release(s: Spot) { this.places[s.place].change(s, -1); }
+  on(s: Spot) { return this.claimsOf(s).on(s); }
+  claim(s: Spot) { this.claimsOf(s).change(s, 1); }
+  release(s: Spot) { this.claimsOf(s).change(s, -1); }
+  private claimsOf(s: Spot) { return this.places[this.byFire.has(s) ? 'camp' : s.place]; }
 
   /** The best free spots of a place. */
-  free(place: PlaceId, most: number) { return this.places[place].free(most); }
+  free(place: Place, most: number) { return this.places[place].free(most); }
 
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
   find(places: PlaceId[], r: Rng): Spot {
@@ -88,7 +97,7 @@ export function squeezeIn(s: Spot, others: number, ground: Ground, roomAt: (x: n
 }
 
 /** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
-function spareRoom({ spots, nodes, placements }: World, ground: Ground): Partial<Record<PlaceId, Spot[]>> {
+function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): Partial<Record<PlaceId, Spot[]>> {
   const taken = Object.values(spots).flat();
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
@@ -98,7 +107,7 @@ function spareRoom({ spots, nodes, placements }: World, ground: Ground): Partial
   /** Adds a spot, unless it is too close to another one. */
   const add = (list: Spot[], like: Spot, x: number, z: number, heading: number, node = like.node) => {
     const y = ground.at(x, z);
-    if (y === null || Math.abs(y - like.y) > 0.2 || [...taken, ...list].some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
+    if (y === null || Math.abs(y - like.y) > 0.2 || camp.some((s) => Math.hypot(s.x - x, s.z - z) < BED) || [...taken, ...list].some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
     list.push({ x, y: like.y, z, node, heading, place: like.place });
   };
   /** Fills the ground around some spots: first with room to spare, then in the gaps between. */
