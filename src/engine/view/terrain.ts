@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z } from '../sim/world';
+
+/** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
+
+export const SEA_LEVEL = -0.5;
+const GRASS = -0.05;
+const ROAD = -0.02;
+const KERB = 0.012;
+const CROSSINGS = [0, 24];
+
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Cheap smooth noise from a few sines, -1 to 1. */
+const noise = (x: number, z: number) =>
+  (Math.sin(x * 0.061 + 1.7) * Math.cos(z * 0.053 - 0.6) + Math.sin(x * 0.023 - z * 0.031) + 0.5 * Math.sin(x * 0.19 + z * 0.13)) / 2.5;
+
+export function groundHeight(x: number, z: number): number {
+  const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
+  const sea = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
+  const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(20, 60, z));
+  return sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7));
+}
+
+const C = (hex: string) => new THREE.Color(hex);
+const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
+const HILL = C('#5f9358');
+const SAND = C('#ecd9a6');
+const WET_SAND = C('#cdb684');
+
+function ground(): THREE.BufferGeometry {
+  // Fine squares near town, coarse ones out in the hills.
+  const steps = (from: number, to: number, fine: number, coarse: number, a: number, b: number) => {
+    const out = [from];
+    while (out[out.length - 1] < to) {
+      const v = out[out.length - 1];
+      out.push(Math.min(to, v + (v >= a && v < b ? fine : coarse)));
+    }
+    return out;
+  };
+  const xs = steps(-300, 300, 4, 12, -108, 108);
+  const zs = [...steps(-260, 40, 4, 12, -92, 40), ...steps(40, 78, 1.5, 1.5, 0, 0).slice(1)];
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const color = new THREE.Color();
+  const paint = (x: number, z: number) => {
+    const n = noise(x * 2.1, z * 2.1);
+    color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
+    const h = groundHeight(x, z);
+    color.lerp(HILL, smooth(2, 14, h));
+    color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
+    color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+  };
+  const corner = (x: number, z: number) => positions.push(x, groundHeight(x, z), z);
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+    const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]];
+    const triangles = (i + j) % 2
+      ? [[x0, z0, x0, z1, x1, z0], [x1, z0, x0, z1, x1, z1]]
+      : [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
+    for (const t of triangles) {
+      // One colour per triangle gives the ground its cut-paper look.
+      paint((t[0] + t[2] + t[4]) / 3, (t[1] + t[3] + t[5]) / 3);
+      for (let k = 0; k < 6; k += 2) {
+        corner(t[k], t[k + 1]);
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Collects flat-coloured boxes and joins them into one mesh. */
+class Paint {
+  private parts: THREE.BufferGeometry[] = [];
+
+  add(g: THREE.BufferGeometry, hex: string) {
+    const flat = g.index ? g.toNonIndexed() : g;
+    flat.deleteAttribute('uv');
+    const c = C(hex);
+    const n = flat.getAttribute('position').count;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+    flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.parts.push(flat);
+  }
+
+  /** A box by its middle on the ground, its size, and the height of its top. */
+  slab(x: number, z: number, w: number, d: number, top: number, hex: string, thickness = 0.3) {
+    this.add(new THREE.BoxGeometry(w, thickness, d).translate(x, top - thickness / 2, z), hex);
+  }
+
+  join() { return mergeGeometries(this.parts); }
+}
+
+function streets(): THREE.BufferGeometry {
+  const p = new Paint();
+  const asphalt = '#73777d', pavement = '#c9c1ae', line = '#efe8d2';
+  const half = ROAD_WIDTH / 2;
+  const kerbWidth = 1.75;
+  const x0 = -ROAD_END_X - 1, x1 = ROAD_END_X + 1;
+  const roadEnd = (x: number) => (CROSSINGS.includes(x) ? ROAD_END_Z : ROADS_Z[ROADS_Z.length - 1] + half);
+
+  // Road surfaces, then a pavement on every edge between two crossings.
+  for (const z of ROADS_Z) p.slab(0, z, x1 - x0, ROAD_WIDTH, ROAD, asphalt);
+  for (const x of ROADS_X) {
+    const from = ROADS_Z[0] - half, to = roadEnd(x);
+    p.slab(x, (from + to) / 2, ROAD_WIDTH, to - from, ROAD + 0.002, asphalt);
+  }
+  const stopsX = [x0, ...ROADS_X, x1], stopsZ = [...ROADS_Z];
+  for (const z of ROADS_Z) for (let i = 1; i < stopsX.length; i++) for (const side of [-1, 1]) {
+    const a = stopsX[i - 1] + (i === 1 ? 0 : half), b = stopsX[i] - (i === stopsX.length - 1 ? 0 : half);
+    p.slab((a + b) / 2, z + side * (half + kerbWidth / 2), b - a, kerbWidth, KERB, pavement);
+  }
+  for (const x of ROADS_X) for (const side of [-1, 1]) {
+    const px = x + side * (half + kerbWidth / 2);
+    for (let i = 1; i < stopsZ.length; i++) {
+      const a = stopsZ[i - 1] + half + kerbWidth, b = stopsZ[i] - half - kerbWidth;
+      p.slab(px, (a + b) / 2, kerbWidth, b - a, KERB, pavement);
+    }
+    if (CROSSINGS.includes(x)) {
+      p.slab(px, (26 + half + kerbWidth + RAIL_Z - 1.6) / 2, kerbWidth, RAIL_Z - 1.6 - 26 - half - kerbWidth, KERB, pavement);
+      p.slab(px, (RAIL_Z + 1.6 + ROAD_END_Z) / 2, kerbWidth, ROAD_END_Z - RAIL_Z - 1.6, KERB, pavement);
+    }
+  }
+  // Centre lines stop short of the crossings; zebra stripes sit on them.
+  const clear = (v: number, stops: number[]) => stops.every((s) => Math.abs(v - s) > half + 2.6);
+  for (const z of ROADS_Z) for (let x = x0 + 2; x < x1; x += 3.2) if (clear(x, ROADS_X)) p.slab(x, z, 1.5, 0.14, ROAD + 0.012, line, 0.02);
+  for (const x of ROADS_X) for (let z = ROADS_Z[0] + 2; z < roadEnd(x); z += 3.2) if (clear(z, [...ROADS_Z, RAIL_Z])) p.slab(x, z, 0.14, 1.5, ROAD + 0.012, line, 0.02);
+  for (const x of ROADS_X) for (const z of ROADS_Z) for (let k = -2; k <= 2; k++) {
+    for (const side of [-1, 1]) {
+      p.slab(x + side * (half + 0.95), z + k * 0.95, 1.5, 0.5, ROAD + 0.012, line, 0.02);
+      if (z !== ROADS_Z[0] || side > 0) p.slab(x + k * 0.95, z + side * (half + 0.95), 0.5, 1.5, ROAD + 0.012, line, 0.02);
+    }
+  }
+  return p.join();
+}
+
+function places(): THREE.BufferGeometry {
+  const p = new Paint();
+  // Town square: chequered paving up to the pavements.
+  p.slab(12, 13, 15.5, 17.5, 0.1, '#ddd0ae');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 9; j++) if ((i + j) % 2) p.slab(5.2 + i * 1.94, 5.2 + j * 1.94, 1.94, 1.94, 0.108, '#cbbb93', 0.02);
+  p.slab(12, 23, 5, 2.6, 0.06, '#ddd0ae');
+  // Dojo yard: raked earth with a stone path.
+  p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
+  for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);
+  p.slab(36, 22.6, 2.6, 2.6, 0.06, '#b9b4a6');
+  // Path to the platform, and boards over the rails at each crossing.
+  p.slab(-12, 30, 2.6, 3.4, 0.02, '#c9c1ae');
+  p.slab(0, RAIL_Z, 600, 3, 0.03, '#978d7c');
+  for (let x = -298; x < 299; x += 1.15) p.slab(x, RAIL_Z, 0.36, 2.3, 0.09, '#63493a', 0.1);
+  for (const side of [-0.72, 0.72]) p.slab(0, RAIL_Z + side, 600, 0.12, 0.2, '#c5cace', 0.12);
+  for (const x of CROSSINGS) for (const z of [-1.25, 0, 1.25]) p.slab(x, RAIL_Z + z, 8.4, z ? 0.85 : 1.2, 0.17, '#8b6f52', 0.15);
+  // A worn trail over the sand from the end of the street to the pier.
+  for (let i = 0; i < 9; i++) p.slab(24 + i * 0.68, 43 + i * 0.36, 1.5, 0.3, -0.16 - Math.min(0.12, i * 0.03), '#b98f5f', 0.05);
+  p.slab(PIER.x, 45.4, 4, 1.4, 0.12, '#8b6f52', 0.4);
+  return p.join();
+}
+
+const SEA_VERTEX = /* glsl */ `
+  uniform float time;
+  varying vec3 spot;
+  varying float lift;
+  #include <common>
+  #include <fog_pars_vertex>
+  float wave(vec2 p) {
+    return sin(p.x * .22 + time * .9) * .09 + sin(p.y * .35 - time * 1.1 + p.x * .08) * .08 + sin((p.x + p.y) * .61 + time * 1.7) * .035;
+  }
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.);
+    float calm = smoothstep(${SHORE_Z.toFixed(1)} - 1., ${SHORE_Z.toFixed(1)} + 9., world.z);
+    lift = wave(world.xz) * mix(.35, 1., calm);
+    world.y += lift;
+    spot = world.xyz;
+    vec4 mvPosition = viewMatrix * world;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+
+const SEA_FRAGMENT = /* glsl */ `
+  uniform float time;
+  uniform vec3 shallow, deep, sky, sunColor, sunDirection;
+  uniform float light;
+  varying vec3 spot;
+  varying float lift;
+  #include <common>
+  #include <fog_pars_fragment>
+  void main() {
+    vec3 normal = normalize(cross(dFdx(spot), dFdy(spot)));
+    if (normal.y < 0.) normal = -normal;
+    normal = normalize(normal + vec3(sin(spot.x * 1.7 + time * 1.3) * .05, 0., sin(spot.z * 2.1 - time * 1.1) * .05));
+    vec3 toEye = normalize(cameraPosition - spot);
+    float out_ = spot.z - ${SHORE_Z.toFixed(1)};
+    vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.)) * light;
+    float mirror = pow(1. - max(dot(normal, toEye), 0.), 4.);
+    color = mix(color, sky, mirror * .65);
+    float glint = pow(max(dot(reflect(-sunDirection, normal), toEye), 0.), 90.);
+    color += sunColor * glint * .9;
+    // Foam runs up the sand in slow, uneven sweeps.
+    float edge = out_ + sin(spot.x * .35 + time * .5) * .55 + sin(spot.x * .9 - time * .33) * .3 + sin(time * .7) * .5;
+    float foam = smoothstep(1.1, .5, edge) + smoothstep(.35, .0, abs(edge - 2.6 - sin(spot.x * .2) * .6)) * .5;
+    color = mix(color, vec3(.97, .98, .95) * light, clamp(foam, 0., 1.) * .75);
+    gl_FragColor = vec4(color, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+
+export interface Terrain {
+  object: THREE.Object3D;
+  sea: THREE.ShaderMaterial;
+}
+
+export function makeTerrain(): Terrain {
+  const object = new THREE.Group();
+  const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+  for (const g of [ground(), streets(), places()]) {
+    const m = new THREE.Mesh(g, matte);
+    m.receiveShadow = true;
+    object.add(m);
+  }
+  const sea = new THREE.ShaderMaterial({
+    vertexShader: SEA_VERTEX,
+    fragmentShader: SEA_FRAGMENT,
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      time: { value: 0 }, light: { value: 1 },
+      shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') },
+      sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
+    }]),
+  });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(640, 260, 200, 100).rotateX(-Math.PI / 2).translate(0, SEA_LEVEL, SHORE_Z - 4 + 130), sea);
+  water.frustumCulled = false;
+  object.add(water);
+  return { object, sea };
+}
