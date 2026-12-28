@@ -88,6 +88,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
+  get animals() { return this.wildlife.all; }
 
   clipOf(id: number) {
     const f = this.figures[id];
