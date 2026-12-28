@@ -124,6 +124,25 @@ export function trainCarriage(s: Sculpt) {
   for (const z of [-2.35, -1.45, 1.45, 2.35]) for (const k of [1, -1]) bigWheel(s, k * 0.86, z, 0.38);
 }
 
+/** A carriage without walls, so that everyone can see who is on board. */
+export function trainOpenCarriage(s: Sculpt) {
+  const w = 2.2, L = 6.5;
+  s.box(0, 0.55, 0, 1.9, 0.25, L + 0.2, 0x2d3640, { bevel: 0.05 });
+  s.box(0, 0.8, 0, w, 0.16, L, C.woodDark, { bevel: 0.04 });
+  for (const k of [1, -1]) {
+    s.box(k * 1.05, 0.92, 0, 0.09, 0.5, L, primary(), { bevel: 0.03 });
+    s.box(k * 1.05, 1.42, 0, 0.13, 0.07, L + 0.05, metal(C.brass, 0.5), { bevel: 0.02 });
+    s.box(0, 0.92, k * (L / 2 - 0.05), w, 0.62, 0.1, primary(), { bevel: 0.03 });
+  }
+  for (const z of ROWS) {
+    s.box(0, 0.94, z - 0.05, 1.8, 0.4, 0.42, C.wood, { bevel: 0.03 });
+    s.box(0, 1.34, z - 0.02, 1.86, 0.07, 0.52, C.woodLight, { bevel: 0.02 });
+    s.box(0, 1.4, z - 0.3, 1.86, 0.5, 0.07, C.woodLight, { bevel: 0.02 });
+  }
+  for (const z of [-2.35, -1.45, 1.45, 2.35]) for (const k of [1, -1]) bigWheel(s, k * 0.86, z, 0.38);
+}
+const ROWS = [-2.3, -1.15, 0, 1.15, 2.3];
+
 export function trainWagon(s: Sculpt, v: number) {
   s.box(0, 0.55, 0, 1.9, 0.25, 6.7, 0x2d3640, { bevel: 0.05 });
   s.box(0, 0.8, 0, 2.2, 0.16, 6.5, C.woodDark, { bevel: 0.04 });

@@ -20,15 +20,16 @@ import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
 import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
-import { MOUNTAIN_Y } from './rail';
 import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { dig, type Diggings } from './mining';
 import { minutesForNext } from './skills';
+import { ON_TRAIN, Riders } from './riders';
 import { squeezeIn, Standing } from './standing';
 import { Ticker } from './ticker';
-import { trainAt, TRAIN_LENGTH } from './transit';
+import { MOUNTAIN_Y, RAIL } from './rail';
+import { trainNear } from './transit';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
 import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
@@ -118,6 +119,7 @@ export class Sim {
   private standing: Standing;
   private lanes: Lanes;
   private crowd: Crowd;
+  private riders: Riders;
   private meetTimer = 0;
   private fillerTimer = 0;
   /** Whether it is the time of day to be in bed. */
@@ -176,6 +178,7 @@ export class Sim {
     this.standing = new Standing(this.world, ground);
     this.lanes = new Lanes(this.world.nodes, ground);
     this.crowd = new Crowd(this.characters, ground);
+    this.riders = new Riders(this.world, this.r);
     this.games = new Games({
       get time() { return sim.time; },
       characters: this.characters,
@@ -350,7 +353,7 @@ export class Sim {
   }
 
   /** The mine puts people up for the night, because home is a train ride away: whoever works there, or is still up there. */
-  private sleepsAtMine(c: Character) { return c.activity === 'mine' || this.world.nodes[c.lastNode].y === MOUNTAIN_Y; }
+  private sleepsAtMine(c: Character) { return c.activity === 'mine' || this.world.nodes[c.lastNode].y > MOUNTAIN_Y - 1; }
 
   private hasBed(c: Character) { return !c.homeless || this.sleepsAtMine(c) || this.freeAtCamp(false).length > 0; }
 
@@ -466,6 +469,20 @@ export class Sim {
   // --- Walking ------------------------------------------------------------
 
   private route(c: Character, goal: number, end: Vec3 | null) {
+    const stop = this.riders.nextStop(c);
+    if (stop === null) {
+      c.ride = null;
+      this.routeOnFoot(c, goal, end);
+      return;
+    }
+    // On a train, their way goes on from the next station. Until then the train carries them.
+    const { x, y, z } = c, at = this.world.nodes[stop];
+    this.putAt(c, at.x, at.y, at.z, stop, false);
+    this.routeOnFoot(c, goal, end);
+    [c.x, c.y, c.z, c.baseX, c.baseY, c.baseZ] = [x, y, z, x, y, z];
+  }
+
+  private routeOnFoot(c: Character, goal: number, end: Vec3 | null) {
     const { nodes } = this.world;
     // Set out from exactly where they stand.
     [c.baseX, c.baseZ, c.offX, c.offZ, c.aside] = [c.x, c.z, 0, 0, 0];
@@ -492,9 +509,8 @@ export class Sim {
   }
 
   private walk(c: Character, dt: number) {
+    if (this.riders.travel(c, dt, this.time)) return;
     if (this.stride(c, dt)) this.arrive(c);
-    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
-    else c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
     this.place(c);
   }
 
@@ -543,6 +559,7 @@ export class Sim {
   private freeUp(c: Character) {
     if (c.social) this.endSocial(c, false);
     if (c.brawl) this.brawls.drop(c);
+    this.riders.putOff(c);
     if (c.sneak) this.scrapyard.leave(c, true);
     if (c.show) this.endShow(c);
   }
@@ -620,11 +637,8 @@ export class Sim {
     const gap = c.baseZ - RAIL_Z;
     const towards = Math.sign(next.z - c.baseZ) === -Math.sign(gap);
     if (!towards || Math.abs(gap) < 3 || Math.abs(gap) > 4) return false;
-    for (let ahead = 0; ahead <= 5; ahead++) {
-      const t = trainAt(this.time + ahead);
-      if (t.running && c.baseX > t.x - TRAIN_LENGTH - 4 && c.baseX < t.x + 4) return true;
-    }
-    return false;
+    const crossing = RAIL.nearest(c.baseX, RAIL_Z, 6);
+    return !!crossing && trainNear(crossing.s, 4, this.time, 5);
   }
 
   private place(c: Character) {
@@ -633,7 +647,8 @@ export class Sim {
     c.z = c.baseZ + c.offZ;
   }
 
-  private putAt(c: Character, x: number, y: number, z: number, node: number) {
+  private putAt(c: Character, x: number, y: number, z: number, node: number, endsRide = true) {
+    if (endsRide) this.riders.putOff(c);
     [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ, c.lastNode] = [x, y, z, 0, 0, node];
     c.route = [];
     this.place(c);
@@ -853,6 +868,8 @@ export class Sim {
   /** Out in the open with their hands free, and not in the way of traffic. */
   private mayShow(c: Character) {
     if (c.inside || c.asleep || sleepsRough(c) || this.scrapyard.isBusy(c) || this.time < c.finds[0].after) return false;
+    // On the platform, unless their train is in.
+    if (c.ride) return c.ride.phase === 'wait' && !c.ride.at && !c.moving;
     return c.phase === 'doing' || (c.route.length > 0 && !this.world.nodes[c.route[0].node]?.road && !onRoad(c.x, c.z) && Math.abs(c.baseZ - RAIL_Z) > 5);
   }
 
@@ -992,7 +1009,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.ride && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -1254,7 +1271,7 @@ export class Sim {
 
   /** Small true facts, used only when nothing else is waiting. */
   private filler() {
-    const busy = this.characters.filter((c) => !isAway(c) && !c.brawl && !c.show && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
+    const busy = this.characters.filter((c) => !isAway(c) && !c.brawl && !c.show && !c.ride && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
     const money = c.banked > c.coins ? `has ${coins(c.banked)} in the bank` : c.coins > 0 && `is carrying ${coins(c.coins)}`;
@@ -1266,7 +1283,8 @@ export class Sim {
     if (c.arena && onIsland(c.z)) return ISLAND_NAME;
     if (c.arena) return 'Up in the air';
     if (c.game?.place) return c.game.place;
-    if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
+    if (c.ride) return c.ride.phase === 'aboard' ? ON_TRAIN : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
+    if (c.inside) return 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
@@ -1284,8 +1302,10 @@ export class Sim {
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
-    if (c.asleep && c.inside && c.phase === 'doing') return 'asleep at home';
+    if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
+    if (c.ride?.phase === 'wait') return `waiting for the train ${c.ride.to === 'mountain' ? 'to the mountains' : 'back to town'}`;
+    if (c.ride) return `riding the train ${c.ride.to === 'mountain' ? 'up into the mountains' : 'back to town'}`;
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
     if (c.spot && this.world.camp.includes(c.spot)) {
       if (c.phase === 'going') return 'walking to the campfire';
@@ -1355,7 +1375,7 @@ export class Sim {
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
-      route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
+      route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
@@ -1495,6 +1515,9 @@ const opens = (s: Skill, level: number) => {
   const wood = s === 'Woodcutting' && woodAt(level);
   return wood ? ` and can now cut ${WOODS[wood].name}` : '';
 };
+
+/** The two railway stations. */
+const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station' };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

@@ -1,7 +1,8 @@
 import type { Field } from '../../shared';
 import type { BrawlStatus, Person, Pose } from '../feed';
-import { CAR_SPACING, TRAIN_CARS, trainAt } from '../sim/transit';
-import { RAIL_Z, ROADS_X, ROADS_Z } from '../sim/world';
+import { RAIL_TOP } from '../sim/riders';
+import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
+import { ROADS_X, ROADS_Z } from '../sim/world';
 import { SEA_LEVEL } from './terrain';
 
 /** The train, the bus, a few cars and boats. Only for show, so each page moves its own. */
@@ -100,7 +101,7 @@ class Vehicle {
 }
 
 export class Traffic {
-  private train: number[] = [];
+  private trains: number[][] = [];
   private vehicles: Vehicle[] = [];
 
   private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
@@ -111,7 +112,8 @@ export class Traffic {
     boat('fishing_boat', -20, 88, 1.1, Math.PI / 2);
     boat('rowboat', 41, 62, 0, 0.7);
     boat('ferry', -150, 128, 3.2, Math.PI / 2);
-    for (let i = 0; i < TRAIN_CARS; i++) this.train.push(field.add(i ? 'train_carriage' : 'train_engine', { x: -400, y: 0, z: RAIL_Z, yaw: Math.PI / 2, seed: 0 }));
+    for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
+      field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
     const j = (xi: number, zi: number) => ({ x: ROADS_X[xi], z: ROADS_Z[zi] });
     const loop = (x0: number, x1: number, z0: number, z1: number) => lanePath([j(x0, z0), j(x1, z0), j(x1, z1), j(x0, z1)]);
     const back = (x0: number, x1: number, z0: number, z1: number) => lanePath([j(x0, z0), j(x0, z1), j(x1, z1), j(x1, z0)]);
@@ -128,8 +130,13 @@ export class Traffic {
   get engines() { return this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
 
   update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[]) {
-    const t = trainAt(time);
-    this.train.forEach((h, i) => this.field.move(h, { x: t.running ? t.x - CAR_SPACING * (i + 0.5) : -400, y: 0.2, z: RAIL_Z, yaw: Math.PI / 2 }));
+    this.trains.forEach((cars, i) => {
+      const { s } = trainAt(time, i);
+      cars.forEach((h, k) => {
+        const { x, y, z, yaw, climb } = carAt(s, k);
+        this.field.move(h, { x, y: y + RAIL_TOP, z, yaw, climb });
+      });
+    });
     this.boats.forEach((b, i) => {
       // Out of sight on one side, back in on the other.
       const x = b.speed ? ((((b.x + b.speed * time + 260) % 520) + 520) % 520) - 260 : b.x;

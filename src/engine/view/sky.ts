@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { onIsland, type Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import type { Climate } from '../scene';
+import { groundHeight } from '../sim/land';
 import type { Terrain } from './terrain';
 
 /** One day of light: sky, sun, moon, stars, fog and shadows, in any weather. */
@@ -29,6 +30,7 @@ export const omenOf = (phase: BattleStatus['phase'], startsIn: number) => (phase
 const OMEN_SPEED = 0.2;
 
 const SHADOW_REACH = 92;
+const NOWHERE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** A sky full of cloud, by day and by night. */
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
@@ -36,6 +38,9 @@ const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun
 const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
 
 export class Sky {
+  private light = new THREE.Matrix4();
+  private turn = new THREE.Quaternion();
+  private back = new THREE.Quaternion();
   readonly object = new THREE.Group();
   /** 0 by day, 1 at night. */
   night = 0;
@@ -105,16 +110,25 @@ export class Sky {
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
   follow(camera: THREE.Camera, island: Island) {
     const eye = camera.position, { target } = this.sun;
-    if (!onIsland(eye.z)) target.position.set(0, 0, 2);
-    else {
+    const look = camera.getWorldDirection(this.look);
+    if (onIsland(eye.z)) {
       target.position.set(island.x, 0, island.z);
       if (island.r > SHADOW_REACH) {
         // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
-        const look = camera.getWorldDirection(this.look);
         const ahead = Math.min(70, look.y < -0.05 ? eye.y / -look.y : 70);
         const step = (v: number, middle: number) => middle + Math.max(-island.r + 50, Math.min(island.r - 50, Math.round((v - middle) / 6) * 6));
         target.position.set(step(eye.x + look.x * ahead, island.x), 0, step(eye.z + look.z * ahead, island.z));
       }
+    } else {
+      // The middle of what it looks at.
+      const ahead = Math.min(SHADOW_REACH * 0.7, look.y < 0 ? (eye.y - groundHeight(eye.x, eye.z)) / -look.y : Infinity);
+      target.position.copy(eye).addScaledVector(look, ahead);
+      target.position.y = groundHeight(target.position.x, target.position.z);
+      // In whole pixels of the shadow map, or their edges would crawl.
+      const turn = this.turn.setFromRotationMatrix(this.light.lookAt(this.sunDirection, NOWHERE, UP));
+      const p = target.position.applyQuaternion(this.back.copy(turn).invert());
+      const pixel = (2 * SHADOW_REACH) / this.sun.shadow.mapSize.x;
+      p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
     const k = Math.min(1, Math.max(0, (eye.z - 90) / 130));

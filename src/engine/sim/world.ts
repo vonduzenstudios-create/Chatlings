@@ -4,11 +4,13 @@ import { SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { BOARDING_HOUSE, onPlot, PLOTS } from './plots';
-import { RAIL_Z } from './rail';
+import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL_Z } from './rail';
+import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick } from './rng';
 import { treeBlockers } from './places/forest';
 import type { TreePlan } from './woodland';
 
+export { findPath } from './paths';
 export { RAIL_Z, SHORE_Z };
 
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
@@ -16,7 +18,7 @@ export { RAIL_Z, SHORE_Z };
 /** A solid box the camera must not look through. */
 export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number; /** Low or full of holes: one can look past it, but a camera must not stand in it. */ open?: true }
 
-export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number }[] }
+export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
 
 export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number }
 
@@ -32,6 +34,8 @@ export interface World {
   camp: Spot[];
   /** Spots with a list of their own, such as the tables at the kitchen. */
   extra: Record<string, Spot[]>;
+  /** The node of each station that a train leaves from. */
+  stops: Record<StopId, number>;
   /** The trees people cut down. They aren't in `placements`, because they come and go. */
   trees: TreePlan[];
   /** One front-door node per house. */
@@ -63,7 +67,16 @@ export function sandHeight(z: number, beach = -0.3): number {
   const t = Math.min(1, Math.max(0, (z - SHORE_Z + 1.2) / 23.2));
   return beach + (-4 - beach) * t * t * (3 - 2 * t);
 }
-export const PLATFORM = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
+export interface Platform { x0: number; x1: number; z0: number; z1: number; y: number }
+/** Where goods are loaded. */
+export const PLATFORM: Platform = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
+/** Where people wait for the train, at each station. The rails run along the south side of both. */
+export const WAITING: Record<StopId, Platform> = {
+  town: { x0: -43.5, x1: -26.5, z0: 30.2, z1: 33.8, y: 0.5 },
+  mountain: { x0: 71.5, x1: 88.5, z0: MOUNTAIN_RAIL_Z - 5.3, z1: MOUNTAIN_RAIL_Z - 1.7, y: MOUNTAIN_Y + 0.5 },
+};
+export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
+export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Where streets run down to the beach, over the railway. */
 export const CROSSINGS = [0, 24];
@@ -86,13 +99,16 @@ export const onStreet = (x: number, z: number, margin = 0) => {
   return z < ROAD_END_Z + margin && STREETS.some((s) => x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach);
 };
 
+/** Room for the places out of town, and for what goes on in front of their gates. */
+const isReserved = (x: number, z: number) => onPlot(x, z, 3) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 10);
+
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
 
 const HOUSES = ['house_1', 'house_2', 'house_3', 'house_4', 'house_5', 'house_6'] as const;
 const TOWNHOUSES = ['townhouse_1', 'townhouse_2', 'townhouse_3'] as const;
 /** How high a seat is for someone sitting with their feet on the ground. */
-const SEAT = 0.45;
+export const SEAT = 0.45;
 
 export function makeWorld(seed = 7): World {
   const r = makeRng(seed);
@@ -125,10 +141,11 @@ export function makeWorld(seed = 7): World {
 
   const put = (model: ModelId, x: number, z: number, more: Partial<Placement> = {}) =>
     placements.push({ model, x, y: 0, z, yaw: 0, scale: 1, ...more, seed: more.seed ?? Math.floor(r() * 1e6) });
-  /** Grows anywhere but on a plot or in front of its gate. */
+  /** Where houses moved to. */
+  let plots: Lot[] = [];
   const tree = (x: number, z: number, scale = 1) => {
-    const kind = r() < 0.5 ? 'tree_pine' : 'tree_oak', yaw = r() * Math.PI * 2;
-    if (!onPlot(x, z, 3) && !Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 10)) put(kind, x, z, { scale, yaw });
+    const model = r() < 0.5 ? 'tree_pine' : 'tree_oak', yaw = r() * Math.PI * 2;
+    if (!isReserved(x, z) && !plots.some((l) => Math.abs(x - l.x) < 6 && Math.abs(z - l.z) < 6)) put(model, x, z, { scale, yaw });
   };
 
   /** Seats of a bench or table, as places to sit. */
@@ -170,6 +187,9 @@ export function makeWorld(seed = 7): World {
     link(roadPoint(nodes[door].x, street), door);
   };
 
+  /** The square and the kitchen took the place of what stood here. */
+  const isTaken = (x: number, z: number, margin = 0) => (Math.abs(x) < 20 && z > -16 && z < 22) || (z < 26 && onPlot(x, z, margin));
+
   // Houses: four lots a block, every front door facing a road that runs along x.
   // A home is saved as the number of its front door, so the doors must always be made in this order, with the same luck.
   const empty: Lot[] = [];
@@ -186,7 +206,7 @@ export function makeWorld(seed = 7): World {
         const { x, z } = lot;
         const tavern = bx === -24 && bz === 0 && ox > 10 && !north;
         const bank = bx === 0 && bz === -26 && ox < 10 && !north;
-        const built = Math.abs(x) < 20 && z > -16 && z < 22;
+        const built = isTaken(x, z);
         if (!tavern && r() < 0.13 && !bank) {
           for (let i = 0; i < 3; i++) tree(x - 2 + r() * 4, z - 2 + r() * 4);
           if (!built) empty.push(lot);
@@ -209,9 +229,10 @@ export function makeWorld(seed = 7): World {
     });
   }
 
-  // The square took the place of a few houses. They moved to empty lots, front door and all, so nobody lost their home.
-  const plots: Lot[] = [{ x: 0, z: -18.6, street: -26 }, ...empty.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))].slice(0, inTheWay.length);
-  const kept = placements.filter((p) => !(Math.abs(p.x) < 20 && p.z > -16 && p.z < 22) && !plots.some((l) => p.model.startsWith('tree_') && Math.abs(p.x - l.x) < 2.5 && Math.abs(p.z - l.z) < 2.5));
+  // The square and the kitchen took the place of a few houses. Those moved to empty lots, front door and all, so nobody lost their home.
+  const outskirts = [[-26, -33.4], [-26, -18.6], [-50, -42.6]].flatMap(([street, z]) => [-79, 79].map((x) => ({ x, z, street })));
+  plots = [{ x: 0, z: -18.6, street: -26 }, ...empty.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)), ...outskirts].slice(0, inTheWay.length);
+  const kept = placements.filter((p) => !isTaken(p.x, p.z, 1) && !plots.some((l) => p.model.startsWith('tree_') && Math.abs(p.x - l.x) < 2.5 && Math.abs(p.z - l.z) < 2.5));
   placements.splice(0, placements.length, ...kept);
   inTheWay.forEach(({ model, door, seed }, i) => build(model, plots[i], door, seed));
 
@@ -418,8 +439,8 @@ export function makeWorld(seed = 7): World {
   for (let i = 0; i < 150; i++) {
     const x = -80 + r() * 160;
     const z = 29.6 + r() * 12;
-    const onPlatform = x > PLATFORM.x0 - 5 && x < PLATFORM.x1 + 4 && z < 35 || (Math.abs(x - 9) < 4 && z < 34);
-    if (Math.abs(z - RAIL_Z) < 3 || onPlatform || ROADS_X.some((rx) => Math.abs(rx - x) < 4.4)) continue;
+    const nearPlatform = (onPlatform(x, 32, 4.5) && z < 35) || (Math.abs(x - 9) < 4 && z < 34);
+    if (Math.abs(z - RAIL_Z) < 3 || nearPlatform || ROADS_X.some((rx) => Math.abs(rx - x) < 4.4)) continue;
     if (r() < 0.45) tree(x, z, 0.8 + r() * 0.4);
     else put(pick(r, ['bush', 'flowers', 'grass_tuft', 'grass_tuft', 'rock', 'stump'] as const), x, z, { yaw: r() * 6 });
   }
@@ -481,15 +502,26 @@ export function makeWorld(seed = 7): World {
   link(track(roadPoint(0, -50), [{ x: -5, z: -58 }, { x: -16, z: -66 }, { x: -17, z: -74 }], 0).at(-1)!, toForest);
   link(roadPoint(48, 26), toKitchen);
   link(roadPoint(-48, 26), toScrapyard);
-  // Stands in for the train.
-  link(roadPoint(24, -50), toMine);
+
+  // The stations. People take the train between them, which counts as the walk they could have made in that time.
+  const { town, mountain } = WAITING;
+  const stops = { town: node((town.x0 + town.x1) / 2, 31.6, town.y), mountain: node((mountain.x0 + mountain.x1) / 2, mountain.z0 + 1.4, mountain.y) };
+  for (const p of [town, mountain]) put('platform', (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, { y: p.y - 0.5, seed: 5 });
+  const stationRoad = roadPoint(-24, 26), beforePlatform = node(nodes[stops.town].x, 28.9);
+  link(node(nodes[stops.town].x, 26, 0, true), beforePlatform);
+  link(beforePlatform, stops.town);
+  link(nodes.length - 1, stationRoad);
+  link(nodes.length - 1, roadPoint(-48, 26));
+  link(track(stops.mountain, [{ x: 80, z: -168.5 }], MOUNTAIN_Y, 2.8)[0], toMine);
+  const seconds = (Math.min(RIDE.town, RIDE.mountain) + TRAIN_PERIOD / TRAINS / 2);
+  for (const [a, b] of [[stops.town, stops.mountain], [stops.mountain, stops.town]]) nodes[a].links.push({ to: b, cost: seconds * 2.2, rail: true });
   put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });
   const door = MODELS.boarding_house.anchors.door[0];
   const boardingHouse = node(BOARDING_HOUSE.x + door.x, BOARDING_HOUSE.z + door.z + 0.4, BOARDING_HOUSE.y);
   track(boardingHouse, [{ x: BOARDING_HOUSE.x + 9, z: BOARDING_HOUSE.z + 6.5 }], BOARDING_HOUSE.y, 2);
   link(nodes.length - 1, toMine);
 
-  return { placements, nodes, spots, camp, extra, trees, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 function toBlocker(p: Placement): Blocker[] {
