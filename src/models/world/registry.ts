@@ -2,7 +2,9 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as F from './forest';
 import * as H from './houses';
+import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
@@ -48,6 +50,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }) },
   bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }) },
+  kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }) },
+  cook_pot: { build: K.cookPot },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },
   boathouse: { build: L.boathouse, tints: (r) => ({ primary: r.pick([0x8fb7c4, 0xa9cdd2, 0xe8967a]), secondary: r.pick([0x44687f, 0xb84a36]), accent: 0xfaf5e8 }) },
@@ -76,6 +80,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
   tree_street: { build: N.treeStreet, variants: 2, tints: leafy },
   tree_palm: { build: N.treePalm, variants: 3, tints: (r) => ({ primary: r.pick([0x6cab4f, 0x7cb557, 0x5b9d4e]) }) },
   tree_dead: { build: N.treeDead, variants: 2 },
+  tree_tall_pine: { build: F.tallPine, variants: 3, tints: (r) => ({ primary: r.pick(pines) }) },
+  tree_birch: { build: F.birch, variants: 3, tints: (r) => ({ primary: r.pick([0x9ccb5a, 0xafd46a, 0x8dc05a]) }) },
+  tree_maple: { build: F.maple, variants: 3, tints: (r) => ({ primary: r.pick([0xe0562f, 0xee8a34, 0xd23f34, 0xf2a83c]) }) },
+  tree_yew: { build: F.yew, variants: 2, tints: (r) => ({ primary: r.pick([0x2f5f4a, 0x2a5a50, 0x3a6648]) }) },
+  tree_moonwood: { build: F.moonwood, variants: 2 },
+  tree_forest_oak: { build: F.forestOak, variants: 3, tints: leafy },
+  tree_elder: { build: F.elder, tints: () => ({ primary: 0x5d9c4a }) },
+  stump_big: { build: F.bigStump },
+  log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
