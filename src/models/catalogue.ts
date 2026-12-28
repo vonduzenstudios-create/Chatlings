@@ -24,6 +24,8 @@ export const MODELS = {
 
   // Landmarks and places of work.
   town_hall: { w: 12.7, d: 13.6, h: 17.9, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 4.4 }], stand: [{ x: 0, y: 3.78, z: 4.7 }] } },
+  /** `stand` is in front of the four teller windows, from left to right. */
+  bank: { w: 7, d: 5.1, h: 8.7, solid: true, anchors: { door: [{ x: 0, y: 0.04, z: 2.95 }], stand: [-2.72, -1.47, 1.47, 2.72].map((x) => ({ x, y: 0.04, z: 3 })) } },
   lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
   windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
   boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },
