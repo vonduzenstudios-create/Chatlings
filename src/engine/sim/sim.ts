@@ -356,7 +356,7 @@ export class Sim {
       train: [s.dojo],
       bank: [s.bank],
       cook: [s.kitchen],
-      eat: [this.world.tables],
+      eat: [this.world.extra['kitchen tables']],
       work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
       hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
     };

@@ -1,7 +1,13 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
-import { kitchen } from './places/kitchen';
+import { SHORE_Z } from './land';
+import { PLACES } from './places';
+import type { Builder } from './places/kit';
+import { BOARDING_HOUSE } from './plots';
+import { RAIL_Z } from './rail';
 import { makeRng, pick } from './rng';
+
+export { RAIL_Z, SHORE_Z };
 
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
 
@@ -12,6 +18,8 @@ export interface PathNode extends Vec3 { id: number; road: boolean; links: { to:
 
 export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean }
 
+export interface Track { points: Vec3[]; width: number }
+
 export interface World {
   /** Every model that stands still, for the renderer. */
   placements: Placement[];
@@ -20,10 +28,14 @@ export interface World {
   spots: Record<PlaceId, Spot[]>;
   /** Round the campfire on the beach: seats on the logs, then places to lie down. */
   camp: Spot[];
-  /** Places to eat at the kitchen: seats at the tables, then places to stand. */
-  tables: Spot[];
+  /** Spots with a list of their own, such as the tables at the kitchen. */
+  extra: Record<string, Spot[]>;
   /** One front-door node per house. */
   homes: number[];
+  /** The front door of the boarding house at the mine. */
+  boardingHouse: number;
+  /** Dirt tracks, each a line of points. */
+  tracks: Track[];
   blockers: Blocker[];
 }
 
@@ -32,11 +44,9 @@ export const ROADS_Z = [-50, -26, 0, 26];
 export const ROAD_WIDTH = 5;
 export const ROAD_END_X = 75;
 export const ROAD_END_Z = 42;
-export const RAIL_Z = 35.5;
 export const FOUNTAIN = { x: 12, z: 12.5, r: 2.9 };
 export const CAMPFIRE = { x: -13, z: 49.4 };
 export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
-export const SHORE_Z = 52.5;
 /** How far in front of somebody's feet the float hangs while they fish. */
 export const CAST = 1.9;
 
@@ -57,7 +67,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], kitchen: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [] };
 
   const node = (x: number, z: number, y = 0, road = false) => {
     nodes.push({ id: nodes.length, x, y, z, road, links: [] });
@@ -120,7 +130,7 @@ export function makeWorld(seed = 7): World {
       const depth = ROADS_Z[row + 1] - bz;
       const isSquare = bx === 0 && bz === 0;
       const isDojo = bx === 24 && bz === 0;
-      if (isSquare || isDojo || (bx === 48 && bz === 0)) return;
+      if (isSquare || isDojo) return;
       for (const ox of [7.4, 16.6]) for (const north of [true, false]) {
         const x = bx + ox;
         const z = north ? bz + 7.4 : bz + depth - 7.4;
@@ -172,11 +182,6 @@ export function makeWorld(seed = 7): World {
     for (let z = 10.2; z < 21.5; z += 2.05) put('fence', 36 + side * 9.35, z, { yaw: Math.PI / 2 });
     put('banner', 36 + side * 2.6, 22.2);
   }
-
-  const gate = node(60, 22);
-  link(roadPoint(60, 26), gate);
-  const { cooks, eaters: tables } = kitchen({ put, node, link, random: r }, { x: 60, z: 13, w: 22, d: 18, gate });
-  spots.kitchen = cooks;
 
   // Town square: market stalls round the edge, fountain in the middle.
   const square = node(12, 21, 0.1);
@@ -280,7 +285,58 @@ export function makeWorld(seed = 7): World {
   // Lamps on alternate sides of the main streets.
   for (const x of [-24, 0, 24]) for (let z = -44; z < 24; z += 14) put('street_lamp', x + (z % 4 ? 4.3 : -4.3), z);
 
-  return { placements, nodes, spots, camp, tables, homes, blockers: placements.flatMap(toBlocker) };
+  // --- Out of town ---------------------------------------------------------
+  // Everything from here on comes after the front doors, whose numbers are saved with the characters.
+
+  const tracks: Track[] = [];
+  const extra: World['extra'] = {};
+  const track = (from: number, through: { x: number; z: number }[], y: number, width = 2.4) => {
+    const made = through.map((p) => node(p.x, p.z, y));
+    made.forEach((n, i) => link(i ? made[i - 1] : from, n));
+    tracks.push({ points: [from, ...made].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width });
+    return made;
+  };
+  const gates = PLACES.map(({ plot, build }, i) => {
+    const gate = node(plot.gate.x, plot.gate.z, plot.y);
+    const luck = makeRng(seed * 1000 + i);
+    const b: Builder = {
+      r: luck,
+      put: (model, x, z, more = {}) => {
+        const p: Placement = { model, x, y: plot.y, z, yaw: 0, scale: 1, seed: Math.floor(luck() * 1e6), ...more };
+        placements.push(p);
+        return p;
+      },
+      node: (x, z, y = plot.y) => node(x, z, y),
+      link,
+      track: (from, through, width) => track(from, through, plot.y, width),
+      spot: (s) => {
+        const made: Spot = { y: plot.y, place: plot.place, ...s };
+        spots[made.place].push(made);
+        return made;
+      },
+      extra: (list, s) => {
+        const made: Spot = { y: plot.y, place: plot.place, ...s };
+        (extra[list] ??= []).push(made);
+        return made;
+      },
+    };
+    build(b, plot, gate);
+    return gate;
+  });
+  const [toForest, toMine, toKitchen, toScrapyard] = gates;
+  // Up behind the last houses to the forest.
+  link(track(roadPoint(0, -50), [{ x: -5, z: -58 }, { x: -16, z: -66 }, { x: -17, z: -74 }], 0).at(-1)!, toForest);
+  link(roadPoint(48, 26), toKitchen);
+  link(roadPoint(-48, 26), toScrapyard);
+  // Stands in for the train.
+  link(roadPoint(24, -50), toMine);
+  put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });
+  const door = MODELS.boarding_house.anchors.door[0];
+  const boardingHouse = node(BOARDING_HOUSE.x + door.x, BOARDING_HOUSE.z + door.z + 0.4, BOARDING_HOUSE.y);
+  track(boardingHouse, [{ x: BOARDING_HOUSE.x + 9, z: BOARDING_HOUSE.z + 6.5 }], BOARDING_HOUSE.y, 2);
+  link(nodes.length - 1, toMine);
+
+  return { placements, nodes, spots, camp, extra, homes, boardingHouse, tracks, blockers: placements.flatMap(toBlocker) };
 }
 
 function toBlocker(p: Placement): Blocker[] {
@@ -303,18 +359,43 @@ export function findPath(world: World, starts: { node: number; cost: number }[],
   const { nodes } = world;
   const cost = new Float64Array(nodes.length).fill(Infinity);
   const from = new Int32Array(nodes.length).fill(-1);
-  const done = new Uint8Array(nodes.length);
-  for (const s of starts) cost[s.node] = Math.min(cost[s.node], s.cost);
+  // A heap of nodes still to visit, the nearest on top. A node may be on it more than once.
+  const heap: { node: number; cost: number }[] = [];
+  const push = (node: number, c: number) => {
+    let i = heap.length;
+    const item = { node, cost: c };
+    for (; i > 0; i = (i - 1) >> 1) {
+      const up = heap[(i - 1) >> 1];
+      if (up.cost <= c) break;
+      heap[i] = up;
+    }
+    heap[i] = item;
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop()!;
+    if (!heap.length) return top;
+    let i = 0;
+    for (;;) {
+      let k = 2 * i + 1;
+      if (k >= heap.length) break;
+      if (k + 1 < heap.length && heap[k + 1].cost < heap[k].cost) k++;
+      if (heap[k].cost >= last.cost) break;
+      heap[i] = heap[k];
+      i = k;
+    }
+    heap[i] = last;
+    return top;
+  };
+  for (const s of starts) if (s.cost < cost[s.node]) push(s.node, (cost[s.node] = s.cost));
   for (;;) {
-    let best = -1;
-    for (let i = 0; i < nodes.length; i++) if (!done[i] && cost[i] < Infinity && (best < 0 || cost[i] < cost[best])) best = i;
-    if (best < 0) return [];
-    if (best === goal) break;
-    done[best] = 1;
-    for (const l of nodes[best].links) {
-      if (cost[best] + l.cost < cost[l.to]) {
-        cost[l.to] = cost[best] + l.cost;
-        from[l.to] = best;
+    if (!heap.length) return [];
+    const { node, cost: c } = pop();
+    if (c > cost[node]) continue;
+    if (node === goal) break;
+    for (const l of nodes[node].links) {
+      if (c + l.cost < cost[l.to]) {
+        from[l.to] = node;
+        push(l.to, (cost[l.to] = c + l.cost));
       }
     }
   }

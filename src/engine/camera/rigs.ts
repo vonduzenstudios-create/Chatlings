@@ -194,6 +194,9 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(50, 4, 20), at: V(60, 1.2, 11) }, to: { eye: V(57, 3, 15.5), at: V(62, 1.4, 6) } },
   ],
   bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
+  forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
+  mine: [{ from: { eye: V(106, 34, -160), at: V(80, 22, -188) }, to: { eye: V(94, 28, -163), at: V(80, 23, -188) } }],
+  scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */
