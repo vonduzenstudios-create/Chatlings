@@ -86,11 +86,13 @@ describe('people', () => {
       for (const [foot, x] of [[B.footL, 0.12], [B.footR, -0.12]]) expect(end[foot].distanceTo(new THREE.Vector3(x, 0.1, 0))).toBeLessThan(0.03);
     });
     it('moves without jumps', () => {
-      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load'] as const) {
+      // A sneeze and a fright are meant to be sudden.
+      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35 };
+      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found'] as const) {
         const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
         for (let f = 0; f < frames; f++) {
           const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
-          expect(furthest(joints(clip, f / frames), joints(clip, next)), `${clip} at frame ${f}`).toBeLessThan(0.14);
+          expect(furthest(joints(clip, f / frames), joints(clip, next)), `${clip} at frame ${f}`).toBeLessThan(sudden[clip] ?? 0.14);
         }
       }
     });
