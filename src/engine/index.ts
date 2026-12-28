@@ -1,6 +1,7 @@
-import type { ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine, TownApi } from '../shared';
+import type { ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
 import { Director } from './camera/director';
 import { LocalFeed, type TownFeed } from './feed';
+export { RemoteFeed } from './remoteFeed';
 import { Sim } from './sim/sim';
 import { makeWorld } from './sim/world';
 import { Stage } from './view/stage';
@@ -18,16 +19,6 @@ export class LocalTown {
     for (const m of this.chat.drain()) this.sim.hear(m);
     this.sim.tick(dt);
     this.feed.sync();
-  }
-
-  /** What the website may ask. `show` is the page that is filming the town, if there is one. */
-  api(show?: Show): TownApi {
-    return {
-      profile: (id) => this.sim.profile(id),
-      profileOfUser: (userId) => this.sim.profileOfUser(userId),
-      equip: (id, slot, item) => this.sim.equip(id, slot, item),
-      onScreen: () => show?.onScreen() ?? { main: [], alt: [] },
-    };
   }
 }
 

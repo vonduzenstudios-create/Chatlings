@@ -4,7 +4,7 @@ An idle life sim that a whole Twitch chat plays together. Viewers type `!birth`,
 
 ```
 npm install
-npm run dev        # the stream screen, with pretend chat
+npm run dev        # the stream screen with a small town living in the page, for trying things
 npm test
 npm run typecheck
 ```
@@ -23,6 +23,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/models/` | Buildings, props, vehicles, people, animation, and the size list in `catalogue.ts` | `createModels(): Promise<Models>` |
 | `website/` | The player's character page and its small server | |
+| `server/` | The town program: keeps the simulation running, feeds the stream page, starts the website | `Town` |
 | `docs/reference/` | Code behind the approved mockups, to borrow looks and colours from | |
 
 Two files are shared but belong to one job: the models work owns `src/shared/items.ts` (an item is added together with its model) and `src/models/catalogue.ts`.

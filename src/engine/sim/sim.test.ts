@@ -110,3 +110,13 @@ describe('the town', () => {
     expect((performance.now() - start) / 20).toBeLessThan(100); // ms of work per second of town time
   });
 });
+
+it('remembers the big days in a diary, however many fish follow', () => {
+  const sim = new Sim({ residents: 0 });
+  const c = say(sim, 'Dan', 'birth')!;
+  say(sim, 'Dan', 'fish');
+  for (let i = 0; i < 3; i++) { sim.tick(25 * 60); say(sim, 'Dan', null); }
+  const { diary } = sim.profile(c.id)!;
+  expect(diary.length).toBeLessThanOrEqual(40);
+  expect(diary.at(-1)!.text).toContain('was born');
+});

@@ -1,0 +1,138 @@
+/** Turns what the town knows into the words on the page. */
+import {
+  COMMANDS, ITEMS, SLOTS,
+  type Activity, type CommandName, type ItemId, type Skill, type Slot, type Temperament,
+} from '../../src/shared';
+import { minutesForNext } from '../../src/engine/sim/skills';
+import type { CharacterView } from '../shared/api';
+
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const number = (n: number) => Math.floor(n).toLocaleString('en-US');
+export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
+
+/** "19 days", "3 hours" */
+export function span(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return plural(minutes, 'minute');
+  if (minutes < 60 * 24) return plural(Math.floor(minutes / 60), 'hour');
+  return plural(Math.floor(minutes / (60 * 24)), 'day');
+}
+
+export const born = (age: number) => (age < 60 ? 'Born just now' : `Born ${span(age)} ago`);
+
+/** The town says "is fishing off the pier", to follow a name. A headline wants "Fishing off the pier". */
+export const doing = (c: CharacterView) => (c.now.startsWith('is ') ? capital(c.now.slice(3)) : `${c.name} ${c.now}`);
+
+export function awakeLine(c: CharacterView): string {
+  if (c.asleep) return 'Any message you type in chat wakes them up.';
+  if (c.sleepsIn === null) return '';
+  const left = c.sleepsIn < 60 ? 'less than a minute' : plural(Math.floor(c.sleepsIn / 60), 'more minute');
+  return `Awake for ${left} unless you chat.`;
+}
+
+export const SLOT_WORDS: Record<Slot, { tab: string; one: string; many: string; own: string }> = {
+  hat: { tab: 'Hat', one: 'hat', many: 'hats', own: 'No hat' },
+  top: { tab: 'Top', one: 'top', many: 'tops', own: 'Own top' },
+  legs: { tab: 'Trousers', one: 'pair of trousers', many: 'pairs of trousers', own: 'Own trousers' },
+  feet: { tab: 'Shoes', one: 'pair of shoes', many: 'pairs of shoes', own: 'Own shoes' },
+  back: { tab: 'Back', one: 'thing for their back', many: 'things for their back', own: 'Nothing' },
+  held: { tab: 'In hand', one: 'thing to hold', many: 'things to hold', own: 'Empty hands' },
+};
+
+const ALL_ITEMS = Object.keys(ITEMS) as ItemId[];
+export const itemsFor = (slot: Slot) => ALL_ITEMS.filter((id) => ITEMS[id].slot === slot);
+/** Slots with at least one item in the game. The rest would only be empty shelves. */
+export const USED_SLOTS = SLOTS.filter((slot) => itemsFor(slot).length > 0);
+
+export function changed(name: string, slot: Slot, item: ItemId | null): string {
+  if (item) return `${name} put on the ${ITEMS[item].name}.`;
+  return slot === 'top' || slot === 'legs' || slot === 'feet'
+    ? `${name} changed back into their own ${{ top: 'top', legs: 'trousers', feet: 'shoes' }[slot]}.`
+    : `${name} put it away.`;
+}
+
+/** What each activity teaches, and how fast compared with the clock. */
+const TEACHES: Partial<Record<Activity, Partial<Record<Skill, number>>>> = {
+  fish: { Fishing: 1 },
+  train: { 'Self-defense': 1, Toughness: 0.5 },
+};
+
+export function commandFor(skill: Skill): string | null {
+  for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
+    if (info.ready && info.activity && TEACHES[info.activity]?.[skill]) return `!${name}`;
+  return null;
+}
+
+/** Minutes until the next point if they carry on, or null when they are not practicing this. */
+export function minutesLeft(c: CharacterView, skill: Skill, level: number, progress: number): number | null {
+  const pace = c.asleep ? undefined : TEACHES[c.activity]?.[skill];
+  return pace ? ((1 - progress) * minutesForNext(level)) / pace : null;
+}
+
+export interface Trait {
+  key: keyof Temperament;
+  low: string;
+  high: string;
+  /** True of how the town treats people at each end, so keep these in step with the simulation. */
+  lowSays: string;
+  highSays: string;
+}
+
+export const TRAITS: Trait[] = [
+  { key: 'bold', low: 'Careful', high: 'Bold', lowSays: 'Walks away from most fights.', highSays: 'Rarely walks away from a fight.' },
+  { key: 'patient', low: 'Restless', high: 'Patient', lowSays: 'Gets bored waiting for fish.', highSays: 'Drifts back to the water whenever there is nothing else to do.' },
+  { key: 'kind', low: 'Ruthless', high: 'Kind', lowSays: 'Arguments tend to end in a scuffle.', highSays: 'Hard to start an argument with.' },
+  { key: 'sociable', low: 'Solitary', high: 'Sociable', lowSays: 'Prefers the quiet end of the beach.', highSays: 'Never far from the square or the tavern.' },
+];
+
+/** The one or two strongest sides of someone, in plain sentences. */
+export function portrait(t: Temperament): string {
+  const strong = TRAITS.map((trait) => ({ trait, value: t[trait.key] }))
+    .filter(({ value }) => Math.abs(value) >= 40)
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+    .slice(0, 2);
+  if (strong.length === 0) return 'Too early to tell. How they spend their days decides who they turn into.';
+  return strong.map(({ trait, value }) => (value > 0 ? trait.highSays : trait.lowSays)).join(' ');
+}
+
+export interface Entry {
+  /** Seconds since it happened, or since the latest of several. */
+  ago: number;
+  text: string;
+}
+
+const CATCH = /^caught an? (.+), ([\d.]+) lb$/;
+
+/** A morning of fishing fills a diary with near-identical lines, so catches in a row become one. */
+export function foldCatches(diary: Entry[]): Entry[] {
+  const out: Entry[] = [];
+  let run: { ago: number; first: string; count: number; best: string; weight: number } | null = null;
+  const close = () => {
+    if (!run) return;
+    const { ago, first, count, best, weight } = run;
+    out.push({ ago, text: count === 1 ? first : `caught ${count} fish. Biggest: ${best}, ${weight.toFixed(1)} lb` });
+    run = null;
+  };
+  for (const { ago, text } of diary) {
+    const [, fish, pounds] = CATCH.exec(text) ?? [];
+    if (!fish) {
+      close();
+      out.push({ ago, text });
+      continue;
+    }
+    const weight = Number(pounds);
+    if (!run) run = { ago, first: text, count: 1, best: fish, weight };
+    else {
+      run.count++;
+      if (weight > run.weight) Object.assign(run, { best: fish, weight });
+    }
+  }
+  close();
+  return out;
+}
+
+export function names(list: string[], most = 6): string {
+  const shown = list.slice(0, most);
+  const rest = list.length - shown.length;
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
+}
