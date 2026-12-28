@@ -5,7 +5,7 @@ import { Motion, SHED_STEPS } from './sculpt';
 
 /** Cells per instance in the two data tables. */
 export const LOOK_CELLS = 8;
-export const WORLD_MOVE_CELLS = 2;
+export const WORLD_MOVE_CELLS = 3;
 export const PEOPLE_MOVE_CELLS = 3;
 export const BONE_CELLS = 24 * 3;
 
@@ -93,7 +93,9 @@ if ( aMat.w > .5 ) {
   vec3 middle = vec3( aAnim.y, ( aMat.w - 1. ) / ${SHED_STEPS}., aAnim.w ) + ( mPos - position );
   mPos = mix( mPos, middle, iMore.w );
 }
+vec2 iTilt = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 2 ).xy; // how far over, and which way from its front
 mat3 iTurn = turnY( iPlace.w );
+if ( iTilt.x != 0. ) iTurn = turnY( iPlace.w + iTilt.y ) * mat3( 1., 0., 0., 0., cos( iTilt.x ), sin( iTilt.x ), 0., -sin( iTilt.x ), cos( iTilt.x ) ) * turnY( -iTilt.y );
 vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 `;
 

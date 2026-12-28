@@ -23,7 +23,13 @@ export interface ModelInfo {
   anchors?: Record<string, Vec3[]>;
 }
 
-export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number }
+export interface PlaceOptions {
+  x: number; y: number; z: number; yaw: number; scale?: number; seed?: number;
+  /** How far it is tipped over on its foot, towards its front, in radians. For trees that fall. */
+  tilt?: number;
+  /** Which way it tips instead, in radians from its front. */
+  tips?: number;
+}
 
 export interface FieldClimate {
   /** 0 to 4. Whole numbers are the first morning of spring, summer, fall and winter. */

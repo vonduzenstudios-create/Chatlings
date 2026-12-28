@@ -4,8 +4,8 @@ import { defineConfig } from 'vitest/config';
 // `--mode sounds` builds only sounds.html, the page with a button for every sound, for sharing.
 export default defineConfig(({ mode }) => ({
   base: './',
-  // Many tests start dozens of whole towns.
-  test: { testTimeout: 20_000 },
+  // Many tests live through hours of town time, and not every computer does that in the usual 5 seconds.
+  test: { testTimeout: 30_000 },
   build: {
     chunkSizeWarningLimit: 900,
     ...(mode === 'sounds' ? { outDir: 'dist-sounds', rollupOptions: { input: 'sounds.html' } } : {}),

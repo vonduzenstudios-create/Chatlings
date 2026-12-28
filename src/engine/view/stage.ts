@@ -14,6 +14,7 @@ import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { GuardDogView } from './guardDog';
 import { WeatherView } from './weather';
+import { WoodlandView } from './woodland';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
@@ -43,6 +44,7 @@ export class Stage {
   private traffic: Traffic;
   readonly wildlife: Wildlife;
   private arena: ArenaView;
+  private woodland: WoodlandView;
   private dog = new GuardDogView();
   private finds: Finds;
   private fightLight = new FightLight();
@@ -61,6 +63,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
@@ -96,7 +99,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened, dog }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -114,6 +117,7 @@ export class Stage {
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
@@ -231,6 +235,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
   switch (pose) {
     case 'walk': return 'walk';
     case 'fish': return 'fish';
+    case 'chop': return 'chop';
     case 'mine': return 'mine';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
