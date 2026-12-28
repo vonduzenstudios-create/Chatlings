@@ -78,7 +78,7 @@ export interface Crowd {
 
 export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull';
 /** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. */
-export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'swim';
+export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
 
 /** Draws the town's animals. */
 export interface Animals {

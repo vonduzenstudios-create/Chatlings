@@ -125,10 +125,10 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         p.t[Q.body].sy = p.t[Q.chest].sy = 1 + 0.03 * b;
         p.t[Q.body].sx = p.t[Q.chest].sx = 1.03 + 0.02 * b;
         p.t[Q.chest].y = 0.22;
-        p.t[Q.neck].set(0.62, 0.3);
-        p.t[Q.head].set(-0.32, 0.25, 0.16);
-        p.feet[0] = { y: 0, z: 0.17 * k };
-        p.feet[1] = { y: 0, z: 0.13 * k };
+        p.t[Q.neck].set(feline ? 0.8 : 0.95, 0.3);
+        p.t[Q.head].set(feline ? -0.45 : -0.6, 0.25, 0.16);
+        p.feet[0] = { y: 0, z: 0.26 * k };
+        p.feet[1] = { y: 0, z: 0.2 * k };
         p.feet[2] = { x: 0.05 * k, y: 0, z: 0.13 * k };
         p.feet[3] = { x: 0.05 * k, y: 0, z: 0.13 * k };
         p.t[Q.tail].set(feline ? 0.15 : -0.7, 1.05);
@@ -185,6 +185,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         },
     // Four-legged animals don't fly. Swimming is a walk with the body low.
     fly: { seconds: 1, pose: () => {} },
+    glide: { seconds: 1, pose: () => {} },
     swim: { seconds: 1, pose(p, u) { p.t[Q.body].dy = -top * 0.7; [0, 0.5, 0.5, 0].forEach((at, i) => (p.feet[i] = step(u + at, reach, 0.05 * k, 0.5))); p.t[Q.neck].x = -0.3; } },
   };
 }
@@ -294,12 +295,25 @@ export function birdClips({ k, hip, walk, run, peck, beats, web, sit }: Feathers
         flap(p, 0.12 + 0.72 * sin(u), 0.55 * sin(u, 1, -0.2));
       },
     },
+    glide: {
+      seconds: 4,
+      pose(p, u) {
+        // Leaning into a wide turn to the left, which is the only way they circle.
+        spread(p, true);
+        settle(p);
+        for (const b of F.legs) { p.t[b].x = 1.3; p.t[b + 1].x = 0.2; p.t[b + 2].x = 0.8; }
+        p.t[F.body].set(0.04, 0, -0.3 + 0.05 * sin(u));
+        p.t[F.neck].x = 0.35;
+        p.t[F.head].set(-0.3, 0.25 * sin(u, 1, 0.2), 0.2);
+        flap(p, 0.16 + 0.03 * sin(u, 2), -0.12 + 0.04 * sin(u, 2, 0.2));
+      },
+    },
     swim: {
       seconds: 3,
       pose(p, u) {
         // The water hides the feet. The origin is at the surface.
         spread(p, false);
-        p.t[F.body].dy = -hip * 1.0 + 0.008 * sin(u, 2);
+        p.t[F.body].dy = -hip * (k < 0.5 ? 0.6 : 0.95) + 0.008 * k * sin(u, 2);
         p.t[F.body].set(0.02 * sin(u, 2, 0.2), 0, 0.03 * sin(u));
         p.t[F.head].set(0.05 * sin(u, 2), 0.3 * sin(u));
         p.t[F.tail].y = 0.3 * Math.max(0, sin(u, 1)) * sin(u, 8);

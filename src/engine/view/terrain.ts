@@ -7,8 +7,8 @@ import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHO
 
 export const SEA_LEVEL = -0.5;
 const GRASS = -0.05;
-const ROAD = -0.02;
-const KERB = 0.012;
+export const ROAD = -0.02;
+export const KERB = 0.012;
 const CROSSINGS = [0, 24];
 
 const smooth = (a: number, b: number, v: number) => {

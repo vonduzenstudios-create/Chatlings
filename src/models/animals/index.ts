@@ -19,12 +19,12 @@ const small = { ...ANIMALS.chick, k: 0.4, hip: 0.05, peck: 0.9, beats: 6, sit: 0
 export const SPECIES: Record<AnimalKind, Species> = {
   cat: { rig: CAT_RIG, build: cat, clips: fourLegClips({ ...ANIMALS.cat, k: 0.66, top: 0.24, feline: true }), coats: [[0, 0xe39a4c, 0xb9672b, BLUE], [1, 0x35323c, 0xf3eee2, RED], [0, 0x9a9aa0, 0x5f6069, GREEN], [2, 0xf3ead9, 0xd9b48a, RED], [1, 0x7c6a5c, 0xf3eee2, GOLD]] },
   dog: { rig: DOG_RIG, build: dog, clips: fourLegClips({ ...ANIMALS.dog, k: 1, top: 0.36, feline: false }), coats: [[0, 0xd9a45c, 0xf0d9b0, RED], [1, 0xd07f3d, 0xf7eeda, BLUE], [2, 0xeee6d6, 0x8d8b90, GOLD], [0, 0xf3eee2, 0x6b4a35, GREEN], [1, 0x4b4650, 0xd9c4a0, RED], [2, 0x7a5238, 0xb98a5a, BLUE]] },
-  chicken: { rig: HEN_RIG, build: hen, clips: birdClips({ ...ANIMALS.chicken, k: 1, hip: 0.15, peck: 1.15, beats: 5, web: false, sit: 0.62 }), coats: [[0, 0xf5efe0, 0xe6dcc6, 0], [0, 0xb9683a, 0x7d3f25, 0], [0, 0x5b5560, 0x35323c, 0], [0, 0xe0a65c, 0xb9683a, 0]] },
+  chicken: { rig: HEN_RIG, build: hen, clips: birdClips({ ...ANIMALS.chicken, k: 1, hip: 0.15, peck: 1.15, beats: 5, web: false, sit: 0.74 }), coats: [[0, 0xf5efe0, 0xe6dcc6, 0], [0, 0xb9683a, 0x7d3f25, 0], [0, 0x5b5560, 0x35323c, 0], [0, 0xe0a65c, 0xb9683a, 0]] },
   chick: { rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: false }), coats: [[0, 0xf9d95c, 0xf9d95c, 0]] },
   duckling: { rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: true }), coats: [[1, 0xf7d64f, 0xa9803a, 0]] },
   duck: { rig: DUCK_RIG, build: duck, clips: birdClips({ ...ANIMALS.duck, k: 1, hip: 0.11, peck: 1.0, beats: 5, web: true, sit: 0.75 }), coats: [[1, 0xb98f63, 0x8d6844, 0], [0, 0xc9c4b8, 0x9a958c, 0], [1, 0xf7f2e6, 0xeae2d0, 0]] },
-  pigeon: { rig: PIGEON_RIG, build: pigeon, clips: birdClips({ ...ANIMALS.pigeon, k: 0.62, hip: 0.08, peck: 1.05, beats: 6, web: false, sit: 0.68 }), coats: [[0, 0x8f97a8, 0, 0], [0, 0x777f92, 0, 0], [0, 0xa79c97, 0, 0], [0, 0xd8d6d4, 0, 0]] },
-  gull: { rig: GULL_RIG, build: gull, clips: birdClips({ ...ANIMALS.gull, k: 0.9, hip: 0.13, peck: 0.95, beats: 2.2, web: true, sit: 0.68 }), coats: [[0, 0xa9b4c2, 0, 0], [0, 0x98a4b3, 0, 0]] },
+  pigeon: { rig: PIGEON_RIG, build: pigeon, clips: birdClips({ ...ANIMALS.pigeon, k: 0.62, hip: 0.08, peck: 1.05, beats: 6, web: false, sit: 0.74 }), coats: [[0, 0x8f97a8, 0, 0], [0, 0x777f92, 0, 0], [0, 0xa79c97, 0, 0], [0, 0xd8d6d4, 0, 0]] },
+  gull: { rig: GULL_RIG, build: gull, clips: birdClips({ ...ANIMALS.gull, k: 0.9, hip: 0.13, peck: 0.95, beats: 2.2, web: true, sit: 0.82 }), coats: [[0, 0xa9b4c2, 0, 0], [0, 0x98a4b3, 0, 0]] },
 };
 
 const FPS = 30, WIDTH = 72;
@@ -70,6 +70,19 @@ interface Animal { kind: AnimalKind; variant: number; clip: AnimalClip; time: nu
 
 const colour = new THREE.Color();
 
+/**
+ * The sun's shadows leave out the lowest 17 cm of everything, to keep walls clean. A sleeping cat is hardly
+ * taller than that and would seem to float, so animals are drawn a little nearer to the sun in its shadow map.
+ */
+function nearerTheSun(depth: THREE.Material) {
+  const before = depth.onBeforeCompile, key = depth.customProgramCacheKey();
+  depth.onBeforeCompile = (shader, renderer) => {
+    before.call(depth, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(/}\s*$/, 'gl_Position.z -= 0.0006 * gl_Position.w;\n}');
+  };
+  depth.customProgramCacheKey = () => `${key}-small`;
+}
+
 export class Herd implements Animals {
   readonly object = new THREE.Group();
   private place = new DataTable(PEOPLE_MOVE_CELLS, 1);
@@ -85,6 +98,7 @@ export class Herd implements Animals {
     this.object.name = 'animals';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: this.motion.texture } };
     this.materials = makeMaterials('people', this.uniforms);
+    nearerTheSun(this.materials.depth);
   }
 
   add(kind: AnimalKind, seed: number): number {
