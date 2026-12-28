@@ -100,10 +100,13 @@ export class Sim {
     return c;
   }
 
-  /** Somewhere to stand in the square with nobody in the way of a newborn's big moment. */
+  /**
+   * Somewhere to stand in the square with nobody in the way of a newborn's big moment.
+   * Looks only at the square's own spots and the latest arrivals, so a rush of births stays quick.
+   */
   private roomyPlace(): Spot {
     const { square } = this.world.spots;
-    const others: { x: number; z: number }[] = [...square.filter((s) => s.sit), ...this.characters.filter((c) => !c.inside && Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < 14)];
+    const others: { x: number; z: number }[] = [...square.filter((s) => s.sit || this.taken.get(s)), ...this.characters.slice(-20).filter((c) => !c.inside)];
     const room = (s: Spot) => Math.min(6, ...others.map((c) => Math.hypot(c.x - s.x, c.z - s.z)));
     const open = square.filter((s) => !s.sit);
     const few = Array.from({ length: 8 }, () => pick(this.r, open));
