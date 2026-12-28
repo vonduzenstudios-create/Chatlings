@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SLOTS, type Crowd, type FigureLook, type Slot } from '../../shared';
+import { SLOTS, type Clip, type Crowd, type FigureLook, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
@@ -219,6 +219,11 @@ export class PeopleCrowd implements Crowd {
     p.clip = clip;
     p.track = this.tracks[clip];
     p.time = o.from ?? (p.track.once ? 0 : ((i * 0.618034) % 1) * p.track.seconds);
+  }
+
+  playing(i: number): { clip: Clip; time: number } | null {
+    const p = this.people[i];
+    return p ? { clip: p.clip === 'doze' ? 'sleep' : p.clip, time: p.time } : null;
   }
 
   /** Freezes someone at a moment of a clip, 0 to 1. For portraits and thumbnails. */

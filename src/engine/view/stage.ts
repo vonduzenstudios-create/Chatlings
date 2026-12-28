@@ -56,6 +56,14 @@ export class Stage {
     this.arrivals.set(id, { start: time, beam });
   }
 
+  get night() { return this.sky.night; }
+  get engines() { return this.traffic.engines; }
+
+  clipOf(id: number) {
+    const f = this.figures[id];
+    return f?.visible ? this.models.crowd.playing(f.index) : null;
+  }
+
   /** How far above their feet's resting place someone is still floating. */
   liftOf(id: number, time: number): number {
     const a = this.arrivals.get(id);

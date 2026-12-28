@@ -40,12 +40,12 @@ class Vehicle {
   private lengths: number[] = [];
   private total = 0;
   private along: number;
-  private speed = 0;
+  speed = 0;
   private waited = 0;
   private handle: number;
   x = 0; z = 0; yaw = 0;
 
-  constructor(private field: Field, private path: Point[], model: string, private size: number, private top: number, start: number, seed: number) {
+  constructor(private field: Field, private path: Point[], readonly model: 'bus' | 'car', private size: number, private top: number, start: number, seed: number) {
     path.forEach((p, i) => {
       this.lengths.push(this.total);
       const q = path[(i + 1) % path.length];
@@ -115,6 +115,9 @@ export class Traffic {
       new Vehicle(field, back(0, 2, 1, 3), 'car', 3.6, 7.2, 0.9, 5),
     );
   }
+
+  /** The bus and the cars, for whoever wants to hear them. */
+  get engines() { return this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
 
   update(dt: number, time: number, people: readonly Person[]) {
     const t = trainAt(time);
