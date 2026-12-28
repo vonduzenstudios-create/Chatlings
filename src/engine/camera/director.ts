@@ -670,7 +670,8 @@ export class Director {
     const news = which === MAIN ? this.news : undefined;
     if (news) {
       this.told.titles.add(news.title!.text);
-      const shot = film(news);
+      // With no clear view of them, the title goes over the wide shot.
+      const shot = film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
     if (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2)) {
