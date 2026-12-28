@@ -126,6 +126,8 @@ class Hide implements Game {
   private looksRoundAt = 0;
   private sneezeAt = 0;
   private lastTwoAt = Infinity;
+  /** The winner is on the way out of their hiding place, since this moment. */
+  private outAt = Infinity;
   /** Hunters who are on their way to somebody. */
   private onto = 0;
 
@@ -290,9 +292,9 @@ class Hide implements Game {
       host.tell(PRIORITY.event, [this.seeker.p.c], `has stopped counting. ${this.hiding.length.toLocaleString('en')} people are hidden`);
     }
     for (const r of this.roles) if (r.p.task === 'playing') this.move(r, dt);
-    if (this.part === 'seek' && !this.result) this.sneeze();
+    if (this.part === 'seek' && this.hiding.length > 1) this.sneeze();
     if (this.hiding.length <= 2 && this.lastTwoAt === Infinity && this.part === 'seek') this.lastTwoAt = time;
-    if (this.hiding.length <= 1 && !this.result) this.finish();
+    if (this.hiding.length <= 1 && !this.result) this.comeOut(dt);
     if (time >= this.looksRoundAt) {
       this.looksRoundAt = time + LOOK_ROUND;
       this.lookRound();
@@ -303,6 +305,9 @@ class Hide implements Game {
   private move(r: Role, dt: number) {
     const { host } = this, { p } = r, { c } = p, { time, random: rng } = host;
     if (this.result) return this.cheer(r);
+    if (this.outAt < Infinity && r === this.hiding[0]) return;
+    // Everybody else stands and stares.
+    if (this.outAt < Infinity && r.task !== 'gloating' && r.task !== 'outed' && r.task !== 'tripped') { p.speed = 0; p.pose = 'stand'; if (r.task === 'searching' || r.task === 'chasing') p.doing = 'looking round for the last one'; return; }
     switch (r.task) {
       case 'counting':
         if (!r.to && far(c, COUNTS_AT) > 0.1 && !c.route.length) host.send(p, null, [...round(c), COUNTS_AT], this.pace(r, 2.6));
@@ -533,6 +538,27 @@ class Hide implements Game {
 
   // --- The end ------------------------------------------------------------
 
+  /** The last one steps out into the open, where everybody can see them, and only then has won. */
+  private comeOut(dt: number) {
+    const { host } = this, [r] = this.hiding;
+    if (r && this.outAt === Infinity) {
+      this.outAt = host.time;
+      this.drop(r.hunter ?? r);
+      const place = r.at;
+      if (r.task === 'hidden' && place) {
+        // As far as the path, but not into the road.
+        const { from, gate } = place, d = far(from, gate) || 1, point = (m: number) => ({ x: from.x + ((gate.x - from.x) / d) * m, y: from.y, z: from.z + ((gate.z - from.z) / d) * m });
+        let out = 0;
+        while (out + 0.5 < Math.min(d, 7) && !onRoad(point(out + 0.5).x, point(out + 0.5).z)) out += 0.5;
+        host.send(r.p, null, [from, point(out)], this.pace(r, 2.4));
+        r.p.doing = 'coming out as the last one hidden';
+      }
+    }
+    const there = !r || !r.p.c.route.length || host.stride(r.p, dt) || host.time - this.outAt > 5;
+    if (r) r.p.pose = r.p.speed ? 'walk' : 'stand';
+    if (there) this.finish();
+  }
+
   private finish() {
     const best = [...this.hiding, ...[...this.outed].reverse()].map((r) => [r.p.c]);
     // Whoever had to seek first never had the chance to hide, so they come right after the medals.
@@ -541,7 +567,7 @@ class Hide implements Game {
     for (const r of this.roles) {
       // From here everybody finds their own way home, starting from wherever they are.
       const { x, y, z } = r.p.c;
-      this.host.put(r.p, x, r.at && !r.to ? r.at.from.y : y, z);
+      this.host.put(r.p, x, r.task === 'hidden' && r.at?.sits && far(r.p.c, r.at) < 0.5 ? r.at.from.y : y, z);
       r.p.speed = 0;
       this.set(r, r.task);
     }
@@ -552,7 +578,6 @@ class Hide implements Game {
     p.doing = won ? 'the last one hidden' : 'cheering for the winner';
     // First they come out.
     p.pose = won && age < 1 ? 'hide' : age > 1 + (p.c.id % 5) * 0.2 ? 'cheer' : 'stand';
-    if (won) p.held = undefined;
   }
 
   // --- Telling the cameras and the screen ---------------------------------

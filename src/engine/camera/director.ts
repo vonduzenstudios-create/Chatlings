@@ -143,7 +143,7 @@ export class Director {
 
   constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[] }) {
     this.trees = opts.trees ?? [];
-    this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
+    this.around = { people: feed.people, blockers, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
     this.island = this.visit(islandOf(FIRST_ISLAND));
   }

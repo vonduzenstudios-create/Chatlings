@@ -4,7 +4,7 @@ import { PLACE_NAMES } from '../../shared';
 import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
-import { EVENT_TIMING } from '../sim/events';
+import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
 import { Director } from './director';
@@ -21,8 +21,10 @@ function film(seed: number) {
   return { sim, feed, director };
 }
 
-// The arena is number 0.
-it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its opening to its winner', (n) => {
+/** Where the first three contests are in the running order. */
+const CONTESTS = EVENTS.flatMap((e, n) => (e.kind === 'contest' ? [n] : [])).slice(0, 3);
+
+it.each(CONTESTS)('gives scheduled event %i the main camera to itself, from its opening to its winner', (n) => {
   const { sim, feed, director } = film(7 + n);
   const start = EVENT_TIMING.first + n * EVENT_TIMING.every;
   sim.tick(start - 30);
@@ -44,8 +46,7 @@ it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its
     if (status.live && !kind.startsWith('opening')) {
       const venues = status.event!.places.map((id) => PLACE_NAMES[id]);
       if (subjects.length) expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
-      // A game may be played all over town.
-      else if (!status.game) expect(venues).toContain(main.place);
+      else expect(venues).toContain(main.place);
     }
   }
   const opening = kinds.indexOf('opening-swoop');
@@ -53,6 +54,30 @@ it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its
   expect(titles).toContain('Starts in 1');
   expect([...titles].at(-1)).toMatch(/^Won the /);
   expect(kinds.at(-1)).toBe('winner');
+});
+
+it('stays with hide and seek from the counting to the winner', () => {
+  const { sim, feed, director } = film(4);
+  sim.schedule.bringForward('hide', sim.time);
+  const kinds = new Set<string>(), titles: string[] = [];
+  let away = 0, on = 0;
+  while (sim.time < 60 || sim.games.stage !== 'closed') {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status();
+    director.update(STEP, feed.takeMoments(), status);
+    const { kind, subjects } = director.showing('main'), title = director.title();
+    if (title && titles.at(-1) !== title.text) titles.push(title.text);
+    if (status.game?.stage !== 'playing') continue;
+    kinds.add(kind);
+    on++;
+    if (!subjects.every((id) => sim.isTakingPart(sim.characters[id]))) away++;
+  }
+  expect(titles.slice(0, 4)).toEqual(['Hide and seek', 'Hide!', 'Ready or not!', 'The last two']);
+  expect(sim.characters.map((c) => c.name)).toContain(titles[4]);
+  expect(on).toBeGreaterThan(0);
+  expect(away).toBe(0);
+  expect(kinds.size).toBeGreaterThan(5);
 });
 
 it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {

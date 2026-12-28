@@ -49,13 +49,13 @@ export const HIDE_CAMERA: GameCamera = {
 
   wide(_g, s) {
     const busy = s.people.filter((p) => p.visible && p.inEvent && p.speed > 1);
-    const over = busy.length && s.random() < 0.7 ? busy[Math.floor(s.random() * busy.length)] : { x: FOUNTAIN.x, z: FOUNTAIN.z };
+    const over = busy.length && s.random() < 0.85 ? busy[Math.floor(s.random() * busy.length)] : { x: FOUNTAIN.x, z: FOUNTAIN.z };
     const a = s.random() * Math.PI * 2, turn = s.random() < 0.5 ? 0.06 : -0.06;
     return {
       rig: {
         move(t, _dt, out) {
           out.at.set(over.x * 0.9, 0, over.z * 0.9);
-          out.eye.set(out.at.x + Math.sin(a + turn * t) * 24, 19 + t * 0.5, out.at.z + Math.cos(a + turn * t) * 24);
+          out.eye.set(out.at.x + Math.sin(a + turn * t) * 19, 14 + t * 0.5, out.at.z + Math.cos(a + turn * t) * 19);
           out.fov = 44;
         },
       },
@@ -95,7 +95,7 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
   const angle = [0.45, -0.45, 0.8, -0.8, 1.2, -1.2].map((by) => away + by).find((a) => {
     at(a, 3.3);
     focus.copy(f).setY(f.y - 0.5);
-    return openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus);
+    return openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus) && (s.ground?.inView(f, eye) ?? true);
   });
   if (angle === undefined) return null;
   return {
@@ -116,9 +116,12 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
 /** Close by and low down, on whichever side is open. */
 function downLow(s: Surroundings, id: number): Rig | null {
   const seconds = 8, turn = s.random() < 0.5 ? 0.035 : -0.035;
-  for (const [radius, height] of [[3.4, -0.2], [4.2, 0.5], [4.8, 1.8], [5, 3.2]]) {
+  for (const [radius, height] of [[3.4, -0.2], [3.4, -0.1], [3.8, 0.1], [4.2, 0.6], [4.8, 1.8], [5, 3.2]]) {
     const angle = bestAngle(s, [id], radius, height, { turn, seconds, face: 0.35 });
     if (angle === null) continue;
+    // Low down, a barrel is enough to hide them from the camera too.
+    const p = s.people[id], eye = { x: p.x + Math.sin(angle) * radius, z: p.z + Math.cos(angle) * radius };
+    if (height < 1 && s.ground && !s.ground.inView(p, eye)) continue;
     const rig = orbit(s, [id], { angle, radius, height, turn, fov: 38, push: 0.12, seconds });
     return {
       move(t, dt, out) {

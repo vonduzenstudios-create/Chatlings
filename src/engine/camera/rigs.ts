@@ -6,6 +6,7 @@ import type { Person } from '../feed';
 import { ELDER } from '../sim/places/forest';
 import { carAt, trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
+import type { Ground } from '../brawl/ground';
 import { groundHeight } from '../view/terrain';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
@@ -21,6 +22,8 @@ export interface Rig {
 export interface Surroundings {
   people: readonly Person[];
   blockers: Blocker[];
+  /** For shots from low down, where a barrel or a hay bale is enough to be in the way. */
+  ground?: Ground;
   sun: THREE.Vector3;
   /** Game time. */
   time(): number;
