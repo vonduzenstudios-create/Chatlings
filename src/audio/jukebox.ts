@@ -59,6 +59,7 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
   // The band may start, but the tune waits for the cheese.
   if (game?.id === 'cheese' && (game.part === 'land' || game.part === 'ready')) return { kind: 'event', tune: 'cheese', part: 'waiting' };
+  if (game?.id === 'hide' && game.part === 'count') return { kind: 'event', tune: 'hide', part: 'waiting' };
   const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };
 }

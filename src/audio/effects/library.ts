@@ -1,5 +1,6 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 import { ANIMAL_SOUNDS, growl } from './animals';
+import { BEAST_SOUNDS, beastBreath } from './beast';
 import { ICE_SOUNDS } from './ice';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
@@ -337,6 +338,7 @@ export const ONE_SHOTS = {
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
   ...ANIMAL_SOUNDS,
   ...ICE_SOUNDS,
+  ...BEAST_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -368,6 +370,7 @@ export const LOOPS = {
   },
   /** Wind in a great many leaves. */
   leaves: (r) => wind(r, 1500, 3400),
+  beastBreath: (r) => finish(beastBreath(r), 0.8, 0),
   growl: (r) => finish(growl(r), 0.8, 0),
   /** A pot on the boil and something in a pan. */
   stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
