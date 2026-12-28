@@ -113,6 +113,8 @@ export const MODELS = {
   campfire: { w: 1.5, d: 1.5, h: 1.6, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.1 }, { x: 0, y: 0, z: -1.1 }] } },
   anvil: { w: 1.2, d: 0.7, h: 0.9, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.75 }] } },
   banner: { w: 2.1, d: 0.6, h: 4.4, solid: false },
+  /** The finish of the cheese roll: 14 m free between the towers, and 4 m below the cloth. */
+  cheese_arch: { w: 17.3, d: 1.8, h: 6, solid: false },
   bunting: { w: 6.1, d: 0.2, h: 3.4, solid: false },
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
