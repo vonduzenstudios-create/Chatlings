@@ -11,17 +11,17 @@ export const trunk = (_x: number, y: number): readonly [number, number, number] 
 /** Follows an arm, bending at the elbow. */
 const armSkin = (l: boolean) => (_x: number, y: number) => [l ? B.armL : B.armR, l ? B.foreL : B.foreR, 1 - ease(0.755, 0.825, y)] as const;
 /** Follows a leg, bending at the knee. */
-const legSkin = (l: boolean) => (_x: number, y: number) => [l ? B.thighL : B.thighR, l ? B.shinL : B.shinR, 1 - ease(0.295, 0.375, y)] as const;
+export const legSkin = (l: boolean) => (_x: number, y: number) => [l ? B.thighL : B.thighR, l ? B.shinL : B.shinR, 1 - ease(0.295, 0.375, y)] as const;
 /** Skirts and coat tails: hang from the hips and are pushed along by the legs. */
 export const skirtSkin = (x: number, y: number): readonly [number, number, number] => [B.hips, x >= 0 ? B.thighL : B.thighR, (1 - ease(0.2, 0.62, y)) * 0.75 * ease(0, 0.07, Math.abs(x)) + 0.0];
 
 /** Trunk outline as [half width, height], from the hem up. */
-const TORSO: V2[] = [[0.19, 0.55], [0.176, 0.62], [0.167, 0.72], [0.175, 0.84], [0.188, 0.94], [0.17, 1.01], [0.088, 1.06]];
+const TORSO: V2[] = [[0.196, 0.55], [0.178, 0.62], [0.167, 0.72], [0.175, 0.84], [0.188, 0.94], [0.17, 1.01], [0.088, 1.06]];
 
 /** The body of a shirt. `puff` makes it thicker, `hem` how far down it goes. */
 export function torso(s: Sculpt, paint: Paint, o: { puff?: number; hem?: number; flat?: number; collar?: number } = {}) {
   const puff = o.puff ?? 0, hem = o.hem ?? 0.515;
-  const pts: V2[] = [[0, hem], [0.188 + puff * 0.8, hem]];
+  const pts: V2[] = [[0, hem], [0.196 + puff * 0.8, hem]];
   for (const [r, y] of TORSO) if (y > hem + 0.02) pts.push([r + puff * (y > 1 ? 0.6 : 1), y]);
   pts.push([0.07, 1.075]);
   s.bone(trunk, () => s.lathe(0, 0, 0, pts, paint, { seg: 18, flat: o.flat ?? 0.74, smooth: true, shade: [0.84, 1.03] }));
@@ -69,12 +69,17 @@ export function shoes(s: Sculpt, paint: Paint, sole: Paint, o: { top?: number; r
     s.ball(x, 0.062, 0.045, [0.068, 0.058, 0.125], paint, { seg: 12, pow: 2.5 });
     s.ball(x, 0.022, 0.047, [0.074, 0.024, 0.133], sole, { seg: 12, pow: 3 });
     if (o.top) s.cyl(x, 0.055, -0.008, o.r ?? 0.066, (o.r ?? 0.066) * 1.04, o.top, paint, { seg: 11, bevel: 0.012 });
-    if (o.toe) s.ball(x, 0.06, 0.125, [0.058, 0.044, 0.052], o.toe, { seg: 10 });
+    if (o.toe) s.ball(x, 0.056, 0.128, [0.064, 0.049, 0.052], o.toe, { seg: 16 });
   });
 }
 export function feet(s: Sculpt, fn: (x: number) => void) {
   s.bone(B.footL, () => fn(0.105));
   s.bone(B.footR, () => fn(-0.105));
+}
+
+/** The part of a boot above the ankle, which follows the shin. */
+export function shins(s: Sculpt, fn: (x: number) => void) {
+  for (const x of [0.105, -0.105]) s.bone((_x, y) => [x > 0 ? B.footL : B.footR, x > 0 ? B.shinL : B.shinR, ease(0.07, 0.12, y)], () => fn(x));
 }
 
 /** Everyone's own plain clothes, worn when a slot is empty. */

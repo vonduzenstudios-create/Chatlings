@@ -6,12 +6,35 @@ import { B, joint } from './rig';
 export const ROD_TILT = 0.6;
 
 /** Things in the hand are drawn upright with the grip at the origin, then laid along the fist. */
-export function inHand(s: Sculpt, fn: () => void) {
+export function inHand(s: Sculpt, fn: () => void, size = 1) {
   const [x, y, z] = joint(B.held);
-  s.bone(B.held, () => s.at(x, y, z, fn, { rx: Math.PI / 2 }));
+  s.bone(B.held, () => s.at(x, y, z, fn, { rx: Math.PI / 2, s: size }));
 }
 
+/** Like inHand, for things that stay upright while their owner stands or walks. */
+export function asStaff(s: Sculpt, fn: () => void) {
+  const [x, y, z] = joint(B.staff);
+  s.bone(B.staff, () => s.at(x, y, z, fn, { rx: Math.PI / 2 }));
+}
+
+/** Tools that an activity needs, whatever its owner holds the rest of the time. */
 export const TOOLS = {
+  hammer: (s) => inHand(s, () => {
+    s.tube([[0, -0.12, 0], [0, 0.3, 0]], [0.019, 0.016], C.woodLight, { seg: 8 });
+    s.at(0, 0.3, 0, () => { s.box(0, 0, 0.03, 0.062, 0.062, 0.1, metal(C.steelDark), { centre: true, bevel: 0.012 }); s.box(0, 0, -0.06, 0.05, 0.03, 0.09, metal(C.steelDark), { centre: true, bevel: 0.008 }); });
+  }),
+  'wood-axe': (s) => inHand(s, () => {
+    s.tube([[0, -0.32, 0.01], [0, 0.1, 0], [0, 0.44, 0.012]], [0.022, 0.017, 0.018], C.woodLight, { seg: 8, smooth: 6 });
+    s.at(0, 0.39, 0, () => s.slab(0, 0, 0, [[0.03, 0.035], [-0.05, 0.035], [-0.15, 0.085], [-0.165, 0], [-0.15, -0.085], [-0.05, -0.035], [0.03, -0.035]], 0.036, metal(C.steel), { bevel: 0.012 }), { ry: Math.PI / 2 });
+  }),
+  pickaxe: (s) => inHand(s, () => {
+    s.tube([[0, -0.32, 0], [0, 0.46, 0]], [0.021, 0.018], C.woodLight, { seg: 8 });
+    s.tube([[0, 0.33, 0.27], [0, 0.42, 0.12], [0, 0.44, 0], [0, 0.42, -0.12], [0, 0.33, -0.27]], [0.004, 0.024, 0.031, 0.024, 0.004], metal(C.steelDark), { seg: 7, smooth: 12 });
+  }),
+  ladle: (s) => inHand(s, () => {
+    s.tube([[0, -0.08, 0], [0, 0.36, 0], [0, 0.42, 0.02]], 0.011, metal(C.steel), { seg: 7, smooth: 6 });
+    s.ball(0, 0.43, 0.03, [0.05, 0.05, 0.035], metal(C.steel), { seg: 10 });
+  }),
   'fishing-rod': (s) => inHand(s, () => rod(s, C.wood, C.woodDark, metal(C.steelDark))),
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });

@@ -90,6 +90,13 @@ function people(figures: Figure[], o: PersonOptions = {}) {
   scene.remove(crowd.object);
 }
 
+/** Items as worn, one person each, framed on the part of the body where they go. */
+function wear(slot: Slot, o: PersonOptions & { clip?: Clip; ids?: ItemId[] } = {}) {
+  const frame = { hat: [1.45, 0.5], top: [0.75, 0.62], legs: [0.42, 0.52], feet: [0.16, 0.28], back: [0.9, 0.95], held: [0.85, 1.1] }[slot];
+  const ids = o.ids ?? (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === slot);
+  people(ids.map((id, i) => ({ gear: { [slot]: id }, seed: i + 3, clip: o.clip })), { at: frame[0], size: frame[1], cols: 7, cell: 260, ...o });
+}
+
 /** Every item by itself, as on the website. */
 function items(ids = Object.keys(ITEMS) as ItemId[], o: SheetOptions = {}) {
   const cell = o.cell ?? 200, cols = o.cols ?? 8, rows = Math.ceil(ids.length / cols);
@@ -154,4 +161,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

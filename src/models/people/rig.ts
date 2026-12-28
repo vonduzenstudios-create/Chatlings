@@ -16,8 +16,10 @@ export const B = {
   back: 20,
   /** What the left hand holds. */
   off: 21,
+  /** Same grip as `held`, but upright while they stand or walk. For staffs, spears, lanterns and umbrellas. */
+  staff: 22,
 } as const;
-export const BONES = 22;
+export const BONES = 23;
 
 export const HIP_Y = 0.6;
 export const HEAD_Y = 1.36;
@@ -46,11 +48,12 @@ const JOINTS: Record<number, { at: V3; parent: number }> = {
   [B.held]: { at: [-0.245, 0.54, 0.015], parent: B.handR },
   [B.back]: { at: [0, 1.02, -0.17], parent: B.chest },
   [B.off]: { at: [0.245, 0.54, 0.015], parent: B.handL },
+  [B.staff]: { at: [-0.245, 0.54, 0.015], parent: B.handR },
 };
 export const joint = (b: number): V3 => JOINTS[b].at;
 
 /** Order in which bones are worked out: right arm and its tool first, so the left hand can reach for it. */
-const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.armR, B.foreR, B.handR, B.held, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
+const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.armR, B.foreR, B.handR, B.held, B.staff, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
 
 /** One joint's turn. All angles are in radians. */
 class Turn {
@@ -95,6 +98,8 @@ export class Pose {
     this.handL = this.handR = this.footL = this.footR = null;
     this.aim = null;
     this.grip = this.flatL = this.flatR = null;
+    // Swords and rods are carried pointing up a little.
+    this.held.x = -0.65;
     return this;
   }
   get root() { return this.t[B.root]; }
@@ -153,6 +158,12 @@ export class Solver {
         this.rot[b].copy(this.rot[j.parent]).multiply(this.q.setFromEuler(this.e.set(t.x, t.y, t.z, 'YXZ')));
       }
       if (b === B.held && pose.aim) this.rot[b].setFromEuler(this.e.set(-pose.aim.tilt, pose.aim.turn, 0, 'YXZ'));
+      if (b === B.staff) {
+        // Lying down it goes along with the hand; in a fight it points where a sword would.
+        const lying = Math.abs(pose.root.x) > 0.6;
+        if (pose.aim || lying) this.rot[b].copy(this.rot[B.held]);
+        else this.rot[b].setFromEuler(this.e.set(-Math.PI / 2 + 0.07 + pose.t[b].x, pose.root.y + pose.hips.y * 0.5, 0, 'YXZ'));
+      }
       if (b === B.armR && pose.handR) this.reach(B.armR, B.foreR, B.handR, pose.handR, -1);
       if (b === B.armL) {
         let goal = pose.handL;

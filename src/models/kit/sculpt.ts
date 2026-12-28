@@ -22,6 +22,8 @@ export const Motion = {
   flag: 5,
   /** Rises and falls. Boats and floats. */
   bob: 6,
+  /** Beats around an upright hinge. Wings. */
+  flap: 7,
 } as const;
 
 interface Common {
