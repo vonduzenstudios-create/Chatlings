@@ -3,7 +3,6 @@ import type { CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
 import { Sim } from '../sim/sim';
-import { ISLAND, shoreAt } from './island';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 const OPENS = EVENT_TIMING.first - EVENT_TIMING.arenaGathers;
@@ -31,8 +30,8 @@ describe('the arena', () => {
       expect(arena.left).toBeLessThanOrEqual(left);
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
-        const dx = c.x - ISLAND.x, dz = c.z - ISLAND.z;
-        expect(Math.hypot(dx, dz)).toBeLessThan(shoreAt(Math.atan2(dx, dz)));
+        const { island } = arena, dx = c.x - island.x, dz = c.z - island.z;
+        expect(Math.hypot(dx, dz)).toBeLessThan(island.shoreAt(Math.atan2(dx, dz)));
       }
     });
     expect(sim.arena.left).toBe(1);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND, onIsland } from '../arena/island';
+import { onIsland, type Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import type { Terrain } from './terrain';
 
@@ -50,6 +50,7 @@ export class Sky {
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private look = new THREE.Vector3();
   private a = new THREE.Color();
   private b = new THREE.Color();
 
@@ -96,12 +97,26 @@ export class Sky {
   }
 
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
-  follow(eye: THREE.Vector3) {
-    if (onIsland(eye.z)) this.sun.target.position.set(ISLAND.x, 0, ISLAND.z);
-    else this.sun.target.position.set(0, 0, 2);
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 210);
+  follow(camera: THREE.Camera, island: Island) {
+    const eye = camera.position, { target } = this.sun;
+    if (!onIsland(eye.z)) target.position.set(0, 0, 2);
+    else {
+      target.position.set(island.x, 0, island.z);
+      if (island.r > SHADOW_REACH) {
+        // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
+        const look = camera.getWorldDirection(this.look);
+        const ahead = Math.min(70, look.y < -0.05 ? eye.y / -look.y : 70);
+        const step = (v: number, middle: number) => middle + Math.max(-island.r + 50, Math.min(island.r - 50, Math.round((v - middle) / 6) * 6));
+        target.position.set(step(eye.x + look.x * ahead, island.x), 0, step(eye.z + look.z * ahead, island.z));
+      }
+    }
+    this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
     const k = Math.min(1, Math.max(0, (eye.z - 90) / 130));
-    this.dome.position.set(ISLAND.x * k, 0, ISLAND.z * k);
+    this.dome.position.set(eye.x * k, 0, eye.z * k);
+    // Clearer air over a large island, or the far side of it would never be seen.
+    const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;
+    this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2));
+    Object.assign(this.scene.fog as THREE.Fog, { near: 130 * clear, far: 430 * clear });
   }
 
   update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null) {

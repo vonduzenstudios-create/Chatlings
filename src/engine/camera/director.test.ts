@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME, ISLAND_PLAN } from '../arena/island';
+import { ISLAND_NAME } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
@@ -17,7 +17,7 @@ function film(seed: number) {
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   const world = makeWorld();
-  const director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
+  const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
   return { sim, feed, director };
 }
 

@@ -12,6 +12,7 @@ export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 const WALK_CLIP_SPEED = 1.5;
 const RUN_CLIP_SPEED = 3.3;
+const PANIC_CLIP_SPEED = 4.4;
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -44,7 +45,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, models.field.object, models.crowd.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
-    this.arena = new ArenaView(models.field, this.celebration);
+    this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.scene.add(this.arena.object);
   }
 
@@ -119,7 +120,7 @@ export class Stage {
       if (p.pose === 'hit') f.hitAt = time;
       crowd.play(f.index, clip, {
         fade: blow ? 0.08 : 0.25,
-        speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : clip === 'run' ? p.speed / RUN_CLIP_SPEED : 1,
+        speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : clip === 'run' ? p.speed / RUN_CLIP_SPEED : clip === 'panic' ? p.speed / PANIC_CLIP_SPEED : 1,
         // Blows have to land when the battle says they do.
         from: blow ? 0 : undefined,
       });
@@ -150,7 +151,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera.position);
+      this.sky.follow(camera, this.arena.island);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
@@ -169,7 +170,7 @@ function lookOf(p: Person): FigureLook {
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone' };
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit']);
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor(pose: Pose, id: number, time: number): Clip {
@@ -185,8 +186,9 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
+    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
     case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
-    case 'down': return 'knocked-down';
+    case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }

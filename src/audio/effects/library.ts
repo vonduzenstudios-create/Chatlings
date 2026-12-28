@@ -180,6 +180,10 @@ export const ONE_SHOTS = {
   /** A practice post being hit. */
   post: { versions: 4, make: (r) => layer(0.3, [knock(r, 0.25, 420 + r() * 90, 0.045, 9), 0, 4], [thump(200, 110, 0.03), 0, 0.7]) },
   clang: { versions: 3, make: (r) => layer(0.8, [metal(640 + r() * 260, 0.1)], [knock(r, 0.05, 3000, 0.006, 1), 0, 0.8], [thump(170, 70, 0.03), 0, 0.6]) },
+  bowstring: { versions: 3, make: (r) => layer(0.45, [tone(0.35, (t) => (150 + r() * 3) * (1 + 0.5 * decay(t, 0.02)), (t) => decay(t, 0.07), (p) => Math.sin(p * 6.283) + 0.5 * Math.sin(p * 18.85)), 0, 0.8], [knock(r, 0.1, 1100, 0.012, 3), 0, 0.8], [whoosh(r, 0.3, 1200, 3200), 0.02, 0.5]) },
+  sling: { versions: 2, make: (r) => layer(0.35, [tone(0.2, (t) => (300 + r() * 4) * (1 + decay(t, 0.03)), (t) => decay(t, 0.03)), 0, 0.7], [whoosh(r, 0.25, 900, 2600), 0.02, 0.6]) },
+  spell: { versions: 2, make: (r) => layer(0.8, [tone(0.7, (t) => 420 + 900 * t, (t) => Math.min(1, t / 0.05) * decay(t, 0.2)), 0, 0.5], [tone(0.6, (t) => 630 + 1300 * t, (t) => Math.min(1, t / 0.08) * decay(t, 0.16)), 0.03, 0.35], [whoosh(r, 0.5, 700, 3600), 0, 0.5]) },
+  arrowHit: { versions: 3, make: (r) => layer(0.3, [thump(190, 80, 0.04), 0, 1], [knock(r, 0.12, 900, 0.018, 3), 0, 0.9]) },
   bonk: { versions: 3, make: (r) => layer(0.35, [tone(0.3, (t) => (460 + r() * 4) * (1 - t * 0.5), (t) => decay(t, 0.05)), 0, 0.9], [knock(r, 0.2, 700, 0.03, 5), 0, 2]) },
   /** A large fish, used as a weapon. */
   slap: { versions: 2, make: (r) => layer(0.4, [filter(shape(noise(0.2, r), (t) => decay(t, 0.02)), 'band', 1300, 0.6), 0, 1.2], [thump(240, 90, 0.03), 0, 0.7], [bubbles(r, 0.35, 5), 0.02, 0.3]) },

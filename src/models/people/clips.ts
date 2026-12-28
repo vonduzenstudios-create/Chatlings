@@ -362,6 +362,96 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.brows.dy = -0.012;
     },
   },
+  shoot: {
+    seconds: 1.7, once: true, mood: 'angry',
+    pose(p, u) {
+      // Side-on with the bow out in front. Draw to the cheek, hold, and let go at 1.05 s.
+      const up = key(u, [[0, 0], [0.17, 1], [0.76, 1], [1, 0]]);
+      const draw = key(u, [[0.17, 0], [0.45, 1], [0.612, 1], [0.64, 1.25, 'fast'], [0.8, 0.9], [1, 0]]);
+      const kick = key(u, [[0.612, 0], [0.65, 1, 'fast'], [0.85, 0]]);
+      stance(p, 0.13, 0.05 + up * 0.02, 0.16);
+      p.hips.y = 0.3 + up * 0.35;
+      p.chest.set(0.05 - draw * 0.05, up * 0.55, 0);
+      p.head.set(0, -0.3 - up * 0.55, up * 0.06);
+      p.handR = { x: -0.2 + up * 0.14, y: 0.95 + up * 0.22 + kick * 0.03, z: 0.26 + up * 0.24, bend: [-0.9, -0.5, -0.3] };
+      aimHeld(p, 0.7 - up * 0.64 + kick * 0.12, 0.2 - up * 0.2);
+      p.handL = { x: 0.15 - up * 0.11 + draw * 0.09, y: 1.0 + up * 0.17 + draw * 0.05, z: 0.27 + up * 0.08 - draw * 0.3, bend: [0.9, 0.1, -0.5] };
+      p.brows.dy = -0.012;
+      p.eyes.sy = 1 - 0.35 * up;
+    },
+  },
+  cast: {
+    seconds: 1.5, once: true, mood: 'angry',
+    pose(p, u) {
+      // The staff goes up, gathers itself, and points. The bolt leaves at 0.72 s.
+      const up = key(u, [[0, 0], [0.3, 1], [0.42, 1.08], [0.49, 0, 'slow'], [1, 0]]);
+      const out = key(u, [[0.42, 0], [0.5, 1, 'slow'], [0.72, 0.9], [1, 0]]);
+      stance(p, 0.16, 0.06 + out * 0.07, 0.12 + out * 0.05);
+      p.root.dy = up * 0.02;
+      p.hips.y = 0.2 + out * 0.3;
+      p.chest.set(0.05 - up * 0.2 + out * 0.2, -up * 0.25 + out * 0.45, 0);
+      p.head.set(-up * 0.12, up * 0.2 - out * 0.65 - 0.1, 0);
+      p.handR = { x: -0.24 + out * 0.12, y: 0.92 + up * 0.36 + out * 0.12, z: 0.24 + up * 0.02 + out * 0.27, bend: [-0.9, -0.5, -0.3] };
+      aimHeld(p, 1.35 + up * 0.15 - out * 1.05, 0.1);
+      p.arm('L', 0.4 + up * 1.2 + out * 0.4, 0.4 + up * 0.5 + out * 0.5, 0.8 - up * 0.5);
+      p.brows.dy = -0.012;
+    },
+  },
+  throw: {
+    seconds: 1.2, once: true, mood: 'angry',
+    pose(p, u) {
+      // Over the shoulder, with a step into it. It leaves the hand at 0.55 s.
+      const back = key(u, [[0, 0], [0.3, 1], [0.36, 1], [0.46, 0, 'slow'], [1, 0]]);
+      const out = key(u, [[0.36, 0], [0.47, 1, 'slow'], [0.62, 1.1], [1, 0]]);
+      stance(p, 0.14, 0.05 + out * 0.08, 0.08 + out * 0.12);
+      p.hips.y = -back * 0.35 + out * 0.3;
+      p.chest.set(0.05 - back * 0.22 + out * 0.4, -back * 0.55 + out * 0.6, 0);
+      p.head.set(-out * 0.2, back * 0.75 - out * 0.75, 0);
+      p.handR = { x: -0.24 - back * 0.1 + out * 0.16, y: 0.92 + back * 0.42 + out * 0.08, z: 0.24 - back * 0.42 + out * 0.26, bend: [-0.9, -0.2 - out * 0.3, -0.3] };
+      aimHeld(p, 0.7 - back * 0.55 - out * 0.9, 0);
+      p.arm('L', 0.5 + back * 1.1 - out * 0.7, 0.3 + out * 0.3, 0.7 - back * 0.4);
+      p.brows.dy = -0.012;
+    },
+  },
+  dodge: {
+    seconds: 0.8, once: true, mood: 'gasp',
+    pose(p, u) {
+      // A roll over the shoulder. The body turns about its own middle, which stays low.
+      const tuck = key(u, [[0, 0], [0.18, 1], [0.72, 1], [1, 0]]);
+      const turn = key(u, [[0.06, 0], [0.8, 1]]) * TAU;
+      const middle = 0.66 - tuck * 0.2;
+      // Highest while the head is underneath, lowest just before the feet come down again.
+      const height = 0.66 - tuck * (0.27 - 0.4 * ((1 - Math.cos(turn)) / 2) ** 1.5 + 0.1 * Math.max(0, -Math.sin(turn)));
+      p.root.x = turn;
+      p.root.dy = height - middle * Math.cos(turn) - tuck * 0.05;
+      p.root.dz = -middle * Math.sin(turn);
+      p.chest.set(tuck * 0.75);
+      p.head.set(tuck * 0.55);
+      p.leg('L', tuck * 1.75, 0.08, tuck * 2.0);
+      p.leg('R', tuck * 1.6, 0.08, tuck * 1.85);
+      p.arm('L', 0.1 + tuck * 1.1, 0.15 + tuck * 0.15, 0.3 + tuck * 1.2);
+      p.arm('R', 0.1 + tuck * 0.95, 0.15 + tuck * 0.15, 0.3 + tuck * 1.2);
+      p.eyes.sy = 1 - tuck * 0.8;
+    },
+  },
+  panic: {
+    // Matches about 4.4 m/s.
+    seconds: 0.5, mood: 'gasp',
+    pose(p, u) {
+      stride(p, u, 0.38, 0.24, 0.34, 0.08);
+      const sw = sin(u, 1, 0.25), flap = sin(u, 2);
+      p.root.dy = -0.02 + 0.055 * cos(u, 2, 0.12);
+      p.root.x = 0.1;
+      p.hips.set(0.02, sw * 0.24, 0);
+      p.chest.set(0.02, -sw * 0.3, sw * 0.06);
+      p.head.set(-0.16, sw * 0.12, sin(u, 1) * 0.1);
+      // Hands in the air, and not in any useful way.
+      p.arm('L', 2.45 + flap * 0.22, 0.35 + sw * 0.16, 0.55 - flap * 0.25);
+      p.arm('R', 2.45 - flap * 0.22, 0.35 - sw * 0.16, 0.55 + flap * 0.25);
+      p.back.set(-0.45 + 0.1 * cos(u, 2));
+      p.brows.dy = 0.014;
+    },
+  },
   guard: {
     seconds: 1.2, mood: 'angry',
     pose(p, u) {

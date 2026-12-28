@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { ISLAND_NAME, islandHeight } from '../arena/island';
+import { FIRST_ISLAND, ISLAND_NAME, islandOf, type Island } from '../arena/island';
+import type { Spot } from '../arena/report';
 import { circleAt } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
+import { groundHeight, placeIsland } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
-import { arenaPart, arenaRig, arenaTitle, duelRig, islandRig, type ArenaPart } from './arenaShots';
+import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
@@ -40,6 +42,8 @@ interface Shot {
   opening?: OpeningPart | ArenaPart;
   /** The street fight that this is about. */
   brawl?: number;
+  /** What was going on in the arena when this began. */
+  story?: Spot['kind'];
   title?: { text: string; note: string };
 }
 
@@ -103,6 +107,7 @@ export class Director {
   /** The last few flights over the town, so they keep changing. */
   private flown: string[] = [];
   private around: Surroundings;
+  private island: Island;
   private crates = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
@@ -113,6 +118,7 @@ export class Director {
   constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
     this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
+    this.island = this.visit(islandOf(FIRST_ISLAND));
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
@@ -133,16 +139,28 @@ export class Director {
     }
   }
 
+  /** Every battle has an island of its own, with other hills and trees to keep the cameras out of. */
+  private visit(island: Island): Island {
+    placeIsland(island);
+    this.around.blockers = [...this.blockers, ...island.blockers];
+    return (this.island = island);
+  }
+
   /** Weapon racks and crates come and go during a battle, and the cameras must not end up behind one. */
   private mindTheCrates() {
-    const big = this.status.battle?.supplies.filter((s) => s.kind !== 'pile') ?? [];
+    const { battle } = this.status;
+    if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) {
+      this.visit(islandOf(battle.island));
+      this.crates = '';
+    }
+    const big = battle?.supplies.filter((s) => s.kind !== 'pile') ?? [];
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.around.blockers = [...this.blockers, ...big.map(({ kind, x, z }) => {
+    this.around.blockers = [...this.blockers, ...this.island.blockers, ...big.map(({ kind, x, z }) => {
       const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
       // Smaller than they are, or everyone reaching into one would count as hidden.
-      return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: islandHeight(x, z) + h };
+      return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
     })];
   }
 
@@ -267,7 +285,7 @@ export class Director {
       const there = battle.phase === 'drop';
       return {
         kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
-        rig: arenaRig(part as ArenaPart, this.around, battle.star),
+        rig: arenaRig(part as ArenaPart, this.around, battle.star, this.island),
         place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : name),
       };
     }
@@ -412,6 +430,8 @@ export class Director {
     const taken = this.busyElsewhere(which);
     const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
     const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
+    // These two are filmed in a way that only suits what they were doing.
+    if ((shot!.story === 'shoot' || shot!.story === 'chase') && mine?.kind !== shot!.story) return true;
     return !!best && best.score > (mine?.score ?? 0) + BETTER;
   }
 
@@ -432,15 +452,30 @@ export class Director {
     const ranked = spots
       .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
       // The second camera likes the quiet ones: someone in a bush, someone running for a crate.
-      .map((s) => ({ s, worth: s.score * (which === ALT && s.kind === 'duel' ? 0.6 : 1) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + random() * 10 }))
+      // Neither of them likes the same thing twice in a row.
+      .map((s) => ({ s, worth: s.score * (which === ALT && s.kind === 'duel' ? 0.6 : 1) - (s.kind === op.shot?.story ? 16 : 0) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + random() * 10 }))
       .sort((a, b) => b.worth - a.worth);
     for (const { s } of ranked.slice(0, 5)) {
-      const shot = s.subjects.length === 2
-        ? this.duelShot(s.subjects, () => this.fightCaption(s.subjects, s.caption), s.score)
-        : this.personShot(op, s.subjects, () => this.fightCaption(s.subjects, sentence(people[s.subjects[0]])), s.score);
-      if (shot) return shot;
+      const shot = this.pairShot(s) ?? this.personShot(op, s.subjects.slice(0, 1), () => this.latest(s), s.score);
+      if (shot) return { ...shot, story: s.kind };
     }
     return which === MAIN ? this.islandShot(op) : null;
+  }
+
+  /** Two people in one picture, in the way that suits what they are up to. */
+  private pairShot(s: Spot): Shot | null {
+    if (s.subjects.length < 2) return null;
+    const rig = s.kind === 'shoot' ? archerRig(this.around, s.subjects) : s.kind === 'chase' ? chaseRig(this.around, s.subjects) : null;
+    const caption = () => this.latest(s);
+    if (!rig) return this.duelShot(s.subjects, caption, s.score);
+    return { kind: s.kind === 'shoot' ? 'archer' : 'chase', subjects: s.subjects, rig, seconds: 8 + this.around.random() * 4, weight: s.score, place: () => ISLAND_NAME, caption, tagRange: 30, wide: false };
+  }
+
+  /** What the people in a shot are doing by now. */
+  private latest({ subjects, caption }: Spot): string {
+    const { battle } = this.status;
+    const now = battle?.spots.find((s) => s.subjects[0] === subjects[0]) ?? battle?.spots.find((s) => s.subjects.includes(subjects[0]));
+    return this.fightCaption(subjects, now?.caption ?? (subjects.length > 1 ? caption : sentence(this.feed.people[subjects[0]])));
   }
 
   private duelShot(ids: number[], caption: () => string, weight: number, always = false): Shot | null {
@@ -665,7 +700,7 @@ export class Director {
       if (!t) continue;
       const w = (which === MAIN ? 1 : 3) * (0.02 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
-      if (!subjects.includes(p.id) && !clearView(this.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;
+      if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;
       boxes.push({ x: t.x, y: t.y, w });
       chosen.push(p.id);
     }
