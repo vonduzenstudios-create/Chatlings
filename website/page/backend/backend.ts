@@ -15,6 +15,8 @@ export interface Backend {
   /** The address that starts a Twitch sign-in. */
   readonly signInUrl: string;
   signInAsDemo(userId: string): Promise<void>;
+  /** Resolves to false when nobody in town has that name. Rejects when the server can't be reached. */
+  signInByName(name: string): Promise<boolean>;
   signOut(): Promise<void>;
   /** Rejects when the server can't be reached. */
   equip(slot: Slot, item: ItemId | null): Promise<EquipReply>;

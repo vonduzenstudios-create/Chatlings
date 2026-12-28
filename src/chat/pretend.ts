@@ -69,9 +69,14 @@ export class PretendChat implements ChatSource {
 
   /** Sends one message as a named viewer. The same name is always the same viewer. */
   say(name: string, text: string): void {
+    const viewer = this.viewer(name);
+    if (viewer.name && text.trim()) this.send({ ...viewer, login: viewer.name.toLowerCase(), color: null, text });
+  }
+
+  /** The viewer that `say` speaks as for this name. */
+  viewer(name: string): { userId: string; name: string } {
     name = name.trim();
-    const login = name.toLowerCase();
-    if (login && text.trim()) this.send({ userId: `pretend:${login}`, login, name, color: null, text });
+    return { userId: `pretend:${name.toLowerCase()}`, name };
   }
 
   setCrowd(size: number): void {

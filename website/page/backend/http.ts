@@ -17,6 +17,12 @@ export class HttpBackend implements Backend {
     await post('/auth/demo', { userId });
   }
 
+  async signInByName(name: string): Promise<boolean> {
+    const response = await post('/auth/name', { name });
+    if (!response.ok) throw new Error(`Sign-in: ${response.status}`);
+    return ((await response.json()) as { ok: boolean }).ok;
+  }
+
   async signOut(): Promise<void> {
     await post('/auth/signout', {});
   }

@@ -1,5 +1,5 @@
 import type { ChatSource } from '../shared';
-import { mountPretendPanel } from './panel';
+import { mountPretendPanel, type PretendPanel } from './panel';
 import { PretendChat } from './pretend';
 import { TwitchChat } from './twitch';
 
@@ -9,7 +9,7 @@ import { TwitchChat } from './twitch';
  *   ?crowd=200             pretend chat with 200 made-up viewers
  *   (nothing)              pretend chat with nobody but you
  */
-export function chatForPage(query = new URLSearchParams(location.search)): { chat: ChatSource; say?: PretendChat['say'] } {
+export function chatForPage(query = new URLSearchParams(location.search)): { chat: ChatSource; say?: PretendChat['say']; panel?: PretendPanel } {
   const channel = query.get('channel');
   if (channel) {
     const chat = new TwitchChat({ channel });
@@ -18,6 +18,6 @@ export function chatForPage(query = new URLSearchParams(location.search)): { cha
   }
   const crowd = Math.max(0, Math.floor(Number(query.get('crowd')) || 0));
   const chat = new PretendChat({ crowd });
-  mountPretendPanel(chat, crowd);
-  return { chat, say: (name, text) => chat.say(name, text) };
+  const panel = mountPretendPanel(chat, crowd);
+  return { chat, panel, say: (name, text) => chat.say(name, text) };
 }

@@ -24,8 +24,15 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTML
   return element;
 }
 
+export interface PretendPanel {
+  /** Who the box is typing as now. */
+  viewer(): { userId: string; name: string };
+  /** Adds a button to the box. */
+  addButton(label: string, title: string, onClick: () => void): void;
+}
+
 /** A box for typing pretend chat over the stream screen. For testing only; needs a browser. */
-export function mountPretendPanel(chat: PretendChat, crowd: number): void {
+export function mountPretendPanel(chat: PretendChat, crowd: number): PretendPanel {
   const log = make('ol', {});
   const name = make('input', { value: 'Matthew', maxLength: 25, ariaLabel: 'Chat as', size: 9 });
   const text = make('input', { placeholder: '!birth', maxLength: 500, ariaLabel: 'Message', autocomplete: 'off' });
@@ -38,13 +45,14 @@ export function mountPretendPanel(chat: PretendChat, crowd: number): void {
     ...sizes.map((n) => make('option', { value: String(n), selected: n === crowd }, `${n.toLocaleString('en')} viewers`)));
   const rush = make('button', { type: 'button', title: 'Most of the crowd types this message in the next 45 seconds', onclick: () => chat.rush(text.value.trim() || '!fish') }, 'Crowd types it');
 
+  const extras = make('div', {}, make('button', {}, 'Send'), size, rush);
   const form = make('form', {
     onsubmit: (event) => {
       event.preventDefault();
       chat.say(name.value, text.value);
       text.value = '';
     },
-  }, log, make('div', {}, ...commands), make('div', {}, name, text), make('div', {}, make('button', {}, 'Send'), size, rush));
+  }, log, make('div', {}, ...commands), make('div', {}, name, text), extras);
   document.head.append(make('style', {}, STYLE));
   document.body.append(make('details', { className: 'pretend', open: true }, make('summary', {}, 'Pretend chat'), form));
 
@@ -64,5 +72,9 @@ export function mountPretendPanel(chat: PretendChat, crowd: number): void {
         return make('li', {}, who, m.text);
       }));
     }, 150);
+  };
+  return {
+    viewer: () => chat.viewer(name.value),
+    addButton: (label, title, onclick) => extras.append(make('button', { type: 'button', title, onclick }, label)),
   };
 }

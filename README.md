@@ -7,7 +7,12 @@ npm install
 npm run dev        # the stream screen with a small town living in the page, for trying things
 npm test
 npm run typecheck
+npm start          # the whole thing: asks for a Twitch channel, starts the town, opens the stream page and the player website
 ```
+
+On Windows, double-click `Start the town.cmd` instead of typing `npm start`. It needs [Node.js](https://nodejs.org/en/download).
+
+With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as.
 
 On the stream page, press **L** to move and resize the panels by dragging. "Copy layout" gives the text to paste into `src/ui/layout.ts`, which sets the positions for everyone.
 

@@ -12,7 +12,8 @@ import { Town } from './town';
  *   CROWD           how many pretend viewers chat (default 0)
  *   PORT            where the stream page is served (default 8080)
  *   SPEED           game seconds per real second, for testing (default 1)
- *   SITE_URL …      also start the player website; see website/README.md
+ *   SITE_URL …      open the player website to everyone; see website/README.md.
+ *                   Without it, only this computer can open the website, and a chat name is enough to sign in.
  */
 const env = process.env;
 const pages = fileURLToPath(new URL('../dist', import.meta.url));
@@ -45,4 +46,4 @@ town.start();
 void chat.start();
 // Only this computer can open the stream page. The player website is the part meant for the outside.
 server.listen(port, '127.0.0.1', () => console.log(`Stream page: http://localhost:${port}/`));
-if (env.SITE_URL) startWebsite(town.api);
+startWebsite(town.api);

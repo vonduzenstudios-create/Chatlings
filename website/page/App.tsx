@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Gear, ItemId, Slot } from '../../src/shared';
-import type { CharacterView, Session } from '../shared/api';
+import type { CharacterView, Session, SignIn } from '../shared/api';
 import type { Backend } from './backend/backend';
 import { Character } from './parts/Character';
-import { Welcome } from './parts/Welcome';
+import { ChatPlace, Welcome } from './parts/Welcome';
 import { changed } from './words';
 
 const REFUSED = {
@@ -12,7 +12,7 @@ const REFUSED = {
   'wrong-slot': 'That does not go there.',
 };
 
-export function App({ backend }: { backend: Backend }) {
+export function App({ backend, onClose }: { backend: Backend; /** Set when the page is a panel that can be closed. */ onClose?: () => void }) {
   const [session, setSession] = useState<Session | 'loading' | 'failed'>('loading');
   const [notice, setNotice] = useState(signInFailed);
 
@@ -51,12 +51,25 @@ export function App({ backend }: { backend: Backend }) {
             await refresh();
             scrollTo(0, 0);
           }}
+          onName={async (name) => {
+            const found = await backend.signInByName(name).catch(() => null);
+            if (found) {
+              setNotice('');
+              await refresh();
+              scrollTo(0, 0);
+            } else
+              setNotice(
+                found === null
+                  ? 'The town is not answering. Check that it is still running, then try again.'
+                  : `Nobody called ${name} lives here yet. Type !birth in chat first.`,
+              );
+          }}
         />
       </Frame>
     );
 
   return (
-    <Frame name={session.name} demo={session.demoPlayers !== null} onSignOut={signOut}>
+    <Frame name={session.name} by={session.signIn.by} onSignOut={signOut} onClose={onClose}>
       <Home
         key={session.name}
         backend={backend}
@@ -77,20 +90,31 @@ function signInFailed(): string {
   return 'Twitch could not sign you in. Please try again.';
 }
 
-function Frame({ name, demo, onSignOut, children }: {
+const SIGNED_IN: Record<SignIn['by'], [as: string, leave: string]> = {
+  twitch: ['Signed in as', 'Sign out'],
+  demo: ['Trying it as', 'Switch'],
+  name: ['Playing as', 'Switch'],
+  game: ['Chatting as', ''],
+};
+
+function Frame({ name, by = 'twitch', onSignOut, onClose, children }: {
   name?: string;
-  demo?: boolean;
+  by?: SignIn['by'];
   onSignOut?: () => void;
+  onClose?: () => void;
   children: preact.ComponentChildren;
 }) {
+  const [as, leave] = SIGNED_IN[by];
   return (
     <>
       <header class="bar">
         <span class="brand">Twitch Plays Life</span>
         {name && (
           <span class="who">
-            <span><span class="as">{demo ? 'Trying it as' : 'Signed in as'} </span><strong>{name}</strong></span>
-            <button type="button" class="quiet" onClick={onSignOut}>{demo ? 'Switch' : 'Sign out'}</button>
+            <span><span class="as">{as} </span><strong>{name}</strong></span>
+            {onClose
+              ? <button type="button" class="quiet" onClick={onClose}>Close</button>
+              : <button type="button" class="quiet" onClick={onSignOut}>{leave}</button>}
           </span>
         )}
       </header>
@@ -126,7 +150,7 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
       <main class="message">
         <h1>You have not been born yet</h1>
         <p>
-          Type <code>!birth</code> in {session.channelUrl ? <a href={session.channelUrl}>the channel’s chat</a> : 'the channel’s chat'} and
+          Type <code>!birth</code> in <ChatPlace session={session} /> and
           your character arrives in the town square. This page will fill in by itself.
         </p>
       </main>
