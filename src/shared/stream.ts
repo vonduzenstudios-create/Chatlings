@@ -86,6 +86,8 @@ export interface BrawlState {
 export interface EventResults {
   /** "Fishing derby" */
   event: string;
+  /** Where everybody won or lost together: "The town wins". */
+  together?: string;
   /** Best first. `coins` is what each of them got. */
   medals: { medal: Medal; name: string; player: boolean; coins: number }[];
   /** Everyone after the medals. `coins` is for each person. */

@@ -88,6 +88,7 @@ describe('the beast attack', () => {
     expect(game.board().bar).toBeUndefined();
     sim.tick(1);
     expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(0);
+    expect(sim.results).toMatchObject({ together: 'The beast got through', medals: [] });
     // No medals, but a little something for everybody.
     expect(game.all.every((d, i) => d.p.c.coins > coins[i])).toBe(true);
     expect(game.all.every((d) => Object.values(d.p.c.medals).every((n) => n === 0))).toBe(true);
