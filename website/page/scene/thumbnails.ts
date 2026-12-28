@@ -1,6 +1,6 @@
 import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Sphere, Vector3, WebGLRenderer } from 'three';
 import type { Appearance, ItemId, Slot } from '../../../src/shared';
-import { createItem } from './models';
+import { createItem } from '../../../src/models/figure';
 
 const SIZE = 192;
 const cache = new Map<string, string | null>();

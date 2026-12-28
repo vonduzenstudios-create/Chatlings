@@ -1,6 +1,6 @@
 import { ITEMS, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
-import { awakeLine, born, doing, plural, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, pastime, plural, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Portrait } from './Portrait';
@@ -22,7 +22,7 @@ export function Character({ character: c, connected, note, onWear }: {
       <section class={c.asleep ? 'sky night' : 'sky'}>
         <div class="wide hero">
           <Portrait
-            look={{ id: c.id, appearance: c.appearance, gear: c.gear, tool: c.activity === 'fish' && !c.asleep ? 'fishing-rod' : null, asleep: c.asleep }}
+            look={{ id: c.id, appearance: c.appearance, gear: c.gear, asleep: c.asleep, ...pastime(c) }}
             label={`${c.name}, wearing ${wearing.length ? wearing.join(', ') : 'their own clothes'}`}
           />
           <div class="intro">

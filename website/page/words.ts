@@ -1,7 +1,7 @@
 /** Turns what the town knows into the words on the page. */
 import {
   COMMANDS, ITEMS, minutesForNext, SLOTS, TEACHES,
-  type CommandName, type ItemId, type Skill, type Slot, type Temperament,
+  type Clip, type CommandName, type FigureLook, type ItemId, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
 import type { CharacterView } from '../shared/api';
 
@@ -21,6 +21,13 @@ export const born = (age: number) => (age < 60 ? 'Born just now' : `Born ${span(
 
 /** The town says "is fishing off the pier", to follow a name. A headline wants "Fishing off the pier". */
 export const doing = (c: CharacterView) => (c.now.startsWith('is ') ? capital(c.now.slice(3)) : `${c.name} ${c.now}`);
+
+/** How to show someone in 3D. On the way somewhere, and at quieter pastimes, they just stand about. */
+export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'] } {
+  if (!c.asleep && c.now.startsWith('is fishing')) return { clip: 'fish', tool: 'fishing-rod' };
+  if (!c.asleep && c.now.startsWith('is training')) return { clip: 'punch', tool: null };
+  return { clip: 'idle', tool: null };
+}
 
 export function awakeLine(c: CharacterView): string {
   if (c.asleep) return 'Any message you type in chat wakes them up.';
