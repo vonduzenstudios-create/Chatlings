@@ -1,12 +1,12 @@
-import { MODELS, type ModelId } from '../../models/catalogue';
-import type { Placement, Vec3 } from '../../shared';
-import type { Spot } from './world';
+import type { ModelId } from '../../../models/catalogue';
+import type { Placement, Vec3 } from '../../../shared';
+import type { Spot } from '../world';
 
 /**
  * The yard of the mountain mine: rocks full of ore on a ledge in front of the tunnel, and a place to stand at each.
  * The world plan decides where the ledge is. It has to be flat and clear for YARD.w by YARD.d metres.
  */
-export const YARD = { w: 36, d: 22 };
+export const YARD = { w: 34, d: 22 };
 
 export interface Ledge extends Vec3 {
   /** Which way the tunnel looks out. At 0 it faces +z. */
@@ -23,8 +23,8 @@ interface Builder {
 
 /** Measured from the middle of the ledge, with the tunnel at the back. Some stand against the slope, some out in the open. */
 const ROCKS: [x: number, z: number, turn: number][] = [
-  [8, -8, 0], [-8, -8, 0], [12, -8.4, -0.1], [-12, -8.4, 0.1], [16, -7.6, -0.3], [-16, -7.6, 0.3],
-  [9.8, -1, 0], [-9.8, -1, 0], [14.6, -0.4, -0.15], [-14.6, -0.4, 0.15],
+  [8, -8, 0], [-8, -8, 0], [11.7, -8.4, -0.1], [-11.7, -8.4, 0.1], [15.2, -7.6, -0.3], [-15.2, -7.6, 0.3],
+  [9.8, -1, 0], [-9.8, -1, 0], [14.2, -0.4, -0.15], [-14.2, -0.4, 0.15],
 ];
 /** Three people fit at one rock, this far from its middle. */
 const REACH = 1.75;
@@ -67,17 +67,14 @@ export function layOutMine(ledge: Ledge, { put, node, link }: Builder): Spot[] {
 
   for (const side of [-1, 1]) {
     place('street_lamp', side * 5.6, -0.6);
-    place('boulder', side * 17.2, 3.4, side);
+    place('boulder', side * 15, 4.6, side, { scale: 0.7 });
     place('rock', side * 5.7, -4.6, side * 2);
   }
   place('handcart', 7.8, 6.4, 0.9);
   place('handcart', -12.2, 6.2, -0.7);
-  for (const [model, x, z, yaw] of [['crate', -7.6, 7.2, 0.3], ['crate', -8.7, 7.5, 0.1], ['barrel', -6.5, 7.5, 0], ['barrel', 12.4, 6.8, 0], ['crate', 13.4, 7.1, 0.5], ['log_pile', 16, 6.6, 0.4], ['sign', 3.4, 7.6, -0.2]] as const) place(model, x, z, yaw);
+  for (const [model, x, z, yaw] of [['crate', -7.6, 7.2, 0.3], ['crate', -8.7, 7.5, 0.1], ['barrel', -6.5, 7.5, 0], ['barrel', 12.4, 6.8, 0], ['crate', 13.4, 7.1, 0.5], ['log_pile', 15, 8.4, 0.4], ['sign', 3.4, 7.6, -0.2]] as const) place(model, x, z, yaw);
   return spots;
 }
 
 /** One of each kind of ore, in turn. The seed is what picks the kind. */
 const SEEDS = [1, 2, 3, 4];
-
-/** Size of a rock, for whoever has to keep clear of it. */
-export const ROCK_RADIUS = MODELS.ore_rock.d / 2;

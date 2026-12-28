@@ -3,7 +3,7 @@
  * No three.js in here, so the simulation and the website both use this one list.
  */
 
-export const MATERIAL_KINDS = ['wood'] as const;
+export const MATERIAL_KINDS = ['wood', 'ore', 'gem'] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 
 export interface MaterialInfo {
@@ -29,6 +29,19 @@ export const MATERIALS = {
   'moonwood-log': { kind: 'wood', name: 'moonwood logs', one: 'moonwood log', level: 350, value: 8 },
   /** From the giant old tree. It has no use for skill, only for company. */
   'elder-log': { kind: 'wood', name: 'elderwood logs', one: 'elderwood log', level: 0, value: 5 },
+
+  coal: { kind: 'ore', name: 'lumps of coal', one: 'lump of coal', level: 0, value: 1 },
+  copper: { kind: 'ore', name: 'copper ore', level: 0, value: 2 },
+  iron: { kind: 'ore', name: 'iron ore', level: 40, value: 3 },
+  silver: { kind: 'ore', name: 'silver ore', level: 120, value: 5 },
+  gold: { kind: 'ore', name: 'gold ore', level: 250, value: 8 },
+  cobalt: { kind: 'ore', name: 'cobalt ore', level: 450, value: 12 },
+  starmetal: { kind: 'ore', name: 'starmetal ore', level: 750, value: 20 },
+  quartz: { kind: 'gem', name: 'quartz crystals', one: 'quartz crystal', level: 0, value: 8 },
+  amethyst: { kind: 'gem', name: 'amethysts', one: 'amethyst', level: 60, value: 16 },
+  emerald: { kind: 'gem', name: 'emeralds', one: 'emerald', level: 180, value: 35 },
+  ruby: { kind: 'gem', name: 'rubies', one: 'ruby', level: 350, value: 70 },
+  diamond: { kind: 'gem', name: 'diamonds', one: 'diamond', level: 600, value: 150 },
 } as const satisfies Record<string, MaterialInfo>;
 
 export type MaterialId = keyof typeof MATERIALS;

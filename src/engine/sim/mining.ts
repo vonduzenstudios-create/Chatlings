@@ -1,4 +1,4 @@
-import { MATERIALS, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
+import { amountOf, material, MATERIALS, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
 import type { Character } from './character';
 import { Schedule, type OpenEvent } from './events';
 import { article, rollLoot } from './loot';
@@ -12,7 +12,7 @@ export interface Diggings {
   readonly time: number;
   random: Rng;
   skill(c: Character): number;
-  gather(c: Character, id: MaterialId, n: number): void;
+  gather(c: Character, id: MaterialId, n: number): number;
   find(c: Character, item: Item, where: string): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
   moment(m: Moment): void;
@@ -47,20 +47,24 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
   const gem = r() < GEM;
   const vein = !gem && r() < RICH_VEIN;
   const id = pickWeighted<MaterialId>(r, within(gem ? GEMS : ORES));
-  const { name } = MATERIALS[id];
   const n = gem ? 1 : vein ? 6 + Math.floor(r() * 7) : 1 + Math.floor(r() * 2);
-  const isFirst = c.userId !== null && c.materials[id] === undefined && MATERIALS[id].level > 0;
+  const isNew = c.materials[id] === undefined && MATERIALS[id].level > 0;
   town.gather(c, id, n);
+  c.coins += n * MATERIALS[id].value;
   if (rush && score(town, c, rush, n)) return;
 
-  const strike = (text: string, caption: string, points: number) => {
+  const strike = (text: string, points: number) => {
+    // Residents make this news only when it is a rare stone.
+    if (!c.userId && points < 60) return;
     town.emit(PRIORITY.milestone, 'strike', [c], text);
-    town.moment({ kind: 'strike', score: points + (c.userId ? 6 : 0), subjects: [c.id], caption, place: town.place(c) });
+    town.moment({ kind: 'strike', score: points + (c.userId ? 6 : 0), subjects: [c.id], caption: `${c.name} ${text}`, place: town.place(c) });
   };
-  if (isFirst) strike(`found their first ${name}`, `${c.name} found their first ${name}`, 62);
-  else if (gem) strike(`dug up ${article(name)} ${name}`, `${c.name} dug up ${article(name)} ${name}`, 54 + GEMS.findIndex(([g]) => g === id) * 4);
-  else if (vein) strike(`hit a rich vein: ${n} ${name}`, `${c.name} hit a rich vein of ${name}`, 56);
-  else if (c.userId) town.emit(PRIORITY.progress, 'dig', [c], `dug up ${n} ${name}`);
+  if (gem) {
+    const stone = material(id).one!;
+    strike(`dug up ${article(stone)} ${stone}`, 54 + GEMS.findIndex(([g]) => g === id) * 4);
+  } else if (isNew) strike(`struck ${id}`, 58);
+  else if (vein) strike(`hit a rich vein: ${amountOf(id, n)}`, 56);
+  else if (c.userId) town.emit(PRIORITY.progress, 'dig', [c], `dug up ${amountOf(id, n)}`);
 }
 
 /** Counts a load towards the gold rush. True if that put them in the lead, which is news enough. */
