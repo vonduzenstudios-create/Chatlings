@@ -6,6 +6,7 @@ import type { Rocket } from '../scene';
 
 const ROOM = 6000;
 const COLORS = ['#ff5a4d', '#ffc23d', '#4fd08a', '#4aa8ff', '#ff7ad1', '#fff1c4'].map((c) => new THREE.Color(c));
+export const MAGIC = ['#b48cff', '#f0e6ff'].map((c) => new THREE.Color(c));
 const FUSE = 0.9;
 
 const VERTEX = /* glsl */ `
@@ -32,6 +33,8 @@ const VERTEX = /* glsl */ `
     if (puff > .5) fade = .45 * smoothstep(0., .08, k) * (1. - k) * (1. - k);
     color = tint;
     vec4 seen = modelViewMatrix * vec4(p, 1.);
+    // Sparks right in front of the lens would hide the fight.
+    fade *= mix(smoothstep(1.5, 4.5, -seen.z), 1., paper);
     gl_Position = age < 0. || k > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
     gl_PointSize = facts.z * (puff > .5 ? .5 + k : 1.) * zoom / max(.1, -seen.z);
   }`;
@@ -130,10 +133,10 @@ export class Celebration {
   }
 
   /** A small burst of sparks, as when someone is knocked out. */
-  burst(at: Vec3, time: number, color = COLORS[1], size = 0.2) {
+  burst(at: Vec3, time: number, color = COLORS[1], size = 0.2, main = COLORS[5]) {
     for (let k = 0; k < 26; k++) {
       const turn = Math.random() * Math.PI * 2, speed = 2.5 + Math.random() * 3.5;
-      this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, k % 3 ? COLORS[5] : color, time, 0.5 + Math.random() * 0.4, size, 0);
+      this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, k % 3 ? main : color, time, 0.5 + Math.random() * 0.4, size, 0);
     }
     this.sent();
   }

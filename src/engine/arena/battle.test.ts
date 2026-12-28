@@ -3,7 +3,6 @@ import type { CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
-import { ISLAND, shoreAt } from './island';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 const OPENS = EVENT_TIMING.first - EVENT_TIMING.arenaGathers;
@@ -31,8 +30,8 @@ describe('the arena', () => {
       expect(arena.left).toBeLessThanOrEqual(left);
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
-        const dx = c.x - ISLAND.x, dz = c.z - ISLAND.z;
-        expect(Math.hypot(dx, dz)).toBeLessThan(shoreAt(Math.atan2(dx, dz)));
+        const { island } = arena, dx = c.x - island.x, dz = c.z - island.z;
+        expect(Math.hypot(dx, dz)).toBeLessThan(island.shoreAt(Math.atan2(dx, dz)));
       }
     });
     expect(sim.arena.left).toBe(1);
@@ -95,6 +94,51 @@ describe('the arena', () => {
     for (const name of ['Ann', 'Bo', 'Cy']) say(sim, name, null);
     sim.tick(EVENT_TIMING.every * (EVENTS.length - 3) + 90);
     expect(sim.characters[2].bestArenaFinish).not.toBeNull();
+  });
+
+  it('is fought in more ways than one', () => {
+    const sim = new Sim({ seed: 6 });
+    for (let i = 0; i < 50; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+    const feed = new LocalFeed(sim);
+    const seen = { shots: 0, hits: 0, escapes: new Set<number>(), gotAway: 0, rested: 0, floored: 0, dodged: 0 };
+    const before = new Map<number, { shot: number; health: number; pose: string }>();
+    battle(sim, () => {
+      if (sim.arena.phase !== 'fight') return;
+      feed.sync();
+      for (const c of sim.characters) {
+        const f = c.arena, was = before.get(c.id);
+        if (f?.stage !== 'fighting') continue;
+        if (f.shot && f.shot.at !== was?.shot) { seen.shots++; if (f.shot.hits !== null) seen.hits++; }
+        if (f.mode === 'escape' && f.health < f.nerve) seen.escapes.add(c.id);
+        if (f.mode === 'hide' && seen.escapes.has(c.id)) seen.gotAway++;
+        if (was && f.pose === 'hide' && f.health > was.health) seen.rested++;
+        if (f.pose === 'dodge' && was?.pose !== 'dodge') seen.dodged++;
+        if (f.pose === 'floored') {
+          seen.floored++;
+          // Nobody hits someone who is down. Only the storm has no manners.
+          if (was?.pose === 'floored' && f.hitAt < sim.time - 0.2) expect(was.health - f.health).toBeLessThan(3);
+        }
+        // Everyone can see how they are doing.
+        expect(feed.people[c.id].health).toBeCloseTo(f.health / 100, 1);
+        before.set(c.id, { shot: f.shot?.at ?? 0, health: f.health, pose: f.pose });
+      }
+    });
+    expect(seen.shots).toBeGreaterThan(40);
+    expect(seen.hits).toBeGreaterThan(10);
+    expect(seen.escapes.size).toBeGreaterThan(8);
+    expect(seen.gotAway).toBeGreaterThan(0);
+    expect(seen.rested).toBeGreaterThan(0);
+    expect(seen.floored).toBeGreaterThan(0);
+    expect(seen.dodged).toBeGreaterThan(4);
+    feed.sync();
+    expect(feed.people.every((p) => p.health === null)).toBe(true);
+  });
+
+  it('gives a sneak a small edge, and practice', () => {
+    const sim = new Sim({ seed: 3 });
+    for (let i = 0; i < 60; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+    battle(sim);
+    expect(sim.characters.some((c) => (c.skills.Stealth ?? 0) > 0)).toBe(true);
   });
 
   it('is called off when nobody can fight, and the next event still comes', () => {

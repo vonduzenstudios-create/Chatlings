@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
-import { ISLAND, islandHeight } from '../arena/island';
+import type { Circle } from '../arena/storm';
+import type { Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
-import { bestAngle, focusOf, glide, type Rig, type Surroundings } from './rigs';
+import { clearView } from '../sim/world';
+import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
 
 /**
  * How the arena is filmed. The call to fight and the countdown happen over the town. Then one fighter
@@ -45,14 +47,18 @@ export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: numb
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-export function arenaRig(part: ArenaPart, s: Surroundings, star: number | null): Rig {
+export function arenaRig(part: ArenaPart, s: Surroundings, star: number | null, island: Island): Rig {
   switch (part) {
     // The sky goes dark over the town.
     case 'arena-call': return glide({ eye: V(40, 8, 96), at: V(8, 13, 10) }, { eye: V(30, 17, 108), at: V(4, 15, 8) }, 50, CALL + 1);
     case 'arena-countdown': return dive([V(100, 58, 132), V(52, 18, 78), V(7, 7.5, 33)], [V(4, 0, 10), V(0, 7.5, 6)], COUNTDOWN);
     case 'arena-taken': return lookUp(s, star!, 5.4, false);
     case 'arena-everyone': return glide({ eye: V(52, 17, 84), at: V(8, 15, 8) }, { eye: V(66, 34, 112), at: V(4, 22, 0) }, 54, 6.5);
-    case 'arena-crossing': return glide({ eye: V(ISLAND.x + 78, 13, ISLAND.z - 142), at: V(ISLAND.x, 20, ISLAND.z) }, { eye: V(ISLAND.x + 46, 25, ISLAND.z - 84), at: V(ISLAND.x, 11, ISLAND.z) }, 52, CROSSING + 0.6);
+    case 'arena-crossing': {
+      // The larger the island, the higher the camera, so that all of it opens up.
+      const { x, z, r } = island, more = r / 72 - 1;
+      return glide({ eye: V(x + 78 + more * 20, 13 + more * 14, z - r - 70), at: V(x, 20, z) }, { eye: V(x + 46 + more * 14, 25 + more * 24, z - r - 12), at: V(x, 11, z) }, 52, CROSSING + 0.6);
+    }
     case 'arena-landing': return lookUp(s, star!, 6.2, true);
   }
 }
@@ -77,7 +83,7 @@ function dive(eye: [Vec3, Vec3, Vec3], at: [Vec3, Vec3], seconds: number): Rig {
 /** From the ground beside someone who is on their way up or down a beam. */
 function lookUp(s: Surroundings, id: number, radius: number, landing: boolean): Rig {
   const star = s.people[id];
-  const ground = landing ? islandHeight(star.x, star.z) : star.y;
+  const ground = landing ? groundHeight(star.x, star.z) : star.y;
   // Look for a clear view of where they stand, not of where they are in the air.
   const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, y: ground, speed: 0 } : p)) };
   const angle = bestAngle(standing, [id], radius, -0.5, { face: 1.6 }) ?? bestAngle(standing, [id], radius, 1.5, { face: 1.6 }) ?? star.yaw;
@@ -113,12 +119,16 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
   for (lift of angle === null ? [4, 7, 12] : []) if ((angle = bestAngle(s, ids, radius, lift)) !== null) break;
   if (angle === null && !always) return null;
   const start = angle ?? s.random() * Math.PI * 2;
-  const point = focusOf(s, ids, new THREE.Vector3()), goal = new THREE.Vector3();
+  const point = focusOf(s, ids, new THREE.Vector3()), goal = new THREE.Vector3(), upright = new THREE.Vector3();
   return {
     move(t, dt, out) {
       focusOf(s, ids, goal);
-      point.lerp(goal, 1 - Math.exp(-dt / 0.4));
-      radius += (reach() - radius) * (1 - Math.exp(-dt / 0.8));
+      // Whoever won it soon runs off to the next one, so stay with them.
+      const standing = ids.filter((id) => s.people[id].pose !== 'down');
+      if (standing.length === 1) goal.lerp(focusOf(s, standing, upright), 0.7);
+      // Quick enough to keep up with somebody who breaks away.
+      point.lerp(goal, 1 - Math.exp(-dt / 0.25));
+      radius += (reach() - radius) * (1 - Math.exp(-dt / 0.5));
       const a = start + turn * t;
       out.at.copy(point);
       out.at.y -= 0.15;
@@ -129,11 +139,77 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
   };
 }
 
+const placeOf = (s: Surroundings, id: number, y: number, out: THREE.Vector3) => { const p = s.people[id]; return out.set(p.x, p.y + y, p.z); };
+
+/** Someone shooting: over their shoulder at whoever they aim at, or the other way round, with the arrow coming towards us. */
+export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | null {
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), eye = new THREE.Vector3();
+  const incoming = s.random() < 0.35;
+  const [near, far] = incoming ? [target, archer] : [archer, target];
+  // Behind and a little to one side of whoever is nearest.
+  const place = (side: number, back: number, up: number) => {
+    const a = Math.atan2(from.x - to.x, from.z - to.z);
+    eye.set(from.x + Math.sin(a) * back + Math.cos(a) * side, from.y + up, from.z + Math.cos(a) * back - Math.sin(a) * side);
+    eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.6);
+  };
+  placeOf(s, near, 1.25, from);
+  placeOf(s, far, 1.1, to);
+  const first = s.random() < 0.5 ? 1 : -1;
+  for (const [side, back, up] of [[1.25 * first, 2.7, 0.55], [-1.25 * first, 2.7, 0.55], [1.7 * first, 3.6, 1.7], [-1.7 * first, 3.6, 1.7]] as const) {
+    place(side, back, up);
+    if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to)) continue;
+    const goal = new THREE.Vector3(), look = new THREE.Vector3();
+    return {
+      move(t, dt, out) {
+        const k = 1 - Math.exp(-dt / 0.2); // Quick, because they may dive aside.
+        from.lerp(placeOf(s, near, 1.25, goal), k);
+        to.lerp(placeOf(s, far, 1.1, goal), k);
+        place(side, back, up);
+        out.eye.copy(eye);
+        // Between the two, so that both stay in the picture, and closer on the one far away as time goes on.
+        out.at.copy(look.lerpVectors(from, to, 0.6));
+        out.fov = 42 - Math.min(6, t);
+      },
+    };
+  }
+  return null;
+}
+
+/** Runs ahead of someone who is running for their life, with whoever is after them behind. */
+export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | null {
+  const p = s.people[runner];
+  const side = s.random() < 0.5 ? 1 : -1;
+  for (const [angle, radius, height] of [[0.45 * side, 5, 0.3], [-0.45 * side, 5, 0.3], [1.2 * side, 7, 1.2], [-1.2 * side, 7, 1.2], [0.5 * side, 8, 5]]) {
+    const clear = [0, 5, 10].every((ahead) => {
+      const f = { x: p.x + Math.sin(p.yaw) * ahead, y: p.y + 1.3, z: p.z + Math.cos(p.yaw) * ahead };
+      const eye = { x: f.x + Math.sin(p.yaw + angle) * radius, y: f.y + height, z: f.z + Math.cos(p.yaw + angle) * radius };
+      return openAir(s.blockers, eye) && clearView(s.blockers, eye, f);
+    });
+    if (!clear) continue;
+    const point = placeOf(s, runner, 1.2, new THREE.Vector3()), goal = new THREE.Vector3(), behind = placeOf(s, hunter, 1.2, new THREE.Vector3());
+    let facing = p.yaw;
+    return {
+      move(_t, dt, out) {
+        point.lerp(placeOf(s, runner, 1.2, goal), 1 - Math.exp(-dt / 0.22));
+        behind.lerp(placeOf(s, hunter, 1.2, goal), 1 - Math.exp(-dt / 0.5));
+        facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * (1 - Math.exp(-dt / 0.9));
+        const a = facing + angle;
+        out.eye.set(point.x + Math.sin(a) * radius, point.y + height, point.z + Math.cos(a) * radius);
+        out.eye.y = Math.max(out.eye.y, groundHeight(out.eye.x, out.eye.z) + 0.6);
+        // A little towards the one behind, but never so far that the runner leaves the picture.
+        out.at.copy(point).lerp(behind, Math.min(0.28, 1.6 / Math.max(1, point.distanceTo(behind))));
+        out.fov = 46;
+      },
+    };
+  }
+  return null;
+}
+
 /** The whole battlefield: circling it, or looking straight down into the storm. */
-export function islandRig(random: () => number, circle: { x: number; z: number; r: number }, above: boolean): Rig {
+export function islandRig(random: () => number, circle: Circle, above: boolean): Rig {
   const start = random() * Math.PI * 2, turn = (random() < 0.5 ? -1 : 1) * 0.045;
-  const ground = islandHeight(ISLAND.x, ISLAND.z);
-  const r = Math.max(8, Math.min(circle.r, 60));
+  const ground = Math.max(0, groundHeight(circle.x, circle.z));
+  const r = Math.max(8, Math.min(circle.r, 140));
   return {
     move(t, _dt, out) {
       const a = start + turn * t;

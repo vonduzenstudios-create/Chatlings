@@ -37,6 +37,14 @@ export const WEAPONS = {
     s.tube(Array.from({ length: 16 }, (_, i): V3 => { const a = (i / 16) * Math.PI * 2; return [Math.sin(a) * 0.15, 1.1 - Math.cos(a) * 0.15, 0]; }), 0.0095, metal(C.steel), { closed: true, seg: 6 });
     s.cloth(16, 6, (u, v) => { const a = u * Math.PI * 2, r = 0.148 * (1 - v ** 2.2 * 0.96); return [Math.sin(a) * r, 1.1 - Math.cos(a) * r - v * v * 0.14, -v * 0.32]; }, 0xcfe8dd, { closed: true });
   }),
+  // In the hand, -z here is the side towards the sky.
+  slingshot: (s) => inHand(s, () => {
+    s.tube([[0, 0, 0.12], [0, 0, -0.07]], [0.019, 0.022], C.wood, { seg: 9 });
+    s.both(() => s.tube([[0, 0, -0.06], [0.055, 0, -0.12], [0.085, 0, -0.2], [0.08, 0, -0.27]], [0.022, 0.02, 0.018, 0.017], C.wood, { seg: 8, smooth: 9 }));
+    if (s.fine) s.tube([[0, 0, 0.09], [0, 0, 0.01]], 0.0245, 0x8e2f3a, { seg: 9 });
+    s.both(() => { s.tube([[0.08, 0, -0.245], [0.05, -0.1, -0.24], [0.02, -0.17, -0.23]], 0.0075, 0x8a4038, { seg: 5, smooth: 6 }); s.ball(0.08, 0, -0.245, 0.0215, 0x8a4038, { seg: 7 }); });
+    s.ball(0, -0.175, -0.23, [0.032, 0.012, 0.024], 0x5a3b2a, { seg: 8 });
+  }),
   umbrella: (s) => asStaff(s, () => {
     s.tube([[0, -0.14, 0.05], [0, -0.17, 0.024], [0, -0.14, 0], [0, 0, 0], [0, 1.38, 0]], [0.014, 0.014, 0.013, 0.012, 0.009], 0x6b4a30, { seg: 8 });
     const cs = [0xd9483b, C.white];
@@ -63,6 +71,16 @@ export const WEAPONS = {
     shaft(s, 1.12, 0.0165, C.wood);
     s.slab(0, 1.12, 0, [[-0.018, -0.02], [-0.058, 0.07], [-0.03, 0.17], [0, 0.27], [0.03, 0.17], [0.058, 0.07], [0.018, -0.02]], 0.024, metal(C.steel, 0.8), { bevel: 0.01 });
     if (s.mid) { s.cyl(0, 1.05, 0, 0.024, 0.024, 0.075, 0xc7503f, { seg: 9, bevel: 0.006 }); for (const k of [-1, 1]) s.cloth(1, 3, (u, v) => [k * (0.02 + v * 0.03) + (u - 0.5) * 0.02, 1.06 - v * 0.16, 0.01 * Math.sin(v * 5)], 0xc7503f); }
+  }),
+  bow: (s) => inHand(s, () => {
+    const tip: V3 = [0, -0.17, 0.6];
+    for (const k of [-1, 1]) {
+      const at = (y: number, z: number): V3 => [0, y, z * k];
+      s.tube([at(0.012, 0.04), at(0.03, 0.2), at(-0.02, 0.38), at(-0.12, 0.53), at(-0.17, 0.6), at(-0.15, 0.66)], [0.023, 0.021, 0.018, 0.014, 0.01, 0.007], C.wood, { seg: 8, smooth: 14, flat: 1.25 });
+      if (s.mid) s.tube([at(0.028, 0.13), at(0.031, 0.17)], 0.0245, 0xc7503f, { seg: 8 });
+      s.tube([[0, tip[1], tip[2] * k], [0, -0.165, 0]], 0.0035, C.cream, { seg: 4 });
+    }
+    s.tube([[0, 0.01, -0.07], [0, 0.01, 0.07]], 0.027, 0x5a3b2a, { seg: 9 });
   }),
   'rubber-chicken': (s) => inHand(s, () => {
     const c = 0xf5d25a, r = C.red;

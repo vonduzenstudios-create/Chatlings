@@ -1,6 +1,5 @@
 import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
 import { Director } from './camera/director';
-import { ISLAND_PLAN } from './arena/island';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
 import { LocalFeed, type BrawlStatus, type TownFeed } from './feed';
@@ -46,7 +45,7 @@ export class Show implements StreamSource {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
     this.stage = new Stage(canvas, models, world);
-    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), {
+    this.director = new Director(feed, world.blockers, new Ground(world), {
       trees: world.trees,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
