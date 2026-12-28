@@ -1,6 +1,7 @@
 import type { Activity, Appearance, Gear, ItemId, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/battle';
 import type { Role } from '../brawl/brawls';
+import type { RoutePoint } from './lanes';
 import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
@@ -30,10 +31,19 @@ export interface Character {
 
   x: number; y: number; z: number;
   heading: number;
-  /** Which way and how far they stand from the middle of the path. */
-  side: number;
+  /** How far to the right they like to walk, from 0 to 1. */
+  habit: number;
+  /** How far they have stepped aside from their route. */
   offX: number; offZ: number;
   walkSpeed: number;
+  /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
+  pace: number;
+  aside: number;
+  queues: boolean;
+  /** Metres to the level crossing on the way there, or infinity. */
+  toTrack: number;
+  /** When they next look where they are going. */
+  looksAt: number;
   moving: boolean;
 
   activity: Activity;
@@ -45,8 +55,8 @@ export interface Character {
   doingUntil: number;
   nextResult: number;
   spot: Spot | null;
-  /** Points still to walk through. `node` is the path node a point stands on, or -1 for the spot itself. */
-  route: { x: number; y: number; z: number; node: number; road: boolean }[];
+  /** Points still to walk through. The last one is the spot itself, or the front door. */
+  route: RoutePoint[];
   /** The last path node passed, and where the base line of the walk is now. */
   lastNode: number;
   baseX: number; baseY: number; baseZ: number;

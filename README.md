@@ -56,6 +56,12 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - Only the town that started last may save. A version from before saving can't connect to the database any more once there are saves. To go back to one, or to start with an empty town, delete everything in `private.saves` first.
 - Pretend chat is never saved.
 
+## Walking and standing
+
+- **Routes** (`src/engine/sim/lanes.ts`): everybody keeps right, in a lane of their own, on the pavement where there is a road. The shortest ways are worked out once, when the town opens.
+- **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
+- **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
+
 ## Chat
 
 The page address picks where chat comes from:

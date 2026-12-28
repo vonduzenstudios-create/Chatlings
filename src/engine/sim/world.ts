@@ -265,31 +265,6 @@ function toBlocker(p: Placement): Blocker[] {
   return [{ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, h: p.y + m.h * p.scale }];
 }
 
-/** Shortest walk to a node, starting from one or more nodes with a head start cost each. */
-export function findPath(world: World, starts: { node: number; cost: number }[], goal: number): number[] {
-  const { nodes } = world;
-  const cost = new Float64Array(nodes.length).fill(Infinity);
-  const from = new Int32Array(nodes.length).fill(-1);
-  const done = new Uint8Array(nodes.length);
-  for (const s of starts) cost[s.node] = Math.min(cost[s.node], s.cost);
-  for (;;) {
-    let best = -1;
-    for (let i = 0; i < nodes.length; i++) if (!done[i] && cost[i] < Infinity && (best < 0 || cost[i] < cost[best])) best = i;
-    if (best < 0) return [];
-    if (best === goal) break;
-    done[best] = 1;
-    for (const l of nodes[best].links) {
-      if (cost[best] + l.cost < cost[l.to]) {
-        cost[l.to] = cost[best] + l.cost;
-        from[l.to] = best;
-      }
-    }
-  }
-  const path = [goal];
-  while (from[path[0]] >= 0) path.unshift(from[path[0]]);
-  return path;
-}
-
 /** Is the straight line between two points free of buildings, trees and stalls? */
 export function clearView(blockers: Blocker[], a: Vec3, b: Vec3): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
