@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
+import { PLOTS } from '../sim/plots';
 import { glide, type Rig } from './rigs';
 
 /**
@@ -35,6 +36,8 @@ interface Opening {
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
+const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+
 const OPENINGS: Partial<Record<PlaceId, Opening>> = {
   pier: {
     swoop: { from: { eye: V(112, 60, 150), at: V(0, 0, 10) }, bend: V(66, 10, 112), to: { eye: V(40.5, 3.4, 80), at: V(30, 1.6, 62) } },
@@ -53,6 +56,12 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     faces: [{ eye: V(3.4, 1.9, 9.4), at: V(5.2, 1.4, 5.4) }, { eye: V(11.6, 1.9, 8.6), at: V(10, 1.4, 4.4) }],
     reveal: [{ eye: V(12, 3.6, 25), at: V(12, 3, 8) }, { eye: V(12, 14, 43), at: V(12, 7, 4) }],
     centre: V(12, 0, 11),
+  },
+  mine: {
+    swoop: { from: { eye: M(-60, 46, 120), at: M(0, 0, 20) }, bend: M(-34, 12, 62), to: { eye: M(0, 4.4, 14), at: M(0, 2.2, -4) } },
+    faces: [{ eye: M(5.8, 2.4, -3.6), at: M(9.6, 1.2, 1) }, { eye: M(15.2, 2.4, -3.4), at: M(13, 1.2, 1.2) }],
+    reveal: [{ eye: M(2, 4, 13), at: M(0, 3, -4) }, { eye: M(8, 15, 32), at: M(0, 5, -6) }],
+    centre: M(0, 0, 2),
   },
 };
 
