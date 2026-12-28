@@ -6,7 +6,7 @@ import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
 import { CLIPS } from '../people/clips';
 import { PeopleCrowd } from '../people/crowd';
-import { HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../people/hairStyles';
+import { HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../people/looks';
 import { WorldField, buildModel } from '../world/field';
 import { RECIPES } from '../world/registry';
 import { Stage } from './stage';
@@ -56,7 +56,7 @@ interface Figure { clip?: Clip; gear?: Partial<Gear>; hair?: string; tool?: Figu
 
 export function randomLook(seed: number, f: Figure = {}): FigureLook {
   const r = rng(seed * 7919 + 13);
-  const appearance = { skin: r.pick(SKIN_COLORS), hair: f.hair ?? r.pick(HAIR_STYLES), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS), ...f.look };
+  const appearance = { ...withFeatures({ skin: r.pick(SKIN_COLORS), hair: f.hair ?? r.pick(HAIR_STYLES), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS) }), ...f.look };
   return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool };
 }
 

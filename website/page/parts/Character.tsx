@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
-import { ITEMS, type ItemId, type Slot } from '../../../src/shared';
+import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, pastime, plural, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, LOOK_TABS, pastime, plural, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
+import { Looks } from './Looks';
 import { Portrait } from './Portrait';
 import { Skills } from './Skills';
 import { Wardrobe } from './Wardrobe';
@@ -13,15 +14,21 @@ const CONTACT = {
   closed: 'The town is closed right now. This is how it was at closing time.',
 };
 
-export function Character({ character: c, contact, note, onWear }: {
+export function Character({ character: c, contact, note, onWear, onRestyle }: {
   character: CharacterView;
   contact: Contact;
   note: string;
   onWear: (slot: Slot, item: ItemId | null) => void;
+  onRestyle: (part: keyof Appearance, value: string) => void;
 }) {
   const [slot, setSlot] = useState<Slot>(USED_SLOTS[0]);
-  // Choosing something to hold means putting the fishing rod down for a moment.
-  const pose = slot === 'held' ? { clip: 'idle' as const, tool: null } : pastime(c);
+  /** Which shelf of looks is open. Null while choosing clothes. */
+  const [lookTab, setLookTab] = useState<number | null>(null);
+  const looks = lookTab === null ? null : LOOK_TABS[lookTab]!;
+  // Choosing a look or something to hold means putting the fishing rod down for a moment.
+  const pose = looks || slot === 'held' ? { clip: 'idle' as const, tool: null } : pastime(c);
+  const shown = { ...c.gear };
+  for (const covering of looks?.off ?? []) shown[covering] = null;
   const wearing = USED_SLOTS.flatMap((s) => {
     const id = c.gear[s];
     return id ? [ITEMS[id].name] : [];
@@ -31,7 +38,7 @@ export function Character({ character: c, contact, note, onWear }: {
       <section class={c.asleep ? 'sky night' : 'sky'}>
         <div class="wide hero">
           <Portrait
-            look={{ id: c.id, appearance: c.appearance, gear: c.gear, asleep: c.asleep, away: slot === 'back', ...pose }}
+            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep: c.asleep, away: !looks && slot === 'back', close: looks?.close ?? false, ...pose }}
             label={`${c.name}, wearing ${wearing.length ? wearing.join(', ') : 'their own clothes'}`}
           />
           <div class="intro">
@@ -47,7 +54,18 @@ export function Character({ character: c, contact, note, onWear }: {
               {contact === 'live' && c.camera && <span class="on-air">On the {c.camera === 'main' ? 'main' : 'side'} camera now</span>}
             </div>
           </div>
-          <Wardrobe character={c} slot={slot} onSlot={setSlot} note={note} onWear={onWear} />
+          <section class="wardrobe" aria-label="Clothes and looks">
+            <div class="modes" role="group" aria-label="Clothes or looks">
+              <button type="button" aria-pressed={!looks} onClick={() => setLookTab(null)}>Clothes</button>
+              <button type="button" aria-pressed={!!looks} onClick={() => setLookTab((tab) => tab ?? 0)}>Looks</button>
+            </div>
+            {looks
+              ? <Looks character={c} tab={lookTab!} onTab={setLookTab} onRestyle={onRestyle} />
+              : <Wardrobe character={c} slot={slot} onSlot={setSlot} onWear={onWear} />}
+            <p class="note" role="status">{note || (looks
+              ? `${c.name} can look any way you like, and change as often as you like.`
+              : `Whatever you pick, ${c.name} wears it in the town too.`)}</p>
+          </section>
         </div>
       </section>
       <Skills character={c} />

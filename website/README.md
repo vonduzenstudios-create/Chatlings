@@ -1,6 +1,6 @@
 # Player website
 
-Where a player sees their own character: what they are doing, their clothes, skills, diary and personality. Commands stay in chat; the only thing this page can change is what the character wears.
+Where a player sees their own character: what they are doing, their clothes, skills, diary and personality. Commands stay in chat; the only things this page can change are what the character wears and how they look. Every look is free and open to everyone; `src/models/people/looks.ts` lists them.
 
 ```
 npm run dev:website          # http://localhost:5174, with a small real town and pretend players
@@ -27,8 +27,8 @@ player's browser ── GitHub Pages (the page itself)
 The page and the town never talk to each other directly, so nobody connects to the computer that runs the town, and the page keeps working while the town is closed.
 
 - **Sign-in** is Supabase's Twitch provider. The database finds a player's character by the Twitch id in `auth.identities`, never by `user_metadata`, which players can edit.
-- **The town** calls `town_sync`: it hands over characters and gets back who is watching and which clothes were asked for. Someone who has the page open gets news every 3 seconds, everybody else every 5 minutes.
-- **The page** calls `my_character` every 5 seconds while it is visible, and `wear` to change clothes. The town has the last word on clothes.
+- **The town** calls `town_sync`: it hands over characters and gets back who is watching and which changes were asked for. Someone who has the page open gets news every 3 seconds, everybody else every 5 minutes.
+- **The page** calls `my_character` every 5 seconds while it is visible, and `wear` or `restyle` to change clothes or looks. The town has the last word on both.
 - **Restarts:** the town doesn't save characters yet, so `town_sync` clears the table when a new run of the town begins. Remove that when saving arrives.
 - **Publishing:** `.github/workflows/player-website.yml` publishes every change on the main branch.
 

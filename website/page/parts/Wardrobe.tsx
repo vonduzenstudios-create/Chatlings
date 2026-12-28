@@ -3,11 +3,11 @@ import type { CharacterView } from '../../shared/api';
 import { thumbnail } from '../scene/thumbnails';
 import { capital, itemsFor, SLOT_WORDS, USED_SLOTS } from '../words';
 
-export function Wardrobe({ character: c, slot, onSlot, note, onWear }: {
+/** Everything they found to wear, one slot at a time. */
+export function Wardrobe({ character: c, slot, onSlot, onWear }: {
   character: CharacterView;
   slot: Slot;
   onSlot: (slot: Slot) => void;
-  note: string;
   onWear: (slot: Slot, item: ItemId | null) => void;
 }) {
   const words = SLOT_WORDS[slot];
@@ -17,7 +17,7 @@ export function Wardrobe({ character: c, slot, onSlot, note, onWear }: {
   const missing = all.length - found.length;
 
   return (
-    <section class="wardrobe" aria-label="Clothes">
+    <>
       <div class="slots" role="group" aria-label="What to change">
         {USED_SLOTS.map((s) => (
           <button type="button" key={s} aria-pressed={s === slot} onClick={() => onSlot(s)}>{SLOT_WORDS[s].tab}</button>
@@ -38,8 +38,7 @@ export function Wardrobe({ character: c, slot, onSlot, note, onWear }: {
           </p>
         )}
       </div>
-      <p class="note" role="status">{note || `Whatever you pick, ${c.name} wears it in the town too.`}</p>
-    </section>
+    </>
   );
 }
 

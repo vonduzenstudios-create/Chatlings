@@ -3,7 +3,7 @@ import type { Sculpt } from '../kit/sculpt';
 import { EYES, head, MOUTHS } from './body';
 import { plainShirt, plainShoes, plainTrousers } from './cloth';
 import { buildHair } from './hair';
-import { HAIR_STYLES, type HairStyle } from './hairStyles';
+import { HAIR_STYLES, type HairStyle } from './looks';
 import type { HatShape } from './hatKit';
 import { HATS } from './hats';
 import { fishingLine, TOOLS } from './held';

@@ -38,6 +38,9 @@ async function as<T = any>(role: string, person: number, sql: string, values: un
 const look = (person: number, known: string | null = null) => as('authenticated', person, 'public.my_character($1)', [known]);
 const wear = (person: number, slot: Slot | 'tail', item: ItemId | null) => as('authenticated', person, 'public.wear($1, $2)', [slot, item]);
 
+const restyle = (person: number, part: string | null, value: string | null) =>
+  as('authenticated', person, 'public.restyle(wanted_part => $1, wanted_value => $2)', [part, value]);
+
 function link(town: DemoTown, run = 'first') {
   const calls: { characters: Record<string, unknown>; done: number[] }[] = [];
   const request: typeof fetch = async (_, init) => {
@@ -87,7 +90,24 @@ describe('what a signed-in player can do', () => {
   });
 
   it.each([
+    ['a part that does not exist', 'tail', 'long'],
+    ['no part', null, 'long'],
+    ['no value', 'hair', null],
+    ['a very long value', 'hair', 'x'.repeat(41)],
+  ])('cannot restyle %s', async (_, part, value) => {
+    await link(new DemoTown()).link.sync();
+    expect(await restyle(1, part, value)).toEqual({ refused: 'no-such-look' });
+  });
+
+  it('cannot change looks in a town that runs a version without them', async () => {
+    await link(new DemoTown()).link.sync();
+    await db.exec("update private.characters set view = view #- '{appearance,body}'");
+    expect(await restyle(1, 'skin', '#5d3823')).toEqual({ refused: 'no-such-look' });
+  });
+
+  it.each([
     ['authenticated', "public.town_sync('mine')"],
+    ['anon', "public.restyle('hair', 'bob')"],
     ['authenticated', '(select count(*) from private.characters)'],
     ['authenticated', "private.view_of('demo-kiki', null)"],
     ['anon', 'public.my_character()'],
@@ -113,6 +133,33 @@ describe('the town', () => {
     expect(town.profileOfUser('demo-jorm')?.gear.hat).toBe('top-hat');
     expect(hats).toEqual(Array(4).fill('top-hat'));
     expect(calls.map((c) => c.done.length)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('changes a look and clothes as asked, without the page ever going back', async () => {
+    const town = new DemoTown();
+    const { link: l } = link(town);
+    await l.sync();
+    await wear(1, 'hat', 'top-hat');
+    await restyle(1, 'hair', 'afro');
+    await restyle(1, 'hair', 'pigtails');
+    await restyle(1, 'body', 'curvy');
+    for (let i = 0; i < 4; i++) {
+      expect((await look(1)).view).toMatchObject({ gear: { hat: 'top-hat' }, appearance: { hair: 'pigtails', body: 'curvy' } });
+      await l.sync();
+    }
+    expect(town.profileOfUser('demo-jorm')!.appearance).toMatchObject({ hair: 'pigtails', body: 'curvy' });
+    expect(town.profileOfUser('demo-kiki')!.appearance.hair).toBe(new DemoTown().profileOfUser('demo-kiki')!.appearance.hair);
+  });
+
+  it('leaves a look alone when it does not know the wish, and the page follows', async () => {
+    const town = new DemoTown();
+    const { hair } = town.profileOfUser('demo-jorm')!.appearance;
+    const { link: l } = link(town);
+    await l.sync();
+    await restyle(1, 'hair', 'on-fire');
+    await l.sync();
+    await l.sync();
+    expect((await look(1)).view.appearance.hair).toBe(hair);
   });
 
   it('refuses what the character no longer owns, and the page follows', async () => {

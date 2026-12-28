@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Reaches into the space on both sides, so a fishing rod is not cut short. */
 .portrait { grid-area: portrait; display: block; --reach: min(40px, var(--edge)); width: calc(100% + 2 * var(--reach)); margin: 0 calc(-1 * var(--reach)); height: clamp(480px, 72vh, 640px); position: sticky; top: 16px; touch-action: pan-y; cursor: grab; }
 .portrait:active { cursor: grabbing; }
+.portrait.close { mask-image: linear-gradient(#000 82%, transparent); }
 .no-3d { width: auto; margin: 0; height: auto; padding: 48px 0; cursor: auto; }
 .intro { grid-area: intro; display: grid; gap: 24px; align-content: start; min-width: 0; padding-top: clamp(0px, 2cqw, 24px); }
 .lead { margin-top: 6px; font-size: 20px; }
@@ -87,6 +88,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .slots button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
 .night .slots button[aria-pressed='true'] { background: var(--cream); border-color: var(--cream); color: var(--ink); }
 
+.modes { display: flex; gap: 24px; font: 700 26px/1.2 var(--narrow); }
+.modes button { min-height: 44px; padding: 0 2px; border: 0; border-bottom: 4px solid transparent; background: none; }
+.modes button[aria-pressed='true'] { border-color: currentColor; }
+.look-part { display: grid; gap: 8px; min-width: 0; }
+.look-part h3 { margin: 0; font: 600 20px/1.2 var(--narrow); }
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.swatch { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; box-shadow: 0 0 0 1px #0005; }
+.swatch:hover { box-shadow: 0 0 0 3px #6fa3b5; }
+.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--sky), 0 0 0 7px var(--ink); }
+.night .swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px #24364f, 0 0 0 7px var(--cream); }
+
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 12px; }
 .item {
   display: flex; flex-direction: column; gap: 2px; padding: 0 0 12px; overflow: hidden;
@@ -102,6 +114,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .picture.rare { background: #d6e6f8; }
 .picture.epic { background: #eadcf6; }
 .picture.legendary { background: #fbe3a6; }
+.small { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.small .item-name { font-size: 16px; }
 .nothing { width: 44px; height: 44px; border: 3px solid #b9c6be; border-radius: 50%; background: linear-gradient(-45deg, transparent calc(50% - 1.5px), #b9c6be 0 calc(50% + 1.5px), transparent 0); }
 .item-name { font-weight: 600; line-height: 1.2; }
 .grade { font-size: 15px; font-weight: 600; color: #51605a; }
@@ -175,6 +189,7 @@ dd { overflow-wrap: anywhere; }
     margin: 0 calc(-1 * var(--edge)); padding: 7px var(--edge); scroll-padding: var(--edge);
   }
   .items > * { flex: 0 0 136px; scroll-snap-align: start; }
+  .small > * { flex-basis: 108px; }
   .as { display: none; }
 }
 

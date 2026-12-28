@@ -1,7 +1,7 @@
 import { hair } from '../kit/paint';
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { headPoint } from './body';
-import type { HairStyle } from './hairStyles';
+import type { HairStyle } from './looks';
 import { B, HEAD_Y } from './rig';
 
 const PI = Math.PI;

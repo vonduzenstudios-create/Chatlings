@@ -28,6 +28,7 @@ function localTown(): Source {
       profile: (id) => town.sim.profile(id),
       profileOfUser: (userId) => town.sim.profileOfUser(userId),
       equip: (id, slot, item) => town.sim.equip(id, slot, item),
+      restyle: (id, part, value) => town.sim.restyle(id, part, value),
       onScreen: () => show.onScreen(),
     }, panel.viewer);
   });

@@ -1,5 +1,5 @@
-import type { ItemId, Slot } from '../../../src/shared';
-import type { CharacterView, EquipReply, Session } from '../../shared/api';
+import type { Appearance, ItemId, Slot } from '../../../src/shared';
+import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import type { Backend, Watcher } from './backend';
 
 const RETRY_AFTER = 5000;
@@ -28,11 +28,12 @@ export class HttpBackend implements Backend {
     await post('/auth/signout', {});
   }
 
-  async equip(slot: Slot, item: ItemId | null): Promise<EquipReply> {
-    const response = await post('/api/character/equip', { slot, item });
-    // 409 is the town saying no, with a reason.
-    if (!response.ok && response.status !== 409) throw new Error(`Equip: ${response.status}`);
-    return response.json();
+  async equip(slot: Slot, item: ItemId | null): Promise<ChangeReply> {
+    return change('equip', { slot, item });
+  }
+
+  async restyle(part: keyof Appearance, value: string): Promise<ChangeReply> {
+    return change('restyle', { part, value });
   }
 
   watch({ onCharacter, onContact, onSignedOut }: Watcher): () => void {
@@ -62,6 +63,13 @@ export class HttpBackend implements Backend {
       source.close();
     };
   }
+}
+
+async function change(what: string, body: object): Promise<ChangeReply> {
+  const response = await post(`/api/character/${what}`, body);
+  // 409 is the town saying no, with a reason.
+  if (!response.ok && response.status !== 409) throw new Error(`${what}: ${response.status}`);
+  return response.json();
 }
 
 function post(url: string, body: unknown): Promise<Response> {

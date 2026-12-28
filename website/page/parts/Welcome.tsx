@@ -3,7 +3,10 @@ import { noGear, type Appearance, type Gear } from '../../../src/shared';
 import type { Session } from '../../shared/api';
 import { Portrait } from './Portrait';
 
-const MODEL: Appearance = { skin: '#8a5a3c', hair: 'short', hairColor: '#a8632c', topColor: '#5a9c5c', legsColor: '#5b4636' };
+const MODEL: Appearance = {
+  body: 'straight', build: 'medium', height: 'average', skin: '#8a5a3c', face: 'oval', eyes: 'bright', beard: 'none', glasses: 'none',
+  hair: 'short', hairColor: '#a8632c', topColor: '#5a9c5c', legsColor: '#5b4636',
+};
 
 const OUTFITS: Partial<Gear>[] = [
   { hat: 'rain-hat' },
@@ -32,7 +35,7 @@ export function Welcome({ session, notice, onSignIn, onDemo, onName }: {
     <main class="sky">
       <div class="wide hero hello">
         <Portrait
-          look={{ id: 0, appearance: MODEL, gear: { ...noGear(), ...OUTFITS[outfit] }, tool: null, clip: 'idle', asleep: false, away: false }}
+          look={{ id: 0, appearance: MODEL, gear: { ...noGear(), ...OUTFITS[outfit] }, tool: null, clip: 'idle', asleep: false, away: false, close: false }}
           label="A townsperson trying on different clothes"
         />
         <div class="intro welcome">
