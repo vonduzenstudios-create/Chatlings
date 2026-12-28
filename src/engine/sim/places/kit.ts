@@ -2,6 +2,7 @@ import type { ModelId } from '../../../models/catalogue';
 import type { PlaceId, Placement } from '../../../shared';
 import type { Plot } from '../plots';
 import type { Rng } from '../rng';
+import type { TreePlan } from '../woodland';
 import type { Spot } from '../world';
 
 /** What a place gets to build itself with. All positions are in the world, and heights are where people stand. */
@@ -20,6 +21,8 @@ export interface Builder {
   spot(s: Omit<Spot, 'place' | 'y'> & { y?: number; place?: PlaceId }): Spot;
   /** The same, on a list of its own: `world.extra['kitchen tables']`. */
   extra(list: string, s: Omit<Spot, 'place' | 'y'> & { y?: number }): Spot;
+  /** A tree that people can cut down, once it has places to stand. */
+  tree(t: Omit<TreePlan, 'id'>): TreePlan;
 }
 
 /**

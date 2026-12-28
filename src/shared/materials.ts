@@ -27,8 +27,8 @@ export const MATERIALS = {
   'maple-log': { kind: 'wood', name: 'maple logs', one: 'maple log', level: 100, value: 4 },
   'yew-log': { kind: 'wood', name: 'yew logs', one: 'yew log', level: 200, value: 6 },
   'moonwood-log': { kind: 'wood', name: 'moonwood logs', one: 'moonwood log', level: 350, value: 8 },
-  /** From the giant old tree. It has no use for skill, only for company. */
-  'elder-log': { kind: 'wood', name: 'elderwood logs', one: 'elderwood log', level: 0, value: 5 },
+  /** From the giant old tree, which anybody may chop at. */
+  'elder-log': { kind: 'wood', name: 'elderwood logs', one: 'elderwood log', level: 0, value: 2 },
 
   coal: { kind: 'ore', name: 'lumps of coal', one: 'lump of coal', level: 0, value: 1 },
   copper: { kind: 'ore', name: 'copper ore', level: 0, value: 2 },

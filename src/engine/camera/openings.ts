@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
+import { ELDER } from '../sim/places/forest';
 import { PLOTS } from '../sim/plots';
 import { glide, type Rig } from './rigs';
 
@@ -36,6 +37,8 @@ interface Opening {
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
+/** Measured from the foot of the giant tree in the forest. */
+const T = (x: number, y: number, z: number) => V(ELDER.x + x, y, ELDER.z + z);
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
 
 const OPENINGS: Partial<Record<PlaceId, Opening>> = {
@@ -50,6 +53,12 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     faces: [{ eye: V(29, 2.7, 9.8), at: V(31, 1.2, 14.6) }, { eye: V(41, 2.5, 9.8), at: V(39.5, 1.2, 14.6) }],
     reveal: [{ eye: V(36, 4, 27), at: V(36, 3, 12) }, { eye: V(36, 15, 45), at: V(36, 7, 8) }],
     centre: V(36, 0, 15),
+  },
+  forest: {
+    swoop: { from: { eye: T(70, 75, 120), at: T(0, 0, 20) }, bend: T(20, 34, 50), to: { eye: T(4.6, 2.6, 8.4), at: T(0, 3.4, 0) } },
+    faces: [{ eye: T(-6.2, 1.9, 3.6), at: T(-1.4, 1.3, 2.2) }, { eye: T(3.4, 1.7, 6.2), at: T(0.6, 1.3, 2.2) }],
+    reveal: [{ eye: T(3.5, 2.4, 8.4), at: T(0, 4, 0) }, { eye: T(12, 26, 34), at: T(0, 5, 0) }],
+    centre: T(0, 0, 0),
   },
   market: {
     swoop: { from: { eye: V(-72, 60, 112), at: V(0, 0, 0) }, bend: V(-6, 24, 56), to: { eye: V(13, 4, 18.4), at: V(17.5, 1.4, 8) } },
