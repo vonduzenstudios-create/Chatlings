@@ -49,10 +49,11 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     centre: V(36, 0, 15),
   },
   market: {
-    swoop: { from: { eye: V(-72, 60, 112), at: V(20, 0, 0) }, bend: V(-10, 22, 62), to: { eye: V(11.5, 4.2, 27), at: V(11.5, 1.8, 8) } },
-    faces: [{ eye: V(3.4, 1.9, 9.4), at: V(5.2, 1.4, 5.4) }, { eye: V(11.6, 1.9, 8.6), at: V(10, 1.4, 4.4) }],
-    reveal: [{ eye: V(12, 3.6, 25), at: V(12, 3, 8) }, { eye: V(12, 14, 43), at: V(12, 7, 4) }],
-    centre: V(12, 0, 11),
+    swoop: { from: { eye: V(-72, 60, 112), at: V(0, 0, 0) }, bend: V(-6, 24, 56), to: { eye: V(13, 4, 18.4), at: V(17.5, 1.4, 8) } },
+    faces: [{ eye: V(14.1, 1.9, 19), at: V(18.2, 1.4, 15.6) }, { eye: V(14.1, 1.9, 9.6), at: V(18.2, 1.4, 6.2) }],
+    // Out through the south side, until the monument, the town hall and both rows of stalls are in the picture.
+    reveal: [{ eye: V(0, 3.2, 25.5), at: V(0, 6, 6) }, { eye: V(3, 16, 50), at: V(0, 8, 2) }],
+    centre: V(0, 0, 9),
   },
 };
 

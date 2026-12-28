@@ -5,7 +5,7 @@ import { makeRng, pick } from './rng';
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
 
 /** A solid box the camera must not look through. */
-export interface Blocker { x0: number; x1: number; z0: number; z1: number; h: number }
+export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number }
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number }[] }
 
@@ -290,7 +290,7 @@ export function makeWorld(seed = 7): World {
     if (p.z < 1.2 || p.z > 20.4 || things.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.model === 'market_stall' ? 2.4 : 1.15))) continue;
     inSquareSpots.push({ ...p, y, node: nearest(p), heading: angle + (r() < 0.75 ? Math.PI : 0) + (r() - 0.5) * 1.4, place: 'square' });
   }
-  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -4.6 + i * 1.3, y, z: -2.2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
+  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2.2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
   // People spread out over the square, a little thicker by the water.
   const order = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
   spots.square.push(...inSquareSpots.sort((a, b) => order.get(a)! - order.get(b)!));
@@ -390,7 +390,17 @@ function toBlocker(p: Placement): Blocker[] {
   if (!m.solid && p.model !== 'banner') return [];
   // The platform is only a roof on posts, so just its middle blocks the view.
   const d = p.model === 'platform' ? 1.4 : m.d;
-  const w = m.w * p.scale + 0.6, dd = d * p.scale + 0.6;
+  const sideways = Math.abs(Math.sin(p.yaw)) > 0.8;
+  const [w, dd] = (sideways ? [d, m.w] : [m.w, d]).map((size) => size * p.scale + 0.6);
+  if (p.model === 'market_stall') {
+    // The sellers can be seen between the counter and the awning.
+    const front = 0.45, x = p.x + Math.sin(p.yaw) * front, z = p.z + Math.cos(p.yaw) * front;
+    const [cw, cd] = sideways ? [1.1, 2.7] : [2.7, 1.1];
+    return [
+      { x0: x - cw / 2, x1: x + cw / 2, z0: z - cd / 2, z1: z + cd / 2, h: p.y + 1 },
+      { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, from: p.y + 1.9, h: p.y + m.h },
+    ];
+  }
   return [{ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, h: p.y + m.h * p.scale }];
 }
 
@@ -431,7 +441,7 @@ export function clearView(blockers: Blocker[], a: Vec3, b: Vec3): boolean {
       t1 = Math.min(t1, Math.max(p, q));
       return t0 <= t1;
     };
-    if (cut(a.x, dx, k.x0, k.x1) && cut(a.z, dz, k.z0, k.z1) && cut(a.y, dy, -1, k.h)) return false;
+    if (cut(a.x, dx, k.x0, k.x1) && cut(a.z, dz, k.z0, k.z1) && cut(a.y, dy, k.from ?? -1, k.h)) return false;
   }
   return true;
 }

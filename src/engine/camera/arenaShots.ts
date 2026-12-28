@@ -48,8 +48,8 @@ const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 export function arenaRig(part: ArenaPart, s: Surroundings, star: number | null): Rig {
   switch (part) {
     // The sky goes dark over the town.
-    case 'arena-call': return glide({ eye: V(40, 8, 96), at: V(16, 13, 10) }, { eye: V(30, 17, 108), at: V(12, 15, 8) }, 50, CALL + 1);
-    case 'arena-countdown': return dive([V(100, 58, 132), V(52, 18, 78), V(16, 7.5, 31)], [V(8, 0, 10), V(12, 7, 6)], COUNTDOWN);
+    case 'arena-call': return glide({ eye: V(40, 8, 96), at: V(8, 13, 10) }, { eye: V(30, 17, 108), at: V(4, 15, 8) }, 50, CALL + 1);
+    case 'arena-countdown': return dive([V(100, 58, 132), V(52, 18, 78), V(7, 7.5, 33)], [V(4, 0, 10), V(0, 7.5, 6)], COUNTDOWN);
     case 'arena-taken': return lookUp(s, star!, 5.4, false);
     case 'arena-everyone': return glide({ eye: V(52, 17, 84), at: V(8, 15, 8) }, { eye: V(66, 34, 112), at: V(4, 22, 0) }, 54, 6.5);
     case 'arena-crossing': return glide({ eye: V(ISLAND.x + 78, 13, ISLAND.z - 142), at: V(ISLAND.x, 20, ISLAND.z) }, { eye: V(ISLAND.x + 46, 25, ISLAND.z - 84), at: V(ISLAND.x, 11, ISLAND.z) }, 52, CROSSING + 0.6);
