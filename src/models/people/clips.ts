@@ -581,6 +581,26 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handR = { x: -0.25, y, z: 0.32, bend: [-0.8, -0.7, -0.4] };
     },
   },
+  load: {
+    seconds: 5, mood: 'calm', empty: true,
+    pose(p, u) {
+      // Both feet stay put: bend the knees, lower the crate, heave it back up and turn to show it where to go.
+      const down = key(u, [[0, 0], [0.1, 0], [0.32, 1], [0.44, 1], [0.6, 0], [1, 0]]);
+      const turn = key(u, [[0, 0], [0.6, 0], [0.72, 0.3], [0.86, 0.3], [0.98, 0], [1, 0]]);
+      const lean = 0.02 + down * 0.5;
+      p.hips.dy = -0.015 - down * 0.24;
+      p.stand(0.15, { z: 0.02 }, { z: -0.02 });
+      p.chest.set(lean, turn);
+      p.head.set(down * 0.1 - 0.02, turn * 0.5);
+      // The crate moves with the chest, and the hands with the crate.
+      const hand = (side: 1 | -1) => {
+        const y = 0.12 * Math.cos(lean) - 0.32 * Math.sin(lean), z = 0.12 * Math.sin(lean) + 0.32 * Math.cos(lean), x = side * 0.25;
+        return { x: x * Math.cos(turn) + z * Math.sin(turn), y: 0.72 + p.hips.dy + y, z: z * Math.cos(turn) - x * Math.sin(turn), bend: [side * 0.8, -0.7, -0.4] as [number, number, number] };
+      };
+      p.handL = hand(1);
+      p.handR = hand(-1);
+    },
+  },
 };
 
 /** Two-handed swing from over the shoulder. k is 1 at the top and below 0 when it lands. */
