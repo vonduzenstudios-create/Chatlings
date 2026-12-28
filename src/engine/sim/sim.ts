@@ -19,7 +19,7 @@ import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
-import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
+import { findPath, FOUNTAIN, makeWorld, RAIL_Z, sandHeight, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -316,6 +316,11 @@ export class Sim {
       const crowd = before && 0.6 * Math.sqrt(before + 1);
       this.taken.set(spot, before + 1);
       end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
+      if (activity === 'fish' && crowd) {
+        // Further into the water, never back onto the sand.
+        end.z = spot.z + this.r() * Math.min(crowd, 2);
+        end.y = sandHeight(end.z);
+      }
     }
     this.route(c, goalNode, end);
     c.phase = 'going';
@@ -345,8 +350,8 @@ export class Sim {
       const free = list.filter((spot) => !this.taken.get(spot));
       if (free.length) return pick(this.r, free.slice(0, 14));
     }
-    // Full house: join the least crowded of a few.
-    const all = lists.flat();
+    // Full house: join the least crowded of a few. The pier has no room to squeeze in.
+    const all = activity === 'fish' ? s.beach : lists.flat();
     return [pick(this.r, all), pick(this.r, all), pick(this.r, all)].reduce((a, b) => (this.taken.get(a)! <= this.taken.get(b)! ? a : b));
   }
 
@@ -456,6 +461,8 @@ export class Sim {
 
   private act(c: Character, dt: number) {
     c.moving = false;
+    // Whatever made them look elsewhere is over: back to the sea, the dummy or the stall.
+    if (c.spot) c.heading = turnTo(c.heading, c.spot.heading, dt * 4);
     if (c.asleep) return;
     if (c.abed) {
       c.restedUntil = this.time + RESTED_FOR;

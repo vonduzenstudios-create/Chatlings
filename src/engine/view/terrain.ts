@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLAND, islandHeight, shoreAt } from '../arena/island';
 import type { Climate } from '../scene';
-import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z } from '../sim/world';
+import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, sandHeight, SHORE_Z } from '../sim/world';
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
@@ -24,7 +24,7 @@ const noise = (x: number, z: number) =>
 
 export function groundHeight(x: number, z: number): number {
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
-  const sea = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
+  const sea = sandHeight(z, beach);
   const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(-18, 22, z)); // Low ground by the railway and the sea.
   return Math.max(sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7)), islandHeight(x, z));
 }
