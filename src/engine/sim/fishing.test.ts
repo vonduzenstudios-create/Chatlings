@@ -29,7 +29,7 @@ it('turns people back to the water after a talk', () => {
     for (const id of fishers) {
       const c = sim.characters[id];
       if (c.social) talks++;
-      if (c.social || c.brawl || c.arena || c.activity !== 'fish' || c.phase !== 'doing') { free.delete(id); continue; }
+      if (c.social || c.brawl || c.show || c.arena || c.activity !== 'fish' || c.phase !== 'doing') { free.delete(id); continue; }
       free.set(id, (free.get(id) ?? 0) + 1);
       if (free.get(id)! < 15) continue;
       checked++;

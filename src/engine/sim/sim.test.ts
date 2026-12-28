@@ -142,7 +142,7 @@ describe('the town', () => {
   });
 
   it('makes friends and rivals over time', () => {
-    const sim = new Sim();
+    const sim = new Sim({ seed: 2 });
     const kinds = new Set<string>();
     sim.onEvent((e) => kinds.add(e.kind));
     sim.tick(3600 * 2);

@@ -123,7 +123,7 @@ describe('people without a home', () => {
     const c = say(sim, 'Dan', 'birth');
     // Not up at the mine, where they would sleep in the bunkhouse.
     until(sim, 19.5);
-    say(sim, 'Dan', 'fish');
+    say(sim, 'Dan', 'fish').awakeUntil -= STAYS_UP_FOR;
     until(sim, 20.55);
     c.turnAt = sim.time;
     until(sim, 1);

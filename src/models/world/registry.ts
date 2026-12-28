@@ -8,7 +8,8 @@ import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
-import * as S from './scrapyard';
+import * as Y from './scrapyard';
+import * as S from './square';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -65,6 +66,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
   wall_tower: { build: L.wallTower, tints: () => ({ accent: 0xd9483b }) },
   town_gate: { build: L.townGate, tints: () => ({ accent: 0xd9483b, secondary: 0x74492c }) },
   ruin: { build: L.ruin, variants: 3 },
+
+  monument: { build: S.monument },
+  string_lights: { build: S.stringLights },
 
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
@@ -128,13 +132,13 @@ export const RECIPES: Record<ModelId, Recipe> = {
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
 
-  yard_ground: { build: S.yardGround, shadow: false },
-  scrap_heap: { build: S.scrapHeap },
-  tyre_stack: { build: S.tyreStack, variants: 3 },
-  wrecked_car: { build: S.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
-  scrap_fence: { build: S.scrapFence, variants: 4 },
-  yard_gate: { build: S.yardGate },
-  dog_house: { build: S.dogHouse },
+  yard_ground: { build: Y.yardGround, shadow: false },
+  scrap_heap: { build: Y.scrapHeap },
+  tyre_stack: { build: Y.tyreStack, variants: 3 },
+  wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
+  scrap_fence: { build: Y.scrapFence, variants: 4 },
+  yard_gate: { build: Y.yardGate },
+  dog_house: { build: Y.dogHouse },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },

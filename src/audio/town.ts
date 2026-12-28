@@ -3,8 +3,8 @@ import type { Person } from '../engine/feed';
 import { ISLAND } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { trainAt, TRAIN_LENGTH } from '../engine/sim/transit';
-import { PLATFORM, PIER, RAIL_Z, ROADS_X, ROADS_Z, ROAD_WIDTH, SHORE_Z } from '../engine/sim/world';
 import { PLOTS } from '../engine/sim/plots';
+import { inSquare, onStreet, PLATFORM, PIER, RAIL_Z, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, Vec3 } from '../shared';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
@@ -447,7 +447,5 @@ export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand
   if (x > PLATFORM.x0 && x < PLATFORM.x1 && z > PLATFORM.z0 && z < PLATFORM.z1) return 'wood';
   if (z > 41) return 'sand';
   if (onMine({ x, z })) return 'stone';
-  const paved = ROAD_WIDTH / 2 + 1.6;
-  return ROADS_X.some((r) => Math.abs(x - r) < paved) || ROADS_Z.some((r) => Math.abs(z - r) < paved) || Math.hypot(x - 12, z - 12.5) < 9 ? 'stone' : 'grass';
+  return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';
 }
-
