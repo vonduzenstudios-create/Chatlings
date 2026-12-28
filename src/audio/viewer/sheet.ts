@@ -15,17 +15,19 @@ const band = new Orchestra({ ctx, out: desk.into('music'), echo: desk.echo });
 const { random } = Math;
 
 const FANFARES: Record<StingerId, string> = {
-  eventStart: 'An event begins', winner: 'Somebody won', arenaCall: 'The arena opens', lastTwo: 'The last two in the arena', brawlWon: 'Somebody won a street fight', born: 'Somebody is born', strike: 'A gem or a rich vein', dish: 'A perfect dish', level: 'A skill goes up',
+  eventStart: 'An event begins', winner: 'Somebody won', arenaCall: 'The arena opens', lastTwo: 'The last two in the arena', brawlWon: 'Somebody won a street fight', born: 'Somebody is born', strike: 'A gem or a rich vein', dish: 'A perfect dish', spotted: 'Spotted by the guard dog', level: 'A skill goes up',
   Common: 'Common find', Uncommon: 'Uncommon find', Rare: 'Rare find', Epic: 'Epic find', Legendary: 'Legendary find',
 };
 const SOUNDS: Record<OneShot, string> = {
-  grass: 'Step on grass', sand: 'Step on sand', wood: 'Step on wood', stone: 'Step on paving', snow: 'Step in snow', puddle: 'Step in a puddle', cast: 'Casting a line', nibble: 'A nibble', splash: 'A catch', reel: 'Reeling in',
+  grass: 'Step on grass', sand: 'Step on sand', wood: 'Step on wood', stone: 'Step on paving', snow: 'Step in snow', dirt: 'Step on dirt', puddle: 'Step in a puddle', cast: 'Casting a line', nibble: 'A nibble', splash: 'A catch', reel: 'Reeling in',
   punch: 'Punch', kick: 'Kick', haymaker: 'Knockout blow', ringBell: 'Ringside bell', gasp: 'Onlookers gasp', snore: 'Out cold', phone: 'Somebody starts filming', post: 'Practice post', clang: 'Metal weapon', bonk: 'Wooden weapon', slap: 'Swordfish, as a weapon', bowstring: 'Bow', sling: 'Slingshot', spell: 'Staff', arrowHit: 'Hit from afar', squeak: 'Rubber chicken, as a weapon', swish: 'Missing somebody',
   land: 'Landing on the ground', crate: 'Weapon crate lands', flutter: 'Parachute', coins: 'Coins', hammer: 'Hammer', pick: 'Pickaxe on rock', drip: 'Drip in the mine', cart: 'Mine cart', axe: 'Axe in a tree', creak: 'Tree about to fall', treeFall: 'Tree falls', giantFall: 'Giant tree falls', ladle: 'Stirring a pot', knife: 'Chopping vegetables', cutlery: 'Knife and fork', slurp: 'Eating soup', dive: 'Camera dives to an event', rush: 'Camera crosses the sea',
   beamUp: 'Taken by a beam', arrive: 'Falling from the sky', rocket: 'Firework goes up', burst: 'Firework bursts', cheer: 'Crowd cheers', smallCheer: 'A few people cheer',
+  dogSnore: 'Guard dog snores', dogGrunt: 'Guard dog stirs', dogBark: 'Guard dog barks', chain: 'Its chain', tin: 'Treading on a tin', scrap: 'Going through scrap', box: 'Moving in a cardboard box',
+  bark: 'Dog', meow: 'Cat', cluck: 'Chicken', quack: 'Duck', peep: 'Chicks and ducklings', coo: 'Pigeon',
   bird: 'Bird', gull: 'Seagull', owl: 'Owl', frog: 'Frog', trainWhistle: 'Train whistle', shipHorn: 'Ferry horn', hiss: 'Train brakes', thunder: 'Thunder',
 };
-const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', rain: 'Light rain', downpour: 'Pouring rain', howl: 'Strong wind', campfire: 'Campfire', stove: 'Stove', leaves: 'Wind in the leaves', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', bus: 'Bus', car: 'Car', beam: 'Beams of light' };
+const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', rain: 'Light rain', downpour: 'Pouring rain', howl: 'Strong wind', campfire: 'Campfire', stove: 'Stove', growl: 'Guard dog growls', leaves: 'Wind in the leaves', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', bus: 'Bus', car: 'Car', beam: 'Beams of light' };
 const PEOPLE: Record<string, () => Float32Array<ArrayBuffer>> = {
   'Chatting': () => babble(voiceOf(Math.floor(random() * 200)), 'calm', random, 9),
   'Selling something': () => babble(voiceOf(Math.floor(random() * 200)), 'happy', random),

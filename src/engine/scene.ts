@@ -1,4 +1,4 @@
-import type { Clip, Vec3 } from '../shared';
+import type { AnimalClip, AnimalKind, Clip, Vec3 } from '../shared';
 import type { Person, TownStatus } from './feed';
 import type { Season, Weather } from './sim/climate';
 import type { Moment } from './sim/sim';
@@ -33,6 +33,7 @@ export interface Scene {
   moments: readonly Moment[];
   /** What someone's body is doing, and how many seconds into it they are. Null if they aren't drawn. */
   clipOf(id: number): { clip: Clip; time: number } | null;
+  animals: readonly { kind: AnimalKind; clip: AnimalClip; x: number; y: number; z: number }[];
   /** Fireworks launched since the last frame. */
   rockets: readonly Rocket[];
   /** Everything with an engine, and how fast it goes in metres per second. */

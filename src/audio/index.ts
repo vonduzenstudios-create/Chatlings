@@ -21,6 +21,9 @@ const FRESH = 8;
 /** The countdown can be heard for this many seconds. */
 const TICKS = 5;
 
+/** What people do when the scrapyard dog mustn't hear them. */
+const QUIET = new Set<Scene['people'][number]['pose']>(['sneak', 'freeze', 'hide', 'box']);
+
 export class Sound {
   readonly ctx = new AudioContext({ latencyHint: 'playback' });
   mix: Mix;
@@ -34,6 +37,9 @@ export class Sound {
   private event: { startsAt: number; left: number } | null = null;
   private phase: string | null = null;
   private lastTwo = false;
+  private barkingAt: number | null = null;
+  private steps = 0;
+  private hushedAt = -Infinity;
   private brawl: { id: number; phase: string } | null = null;
   private rests = new Map<string, number>();
   private timer: number;
@@ -42,7 +48,7 @@ export class Sound {
     this.mix = savedMix();
     this.desk = new Desk(this.ctx, this.mix);
     this.jukebox = new Jukebox(this.desk);
-    this.town = new TownSounds(this.desk);
+    this.town = new TownSounds(this.desk, () => this.tiptoe());
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -58,7 +64,7 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
@@ -87,6 +93,7 @@ export class Sound {
     this.countdown(scene);
     this.battle(scene);
     this.streetFight(scene);
+    this.scrapyard(scene);
     this.fireworks(scene);
     this.moments(scene);
     this.jukebox.set(moodOf(scene), scene.night);
@@ -172,6 +179,26 @@ export class Sound {
       if (b.taken) this.town.announce('coins', 0.3, named + 2);
       this.rests.set('good news', this.now + 8);
     }
+  }
+
+  // --- The scrapyard ------------------------------------------------------
+
+  /** Whoever tiptoes past the dog brings their own music, one note to a step. */
+  private tiptoe() { this.jukebox.pluck(this.steps++); }
+
+  private scrapyard({ status: { dog }, shot, time, people }: Scene) {
+    const quiet = shot.kind.startsWith('sneak') && people.some((p) => p.id === shot.subjects[0] && QUIET.has(p.pose));
+    // The band holds its breath too, also while nobody dares to move.
+    if (quiet && Math.abs(time - this.hushedAt) > 0.8) {
+      this.hushedAt = time;
+      this.desk.duck(0.08, 1.8);
+    }
+    const target = dog.mood === 'barking' ? dog.target : null;
+    if (target !== null && target !== this.barkingAt && shot.subjects.includes(target) && time - dog.since < 1) {
+      this.desk.duck(0.08, this.jukebox.sting('spotted', 0.7));
+      this.steps = 0;
+    }
+    this.barkingAt = target;
   }
 
   private fireworks({ rockets, time, eye }: Scene) {

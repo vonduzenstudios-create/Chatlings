@@ -104,7 +104,7 @@ export class Show implements StreamSource {
       time: feed.time, night: stage.night, climate: stage.climate, people: feed.people, status: feed.status(), moments: this.moments,
       eye: position, right: { x: matrixWorld.elements[0], z: matrixWorld.elements[2] },
       shot: { number: shot, ...director.showing('main') },
-      clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines,
+      clipOf: (id) => stage.clipOf(id), rockets: stage.celebration.takeRockets(), vehicles: stage.engines, animals: stage.animals,
     };
   }
 

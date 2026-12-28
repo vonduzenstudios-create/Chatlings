@@ -336,6 +336,9 @@ export const TUNES: Tune[] = [
   },
 ];
 
+/** For tiptoeing: every step plays the next note, on plucked strings. A dash is a step without one. */
+export const TIPTOE = 'A3 C4 E4 D#4 E4 C4 A3 - G#3 B3 D4 C#4 D4 B3 G#3 - A3 C4 F4 E4 F4 D4 B3 G#3 A3 E3 G#3 B3 A3 - A2 -'.split(' ');
+
 /** Short pieces for one moment. Each part is an instrument, how loud it is, and its notes. `drums` name drums instead. */
 export interface Stinger { bpm: number; parts: { by: Player; level?: number; notes: string }[]; drums?: { hit: Drum; at: number; level: number }[] }
 
@@ -393,6 +396,13 @@ export const STINGERS = {
     bpm: 138,
     parts: [
       { by: 'glockenspiel', level: 0.5, notes: 'E6:.5 G#6:.5 B6:.5 E6:.5 G#6:.5 B6:3' }, { by: 'celesta', level: 0.6, notes: 'r:.25 B5:.5 E6:.5 G#6:.5 B5:.5 E6:.5 G#6:3' }, { by: 'harp', level: 0.6, notes: 'E4 B4 E5:3' },
+    ],
+  },
+  spotted: {
+    bpm: 168,
+    parts: [
+      { by: 'strings', level: 0.8, notes: 'Eb5:.5 r:.5 Eb5:3' }, { by: 'strings', level: 0.7, notes: 'A4:.5 r:.5 A4:3' }, { by: 'strings', level: 0.7, notes: 'C4:.5 r:.5 C4:3' },
+      { by: 'xylophone', level: 0.6, notes: 'r:2 C6:.5 A5:.5 F#5:.5 Eb5:.5 C5:.5 A4:.5 F#4:.5 Eb4:.5' }, { by: 'bassoon', level: 0.7, notes: 'r:6 A2 r D2:2' },
     ],
   },
   dish: {
