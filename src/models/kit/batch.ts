@@ -8,7 +8,8 @@ export class Batch {
   private attr: THREE.InstancedBufferAttribute;
   count = 0;
 
-  constructor(shape: THREE.BufferGeometry, materials: MaterialSet, castShadow = true) {
+  /** 'both' is seen and casts a shadow. 'shadow' is never seen: a simpler shape stands in for a detailed one's shadow. */
+  constructor(shape: THREE.BufferGeometry, materials: MaterialSet, private use: 'both' | 'seen' | 'shadow' = 'both') {
     const g = new THREE.InstancedBufferGeometry();
     g.setIndex(shape.index);
     for (const name of Object.keys(shape.attributes)) g.setAttribute(name, shape.getAttribute(name));
@@ -18,8 +19,13 @@ export class Batch {
     this.mesh = new THREE.Mesh(g, materials.main);
     this.mesh.customDepthMaterial = materials.depth;
     this.mesh.frustumCulled = false;
-    this.mesh.castShadow = castShadow;
-    this.mesh.receiveShadow = true;
+    this.mesh.castShadow = use !== 'seen';
+    this.mesh.receiveShadow = use !== 'shadow';
+    if (use === 'shadow') {
+      // Nobody is in the list except while shadows are drawn.
+      this.mesh.onBeforeShadow = () => { g.instanceCount = this.count; };
+      this.mesh.onAfterShadow = () => { g.instanceCount = 0; };
+    }
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
   }
@@ -45,7 +51,7 @@ export class Batch {
   }
   done() {
     this.mesh.visible = this.count > 0;
-    this.mesh.geometry.instanceCount = this.count;
+    this.mesh.geometry.instanceCount = this.use === 'shadow' ? 0 : this.count;
     if (!this.count) return;
     this.attr.clearUpdateRanges();
     this.attr.addUpdateRange(0, this.count);
@@ -62,19 +68,20 @@ export class View {
   private eye = new THREE.Vector3();
   private zoom = 1;
 
-  set(camera: THREE.Camera) {
+  /** `pixels` is how tall the picture is on screen: a small picture needs less detail. */
+  set(camera: THREE.Camera, pixels = 1080) {
     camera.updateMatrixWorld();
     pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(pv);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     // projectionMatrix[5] is 1 / tan(half the field of view); 2.14 is a 50 degree lens.
-    this.zoom = 2.14 / Math.max(0.1, Math.abs(camera.projectionMatrix.elements[5]));
+    this.zoom = (2.14 / Math.max(0.1, Math.abs(camera.projectionMatrix.elements[5]))) * (1080 / Math.max(100, pixels));
   }
   /** Distance as it looks through a normal lens, or -1 when out of view. */
-  distance(x: number, y: number, z: number, radius: number): number {
+  distance(x: number, y: number, z: number, radius: number, from: 'edge' | 'middle' = 'edge'): number {
     sphere.center.set(x, y, z);
     sphere.radius = radius;
     if (!frustum.intersectsSphere(sphere)) return -1;
-    return Math.max(0, this.eye.distanceTo(sphere.center) - radius) * this.zoom;
+    return Math.max(0, this.eye.distanceTo(sphere.center) - (from === 'edge' ? radius : 0)) * this.zoom;
   }
 }

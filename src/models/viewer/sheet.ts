@@ -91,6 +91,40 @@ function people(figures: Figure[], o: PersonOptions = {}) {
   scene.remove(crowd.object);
 }
 
+/**
+ * What a crowd costs. n people in full loot stand 1.4 m apart, seen from `away` metres. Gives triangles with
+ * shadows, draw calls and the milliseconds of work per frame before the graphics card takes over.
+ */
+function load(n: number, away: number, draw = true) {
+  const { renderer, scene } = stage, crowd = new PeopleCrowd(), r = rng(5), side = Math.ceil(Math.sqrt(n));
+  const bySlot = (slot: Slot) => (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === slot);
+  const all = Object.fromEntries((['hat', 'top', 'legs', 'feet', 'back', 'held'] as Slot[]).map((slot) => [slot, bySlot(slot)])) as Record<Slot, ItemId[]>;
+  scene.add(crowd.object);
+  for (let i = 0; i < n; i++) {
+    const gear = noGear();
+    for (const slot of Object.keys(all) as Slot[]) if (r.chance(0.5)) gear[slot] = r.pick(all[slot]);
+    crowd.add(randomLook(i, { gear }));
+    crowd.setTransform(i, ((i % side) - side / 2) * 1.4, 0, (Math.floor(i / side) - side / 2) * 1.4, r() * 6);
+    crowd.play(i, r.pick(['idle', 'walk', 'punch', 'cheer'] as Clip[]));
+  }
+  const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 5000), at = new THREE.Vector3(0, 1, 0);
+  renderer.setSize(1280, 720, false);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, 1280, 720);
+  stage.lightAt(at, side * 0.8);
+  cam.position.set(away * 0.5, away * 0.45, away * 0.74);
+  cam.lookAt(at);
+  crowd.update(0.016);
+  crowd.prepare(cam);
+  const t0 = performance.now();
+  for (let k = 0; k < 30; k++) { crowd.update(0.016); crowd.prepare(cam); }
+  const ms = (performance.now() - t0) / 30;
+  let triangles = 0, calls = 0;
+  if (draw) { renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam); triangles = renderer.info.render.triangles; calls = renderer.info.render.calls; renderer.info.autoReset = true; }
+  scene.remove(crowd.object);
+  return { n, away, thousandTriangles: Math.round(triangles / 1000), calls, ms: +ms.toFixed(2) };
+}
+
 /** Moments of the beast's clips: [clip, 0 to 1]. */
 function beasts(shots: [BeastClip, number][], o: SheetOptions = {}) {
   const cell = o.cell ?? 400, cols = o.cols ?? 4, rows = Math.ceil(shots.length / cols);
@@ -137,6 +171,7 @@ function items(ids = Object.keys(ITEMS) as ItemId[], o: SheetOptions = {}) {
   ids.forEach((id, i) => {
     const object = createItem(ITEMS[id].slot, id, randomLook(1).appearance);
     if (!object) return;
+    if (ITEMS[id].slot === 'held') object.rotation.z = -0.6;
     scene.add(object);
     const ball = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
     stage.lightAt(ball.center, Math.max(0.5, ball.radius));
@@ -189,4 +224,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, beasts, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, load, beasts, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

@@ -72,7 +72,8 @@ export const MODELS = {
   fountain: { w: 5.8, d: 5.8, h: 3.4, solid: false },
   training_dummy: { w: 0.8, d: 0.6, h: 1.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.15 }] } },
   platform: { w: 17, d: 3.7, h: 3.8, solid: true, anchors: { seat: [{ x: -5.2, y: 0.97, z: -0.85 }, { x: 1.8, y: 0.97, z: -0.85 }, { x: 5.2, y: 0.97, z: -0.85 }] } },
-  pier: { w: 4, d: 27, h: 0.5, solid: false },
+  /** Its deck is 0.5 m up; the lamps reach 3 m. */
+  pier: { w: 4, d: 27, h: 3, solid: false },
   street_lamp: { w: 0.7, d: 0.5, h: 3.6, solid: false },
   bench: { w: 1.6, d: 0.7, h: 0.9, solid: false, anchors: { seat: [{ x: -0.4, y: 0.47, z: 0.05 }, { x: 0.4, y: 0.47, z: 0.05 }] } },
   crate: { w: 0.9, d: 0.9, h: 0.8, solid: false },

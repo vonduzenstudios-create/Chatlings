@@ -13,22 +13,36 @@ import { motion, type Track } from './motion';
 import { HAND_TOOLS, hatRim, PLAIN, SHAPES } from './wardrobe';
 
 /** Distances, through a normal lens, at which people get simpler. */
-const CLOSE = 13, STREET = 48;
+const CLOSE = 14, STREET = 44;
+/** Beyond this, people are a few pixels tall and leave no shadow. */
+const SHADOWS = 130;
+/** In a packed crowd only the nearest this many get full detail, and the nearest this many get street detail. */
+const MOST_CLOSE = 60, MOST_STREET = 420;
+/** Anyone this near fills much of the picture and always gets full detail. */
+const FACE = 5.5;
+/** Distances are counted in quarters of a metre. */
+const STEPS = 4;
 
 type Build = (s: Sculpt) => void;
 
 /** One piece of a person (a hat, a head, a pair of shoes) at each level of detail. */
 class Part {
   private batches: (Batch | null)[] = [];
+  private shades: (Batch | null)[] = [];
   constructor(readonly name: string, private build: Build, private crowd: PeopleCrowd) {}
-  batch(lod: Lod): Batch | null {
-    let b = this.batches[lod];
+  /** The shape that is seen. */
+  batch(lod: Lod) { return this.get(this.batches, lod, 'seen'); }
+  /** The shape that casts the shadow. */
+  shade(lod: Lod) { return this.get(this.shades, lod, 'shadow'); }
+
+  private get(from: (Batch | null)[], lod: Lod, use: 'seen' | 'shadow'): Batch | null {
+    let b = from[lod];
     if (b === undefined) {
       const g = buildPart(this.build, lod);
-      b = g.index!.count ? new Batch(g, lod === 2 ? this.crowd.farMaterials : this.crowd.materials) : null;
-      this.batches[lod] = b;
+      b = g.index!.count ? new Batch(g, lod === 2 ? this.crowd.farMaterials : this.crowd.materials, use) : null;
+      from[lod] = b;
       if (b) {
-        b.mesh.name = `${this.name}_${lod}`;
+        b.mesh.name = `${this.name}_${lod}_${use}`;
         this.crowd.object.add(b.mesh);
         this.crowd.live.push(b);
       }
@@ -48,6 +62,8 @@ interface Outfit {
   look: FigureLook;
   /** Shown up close and in the street. */
   parts: Part[];
+  /** The parts big enough to matter in a shadow. */
+  solid: Part[];
   /** Shown from afar on top of the simple body: hats, bags and tools that change the outline. */
   far: Part[];
   held: Part | null;
@@ -86,6 +102,8 @@ export class PeopleCrowd implements Crowd {
   private parts = new Map<string, Part>();
   private people: (Person | null)[] = [];
   private free: number[] = [];
+  private away = new Float32Array(64);
+  private near = new Uint16Array(STREET * STEPS);
   private view = new View();
   private tracks = motion().tracks;
 
@@ -181,7 +199,7 @@ export class PeopleCrowd implements Crowd {
     this.place.set(i, 2, girth, 0, 0, 0);
 
     const held = worn('held');
-    return { look, parts, far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null };
+    return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null };
   }
 
   setTransform(i: number, x: number, y: number, z: number, yaw: number) {
@@ -249,19 +267,39 @@ export class PeopleCrowd implements Crowd {
   }
 
   /** With no camera, everyone is drawn close up. */
-  prepare(camera?: THREE.Camera) {
-    if (camera) this.view.set(camera);
+  /** `pixels` is how tall the picture is on screen: a small picture needs less detail. */
+  prepare(camera?: THREE.Camera, pixels?: number) {
+    if (camera) this.view.set(camera, pixels);
     for (const b of this.live) b.clear();
     const d = this.place.data;
     const far = this.part('far', farBody);
+    if (this.away.length < this.people.length) this.away = new Float32Array(this.people.length * 2);
+    this.near.fill(0);
     for (let i = 0; i < this.people.length; i++) {
-      const p = this.people[i];
-      if (!p || !p.visible) continue;
+      this.away[i] = -1;
+      if (!this.people[i]?.visible) continue;
       const o = this.place.offset(i, 0);
-      const dist = camera ? this.view.distance(d[o], d[o + 1] + 0.9, d[o + 2], 2.6) : 0;
-      if (dist < 0) continue;
-      const lod: Lod = dist < CLOSE ? 0 : dist < STREET ? 1 : 2;
+      const dist = camera ? this.view.distance(d[o], d[o + 1] + 0.9, d[o + 2], 2.2, 'middle') : 0;
+      this.away[i] = dist;
+      if (dist >= 0 && dist < STREET) this.near[Math.floor(dist * STEPS)]++;
+    }
+    const close = camera ? Math.max(FACE, this.reach(CLOSE, MOST_CLOSE)) : CLOSE, street = camera ? this.reach(STREET, MOST_STREET) : STREET;
+    for (let i = 0; i < this.people.length; i++) {
+      const p = this.people[i], dist = this.away[i];
+      if (!p || dist < 0) continue;
+      const lod: Lod = dist < close ? 0 : dist < street ? 1 : 2;
       const { outfit } = p, clip = CLIPS[p.clip];
+      const inHand = this.inHand(outfit, p.clip);
+      inHand?.batch(lod)?.push(i);
+      // Shadows come from the next simpler shape. Nobody can tell, and it halves the work.
+      if (lod === 0) {
+        for (const q of outfit.solid) q.shade(1)?.push(i);
+        inHand?.shade(1)?.push(i);
+      } else if (dist < SHADOWS) {
+        far.shade(2)?.push(i);
+        for (const q of outfit.far) q.shade(2)?.push(i);
+        inHand?.shade(2)?.push(i);
+      }
       if (lod === 2) {
         far.batch(2)?.push(i);
         for (const q of outfit.far) q.batch(2)?.push(i);
@@ -269,11 +307,16 @@ export class PeopleCrowd implements Crowd {
         for (const q of outfit.parts) q.batch(lod)?.push(i);
         this.mouth(clip.mood).batch(lod)?.push(i);
       }
-      const inHand = this.inHand(outfit, p.clip);
-      if (inHand) inHand.batch(lod)?.push(i);
       if (p.clip === 'fish' && lod < 2) this.part('tool_line', HAND_TOOLS.line).batch(lod)?.push(i);
     }
     for (const b of this.live) b.done();
+  }
+
+  /** How far out a level of detail goes: up to `limit`, or less when more than `most` people stand within it. */
+  private reach(limit: number, most: number): number {
+    let sum = 0;
+    for (let k = 0; k < limit * STEPS; k++) if ((sum += this.near[k]) > most) return k / STEPS;
+    return limit;
   }
 
   private mouth(mood: Mood) {
