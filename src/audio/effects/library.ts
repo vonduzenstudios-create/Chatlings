@@ -1,5 +1,5 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
-import { cheering, murmur } from './voices';
+import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
 
@@ -168,6 +168,15 @@ export const ONE_SHOTS = {
   reel: { versions: 2, make: (r) => layer(1, ...Array.from({ length: 18 }, (_, i): [Sound, number, number] => [knock(r, 0.03, 3100 + r() * 300, 0.004, 3), (i / 18) ** 0.85 * 0.9, 0.6 + r() * 0.4])) },
   punch: { versions: 4, make: (r) => layer(0.3, [thump(210 + r() * 40, 62, 0.035), 0, 1], [filter(shape(noise(0.1, r), (t) => decay(t, 0.012)), 'low', 2100), 0, 0.8]) },
   kick: { versions: 3, make: (r) => layer(0.4, [thump(170 + r() * 30, 48, 0.055), 0, 1.1], [filter(shape(noise(0.12, r), (t) => decay(t, 0.016)), 'low', 1500), 0, 0.8]) },
+  /** The blow that ends a fight. */
+  haymaker: { versions: 2, make: (r) => layer(1.4, [thump(190, 34, 0.16, 1.2), 0, 1.2], [filter(shape(noise(0.3, r), (t) => decay(t, 0.022)), 'low', 3200), 0, 1.1], [knock(r, 0.2, 900, 0.02, 2), 0.004, 0.9], [filter(shape(noise(1.2, r), (t) => decay(t, 0.16, 0.02)), 'low', 420), 0.02, 0.9]) },
+  /** One stroke of the bell at the side of the ring. */
+  ringBell: { versions: 1, make: (r) => layer(2.4, [metal(1046, 0.38, [1, 2.01, 2.74, 4.07, 5.4])], [knock(r, 0.05, 3400, 0.005, 1), 0, 0.7]) },
+  gasp: { versions: 2, make: (r) => gasping(12, r) },
+  /** In through the nose, out through whatever is left. */
+  snore: { versions: 2, make: (r) => layer(2.9, [filter(shape(noise(1.3, r), (t) => swell(t, 0, 1.3) * (0.35 + 0.65 * Math.abs(Math.sin(t * TAU * 17)))), 'band', 520 + r() * 120, 1.3), 0, 1], [filter(shape(noise(1.2, r), (t) => swell(t, 0, 1.2)), 'band', 1300, 0.8), 1.6, 0.25]) },
+  /** A phone starts filming. */
+  phone: { versions: 1, make: () => layer(0.3, [tone(0.08, () => 1320, (t) => swell(t, 0, 0.08)), 0, 0.7], [tone(0.14, () => 1760, (t) => swell(t, 0, 0.14)), 0.1, 0.7]) },
   /** A practice post being hit. */
   post: { versions: 4, make: (r) => layer(0.3, [knock(r, 0.25, 420 + r() * 90, 0.045, 9), 0, 4], [thump(200, 110, 0.03), 0, 0.7]) },
   clang: { versions: 3, make: (r) => layer(0.8, [metal(640 + r() * 260, 0.1)], [knock(r, 0.05, 3000, 0.006, 1), 0, 0.8], [thump(170, 70, 0.03), 0, 0.6]) },
@@ -209,6 +218,7 @@ export const LOOPS = {
   highWind: (r) => wind(r, 380, 1150),
   crickets,
   murmur: (r) => murmur(11, 13, r),
+  ringside: (r) => rowdy(9, 12, r),
   storm,
   train,
   bus: (r) => motor(r, 43),

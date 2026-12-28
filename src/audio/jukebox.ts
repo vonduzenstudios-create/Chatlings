@@ -1,4 +1,5 @@
 import type { Scene } from '../engine';
+import type { BrawlStatus } from '../engine/feed';
 import { arrange, arrangeStinger, type Performance } from './band/arrange';
 import { drumPitch, type Drum } from './band/instruments';
 import { Orchestra, Playing } from './band/player';
@@ -10,7 +11,7 @@ import type { Desk } from './desk';
 /** What the music is about. Changing from one to another fades the old music out. */
 export type Mood =
   | { kind: 'town' }
-  /** The last seconds before an event. No music, so that the countdown can be heard. */
+  /** The last seconds before an event, and the moment after a knockout. No music, so that they can be heard. */
   | { kind: 'hush' }
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
@@ -23,16 +24,28 @@ const GAP: [number, number] = [7, 16];
 /** Tunes don't come back until this many others have been played. */
 const REST = 6;
 
-export function moodOf({ status, time }: Pick<Scene, 'status' | 'time'>): Mood {
+/** The street fight that the main camera is on, if it is on one. */
+export const brawlOf = ({ shot, status }: Pick<Scene, 'shot' | 'status'>): BrawlStatus | null =>
+  (shot.kind.startsWith('brawl') && status.brawls.find((b) => b.ids.every((id) => shot.subjects.includes(id)))) || null;
+
+/** While the town goes about its business. A street fight has music as long as the camera is on it. */
+function townMood(scene: Pick<Scene, 'shot' | 'status'>): Mood {
+  const brawl = brawlOf(scene);
+  if (!brawl) return { kind: 'town' };
+  return brawl.phase === 'over' ? { kind: 'hush' } : { kind: 'event', tune: 'brawl', part: brawl.phase === 'fight' ? 'whole' : 'waiting' };
+}
+
+export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
+  const { status, time } = scene;
   const { event, battle } = status;
-  if (!event) return { kind: 'town' };
+  if (!event) return townMood(scene);
   if (battle) {
     if (battle.phase === 'drop') return { kind: 'event', tune: 'arena', part: 'waiting' };
     if (battle.phase === 'fight') return { kind: 'event', tune: 'arena', part: battle.left <= 2 ? 'last-two' : 'whole' };
     if (battle.phase !== 'entries') return { kind: 'hush' };
   }
   const startsIn = event.startsAt - time;
-  if (startsIn > HUSH) return { kind: 'town' };
+  if (startsIn > HUSH) return townMood(scene);
   // The fanfare that opens the event needs its moment too.
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: 'whole' };
@@ -76,7 +89,7 @@ export class Jukebox {
     } else if (mood.kind === 'event' && before.kind === 'event' && before.part !== mood.part) this.balance(1.2);
   }
 
-  /** In the arena, the melody waits for the fight, and stands aside for the last two. */
+  /** The melody waits for a fight to begin, and in the arena it stands aside for the last two. */
   private balance(seconds: number) {
     if (this.mood.kind !== 'event') return;
     const { part } = this.mood;

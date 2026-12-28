@@ -2,7 +2,7 @@ import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
-import { HUSH, Jukebox, moodOf } from './jukebox';
+import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -33,6 +33,7 @@ export class Sound {
   private event: { startsAt: number; left: number } | null = null;
   private phase: string | null = null;
   private lastTwo = false;
+  private brawl: { id: number; phase: string } | null = null;
   private rests = new Map<string, number>();
   private timer: number;
 
@@ -56,11 +57,11 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
-    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang']);
+    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp']);
   }
 
   setMix(mix: Mix) {
@@ -84,6 +85,7 @@ export class Sound {
     this.now += dt;
     this.countdown(scene);
     this.battle(scene);
+    this.streetFight(scene);
     this.fireworks(scene);
     this.moments(scene);
     this.jukebox.set(moodOf(scene), scene.night);
@@ -144,6 +146,31 @@ export class Sound {
     const lastTwo = phase === 'fight' && battle!.left === 2;
     if (lastTwo && !this.lastTwo) this.jukebox.sting('lastTwo');
     this.lastTwo = lastTwo;
+  }
+
+  /** A bell to begin with, and a knockout that nobody can miss. */
+  private streetFight(scene: Scene) {
+    const b = brawlOf(scene);
+    const news = b && (this.brawl?.id !== b.id || this.brawl.phase !== b.phase) && scene.time - b.phaseAt < 1.5;
+    this.brawl = b;
+    if (!news) return;
+    if (b.phase === 'face-off') this.jukebox.drum('taikoLow', 0.6);
+    if (b.phase === 'fight') {
+      this.town.announce('ringBell', 0.26);
+      this.jukebox.drum('crash', 0.35);
+    }
+    if (b.phase === 'over' && b.winner !== null) {
+      this.desk.duck(0, 6);
+      this.town.announce('haymaker', 0.55);
+      if (b.watching) this.town.announce('gasp', 0.1 + 0.2 * Math.min(1, b.watching / 12), 0.15);
+      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.22, wait);
+      // The winner's name comes up when "K.O." has gone.
+      const named = 1.7;
+      this.jukebox.sting('brawlWon', 0.85, named);
+      if (b.watching > 2) this.town.announce('smallCheer', 0.26, named + 0.2);
+      if (b.taken) this.town.announce('coins', 0.3, named + 2);
+      this.rests.set('good news', this.now + 8);
+    }
   }
 
   private fireworks({ rockets, time, eye }: Scene) {
