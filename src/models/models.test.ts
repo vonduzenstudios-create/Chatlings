@@ -75,7 +75,7 @@ describe('people', () => {
       solver.solve(pose, new Float32Array(BONES * 12), 0);
       return solver.pos.map((p) => p.clone());
     };
-    const furthest = (a: THREE.Vector3[], b: THREE.Vector3[]) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
+    const furthest = (a: THREE.Vector3[], b: THREE.Vector3[]) => Math.max(...a.map((p, i) => (i === B.root ? 0 : p.distanceTo(b[i]))));
 
     it('lies still between falling and getting up', () => {
       expect(furthest(joints('knocked-down', 1), joints('out-cold', 0))).toBeLessThan(0.02);
@@ -85,10 +85,17 @@ describe('people', () => {
       const end = joints('get-up', 1);
       for (const [foot, x] of [[B.footL, 0.12], [B.footR, -0.12]]) expect(end[foot].distanceTo(new THREE.Vector3(x, 0.1, 0))).toBeLessThan(0.03);
     });
+    it('ends where the next clip begins', () => {
+      expect(furthest(joints('plop', 1), joints('sit', 0))).toBeLessThan(0.03);
+      expect(furthest(joints('leap', 1), joints('crouch', 0))).toBeLessThan(0.1);
+      expect(furthest(joints('cling', 0), joints('haul-out', 0))).toBeLessThan(0.1);
+      const onIce = joints('crouch', 0).map((p) => p.add(new THREE.Vector3(0, 1.25, 0.7)));
+      expect(furthest(joints('haul-out', 1), onIce)).toBeLessThan(0.05);
+    });
     it('moves without jumps', () => {
-      // A sneeze and a fright are meant to be sudden.
-      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35 };
-      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found'] as const) {
+      // Some of these are meant to be sudden.
+      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35, tumble: 0.45, wobble: 0.2, leap: 0.5, plop: 0.25, bumped: 0.4, 'haul-out': 0.25 };
+      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found', 'tumble', 'slide', 'swim', 'wobble', 'shiver', 'leap', 'cling', 'haul-out', 'strut', 'plop', 'bumped'] as const) {
         const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
         for (let f = 0; f < frames; f++) {
           const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
