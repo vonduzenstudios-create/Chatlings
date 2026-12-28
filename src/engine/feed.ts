@@ -24,6 +24,8 @@ export type Pose =
   | BrawlPose
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
   | SneakPose
+  /** In musical chairs. */
+  | 'strut' | 'plop' | 'bumped'
   /** On thin ice, and in the water under it. */
   | IcePose
   /** In games. */
@@ -213,9 +215,10 @@ export class LocalFeed implements TownFeed {
     };
   }
 
-  /** Changes with whatever has to be on screen at once: a blow and the health it costs, or a dog that barks. */
+  /** Changes with whatever has to be on screen at once: a blow and the health it costs, a dog that barks, or the next part of a game. */
   urgentKey(): string {
-    return this.sim.scrapyard.dog.mood + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
+    const { game } = this.sim.games;
+    return `${game?.part}${game?.partAt}` + this.sim.scrapyard.dog.mood + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }

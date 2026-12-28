@@ -182,6 +182,15 @@ Two trains go round the loop between town and the mountains, half a round apart.
 - What Stealth does elsewhere: whoever has it may slip away from a row before it becomes a street fight (`SLIPS_AWAY` in `sim.ts`).
 - Nothing here takes coins or items from other players. Keep it that way unless Matthew decides otherwise.
 
+## Musical chairs
+
+`!chairs` lifts everybody onto a round stage that floats over the town square. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor and floats back into town under an umbrella, straight back to their own life.
+
+- `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
+- `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.
+- The moment that the music stops is `facts().stopsAt`, known from the first second of the music, so that the sound can stop exactly then. Nothing on screen may give it away.
+- Luck helps people react and Toughness helps them win a shove, both only slightly. Losing costs nothing.
+
 ## Chat
 
 The page address picks where chat comes from:

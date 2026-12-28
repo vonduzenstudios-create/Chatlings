@@ -83,6 +83,8 @@ export interface GameHost {
   wayTo(c: Character, node: number): number;
   /** Puts someone down somewhere, right away. */
   put(p: Player, x: number, y: number, z: number, heading?: number): void;
+  /** Gives somebody back to the town before the game is over, from where they are standing now. */
+  letGo(p: Player): void;
   /** The path node that is easiest to reach from here. */
   nodeBy(x: number, z: number): number;
 }
