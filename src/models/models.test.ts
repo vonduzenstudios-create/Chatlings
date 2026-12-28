@@ -86,7 +86,7 @@ describe('people', () => {
       for (const [foot, x] of [[B.footL, 0.12], [B.footR, -0.12]]) expect(end[foot].distanceTo(new THREE.Vector3(x, 0.1, 0))).toBeLessThan(0.03);
     });
     it('moves without jumps', () => {
-      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up'] as const) {
+      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load'] as const) {
         const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
         for (let f = 0; f < frames; f++) {
           const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
