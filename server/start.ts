@@ -14,6 +14,12 @@ if (env.TWITCH_CHANNEL === undefined) {
   else env.CROWD ??= '40';
 }
 
+process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EADDRINUSE') console.error('\nThe town seems to be running already, in another window. Close that one first.');
+  else console.error(error);
+  process.exit(1);
+});
+
 await import('./main');
 
 const website = env.SITE_URL || `http://localhost:${env.WEBSITE_PORT || 8787}/`;
