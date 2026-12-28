@@ -72,11 +72,11 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, event }: Pick<TownStatus, 'battle' | 'event'>) {
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event }: Pick<TownStatus, 'battle' | 'brawls' | 'event'>) {
     this.dayTime = dayTimeAt(time);
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0));
     this.models.field.setNight(this.sky.night);
-    this.traffic.update(dt, time, people);
+    this.traffic.update(dt, time, people, brawls);
     this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);

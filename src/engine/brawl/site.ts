@@ -20,9 +20,9 @@ const CAMERA = { away: 6, up: 1.7 };
 const ROWS = [3.4, 4.4, 5.4];
 const ELBOW_ROOM = 0.95;
 /** Half the width of the ring's open side. */
-const OPENING = 0.85;
-/** The furthest the two of them move to find room. */
-const FURTHEST = 7;
+const OPENING = 0.95;
+/** The furthest the two of them move to find room. Then they take it outside. */
+const FURTHEST = 12.6;
 const FRONTS = 12;
 
 const from = (p: Point, angle: number, distance: number): Point => ({ x: p.x + Math.sin(angle) * distance, z: p.z + Math.cos(angle) * distance });
@@ -31,19 +31,24 @@ export const across = (front: number) => front + Math.PI / 2;
 
 export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point): Site | null {
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  const wayTo = ground.waysTo(middle, FURTHEST + 1);
+  if (!wayTo(a) || !wayTo(b)) return null;
   let best: Omit<Site, 'ring'> | null = null, bestScore = 0;
   for (let d = 0; d <= FURTHEST; d += 1.4) for (let k = 0; k < (d ? 8 : 1); k++) {
     const at = from(middle, (k / 8) * Math.PI * 2 + d, d);
     const y = ground.at(at.x, at.z);
-    if (y === null || !ground.clear(a, at) || !ground.clear(b, at)) continue;
+    if (y === null) continue;
+    const way = wayTo(at);
+    // Close by, but only by a long way round.
+    if (!way || way.length * 0.6 > d + 6) continue;
     // A rough count of the room all round it, before looking at each side.
     const room = Array.from({ length: FRONTS }, (_, i) => stands(ground, { ...at, y }, from(at, (i / FRONTS) * Math.PI * 2, ROWS[0])));
     for (let i = 0; i < FRONTS; i++) {
       const front = (i / FRONTS) * Math.PI * 2;
       const behind = room.filter((free, j) => free && Math.cos(front - (j / FRONTS) * Math.PI * 2) < Math.cos(OPENING)).length;
       // Out of the traffic if possible, and with the light behind the camera, which comes from the sea.
-      const score = behind * 1.5 - d * 0.5 - (onRoad(at.x, at.z) ? 5 : 0) + Math.cos(front) + 6;
-      if (score <= bestScore || !roomToFight(ground, { ...at, y }, front) || !roomToFilm(blockers, { ...at, y }, front)) continue;
+      const score = behind * 1.5 - d * 0.55 - (onRoad(at.x, at.z) ? 7 : 0) + Math.cos(front) + 10;
+      if (score <= bestScore || !roomToFight(ground, { ...at, y }, front) || !roomToFilm(ground, blockers, { ...at, y }, front)) continue;
       best = { ...at, y, front };
       bestScore = score;
     }
@@ -58,8 +63,9 @@ function stands(ground: Ground, centre: Place, p: Point): boolean {
 
 const roomToFight = (ground: Ground, centre: Place, front: number) => [-1.8, 1.8].every((s) => stands(ground, centre, from(centre, across(front), s)));
 
-function roomToFilm(blockers: Blocker[], centre: Place, front: number): boolean {
-  // A little to either side as well, so that the camera can move.
+function roomToFilm(ground: Ground, blockers: Blocker[], centre: Place, front: number): boolean {
+  // Nothing in between, not even a lamp or a bench. A little to either side as well, so that the camera can move.
+  for (const turn of [-0.42, -0.21, 0, 0.21, 0.42]) for (let d = 1; d <= CAMERA.away; d += 0.5) if (ground.isTaken(from(centre, front + turn, d))) return false;
   return [-0.45, 0, 0.45].every((turn) => {
     const eye = { ...from(centre, front + turn, CAMERA.away), y: centre.y + CAMERA.up };
     return clearView(blockers, eye, { ...centre, y: centre.y + 1.2 }) && !blockers.some((b) => eye.x > b.x0 && eye.x < b.x1 && eye.z > b.z0 && eye.z < b.z1);

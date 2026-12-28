@@ -80,7 +80,7 @@ export class StreamScreen implements StreamUi {
       this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
     // Every frame, because a health bar has to drop when the blow lands.
-    this.brawl.update(state.brawl, dt);
+    this.stage.classList.toggle('has-call', this.brawl.update(state.brawl, dt));
     if (!this.measurable) return;
     this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea()], dt);
     this.ticker.frame(openEvent(state)?.name ?? null, dt);

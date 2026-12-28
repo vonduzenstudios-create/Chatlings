@@ -2,6 +2,7 @@ import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamU
 import { Director } from './camera/director';
 import { ISLAND_PLAN } from './arena/island';
 import { openingCentre } from './camera/openings';
+import { Ground } from './brawl/ground';
 import { LocalFeed, type BrawlStatus, type TownFeed } from './feed';
 import type { Moment } from './sim/sim';
 import type { Scene } from './scene';
@@ -40,7 +41,7 @@ export class Show implements StreamSource {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
     this.stage = new Stage(canvas, models, world);
-    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], {
+    this.director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });

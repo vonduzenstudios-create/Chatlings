@@ -3,6 +3,7 @@ import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../
 import { MODELS } from '../../models/catalogue';
 import { ISLAND_NAME, islandHeight } from '../arena/island';
 import { circleAt } from '../arena/storm';
+import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
@@ -109,7 +110,7 @@ export class Director {
   private following: ({ id: number; shown: number } | null)[] = [null, null];
   private status: TownStatus;
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number }) {
     this.around = { people: feed.people, blockers, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
   }
@@ -153,6 +154,8 @@ export class Director {
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
+    // The main camera has just taken over whoever this one was on.
+    if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     if (age >= shot.seconds) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
     // Somebody left the event, or joined it.
@@ -380,7 +383,7 @@ export class Director {
     // The first blow is still in the air when the intro ends, so only shots of the fight itself count.
     this.following[which] = { id: b.id, shown: shown + (b.phase === 'fight' ? 1 : 0) };
     const kind = brawlPart(b, shown);
-    const { rig, seconds } = brawlRig(kind, this.around, b);
+    const { rig, seconds } = brawlRig(kind, this.around, this.ground, b);
     const [left, right] = b.ids.map((id) => this.feed.people[id]);
     const { place } = left;
     return {

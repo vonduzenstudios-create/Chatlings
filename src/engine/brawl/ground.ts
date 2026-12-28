@@ -39,10 +39,15 @@ export class Ground {
         if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS) this.solid[j * COLUMNS + i] = 1;
   }
 
+  /** Does something stand here? Lamps and benches count, water doesn't. */
+  isTaken({ x, z }: Point): boolean {
+    if (x <= X0 || x >= X1 || z <= Z0 || z >= Z1) return false;
+    return this.solid[Math.floor((z - Z0) / CELL) * COLUMNS + Math.floor((x - X0) / CELL)] === 1;
+  }
+
   /** Height of the ground, or null where nobody can stand. */
   at(x: number, z: number): number | null {
-    if (x <= X0 || x >= X1 || z <= Z0 || z >= Z1) return null;
-    return this.solid[Math.floor((z - Z0) / CELL) * COLUMNS + Math.floor((x - X0) / CELL)] ? null : height(x, z);
+    return x <= X0 || x >= X1 || z <= Z0 || z >= Z1 || this.isTaken({ x, z }) ? null : height(x, z);
   }
 
   /**
@@ -52,8 +57,21 @@ export class Ground {
   waysTo(goal: Point, within: number): (from: Point) => Point[] | null {
     const cell = (p: Point) => Math.floor((p.z - Z0) / CELL) * COLUMNS + Math.floor((p.x - X0) / CELL);
     const centre = (k: number) => ({ x: X0 + ((k % COLUMNS) + 0.5) * CELL, z: Z0 + (Math.floor(k / COLUMNS) + 0.5) * CELL });
-    const next = new Map<number, number>([[cell(goal), -1]]);
-    const queue = [cell(goal)];
+    /** The nearest good cell. From behind a counter or on a bench, people step out first. */
+    const nearest = (p: Point, good: (k: number) => boolean) => {
+      const at = cell(p);
+      if (good(at)) return at;
+      let best = -1, bestD = 1.3;
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+        const k = at + j * COLUMNS + i, c = centre(k), d = Math.hypot(c.x - p.x, c.z - p.z);
+        if (d < bestD && good(k)) [best, bestD] = [k, d];
+      }
+      return best;
+    };
+    const start = nearest(goal, (k) => this.at(centre(k).x, centre(k).z) !== null);
+    if (start < 0) return () => null;
+    const next = new Map<number, number>([[start, -1]]);
+    const queue = [start];
     for (let head = 0; head < queue.length; head++) {
       const k = queue[head], here = centre(k), y = this.at(here.x, here.z);
       for (const [dx, dz] of NEIGHBOURS) {
@@ -66,18 +84,8 @@ export class Ground {
       }
     }
     return (from) => {
-      let k = cell(from);
-      if (!next.has(k)) {
-        // Behind a counter or on a bench: step out of it first.
-        let nearest = 1.3;
-        const at = k;
-        k = -1;
-        for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
-          const c = at + j * COLUMNS + i, p = centre(c), d = Math.hypot(p.x - from.x, p.z - from.z);
-          if (next.has(c) && d < nearest) [k, nearest] = [c, d];
-        }
-        if (k < 0) return null;
-      }
+      let k = nearest(from, (c) => next.has(c));
+      if (k < 0) return null;
       const way: Point[] = [];
       for (; k >= 0; k = next.get(k)!) way.push(centre(k));
       return way;
@@ -114,7 +122,7 @@ export class Ground {
 function height(x: number, z: number): number | null {
   const besidePier = Math.abs(x - PIER.x);
   if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
-  if (z > SHORE_Z - 0.5 || Math.abs(z - RAIL_Z) < 2.6) return null;
+  if (z > SHORE_Z - 0.2 || Math.abs(z - RAIL_Z) < 2.6) return null;
   const { x0, x1, z0, z1, y } = PLATFORM;
   if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) return x > x0 + BODY && x < x1 - BODY && z > z0 + BODY && z < z1 - BODY ? y : null;
   if (x > 4.25 && x < 19.75 && z > 4.25 && z < 21.75) return 0.1;

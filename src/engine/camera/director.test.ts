@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
 import { ISLAND_NAME, ISLAND_PLAN } from '../arena/island';
+import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
 import { Sim } from '../sim/sim';
@@ -15,7 +16,8 @@ function film(seed: number) {
   const feed = new LocalFeed(sim);
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const director = new Director(feed, [...makeWorld().blockers, ...ISLAND_PLAN.blockers], { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
+  const world = makeWorld();
+  const director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
   return { sim, feed, director };
 }
 
@@ -71,7 +73,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
       expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
       expect(main.place).toBe(ISLAND_NAME);
       const { subjects: other } = director.showing('alt');
-      expect(other.some((id) => subjects.includes(id))).toBe(false);
+      expect(other.some((id) => subjects.includes(id)), `${kind} and ${director.showing('alt').kind} at ${feed.time}`).toBe(false);
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
     }
   }
@@ -83,4 +85,48 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   expect(titles[0]).toBe('The arena is open');
   expect(titles.at(-1)).toBe(sim.arena.winner);
   expect(onOtherFighters).toBeGreaterThan(50);
+});
+
+it('gives a street fight the main camera from the first shove to the winner, but never over an event', () => {
+  const { sim, feed, director } = film(5);
+  const start = (sim.schedule.upcoming[0].start += 300);
+  const kinds: string[] = [];
+  const run = (until: () => boolean) => {
+    for (let i = 0; i < 4000 && !until(); i++) {
+      sim.tick(STEP);
+      feed.sync();
+      director.update(STEP, feed.takeMoments(), feed.status());
+      director.info('main', STEP);
+      const { kind } = director.showing('main');
+      if (kinds.at(-1) !== kind) kinds.push(kind);
+    }
+  };
+  const fight = () => {
+    for (const c of sim.characters) if (c.brawl) sim.brawls.drop(c);
+    const free = sim.characters.filter((c) => !c.inside && !c.social && !c.arena);
+    for (const a of free) for (const b of free) {
+      const brawl = a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 6 && sim.brawls.start(a, b, 'a hat');
+      if (brawl) return brawl;
+    }
+    throw new Error('Nobody to fight');
+  };
+  run(() => sim.time > 12);
+  const first = fight();
+  const began = sim.time;
+  run(() => sim.time > began + 4.5 && first.phase === 'fight');
+  expect(director.brawl?.id).toBe(first.id);
+  const { ids } = director.brawl!;
+  // Seen from the camera, the first of the two is on the left.
+  const at = ids.map((id) => new THREE.Vector3(feed.people[id].x, 1, feed.people[id].z).project(director.mainCamera).x);
+  expect(at[0]).toBeLessThan(at[1]);
+  run(() => first.phase === 'done');
+  const shown = kinds.filter((k) => k.startsWith('brawl'));
+  expect(shown[0]).toBe('brawl-intro');
+  expect(shown).toContain('brawl-side');
+  expect(shown.at(-1)).toBe('brawl-over');
+
+  // The arena's call to fight comes half-way through this one.
+  run(() => sim.time > start - EVENT_TIMING.arenaGathers - 6 && !!fight());
+  run(() => sim.schedule.open !== null && sim.time > start - EVENT_TIMING.arenaGathers + 1);
+  expect(director.showing('main').kind).toBe('arena-call');
 });

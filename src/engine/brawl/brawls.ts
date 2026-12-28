@@ -178,10 +178,17 @@ export class Brawls {
       strikeAt: 0, landsAt: 0, busyUntil: 0,
     });
     brawl.fighters = [fighter(left, -1), fighter(other, 1)];
-    for (const f of brawl.fighters) f.role.way = [this.standing(brawl, f)];
+    for (const f of brawl.fighters) f.role.way = this.wayToFight(brawl, f);
     this.active.push(brawl);
     this.hush();
     return brawl;
+  }
+
+  private wayToFight(b: Brawl, f: Fighter): Point[] {
+    const { c } = f.role, goal = this.standing(b, f);
+    if (this.ground.clear(c, goal)) return [goal];
+    const all = b.wayFrom(c) ?? [];
+    return [...this.ground.straighten(c, all.slice(0, Math.max(1, all.findIndex((p) => gap(p, b.site) < 1.5)))), goal];
   }
 
   private involve(c: Character, brawl: Brawl, task: Task): Role {
@@ -337,10 +344,10 @@ export class Brawls {
     const o = this.against(b, f);
     const odds = winChance(host.skill(f.role.c, 'Self-defense'), host.skill(o.role.c, 'Self-defense'));
     // Skill tilts the odds but never decides them.
-    if (random() > 0.3 + 0.56 * odds) return;
+    if (random() > 0.4 + 0.36 * odds) return;
     const nasty = time - b.phaseAt > BRAWL_TIMING.long ? 1.8 : 1;
     const tough = 1 + host.skill(o.role.c, 'Toughness') / 1200;
-    o.health -= (between(random, 7, 17) * nasty * f.form * (0.5 + odds)) / (o.form * tough);
+    o.health -= (between(random, 5, 19) * nasty * f.form * (0.75 + odds / 2)) / (o.form * tough);
     b.driftTo = Math.max(-DRIFT, Math.min(DRIFT, b.driftTo + o.side * 0.24));
     if (o.health <= 0) { this.knockOut(b, o); return; }
     // Knocked off balance, unless their own blow is already on its way.

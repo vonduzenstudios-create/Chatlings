@@ -27,6 +27,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
 | `src/engine/arena/` | The arena battle: the island's plan, the fighting, the storm. No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |

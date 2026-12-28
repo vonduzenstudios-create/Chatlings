@@ -83,11 +83,13 @@ export class BrawlPanel {
   /** The height that the bars and names cover, so that name tags can keep clear. 0 when there is no fight. */
   get height(): number { return this.node.hidden ? 0 : this.top.offsetHeight; }
 
-  update(b: BrawlState | null, dtMs: number): void {
+  /** Whether words are up at the bottom of the picture, where the caption would be in their way. */
+  update(b: BrawlState | null, dtMs: number): boolean {
     this.node.hidden = !b;
     if (!b) {
       this.id = -1;
-      return;
+      this.show(null);
+      return false;
     }
     const fresh = b.id !== this.id;
     if (fresh || b.phase !== this.phase) {
@@ -100,7 +102,9 @@ export class BrawlPanel {
     this.left.update(b.fighters[0], fresh);
     this.right.update(b.fighters[1], fresh);
     if (b.left !== null) setText(this.clock, String(Math.ceil(b.left)));
-    this.show(callFor(b, this.since, this.sawStart));
+    const call = callFor(b, this.since, this.sawStart);
+    this.show(call);
+    return call?.kind === 'topic' || call?.kind === 'winner';
   }
 
   private show(call: Call | null): void {

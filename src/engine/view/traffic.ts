@@ -1,5 +1,5 @@
 import type { Field } from '../../shared';
-import type { Person, Pose } from '../feed';
+import type { BrawlStatus, Person, Pose } from '../feed';
 import { CAR_SPACING, TRAIN_CARS, trainAt } from '../sim/transit';
 import { RAIL_Z, ROADS_X, ROADS_Z } from '../sim/world';
 import { SEA_LEVEL } from './terrain';
@@ -11,6 +11,7 @@ interface Point { x: number; z: number }
 const LANE = 1.25;
 const CORNER = 3;
 const PATIENCE = 14;
+const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
 /** A closed drive along the right-hand lane through a list of junctions, with rounded corners. */
@@ -75,7 +76,7 @@ class Vehicle {
     this.yaw = Math.atan2(front.x - back.x, front.z - back.z);
   }
 
-  update(dt: number, people: readonly Person[], others: Vehicle[]) {
+  update(dt: number, people: readonly Person[], others: Vehicle[], brawls: readonly BrawlStatus[]) {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const inTheWay = (x: number, z: number, margin: number) => {
       const dx = x - this.x, dz = z - this.z;
@@ -83,9 +84,14 @@ class Vehicle {
       return ahead > 0 && ahead < this.size / 2 + margin && across < 1.5;
     };
     const blocked = people.some((p) => p.visible && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) || others.some((v) => v !== this && inTheWay(v.x, v.z, 5 + v.size / 2));
-    // Nobody drives through a fight, or over whoever lost it, however long it takes.
-    this.waited = blocked && !people.some((p) => IN_THE_ROAD.has(p.pose) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
-    const goal = blocked && this.waited < PATIENCE ? 0 : this.top;
+    // Stay back from a fight, so that the picture stays clear. Whoever is already too close drives on.
+    const fight = brawls.some((b) => {
+      const dx = b.x - this.x, dz = b.z - this.z, d = Math.hypot(dx, dz) - this.size / 2;
+      return d < KEEP_AWAY + this.speed * 0.4 && d > KEEP_AWAY - 3 && dx * fx + dz * fz > 0;
+    });
+    // Nobody drives over whoever lost it either, however long it takes.
+    this.waited = fight ? 0 : blocked && !people.some((p) => IN_THE_ROAD.has(p.pose) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
+    const goal = fight || (blocked && this.waited < PATIENCE) ? 0 : this.top;
     this.speed += Math.max(-9 * dt, Math.min(2.2 * dt, goal - this.speed));
     this.along += this.speed * dt;
     this.locate();
@@ -121,7 +127,7 @@ export class Traffic {
   /** The bus and the cars, for whoever wants to hear them. */
   get engines() { return this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
 
-  update(dt: number, time: number, people: readonly Person[]) {
+  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[]) {
     const t = trainAt(time);
     this.train.forEach((h, i) => this.field.move(h, { x: t.running ? t.x - CAR_SPACING * (i + 0.5) : -400, y: 0.2, z: RAIL_Z, yaw: Math.PI / 2 }));
     this.boats.forEach((b, i) => {
@@ -130,6 +136,6 @@ export class Traffic {
       const y = SEA_LEVEL + Math.sin(time * 0.9 + i * 2) * 0.07;
       this.field.move(b.handle, { x, y, z: b.z, yaw: b.yaw + Math.sin(time * 0.3 + i) * 0.03 });
     });
-    for (const v of this.vehicles) v.update(dt, people, this.vehicles);
+    for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls);
   }
 }

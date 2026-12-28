@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { NameTag } from '../shared';
+import type { BrawlState, NameTag } from '../shared';
 import { clock, either, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
+import { callFor } from './panels/brawl';
 import { headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 
@@ -71,5 +72,19 @@ describe('the arena on the events panel', () => {
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
     expect(headline({ live, upcoming: later, entrants: [], arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
     expect(headline({ live, upcoming: later, entrants: [], arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+  });
+});
+
+describe('the words across a street fight', () => {
+  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
+  const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0 };
+
+  it('says what it is about, then calls the fight, the knockout and the winner', () => {
+    expect(callFor(b, 1, true)?.text).toBe('The last bun');
+    expect(callFor({ ...b, phase: 'fight', left: 60 }, 0.2, true)?.text).toBe('Fight!');
+    expect(callFor({ ...b, phase: 'fight', left: 60 }, 0.2, false)).toBeNull();
+    expect(callFor({ ...b, phase: 'over', winner: 1 }, 0.2, true)?.text).toBe('K.O.');
+    expect(callFor({ ...b, phase: 'over', winner: 1 }, 3, true)).toEqual({ kind: 'winner', text: 'Ana wins', note: '' });
+    expect(callFor({ ...b, phase: 'over', winner: 0, taken: 1 }, 3, true)?.note).toBe('And takes a coin');
   });
 });

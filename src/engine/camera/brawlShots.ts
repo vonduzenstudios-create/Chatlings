@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BRAWL_TIMING } from '../brawl/brawls';
+import type { Ground } from '../brawl/ground';
 import type { BrawlStatus } from '../feed';
 import { clearView } from '../sim/world';
 import { groundHeight } from '../view/terrain';
@@ -16,6 +17,7 @@ export type BrawlPart = 'brawl-intro' | 'brawl-side' | 'brawl-close' | 'brawl-lo
 export const LAST_BLOW = 1.5;
 /** The health bars cover the top of the picture, so the fight sits a little below the middle. */
 const UNDER_THE_BARS = 0.32;
+const FALLEN = 0.75;
 
 interface Look {
   /** Degrees to the right of straight on, at the start and the end. */
@@ -31,7 +33,7 @@ interface Look {
 
 const LOOKS: Record<BrawlPart, Look[]> = {
   // Down from above the ring to eye level, as the two square up.
-  'brawl-intro': [{ turn: [-34, 0], away: [9.5, 5], up: [6, 1.35], at: 1.05, fov: 42, seconds: BRAWL_TIMING.faceOff - 0.6 }],
+  'brawl-intro': [-34, 34, 0].map((turn) => ({ turn: [turn, 0], away: [9.5, 5], up: [6, 1.35], at: 1.05, fov: 42, seconds: BRAWL_TIMING.faceOff - 0.6 })),
   'brawl-side': [
     { turn: [-7, 7], away: [4.9, 4.5], up: [1.35, 1.3], at: 1.05, fov: 40, seconds: 9 },
     { turn: [8, -6], away: [4.7, 4.9], up: [1.3, 1.4], at: 1.05, fov: 40, seconds: 9 },
@@ -48,7 +50,7 @@ const LOOKS: Record<BrawlPart, Look[]> = {
     { turn: [-40, 0], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
     { turn: [40, 5], away: [8.6, 7.6], up: [5, 3.8], at: 0.7, fov: 42, seconds: 7 },
   ],
-  'brawl-over': [{ turn: [12, -10], away: [4.6, 3.7], up: [0.9, 1.25], at: 0.95, fov: 40, seconds: BRAWL_TIMING.over }],
+  'brawl-over': [{ turn: [12, -8], away: [5.4, 4.5], up: [0.9, 1.3], at: 0.9, fov: 40, seconds: BRAWL_TIMING.over }],
 };
 
 /** The order in which a fight is shown. It keeps coming back to the side view. */
@@ -63,20 +65,25 @@ export function brawlPart(b: BrawlStatus, shown: number): BrawlPart {
 
 const ease = (k: number) => k * k * (3 - 2 * k);
 
-export function brawlRig(part: BrawlPart, s: Surroundings, b: BrawlStatus): { rig: Rig; seconds: number } {
-  const looks = LOOKS[part].filter((l) => part === 'brawl-side' || isClear(s, b, l));
+export function brawlRig(part: BrawlPart, s: Surroundings, ground: Ground, b: BrawlStatus): { rig: Rig; seconds: number } {
+  const looks = LOOKS[part].filter((l) => part === 'brawl-side' || isClear(s, ground, b, l));
   // The site was picked for its view from straight ahead, so the side view always works.
   const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : LOOKS['brawl-side'][0];
   const [left, right] = b.ids.map((id) => s.people[id]);
-  const at = new THREE.Vector3((left.x + right.x) / 2, b.y + look.at, (left.z + right.z) / 2), goal = new THREE.Vector3();
+  // Whoever is down lies stretched out behind where they stood, so make room for them on that side.
+  const lean = b.winner === null ? 0 : b.winner ? -FALLEN : FALLEN;
+  const middle = (out: THREE.Vector3) => out.set((left.x + right.x) / 2 + Math.cos(b.front) * lean, b.y + look.at, (left.z + right.z) / 2 - Math.sin(b.front) * lean);
+  const home = new THREE.Vector3(b.x, b.y + look.at, b.z);
+  const at = middle(new THREE.Vector3()), goal = new THREE.Vector3();
   return {
     seconds: look.seconds,
     rig: {
       move(t, dt, out) {
         // A fight drifts, and the camera slides along with it.
-        goal.set((left.x + right.x) / 2, b.y + look.at, (left.z + right.z) / 2);
+        middle(goal);
         if (goal.distanceTo(at) < 6) at.lerp(goal, 1 - Math.exp(-dt / 0.35));
-        place(b, look, Math.min(1, t / look.seconds), at, out);
+        // At first they may still be on their way here, so wait for them where they will fight.
+        place(b, look, Math.min(1, t / look.seconds), part === 'brawl-intro' ? home : at, out);
       },
     },
   };
@@ -93,11 +100,13 @@ function place(b: BrawlStatus, l: Look, t: number, at: THREE.Vector3, out: Pose)
   out.fov = l.fov;
 }
 
-function isClear(s: Surroundings, b: BrawlStatus, l: Look): boolean {
+function isClear(s: Surroundings, ground: Ground, b: BrawlStatus, l: Look): boolean {
   const at = new THREE.Vector3(b.x, b.y + l.at, b.z);
   const out: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
   return [0, 0.5, 1].every((t) => {
     place(b, l, t, at, out);
+    // Lamps and benches don't stop a camera elsewhere, but here one would hide half the fight.
+    for (let k = 0.15; k <= 1; k += 0.08) if (ground.isTaken({ x: b.x + (out.eye.x - b.x) * k, z: b.z + (out.eye.z - b.z) * k })) return false;
     return openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at);
   });
 }

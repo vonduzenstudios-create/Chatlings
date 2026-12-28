@@ -87,7 +87,8 @@
 .p-caption {
   transition: opacity 250ms;
 }
-.has-title :is(.tags, .p-caption) {
+.has-title :is(.tags, .p-caption),
+.has-call .p-caption {
   opacity: 0;
 }
 .title-band {
@@ -234,7 +235,7 @@
   position: absolute;
   left: 32px;
   right: 32px;
-  bottom: 210px;
+  bottom: 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
