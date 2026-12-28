@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ISLAND, islandHeight, shoreAt } from '../arena/island';
+import type { Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { Curve } from '../sim/curve';
-import { groundHeight, lerp, noise, smooth } from '../sim/land';
+import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
 import { RAIL } from '../sim/rail';
 import { CROSSINGS, FOUNTAIN, onStreet, PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, SQUARE, STREETS, type Track } from '../sim/world';
 
-export { groundHeight };
+export { groundHeight, placeIsland };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
@@ -97,26 +97,28 @@ function ground(): THREE.BufferGeometry {
 }
 
 /** The arena island: rings of triangles from the middle out to below the water. */
-function island(): THREE.BufferGeometry {
-  const RINGS = [0, 0.06, 0.13, 0.2, 0.27, 0.34, 0.41, 0.48, 0.55, 0.62, 0.69, 0.76, 0.82, 0.87, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
-  const AROUND = 72;
+function islandGround(island: Island): THREE.BufferGeometry {
+  // Triangles are about as large on every island, so that nobody's feet sink into the hills.
+  const inland = Math.round(island.r / 5.2);
+  const RINGS = [...Array.from({ length: inland }, (_, i) => (i / inland) * 0.8), 0.8, 0.84, 0.88, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
+  const AROUND = Math.round(island.r * 0.85);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
   const color = new THREE.Color();
   const point = (i: number, j: number) => {
     // Every other ring is turned by half a step, which makes neater triangles.
-    const a = ((j + (i % 2) / 2) / AROUND) * Math.PI * 2, d = RINGS[i] * shoreAt(a);
-    return [ISLAND.x + Math.sin(a) * d, ISLAND.z + Math.cos(a) * d] as const;
+    const a = ((j + (i % 2) / 2) / AROUND) * Math.PI * 2, d = RINGS[i] * island.shoreAt(a);
+    return [island.x + Math.sin(a) * d, island.z + Math.cos(a) * d] as const;
   };
   const triangle = (...corners: (readonly [number, number])[]) => {
     const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
-    const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - ISLAND.x, z - ISLAND.z) / shoreAt(Math.atan2(x - ISLAND.x, z - ISLAND.z));
+    const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
     color.lerp(SAND, smooth(0.82, 0.88, k + n * 0.02));
     color.lerp(WET_SAND, smooth(0.95, 1, k));
     for (const [px, pz] of corners) {
-      positions.push(px, islandHeight(px, pz), pz);
+      positions.push(px, island.heightAt(px, pz), pz);
       colors.push(color.r, color.g, color.b);
       lies.push(...lie(smooth(0.82, 0.88, k + n * 0.02), smooth(0.95, 1, k)));
     }
@@ -310,6 +312,8 @@ const SEA_VERTEX = /* glsl */ `
 
 const SEA_FRAGMENT = /* glsl */ `
   uniform float time, swell, grey;
+  /** The middle of the arena island, and how large it is. */
+  uniform vec3 isle;
   uniform vec3 light, shallow, deep, sky, sunColor, sunDirection;
   varying vec3 spot;
   varying float lift;
@@ -321,10 +325,10 @@ const SEA_FRAGMENT = /* glsl */ `
     normal = normalize(normal + vec3(sin(spot.x * 1.7 + time * 1.3) * .05, 0., sin(spot.z * 2.1 - time * 1.1) * .05));
     vec3 toEye = normalize(cameraPosition - spot);
     float out_ = spot.z - ${SHORE_Z.toFixed(1)};
-    vec2 isle = spot.xz - vec2(${ISLAND.x.toFixed(1)}, ${ISLAND.z.toFixed(1)});
-    float way = atan(isle.x, isle.y);
+    vec2 off = spot.xz - isle.xy;
+    float way = atan(off.x, off.y);
     // The same outline as shoreAt in src/engine/arena/island.ts.
-    out_ = min(out_, length(isle) - ${ISLAND.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
     vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.));
     color = mix(color, vec3(dot(color, vec3(.3, .5, .2))) * vec3(.82, .95, 1.), grey * .6) * light;
     float mirror = pow(1. - max(dot(normal, toEye), 0.), 4.);
@@ -357,6 +361,8 @@ export interface GroundUniforms {
 export interface Terrain {
   object: THREE.Object3D;
   sea: THREE.ShaderMaterial;
+  /** Puts another arena island in the sea. */
+  settle(island: Island): void;
   ground: GroundUniforms;
 }
 
@@ -444,7 +450,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() } };
   const matte = groundMaterial(uniforms);
-  for (const g of [ground(), streets(), places(), railway(), trails(tracks), island()]) {
+  for (const g of [ground(), streets(), places(), railway(), trails(tracks)]) {
     const m = new THREE.Mesh(g, matte);
     m.receiveShadow = true;
     object.add(m);
@@ -454,11 +460,21 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     fragmentShader: SEA_FRAGMENT,
     fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, light: { value: C('#ffffff') },
+      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3() }, light: { value: C('#ffffff') },
       shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') },
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
+  const isle = new THREE.Mesh(new THREE.BufferGeometry(), matte);
+  isle.receiveShadow = true;
+  object.add(isle);
+  const settle = (next: Island) => {
+    placeIsland(next);
+    isle.geometry.dispose();
+    isle.geometry = islandGround(next);
+    sea.uniforms.isle.value.set(next.x, next.z, next.r);
+  };
+  settle(islandNow());
   // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
   const north = SHORE_Z - 4;
   const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
@@ -466,8 +482,8 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     m.frustumCulled = false;
     object.add(m);
   };
-  water(0, north + 190, 640, 380, 3);
-  for (const side of [-1, 1]) water(side * 518, north + 190, 400, 380, 20, SEA_LEVEL - 0.12);
-  water(0, north + 578, 1436, 400, 20, SEA_LEVEL - 0.12);
-  return { object, sea, ground: uniforms };
+  water(0, north + 360, 640, 720, 4);
+  for (const side of [-1, 1]) water(side * 768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
+  return { object, sea, ground: uniforms, settle };
 }
