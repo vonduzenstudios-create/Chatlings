@@ -210,6 +210,8 @@ export class Sim {
       weight('train', 0.8 * lean(t.bold)),
       weight('work', 0.9 * lean(-t.sociable)),
       weight('hangout', 1.5 * lean(t.sociable)),
+      // Residents go by themselves. Whether to risk carrying coins is up to each player.
+      weight('bank', c.userId ? 0 : Math.min(1, c.coins / 150)),
       weight('home', 0.35),
     ]), false);
   }
@@ -223,6 +225,7 @@ export class Sim {
       return;
     }
     this.release(c);
+    c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
     c.activity = activity;
     c.ordered = ordered;
     let goalNode: number;
@@ -248,6 +251,7 @@ export class Sim {
     const options: Record<Exclude<Activity, 'home'>, Spot[][]> = {
       fish: [s.pier, s.beach],
       train: [s.dojo],
+      bank: [s.bank],
       work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
       hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
     };
@@ -359,7 +363,7 @@ export class Sim {
     c.offX = c.offZ = 0;
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home';
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], hangout: [25, 80] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
     c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
@@ -392,6 +396,12 @@ export class Sim {
           if (this.r() < 0.012) this.find(c, rollLoot(this.r), 'behind the counter');
         }
         break;
+      case 'bank':
+        if (this.time < c.doingUntil) break;
+        this.deposit(c);
+        if (c.resume) this.assign(c, c.resume, true);
+        else this.choose(c);
+        return;
       case 'hangout':
         this.drift(c, 'sociable', 4 * minutes);
         break;
@@ -401,6 +411,15 @@ export class Sim {
     }
     // A player's order stands until the next one. Rest is the exception: it ends when they are rested.
     if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
+  }
+
+  /** Everything they carry goes in the bank. */
+  private deposit(c: Character) {
+    if (!c.coins) return;
+    const amount = c.coins;
+    c.banked += amount;
+    c.coins = 0;
+    if (c.userId) this.emit(PRIORITY.progress, 'bank', [c], `banked ${coins(amount)}`, { group: 'bank', plural: 'banked their coins' });
   }
 
   private landFish(c: Character, derby: OpenEvent | null) {
@@ -645,14 +664,14 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch');
+    } else this.note(who[0], text, kind === 'catch' || kind === 'bank');
   }
 
   private note(c: Character, text: string, minor = false) {
     if (!c.userId) return;
     c.diary.push({ at: this.time, text, minor });
     if (c.diary.length <= DIARY_LENGTH) return;
-    // Forget an everyday catch before anything they would want to look back on.
+    // Forget an everyday catch or a trip to the bank before anything they would want to look back on.
     const forget = c.diary.findIndex((d) => d.minor);
     c.diary.splice(Math.max(0, forget), 1);
   }
@@ -675,7 +694,8 @@ export class Sim {
     const busy = this.characters.filter((c) => !c.arena && !c.brawl && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;
     const c = pick(this.r, busy);
-    const text = c.coins > 0 && this.r() < 0.5 ? `has ${c.coins} coins saved` : `is ${this.describe(c)}`;
+    const money = c.banked > c.coins ? `has ${coins(c.banked)} in the bank` : c.coins > 0 && `is carrying ${coins(c.coins)}`;
+    const text = money && this.r() < 0.5 ? money : `is ${this.describe(c)}`;
     this.ticker.push({ priority: PRIORITY.filler, names: [c.name], text }, this.time);
   }
 
@@ -703,6 +723,7 @@ export class Sim {
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'home': return 'resting at home';
+      case 'bank': return 'at the bank';
       case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
         return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
@@ -719,7 +740,7 @@ export class Sim {
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
-      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins,
+      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked,
       temperament: { ...c.temperament },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
@@ -743,10 +764,10 @@ export class Sim {
       }),
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
-      skills: {}, progress: {}, coins: 0,
+      skills: {}, progress: {}, coins: 0, banked: 0,
       x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), moving: false,
-      activity: 'home', phase: 'doing', ordered: false, doingUntil: 0, nextResult: 0, spot: null,
+      activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
@@ -777,6 +798,7 @@ export class Sim {
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
     c.coins = Math.floor(r() * 90);
+    c.banked = Math.floor(r() * 400);
     if (r() < 0.7) this.give(c, rollLoot(r));
     const home = this.world.nodes[c.home];
     this.putAt(c, home.x, home.y, home.z, home.id);
@@ -798,6 +820,8 @@ const CHATS = ['are talking about the weather', 'are swapping gossip', 'are gett
 const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';
 /** How quickly two people fall out, from -1 for two gentle souls to 1 for two hotheads. */
 const heatBetween = ({ temperament: a }: Character, { temperament: b }: Character) => (a.bold + b.bold - a.kind - b.kind) / 400;
+
+const coins = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'coin' : 'coins'}`;
 
 const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 

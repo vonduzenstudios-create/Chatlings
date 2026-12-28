@@ -23,7 +23,7 @@ export class DemoTown implements TownApi {
     const jorm = this.say('demo-jorm', 'birth');
     this.say('demo-jorm', 'fish');
     history(jorm, {
-      age: 19 * DAY, coins: 1240,
+      age: 19 * DAY, coins: 35, banked: 1240,
       temperament: { bold: -56, patient: 72, kind: 22, sociable: -24 },
       skills: { Fishing: 249, Toughness: 27, 'Self-defense': 54 },
       owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
@@ -35,7 +35,7 @@ export class DemoTown implements TownApi {
 
     const kiki = this.say('demo-kiki', 'birth');
     history(kiki, {
-      age: 74 * DAY, coins: 18_455,
+      age: 74 * DAY, coins: 0, banked: 18_455,
       temperament: { bold: 62, patient: -30, kind: -60, sociable: 80 },
       skills: { Fishing: 377, Toughness: 131, 'Self-defense': 262 },
       owned: ['wool-cap', 'party-hat', 'captains-cap', 'sailor-shirt', 'long-coat', 'crown', 'gilded-trousers', 'moon-boots', 'starry-cape', 'tide-hook', 'katana'],
@@ -107,6 +107,7 @@ export class DemoTown implements TownApi {
 interface Past {
   age: number;
   coins: number;
+  banked: number;
   temperament: Character['temperament'];
   skills: Partial<Record<Skill, number>>;
   owned: ItemId[];
@@ -116,6 +117,7 @@ function history(c: Character, past: Past): void {
   c.bornAt -= past.age;
   for (const entry of c.diary) entry.at -= past.age;
   c.coins = past.coins;
+  c.banked = past.banked;
   c.temperament = past.temperament;
   c.skills = past.skills;
   c.owned = new Set(past.owned);
