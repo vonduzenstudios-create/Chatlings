@@ -30,8 +30,12 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
   return { clip: 'idle', tool: null };
 }
 
+/** Gone to bed for the night, by themselves. */
+export const inBed = (c: CharacterView) => c.now.startsWith('is asleep');
+
 export function awakeLine(c: CharacterView): string {
   if (c.asleep) return 'Any message you type in chat wakes them up.';
+  if (inBed(c)) return 'In bed until the morning, or until you type in chat.';
   if (c.sleepsIn === null) return '';
   const left = c.sleepsIn < 60 ? 'less than a minute' : plural(Math.floor(c.sleepsIn / 60), 'more minute');
   return `Awake for ${left} unless you chat.`;

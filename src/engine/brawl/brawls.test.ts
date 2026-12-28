@@ -15,6 +15,8 @@ const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ 
 /** A town where Dan and Eve have just come to blows on the pier, with their own orders still standing. */
 function fight(seed = 3, residents = 50) {
   const sim = new Sim({ seed, residents });
+  // Early in the morning, so that nobody goes to bed before it is over.
+  sim.time = 620;
   sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
   const dan = say(sim, 'Dan', 'birth'), eve = say(sim, 'Eve', 'birth');
   for (const c of [dan, eve]) say(sim, c.name, 'fish');

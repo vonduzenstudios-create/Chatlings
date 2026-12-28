@@ -43,6 +43,8 @@ export type Clip =
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
   /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
+  /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
+  | 'load'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */

@@ -8,9 +8,11 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
 import type { Character, Social } from './character';
+import { dayTimeAt } from './clock';
 import { Schedule, type OpenEvent } from './events';
 import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
+import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { minutesForNext } from './skills';
@@ -72,6 +74,10 @@ export class Sim {
   private taken = new Map<Spot, number>();
   private meetTimer = 0;
   private fillerTimer = 0;
+  /** Whether it is the time of day to be in bed. */
+  private night = false;
+  /** How many more may set off for bed in this step. */
+  private bedsLeft = 0;
   private r: Rng;
 
   constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
@@ -131,6 +137,11 @@ export class Sim {
       c.asleep = false;
       if (c.activity === 'home') this.choose(c);
     }
+    if (m.command === 'home' && this.night) {
+      // Somebody who is sent home at night stays there until the morning.
+      if (!c.abed && this.hasBed(c)) this.goToBed(c, false);
+      if (c.abed) return c;
+    } else if (c.abed) this.getUp(c);
     if (m.command === 'arena') this.arena.enter(c);
     const activity = m.command && COMMANDS[m.command].activity;
     if (activity) this.assign(c, activity, true);
@@ -171,6 +182,7 @@ export class Sim {
 
   private step(dt: number) {
     this.time += dt;
+    this.mindTheHour();
     this.runSchedule();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
@@ -191,14 +203,67 @@ export class Sim {
     if (c.userId && !c.asleep && this.time > c.awakeUntil) {
       c.asleep = true;
       this.assign(c, 'home', false);
+      c.resume = null;
+    }
+    if (c.userId && c.homeless && this.time - c.bornAt > HOUSE_AFTER) {
+      c.homeless = false;
+      this.emit(PRIORITY.milestone, 'home', [c], 'moved into a house', { group: 'home', plural: 'moved into houses' });
     }
     if (c.social) {
       if (this.time < c.social.until) { c.moving = false; return; }
       this.endSocial(c);
+      // It came to blows.
+      if (c.brawl) return;
+    }
+    if (c.abed && !this.night && this.time >= c.turnAt) this.getUp(c);
+    if (this.wantsBed(c)) {
+      this.bedsLeft--;
+      if (this.hasBed(c)) this.goToBed(c);
+      else c.turnAt = Infinity;
     }
     if (c.phase === 'going') this.walk(c, dt);
     else this.act(c, dt);
   }
+
+  // --- Nights -------------------------------------------------------------
+
+  /** At dusk everyone decides when to go to bed, and at dawn when to get up. */
+  private mindTheHour() {
+    this.bedsLeft = TO_BED_AT_ONCE;
+    const night = isBedtime(dayTimeAt(this.age));
+    if (night === this.night) return;
+    this.night = night;
+    for (const c of this.characters) {
+      if (night) c.turnAt = this.r() < NIGHT_OWLS ? Infinity : this.time + between(this.r, 0, TURN_IN_OVER);
+      else if (c.abed) c.turnAt = this.time + between(this.r, 0, GET_UP_OVER);
+    }
+  }
+
+  private wantsBed(c: Character): boolean {
+    if (!this.night || this.time < c.turnAt || c.abed || c.asleep || this.bedsLeft <= 0) return false;
+    // First finish at the bank, and whatever event they are here for.
+    if (c.activity === 'bank' || c.activity === activityOf(this.schedule.open)) return false;
+    const lastHeard = c.awakeUntil - AWAKE_FOR;
+    return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
+  }
+
+  private hasBed(c: Character) { return !c.homeless || this.freeAtCamp(false).length > 0; }
+
+  /** A player's order waits until the morning, unless it was the player who sent them to bed. */
+  private goToBed(c: Character, keepOrder = true) {
+    const order = keepOrder && c.ordered && c.activity !== 'home' ? c.activity : null;
+    // Whoever is resting by the fire may be on a seat, and has to lie down.
+    if (c.homeless) this.release(c);
+    this.assign(c, 'home', false, true);
+    c.resume = order;
+  }
+
+  private getUp(c: Character) {
+    if (c.resume) this.assign(c, c.resume, true);
+    else this.choose(c);
+  }
+
+  private freeAtCamp(sit: boolean) { return this.world.camp.filter((s) => !!s.sit === sit && !this.taken.get(s)); }
 
   // --- Deciding -----------------------------------------------------------
 
@@ -207,7 +272,7 @@ export class Sim {
     const t = c.temperament;
     const lean = (v: number) => 1 + v / 130;
     const open = activityOf(this.schedule.open);
-    const weight = (a: Activity, w: number) => [a, w * (open === a ? 4 : 1)] as const;
+    const weight = (a: Activity, w: number) => [a, w * (open === a ? 4 : 1) * (this.night ? AT_NIGHT[a] : 1)] as const;
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
@@ -219,10 +284,13 @@ export class Sim {
     ]), false);
   }
 
-  private assign(c: Character, activity: Activity, ordered: boolean) {
+  private assign(c: Character, activity: Activity, ordered: boolean, abed = false) {
+    c.abed = abed;
     const { open } = this.schedule;
     if (open && activityOf(open) === activity) open.joined.add(c.id);
-    if (c.activity === activity && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
+    // The homeless have to look for a place to rest first, or for a better one to sleep.
+    const lost = activity === 'home' && c.homeless && !c.spot;
+    if (c.activity === activity && !lost && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
       c.ordered = ordered;
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
       return;
@@ -233,9 +301,9 @@ export class Sim {
     c.ordered = ordered;
     let goalNode: number;
     let end: { x: number; y: number; z: number } | null = null;
-    if (activity === 'home') goalNode = c.home;
+    if (activity === 'home' && !c.homeless) goalNode = c.home;
     else {
-      const spot = this.findSpot(c, activity);
+      const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
       c.spot = spot;
       goalNode = spot.node;
       // When every spot is taken, squeeze in beside whoever is there.
@@ -247,6 +315,13 @@ export class Sim {
     this.route(c, goalNode, end);
     c.phase = 'going';
     c.inside = false;
+  }
+
+  /** By the fire: a place to lie down or to rest for the homeless, and a seat for some of those who stay up. */
+  private spotAtCamp(activity: Activity, abed: boolean): Spot | null {
+    if (activity !== 'home' && !(this.night && activity === 'hangout' && this.r() < 0.4)) return null;
+    const free = this.freeAtCamp(!abed);
+    return free.length ? pick(this.r, abed ? free.slice(0, 5) : free) : null;
   }
 
   private findSpot(c: Character, activity: Activity): Spot {
@@ -366,7 +441,7 @@ export class Sim {
     const at = this.brawls.beside({ x: c.baseX, z: c.baseZ });
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
-    c.inside = c.activity === 'home';
+    c.inside = c.activity === 'home' && !c.spot;
     const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
     c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
@@ -377,6 +452,10 @@ export class Sim {
   private act(c: Character, dt: number) {
     c.moving = false;
     if (c.asleep) return;
+    if (c.abed) {
+      c.restedUntil = this.time + RESTED_FOR;
+      return;
+    }
     const minutes = dt / 60;
     const live = this.schedule.live;
     const inEvent = activityOf(live) === c.activity;
@@ -546,7 +625,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep; }
+  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep && !sleepsRough(c); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -614,6 +693,8 @@ export class Sim {
       for (const c of this.characters) {
         if (c.asleep) continue;
         if (c.activity === def.activity) joined.add(c.id);
+        // In bed with an order: out for the event they were told to do, and for no other.
+        else if (c.abed && c.resume) { if (c.resume === def.activity) this.getUp(c); }
         else if (!c.ordered && this.r() < 0.4) this.assign(c, def.activity, false);
       }
     }
@@ -720,14 +801,21 @@ export class Sim {
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
+    if (c.spot && this.world.camp.includes(c.spot)) {
+      if (c.phase === 'going') return 'walking to the campfire';
+      return `${c.abed ? 'asleep' : c.activity === 'home' ? 'resting' : 'sitting'} by the campfire`;
+    }
+    if (c.abed && c.inside) return 'asleep at home';
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
-    if (c.phase === 'going') return c.activity === 'home' ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
+    if (c.phase === 'going') return c.activity === 'home' && !c.homeless ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
     switch (c.activity) {
       case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
-      case 'home': return 'resting at home';
       case 'bank': return 'at the bank';
+      case 'home': if (c.inside) return 'resting at home';
+      // Without a home, and with no room by the fire, they rest where others hang around.
+      // falls through
       case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
         return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
@@ -772,7 +860,7 @@ export class Sim {
       x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
-      route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
+      route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
@@ -795,6 +883,7 @@ export class Sim {
   private addResident(name: string) {
     const r = this.r;
     const c = this.makeCharacter(name, null);
+    c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
     for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold]] as const) {
@@ -855,11 +944,12 @@ export class Sim {
       const before = c.home;
       const { activity, ordered } = unpack(c, saved, this.opened);
       if (!this.world.homes.includes(c.home)) c.home = before;
+      if (c.userId) c.homeless = this.time - c.bornAt <= HOUSE_AFTER;
       this.release(c);
       const home = this.world.nodes[c.home];
       this.putAt(c, home.x, home.y, home.z, home.id);
       c.activity = 'home';
-      if (activity !== 'home' && !c.asleep) this.assign(c, activity, ordered);
+      if ((activity !== 'home' || c.homeless) && !c.asleep) this.assign(c, activity, ordered);
       c.ordered = ordered && !c.asleep;
       this.skipWalk(c);
       // What they felt when the town closed, and nothing they were made with.
@@ -870,10 +960,25 @@ export class Sim {
       const other = byKey.get(key);
       if (other && other !== c) this.setBond(c.id, other.id, bond);
     }
+    // In the middle of the night, those who should be in bed are there already.
+    this.mindTheHour();
+    if (this.night) for (const c of this.characters) {
+      if (c.turnAt < Infinity) c.turnAt = this.time;
+      this.bedsLeft = 1;
+      if (!this.wantsBed(c) || !this.hasBed(c)) continue;
+      this.goToBed(c);
+      this.skipWalk(c);
+    }
   }
 }
 
 const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
+
+/** How much likelier each thing is for those who stay up. */
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
+
+/** Asleep where everybody can see them. */
+export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;
 
 /** Has something to do where they stand, rather than walking somewhere or passing the time. */
 const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';
