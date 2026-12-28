@@ -57,8 +57,8 @@ export class Sim {
   private moments: Moment[] = [];
   /** How each character feels about the others they have met, by id. */
   private bonds: Map<number, number>[] = [];
-  /** Who has claimed each spot. */
-  private taken = new Map<Spot, Character>();
+  /** How many have claimed each spot. */
+  private taken = new Map<Spot, number>();
   private meetTimer = 0;
   private fillerTimer = 0;
   private r: Rng;
@@ -172,9 +172,10 @@ export class Sim {
       const spot = this.findSpot(c, activity);
       c.spot = spot;
       goalNode = spot.node;
-      // When every spot is taken, squeeze in beside someone.
-      const crowd = this.taken.has(spot) ? 0.7 : 0;
-      if (!crowd) this.taken.set(spot, c);
+      // When every spot is taken, squeeze in beside whoever is there.
+      const before = this.taken.get(spot) ?? 0;
+      const crowd = before && 0.6 * Math.sqrt(before + 1);
+      this.taken.set(spot, before + 1);
       end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
     }
     this.route(c, goalNode, end);
@@ -194,14 +195,16 @@ export class Sim {
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) lists.reverse();
     for (const list of lists) {
-      const free = list.filter((spot) => !this.taken.has(spot));
-      if (free.length) return pick(this.r, free);
+      const free = list.filter((spot) => !this.taken.get(spot));
+      if (free.length) return pick(this.r, free.slice(0, 14));
     }
-    return pick(this.r, lists.flat());
+    // Full house: join the least crowded of a few.
+    const all = lists.flat();
+    return [pick(this.r, all), pick(this.r, all), pick(this.r, all)].reduce((a, b) => (this.taken.get(a)! <= this.taken.get(b)! ? a : b));
   }
 
   private release(c: Character) {
-    if (c.spot && this.taken.get(c.spot) === c) this.taken.delete(c.spot);
+    if (c.spot) this.taken.set(c.spot, this.taken.get(c.spot)! - 1);
     c.spot = null;
   }
 

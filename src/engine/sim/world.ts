@@ -15,6 +15,7 @@ export interface World {
   /** Every model that stands still, for the renderer. */
   placements: Placement[];
   nodes: PathNode[];
+  /** Places to stand, the best ones first. */
   spots: Record<PlaceId, Spot[]>;
   /** One front-door node per house. */
   homes: number[];
@@ -108,14 +109,18 @@ export function makeWorld(seed = 7): World {
     spots.dojo.push({ x, y: 0.1, z, node: yard, heading: Math.PI, place: 'dojo' });
   }
 
+  // When every dummy is taken, people drill in rows between them.
+  for (const z of [20, 16.7, 13.2]) for (let i = 0; i < 12; i++) spots.dojo.push({ x: 28 + i * 1.46, y: 0.05, z, node: yard, heading: Math.PI, place: 'dojo' });
+
   // Town square: market stalls round the edge, fountain in the middle.
   const square = node(12, 21, 0.1);
   link(roadPoint(12, 26), square);
   put('fountain', FOUNTAIN.x, FOUNTAIN.z, { y: 0.1 });
   const stalls = [{ x: 5.2, z: 6 }, { x: 9.6, z: 4.8 }, { x: 18.6, z: 6 }, { x: 19.4, z: 19.6 }, { x: 4.6, z: 19.6 }];
   for (const s of stalls) put('market_stall', s.x, s.z, { y: 0.1 });
-  for (const s of stalls) for (const dx of [-0.6, 0.6])
-    spots.market.push({ x: s.x + dx, y: 0.1, z: s.z - 1.05, node: square, heading: 0, place: 'market' });
+  // Sellers behind the counter first, then helpers at the ends and in front.
+  for (const [dx, dz, heading] of [[-0.6, -1.05, 0], [0.6, -1.05, 0], [1.9, 0, -Math.PI / 2], [-1.9, 0, Math.PI / 2], [0, 1.6, Math.PI], [1.1, 1.7, Math.PI], [-1.1, 1.7, Math.PI]])
+    for (const s of stalls) spots.market.push({ x: s.x + dx, y: 0.1, z: s.z + dz, node: square, heading, place: 'market' });
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2;
     const d = i % 2 ? 4.6 : 6.4;
@@ -129,8 +134,8 @@ export function makeWorld(seed = 7): World {
   put('platform', (PLATFORM.x0 + PLATFORM.x1) / 2, (PLATFORM.z0 + PLATFORM.z1) / 2);
   const platform = node(-12, 31.6, PLATFORM.y);
   link(roadPoint(-12, 26), platform);
-  for (let i = 0; i < 10; i++)
-    spots.station.push({ x: -19.4 + i * 1.65, y: PLATFORM.y, z: 32.4, node: platform, heading: 0, place: 'station' });
+  for (const z of [32.6, 31.3]) for (let i = 0; i < 10; i++)
+    spots.station.push({ x: -19.4 + i * 1.65, y: PLATFORM.y, z, node: platform, heading: 0, place: 'station' });
 
   for (const z of ROADS_Z) {
     const row = alongX.get(z)!.sort((a, b) => nodes[a].x - nodes[b].x);
@@ -140,7 +145,7 @@ export function makeWorld(seed = 7): World {
 
   // Down to the sea: across the railway at x = 24 and x = 0, then along the sand.
   const sand: number[] = [];
-  for (let x = -4; x <= 60; x += 4) sand.push(node(x, 46.8, -0.3));
+  for (let x = -64; x <= 72; x += 4) sand.push(node(x, 46.8, -0.3));
   for (let i = 1; i < sand.length; i++) link(sand[i - 1], sand[i]);
   for (const x of [0, 24]) {
     const end = node(x, ROAD_END_Z, 0, true);
@@ -158,10 +163,12 @@ export function makeWorld(seed = 7): World {
     for (const side of [-1, 1]) for (const dz of [-1, 1])
       spots.pier.push({ x: PIER.x + side * 1.45, y: 0.5, z: z + dz, node: n, heading: (side * Math.PI) / 2, place: 'pier' });
   }
-  for (const n of sand) {
+  // Beach spots nearest the pier fill first. The second row stands in the gaps of the first.
+  const byPier = [...sand].sort((a, b) => Math.abs(nodes[a].x - PIER.x) - Math.abs(nodes[b].x - PIER.x));
+  for (const row of [0, 1]) for (const n of byPier) {
     const { x } = nodes[n];
     if (Math.abs(x - PIER.x) < 3.5) continue;
-    for (const dx of [-0.9, 0.9]) spots.beach.push({ x: x + dx, y: -0.3, z: SHORE_Z - 0.9, node: n, heading: 0, place: 'beach' });
+    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: -0.3, z: SHORE_Z - 0.9 - row * 1.7, node: n, heading: 0, place: 'beach' });
   }
 
   // Greenery, kept clear of the platform, crossings, paths and railway.

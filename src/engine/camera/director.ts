@@ -4,7 +4,7 @@ import type { Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
-import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { bestAngle, city, escort, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -294,7 +294,9 @@ export class Director {
   private placeShot(id: PlaceId): Shot {
     const { random } = this.around;
     const seconds = 8 + random() * 3;
-    const options = PLACE_SHOTS[id];
+    const { time } = this.feed;
+    const trainIsNear = trainAt(time).running || trainAt(time + seconds).running;
+    const options = id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : PLACE_SHOTS[id];
     const { from, to } = options[Math.floor(random() * options.length)];
     const name = PLACE_NAMES[id];
     return {
