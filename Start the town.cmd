@@ -1,6 +1,6 @@
 @echo off
 rem Double-click this on Windows to start the town, the stream page and the player website.
-title Twitch Plays Life
+title Chatlings
 cd /d "%~dp0"
 
 if not exist package.json (

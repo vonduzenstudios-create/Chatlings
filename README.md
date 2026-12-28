@@ -1,4 +1,4 @@
-# Twitch Plays Life (working title)
+# Chatlings
 
 An idle life sim that a whole Twitch chat plays together. Viewers type `!birth`, then give their character things to do (`!fish`, `!train`, `!work`…). Nobody steers a character directly. A directed camera tells the town's story on stream.
 

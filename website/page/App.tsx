@@ -108,7 +108,7 @@ function Frame({ name, by = 'twitch', onSignOut, onClose, children }: {
   return (
     <>
       <header class="bar">
-        <span class="brand">Twitch Plays Life</span>
+        <span class="brand">Chatlings</span>
         {name && (
           <span class="who">
             <span><span class="as">{as} </span><strong>{name}</strong></span>
