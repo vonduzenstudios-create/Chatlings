@@ -9,7 +9,7 @@ import type { Game, GameHost, GameRules, GameStatus, Meeting, Player } from './g
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
 /** What the runner needs from the town, on top of what it passes on to the game. */
-export interface RunnerHost extends GameHost {
+export interface RunnerHost extends Omit<GameHost, 'letGo'> {
   readonly characters: readonly Character[];
   /** Break off a chat, a row or a street fight, and leave the house or the bed. */
   freeUp(c: Character): void;
@@ -52,7 +52,12 @@ export class Games {
   /** The countdown is over, but viewers a few seconds behind can still get in. */
   private forgiving = false;
 
-  constructor(private host: RunnerHost) {}
+  /** What a game gets to work with. */
+  private lent: GameHost;
+
+  constructor(private host: RunnerHost) {
+    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) } }) as GameHost;
+  }
 
   // --- Entering -----------------------------------------------------------
 
@@ -70,7 +75,7 @@ export class Games {
     this.entrants.unshift({ id: c.id, at: host.time });
     this.entrants.length = Math.min(this.entrants.length, LATEST);
     if (this.stage !== 'gathering' || c.arena || c.game) return;
-    const meet = this.rules!.meet(joined.size - 1, host);
+    const meet = this.rules!.meet(joined.size - 1, this.lent);
     this.meets.set(c.id, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
     if (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
@@ -85,7 +90,7 @@ export class Games {
   private joinLate(c: Character) {
     if (this.open!.joined.has(c.id) || c.arena || c.game) return;
     this.join(c);
-    const p = this.take(c, this.rules!.meet(this.players.length, this.host));
+    const p = this.take(c, this.rules!.meet(this.players.length, this.lent));
     this.fetch(p, 0);
     this.game!.add(p);
     this.entered++;
@@ -145,14 +150,14 @@ export class Games {
     }
     for (const id of joined) {
       const c = host.characters[id];
-      if (!c.game && !c.arena) this.take(c, this.meets.get(id) ?? rules!.meet(this.players.length, host)).task = 'dropping';
+      if (!c.game && !c.arena) this.take(c, this.meets.get(id) ?? rules!.meet(this.players.length, this.lent)).task = 'dropping';
     }
     for (const p of this.players) {
       if (p.task === 'dropping') this.fetch(p, host.random() * 1.2);
       else p.task = 'playing';
     }
     this.entered = this.players.length;
-    this.game = rules!.start(host, this.players);
+    this.game = rules!.start(this.lent, this.players);
     this.setStage('playing');
     this.forgiving = true;
     return true;
