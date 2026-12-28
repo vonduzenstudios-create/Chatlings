@@ -19,7 +19,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -38,7 +38,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
   chop: { every: 1.5, at: [[0.96, 'axe']] },
-  cook: { every: 2.4, at: [[0.6, 'ladle']] },
+  cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
   'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
   sob: { every: 3.6, at: [[1.85, 'sob']] },
@@ -195,6 +195,13 @@ export class TownSounds {
     this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
 
     this.loop('campfire', night > 0.3 ? 0.3 * this.heard(scene, CAMPFIRE, 6).level : 0);
+
+    let stove = 0;
+    for (const p of people) {
+      const { level, distance } = this.heard(scene, p, 6);
+      if (distance < EARSHOT && level > stove && scene.clipOf(p.id)?.clip === 'cook') stove = level;
+    }
+    this.loop('stove', 0.2 * stove);
 
     let ring: Heard = { level: 0, pan: 0, distance: Infinity };
     for (const b of status.brawls) {
@@ -379,6 +386,9 @@ export class TownSounds {
       case 'axe': return this.at(scene, 'axe', head, 0.24, 10);
       case 'ladle':
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
+        return;
+      case 'knife':
+        if (this.random() < 0.3 && this.rested('knife', 3)) this.at(scene, 'knife', head, 0.14, 7);
         return;
       case 'shout':
         if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));

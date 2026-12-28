@@ -1,6 +1,6 @@
 import { Sim } from '../../src/engine/sim/sim';
 import type { Character } from '../../src/engine/sim/character';
-import type { CommandName, ItemId, Skill, TownApi } from '../../src/shared';
+import type { CommandName, ItemId, Materials, Skill, TownApi } from '../../src/shared';
 import type { DemoPlayer } from './api';
 
 const HOUR = 3600;
@@ -26,6 +26,7 @@ export class DemoTown implements TownApi {
       age: 19 * DAY, coins: 35, banked: 1240,
       temperament: { bold: -56, patient: 72, kind: 22, sociable: -24 },
       skills: { Fishing: 249, Toughness: 27, 'Self-defense': 54 },
+      materials: { 'pine-log': 38, 'oak-log': 12, 'elder-log': 1 },
       owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
     });
     jorm.gear.hat = 'rain-hat';
@@ -111,6 +112,7 @@ interface Past {
   temperament: Character['temperament'];
   skills: Partial<Record<Skill, number>>;
   owned: ItemId[];
+  materials?: Materials;
 }
 
 function history(c: Character, past: Past): void {
@@ -121,4 +123,5 @@ function history(c: Character, past: Past): void {
   c.temperament = past.temperament;
   c.skills = past.skills;
   c.owned = new Set(past.owned);
+  c.materials = { ...past.materials };
 }

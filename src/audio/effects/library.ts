@@ -253,6 +253,11 @@ export const ONE_SHOTS = {
   creak: { versions: 2, make: creak },
   treeFall: { versions: 3, make: (r) => treeFall(r, 0.2) },
   giantFall: { versions: 1, make: (r) => treeFall(r, 1) },
+  /** A knife on a board, by somebody in a hurry. */
+  knife: { versions: 3, make: (r) => layer(1.1, ...Array.from({ length: 5 + Math.floor(r() * 3) }, (_, i): [Sound, number, number] => [layer(0.12, [knock(r, 0.1, 620 + r() * 60, 0.014, 4), 0, 2.4], [knock(r, 0.03, 3200, 0.004, 1), 0, 0.7]), i * 0.125 + r() * 0.012, 0.7 + r() * 0.3])) },
+  cutlery: { versions: 4, make: (r) => layer(0.5, [metal(2300 + r() * 900, 0.03, [1, 1.83, 2.9]), 0, 0.5], [metal(3100 + r() * 800, 0.035, [1, 1.6, 2.7]), 0.09 + r() * 0.12, 0.35]) },
+  /** Soup, as eaten by somebody who lives alone. */
+  slurp: { versions: 3, make: (r) => layer(0.75, [filter(shape(noise(0.6, r), (t) => swell(t, 0, 0.6) * (0.5 + 0.5 * Math.sin(t * TAU * (31 + r() * 0.01)))), 'band', (t) => mix(900, 2600, t / 0.6), 2.2), 0, 1], [bubbles(r, 0.5, 6, 500, 1300), 0.08, 0.3]) },
   /** A ladle against the side of a pot. */
   ladle: { versions: 3, make: (r) => layer(0.8, [metal(1150 + r() * 260, 0.07, [1, 2.7, 4.3]), 0.1, 0.5], [bubbles(r, 0.7, 7, 260, 700), 0, 0.35]) },
   coins: { versions: 4, make: coins },
@@ -292,6 +297,8 @@ export const LOOPS = {
   howl,
   /** Wind in a great many leaves. */
   leaves: (r) => wind(r, 1500, 3400),
+  /** A pot on the boil and something in a pan. */
+  stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
   campfire: (r) => crackling(r),
   ringside: (r) => rowdy(9, 12, r),
   storm,

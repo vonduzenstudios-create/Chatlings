@@ -161,14 +161,14 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
     const goal = new THREE.Vector3(), look = new THREE.Vector3();
     return {
       move(t, dt, out) {
-        const k = 1 - Math.exp(-dt / 0.35);
+        const k = 1 - Math.exp(-dt / 0.2); // Quick, because they may dive aside.
         from.lerp(placeOf(s, near, 1.25, goal), k);
         to.lerp(placeOf(s, far, 1.1, goal), k);
         place(side, back, up);
         out.eye.copy(eye);
         // Between the two, so that both stay in the picture, and closer on the one far away as time goes on.
-        out.at.copy(look.lerpVectors(from, to, 0.75));
-        out.fov = 42 - Math.min(8, t * 1.2);
+        out.at.copy(look.lerpVectors(from, to, 0.6));
+        out.fov = 42 - Math.min(6, t);
       },
     };
   }

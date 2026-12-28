@@ -146,6 +146,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .next-track { flex: 1; height: 6px; border-radius: 3px; background: #dbe6dc; overflow: hidden; }
 .next-track div { height: 100%; background: var(--ink); transition: width 1s linear; }
 
+.gathered { display: grid; gap: 12px; margin-top: clamp(28px, 3cqw, 40px); }
+.gathered h2 { font-size: 28px; }
+
 /* Diary and personality */
 .meadow { background: var(--meadow); padding: clamp(32px, 4cqw, 56px) var(--edge) clamp(48px, 6cqw, 80px); }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 48px 64px; }

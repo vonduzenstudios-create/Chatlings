@@ -184,8 +184,11 @@ it('names someone only when the main camera has them in view, also after flying 
     const who = subjects.length ? feed.people[subjects[0]] : null;
     if (!who || !caption.startsWith(who.name)) continue;
     named++;
+    // The shape of the main picture on the stream (src/ui/layout.ts), which the page sets when it draws.
+    director.mainCamera.aspect = 1456 / 1008;
+    director.mainCamera.updateProjectionMatrix();
     const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.15);
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
     expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);

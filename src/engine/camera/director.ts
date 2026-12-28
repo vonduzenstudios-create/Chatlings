@@ -53,12 +53,14 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
 /** The title makes way in time to see them put it on. */
 const SHOW_TITLE_FOR = 4.5;
+/** Metres that the camera flies to its next subject at most. Further than that, it cuts. */
+const FLY_WITHIN = 130;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
 /** How long a winner's title stays up. */
@@ -213,8 +215,10 @@ export class Director {
     const shot = this.choose(op, which);
     const { random } = this.around;
     const before = op.shot;
-    // From high above the town, fly down to the next subject instead of cutting.
-    if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && shot.subjects.length && shot.kind !== 'loot' && op.age > 1) {
+    const to = this.feed.people[shot.subjects[0]];
+    // From high above the town, fly down to the next subject instead of cutting. Not all the way to the mountains, through the hills.
+    const near = to && Math.hypot(to.x - op.pose.eye.x, to.z - op.pose.eye.z) < FLY_WITHIN;
+    if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && near && shot.kind !== 'loot' && op.age > 1) {
       const flight = 3.2 + random() * 0.8, { place, caption } = shot;
       shot.rig = flyInto(op.pose, shot.rig, flight);
       shot.seconds = Math.max(shot.seconds, 10);

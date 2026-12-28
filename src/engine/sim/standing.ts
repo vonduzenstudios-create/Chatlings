@@ -1,6 +1,7 @@
 import type { PlaceId } from '../../shared';
 import { fromLine, type Ground } from '../brawl/ground';
 import { between, pick, type Rng } from './rng';
+import { groundHeight } from './land';
 import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
 
 /** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
@@ -90,14 +91,16 @@ export class Standing {
 
 /** Where to stand around a spot that is already taken: whichever of a few tries leaves the most room. */
 export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
-  const reach = 0.7 * Math.sqrt(others + 1);
+  // The map of what is in the way only covers the town. Out of it, level ground will do, but not in front of them, where the rock is.
+  const outOfTown = s.z < -60 || Math.abs(s.x) > 84, reach = (outOfTown ? 1.3 : 0.7) * Math.sqrt(others + 1);
   let best = { x: s.x, y: s.y, z: s.z }, room = 0;
   for (let k = 0; k < 6; k++) {
     const x = s.x + between(r, -reach, reach);
     // Anglers squeeze in further out, so that they still fish in the water.
     const z = fishing ? s.z + r() * Math.min(reach, DEEPEST + 0.5 - s.z) : s.z + between(r, -reach, reach) * 0.7;
-    const y = fishing ? sandHeight(z) : ground.at(x, z);
+    const y = fishing ? sandHeight(z) : outOfTown ? groundHeight(x, z) : ground.at(x, z);
     if (y === null || (!fishing && Math.abs(y - s.y) > 0.3)) continue;
+    if (outOfTown && (x - s.x) * Math.sin(s.heading) + (z - s.z) * Math.cos(s.heading) > 0.2) continue;
     const here = roomAt(x, z, room);
     if (here > room) [best, room] = [{ x, y: fishing ? y : s.y, z }, here];
   }

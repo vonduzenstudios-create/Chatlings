@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
-import { EVENT_TIMING } from '../sim/events';
+import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
@@ -89,7 +89,7 @@ describe('the arena', () => {
     expect(sim.characters[2].arena).toBeNull();
     battle(sim);
     // Long enough for the next battle to be over, however slow the two of them are.
-    sim.tick(EVENT_TIMING.every * 4 + 90);
+    sim.tick(EVENT_TIMING.every * EVENTS.length + 90);
     expect(sim.characters[2].bestArenaFinish).not.toBeNull();
   });
 

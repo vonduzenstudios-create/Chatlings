@@ -1,5 +1,5 @@
 import { AuthClient } from '@supabase/auth-js';
-import { ITEMS, SLOTS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
+import { ITEMS, MATERIALS, SLOTS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import { withFeatures } from '../../../src/models/people/looks';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
@@ -134,14 +134,14 @@ export class OnlineBackend implements Backend {
 }
 
 /**
- * Makes up for a town that runs another version of the game: leaves out items this page has no picture of,
+ * Makes up for a town that runs another version of the game: leaves out items and materials this page doesn't know,
  * and fills in a body, a face and an empty bank for a town that doesn't send them.
  */
 function known(view: CharacterView): CharacterView {
   const isKnown = (id: ItemId | null) => id !== null && Object.hasOwn(ITEMS, id);
   const gear = { ...view.gear };
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
-  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, materials: view.materials ?? {}, gear, owned: view.owned.filter(isKnown) };
+  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, materials: Object.fromEntries(Object.entries(view.materials ?? {}).filter(([id]) => Object.hasOwn(MATERIALS, id))), gear, owned: view.owned.filter(isKnown) };
 }
 
 /** The same character some seconds after the town described them. In a closed town nobody grows older. */
