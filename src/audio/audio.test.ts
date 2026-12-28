@@ -142,7 +142,7 @@ describe('the music', () => {
   });
 
   it('gives every game its own tune, and leaves musical chairs to its record player', () => {
-    const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
+    const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: id === 'beast' ? '!defend' : `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
     for (const id of ['hide', 'beast', 'cheese', 'ice']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
     expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
     expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
