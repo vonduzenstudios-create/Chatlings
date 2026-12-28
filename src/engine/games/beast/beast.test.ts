@@ -64,6 +64,8 @@ describe('the beast attack', () => {
   it('ends with everybody winning once its health is gone', () => {
     const { sim, game } = attack(20, 3);
     sim.tick(OPENING + 15);
+    const resident = game.all.find((d) => !d.p.c.userId)!;
+    resident.damage = 5000;
     game.health = 1;
     untilOver(sim, game);
     expect(game.part).toBe('fall');
@@ -71,10 +73,10 @@ describe('the beast attack', () => {
     expect(game.result!.lost).toBeFalsy();
     sim.tick(1);
     expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(1);
-    expect(game.result!.places[0][0].medals.gold).toBe(1);
-    // Somebody stands on its head by then, and nobody underneath it.
-    const facts = game.facts();
-    expect(facts.champion).not.toBeNull();
+    // The medal, the title and the place on its head are all for the same person, also when that is a resident.
+    expect(resident.p.c.medals.gold).toBe(1);
+    expect(game.result!.note).toContain(resident.p.c.name);
+    expect(game.facts().champion).toBe(resident.p.c.id);
     sim.tick(WON_FOR + 6);
     expect(sim.characters.every((c) => c.game === null && c.y < 30)).toBe(true);
   }, 30_000);
