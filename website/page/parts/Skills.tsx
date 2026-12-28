@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { MAX_SKILL } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
+import { Gathered } from './Gathered';
 import { commandFor, minutesLeft, number, plural } from '../words';
 
 export function Skills({ character: c }: { character: CharacterView }) {
@@ -41,6 +42,7 @@ export function Skills({ character: c }: { character: CharacterView }) {
           })}
         </ul>
         {rest.length > 0 && <p class="untouched"><strong>Not started:</strong> {rest.join(', ')}</p>}
+        <Gathered character={c} />
       </div>
     </section>
   );

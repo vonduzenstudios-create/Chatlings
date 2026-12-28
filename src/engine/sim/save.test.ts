@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatInput, COMMANDS } from '../../shared';
+import { gearAfter } from './loot';
 import { Sim } from './sim';
 import type { SavedCharacter } from './save';
 
@@ -27,6 +28,7 @@ function busyTown() {
   sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
   sim.byUser.get('11')!.banked = 120;
   sim.byUser.get('11')!.fightsWon = 3;
+  sim.gather(sim.byUser.get('11')!, 'oak-log', 7);
   return sim;
 }
 
@@ -38,7 +40,8 @@ describe('a town that opens again', () => {
     for (const c of sim.characters) {
       const { id: _, activity: _a, now: _n, diary, age, sleepsIn, skills, temperament, ...was } = sim.profile(c.id)!;
       const { id: _i, activity: _b, now: _m, ...is } = next.profile(next.characters.find((d) => d.name === c.name)!.id)!;
-      expect(is).toMatchObject({ ...was, friends: expect.any(Array), rivals: expect.any(Array) });
+      // Whoever was still showing off a find is wearing it by now.
+      expect(is).toMatchObject({ ...was, gear: gearAfter(c), friends: expect.any(Array), rivals: expect.any(Array) });
       expect([...is.friends].sort()).toEqual([...was.friends].sort());
       expect([...is.rivals].sort()).toEqual([...was.rivals].sort());
       expect(is.age).toBeCloseTo(age, -1);
@@ -53,6 +56,7 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
+    expect(next.profileOfUser('11')!.materials).toEqual({ 'oak-log': 7 });
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
 
@@ -93,13 +97,15 @@ describe('a town that opens again', () => {
 
   it('copes with saves from another version of the game', () => {
     const next = reopen(busyTown(), (saves) => {
-      saves.set('11', { ...saves.get('11'), numbers: {}, owned: ['no-such-item' as never, 'top-hat'], gear: { hat: 'no-such-item' as never, top: 'top-hat' }, appearance: { hair: 'no-such-hair' }, home: -5, activity: 'juggle' as never });
+      saves.set('11', { ...saves.get('11'), numbers: {}, materials: { 'no-such-log': 3, 'pine-log': 2 } as never, owned: ['no-such-item' as never, 'top-hat'], gear: { hat: 'no-such-item' as never, top: 'top-hat' }, appearance: { hair: 'no-such-hair' }, home: -5, activity: 'juggle' as never });
       saves.set('33', { name: 'Cy' });
       saves.set('resident:Nobody', { name: 'Nobody' });
       return saves;
     });
     expect(next.profileOfUser('11')).toMatchObject({ coins: 0, banked: 0, owned: ['top-hat'], gear: { hat: null, top: null } });
     expect(next.profileOfUser('11')!.appearance.hair).not.toBe('no-such-hair');
+    expect(next.profileOfUser('11')!.materials).toEqual({ 'pine-log': 2 });
+    expect(next.profileOfUser('33')!.materials).toEqual({});
     expect(next.profileOfUser('33')).toMatchObject({ name: 'Cy', coins: 0 });
     expect(next.characters.some((c) => c.name === 'Nobody')).toBe(false);
     next.tick(120);

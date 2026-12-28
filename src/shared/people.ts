@@ -1,4 +1,5 @@
 import type { Gear, ItemId, Slot } from './items';
+import type { Materials } from './materials';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
@@ -11,12 +12,13 @@ export const MAX_SKILL = 1000;
 export const minutesForNext = (level: number) => 1 + level / 25;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'work' | 'home' | 'bank' | 'hangout';
+export type Activity = 'fish' | 'train' | 'mine' | 'work' | 'home' | 'bank' | 'hangout';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   fish: [{ skill: 'Fishing', pace: 1 }],
   train: [{ skill: 'Self-defense', pace: 1 }, { skill: 'Toughness', pace: 0.5 }],
+  mine: [{ skill: 'Mining', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
   work: [],
   home: [],
   bank: [],
@@ -54,6 +56,8 @@ export interface CharacterProfile {
   coins: number;
   /** Safe in the bank. */
   banked: number;
+  /** What they have gathered and not used up. Nobody can take it from them. */
+  materials: Materials;
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];

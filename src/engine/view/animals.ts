@@ -20,7 +20,7 @@ const DARK = 0.6;
 const PAVEMENT = 1.75;
 /** Tops of the street lamps, for pigeons. */
 const LAMP_TOP = 3.5;
-const DUCK_POND = { x0: PIER.x - 18, x1: PIER.x - 7, z0: SHORE_Z - 4, z1: SHORE_Z + 7 };
+const DUCK_POND = { x0: PIER.x - 18, x1: PIER.x - 7, z0: SHORE_Z - 4, z1: SHORE_Z + 13 };
 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
@@ -391,8 +391,8 @@ class Duck extends Animal {
   protected startled() {
     if (this.goal && this.fast) return false;
     const from = this.threat(1.6);
-    // The water is the way out.
-    return from ? this.go(this.place(SHORE_Z + 3), true) : false;
+    // The water is the way out, past those who fish there.
+    return from ? this.go(this.place(SHORE_Z + 7), true) : false;
   }
   private place(z0: number): Point | null {
     const { x0, x1, z1 } = DUCK_POND;

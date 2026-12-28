@@ -1,0 +1,169 @@
+import type { PlaceId } from '../../shared';
+import { fromLine, type Ground } from '../brawl/ground';
+import { between, pick, type Rng } from './rng';
+import { groundHeight } from './land';
+import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
+
+/** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
+
+/** How close together people stand when a place is full. */
+const ELBOWS = 0.66;
+/** The furthest into the sea anybody wades: up to the waist. */
+const DEEPEST = SHORE_Z + 5.3;
+/** Distance between two anglers in a row. */
+const GAP = 1.33;
+/** Room to leave round those who sleep by the campfire. */
+const BED = 1.6;
+/** Room to leave on either side of a path. */
+const WALKWAY = 1.4;
+/** New arrivals choose between this many of the best free spots. */
+const CHOICE = 14;
+
+type Place = PlaceId | 'camp';
+
+/** The spots of one place, best first, and how many people have claimed each. */
+class Claims {
+  private count: Uint16Array;
+  private index = new Map<Spot, number>();
+  /** Nothing before this one is free, so a full place costs nothing to ask. */
+  private from = 0;
+
+  constructor(readonly spots: Spot[]) {
+    this.count = new Uint16Array(spots.length);
+    spots.forEach((s, i) => this.index.set(s, i));
+  }
+
+  free(most: number): Spot[] {
+    const { spots, count } = this;
+    while (this.from < spots.length && count[this.from]) this.from++;
+    const out: Spot[] = [];
+    for (let i = this.from; i < spots.length && out.length < most; i++) if (!count[i]) out.push(spots[i]);
+    return out;
+  }
+
+  on(s: Spot) { return this.count[this.index.get(s)!]; }
+
+  change(s: Spot, by: 1 | -1) {
+    const i = this.index.get(s)!;
+    this.count[i] += by;
+    if (!this.count[i]) this.from = Math.min(this.from, i);
+  }
+}
+
+export class Standing {
+  private places: Record<Place, Claims>;
+  /** The campfire is on the beach, but its spots are kept apart from the ones for fishing. */
+  private byFire: Set<Spot>;
+
+  constructor(world: World, ground: Ground) {
+    const spare = spareRoom(world, ground);
+    const all = Object.entries(world.spots).map(([place, spots]) => [place, new Claims([...spots, ...(spare[place as PlaceId] ?? [])])]);
+    this.places = { ...Object.fromEntries(all), camp: new Claims(world.camp) } as Record<Place, Claims>;
+    this.byFire = new Set(world.camp);
+  }
+
+  /** How many have claimed a spot. */
+  on(s: Spot) { return this.claimsOf(s).on(s); }
+  claim(s: Spot) { this.claimsOf(s).change(s, 1); }
+  release(s: Spot) { this.claimsOf(s).change(s, -1); }
+  private claimsOf(s: Spot) { return this.places[this.byFire.has(s) ? 'camp' : s.place]; }
+
+  /** The best free spots of a place. */
+  free(place: Place, most: number) { return this.places[place].free(most); }
+
+  /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
+  find(places: PlaceId[], r: Rng): Spot {
+    for (const p of places) {
+      const free = this.free(p, CHOICE);
+      if (free.length) return pick(r, free);
+    }
+    // The pier has no room to squeeze in.
+    const roomy = places.filter((p) => p !== 'pier');
+    const any = () => {
+      const all = roomy.map((p) => this.places[p].spots);
+      let i = Math.floor(r() * all.reduce((n, s) => n + s.length, 0));
+      for (const s of all) { if (i < s.length) return s[i]; i -= s.length; }
+      return all[0][0];
+    };
+    return [any(), any(), any()].reduce((a, b) => (this.on(a) <= this.on(b) ? a : b));
+  }
+}
+
+/** Where to stand around a spot that is already taken: whichever of a few tries leaves the most room. */
+export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
+  // The map of what is in the way only covers the town. Out of it, level ground will do, but not in front of them, where the rock is.
+  const outOfTown = s.z < -60 || Math.abs(s.x) > 84, reach = (outOfTown ? 1.3 : 0.7) * Math.sqrt(others + 1);
+  let best = { x: s.x, y: s.y, z: s.z }, room = 0;
+  for (let k = 0; k < 6; k++) {
+    const x = s.x + between(r, -reach, reach);
+    // Anglers squeeze in further out, so that they still fish in the water.
+    const z = fishing ? s.z + r() * Math.min(reach, DEEPEST + 0.5 - s.z) : s.z + between(r, -reach, reach) * 0.7;
+    const y = fishing ? sandHeight(z) : outOfTown ? groundHeight(x, z) : ground.at(x, z);
+    if (y === null || (!fishing && Math.abs(y - s.y) > 0.3)) continue;
+    if (outOfTown && (x - s.x) * Math.sin(s.heading) + (z - s.z) * Math.cos(s.heading) > 0.2) continue;
+    const here = roomAt(x, z, room);
+    if (here > room) [best, room] = [{ x, y: fishing ? y : s.y, z }, here];
+  }
+  return best;
+}
+
+/** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
+function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): Partial<Record<PlaceId, Spot[]>> {
+  const taken = Object.values(spots).flat();
+  const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
+  /** People walk from the way in towards the middle of the square, so that stays open too. */
+  const spokes = [...new Set(spots.square.map((s) => s.node))].map((n) => [nodes[n], FOUNTAIN] as const);
+  const inTheWay = (p: { x: number; z: number }) => paths.some(([a, b]) => fromLine(p, a, b) < WALKWAY) || spokes.some(([a, b]) => fromLine(p, a, b) < WALKWAY);
+
+  /** Adds a spot, unless it is too close to another one. */
+  const add = (list: Spot[], like: Spot, x: number, z: number, heading: number, node = like.node) => {
+    const y = ground.at(x, z);
+    if (y === null || Math.abs(y - like.y) > 0.2 || camp.some((s) => Math.hypot(s.x - x, s.z - z) < BED) || [...taken, ...list].some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
+    list.push({ x, y: like.y, z, node, heading, place: like.place });
+  };
+  /** Fills the ground around some spots: first with room to spare, then in the gaps between. */
+  const fill = (around: Spot[], each: (x: number, z: number, nearest: Spot) => void) => {
+    const xs = around.map((s) => s.x), zs = around.map((s) => s.z);
+    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, z0 = Math.min(...zs) - 1, z1 = Math.max(...zs) + 1;
+    const level = ground.at(around.find((s) => ground.at(s.x, s.z) !== null)!.x, around.find((s) => ground.at(s.x, s.z) !== null)!.z)!;
+    for (const round of [0, 1, 2]) for (let j = 0; z0 + j * 0.62 <= z1; j++) for (let i = 0; x0 + i * 0.68 <= x1; i++) {
+      if ((i % 2 ? 2 : j % 2) !== round) continue;
+      const x = x0 + (i + (j % 2) / 2) * 0.68, z = z0 + j * 0.62, y = ground.at(x, z);
+      if (y === null || Math.abs(y - level) > 0.02 || inTheWay({ x, z })) continue;
+      each(x, z, around.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b)));
+    }
+  };
+
+  // The pier has room for two more at the far end.
+  const pier: Spot[] = [], end = spots.pier[spots.pier.length - 1];
+  for (const x of [-0.5, 0.5]) add(pier, end, PIER.x + x, PIER.z1 - 0.8, 0);
+
+  // Anglers only ever go further out, never back onto the sand: a third row in the water, and then the gaps in every row.
+  const beach: Spot[] = [], lines = [...new Set(spots.beach.map((s) => s.z))].sort((a, b) => a - b);
+  const first = spots.beach.filter((s) => s.z === lines[0]);
+  const wade = (z: number, dx: number) => {
+    for (const s of first) {
+      const x = s.x + dx;
+      if (![...spots.beach, ...beach].some((o) => Math.hypot(o.x - x, o.z - z) < ELBOWS - 0.01)) beach.push({ ...s, x, y: sandHeight(z), z });
+    }
+  };
+  wade(DEEPEST, 0);
+  for (const z of [DEEPEST, ...lines]) for (const dx of [0, GAP / 2]) wade(z, dx);
+
+  const dojo: Spot[] = [];
+  fill(spots.dojo, (x, z, near) => add(dojo, near, x, z, Math.PI));
+
+  // The square: next to a stall people help out there, and everywhere else they hang around.
+  const square: Spot[] = [], market: Spot[] = [], stalls = placements.filter((p) => p.model === 'market_stall');
+  fill([...spots.square, ...spots.market], (x, z) => {
+    const nearest = (list: Spot[]) => list.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+    const stall = stalls.find((s) => Math.hypot(s.x - x, s.z - z) < 3.2);
+    if (stall) add(market, nearest(spots.market), x, z, Math.atan2(stall.x - x, stall.z - z));
+    else add(square, nearest(spots.square.filter((s) => !s.sit)), x, z, Math.atan2(FOUNTAIN.x - x, FOUNTAIN.z - z));
+  });
+
+  // The platform: between the others.
+  const station: Spot[] = [];
+  for (const s of spots.station) if (s.x + 1.65 < PLATFORM.x1 - 0.5) add(station, s, s.x + 0.825, s.z, 0);
+  return { pier, beach, dojo, square, market, station };
+}
