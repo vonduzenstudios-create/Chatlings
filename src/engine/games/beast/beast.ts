@@ -704,8 +704,9 @@ export class BeastAttack implements Game {
       }
     }
     if (!this.champion && age > 3.6) {
-      const [best] = this.places();
-      const d = this.all.find((o) => o.p.c === (this.places().find(([c]) => c.userId) ?? best)[0])!;
+      // Whoever gets the gold medal.
+      const [[best]] = this.places();
+      const d = this.all.find((o) => o.p.c === best)!;
       if (d.p.task === 'playing') {
         this.champion = d;
         this.setChampion(d);
@@ -747,7 +748,7 @@ export class BeastAttack implements Game {
     const age = host.time - this.partAt;
     const done = this.part === 'fall' ? age >= FALLS : this.part === 'lost' && age >= ROARS;
     if (!done) return;
-    const places = this.places(), star = (places.find(([c]) => c.userId) ?? places[0])[0];
+    const places = this.places(), [[star]] = places;
     this.result = this.lost
       ? { places, won: "couldn't stop the beast", note: '', together: 'The beast got through', lost: true }
       : { places, won: 'beat the beast', note: `${star.name} hit it the hardest`, together: 'The town wins' };
