@@ -10,6 +10,7 @@ import { JoinPanel } from './panels/join';
 import { NameTags } from './panels/nameTags';
 import { TickerPanel } from './panels/ticker';
 import { TitlePanel } from './panels/title';
+import { WeatherPanel } from './panels/weather';
 
 /** Text panels don't need redrawing on every frame. Name tags and the ticker do. */
 const PANELS_EVERY_MS = 200;
@@ -33,6 +34,7 @@ export class StreamScreen implements StreamUi {
   private readonly events: EventsPanel;
   private readonly ticker: TickerPanel;
   private readonly title: TitlePanel;
+  private readonly weather: WeatherPanel;
   private readonly brawl: BrawlPanel;
 
   constructor(private readonly root: HTMLElement, source: StreamSource) {
@@ -43,6 +45,7 @@ export class StreamScreen implements StreamUi {
       alt: el('section', 'panel p-alt', this.altView),
       events: el('section', 'panel p-events'),
       join: el('section', 'panel p-join'),
+      weather: el('section', 'panel p-weather'),
       caption: el('section', 'panel p-caption'),
       ticker: el('section', 'panel p-ticker'),
     };
@@ -51,6 +54,7 @@ export class StreamScreen implements StreamUi {
     root.replaceChildren(this.stage);
 
     this.tags = new NameTags(tagLayer);
+    this.weather = new WeatherPanel(this.panels.weather);
     this.caption = new CaptionPanel(this.panels.caption);
     this.alt = new AltLabelPanel(this.panels.alt);
     this.events = new EventsPanel(this.panels.events);
@@ -74,6 +78,7 @@ export class StreamScreen implements StreamUi {
     this.sincePanels += dt;
     if (this.sincePanels >= PANELS_EVERY_MS) {
       this.sincePanels = 0;
+      this.weather.update(state);
       this.caption.update(state.main);
       this.alt.update(state.alt);
       this.events.update(state);
@@ -82,7 +87,7 @@ export class StreamScreen implements StreamUi {
     // Every frame, because a health bar has to drop when the blow lands.
     this.stage.classList.toggle('has-call', this.brawl.update(state.brawl, dt));
     if (!this.measurable) return;
-    this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea()], dt);
+    this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea(), ...this.weatherArea()], dt);
     this.ticker.frame(openEvent(state)?.name ?? null, dt);
   }
 
@@ -99,6 +104,12 @@ export class StreamScreen implements StreamUi {
     const { size } = this.caption;
     const { caption, main } = this.layout;
     return size ? [{ x: caption.x - main.x, y: caption.y + caption.h - size.h - main.y, ...size }] : [];
+  }
+
+  private weatherArea(): Rect[] {
+    const { width: w } = this.weather;
+    const { weather, main } = this.layout;
+    return w ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
   }
 
   /** The health bars and names along the top of the main camera. */

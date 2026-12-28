@@ -1,6 +1,6 @@
 import { onRoad, type Ground } from '../brawl/ground';
 import type { Character } from './character';
-import { RAIL_Z } from './world';
+import { PIER, RAIL_Z, SHORE_Z } from './world';
 
 /**
  * Keeps people from walking through each other. Everyone sticks to the route they are on and only ever steps to
@@ -207,6 +207,8 @@ export class Crowd {
   private canStand(x: number, z: number, level: number | null): boolean {
     // The boards over the railway. The people who work out where fights fit don't count that as ground.
     if (Math.abs(z - RAIL_Z) < 2.7) return Math.abs(x) < 4 || Math.abs(x - 24) < 4;
+    // Nor do they count the shallows, where the anglers wade.
+    if (z > SHORE_Z + 1.5 && Math.abs(x - PIER.x) > PIER.halfWidth + 0.5) return z < SHORE_Z + 6;
     const y = this.ground.at(x, z);
     return y !== null && (level === null || Math.abs(y - level) < 0.3);
   }

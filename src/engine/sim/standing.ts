@@ -1,12 +1,16 @@
 import type { PlaceId } from '../../shared';
 import { fromLine, type Ground } from '../brawl/ground';
 import { between, pick, type Rng } from './rng';
-import { FOUNTAIN, PIER, PLATFORM, SHORE_Z, type Spot, type World } from './world';
+import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
 
 /** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
 
 /** How close together people stand when a place is full. */
 const ELBOWS = 0.66;
+/** The furthest into the sea anybody wades: up to the waist. */
+const DEEPEST = SHORE_Z + 5.3;
+/** Distance between two anglers in a row. */
+const GAP = 1.33;
 /** Room to leave round those who sleep by the campfire. */
 const BED = 1.6;
 /** Room to leave on either side of a path. */
@@ -72,8 +76,10 @@ export class Standing {
       const free = this.free(p, CHOICE);
       if (free.length) return pick(r, free);
     }
+    // The pier has no room to squeeze in.
+    const roomy = places.filter((p) => p !== 'pier');
     const any = () => {
-      const all = places.map((p) => this.places[p].spots);
+      const all = roomy.map((p) => this.places[p].spots);
       let i = Math.floor(r() * all.reduce((n, s) => n + s.length, 0));
       for (const s of all) { if (i < s.length) return s[i]; i -= s.length; }
       return all[0][0];
@@ -83,15 +89,17 @@ export class Standing {
 }
 
 /** Where to stand around a spot that is already taken: whichever of a few tries leaves the most room. */
-export function squeezeIn(s: Spot, others: number, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
+export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
   const reach = 0.7 * Math.sqrt(others + 1);
   let best = { x: s.x, y: s.y, z: s.z }, room = 0;
   for (let k = 0; k < 6; k++) {
-    const x = s.x + between(r, -reach, reach), z = s.z + between(r, -reach, reach) * 0.7;
-    const y = ground.at(x, z);
-    if (y === null || Math.abs(y - s.y) > 0.3) continue;
+    const x = s.x + between(r, -reach, reach);
+    // Anglers squeeze in further out, so that they still fish in the water.
+    const z = fishing ? s.z + r() * Math.min(reach, DEEPEST + 0.5 - s.z) : s.z + between(r, -reach, reach) * 0.7;
+    const y = fishing ? sandHeight(z) : ground.at(x, z);
+    if (y === null || (!fishing && Math.abs(y - s.y) > 0.3)) continue;
     const here = roomAt(x, z, room);
-    if (here > room) [best, room] = [{ x, y: s.y, z }, here];
+    if (here > room) [best, room] = [{ x, y: fishing ? y : s.y, z }, here];
   }
   return best;
 }
@@ -123,17 +131,21 @@ function spareRoom({ spots, camp, nodes, placements }: World, ground: Ground): P
     }
   };
 
-  // The pier: between the regulars, and along the far end.
+  // The pier has room for two more at the far end.
   const pier: Spot[] = [], end = spots.pier[spots.pier.length - 1];
-  for (const s of spots.pier) for (const dz of [-1, 1]) if (s.z + dz > PIER.z0 + 3 && s.z + dz < PIER.z1 - 0.5) add(pier, s, s.x, s.z + dz, s.heading);
   for (const x of [-0.5, 0.5]) add(pier, end, PIER.x + x, PIER.z1 - 0.8, 0);
 
-  // The beach: closer rows behind the water's edge, leaving the walk along the sand open.
-  const beach: Spot[] = [], sand = [...new Set(spots.beach.map((s) => s.node))];
-  for (const z of [SHORE_Z - 1.2, SHORE_Z - 2.9, SHORE_Z - 3.75]) for (const n of sand) for (let k = -2; k < 2; k++) {
-    const x = nodes[n].x + 0.5 + k;
-    if (Math.abs(x - PIER.x) > PIER.halfWidth + 0.9) add(beach, spots.beach[0], x, z, 0, n);
-  }
+  // Anglers only ever go further out, never back onto the sand: a third row in the water, and then the gaps in every row.
+  const beach: Spot[] = [], lines = [...new Set(spots.beach.map((s) => s.z))].sort((a, b) => a - b);
+  const first = spots.beach.filter((s) => s.z === lines[0]);
+  const wade = (z: number, dx: number) => {
+    for (const s of first) {
+      const x = s.x + dx;
+      if (![...spots.beach, ...beach].some((o) => Math.hypot(o.x - x, o.z - z) < ELBOWS - 0.01)) beach.push({ ...s, x, y: sandHeight(z), z });
+    }
+  };
+  wade(DEEPEST, 0);
+  for (const z of [DEEPEST, ...lines]) for (const dx of [0, GAP / 2]) wade(z, dx);
 
   const dojo: Spot[] = [];
   fill(spots.dojo, (x, z, near) => add(dojo, near, x, z, Math.PI));

@@ -62,6 +62,14 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
 - **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
 
+## Seasons and weather
+
+`src/engine/sim/climate.ts` works out the hour, the season and the weather from the town's age and nothing else. The age is saved, so all of it carries on after a restart. A day lasts 16 minutes and a season 10 days, which is 2 hours and 40 minutes. How likely each kind of weather is per season is a table in the same file.
+
+- For trying things out, end the page address in `?season=winter&weather=snow&hour=20`, or use the "Season" and "Weather" buttons in the pretend chat. The weathers are `clear`, `cloudy`, `windy`, `fog`, `shower`, `thunder`, `snow` and `blizzard`.
+- `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
+- During an arena battle the sky clears, because the battle has a storm of its own.
+
 ## Nights
 
 `src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.
