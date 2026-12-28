@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { PLOTS } from '../sim/plots';
+import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { CAR_SPACING, trainAt } from '../sim/transit';
@@ -39,7 +41,7 @@ export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THR
 }
 
 /** Follows a focus point softly, but never lets a teleport smear across the screen. */
-class Tracker {
+export class Tracker {
   readonly point: THREE.Vector3;
   private goal = new THREE.Vector3();
   constructor(private s: Surroundings, private ids: number[], private seconds: number) { this.point = focusOf(s, ids, new THREE.Vector3()); }
@@ -51,7 +53,7 @@ class Tracker {
   }
 }
 
-const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
+export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
 
 export interface OrbitOptions { angle: number; radius: number; height: number; turn: number; fov: number; push?: number; rise?: number; seconds: number }
 
@@ -161,6 +163,8 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
 }
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+/** A point at the scrapyard, as seen from its gate. */
+const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, z }), y: PLOTS.scrapyard.y + y });
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -193,7 +197,13 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
   mine: [{ from: { eye: V(106, 34, -160), at: V(80, 22, -188) }, to: { eye: V(94, 28, -163), at: V(80, 23, -188) } }],
   kitchen: [{ from: { eye: V(72, 8, 32), at: V(60, 1, 13) }, to: { eye: V(64, 5, 29), at: V(60, 1.4, 13) } }],
-  scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
+  scrapyard: [
+    // In through the gate, under the sign.
+    { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },
+    // Over the heap, with the dog's back in front and everybody it is about to see beyond.
+    { from: { eye: yard(5.5, 7.5, -16.5), at: yard(-0.5, 0.6, 1) }, to: { eye: yard(-3.5, 6.4, -16), at: yard(0.5, 0.6, 2.5) } },
+    { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
+  ],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */

@@ -349,8 +349,10 @@ function toBlocker(p: Placement): Blocker[] {
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];
   // The platform is only a roof on posts, so just its middle blocks the view.
-  const d = p.model === 'platform' ? 1.4 : m.d;
-  const w = m.w * p.scale + 0.6, dd = d * p.scale + 0.6;
+  const deep = p.model === 'platform' ? 1.4 : m.d;
+  // Boxes lie square to the compass, so only a quarter turn makes a difference.
+  const [wide, d] = Math.abs(Math.sin(p.yaw)) > 0.9 ? [deep, m.w] : [m.w, deep];
+  const w = wide * p.scale + 0.6, dd = d * p.scale + 0.6;
   return [{ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, h: p.y + m.h * p.scale }];
 }
 

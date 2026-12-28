@@ -110,6 +110,7 @@ function hipsAt(p: Pose, y: number, z: number, lean: number) {
 export type AnyClip = Clip | 'doze';
 
 export const CLIPS: Record<AnyClip, ClipInfo> = {
+  sneak: { seconds: 1.3, mood: 'gasp', pose(p, u) { walk(p, u, 0.6); p.chest.x += 0.5; } },
   doze: {
     seconds: 4, mood: 'calm',
     pose(p, u) {

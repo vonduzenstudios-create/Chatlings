@@ -53,6 +53,7 @@ export const TOOLS = {
     if (s.mid) for (const y of [0.186, 0.216]) s.at(0.036, y, 0.02, () => s.cyl(0, 0, 0, 0.012, 0.011, 0.007, metal(C.steelDark), { seg: 10 }), { rx: Math.PI / 2 });
     s.ball(-0.022, 0.2, 0.014, [0.013, 0.013, 0.006], lit(0xfff6d8, Glow.always), { seg: 8 });
   }),
+  'cardboard-box': (s) => s.bone(B.root, () => s.box(0, 0.15, 0, 0.8, 0.95, 0.8, C.woodLight)),
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });
     if (!s.mid) return;

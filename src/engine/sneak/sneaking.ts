@@ -13,7 +13,7 @@ import { isInner, type Cover, type Point, type YardPlan } from './yard';
  */
 
 /** Seconds. The dog sleeps, lifts an ear, looks around, and goes back to sleep. */
-const DOG = { sleeps: [11, 26], stirs: 1.7, looks: [4.5, 7.5], barks: 3.2 } as const;
+const DOG = { sleeps: [15, 32], stirs: 1.7, looks: [4.5, 7.5], barks: 3.2 } as const;
 
 /** Turns: how many people may be inside at once, and one more for every so many who wait. */
 const INSIDE = 12, MORE_PER = 20, MOST_INSIDE = 24;
@@ -25,8 +25,8 @@ const PLAYERS_FIRST = 60;
 const TIPTOE = 0.95, DASH = 2.6, BOLT = 4.6, STROLL = 1.7;
 
 /** How likely the dog is to spot someone each time it looks around, before Stealth counts. */
-const SPOTTED = { inTheOpen: 0.62, byTheDog: 0.74, hidden: 0.05 };
-/** A master is spotted this much less often. */
+const SPOTTED = { inTheOpen: 0.5, byTheDog: 0.6, hidden: 0.03 };
+/** A master is spotted this much less often. The first hundred points count for a third of it, so that practice shows. */
 const MASTERY = 0.7;
 /** Under a cardboard box, people are spotted this much less often. */
 const IN_A_BOX = 0.3;
@@ -34,7 +34,7 @@ const IN_A_BOX = 0.3;
 const CLATTER = 0.055;
 
 /** What a trip is worth. It counts the time since the last one, so a long queue costs nobody anything. */
-const HAUL = { coinsPerMinute: 7, coinsForMastery: 9, lootPerMinute: 0.09, most: 8, least: 0.8, bonus: 25 };
+const HAUL = { coinsPerMinute: 7, coinsForMastery: 10, lootPerMinute: 0.13, most: 8, least: 0.8, bonus: 25 };
 /** Extra practice for getting out unseen, in minutes. */
 const LESSON = 0.4;
 
@@ -264,7 +264,7 @@ export class Scrapyard {
     if (s.step < 0 && s.dir === 1) s.step = 0;
     const goal = s.step < 0 ? plan.start : s.step >= lane.covers.length ? this.freest(lane.picks, s) : this.freest(lane.covers[s.step].spots, s);
     s.way = plan.way(s.c, goal);
-    if (resumed || this.dog.mood !== 'asleep' || host.random() > CLATTER * (1 - 0.8 * this.mastery(s))) return;
+    if (resumed || this.dog.mood !== 'asleep' || host.random() > CLATTER * (1 - 0.8 * Math.sqrt(this.mastery(s)))) return;
     // Something was lying there.
     if (this.dog.since + 6 > host.time) return;
     if (s.c.userId) host.emit(PRIORITY.progress, 'sneak', [s.c], `trod on ${withArticle(pick(host.random, CLATTERS))} and woke the scrapyard dog`);
@@ -303,7 +303,7 @@ export class Scrapyard {
     const { host, dog } = this;
     if (dog.mood !== 'awake' || s.task === 'bolting' || s.task === 'waiting' || s.task === 'returning') return;
     const base = s.task === 'hiding' ? SPOTTED.hidden : isInner(s.lane) ? SPOTTED.byTheDog : SPOTTED.inTheOpen;
-    if (this.plan.depthOf(s.c) < 0 || host.random() > base * (1 - MASTERY * this.mastery(s)) * (s.inBox ? IN_A_BOX : 1)) return;
+    if (this.plan.depthOf(s.c) < 0 || host.random() > base * (1 - MASTERY * Math.sqrt(this.mastery(s))) * (s.inBox ? IN_A_BOX : 1)) return;
     this.setDog('barking', DOG.barks, s.c.id);
     s.task = 'bolting';
     s.inBox = s.dashing = false;

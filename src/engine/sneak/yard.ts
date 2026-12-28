@@ -60,6 +60,7 @@ const LINE = 9.4;
 const BESIDE = [0, 0.75, -0.75];
 /** Half the width of a person. */
 const BODY = 0.32;
+const SKIN = 0.02;
 
 export interface Cover { name: string; /** Where to crouch, best place first. */ spots: Point[] }
 export interface Lane { covers: Cover[]; picks: Point[] }
@@ -148,12 +149,14 @@ function hidingPlaces(t: CoverPlan): Point[] {
   const { w, d } = MODELS[t.model], k = t.scale ?? 1;
   const away = { x: t.x - DOG.x, z: t.z - DOG.z }, length = Math.hypot(away.x, away.z);
   const x = away.x / length, z = away.z / length;
-  // From the middle of the thing to its edge in that direction, and an arm's length more.
-  const edge = Math.min((w * k) / 2 / Math.max(0.01, Math.abs(x)), (d * k) / 2 / Math.max(0.01, Math.abs(z))) + BODY + 0.12;
-  return BESIDE.map((side) => ({ x: t.x + x * edge - z * side, z: t.z + z * edge + x * side }));
+  const touches = (p: Point) => Math.abs(p.x - t.x) < (w * k) / 2 + BODY + SKIN && Math.abs(p.z - t.z) < (d * k) / 2 + BODY + SKIN;
+  return BESIDE.map((side) => {
+    const p = { x: t.x - z * side, z: t.z + x * side };
+    while (touches(p)) { p.x += x * 0.05; p.z += z * 0.05; }
+    return p;
+  });
 }
 
-const SKIN = 0.02;
 /** Does the straight line between two points go through a box? Touching the edge doesn't count. */
 function crosses(b: Box, p: Point, q: Point): boolean {
   let t0 = 0, t1 = 1;

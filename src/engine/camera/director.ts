@@ -12,6 +12,7 @@ import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial } from './aerials';
 import { arenaPart, arenaRig, arenaTitle, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
+import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -49,7 +50,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14, sneak: 3 };
 const INTERRUPTS = 74;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
@@ -519,7 +520,10 @@ export class Director {
     };
 
     const side = random() < 0.5 ? 1 : -1;
-    const options: [string, number, () => Rig | null][] = this.isPacked(f)
+    const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
+    const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
+      ? [withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      : this.isPacked(f)
       ? [['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
       : ids.length > 1
       ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]
