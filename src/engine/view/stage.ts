@@ -13,13 +13,13 @@ import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
+import { GuardDogView } from './guardDog';
 import { WeatherView } from './weather';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
-const WALK_CLIP_SPEED = 1.5;
-const RUN_CLIP_SPEED = 3.3;
-const PANIC_CLIP_SPEED = 4.4;
+/** Metres per second that match each way of walking at its normal speed. */
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -44,6 +44,7 @@ export class Stage {
   private traffic: Traffic;
   readonly wildlife: Wildlife;
   private arena: ArenaView;
+  private dog = new GuardDogView();
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
@@ -59,7 +60,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.wildlife = new Wildlife(models.animals, world);
@@ -98,7 +99,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'dog'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -114,6 +115,7 @@ export class Stage {
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.games.update(dt, time, game, people);
+    this.dog.update(dt, time, dog, people, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     this.finds.update(time, people, eyes);
@@ -149,18 +151,21 @@ export class Stage {
     if (!p.visible) return;
     const lift = this.liftOf(p.id, time);
     crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
-    const clip = lift > 0.05 ? 'float' : clipFor(p.pose, p.id, time);
-    if (clip !== f.clip) {
-      f.clip = clip;
+    const clip = lift > 0.05 ? 'float' : clipFor(p, time);
+    const rate = clip in PACES ? p.speed / PACES[clip]! : 1;
+    // The same clip again, when it stops or goes on.
+    const key = rate ? clip : `${clip}, held`;
+    if (key !== f.clip) {
+      f.clip = key;
       const blow = BLOWS.has(p.pose);
       if (p.pose === 'hit') f.hitAt = time;
       crowd.play(f.index, clip, {
         fade: blow ? 0.08 : 0.25,
-        speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : clip === 'run' ? p.speed / RUN_CLIP_SPEED : clip === 'panic' ? p.speed / PANIC_CLIP_SPEED : 1,
+        speed: rate,
         // Blows have to land when the battle says they do.
         from: blow ? 0 : undefined,
       });
-    } else if (clip === 'walk' && p.speed !== f.speed) crowd.play(f.index, clip, { speed: p.speed / WALK_CLIP_SPEED });
+    } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
@@ -195,6 +200,7 @@ export class Stage {
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       this.models.animals.prepare(camera, r.height * ratio);
+      this.dog.prepare(camera);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
@@ -219,13 +225,14 @@ function lookOf(p: Person): FigureLook {
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null };
 }
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box' };
 
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
-function clipFor(pose: Pose, id: number, time: number): Clip {
+function clipFor({ pose, id, speed }: Person, time: number): Clip {
   const turn = (every: number) => Math.floor((time + id * 1.37) / every) * 7919 + id * 104729;
+  const moving = speed > 0;
   switch (pose) {
     case 'walk': return 'walk';
     case 'fish': return 'fish';
@@ -243,6 +250,10 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
+    // Holding still is the same as tiptoeing, stopped in the middle of a step.
+    case 'sneak': case 'freeze': return 'sneak';
+    case 'box': return moving ? 'shuffle' : 'crouch';
+    case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }

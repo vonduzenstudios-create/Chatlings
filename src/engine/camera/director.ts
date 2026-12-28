@@ -16,6 +16,7 @@ import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRi
 import type { GameSpot } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
+import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -57,7 +58,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, sneak: 3 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -393,11 +394,12 @@ export class Director {
     if (m.kind === 'birth') return this.birthShot(m);
     if (m.kind === 'winner') return this.winnerShot(m);
     if (m.kind === 'loot') return this.lootShot(op, m);
-    const shot = this.personShot(op, m.subjects, () => m.caption, m.score);
-    if (shot && m.subjects.length > 1) {
-      // Once they have finished, say what the first of them is doing instead.
-      const kind = people[m.subjects[0]].pose;
-      shot.caption = () => (people[m.subjects[0]].pose === kind ? m.caption : sentence(people[m.subjects[0]]));
+    const ids = [...m.subjects], first = people[ids[0]], { pose } = first;
+    const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length ? m.caption : sentence(first)), m.score);
+    if (shot && ids.length > 1) {
+      // Once they have finished, stay with the first of them and say what they are doing instead.
+      const { rig } = shot;
+      shot.rig = { move(t, dt, out) { if (first.pose !== pose) ids.length = 1; rig.move(t, dt, out); } };
     }
     return shot;
   }
@@ -707,7 +709,10 @@ export class Director {
     };
 
     const side = random() < 0.5 ? 1 : -1;
-    const options: [string, number, () => Rig | null][] = this.isPacked(f)
+    const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
+    const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
+      ? [withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      : this.isPacked(f)
       ? [['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
       : ids.length > 1
       ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]

@@ -2,6 +2,7 @@ import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temper
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Player } from '../games/game';
+import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
 import type { Spot } from './world';
 
@@ -121,6 +122,8 @@ export interface Character {
   bestArenaFinish: number | null;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
+  /** Set while they are at the scrapyard for its dog, which moves them about. */
+  sneak: Sneaker | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */
