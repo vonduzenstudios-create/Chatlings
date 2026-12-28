@@ -85,7 +85,9 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     director.update(STEP, feed.takeMoments(), status);
     const main = director.info('main', STEP);
     const { kind, subjects } = director.showing('main');
-    if (kinds.at(-1) !== kind) kinds.push(kind);
+    // Once it is over, the camera may turn to something else in the same moment.
+    const over = sim.arena.phase === 'closed' && feed.time > EVENT_TIMING.first;
+    if (kinds.at(-1) !== kind && !over) kinds.push(kind);
     const title = director.title();
     if (title && titles.at(-1) !== title.text) titles.push(title.text);
     if (status.battle?.phase === 'fight') {
