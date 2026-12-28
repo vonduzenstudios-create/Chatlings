@@ -25,15 +25,16 @@ export function startWebsite(town: TownApi, env: Env = process.env): Server {
   return createServer(app).listen(port, '127.0.0.1', () => console.log(`Player website, for this computer only: ${siteUrl}/`));
 }
 
-/** Connects the town to the online player website. Does nothing without the secret key, which town.env holds. */
-export function connectOnline(town: TownApi, env: Env = process.env): TownLink | null {
+/** Where the database is, and the secret key to it, which town.env holds. Null on a computer without the key. */
+export function databaseFrom(env: Env = process.env): { url: string; secretKey: string } | null {
   const secretKey = env.SUPABASE_SECRET_KEY?.trim();
   const url = env.SUPABASE_URL?.trim() || SUPABASE_URL;
-  if (!secretKey || !url) {
-    console.log('Online website: not connected, because this computer has no key for it yet.');
-    return null;
-  }
-  const link = new TownLink({ town, url, secretKey, run: `${Date.now()}` });
+  return secretKey && url ? { url, secretKey } : null;
+}
+
+/** Connects the town to the online player website. */
+export function connectOnline(town: TownApi, database: { url: string; secretKey: string }, run: string): TownLink {
+  const link = new TownLink({ town, ...database, run });
   link.start();
   return link;
 }

@@ -29,7 +29,7 @@ The page and the town never talk to each other directly, so nobody connects to t
 - **Sign-in** is Supabase's Twitch provider. The database finds a player's character by the Twitch id in `auth.identities`, never by `user_metadata`, which players can edit.
 - **The town** calls `town_sync`: it hands over characters and gets back who is watching and which changes were asked for. Someone who has the page open gets news every 3 seconds, everybody else every 5 minutes.
 - **The page** calls `my_character` every 5 seconds while it is visible, and `wear` or `restyle` to change clothes or looks. The town has the last word on both.
-- **Restarts:** the town doesn't save characters yet, so `town_sync` clears the table when a new run of the town begins. Remove that when saving arrives.
+- **Restarts:** pages keep showing the characters while the town is off. When it starts again, `town_load` drops the pages of characters that were never saved. Saving itself is in `server/saves.ts`.
 - **Publishing:** `.github/workflows/player-website.yml` publishes every change on the main branch.
 
 Set up once:

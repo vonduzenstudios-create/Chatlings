@@ -1,40 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ItemId, Slot } from '../../src/shared';
+import { ask, testDatabase, uuid } from '../../supabase/testDatabase';
 import { DemoTown } from '../shared/demoTown';
 import { TownLink } from './townLink';
 
-/** The parts of Supabase that the migrations lean on. */
-const SUPABASE = `
-  create role anon; create role authenticated; create role service_role;
-  create schema auth;
-  create table auth.identities (user_id uuid, provider text, provider_id text);
-  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
-  grant usage on schema auth, public to anon, authenticated, service_role;
-`;
-const uuid = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
-const migrations = new URL('../../supabase/migrations/', import.meta.url);
-
 let db: PGlite;
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(SUPABASE);
-  for (const file of readdirSync(migrations).sort()) await db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  db = await testDatabase();
   await db.exec(`insert into auth.identities values
     ('${uuid(1)}', 'twitch', 'demo-jorm'), ('${uuid(2)}', 'twitch', 'demo-kiki'), ('${uuid(3)}', 'email', 'demo-jorm')`);
 });
-beforeEach(() => db.exec('delete from private.characters; delete from private.visits; delete from private.town'));
+beforeEach(() => db.exec('delete from private.characters; delete from private.visits; delete from private.town; delete from private.saves'));
 
-/** Runs one query the way Supabase does for a request: as a role, and as a signed-in person. */
-async function as<T = any>(role: string, person: number, sql: string, values: unknown[] = []): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.query("select set_config('test.uid', $1, true)", [person ? uuid(person) : '']);
-    await tx.exec(`set local role ${role}`);
-    const { rows } = await tx.query<{ answer: T }>(`select ${sql} as answer`, values);
-    return rows[0]!.answer;
-  });
-}
+const as = <T = any>(role: string, person: number, sql: string, values: unknown[] = []) => ask<T>(db, role, person, sql, values);
 const look = (person: number, known: string | null = null) => as('authenticated', person, 'public.my_character($1)', [known]);
 const wear = (person: number, slot: Slot | 'tail', item: ItemId | null) => as('authenticated', person, 'public.wear($1, $2)', [slot, item]);
 
