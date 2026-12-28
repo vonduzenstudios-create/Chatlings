@@ -31,8 +31,12 @@ export type EventDef = Contest | ArenaEvent;
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
  * The gold rush needs time for a train ride.
+ *
+ * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
+ * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
+ * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 150 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 150, forgives: 5 };
 
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },

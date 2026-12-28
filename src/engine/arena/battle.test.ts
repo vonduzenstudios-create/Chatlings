@@ -3,6 +3,7 @@ import type { CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
+import { islandSize } from './island';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 const OPENS = EVENT_TIMING.first - EVENT_TIMING.arenaGathers;
@@ -69,6 +70,42 @@ describe('the arena', () => {
     expect(c.bestArenaFinish).toBeGreaterThanOrEqual(1);
   });
 
+  it('takes whoever is a few seconds late, because the stream lags, and then closes', () => {
+    const sim = new Sim({ seed: 5 });
+    const events: GameEvent[] = [];
+    sim.onEvent((e) => events.push(e));
+    for (const name of ['Ann', 'Bo', 'Cy']) say(sim, name, 'birth');
+    say(sim, 'Ann', 'arena');
+    sim.tick(EVENT_TIMING.first + EVENT_TIMING.forgives - 0.5 - sim.time);
+    expect(sim.arena.phase).toBe('lift-off');
+    const before = sim.arena.entered;
+    // Twice, as people do.
+    const bo = say(sim, 'Bo', 'arena')!;
+    say(sim, 'Bo', 'arena');
+    expect(sim.arena.entered).toBe(before + 1);
+    expect(sim.schedule.live!.joined.size).toBe(before + 1);
+    sim.tick(1);
+    // Too late, so this one counts for the next battle.
+    const cy = say(sim, 'Cy', 'arena')!;
+    expect(cy.arena).toBeNull();
+    expect(sim.arena.entered).toBe(before + 1);
+    expect(events.filter((e) => e.kind === 'event-start').map((e) => e.text)).toEqual([`Arena has closed its entries. ${before + 1} are going up`]);
+    battle(sim);
+    expect(bo.bestArenaFinish).toBeGreaterThanOrEqual(1);
+    expect(bo.bestArenaFinish).toBeLessThanOrEqual(before + 1);
+    expect(sim.arena.left).toBe(1);
+  });
+
+  it('makes the island fit a crowd that enters late', () => {
+    const sim = new Sim({ seed: 6 });
+    for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
+    sim.tick(EVENT_TIMING.first + 1 - sim.time);
+    for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'arena');
+    sim.tick(EVENT_TIMING.forgives);
+    expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
+    expect(sim.arena.island.r).toBe(islandSize(sim.arena.entered));
+  });
+
   it('counts everyone who enters once, and lists the latest', () => {
     const sim = new Sim({ residents: 0 });
     const feed = new LocalFeed(sim);
@@ -83,6 +120,7 @@ describe('the arena', () => {
     expect(feed.status().entrants.map((e) => e.name)).toEqual(['Bo', 'Ann']);
     sim.tick(EVENT_TIMING.arenaGathers);
     expect(feed.status().arena).toMatchObject({ phase: 'lift-off', entered: 2 });
+    sim.tick(EVENT_TIMING.forgives);
     // Too late for this one.
     say(sim, 'Cy', 'arena');
     say(sim, 'Bo', 'arena');
@@ -132,11 +170,15 @@ describe('the arena', () => {
   });
 
   it('gives a sneak a small edge, and practice', () => {
-    const sim = new Sim({ seed: 3 });
-    for (let i = 0; i < 60; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
-    battle(sim);
-    expect(sim.characters.some((c) => (c.skills.Stealth ?? 0) > 0)).toBe(true);
-  });
+    // In about one battle in three nobody hides for long enough to learn something.
+    const learned = [1, 2, 3, 4, 5, 6, 7, 8].some((seed) => {
+      const sim = new Sim({ seed });
+      for (let i = 0; i < 60; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+      battle(sim);
+      return sim.characters.some((c) => (c.skills.Stealth ?? 0) > 0);
+    });
+    expect(learned).toBe(true);
+  }, 60_000);
 
   it('is called off when nobody can fight, and the next event still comes', () => {
     const sim = new Sim({ residents: 0 });

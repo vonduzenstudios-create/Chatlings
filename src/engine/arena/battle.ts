@@ -1,6 +1,6 @@
 import { MAX_SKILL, PRIORITY, type GameEvent, type Item, type ItemId, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
-import type { OpenEvent } from '../sim/events';
+import { EVENT_TIMING, type OpenEvent } from '../sim/events';
 import { rollGrade, rollLoot } from '../sim/loot';
 import { between, type Rng } from '../sim/rng';
 import type { Moment } from '../sim/sim';
@@ -97,6 +97,8 @@ export class Arena {
   /** Everyone who is not in the town right now, winners and losers included. */
   private away: Fighter[] = [];
   private open: OpenEvent | null = null;
+  /** Still taking late entries, though the first are on their way up. */
+  private forgiving = false;
   /** Players who typed !arena while it was closed. They enter as soon as it opens. */
   private early = new Set<number>();
   private volunteers: { id: number; at: number }[] = [];
@@ -116,6 +118,7 @@ export class Arena {
   /** A player asks to fight. Too early or too late counts for the next battle. */
   enter(c: Character) {
     if (this.phase === 'entries') this.join(c);
+    else if (this.forgiving) this.joinLate(c);
     else this.early.add(c.id);
   }
 
@@ -125,6 +128,17 @@ export class Arena {
     joined.add(c.id);
     this.entrants.unshift({ id: c.id, at: this.host.time });
     this.entrants.length = Math.min(this.entrants.length, 6);
+  }
+
+  /** Straight into a beam, behind the others. */
+  private joinLate(c: Character) {
+    if (this.open!.joined.has(c.id)) return;
+    this.join(c);
+    const f = this.call(c);
+    f.delay = 0;
+    this.away.push(f);
+    this.fighting.push(f);
+    this.entered = this.left = this.fighting.length;
   }
 
   openEntries(event: OpenEvent) {
@@ -144,7 +158,7 @@ export class Arena {
     this.early.clear();
   }
 
-  /** Entries close and the beams come down. False when there is nobody to fight. */
+  /** The countdown is over and the beams come down. False when there is nobody to fight. */
   liftOff(): boolean {
     const { host } = this;
     const { joined } = this.open!;
@@ -157,12 +171,21 @@ export class Arena {
     }
     const chosen = [...joined].map((id) => host.characters[id]);
     this.star = this.pickStar(chosen).id;
-    this.away.push(...(this.fighting = chosen.map((c) => this.call(c))));
+    this.fighting = chosen.map((c) => this.call(c));
+    this.away.push(...this.fighting);
     this.entered = this.left = chosen.length;
-    this.island = islandOf({ r: islandSize(chosen.length), seed: Math.floor(host.random() * 1e6) });
-    this.cells = Array.from({ length: this.island.side ** 2 }, () => []);
     this.setPhase('lift-off');
+    this.forgiving = true;
     return true;
+  }
+
+  /** From here on nobody gets in, so the island can be made to fit. */
+  private closeEntries() {
+    const { host, entered } = this;
+    this.forgiving = false;
+    this.island = islandOf({ r: islandSize(entered), seed: Math.floor(host.random() * 1e6) });
+    this.cells = Array.from({ length: this.island.side ** 2 }, () => []);
+    host.announce('Arena', `has closed its entries. ${entered.toLocaleString('en')} are going up`, 'event-start');
   }
 
   /** Someone out in the open, and a player if there is one. */
@@ -203,6 +226,7 @@ export class Arena {
     const lasted = (seconds: number) => time - this.phaseAt >= seconds;
     let over = false;
     if (this.phase === 'entries') while (this.volunteers.length && this.volunteers[0].at <= time) this.join(this.host.characters[this.volunteers.shift()!.id]);
+    if (this.forgiving && lasted(Math.min(EVENT_TIMING.forgives, ARENA_TIMING.lift))) this.closeEntries();
     if (this.phase === 'lift-off' && lasted(ARENA_TIMING.lift)) this.drop();
     if (this.phase === 'drop' && lasted(ARENA_TIMING.drop)) this.begin();
     // Leftover weapons are cleared away before the cameras close in on the winner.

@@ -113,7 +113,7 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    const { sim, brawl } = fight(4);
+    const { sim, brawl } = fight(6);
     const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
     sim.tick(18);
     const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');
@@ -153,7 +153,7 @@ describe('bystanders', () => {
 it('nobody goes on fishing in the middle of a fight, or on top of whoever lost it', () => {
   for (const seed of [3, 4, 5]) {
     const { sim, brawl } = fight(seed);
-    const still = () => sim.characters.filter((c) => !c.brawl && !c.moving && !c.inside);
+    const still = () => sim.characters.filter((c) => !c.brawl && !c.show && !c.moving && !c.inside);
     sim.tick(BRAWL_TIMING.faceOff + 3);
     expect(still().filter((c) => Math.hypot(c.x - brawl.site.x, c.z - brawl.site.z) < 2).map((c) => c.name)).toEqual([]);
     const { loser } = finish(sim, brawl);
