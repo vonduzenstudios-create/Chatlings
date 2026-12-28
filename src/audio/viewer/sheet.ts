@@ -4,7 +4,7 @@ import { Orchestra, Playing } from '../band/player';
 import { TUNES, type StingerId, type Tune } from '../band/tunes';
 import { Desk, toBuffer } from '../desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from '../effects/library';
-import { babble, grunt, voiceOf } from '../effects/voices';
+import { babble, grunt, shout, sob, voiceOf } from '../effects/voices';
 import { DEFAULT_MIX } from '../mix';
 
 /** Everything there is to hear, with a button each. Run `npm run dev` and open sounds.html. */
@@ -15,17 +15,17 @@ const band = new Orchestra({ ctx, out: desk.into('music'), echo: desk.echo });
 const { random } = Math;
 
 const FANFARES: Record<StingerId, string> = {
-  eventStart: 'An event begins', winner: 'Somebody won', arenaCall: 'The arena opens', lastTwo: 'The last two in the arena', born: 'Somebody is born', level: 'A skill goes up',
+  eventStart: 'An event begins', winner: 'Somebody won', arenaCall: 'The arena opens', lastTwo: 'The last two in the arena', brawlWon: 'Somebody won a street fight', born: 'Somebody is born', level: 'A skill goes up',
   Common: 'Common find', Uncommon: 'Uncommon find', Rare: 'Rare find', Epic: 'Epic find', Legendary: 'Legendary find',
 };
 const SOUNDS: Record<OneShot, string> = {
   grass: 'Step on grass', sand: 'Step on sand', wood: 'Step on wood', stone: 'Step on paving', cast: 'Casting a line', nibble: 'A nibble', splash: 'A catch', reel: 'Reeling in',
-  punch: 'Punch', kick: 'Kick', post: 'Practice post', clang: 'Metal weapon', bonk: 'Wooden weapon', slap: 'Swordfish, as a weapon', squeak: 'Rubber chicken, as a weapon', swish: 'Missing somebody',
+  punch: 'Punch', kick: 'Kick', haymaker: 'Knockout blow', ringBell: 'Ringside bell', gasp: 'Onlookers gasp', snore: 'Out cold', phone: 'Somebody starts filming', post: 'Practice post', clang: 'Metal weapon', bonk: 'Wooden weapon', slap: 'Swordfish, as a weapon', squeak: 'Rubber chicken, as a weapon', swish: 'Missing somebody',
   land: 'Landing on the ground', crate: 'Weapon crate lands', flutter: 'Parachute', coins: 'Coins', hammer: 'Hammer', dive: 'Camera dives to an event', rush: 'Camera crosses the sea',
   beamUp: 'Taken by a beam', arrive: 'Falling from the sky', rocket: 'Firework goes up', burst: 'Firework bursts', cheer: 'Crowd cheers', smallCheer: 'A few people cheer',
   bird: 'Bird', gull: 'Seagull', owl: 'Owl', frog: 'Frog', trainWhistle: 'Train whistle', shipHorn: 'Ferry horn', hiss: 'Train brakes', thunder: 'Thunder',
 };
-const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', storm: 'Arena storm', train: 'Train', bus: 'Bus', car: 'Car', beam: 'Beams of light' };
+const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', bus: 'Bus', car: 'Car', beam: 'Beams of light' };
 const PEOPLE: Record<string, () => Float32Array<ArrayBuffer>> = {
   'Chatting': () => babble(voiceOf(Math.floor(random() * 200)), 'calm', random, 9),
   'Selling something': () => babble(voiceOf(Math.floor(random() * 200)), 'happy', random),
@@ -34,6 +34,8 @@ const PEOPLE: Record<string, () => Float32Array<ArrayBuffer>> = {
   'Training': () => grunt(voiceOf(Math.floor(random() * 200)), 'effort', random),
   'Being hit': () => grunt(voiceOf(Math.floor(random() * 200)), 'ouch', random),
   'Knocked out': () => grunt(voiceOf(Math.floor(random() * 200)), 'down', random),
+  'Egging on a fight': () => shout(voiceOf(Math.floor(random() * 200)), random),
+  'Crying about a fight': () => sob(voiceOf(Math.floor(random() * 200)), random),
 };
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -160,7 +162,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush and the arena.', false, tunes('derby', 'dojo', 'market', 'arena')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));
