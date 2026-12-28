@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId } from '../../shared';
+import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
 import { FIRST_ISLAND, ISLAND_NAME, islandOf, type Island } from '../arena/island';
 import type { Spot } from '../arena/report';
@@ -53,8 +53,12 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
+/** No point in turning to a find that will be put away sooner than this. */
+const SHOW_LEFT = 3.5;
+/** The title makes way in time to see them put it on. */
+const SHOW_TITLE_FOR = 4.5;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
 /** How long a winner's title stays up. */
@@ -174,11 +178,17 @@ export class Director {
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
     // The main camera has just taken over whoever this one was on.
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
-    if (age >= shot.seconds) return true;
+    // The winner of a battle keeps the camera for as long as they are on the island.
+    if (age >= shot.seconds) return !(which === MAIN && shot.kind === 'winner' && this.status.battle?.phase === 'won');
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
     if (this.fight && this.fightMovedOn(op, which)) return true;
+    // Two people who were together went their own ways, and the picture is of the empty spot between them.
+    if (!this.fight && shot.subjects.length === 2 && age > 2) {
+      const [a, b] = shot.subjects.map((id) => this.feed.people[id]);
+      if (Math.hypot(a.x - b.x, a.z - b.z) > 3.2) return true;
+    }
     if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
@@ -186,8 +196,8 @@ export class Director {
     const urgent = this.bestMoment(which);
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !this.status.battle || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
-    // A newborn and a winner get to finish.
-    if (shot.kind !== 'birth' && shot.kind !== 'winner' && this.brawlToFilm(which)) return true;
+    // A newborn, a winner and a find get to finish.
+    if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && this.brawlToFilm(which)) return true;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
@@ -204,9 +214,14 @@ export class Director {
     const { random } = this.around;
     const before = op.shot;
     // From high above the town, fly down to the next subject instead of cutting.
-    if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && shot.subjects.length && op.age > 1) {
-      shot.rig = flyInto(op.pose, shot.rig, 3.2 + random() * 0.8);
+    if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && shot.subjects.length && shot.kind !== 'loot' && op.age > 1) {
+      const flight = 3.2 + random() * 0.8, { place, caption } = shot;
+      shot.rig = flyInto(op.pose, shot.rig, flight);
       shot.seconds = Math.max(shot.seconds, 10);
+      // Until they can be seen, their name would seem to belong to somebody the camera passes on the way.
+      const isThere = () => op.age > flight * 0.85;
+      shot.place = () => (isThere() ? place() : before.place());
+      shot.caption = () => (isThere() ? caption() : '');
     }
     op.begin(shot);
     if (which === MAIN) this.sinceWide = shot.wide ? 0 : this.sinceWide + 1;
@@ -305,7 +320,7 @@ export class Director {
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
     const { shot, age } = this.ops[MAIN];
-    return (shot?.title && age < TITLE_FOR && shot.title) || null;
+    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : TITLE_FOR) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
@@ -347,6 +362,7 @@ export class Director {
     const { people } = this.feed;
     if (m.kind === 'birth') return this.birthShot(m);
     if (m.kind === 'winner') return this.winnerShot(m);
+    if (m.kind === 'loot') return this.lootShot(op, m);
     const shot = this.personShot(op, m.subjects, () => m.caption, m.score);
     if (shot && m.subjects.length > 1) {
       // Once they have finished, say what the first of them is doing instead.
@@ -366,10 +382,40 @@ export class Director {
       angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
-      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 4.5, weight: 98, wide: false, tagRange: 30, title: m.title,
+      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,
       rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
       place: () => p.place, caption: () => m.caption,
     };
+  }
+
+  /** From the front and a little below, with room over their head for what they found. */
+  private lootShot(op: Operator, m: Moment): Shot | null {
+    const p = this.feed.people[m.subjects[0]];
+    const { show } = p;
+    // The arena or a fight may have called them away.
+    if (!show || show.until - this.feed.time < SHOW_LEFT) return null;
+    const seconds = show.over - this.feed.time + (show.wears ? -0.3 : 0.8);
+    const turn = (this.around.random() < 0.5 ? -1 : 1) * 0.045;
+    // Look at the space between their face and the find.
+    const around = { ...this.around, lift: (id: number) => this.around.lift(id) + (m.title ? 0.38 : 0.48) };
+    // They may still be turning round, or stepping out from behind a counter.
+    const people = [...this.feed.people];
+    people[p.id] = { ...p, x: show.x, z: show.z, yaw: show.facing, speed: 0 };
+    const settled = { ...around, people };
+    const caption = () => (this.feed.time < show.until || !show.wears ? m.caption : `${p.name} ${PUT_ON[ITEMS[show.item].slot]}`);
+    const views = this.isPacked(p) ? [[6, 3], [6, 6]] : [[5.5, -0.1], [5.8, 1.2], [6, 3], [6, 6]];
+    for (const [radius, height] of views) {
+      const angle = bestAngle(settled, m.subjects, radius, height, { face: 1.8, turn, push: 0.1, seconds });
+      if (angle === null) continue;
+      return {
+        kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
+        rig: orbit(around, m.subjects, { angle, radius, height, turn, fov: 40, push: 0.1, seconds }),
+        place: () => p.place, caption,
+      };
+    }
+    // Hemmed in, as between two stalls: any view of them will do.
+    const shot = this.personShot(op, m.subjects, caption, 90);
+    return shot && { ...shot, kind: 'loot', seconds };
   }
 
   // --- Street fights ------------------------------------------------------
@@ -425,8 +471,9 @@ export class Director {
     const { left, phaseAt, spots } = this.fight!;
     if (which === MAIN && left === 2 && this.finalOf !== phaseAt) return age > 1.6;
     if (shot!.wide || shot!.kind === 'last-two' || age < SHORTEST + 1) return false;
-    // Give a knockout time to land.
-    if (shot!.subjects.some((id) => this.feed.people[id].pose === 'down')) return false;
+    // Give a knockout time to land, unless the winner of it is already off to the next one.
+    const pair = shot!.subjects.map((id) => this.feed.people[id]);
+    if (pair.some((p) => p.pose === 'down')) return shot!.kind === 'duel' && pair.length === 2 && Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 6;
     const taken = this.busyElsewhere(which);
     const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
     const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
@@ -651,6 +698,9 @@ export class Director {
 
   // --- Telling the screen -------------------------------------------------
 
+  /** Goes up with every cut on the main camera. */
+  get shotNumber() { return this.ops[MAIN].number; }
+
   onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }
 
   /** The kind of shot on a camera, and who it is about. */
@@ -676,7 +726,7 @@ export class Director {
   private point = new THREE.Vector3();
 
   private tag(op: Operator, p: Person): NameTag | null {
-    const v = this.point.set(p.x, p.y + this.around.lift(p.id) + 2.35, p.z).project(op.camera);
+    const v = this.point.set(p.x, p.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), p.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
     if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible) return null;
     return { id: p.id, name: p.name, player: p.player, color: p.color, x, y };
@@ -714,5 +764,10 @@ export class Director {
 
 /** Fights with players in them come first, then those with the biggest crowd. */
 const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;
+
+/** Reads on from their name, once they are wearing what they found. */
+const PUT_ON: Record<Slot, string> = {
+  hat: 'put it on', top: 'put it on', legs: 'put them on', feet: 'put them on', back: 'put it on', held: 'is keeping it to hand',
+};
 
 const sentence = (p: Person) => `${p.name} ${p.doing}`;

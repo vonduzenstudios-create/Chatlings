@@ -4,7 +4,7 @@ import { makeRng } from '../engine/sim/rng';
 import { CLIPS } from '../models/people/clips';
 import type { Clip } from '../shared';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, shout, sob, voiceOf } from './effects/voices';
+import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
 import { moodOf } from './jukebox';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { CUES, groundUnder, soundOf } from './town';
@@ -45,6 +45,7 @@ describe('sounds made from scratch', () => {
     for (const mood of ['calm', 'cross', 'happy'] as const) sound(babble(voiceOf(3), mood, r));
     sound(shout(voiceOf(5), r));
     sound(sob(voiceOf(6), r));
+    sound(timber(voiceOf(7), r));
     for (const kind of ['effort', 'ouch', 'down', 'hey'] as const) sound(grunt(voiceOf(8), kind, r));
   });
 });

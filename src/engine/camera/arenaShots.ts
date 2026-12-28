@@ -119,12 +119,16 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
   for (lift of angle === null ? [4, 7, 12] : []) if ((angle = bestAngle(s, ids, radius, lift)) !== null) break;
   if (angle === null && !always) return null;
   const start = angle ?? s.random() * Math.PI * 2;
-  const point = focusOf(s, ids, new THREE.Vector3()), goal = new THREE.Vector3();
+  const point = focusOf(s, ids, new THREE.Vector3()), goal = new THREE.Vector3(), upright = new THREE.Vector3();
   return {
     move(t, dt, out) {
       focusOf(s, ids, goal);
-      point.lerp(goal, 1 - Math.exp(-dt / 0.4));
-      radius += (reach() - radius) * (1 - Math.exp(-dt / 0.8));
+      // Whoever won it soon runs off to the next one, so stay with them.
+      const standing = ids.filter((id) => s.people[id].pose !== 'down');
+      if (standing.length === 1) goal.lerp(focusOf(s, standing, upright), 0.7);
+      // Quick enough to keep up with somebody who breaks away.
+      point.lerp(goal, 1 - Math.exp(-dt / 0.25));
+      radius += (reach() - radius) * (1 - Math.exp(-dt / 0.5));
       const a = start + turn * t;
       out.at.copy(point);
       out.at.y -= 0.15;

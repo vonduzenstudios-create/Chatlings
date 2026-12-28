@@ -4,13 +4,13 @@ import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighte
 import type { Spot } from './arena/report';
 import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
-import type { Character } from './sim/character';
+import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
 import { sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -37,6 +37,8 @@ export interface Person {
   shot: Shot | null;
   appearance: Appearance;
   gear: Gear;
+  /** What they are holding up for everyone to see. It floats over their head. */
+  show: ShowOff | null;
   place: string;
   /** Reads on from their name: "is fishing off the pier". */
   doing: string;
@@ -116,7 +118,7 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena;
-      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed : 0;
+      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);
@@ -124,7 +126,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
@@ -132,6 +134,7 @@ export class LocalFeed implements TownFeed {
       p.shot = f?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
+      p.show = c.show;
       p.appearance = { ...c.appearance };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
@@ -212,13 +215,14 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, place: '', doing: '', rev: 0,
   };
 }
 
 function poseOf(c: Character, time: number): Pose {
   if (c.arena) return c.arena.pose;
   if (c.brawl) return c.brawl.pose;
+  if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
   if (c.social) return c.social.kind;
   if (c.moving) return 'walk';
   if (sleepsRough(c)) return 'sleep';

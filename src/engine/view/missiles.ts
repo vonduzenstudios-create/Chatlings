@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Shot } from '../arena/fighter';
 import type { Person } from '../feed';
-import type { Celebration } from './celebration';
+import { MAGIC, type Celebration } from './celebration';
 
 /** Arrows, stones, spears and bolts of light, on their way from one fighter to another. */
 
@@ -75,7 +75,7 @@ export class Missiles {
       const u = Math.min(1, (time - shot.at) / (shot.lands - shot.at));
       if (u >= 1 && !m.landed) {
         m.landed = true;
-        if (missile === 'bolt') this.celebration.burst(to, time, 'magic');
+        if (missile === 'bolt') this.celebration.burst(to, time, MAGIC[1], 0.2, MAGIC[0]);
         // Only what missed is left lying in the grass.
         if (hits !== null || missile === 'bolt') return false;
       }

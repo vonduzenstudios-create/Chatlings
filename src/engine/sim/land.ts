@@ -1,0 +1,72 @@
+import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { PLOTS } from './plots';
+import { MOUNTAIN_Y, RAIL } from './rail';
+
+/** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
+
+export const SHORE_Z = 52.5;
+/** Grass lies this much below what people walk on. */
+const GRASS = -0.05;
+
+export const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Cheap smooth noise from a few sines, -1 to 1. */
+export const noise = (x: number, z: number) =>
+  (Math.sin(x * 0.061 + 1.7) * Math.cos(z * 0.053 - 0.6) + Math.sin(x * 0.023 - z * 0.031) + 0.5 * Math.sin(x * 0.19 + z * 0.13)) / 2.5;
+
+interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height people walk on. */ y: number; /** How far it takes to meet the land around it. */ edge: number }
+
+/** Level ground: the town, the forest and the shelf in the mountains with the station and the mine. */
+const FLATS: Flat[] = [
+  { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
+  { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
+  { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
+];
+
+/** Peaks: where, how high, and how far they reach. */
+const PEAKS: [x: number, z: number, h: number, r: number][] = [
+  [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [186, -214, 70, 78], [-52, -262, 48, 80],
+  [206, -146, 52, 66], [-124, -236, 34, 84], [214, -78, 34, 62], [-204, -152, 26, 78], [250, -262, 60, 90], [-226, -58, 20, 70],
+];
+
+const outside = (f: Flat, x: number, z: number) => Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
+
+/** The mountains, before anything was built on them. */
+function mountains(x: number, z: number): number {
+  let top = 0, rest = 0;
+  for (const [px, pz, h, r] of PEAKS) {
+    const d = Math.hypot(x - px, z - pz) / r;
+    if (d >= 1) continue;
+    // Ribs run down from each peak.
+    const rib = 1 + 0.16 * Math.sin(5 * Math.atan2(x - px, z - pz) + px) * Math.min(1, d * 3);
+    const here = h * (1 - d) ** 1.35 * rib;
+    if (here > top) [top, rest] = [here, rest + top];
+    else rest += here;
+  }
+  return top + rest * 0.3;
+}
+
+/** The arena island that is out there now. There is one world to a page, so everything that asks for the ground gets the same one. */
+let island = islandOf(FIRST_ISLAND);
+export const islandNow = () => island;
+export const placeIsland = (next: Island) => { island = next; };
+
+export function groundHeight(x: number, z: number): number {
+  const isle = island.heightAt(x, z);
+  if (isle > -4) return isle;
+  const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
+  let h = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
+  if (z > 41.5) return h;
+  // Out of town the land rolls, and rises towards the hills. It stays low by the sea.
+  const wild = 1 - smooth(-18, 26, z);
+  h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
+  for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
+  // The railway keeps an even slope, so the land comes up or down to meet it.
+  const rail = RAIL.nearest(x, z, 17);
+  if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
+  return h;
+}

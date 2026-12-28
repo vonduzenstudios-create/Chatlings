@@ -47,6 +47,14 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 - **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
 - OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
 
+## Materials
+
+Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
+
+## Finds
+
+Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
+
 ## Saved characters
 
 With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
@@ -63,6 +71,23 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - For trying things out, end the page address in `?season=winter&weather=snow&hour=20`, or use the "Season" and "Weather" buttons in the pretend chat. The weathers are `clear`, `cloudy`, `windy`, `fog`, `shower`, `thunder`, `snow` and `blizzard`.
 - `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
 - During an arena battle the sky clears, because the battle has a storm of its own.
+
+## Walking and standing
+
+- **Routes** (`src/engine/sim/lanes.ts`): everybody keeps right, in a lane of their own, on the pavement where there is a road. The shortest ways are worked out once, when the town opens.
+- **Making room** (`crowd.ts`): five times a second a walker looks a few steps ahead, and steps aside or slows down. They only ever move sideways from their route, so nobody gets stuck. In a very big town each of them looks less often, which keeps the cost in check.
+- **Places to stand** (`standing.ts`): the spots in `world.ts` go first, then the free ground around them. Only when a place is completely full do people squeeze in together. A new path or spot in `world.ts` needs nothing here.
+
+## The land and its places
+
+`src/engine/sim/land.ts` has the height of the ground anywhere, for the simulation and the pictures alike. `plots.ts` lists the level ground that is set aside for places, `rail.ts` the railway's line.
+
+Each place out of town, or with a plot of its own, is built by one function in `src/engine/sim/places/`:
+
+- It gets a `Builder` (`put`, `node`, `link`, `track`, `spot`, `extra`), its `Plot`, and the path node of its gate. Read positions from the plot, never write them out, so that a plot can move.
+- `spot` gives somewhere to stand and do what the place is for. `extra` is for any second list, such as tables.
+- To add one: a plot in `plots.ts`, a `PlaceId` and its name in `src/shared/layout.ts`, a shot in `PLACE_SHOTS`, a file here, and a line at the end of `places/index.ts`.
+- Front doors come before all of this, because their node numbers are saved with the characters. New nodes go after them.
 
 ## Nights
 

@@ -1,5 +1,6 @@
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
+import { ITEMS } from '../shared';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
@@ -156,17 +157,17 @@ export class Sound {
     if (!news) return;
     if (b.phase === 'face-off') this.jukebox.drum('taikoLow', 0.6);
     if (b.phase === 'fight') {
-      this.town.announce('ringBell', 0.26);
-      this.jukebox.drum('crash', 0.35);
+      this.town.announce('ringBell', 0.2);
+      this.jukebox.drum('crash', 0.25);
     }
     if (b.phase === 'over' && b.winner !== null) {
       this.desk.duck(0, 6);
-      this.town.announce('haymaker', 0.55);
+      this.town.announce('haymaker', 0.34);
       if (b.watching) this.town.announce('gasp', 0.1 + 0.2 * Math.min(1, b.watching / 12), 0.15);
-      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.22, wait);
+      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.16, wait);
       // The winner's name comes up when "K.O." has gone.
       const named = 1.7;
-      this.jukebox.sting('brawlWon', 0.85, named);
+      this.jukebox.sting('brawlWon', 0.7, named);
       if (b.watching > 2) this.town.announce('smallCheer', 0.26, named + 0.2);
       if (b.taken) this.town.announce('coins', 0.3, named + 2);
       this.rests.set('good news', this.now + 8);
@@ -208,8 +209,8 @@ export class Sound {
     switch (m.kind) {
       case 'winner':
         this.desk.duck(0, this.jukebox.sting('winner'));
-        // They usually win something as well, but one fanfare is enough.
-        this.rests.set('good news', this.now + 12);
+        // Nothing else over this one. They show off their prize later, and that has a fanfare of its own.
+        this.rests.set('good news', this.now + 8);
         this.town.announce('cheer', 0.36, 0.3);
         this.town.announce('cheer', 0.28, 2.4);
         break;
@@ -225,14 +226,11 @@ export class Sound {
         this.town.announce('splash', 0.4);
         good('Uncommon', 0.75, 0.5);
         break;
-      case 'loot': good(gradeOf(m.score), 0.85, 0.2); break;
+      case 'loot': good(ITEMS[m.item!].grade, 0.85, 0.2); break;
       case 'level': good('level', 0.75, 0.2); break;
     }
   }
 }
-
-/** How good a find was, from how much the simulation thinks the cameras should care. */
-export const gradeOf = (score: number): StingerId => (score >= 78 ? 'Epic' : score >= 68 ? 'Rare' : 'Uncommon');
 
 function savedMix(): Mix {
   try {

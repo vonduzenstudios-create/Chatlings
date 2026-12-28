@@ -1,43 +1,30 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import type { Island } from '../arena/island';
+import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
-import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, sandHeight, SHORE_Z } from '../sim/world';
+import { Curve } from '../sim/curve';
+import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
+import { PLOTS } from '../sim/plots';
+import { PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, type Track } from '../sim/world';
+
+export { groundHeight, placeIsland };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
 export const SEA_LEVEL = -0.5;
-const GRASS = -0.05;
-const ROAD = -0.02;
-const KERB = 0.012;
+export const ROAD = -0.02;
+export const KERB = 0.012;
 const CROSSINGS = [0, 24];
-
-const smooth = (a: number, b: number, v: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Cheap smooth noise from a few sines, -1 to 1. */
-const noise = (x: number, z: number) =>
-  (Math.sin(x * 0.061 + 1.7) * Math.cos(z * 0.053 - 0.6) + Math.sin(x * 0.023 - z * 0.031) + 0.5 * Math.sin(x * 0.19 + z * 0.13)) / 2.5;
-
-/** The arena island that is out there now. There is one world to a page, so everything that asks for the ground gets the same one. */
-let island = islandOf(FIRST_ISLAND);
-export const placeIsland = (next: Island) => { island = next; };
-
-export function groundHeight(x: number, z: number): number {
-  const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
-  const sea = sandHeight(z, beach);
-  const inland = Math.max(smooth(104, 210, Math.abs(x)), smooth(-84, -190, z)) * (1 - smooth(-18, 22, z)); // Low ground by the railway and the sea.
-  return Math.max(sea + inland * (17 + 11 * noise(x * 1.7, z * 1.7)), island.heightAt(x, z));
-}
 
 const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
-const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8b6f52': 0.6 };
+const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8b6f52': 0.6, '#b08d5f': 0.62 };
 const HILL = C('#5f9358');
+const FOREST_FLOOR = C('#57834a');
+const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
+const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
 
@@ -45,44 +32,55 @@ const WET_SAND = C('#cdb684');
 const lie = (sand: number, wet: number) => [1 - sand, lerp(HOLDS.grass, HOLDS.sand, sand) * (1 - wet)] as const;
 
 function ground(): THREE.BufferGeometry {
-  // Fine squares near town, coarse ones out in the hills.
-  const steps = (from: number, to: number, fine: number, coarse: number, a: number, b: number) => {
-    const out = [from];
-    while (out[out.length - 1] < to) {
-      const v = out[out.length - 1];
-      out.push(Math.min(to, v + (v >= a && v < b ? fine : coarse)));
-    }
+  // Fine squares where people get to see it up close, coarse ones out in the hills.
+  const steps = (...stretches: [to: number, step: number][]) => {
+    const out = [stretches[0][0]];
+    for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps(-300, 300, 4, 12, -108, 108);
-  const zs = [...steps(-260, 40, 4, 12, -92, 40), ...steps(40, 78, 1.5, 1.5, 0, 0).slice(1)];
+  const xs = steps([-380, 0], [-188, 16], [-160, 7], [168, 4], [260, 7], [404, 16]);
+  const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
-  const paint = (x: number, z: number) => {
+  let rock = 0;
+  const { forest } = PLOTS;
+  /** Colours the ground at one point, `steep` being how much it rises over a metre. */
+  const paint = (x: number, z: number, steep: number) => {
     const n = noise(x * 2.1, z * 2.1);
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
     const h = groundHeight(x, z);
     color.lerp(HILL, smooth(2, 14, h));
+    const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
+    color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
+    rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
+    color.lerp(this_.copy(ROCKS[0]).lerp(n > 0 ? ROCKS[1] : ROCKS[2], Math.abs(noise(x * 7, z * 7))), rock);
+    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
   };
-  const corner = (x: number, z: number) => positions.push(x, groundHeight(x, z), z);
+  const this_ = new THREE.Color();
+  const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]];
+    // Each corner by its place in the grid.
     const triangles = (i + j) % 2
-      ? [[x0, z0, x0, z1, x1, z0], [x1, z0, x0, z1, x1, z1]]
-      : [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
+      ? [[i - 1, j - 1, i - 1, j, i, j - 1], [i, j - 1, i - 1, j, i, j]]
+      : [[i - 1, j - 1, i - 1, j, i, j], [i - 1, j - 1, i, j, i, j - 1]];
+    const hs = [heights[i - 1][j - 1], heights[i][j - 1], heights[i - 1][j], heights[i][j]];
+    const steep = Math.hypot((hs[1] + hs[3] - hs[0] - hs[2]) / 2 / (x1 - x0), (hs[2] + hs[3] - hs[0] - hs[1]) / 2 / (z1 - z0));
     for (const t of triangles) {
       // One colour per triangle gives the ground its cut-paper look.
-      paint((t[0] + t[2] + t[4]) / 3, (t[1] + t[3] + t[5]) / 3);
+      paint((xs[t[0]] + xs[t[2]] + xs[t[4]]) / 3, (zs[t[1]] + zs[t[3]] + zs[t[5]]) / 3, steep);
       for (let k = 0; k < 6; k += 2) {
-        corner(t[k], t[k + 1]);
+        const x = xs[t[k]], z = zs[t[k + 1]];
+        positions.push(x, heights[t[k]][t[k + 1]], z);
         colors.push(color.r, color.g, color.b);
-        lies.push(...lieAt(t[k], t[k + 1]));
+        const [grass, holds] = lieAt(x, z);
+        lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
       }
     }
   }
@@ -159,7 +157,36 @@ class Paint {
     this.add(new THREE.BoxGeometry(w, thickness, d).translate(x, top - thickness / 2, z), hex);
   }
 
+  /** A strip along a line, `width` wide. A ragged one looks trodden rather than built. */
+  ribbon(points: readonly Vec3[], width: number, top: number, hex: string, ragged = 0) {
+    const corners: number[] = [];
+    const edge = points.map((p, i) => {
+      const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, half = width / 2;
+      const [l1, l2] = [half + ragged * noise(p.x * 9, p.z * 9), half + ragged * noise(p.z * 9 + 40, p.x * 9)];
+      const nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l;
+      return [p.x + nx * l1, p.y + top, p.z + nz * l1, p.x - nx * l2, p.y + top, p.z - nz * l2];
+    });
+    for (let i = 1; i < edge.length; i++) {
+      const [a, b] = [edge[i - 1], edge[i]];
+      const [al, ar, bl, br] = [a.slice(0, 3), a.slice(3), b.slice(0, 3), b.slice(3)];
+      corners.push(...al, ...ar, ...bl, ...ar, ...br, ...bl);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+    g.computeVertexNormals();
+    this.add(g, hex);
+  }
+
   join() { return mergeGeometries(this.parts); }
+}
+
+const DIRT = '#b08d5f';
+
+function trails(tracks: readonly Track[]): THREE.BufferGeometry {
+  const p = new Paint();
+  for (const { points, width } of tracks) p.ribbon(new Curve(points).points, width, 0.005, DIRT, width * 0.2);
+  return p.join();
 }
 
 function streets(): THREE.BufferGeometry {
@@ -362,11 +389,11 @@ function groundMaterial(uniforms: GroundUniforms) {
   return m;
 }
 
-export function makeTerrain(): Terrain {
+export function makeTerrain(tracks: readonly Track[]): Terrain {
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() } };
   const matte = groundMaterial(uniforms);
-  for (const g of [ground(), streets(), places()]) {
+  for (const g of [ground(), streets(), places(), trails(tracks)]) {
     const m = new THREE.Mesh(g, matte);
     m.receiveShadow = true;
     object.add(m);
@@ -390,7 +417,7 @@ export function makeTerrain(): Terrain {
     isle.geometry = islandGround(next);
     sea.uniforms.isle.value.set(next.x, next.z, next.r);
   };
-  settle(island);
+  settle(islandNow());
   // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
   const north = SHORE_Z - 4;
   const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {

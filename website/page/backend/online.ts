@@ -141,7 +141,7 @@ function known(view: CharacterView): CharacterView {
   const isKnown = (id: ItemId | null) => id !== null && Object.hasOwn(ITEMS, id);
   const gear = { ...view.gear };
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
-  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, gear, owned: view.owned.filter(isKnown) };
+  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, materials: view.materials ?? {}, gear, owned: view.owned.filter(isKnown) };
 }
 
 /** The same character some seconds after the town described them. In a closed town nobody grows older. */
