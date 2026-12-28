@@ -67,7 +67,7 @@ export interface Character {
   phase: 'going' | 'doing';
   /** True when a player asked for this, so they keep at it until told otherwise. */
   ordered: boolean;
-  /** What a player's order was before they sent them to the bank. They go back to it afterwards. */
+  /** What a player's order was before they went to the bank or to bed. They go back to it afterwards. */
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
@@ -77,8 +77,15 @@ export interface Character {
   /** The last path node passed, and where the base line of the walk is now. */
   lastNode: number;
   baseX: number; baseY: number; baseZ: number;
+  /** The door of their house. While they are homeless, of the house they will move into. */
   home: number;
+  /** Has no house, so they sleep by the campfire. Worked out again when the town starts, so it isn't saved. */
+  homeless: boolean;
   inside: boolean;
+  /** In bed for the night, or on the way there. Has nothing to do with `asleep`, which is about a silent player. */
+  abed: boolean;
+  /** When they go to bed, or get up again. */
+  turnAt: number;
 
   social: Social | null;
   socialReadyAt: number;

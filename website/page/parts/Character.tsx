@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, inBed, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
@@ -27,6 +27,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
   const looks = lookTab === null ? null : LOOK_TABS[lookTab]!;
   // Choosing a look or something to hold means putting the fishing rod down for a moment.
   const pose = looks || slot === 'held' ? { clip: 'idle' as const, tool: null } : pastime(c);
+  const asleep = c.asleep || inBed(c);
   const shown = { ...c.gear };
   for (const covering of looks?.off ?? []) shown[covering] = null;
   const wearing = USED_SLOTS.flatMap((s) => {
@@ -35,10 +36,10 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
   });
   return (
     <main>
-      <section class={c.asleep ? 'sky night' : 'sky'}>
+      <section class={asleep ? 'sky night' : 'sky'}>
         <div class="wide hero">
           <Portrait
-            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep: c.asleep, away: !looks && slot === 'back', close: looks?.close ?? false, ...pose }}
+            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep, away: !looks && slot === 'back', close: looks?.close ?? false, ...pose }}
             label={`${c.name}, wearing ${wearing.length ? wearing.join(', ') : 'their own clothes'}`}
           />
           <div class="intro">

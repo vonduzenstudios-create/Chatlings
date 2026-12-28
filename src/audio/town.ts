@@ -7,7 +7,7 @@ import { PLATFORM, PIER, RAIL_Z, ROADS_X, ROADS_Z, ROAD_WIDTH, SHORE_Z } from '.
 import type { Clip, ItemId, Vec3 } from '../shared';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, voiceOf, type Mood } from './effects/voices';
+import { babble, grunt, shout, sob, voiceOf, type Mood } from './effects/voices';
 
 /** What the main camera can hear: the sea, the train, footsteps, people talking. Everything fades with distance. */
 
@@ -19,7 +19,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -33,6 +33,9 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   wave: { every: 1.8, at: [[0.2, 'hey']] },
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
+  'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
+  sob: { every: 3.6, at: [[1.85, 'sob']] },
+  'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
 interface Running { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode; level: number }
@@ -168,6 +171,15 @@ export class TownSounds {
     if (!onIsland) for (const p of people) if (p.visible) crowd += 1 / (1 + (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) / 11) ** 3);
     this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
 
+    let ring: Heard = { level: 0, pan: 0, distance: Infinity };
+    for (const b of status.brawls) {
+      const h = this.heard(scene, b, 13);
+      // Nobody has much to say until it begins, or once it is over.
+      h.level *= Math.min(1, Math.sqrt(b.watching / 14)) * (b.phase === 'fight' ? 1 : 0.35);
+      if (h.level > ring.level) ring = h;
+    }
+    this.loop('ringside', 0.42 * ring.level, ring.pan);
+
     const storm = battle?.phase === 'fight' ? battle.storm : null;
     let wall = 0;
     if (storm) {
@@ -274,13 +286,17 @@ export class TownSounds {
         if (d < reach) [by, reach] = [q, d];
       }
       const weapon = by?.pose === 'swing' ? by.gear.held : null;
-      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, 0.55, 10);
+      // A street fight in close-up is all about the blows.
+      const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
+      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, starring ? 0.85 : 0.55, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }
     if (clip === 'knocked-down') {
       this.at(scene, 'land', p, 0.65, 12, 0.35);
       this.say(scene, p, 'down', 0.5);
     }
+    if (clip === 'film' && this.rested('phone', 1.5)) this.at(scene, 'phone', head, 0.12, 8);
+    if (clip === 'get-up') this.say(scene, p, 'down', 0.3);
   }
 
   private cue(scene: Scene, p: Person, cue: Cue, around: number) {
@@ -312,6 +328,13 @@ export class TownSounds {
         if (this.rested('hooray', 3.5)) this.at(scene, 'smallCheer', head, around > 3 ? 0.3 : 0.16, 9);
         return;
       case 'hammer': return this.at(scene, 'hammer', head, 0.25, 9);
+      case 'shout':
+        if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));
+        return;
+      case 'sob':
+        if (this.rested('sob', 2)) this.voice(scene, p, 'sob', 0.34, () => sob(voiceOf(p.id), this.random));
+        return;
+      case 'snore': return this.at(scene, 'snore', { x: p.x, y: p.y + 0.2, z: p.z }, 0.2, 6);
     }
   }
 
