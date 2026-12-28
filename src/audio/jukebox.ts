@@ -3,7 +3,8 @@ import type { BrawlStatus } from '../engine/feed';
 import { arrange, arrangeStinger, type Performance } from './band/arrange';
 import { drumPitch, type Drum } from './band/instruments';
 import { Orchestra, Playing } from './band/player';
-import { TUNES, type StingerId, type Tune } from './band/tunes';
+import { parseNotes } from './band/theory';
+import { TIPTOE, TUNES, type StingerId, type Tune } from './band/tunes';
 import type { Desk } from './desk';
 
 /** Decides what the band plays: a tune for the hour of the day, silence now and then, and each event's own music. */
@@ -16,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
@@ -164,6 +165,12 @@ export class Jukebox {
     if (!p) return 0;
     this.playing.push(new Playing(this.stingers, p, this.desk.ctx.currentTime + 0.03 + wait, level));
     return p.seconds;
+  }
+
+  /** The next note of the tiptoeing tune. */
+  pluck(step: number) {
+    const note = TIPTOE[step % TIPTOE.length];
+    if (note !== '-') this.stingers.strike({ at: 0, length: 0.4, by: 'pizzicato', pitch: parseNotes(note, null)[0].pitch, level: 0.55, layer: 'tune', pan: 0 }, this.desk.ctx.currentTime + 0.01, this.desk.into('moments'));
   }
 
   drum(name: Drum, level: number) {
