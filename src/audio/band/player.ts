@@ -98,13 +98,23 @@ export class Playing {
   private layers = new Map<Layer, Fader>();
   private master: Fader;
   private stopAt = Infinity;
-  /** On the audio clock. */
-  readonly endsAt: number;
+  /** How fast it is played, compared with how it was written. */
+  private pace = 1;
 
-  constructor(private orchestra: Orchestra, readonly performance: Performance, readonly startsAt: number, level = 1) {
+  constructor(private orchestra: Orchestra, readonly performance: Performance, private starts: number, level = 1) {
     const { ctx, out, echo } = orchestra.room;
     this.master = new Fader(ctx, { dry: out, wet: echo }, level);
-    this.endsAt = startsAt + performance.seconds;
+  }
+
+  /** On the audio clock. If the pace has changed, this is when it would have started at the present one. */
+  get startsAt() { return this.starts; }
+  get endsAt() { return this.starts + this.performance.seconds / this.pace; }
+
+  /** Faster or slower from here on. Notes that have been handed over already stay where they are. */
+  setPace(pace: number, ahead = AHEAD) {
+    const from = Math.max(this.starts, this.orchestra.room.ctx.currentTime + ahead);
+    this.starts = from - ((from - this.starts) * this.pace) / pace;
+    this.pace = pace;
   }
 
   private layer(name: Layer): Fader {
@@ -134,7 +144,7 @@ export class Playing {
     const now = ctx.currentTime;
     for (; this.next < notes.length; this.next++) {
       const n = notes[this.next];
-      const when = this.startsAt + n.at;
+      const when = this.starts + n.at / this.pace;
       if (when > now + ahead || when > this.stopAt) break;
       // After a long stall, skip what was missed instead of playing it all at once.
       if (when < now - 0.05) continue;

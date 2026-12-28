@@ -1,5 +1,6 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 import { ANIMAL_SOUNDS, growl } from './animals';
+import { ICE_SOUNDS } from './ice';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -104,6 +105,17 @@ function rain(r: Rng, seconds: number, drops: number, hush: number, low: number)
     add(out, tone(0.02, (t) => hz * (1 + t * 9), (t) => decay(t, 0.0025, 0.0006)), r() * (seconds - 0.03), 0.06 + 0.5 * r() ** 4);
   }
   return loop(out, 1.5, 0.75);
+}
+
+function wheelTopples(r: Rng): Sound {
+  const seconds = 2.52, out = silence(seconds + 0.8);
+  for (let at = 0.15; at < seconds; ) {
+    const u = at / seconds;
+    add(out, thump(150 + 70 * u, 62 + 40 * u, 0.02 + 0.03 * (1 - u)), at, 0.3 + 0.3 * u);
+    add(out, knock(r, 0.08, 420 + 500 * u, 0.012, 3), at, 0.8);
+    at += mix(0.3, 0.035, u ** 0.7);
+  }
+  return add(out, layer(0.8, [thump(110, 36, 0.11, 0.7), 0, 1.3], [filter(shape(noise(0.5, r), (t) => decay(t, 0.05, 0.004)), 'low', 1400), 0, 0.9]), seconds);
 }
 
 /** A bit of a record that is pulled to and fro under the needle. */
@@ -287,6 +299,12 @@ export const ONE_SHOTS = {
   scrap: { versions: 4, make: (r) => layer(1.4, ...Array.from({ length: 5 }, (): [Sound, number, number] => [metal(700 + r() * 1700, 0.03 + r() * 0.03, [1, 1.6, 2.35, 3.4]), r() * 0.9, 0.3 + r() * 0.6]), [filter(shape(noise(0.9, r), (t) => swell(t, 0, 0.9)), 'band', 2200, 1), 0.1, 0.12]) },
   /** Cardboard on dirt, with somebody in it. */
   box: { versions: 3, make: (r) => layer(0.25, [filter(shape(noise(0.2, r), (t) => swell(t, 0, 0.2)), 'band', 800 + r() * 200, 1.1), 0, 0.9], [knock(r, 0.1, 210, 0.016, 2), 0.02, 1.2]) },
+  /** The cheese comes down after a leap. */
+  wheelThud: { versions: 3, make: (r) => layer(0.9, [thump(120, 34, 0.12, 0.8), 0, 1.2], [filter(shape(noise(0.3, r), (t) => decay(t, 0.03)), 'low', 900), 0, 1], [filter(shape(noise(0.5, r), (t) => decay(t, 0.06, 0.01)), 'band', 2200, 0.6), 0.01, 0.35]) },
+  /** The cheese meets somebody. */
+  wheelHit: { versions: 4, make: (r) => layer(0.6, [tone(0.35, (t) => (330 + r() * 5) * (1 - t * 0.7), (t) => decay(t, 0.05)), 0, 1], [knock(r, 0.2, 560, 0.03, 5), 0, 2.2], [filter(shape(noise(0.25, r), (t) => swell(t, 0, 0.2)), 'band', (t) => mix(500, 1900, t / 0.2), 3), 0.03, 0.8], [thump(150, 60, 0.05), 0, 0.8]) },
+  /** Like a coin on a table, if the coin were two metres across. */
+  wheelTopples: { versions: 1, make: wheelTopples },
   /** A needle across a record. */
   scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
   /** It only sticks for a moment. */
@@ -318,6 +336,7 @@ export const ONE_SHOTS = {
   hiss: { versions: 1, make: (r) => shape(filter(noise(1.8, r), 'high', 2400), (t) => decay(t, 0.35, 0.05)) },
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
   ...ANIMAL_SOUNDS,
+  ...ICE_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -334,6 +353,13 @@ export const LOOPS = {
   rain: (r) => rain(r, 11, 70, 0.1, 1500),
   downpour: (r) => rain(r, 13, 160, 0.4, 350),
   howl,
+  /** A wheel of cheese as heavy as a cow, on grass. */
+  wheel: (r) => {
+    const seconds = 6;
+    const bumps = shape(filter(noise(seconds, r), 'low', 150, 0.9), (t) => 0.55 + 0.45 * Math.sin(t * TAU * 5 + Math.sin((t * TAU * 2) / 5.5)));
+    for (let i = 0; i < 34; i++) add(bumps, thump(120 + r() * 60, 48, 0.03), (i + r() * 0.7) * 0.17, 0.12 + r() * 0.2);
+    return loop(add(bumps, shape(filter(noise(seconds, r), 'band', 1500, 0.5), (t) => 0.7 + 0.3 * Math.sin(t * TAU * 5)), 0, 0.12), 0.5, 0.8);
+  },
   /** Dust in the groove. */
   vinyl: (r) => {
     const out = shape(filter(noise(5.5, r), 'band', 2400, 0.4), () => 0.05);

@@ -22,7 +22,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -44,6 +44,11 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   eat: { every: 3, at: [[0.95, 'slurp'], [1.85, 'spoon']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
+  strut: { every: 0.72, at: [[0, 'step'], [0.36, 'step']] },
+  plop: { every: 0.6, at: [[0.29, 'plop']] },
+  swim: { every: 1, at: [[0.1, 'paddle'], [0.6, 'paddle']] },
+  shiver: { every: 1.2, at: [[0.1, 'teeth']] },
+  tumble: { every: 0.7, at: [[0.2, 'tumble']] },
   sneak: { every: 1.1, at: [[0, 'tiptoe'], [0.55, 'tiptoe']] },
   shuffle: { every: 0.4, at: [[0, 'box']] },
   load: { every: 5, at: [[1.9, 'rummage'], [3.6, 'rummage']] },
@@ -57,6 +62,9 @@ const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', 
 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
+
+/** The beach ends and the frozen bay begins. */
+const ICE_FROM = SHORE_Z + 0.5;
 
 /** Where the tunnel goes into the mountain. */
 const TUNNEL = { x: PLOTS.mine.x, y: PLOTS.mine.y + 1, z: PLOTS.mine.z - 7 };
@@ -87,6 +95,8 @@ export class TownSounds {
 
   /** The trees that are down, and how much of their fall has been heard. */
   private falls = new Map<number, { at: number; heard: number }>();
+  /** People in the water, and until when. Whoever swims on hasn't fallen in again. */
+  private wet = new Map<number, number>();
   private scrapyard = new ScrapyardSounds(this);
 
   /** `tiptoe` is told of every quiet step that the main camera follows. */
@@ -379,6 +389,21 @@ export class TownSounds {
     }
     if (clip === 'film' && this.rested('phone', 1.5)) this.at(scene, 'phone', head, 0.12, 8);
     if (clip === 'panic' && this.random() < 0.6 && this.rested('panic', 1.2)) this.say(scene, p, 'ouch', 0.34);
+    if (clip === 'swim' && !(this.now < (this.wet.get(p.id) ?? 0))) {
+      this.at(scene, 'plunge', p, 0.5, 14);
+      if (this.random() < 0.7) this.say(scene, p, this.random() < 0.5 ? 'down' : 'ouch', 0.42);
+    }
+    // From the edge into the water, or back out of it, is hardly a splash.
+    if (clip === 'cling' || clip === 'haul-out') {
+      this.at(scene, 'dip', p, 0.32, 10);
+      if (clip === 'cling') this.say(scene, p, 'hey', 0.4);
+    }
+    if (clip === 'leap' && this.random() < 0.5) this.say(scene, p, 'effort', 0.3);
+    if (clip === 'bumped') {
+      this.at(scene, 'land', p, 0.4, 10, 0.3);
+      this.say(scene, p, 'ouch', 0.42);
+    }
+    if ((clip === 'tumble' || clip === 'slide') && this.rested('spill', 0.5)) this.say(scene, p, this.random() < 0.5 ? 'down' : 'ouch', 0.42);
     if (clip === 'dodge') this.at(scene, 'swish', head, 0.22, 8);
     if (clip === 'get-up') this.say(scene, p, 'down', 0.3);
   }
@@ -388,8 +413,8 @@ export class TownSounds {
     const fighting = p.pose === 'punch' || p.pose === 'kick';
     switch (cue) {
       case 'step': {
-        const ground = groundUnder(p), level = p.pose === 'run' || p.pose === 'panic' ? 0.2 : 0.13;
-        if (scene.climate.snowCover > 0.3 && ground !== 'wood' && p.z < 150) return this.at(scene, 'snow', p, level, 6);
+        const ground = groundUnder(p, scene.status.game?.id), level = p.pose === 'run' || p.pose === 'panic' ? 0.2 : 0.13;
+        if (scene.climate.snowCover > 0.3 && ground !== 'wood' && ground !== 'iceStep' && p.z < 150) return this.at(scene, 'snow', p, level, 6);
         if (ground === 'stone' && this.random() < scene.climate.wetness * 0.5) this.at(scene, 'puddle', p, level * 0.7, 6);
         return this.at(scene, ground, p, level, 6);
       }
@@ -429,6 +454,15 @@ export class TownSounds {
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
         return;
       // A whole table of soup eaters would be unbearable. One at a time is a character trait.
+      case 'teeth':
+        if (this.rested('teeth', 0.7)) this.at(scene, 'chatter', head, 0.16, 7);
+        return;
+      case 'paddle':
+        this.wet.set(p.id, this.now + 3);
+        if (this.rested('paddle', 0.3)) this.at(scene, 'dip', p, 0.13, 8);
+        return;
+      case 'plop': return this.at(scene, 'sit', p, 0.4, 10);
+      case 'tumble': return this.at(scene, 'land', p, 0.3, 9);
       case 'slurp':
         if (this.random() < 0.6 && this.rested('slurp', 1.4)) this.at(scene, 'slurp', head, 0.13, 6);
         return;
@@ -459,7 +493,7 @@ export class TownSounds {
     }
   }
 
-  private say(scene: Scene, p: Person, what: 'effort' | 'ouch' | 'down' | 'hey', level: number) {
+  say(scene: Scene, p: Person, what: 'effort' | 'ouch' | 'down' | 'hey', level: number) {
     this.voice(scene, p, `${what}`, level, () => grunt(voiceOf(p.id), what, this.random));
   }
   private mumble(scene: Scene, p: Person, mood: Mood, level: number) {
@@ -526,9 +560,12 @@ export function soundOf(weapon: ItemId): OneShot {
 const onPlot = (p: { x: number; z: number; w: number; d: number }, x: number, z: number) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2;
 
 /** What someone is walking on. */
-export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
+export function groundUnder({ x, y = 0, z }: { x: number; y?: number; z: number }, game?: string): 'iceStep' | 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
+  // The stage of musical chairs, high over the square.
+  if (game === 'chairs' && y > 20) return 'wood';
   if (z > 150) return 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
+  if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
   if (onPlatform(x, z)) return 'wood';
   if (z > 41) return 'sand';
   if (onPlot(PLOTS.mine, x, z)) return 'stone';

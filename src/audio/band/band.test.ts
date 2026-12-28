@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Playing, type Orchestra } from './player';
 import { makeRng } from '../../engine/sim/rng';
 import { arrange, arrangeStinger } from './arrange';
 import { DRUMS, RANGE, RECORDINGS } from './instruments';
@@ -59,4 +60,26 @@ describe.each(TUNES)('$title', (tune) => {
 
 it('can play every short piece', () => {
   for (const id of Object.keys(STINGERS) as StingerId[]) expect(arrangeStinger(id).notes.length, id).toBeGreaterThan(1);
+});
+
+it('hurries without dropping or repeating a note', () => {
+  const ctx = { currentTime: 0 } as { currentTime: number };
+  const node = () => ({ gain: { setValueAtTime: () => {} }, connect: (to: unknown) => to, disconnect: () => {} });
+  vi.stubGlobal('GainNode', class { constructor() { return node(); } });
+  vi.stubGlobal('StereoPannerNode', class { constructor() { return node(); } });
+  const struck: number[] = [];
+  const orchestra = { room: { ctx, out: node(), echo: node() }, strike: (_: unknown, when: number) => struck.push(when) };
+  const notes = Array.from({ length: 40 }, (_, i) => ({ at: i * 0.25, length: 0.2, by: 'piano' as const, pitch: 60, level: 1, layer: 'tune' as const, pan: 0 }));
+  const playing = new Playing(orchestra as unknown as Orchestra, { id: '', title: '', seconds: 10, notes }, 0);
+  for (; ctx.currentTime < 12; ctx.currentTime += 0.1) {
+    if (Math.abs(ctx.currentTime - 5) < 0.01) playing.setPace(1.25);
+    playing.update();
+  }
+  vi.unstubAllGlobals();
+  expect(struck).toHaveLength(40);
+  const gaps = struck.slice(1).map((t, i) => t - struck[i]);
+  expect(Math.min(...gaps)).toBeCloseTo(0.2, 1);
+  expect(gaps[2]).toBeCloseTo(0.25);
+  expect(gaps.at(-1)).toBeCloseTo(0.2);
+  expect(playing.endsAt).toBeLessThan(9.5);
 });

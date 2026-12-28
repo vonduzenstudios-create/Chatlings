@@ -57,6 +57,8 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   if (startsIn > HUSH) return townMood(scene);
   // The fanfare that opens the event needs its moment too.
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
+  // The band may start, but the tune waits for the cheese.
+  if (game?.id === 'cheese' && (game.part === 'land' || game.part === 'ready')) return { kind: 'event', tune: 'cheese', part: 'waiting' };
   const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };
 }
@@ -77,6 +79,7 @@ export class Jukebox {
   /** Times the event's tune has gone round. */
   private round = 0;
   private ready = new Map<StingerId, Performance>();
+  private pace = 1;
 
   /** The record in musical chairs, and where in it the needle was lifted. */
   private record: { performance: Performance; playing: Playing | null; from: number; wound: boolean } | null = null;
@@ -153,6 +156,7 @@ export class Jukebox {
     this.mood = mood;
     const same = before.kind === mood.kind && (mood.kind !== 'event' || (before.kind === 'event' && before.tune === mood.tune));
     if (!same) {
+      this.pace = 1;
       this.current?.fadeOut(mood.kind === 'hush' ? 5 : 1.6);
       this.current = null;
       this.title = null;
@@ -166,6 +170,13 @@ export class Jukebox {
     if (this.mood.kind !== 'event') return;
     const { part } = this.mood;
     this.current?.setLayers(part === 'whole' ? { tune: 1, colour: 1, backing: 1, bass: 1, beat: 1 } : part === 'waiting' ? { tune: 0, colour: 0, backing: 0.8, bass: 0.6, beat: 0.5 } : { tune: 0, colour: 0, backing: 0.9, bass: 0.35, beat: 0.75 }, seconds);
+  }
+
+  /** How fast an event's tune goes. It goes back to normal with the next mood. */
+  hurry(pace: number) {
+    if (Math.abs(pace - this.pace) < 0.02) return;
+    this.pace = pace;
+    if (this.mood.kind === 'event') this.current?.setPace(pace);
   }
 
   /** Call a few times a second. */
@@ -214,6 +225,7 @@ export class Jukebox {
     // Things may have moved on while the recordings were on their way.
     if (this.mood.kind !== mood.kind || (this.mood.kind === 'event' && mood.kind === 'event' && this.mood.tune !== mood.tune)) return;
     this.current = new Playing(this.orchestra, p, Math.max(at, this.desk.ctx.currentTime + 0.1), event ? (tune.when === 'brawl' ? 0.72 : 1.15) : 1);
+    if (event && this.pace !== 1) this.current.setPace(this.pace, 0);
     this.balance(0.01);
     this.playing.push(this.current);
     this.title = tune.title;
