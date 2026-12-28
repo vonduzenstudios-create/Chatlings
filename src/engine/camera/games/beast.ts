@@ -3,7 +3,7 @@ import type { Vec3 } from '../../../shared';
 import { actAt, beastAt, blowOf, END_Z, MONUMENT, START_Z, toWorld, wayLeft, type BeastFacts, type Placed } from '../../games/beast/moves';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { RAIL_Z } from '../../sim/rail';
-import { clearView, makeWorld, type Blocker } from '../../sim/world';
+import { clearView } from '../../sim/world';
 import { aboveGround, glide, openAir, type Pose, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera, GamePart, GameWide } from './index';
 
@@ -44,11 +44,8 @@ function shaking(s: Surroundings, rig: Rig): Rig {
   };
 }
 
-/** The tops of the palm trees. Nobody minds them in the town's own shots, but here the camera is often among them. */
-let palms: Blocker[] | null = null;
 function isOpen(s: Surroundings, eye: Vec3, margin?: number): boolean {
-  palms ??= makeWorld().placements.filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
-  return openAir(s.blockers, eye, margin) && openAir(palms, eye, margin);
+  return openAir(s.blockers, eye, margin) && openAir(s.palms, eye, margin);
 }
 
 /** Does anybody stand so close to the lens that they would fill the picture? */

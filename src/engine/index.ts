@@ -51,6 +51,7 @@ export class Show implements StreamSource {
     this.rehearsal = this.stage.rehearse();
     this.director = new Director(feed, world.blockers, new Ground(world), {
       trees: world.trees,
+      placements: world.placements,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });

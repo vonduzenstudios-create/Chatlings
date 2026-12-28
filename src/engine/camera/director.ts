@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Slot } from '../../shared';
+import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
 import { FIRST_ISLAND, ISLAND_NAME, islandOf, onIsland, type Bulk, type Island } from '../arena/island';
 import type { Spot } from '../arena/report';
@@ -141,9 +141,10 @@ export class Director {
   private status: TownStatus;
   private trees: readonly TreePlan[];
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[] }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[] }) {
     this.trees = opts.trees ?? [];
-    this.around = { people: feed.people, blockers, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
+    const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
+    this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
     this.island = this.visit(islandOf(FIRST_ISLAND));
   }

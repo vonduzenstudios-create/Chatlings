@@ -17,7 +17,7 @@ function film(seed: number) {
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   const world = makeWorld();
-  const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
+  const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random, placements: world.placements });
   return { sim, feed, director };
 }
 

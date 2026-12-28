@@ -22,6 +22,8 @@ export interface Rig {
 export interface Surroundings {
   people: readonly Person[];
   blockers: Blocker[];
+  /** The tops of the palm trees. Nobody minds them in the town's own shots, but a camera down on the beach is often among them. */
+  palms: Blocker[];
   /** For shots from low down, where a barrel or a hay bale is enough to be in the way. */
   ground?: Ground;
   sun: THREE.Vector3;
