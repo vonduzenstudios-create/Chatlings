@@ -6,12 +6,14 @@ import { gainOf, type Mix } from './mix';
 
 export type Channel = 'music' | 'town' | 'moments';
 const CHANNELS: Channel[] = ['music', 'town', 'moments'];
-/** Set by measurement: with the default volumes, a town tune comes out at about -22 LUFS and a winner's fanfare at -18. */
+/** Set by measurement: with the default volumes, a town tune comes out at about -23 LUFS and a winner's fanfare at -18. */
 const TRIM = { music: 1.8, town: 1, moments: 1.7 };
 
 export class Desk {
   private volumes: Record<Channel, GainNode>;
   private all: GainNode;
+  /** Everything, as the audience hears it. */
+  readonly out: GainNode;
   /** For the music only: it makes room when something more important is going on. */
   private room: GainNode;
   readonly echo: GainNode;
@@ -21,10 +23,13 @@ export class Desk {
 
   constructor(readonly ctx: BaseAudioContext, mix: Mix) {
     const gain = (value = 1) => new GainNode(ctx, { gain: value });
-    // The last stop keeps sudden pile-ups from distorting. It does nothing at ordinary volume.
-    const limit = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 14, attack: 0.002, release: 0.18 });
+    // The last stop holds down sudden pile-ups, so that the loudest moments peak at about -8 dB. OBS's meter
+    // turns red at -9. Browsers make a compressor's whole output louder to make up for what it takes away (by about 8 dB with
+    // these settings), and `out` takes most of that off again.
+    const limit = new DynamicsCompressorNode(ctx, { threshold: -14, knee: 4, ratio: 20, attack: 0.001, release: 0.12 });
+    this.out = gain(0.65);
     this.all = gain();
-    this.all.connect(limit).connect(ctx.destination);
+    this.all.connect(limit).connect(this.out).connect(ctx.destination);
     this.volumes = { music: gain(), town: gain(), moments: gain() };
     for (const c of CHANNELS) this.volumes[c].connect(this.all);
 
