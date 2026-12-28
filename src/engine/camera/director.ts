@@ -49,7 +49,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, loot: 6, chat: 7, argue: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;

@@ -15,6 +15,7 @@ import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
+import { dig, type Diggings } from './mining';
 import { minutesForNext } from './skills';
 import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
@@ -23,7 +24,7 @@ import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
+  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
   score: number;
   subjects: number[];
   caption: string;
@@ -32,7 +33,7 @@ export interface Moment {
   title?: { text: string; note: string };
 }
 
-const CHEERS = new Set<Moment['kind']>(['catch', 'loot', 'level', 'winner']);
+const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'loot', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
 const SIDEWALK = 3.15;
@@ -65,6 +66,7 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  private diggings: Diggings;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -117,6 +119,16 @@ export class Sim {
       note: (c, text) => this.note(c, text),
       settle: (c) => this.place(c),
     }, this.world);
+    this.diggings = {
+      get time() { return sim.time; },
+      random: this.r,
+      skill: (c) => this.skill(c, 'Mining'),
+      gather: (c, id, n) => this.gather(c, id, n),
+      find: (c, item, where) => this.find(c, item, where),
+      emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
+      moment: (m) => this.moment(m),
+      place: (c) => this.placeOf(c),
+    };
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -276,6 +288,7 @@ export class Sim {
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
+      weight('mine', 0.6 * lean(t.bold) * lean(-t.sociable)),
       weight('work', 0.9 * lean(-t.sociable)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
@@ -329,6 +342,7 @@ export class Sim {
     const options: Record<Exclude<Activity, 'home'>, Spot[][]> = {
       fish: [s.pier, s.beach],
       train: [s.dojo],
+      mine: [s.mine],
       bank: [s.bank],
       work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
       hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
@@ -442,7 +456,7 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
     c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
@@ -468,6 +482,11 @@ export class Sim {
       case 'train':
         this.drift(c, 'bold', 5 * minutes);
         if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * (1 + this.skill(c, 'Self-defense') / 200) * between(this.r, 0.6, 1.4));
+        break;
+      case 'mine':
+        this.drift(c, 'patient', 2 * minutes);
+        this.drift(c, 'bold', 2 * minutes);
+        if (this.time >= c.nextResult) dig(this.diggings, c, inEvent ? live : null);
         break;
       case 'work':
         this.drift(c, 'sociable', -2 * minutes);
@@ -749,7 +768,7 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch' || kind === 'bank');
+    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'bank');
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -811,6 +830,7 @@ export class Sim {
     switch (c.activity) {
       case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
       case 'train': return 'training at the dojo';
+      case 'mine': return 'mining up in the mountains';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
       case 'home': if (c.inside) return 'resting at home';
@@ -886,7 +906,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -975,7 +995,7 @@ export class Sim {
 const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, mine: 0.2, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

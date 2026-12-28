@@ -8,7 +8,7 @@ import { sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'sleep'
   /** Only in the arena. `float` is inside a beam of light. */
   | 'swing' | 'float'
   /** In the arena and in street fights. */
@@ -210,6 +210,7 @@ function poseOf(c: Character, time: number): Pose {
   switch (c.activity) {
     case 'fish': return 'fish';
     case 'train': return 'train';
+    case 'mine': return 'mine';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }
