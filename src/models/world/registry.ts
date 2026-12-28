@@ -6,6 +6,7 @@ import * as H from './houses';
 import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
+import * as S from './scrapyard';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -113,6 +114,13 @@ export const RECIPES: Record<ModelId, Recipe> = {
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
+
+  scrap_heap: { build: S.scrapHeap },
+  tyre_stack: { build: S.tyreStack, variants: 3 },
+  wrecked_car: { build: S.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
+  scrap_fence: { build: S.scrapFence, variants: 4 },
+  yard_gate: { build: S.yardGate },
+  dog_house: { build: S.dogHouse },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },

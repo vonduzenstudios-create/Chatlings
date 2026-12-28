@@ -7,6 +7,7 @@ import { Arena } from '../arena/battle';
 import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { rowOver } from '../brawl/reactions';
+import { Scrapyard } from '../sneak/sneaking';
 import type { Character, Social } from './character';
 import { dayTimeAt } from './clock';
 import { Schedule, type OpenEvent } from './events';
@@ -23,7 +24,7 @@ import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
+  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'sneak';
   score: number;
   subjects: number[];
   caption: string;
@@ -43,6 +44,9 @@ const MEET_DISTANCE = 2.4;
 /** People busy side by side talk over a wider gap, but far less often. */
 const BESIDE_DISTANCE = 3.2;
 const BESIDE_CHANCE = 0.05;
+
+/** How often a master of Stealth is gone before a row turns into a fight. */
+const SLIPS_AWAY = 0.25;
 
 const DIARY_LENGTH = 40;
 /** How strong a bond has to be, from -5 to 6. */
@@ -65,6 +69,7 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  readonly scrapyard: Scrapyard;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -93,6 +98,7 @@ export class Sim {
       freeUp: (c) => {
         if (c.social) this.endSocial(c, false);
         if (c.brawl) this.brawls.drop(c);
+        if (c.sneak) this.scrapyard.leave(c, true);
       },
       settle: (c) => this.place(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
@@ -117,6 +123,15 @@ export class Sim {
       note: (c, text) => this.note(c, text),
       settle: (c) => this.place(c),
     }, this.world);
+    this.scrapyard = new Scrapyard({
+      get time() { return sim.time; },
+      random: this.r,
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
+      moment: (c, caption, score) => this.moment({ kind: 'sneak', score: score + (c.userId ? 6 : 0), subjects: [c.id], caption, place: PLACE_NAMES.scrapyard }),
+      find: (c, item) => this.find(c, item, 'in the scrapyard'),
+    }, this.world.scrapyard);
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -186,6 +201,7 @@ export class Sim {
     this.runSchedule();
     if (this.arena.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
+    this.scrapyard.step(dt);
     for (const c of this.characters) if (!c.arena && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
@@ -277,6 +293,7 @@ export class Sim {
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
       weight('work', 0.9 * lean(-t.sociable)),
+      weight('sneak', 0.6 * lean(-t.kind)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
       weight('bank', c.userId ? 0 : Math.min(1, c.coins / 150)),
@@ -295,6 +312,8 @@ export class Sim {
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
       return;
     }
+    // From the middle of the scrapyard, first back to its gate.
+    const wayOut = c.sneak ? this.scrapyard.wayOut(c) : [];
     this.release(c);
     c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
     c.activity = activity;
@@ -313,6 +332,7 @@ export class Sim {
       end = { x: spot.x + between(this.r, -crowd, crowd), y: spot.y, z: spot.z + between(this.r, -crowd, crowd) / 2 };
     }
     this.route(c, goalNode, end);
+    c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
     c.phase = 'going';
     c.inside = false;
   }
@@ -330,6 +350,7 @@ export class Sim {
       fish: [s.pier, s.beach],
       train: [s.dojo],
       bank: [s.bank],
+      sneak: [s.scrapyard],
       work: this.r() < 0.5 ? [s.market, s.station] : [s.station, s.market],
       hangout: this.r() < 0.8 ? [s.square, s.tavern] : [s.tavern, s.square],
     };
@@ -348,6 +369,7 @@ export class Sim {
   private release(c: Character) {
     if (c.spot) this.taken.set(c.spot, this.taken.get(c.spot)! - 1);
     c.spot = null;
+    if (c.sneak) this.scrapyard.leave(c);
   }
 
   // --- Walking ------------------------------------------------------------
@@ -442,7 +464,7 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], sneak: [150, 300] };
     c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
@@ -485,6 +507,12 @@ export class Sim {
         if (c.resume) this.assign(c, c.resume, true);
         else this.choose(c);
         return;
+      case 'sneak':
+        this.drift(c, 'sociable', -2 * minutes);
+        if (!c.sneak) this.scrapyard.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading });
+        // Nobody walks off with the dog behind them.
+        if (this.scrapyard.isBusy(c)) return;
+        break;
       case 'hangout':
         this.drift(c, 'sociable', 4 * minutes);
         break;
@@ -625,7 +653,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep && !sleepsRough(c); }
+  private isFree(c: Character) { return !c.arena && !c.brawl && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -660,13 +688,20 @@ export class Sim {
     a.socialReadyAt = this.time + between(this.r, 25, 60);
     b.socialReadyAt = this.time + between(this.r, 25, 60);
     if (kind === 'chat') for (const c of [a, b]) this.drift(c, 'kind', 0.5);
-    else if (mayFight && this.brawls.mayStart(a, b) && this.r() < this.fightChance(a, b) && this.brawls.start(a, b, about!)) return;
+    else if (mayFight && this.brawls.mayStart(a, b) && this.r() < this.fightChance(a, b) && !this.slipsAway(a, b) && !this.slipsAway(b, a) && this.brawls.start(a, b, about!)) return;
     this.warmTo(a, b, kind === 'chat' ? 1 : -1);
   }
 
   /** How likely a row is to end in a fight. Players are likelier to, because somebody is watching for them. */
   private fightChance(a: Character, b: Character) {
     return (this.bond(a, b) <= RIVALS_AT ? 0.55 : 0.2) + (a.userId || b.userId ? 0.12 : 0) + heatBetween(a, b) * 0.6;
+  }
+
+  /** Stealth is also good for not being there any more when a row turns nasty. */
+  private slipsAway(c: Character, from: Character): boolean {
+    if (this.r() >= (SLIPS_AWAY * this.skill(c, 'Stealth')) / MAX_SKILL) return false;
+    this.emit(PRIORITY.progress, 'sneak', [c], `slipped away before ${from.name} could throw a punch`);
+    return true;
   }
 
   /** Two people like each other a little more, or a little less. */
@@ -798,6 +833,7 @@ export class Sim {
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.brawl) return this.brawls.describe(c.brawl);
+    if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -813,6 +849,7 @@ export class Sim {
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
+      case 'sneak': return 'waiting at the scrapyard';
       case 'home': if (c.inside) return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
@@ -861,7 +898,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, arena: null, bestArenaFinish: null, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -886,7 +923,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Stealth', -t.kind]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -975,7 +1012,7 @@ export class Sim {
 const CHATS = ['are talking about the weather', 'are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, sneak: 1.4 };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

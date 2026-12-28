@@ -96,6 +96,14 @@ export const MODELS = {
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
 
+  // The scrapyard. `scrap_fence` stands along x and faces outwards.
+  scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },
+  tyre_stack: { w: 1, d: 1, h: 1.2, solid: false },
+  wrecked_car: { w: 1.7, d: 3.5, h: 1.6, solid: false },
+  scrap_fence: { w: 2, d: 0.25, h: 2, solid: false },
+  yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
+  dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
+
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
   car: { w: 1.7, d: 3.6, h: 1.6, solid: false },
