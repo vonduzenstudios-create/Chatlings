@@ -1,3 +1,4 @@
+import { BEAST_ATTACK } from './beast/beast';
 import { CHAIRS } from './chairs/chairs';
 import { cheeseRoll } from './cheese/cheeseRoll';
 import type { GameId, GameRules } from './game';
@@ -6,6 +7,7 @@ import { ICE } from './ice/ice';
 
 /** Every game that can be played. A new one needs a line here, one in EVENTS and one in the list of commands. */
 export const GAMES: Partial<Record<GameId, GameRules>> = {
+  beast: BEAST_ATTACK,
   chairs: CHAIRS,
   cheese: cheeseRoll,
   hide: HIDE,

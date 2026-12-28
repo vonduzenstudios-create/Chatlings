@@ -25,7 +25,7 @@ export function headline(state: Shown): [title: string, value: string, note: str
   if (board) return [board.name, board.value, board.note, board.until];
   if (arena) return battle(arena);
   const results = resultsToShow(state);
-  if (results) return [results.event, 'Over', results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored', ''];
+  if (results) return [results.event, 'Over', results.together ?? (results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored'), ''];
   const next = upcoming[0];
   if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, 'left'];
   if (typeof next?.joined === 'number') return [next.name, clock(next.startsIn), `Type ${next.command} to join in`, 'to start'];

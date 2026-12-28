@@ -148,13 +148,13 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : null;
-      p.shot = f?.shot ?? null;
+      p.shot = f?.shot ?? m?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;

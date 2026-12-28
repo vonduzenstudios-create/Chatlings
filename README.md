@@ -68,6 +68,10 @@ For everybody who takes part, a game has to work with 10 players and with 1,000,
 
 **Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
 
+A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
+
+**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.

@@ -3,6 +3,7 @@ import './styles.css';
 import { el } from './dom';
 import { DEFAULT_LAYOUT, PANEL_IDS, STAGE, type Layout, type PanelId, type Rect } from './layout';
 import { AltLabelPanel } from './panels/altLabel';
+import { BossBar } from './panels/bossBar';
 import { BrawlPanel } from './panels/brawl';
 import { CaptionPanel } from './panels/caption';
 import { EventsPanel, openEvent } from './panels/events';
@@ -36,6 +37,7 @@ export class StreamScreen implements StreamUi {
   private readonly title: TitlePanel;
   private readonly weather: WeatherPanel;
   private readonly brawl: BrawlPanel;
+  private readonly boss: BossBar;
 
   constructor(private readonly root: HTMLElement, source: StreamSource) {
     const tagLayer = el('div', 'slot tags');
@@ -62,6 +64,7 @@ export class StreamScreen implements StreamUi {
     this.ticker = new TickerPanel(this.panels.ticker, () => source.nextTickerLine());
 
     this.brawl = new BrawlPanel(this.panels.main);
+    this.boss = new BossBar(this.panels.main);
     this.title = new TitlePanel(this.panels.main);
 
     this.setLayout(DEFAULT_LAYOUT);
@@ -82,6 +85,7 @@ export class StreamScreen implements StreamUi {
       this.caption.update(state.main);
       this.alt.update(state.alt);
       this.events.update(state);
+      this.stage.classList.toggle('has-boss', this.boss.update(state.board?.bar ?? null));
       this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
     // Every frame, because a health bar has to drop when the blow lands.
@@ -110,12 +114,12 @@ export class StreamScreen implements StreamUi {
   private weatherArea(): Rect[] {
     const { width: w } = this.weather;
     const { weather, main } = this.layout;
-    return w && !this.brawl.height ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
+    return w && !this.brawl.height && !this.boss.height ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
   }
 
-  /** The health bars and names along the top of the main camera. */
+  /** The health bars along the top of the main camera. */
   private brawlArea(): Rect[] {
-    const h = this.brawl.height;
+    const h = Math.max(this.brawl.height, this.boss.height);
     return h ? [{ x: 0, y: 0, w: this.layout.main.w, h }] : [];
   }
 

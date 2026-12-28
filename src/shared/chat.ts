@@ -29,7 +29,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
-  defend: { ready: false, activity: null, help: 'Defend the town' },
+  defend: { ready: true, activity: null, help: 'Fight the beast when it attacks the town' },
   hide: { ready: true, activity: null, help: 'Play the next hide and seek' },
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },

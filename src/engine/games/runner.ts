@@ -182,6 +182,7 @@ export class Games {
     for (const p of this.players) {
       p.health = null;
       p.held = undefined;
+      p.shot = null;
       if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';

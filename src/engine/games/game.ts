@@ -1,4 +1,5 @@
 import { PRIORITY, type GameBoard, type ItemId, type Skill, type Vec3 } from '../../shared';
+import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
@@ -36,6 +37,8 @@ export interface Player {
   place: string;
   /** What they hold instead of their own things. Null is nothing, undefined their own. */
   held?: ItemId | null;
+  /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
+  shot?: Shot | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
@@ -119,6 +122,8 @@ export interface GameResult {
   note: string;
   /** When everybody wins together, as against the beast: the large title, instead of one winner's name. */
   together?: string;
+  /** Everybody lost together. Then nobody gets a winner's moment, and the game's own camera part goes on until people go home. */
+  lost?: boolean;
 }
 
 /** What the runner has to know about a game before it starts. */

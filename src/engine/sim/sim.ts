@@ -651,10 +651,17 @@ export class Sim {
   }
 
   /** The result of a game: everybody gets their prize, and the winner their moment on camera. */
-  private finishGame({ name, prize }: GameEventDef, { places, won, note, together }: GameResult) {
+  private finishGame({ name, prize }: GameEventDef, { places, won, note, together, lost }: GameResult) {
     // Where people share a place, players go first, so that a prize for one of them is theirs.
     const inOrder = places.flatMap((p) => [...p].sort((a, b) => Number(!!b.userId) - Number(!!a.userId)));
     const ranks = places.flatMap((p, i) => { const first = 1 + places.slice(0, i).reduce((n, q) => n + q.length, 0); return p.map(() => ({ place: first, joint: p.length > 1 })); });
+    this.outcome.together = together;
+    if (lost) {
+      // Nobody did well enough for a medal, but nobody goes home with nothing.
+      this.announce(name, `is over. The town ${won}`, 'event-end');
+      this.payOut(prize ?? name.toLowerCase(), inOrder, { placed: 0 });
+      return;
+    }
     const [star] = inOrder;
     this.payOut(prize ?? name.toLowerCase(), inOrder, {
       won: together ? `led the town, which ${won}` : won, ranks,
@@ -1261,9 +1268,9 @@ export class Sim {
 
   /** Who won what, for a while after an event. */
   get results(): EventResults | null {
-    const { at, event, medals, brackets } = this.outcome;
+    const { at, event, together, medals, brackets } = this.outcome;
     if (this.time - at > RESULTS_FOR) return null;
-    return { event, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
+    return { event, together, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
   }
 
   /** Notices a new season, or a change in the weather. */
