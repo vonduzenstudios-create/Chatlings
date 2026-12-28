@@ -60,6 +60,9 @@ export const onStreet = (x: number, z: number, margin = 0) => {
   return STREETS.some((s) => x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach);
 };
 
+/** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
+const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
+
 const HOUSES = ['house_1', 'house_2', 'house_3', 'house_4', 'house_5', 'house_6'] as const;
 const TOWNHOUSES = ['townhouse_1', 'townhouse_2', 'townhouse_3'] as const;
 /** How high a seat is for someone sitting with their feet on the ground. */
@@ -296,9 +299,17 @@ export function makeWorld(seed = 7): World {
     inSquareSpots.push({ ...p, y, node: nearest(p), heading: angle + (r() < 0.75 ? Math.PI : 0) + (r() - 0.5) * 1.4, place: 'square' });
   }
   for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
-  // People spread out over the square, a little thicker by the water.
-  const order = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
-  spots.square.push(...inSquareSpots.sort((a, b) => order.get(a)! - order.get(b)!));
+  // People fill the square in twos and threes, close enough to talk, a little thicker by the water.
+  const late = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
+  const waiting = inSquareSpots.sort((a, b) => late.get(a)! - late.get(b)!);
+  for (let i = 0; waiting.length; i++) {
+    // Each group goes to the next quarter of the square, while there is room.
+    const first = waiting.find((s) => (s.x > FOUNTAIN.x ? 1 : 0) + (s.z > FOUNTAIN.z ? 2 : 0) === i % 4) ?? waiting[0];
+    waiting.splice(waiting.indexOf(first), 1);
+    const beside = waiting.filter((s) => canTalk(first, s)).slice(0, 2);
+    spots.square.push(first, ...beside);
+    for (const s of beside) waiting.splice(waiting.indexOf(s), 1);
+  }
 
   // Station platform beside the railway.
   put('platform', (PLATFORM.x0 + PLATFORM.x1) / 2, (PLATFORM.z0 + PLATFORM.z1) / 2);
