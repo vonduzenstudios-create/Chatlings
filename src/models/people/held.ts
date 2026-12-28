@@ -78,8 +78,8 @@ export function rod(s: Sculpt, wood: number, grip: number, reel: ReturnType<type
 export function fishingLine(s: Sculpt) {
   inHand(s, () => {
     const at = (l: number): V3 => [0, TIP[1] - Math.sin(ROD_TILT) * l, TIP[2] + Math.cos(ROD_TILT) * l];
-    s.tube([TIP, at(2.5)], 0.0035, C.white, { seg: 4 });
-    s.ball(...at(2.5), 0.036, C.red, { seg: 8 });
-    s.ball(...at(2.47), 0.033, C.white, { seg: 8 });
+    s.tube([TIP, at(2.95)], 0.0035, C.white, { seg: 4 });
+    s.ball(...at(2.95), 0.036, C.red, { seg: 8 });
+    s.ball(...at(2.92), 0.033, C.white, { seg: 8 });
   });
 }

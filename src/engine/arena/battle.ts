@@ -364,7 +364,8 @@ export class Arena {
 
   /** The last two fight it out in the open: nothing left to fetch, and nothing in front of the cameras. */
   private makeRoom(time: number) {
-    if (time - this.knockouts[0].at < 1.5 || !this.supplies.some((s) => s.kind === 'crate')) return;
+    const last = this.knockouts[0];
+    if (!last || time - last.at < 1.5 || !this.supplies.some((s) => s.kind === 'crate')) return;
     this.supplies = this.supplies.filter((s) => s.kind !== 'crate');
     for (const f of this.fighting) if (f.mode === 'arm') {
       f.mode = 'roam';

@@ -366,7 +366,7 @@ export class Director {
       angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
-      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,
+      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 4.5, weight: 98, wide: false, tagRange: 30, title: m.title,
       rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
       place: () => p.place, caption: () => m.caption,
     };

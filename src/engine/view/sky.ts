@@ -1,21 +1,10 @@
 import * as THREE from 'three';
 import { onIsland, type Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
+import type { Climate } from '../scene';
 import type { Terrain } from './terrain';
 
-/** One day of light: sky, sun, moon, stars, fog and shadows. */
-
-/** Real seconds of game time in one day. */
-export const DAY_LENGTH = 16 * 60;
-const START = 0.36;
-
-/** Time of day at a moment of game time: 0 is midnight, 0.5 is noon. Nights pass quicker than days. */
-export function dayTimeAt(time: number): number {
-  const u = (START + time / DAY_LENGTH) % 1;
-  // Daylight (6:00 to 20:00) gets 72% of the cycle.
-  const day = 0.72, from = 0.25, to = 20 / 24;
-  return u < day ? from + (u / day) * (to - from) : (to + ((u - day) / (1 - day)) * (1 - to + from)) % 1;
-}
+/** One day of light: sky, sun, moon, stars, fog and shadows, in any weather. */
 
 interface Light { at: number; top: string; low: string; sun: string; power: number; fill: string; ground: string; fillPower: number; night: number }
 
@@ -41,10 +30,18 @@ const OMEN_SPEED = 0.2;
 
 const SHADOW_REACH = 92;
 
+/** A sky full of cloud, by day and by night. */
+const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
+/** How far one can see, in metres: where the haze begins and where it hides everything. */
+const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
+
 export class Sky {
   readonly object = new THREE.Group();
   /** 0 by day, 1 at night. */
   night = 0;
+  /** How something white looks in the open air. */
+  readonly air = new THREE.Color();
+  private flash = 0;
   readonly sunDirection = new THREE.Vector3();
   private omen = 0;
   private sun = new THREE.DirectionalLight();
@@ -67,23 +64,29 @@ export class Sky {
         side: THREE.BackSide, depthWrite: false, fog: false,
         uniforms: {
           top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Color() },
-          sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 },
+          sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 }, cover: { value: 0 }, haze: { value: 0 }, rainbow: { value: 0 },
         },
         vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
         fragmentShader: /* glsl */ `
-          uniform vec3 top, low, sun, sunDirection; uniform float night, time; varying vec3 way;
+          uniform vec3 top, low, sun, sunDirection; uniform float night, time, cover, haze, rainbow; varying vec3 way;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
           float soft(vec2 p) { return sin(p.x) * cos(p.y * 1.3) + .5 * sin(p.x * 2.3 + p.y) + .3 * cos(p.y * 3.1 - p.x * 1.7); }
           void main() {
             vec3 w = normalize(way);
             vec3 color = mix(low, top, pow(clamp(w.y * 1.25, 0., 1.), .6));
             float near = max(dot(w, sunDirection), 0.);
-            color += sun * (smoothstep(.9994, .9997, near) * 1.2 + pow(near, 60.) * .22 + pow(near, 8.) * .1) * (1. - night * .4);
+            color += sun * (smoothstep(.9994, .9997, near) * 1.2 + pow(near, 60.) * .22 + pow(near, 8.) * .1) * (1. - night * .4) * (1. - cover * .95);
             vec2 flow = w.xz / max(w.y + .12, .05) * 1.5 + time * .004;
-            float cloud = smoothstep(.55, 1.25, soft(flow) + .4 * soft(flow * 2.7 + 4.)) * smoothstep(.04, .25, w.y);
-            color = mix(color, mix(vec3(1.), sun, .35) * mix(1., .28, night), cloud * .55);
+            float lumps = soft(flow) + .4 * soft(flow * 2.7 + 4.);
+            float cloud = smoothstep(.55 - cover * 1.5, 1.25 - cover * .6, lumps) * smoothstep(.04, .25, w.y);
+            // Fair-weather clouds are white. Under a full sky of them, only their lumps still show.
+            vec3 white = mix(vec3(1.), sun, .35) * mix(1., .28, night);
+            color = mix(color, mix(white, color * (1.12 - .16 * lumps), min(1., cover * 1.3)), cloud * mix(.55, .8, cover));
+            float bow = (acos(clamp(dot(w, -sunDirection), -1., 1.)) - .68) / .07;
+            if (rainbow > 0. && bow > 0. && bow < 1.) color += clamp(1.5 - abs(4. * vec3(bow) - vec3(3.2, 2., .8)), 0., 1.) * sin(bow * 3.14) * .3 * rainbow * smoothstep(0., .12, w.y);
             vec3 cell = floor(w * 170.);
-            color += vec3(step(.9975, hash(cell))) * night * smoothstep(.05, .35, w.y) * (1. - cloud) * (.45 + .4 * hash(cell + 3.));
+            color += vec3(step(.9975, hash(cell))) * night * smoothstep(.05, .35, w.y) * (1. - cloud) * (1. - cover) * (.45 + .4 * hash(cell + 3.));
+            color = mix(color, low, haze * (1. - .6 * smoothstep(.1, .8, w.y)));
             gl_FragColor = vec4(color, 1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -95,6 +98,9 @@ export class Sky {
     scene.fog = new THREE.Fog('#ffffff', 130, 430);
     this.object.add(this.sun, this.sun.target, this.fill, this.dome);
   }
+
+  /** How far one sees in this weather: where the haze starts, and where it hides everything. */
+  private reach: readonly [near: number, far: number] = CLEAR_VIEW;
 
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
   follow(camera: THREE.Camera, island: Island) {
@@ -116,10 +122,10 @@ export class Sky {
     // Clearer air over a large island, or the far side of it would never be seen.
     const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;
     this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2));
-    Object.assign(this.scene.fog as THREE.Fog, { near: 130 * clear, far: 430 * clear });
+    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
   }
 
-  update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null) {
+  update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null, climate: Climate) {
     const goal = omenGoal ?? 0;
     this.omen += Math.max(-dt * OMEN_SPEED, Math.min(dt * OMEN_SPEED, goal - this.omen));
     const { omen } = this;
@@ -127,33 +133,53 @@ export class Sky {
     const next = HOURS.findIndex((h) => h.at >= hour && h.at > 0);
     const from = HOURS[next - 1], to = HOURS[next];
     const t = (hour - from.at) / (to.at - from.at);
-    const mix = (into: THREE.Color, key: 'top' | 'low' | 'sun' | 'fill' | 'ground') => into.set(from[key]).lerp(this.b.set(to[key]), t).lerp(this.b.set(OMEN[key]), omen * (key === 'sun' ? 0.5 : 0.85));
+    const { cloud, rain, snow, fog, year } = climate;
+    const dark = from.night + (to.night - from.night) * t;
+    const grey = (into: THREE.Color, key: 'top' | 'low' | 'sun') => into.lerp(this.b.set(OVERCAST[key][0]).lerp(this.a.set(OVERCAST[key][1]), dark), cloud * 0.85);
+    const plain = (into: THREE.Color, key: 'top' | 'low' | 'sun' | 'fill' | 'ground') => into.set(from[key]).lerp(this.b.set(to[key]), t);
+    const mix = (into: THREE.Color, key: 'top' | 'low' | 'sun' | 'fill' | 'ground') => (key === 'fill' || key === 'ground' ? plain(into, key) : grey(plain(into, key), key)).lerp(this.b.set(OMEN[key]), omen * (key === 'sun' ? 0.5 : 0.85));
     const num = (key: 'power' | 'fillPower' | 'night') => from[key] + (to[key] - from[key]) * t;
 
-    this.night = Math.max(num('night'), omen * 0.8);
+    if (climate.lightning.length) this.flash = 1;
+    else this.flash *= Math.exp(-dt / 0.22);
+    const { flash } = this;
+    // Lamps come on under a black sky.
+    this.night = Math.max(num('night'), omen * 0.8, climate.storm * 0.42);
     // The sun crosses the southern sky, over the sea. After dark the moon takes the same road.
     const sunUp = hour > 5.6 && hour < 20.2;
     const along = sunUp ? (hour - 5.6) / 14.6 : ((hour + 3.8) % 24) / 9.4;
+    // It stays low in winter.
+    const cold = (1 - Math.cos(((year - 1.5) / 2) * Math.PI)) / 2;
     const angle = Math.PI * (0.07 + 0.86 * along);
-    this.sunDirection.set(-Math.cos(angle) * 0.95, Math.sin(angle) * 0.85 + 0.12, 0.42).normalize();
+    this.sunDirection.set(-Math.cos(angle) * 0.95, Math.sin(angle) * (0.85 - 0.3 * cold) + 0.12, 0.42).normalize();
     // Fade out around the hand-over so the shadows don't jump.
     const handover = Math.min(1, Math.abs(hour - 5.6) / 0.5, Math.abs(hour - 20.2) / 0.5);
-    this.sun.intensity = num('power') * handover * (1 - omen * 0.6);
+    this.sun.intensity = num('power') * handover * (1 - omen * 0.6) * (1 - cloud * 0.72 - rain * 0.12);
     mix(this.sun.color, 'sun');
     mix(this.fill.color, 'fill');
     mix(this.fill.groundColor, 'ground');
-    this.fill.intensity = num('fillPower') * (1 - omen * 0.12);
+    this.fill.intensity = num('fillPower') * (1 - omen * 0.12) * (1 + cloud * 0.12 - rain * 0.3) + flash * 2.2;
 
     const u = this.dome.material.uniforms;
     mix(u.top.value, 'top');
     mix(u.low.value, 'low');
+    if (flash > 0.01) for (const c of [u.top.value, u.low.value]) c.lerp(this.a.set('#dfe6ff'), flash * 0.5);
+    u.cover.value = cloud;
+    u.haze.value = Math.min(1, fog + snow * 0.6 + rain * 0.35);
+    u.rainbow.value = Math.max(0, climate.wetness - rain * 2) * (1 - cloud) * (1 - this.night);
     u.sun.value.copy(this.sun.color);
     u.night.value = this.night;
     u.time.value = time;
-    (this.scene.fog as THREE.Fog).color.copy(u.low.value);
+    const haze = this.scene.fog as THREE.Fog;
+    haze.color.copy(u.low.value);
+    const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
+    this.reach = [reach(0), reach(1)];
+    this.air.copy(this.fill.color).lerp(this.a.set('#ffffff'), 0.5).multiplyScalar(0.92 - this.night * 0.5 + flash * 0.4);
 
     const s = terrain.sea.uniforms;
     s.time.value = time;
+    s.swell.value = climate.wind;
+    s.grey.value = Math.max(cloud, cold * 0.5);
     s.light.value.setScalar(1).lerp(this.a.copy(u.low.value).lerp(this.fill.color, 0.4), this.night * 0.85);
     s.sky.value.copy(this.a.copy(u.low.value).lerp(u.top.value, 0.4));
     s.sunColor.value.copy(this.sun.color);

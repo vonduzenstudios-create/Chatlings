@@ -5,6 +5,22 @@ import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
 /** Trees, rocks and plants. `v` picks one of a few shapes, and `primary` is the leaf colour. */
 
 const leaf = primary();
+const TAU = Math.PI * 2;
+
+/** A round clump of leaves that falls off in winter. */
+function clump(s: Sculpt, x: number, y: number, z: number, r: number | V3, o: Parameters<Sculpt['blob']>[5]) {
+  s.shedding([x, y, z], () => s.blob(x, y, z, r, leaf, o));
+}
+
+/** What is left of a tree in winter. In summer all of this is hidden inside the leaves. */
+function branches(s: Sculpt, r: () => number, count: number, from: number, step: number, reach: number, rise: number) {
+  for (let i = 0; i < (s.mid ? count : Math.ceil(count * 0.6)); i++) {
+    const a = i * 2.4 + r() * 0.7, y = from + i * step, L = reach * (0.8 + r() * 0.3) * (1 - i * 0.07), up = rise * (0.85 + r() * 0.3);
+    const elbow: V3 = [Math.sin(a) * L * 0.55, y + up * 0.45, Math.cos(a) * L * 0.55];
+    s.tube([[0, y, 0], elbow, [Math.sin(a + 0.25) * L, y + up, Math.cos(a + 0.25) * L]], [0.075, 0.05, 0.018], C.bark, { seg: 5 });
+    if (s.mid) for (const side of [-0.8, 0.75]) s.tube([elbow, [elbow[0] + Math.sin(a + side) * L * 0.42, elbow[1] + up * 0.5, elbow[2] + Math.cos(a + side) * L * 0.42]], [0.04, 0.012], C.bark, { seg: 4 });
+  }
+}
 
 export function treeOak(s: Sculpt, v: number) {
   const r = rng(v * 71 + 5);
@@ -15,13 +31,15 @@ export function treeOak(s: Sculpt, v: number) {
       s.tube([[0, 1.1, 0], [Math.sin(a) * 0.45, 1.75, Math.cos(a) * 0.45]], [0.09, 0.05], C.bark, { seg: 5 });
       s.tube([[Math.sin(a + 1) * 0.12, 0.22, Math.cos(a + 1) * 0.12], [Math.sin(a + 1) * 0.36, -0.04, Math.cos(a + 1) * 0.36]], [0.11, 0.06], C.bark, { seg: 5 });
     }
-    s.blob(0, 2.5, 0, [0.98, 0.9, 0.98], leaf, { seed: v, shade: [0.6, 1.1] });
+    s.tube([[0, 1.85, 0], [0.05, 2.5, 0.03], [-0.02, 3.2, 0]], [0.1, 0.06, 0.015], C.bark, { seg: 5 });
+    branches(s, rng(v * 71 + 9), 6, 1.35, 0.2, 0.95, 0.95);
+    clump(s, 0, 2.5, 0, [0.98, 0.9, 0.98], { seed: v, shade: [0.6, 1.1] });
     const n = s.mid ? 5 : 3;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + r() * 0.7, d = 0.52 + r() * 0.16, k = 0.5 + r() * 0.2;
-      s.blob(Math.sin(a) * d, 2.05 + r() * 0.75, Math.cos(a) * d, [k, k * 0.86, k], leaf, { seed: v + i + 2, shade: [0.62, 1.12] });
+      const a = (i / n) * TAU + r() * 0.7, d = 0.52 + r() * 0.16, k = 0.5 + r() * 0.2;
+      clump(s, Math.sin(a) * d, 2.05 + r() * 0.75, Math.cos(a) * d, [k, k * 0.86, k], { seed: v + i + 2, shade: [0.62, 1.12] });
     }
-    s.blob(0.12, 3.15, 0.05, [0.58, 0.55, 0.58], leaf, { seed: v + 9, shade: [0.8, 1.2] });
+    clump(s, 0.12, 3.15, 0.05, [0.58, 0.55, 0.58], { seed: v + 9, shade: [0.8, 1.2] });
   });
 }
 
@@ -49,8 +67,10 @@ export function treePine(s: Sculpt, v: number) {
 export function treeStreet(s: Sculpt, v: number) {
   s.moving(Motion.sway, [0, 0.8, 0], () => {
     s.cyl(0, 0, 0, 0.12, 0.08, 1.5, C.bark, { seg: 7 });
-    s.blob(0, 2.55, 0, [0.72, 1.35, 0.72], leaf, { seed: v, lumps: 0.07, shade: [0.6, 1.15] });
-    if (s.mid) s.blob(0.22, 1.95, 0.25, [0.5, 0.6, 0.5], leaf, { seed: v + 4, shade: [0.62, 1] });
+    s.tube([[0, 1.45, 0], [0.02, 2.5, 0.02], [0, 3.6, 0]], [0.08, 0.055, 0.015], C.bark, { seg: 5 });
+    branches(s, rng(v * 29 + 3), 6, 1.4, 0.27, 0.6, 0.75);
+    clump(s, 0, 2.55, 0, [0.72, 1.35, 0.72], { seed: v, lumps: 0.07, shade: [0.6, 1.15] });
+    if (s.mid) clump(s, 0.22, 1.95, 0.25, [0.5, 0.6, 0.5], { seed: v + 4, shade: [0.62, 1] });
   });
   if (s.mid) {
     s.cyl(0, 0, 0, 0.5, 0.5, 0.07, C.stoneDark, { seg: 12 });
@@ -139,7 +159,7 @@ export function flowers(s: Sculpt, v: number) {
   const r = rng(v * 17 + 1);
   const colours = [C.red, C.yellow, C.pink, C.white, C.purple, C.coral];
   const c = colours[v % colours.length];
-  s.moving(Motion.sway, [0, 0, 0], () => {
+  s.moving(Motion.sway, [0, 0, 0], () => s.shedding([0, 0, 0], () => {
     for (let i = 0; i < (s.fine ? 7 : 4); i++) {
       const a = r() * 6.3, d = r() * 0.34, x = Math.sin(a) * d, z = Math.cos(a) * d, h = 0.2 + r() * 0.2;
       if (s.mid) s.tube([[x, 0, z], [x * 1.1, h, z * 1.1]], 0.014, C.leafDark, { seg: 4, caps: 'none' });
@@ -147,7 +167,7 @@ export function flowers(s: Sculpt, v: number) {
       s.ball(x * 1.1, h + 0.01, z * 1.1, s.fine ? 0.03 : 0.08, s.fine ? C.yellow : c, { seg: 6 });
     }
     if (s.mid) s.blob(0, 0.05, 0, [0.36, 0.09, 0.36], C.leaf, { detail: 1, seed: v });
-  });
+  }));
 }
 
 export function reeds(s: Sculpt, v: number) {

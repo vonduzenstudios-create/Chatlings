@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import type { Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
+import type { Climate } from '../scene';
+import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { World } from '../sim/world';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { FightLight } from './fightLight';
-import { dayTimeAt, omenOf, Sky } from './sky';
-import { makeTerrain } from './terrain';
+import { omenOf, Sky } from './sky';
+import { dressGround, makeTerrain } from './terrain';
 import { Traffic } from './traffic';
+import { WeatherView } from './weather';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
@@ -30,6 +33,11 @@ export class Stage {
   private terrain = makeTerrain();
   readonly celebration = new Celebration();
   private sky: Sky;
+  private weather = new WeatherView();
+  climate: Climate = climateAt(0, 0, 0, 1);
+  /** 1 in ordinary weather. The gods clear the sky for a battle, which brings a storm of its own. */
+  private free = 1;
+  private age: number | null = null;
   private traffic: Traffic;
   private arena: ArenaView;
   private fightLight = new FightLight();
@@ -44,7 +52,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
@@ -60,6 +68,8 @@ export class Stage {
   }
 
   get night() { return this.sky.night; }
+  /** The weather makes way for a battle. */
+  get cleared() { return this.free < 0.5; }
   get engines() { return this.traffic.engines; }
 
   clipOf(id: number) {
@@ -75,9 +85,16 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event }: Pick<TownStatus, 'battle' | 'brawls' | 'event'>) {
-    this.dayTime = dayTimeAt(time);
-    this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0));
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened'>) {
+    const age = time - opened;
+    this.dayTime = dayTimeAt(age);
+    this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
+    this.climate = climateAt(this.age ?? age, age, opened, this.free);
+    this.age = age;
+    this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0), this.climate);
+    dressGround(this.terrain, this.climate);
+    this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
+    this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
@@ -155,6 +172,7 @@ export class Stage {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       this.sky.follow(camera, this.arena.island);
+      this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
@@ -166,6 +184,16 @@ export class Stage {
 
   get sunDirection() { return this.sky.sunDirection; }
   get info() { return this.renderer.info; }
+}
+
+/** `free` is how much of the weather gets through. What lies on the ground stays. */
+function climateAt(before: number, age: number, opened: number, free: number): Climate {
+  const w: Weather = { ...weatherAt(age) };
+  for (const key of ['rain', 'snow', 'fog', 'storm', 'cloud'] as const) w[key] *= free;
+  return {
+    ...w, season: seasonAt(age), year: yearAt(age), snowCover: snowCoverAt(age), wetness: wetnessAt(age),
+    lightning: free === 1 ? strikesBetween(before, age).map((at) => at + opened) : [],
+  };
 }
 
 function lookOf(p: Person): FigureLook {
