@@ -682,7 +682,16 @@ export class Director {
       for (const id of op.tagged) this.lastSeen[id] = Math.max(this.lastSeen[id] ?? -UNSEEN_MATTERS, this.now - UNSEEN_MATTERS * 0.6);
     }
     const tags = op.tagged.map((id) => this.tag(op, this.feed.people[id])).filter((t): t is NameTag => t !== null);
-    return { shot: op.number, place: op.shot!.place(), caption: op.shot!.caption(), tags };
+    const caption = op.shot!.caption(), who = this.feed.people[op.shot!.subjects[0]];
+    // Somebody may walk out of the picture during a slow shot. Their name goes with them.
+    const gone = who && caption.startsWith(who.name) && !this.isInPicture(op, who);
+    return { shot: op.number, place: op.shot!.place(), caption: gone ? '' : caption, tags };
+  }
+
+  /** Is at least part of them on screen? */
+  private isInPicture(op: Operator, p: Person): boolean {
+    const v = this.point.set(p.x, p.y + 1.2 + this.around.lift(p.id), p.z).project(op.camera);
+    return v.z < 1 && Math.abs(v.x) < 1.12 && Math.abs(v.y) < 1.12;
   }
 
   private point = new THREE.Vector3();

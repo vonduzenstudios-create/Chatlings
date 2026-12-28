@@ -58,7 +58,7 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
@@ -226,6 +226,7 @@ export class Sound {
         this.town.announce('splash', 0.4);
         good('Uncommon', 0.75, 0.5);
         break;
+      case 'strike': good('strike', m.score >= 70 ? 1 : 0.8, 0.2); break;
       case 'loot': good(ITEMS[m.item!].grade, 0.85, 0.2); break;
       case 'level': good('level', 0.75, 0.2); break;
     }

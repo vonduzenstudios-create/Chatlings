@@ -48,6 +48,21 @@ describe('walking', () => {
     }
   });
 
+  it('does not cut across the end of the road on the way up from the beach', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = quiet(seed), c = newcomer(sim, 'Dan');
+      sim.tick(1);
+      say(sim, 'Dan', 'fish');
+      for (let i = 0; i < 300 && c.phase === 'going'; i++) sim.tick(1);
+      expect(c.z).toBeGreaterThan(50);
+      say(sim, 'Dan', 'train');
+      while (c.phase === 'going' && c.z > 31) {
+        sim.tick(0.1);
+        expect(onRoad(c.x, c.z), `${c.x} ${c.z}`).toBe(false);
+      }
+    }
+  });
+
   it.each([['head-on', 60, 68, 68, 52], ['from behind', 54, 68, 56, 69]])('passes someone on the pier %s without touching them', (_, z1, to1, z2, to2) => {
     const sim = quiet(), a = newcomer(sim, 'Dan'), b = newcomer(sim, 'Eve');
     const set = (c: Character, z: number, to: number, speed: number) => {

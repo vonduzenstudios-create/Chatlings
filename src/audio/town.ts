@@ -4,6 +4,7 @@ import { ISLAND } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { trainAt, TRAIN_LENGTH } from '../engine/sim/transit';
 import { PLATFORM, PIER, RAIL_Z, ROADS_X, ROADS_Z, ROAD_WIDTH, SHORE_Z } from '../engine/sim/world';
+import { PLOTS } from '../engine/sim/plots';
 import type { Clip, ItemId, Vec3 } from '../shared';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
@@ -19,7 +20,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -34,7 +35,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
   chop: { every: 1.5, at: [[0.96, 'axe']] },
-  cook: { every: 2.4, at: [[0.6, 'ladle']] },
+  cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
   'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
   sob: { every: 3.6, at: [[1.85, 'sob']] },
@@ -42,6 +43,8 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
+/** Where the tunnel goes into the mountain. */
+const TUNNEL = { x: PLOTS.mine.x, y: PLOTS.mine.y + 1, z: PLOTS.mine.z - 7 };
 /** On the beach, where people without a home spend the night. */
 const CAMPFIRE = { x: -13, y: 0.5, z: 49.4 };
 
@@ -189,6 +192,13 @@ export class TownSounds {
 
     this.loop('campfire', night > 0.3 ? 0.3 * this.heard(scene, CAMPFIRE, 6).level : 0);
 
+    let stove = 0;
+    for (const p of people) {
+      const { level, distance } = this.heard(scene, p, 6);
+      if (distance < EARSHOT && level > stove && scene.clipOf(p.id)?.clip === 'cook') stove = level;
+    }
+    this.loop('stove', 0.2 * stove);
+
     let ring: Heard = { level: 0, pan: 0, distance: Infinity };
     for (const b of status.brawls) {
       const h = this.heard(scene, b, 13);
@@ -247,7 +257,8 @@ export class TownSounds {
 
   // --- Things that happen now and then -------------------------------------
 
-  private nowAndThen({ eye, night, status, climate }: Scene) {
+  private nowAndThen(scene: Scene) {
+    const { eye, night, status, climate } = scene;
     const { battle } = status;
     const low = 1 / (1 + (Math.max(0, eye.y) / 40) ** 2);
     const quietly = (name: OneShot, level: number) => this.emit(this.shot(name), level * (0.5 + this.random() * 0.5), (this.random() - 0.5) * 1.6, { far: 0.7, rate: 0.92 + this.random() * 0.16 });
@@ -266,6 +277,10 @@ export class TownSounds {
     if (night < 0.7 && seldom('gull', 9, 28)) quietly('gull', 0.05 + 0.13 / (1 + (Math.max(0, SHORE_Z - eye.z) / 25) ** 2));
     if (night > 0.7 && seldom('owl', 25, 70)) quietly('owl', 0.12 * low);
     if (night > 0.7 && climate.season !== 'winter' && seldom('frog', 12, 40)) quietly('frog', 0.07 * low);
+    if (Math.hypot(eye.x - TUNNEL.x, eye.z - TUNNEL.z) < 45) {
+      if (seldom('drip', 1, 5)) this.at(scene, 'drip', TUNNEL, 0.16, 12);
+      if (seldom('cart', 14, 40)) this.at(scene, 'cart', TUNNEL, 0.2, 12);
+    }
     if (seldom('ship', 240, 600)) quietly('shipHorn', 0.07);
   }
 
@@ -366,6 +381,9 @@ export class TownSounds {
       case 'ladle':
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
         return;
+      case 'knife':
+        if (this.random() < 0.3 && this.rested('knife', 3)) this.at(scene, 'knife', head, 0.14, 7);
+        return;
       case 'shout':
         if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));
         return;
@@ -420,12 +438,15 @@ export function soundOf(weapon: ItemId): OneShot {
   return METAL.has(weapon) ? 'clang' : 'bonk';
 }
 
+const onMine = ({ x, z }: { x: number; z: number }) => Math.abs(x - PLOTS.mine.x) < PLOTS.mine.w / 2 && Math.abs(z - PLOTS.mine.z) < PLOTS.mine.d / 2;
+
 /** What someone is walking on. */
 export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' {
   if (z > 150) return 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (x > PLATFORM.x0 && x < PLATFORM.x1 && z > PLATFORM.z0 && z < PLATFORM.z1) return 'wood';
   if (z > 41) return 'sand';
+  if (onMine({ x, z })) return 'stone';
   const paved = ROAD_WIDTH / 2 + 1.6;
   return ROADS_X.some((r) => Math.abs(x - r) < paved) || ROADS_Z.some((r) => Math.abs(z - r) < paved) || Math.hypot(x - 12, z - 12.5) < 9 ? 'stone' : 'grass';
 }
