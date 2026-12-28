@@ -44,7 +44,7 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
   },
   dojo: {
     swoop: { from: { eye: V(112, 60, 112), at: V(10, 0, 0) }, bend: V(62, 20, 62), to: { eye: V(36, 4.4, 28), at: V(36, 2.4, 11) } },
-    faces: [{ eye: V(29, 1.9, 9.6), at: V(31, 1.3, 14) }, { eye: V(41, 1.9, 9.6), at: V(39.5, 1.3, 14) }],
+    faces: [{ eye: V(29, 2.7, 9.8), at: V(31, 1.2, 14.6) }, { eye: V(41, 2.5, 9.8), at: V(39.5, 1.2, 14.6) }],
     reveal: [{ eye: V(36, 4, 27), at: V(36, 3, 12) }, { eye: V(36, 15, 45), at: V(36, 7, 8) }],
     centre: V(36, 0, 15),
   },

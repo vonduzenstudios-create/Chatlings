@@ -43,6 +43,8 @@ const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, ch
 const INTERRUPTS = 74;
 /** How long a winner's title stays up. */
 const TITLE_FOR = 7;
+/** Share of the picture's height that a title pushes it up by. */
+const TITLE_ROOM = 0.1;
 const UNSEEN_MATTERS = 300;
 
 class Operator {
@@ -54,22 +56,24 @@ class Operator {
   blocked = 0;
   tagged: number[] = [];
   tagTimer = 0;
-  lastKind = '';
+  /** 0 to 1: how far the picture has moved up to make room for a large title along the bottom. */
+  private room = 0;
 
   begin(shot: Shot) {
-    this.lastKind = this.shot?.kind ?? '';
     this.shot = shot;
     this.number++;
     this.age = this.blocked = this.tagTimer = 0;
   }
 
-  move(dt: number) {
+  move(dt: number, titled: boolean) {
     this.age += dt;
+    this.room = Math.min(1, Math.max(0, this.room + (titled ? dt : -dt) / 0.6));
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
     camera.lookAt(pose.at);
+    camera.setViewOffset(1, 1, 0, TITLE_ROOM * this.room * this.room * (3 - 2 * this.room), 1, 1);
     camera.updateMatrixWorld();
   }
 }
@@ -99,7 +103,7 @@ export class Director {
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
       if (this.isOver(op, which)) this.cut(op, which);
-      op.move(dt);
+      op.move(dt, which === MAIN && this.title() !== null);
       this.watchTheView(op, dt);
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
@@ -114,7 +118,9 @@ export class Director {
     if (opening) return false;
     if (age >= shot.seconds) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
-    if (op.blocked > 1.2 && age > 2) return true;
+    // Somebody left the event, or joined it.
+    if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
+    if (op.blocked > 1.2 && age > 2 && !this.title()) return true;
     if (which !== MAIN) return false;
     // Turn to an event as soon as its opening is over, whatever was on.
     if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
@@ -248,17 +254,30 @@ export class Director {
   private momentShot(op: Operator, m: Moment): Shot | null {
     const { people } = this.feed;
     if (m.kind === 'birth') return this.birthShot(m);
+    if (m.kind === 'winner') return this.winnerShot(m);
     const shot = this.personShot(op, m.subjects, () => m.caption, m.score);
-    if (shot && m.title) {
-      shot.title = m.title;
-      shot.seconds = Math.max(shot.seconds, TITLE_FOR + 3);
-    }
     if (shot && m.subjects.length > 1) {
       // Once they have finished, say what the first of them is doing instead.
       const kind = people[m.subjects[0]].pose;
       shot.caption = () => (people[m.subjects[0]].pose === kind ? m.caption : sentence(people[m.subjects[0]]));
     }
     return shot;
+  }
+
+  /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
+  private winnerShot(m: Moment): Shot {
+    const p = this.feed.people[m.subjects[0]];
+    let radius = 5, height = 0.5;
+    let angle = bestAngle(this.around, m.subjects, radius, height, { face: 2, push: 0.2, turn: 0.04, seconds: 10 });
+    if (angle === null) {
+      [radius, height] = [6, 6];
+      angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
+    }
+    return {
+      kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3, weight: 98, wide: false, tagRange: 30, title: m.title,
+      rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
+      place: () => p.place, caption: () => m.caption,
+    };
   }
 
   private birthShot(m: Moment): Shot | null {
@@ -394,6 +413,12 @@ export class Director {
   // --- Telling the screen -------------------------------------------------
 
   onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }
+
+  /** The kind of shot on a camera, and who it is about. */
+  showing(which: 'main' | 'alt') {
+    const { kind, subjects } = this.ops[which === 'main' ? MAIN : ALT].shot!;
+    return { kind, subjects };
+  }
 
   info(which: 'main' | 'alt', dt: number): CameraInfo {
     const i = which === 'main' ? MAIN : ALT;

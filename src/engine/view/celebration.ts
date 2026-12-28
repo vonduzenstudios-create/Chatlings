@@ -45,7 +45,7 @@ const FRAGMENT = /* glsl */ `
     } else {
       float d = length(at) * 2.;
       if (d > 1.) discard;
-      gl_FragColor = vec4(mix(color, vec3(1.), smoothstep(.5, 0., d) * .8), fade * smoothstep(1., .35, d));
+      gl_FragColor = vec4(mix(color, vec3(1.), smoothstep(.45, 0., d) * .35), fade * smoothstep(1., .7, d));
     }
     #include <colorspace_fragment>
   }`;
@@ -106,7 +106,7 @@ export class Celebration {
       for (let k = 0; k < 130; k++) {
         const up = Math.random() * 2 - 1, turn = Math.random() * Math.PI * 2, flat = Math.sqrt(1 - up * up);
         const speed = k % 3 ? 15 + Math.random() * 2 : 8 + Math.random() * 2;
-        this.launch({ x, y: centre.y + height, z }, { x: Math.cos(turn) * flat * speed, y: up * speed + 2, z: Math.sin(turn) * flat * speed }, k % 3 ? color : other, start + FUSE, 1.5 + Math.random() * 0.7, 0.5, 0);
+        this.launch({ x, y: centre.y + height, z }, { x: Math.cos(turn) * flat * speed, y: up * speed + 2, z: Math.sin(turn) * flat * speed }, k % 3 ? color : other, start + FUSE, 1.5 + Math.random() * 0.7, 0.62, 0);
       }
     }
     this.sent();
