@@ -94,10 +94,10 @@ export class WorldField implements Field {
     const o = this.move_.offset(i, 1);
     this.move_.data[o + 1] = 0;
     this.move_.data[o + 2] = r();
-    this.write(i, at);
     const tints = recipe.tints?.(r) ?? {};
     this.tint(i, tints);
     this.move_.data[o + 3] = 0;
+    this.write(i, at);
     if (SEASONAL.has(id)) {
       this.plants.set(i, { id, color: tints.primary ?? 0, own: rng(seed + 77)() });
       // Added while the year is under way, so it has to catch up with the others.
@@ -122,6 +122,7 @@ export class WorldField implements Field {
     const o = this.move_.offset(i, 0);
     d[o] = at.x; d[o + 1] = at.y; d[o + 2] = at.z; d[o + 3] = at.yaw;
     d[o + 4] = at.scale ?? 1;
+    if (at.climb !== undefined) d[this.move_.offset(i, 1) + 3] = 10 + at.climb;
     this.move_.touch(i);
   }
 

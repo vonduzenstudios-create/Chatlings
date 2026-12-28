@@ -15,7 +15,7 @@ export interface Plot {
 export const PLOTS = {
   forest: { place: 'forest', x: -20, z: -110, w: 70, d: 60, y: 0, gate: { x: -20, z: -80 } },
   mine: { place: 'mine', x: 80, z: -186, w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: 80, z: -175 } },
-  kitchen: { place: 'kitchen', x: 60, z: 13, w: 22, d: 18, y: 0, gate: { x: 60, z: 22 } },
+  kitchen: { place: 'kitchen', x: 62, z: 13, w: 22, d: 18, y: 0, gate: { x: 62, z: 22 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
 } as const satisfies Record<string, Plot>;
 

@@ -136,6 +136,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
   train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },
   train_carriage: { build: V.trainCarriage, tints: () => ({ primary: 0xc8452f, secondary: 0x3f5f73 }) },
+  train_open_carriage: { build: V.trainOpenCarriage, tints: () => ({ primary: 0x3f5f73 }) },
   train_wagon: { build: V.trainWagon, variants: 2, tints: (r) => ({ primary: r.pick([0x7a5238, 0x4c6b5a, 0x8d4a3a]) }) },
   rowboat: { build: V.rowboat, tints: painted },
   fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },

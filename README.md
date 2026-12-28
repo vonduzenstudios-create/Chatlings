@@ -89,6 +89,15 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - To add one: a plot in `plots.ts`, a `PlaceId` and its name in `src/shared/layout.ts`, a shot in `PLACE_SHOTS`, a file here, and a line at the end of `places/index.ts`.
 - Front doors come before all of this, because their node numbers are saved with the characters. New nodes go after them.
 
+## The trains
+
+Two trains go round the loop between town and the mountains, half a round apart. The mine can only be reached by train.
+
+- `src/engine/sim/transit.ts` says where each train is at a given time. It is all worked out from the time, so every page sees the same trains, and the cameras can plan ahead.
+- `riders.ts` takes people along: waiting on the platform, getting on, riding and getting off. The seats in the open carriages (`OPEN_CARS`) go first. Everybody else is out of sight in a closed one.
+- Somebody who gets another order on board carries on from the next station.
+- Paths know the ride as a link with `rail: true`, whose cost stands for the time it takes, waiting included.
+
 ## Nights
 
 `src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.

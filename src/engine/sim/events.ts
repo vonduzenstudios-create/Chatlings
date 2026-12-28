@@ -32,7 +32,7 @@ export type EventDef = Contest | ArenaEvent;
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
  * The gold rush needs time for a train ride.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 150 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, rushGathers: 170 };
 
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },

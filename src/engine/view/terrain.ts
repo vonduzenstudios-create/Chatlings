@@ -6,6 +6,7 @@ import type { Climate } from '../scene';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
+import { RAIL } from '../sim/rail';
 import { CROSSINGS, FOUNTAIN, onStreet, PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, SQUARE, STREETS, type Track } from '../sim/world';
 
 export { groundHeight };
@@ -19,10 +20,11 @@ export const KERB = 0.012;
 const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
-const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8b6f52': 0.6, '#b08d5f': 0.62 };
+const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62 };
 const HILL = C('#5f9358');
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
+const GRAVEL = [C('#a59b89'), C('#8d8577')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
@@ -46,7 +48,7 @@ function ground(): THREE.BufferGeometry {
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
   let rock = 0;
-  const { forest } = PLOTS;
+  const { forest, mine } = PLOTS;
   /** Colours the ground at one point, `steep` being how much it rises over a metre. */
   const paint = (x: number, z: number, steep: number) => {
     const n = noise(x * 2.1, z * 2.1);
@@ -55,6 +57,9 @@ function ground(): THREE.BufferGeometry {
     color.lerp(HILL, smooth(2, 14, h));
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
+    // Miners and carts keep the ledge by the mine bare.
+    const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
+    color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
     rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
     color.lerp(this_.copy(ROCKS[0]).lerp(n > 0 ? ROCKS[1] : ROCKS[2], Math.abs(noise(x * 7, z * 7))), rock);
     color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
@@ -175,6 +180,22 @@ class Paint {
     this.add(g, hex);
   }
 
+  /** An upright strip along a line, seen from both sides. `aside` moves it to the left. */
+  fence(points: readonly Vec3[], aside: number, from: number, to: number, hex: string) {
+    const corners: number[] = [];
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [points[i - 1], points[i]], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const nx = ((b.z - a.z) / l) * aside, nz = (-(b.x - a.x) / l) * aside;
+      const [a0, a1, b0, b1] = [[a.x + nx, a.y + from, a.z + nz], [a.x + nx, a.y + to, a.z + nz], [b.x + nx, b.y + from, b.z + nz], [b.x + nx, b.y + to, b.z + nz]];
+      if (aside > 0) corners.push(...a0, ...b0, ...a1, ...a1, ...b0, ...b1);
+      else corners.push(...a0, ...a1, ...b0, ...a1, ...b1, ...b0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+    g.computeVertexNormals();
+    this.add(g, hex);
+  }
+
   join() { return mergeGeometries(this.parts); }
 }
 
@@ -260,9 +281,6 @@ function places(): THREE.BufferGeometry {
   p.slab(36, 22.6, 2.6, 2.6, 0.06, '#b9b4a6');
   // Path to the platform, and boards over the rails at each crossing.
   p.slab(-12, 30, 2.6, 3.4, 0.02, '#c9c1ae');
-  p.slab(0, RAIL_Z, 600, 3, 0.03, '#978d7c');
-  for (let x = -298; x < 299; x += 1.15) p.slab(x, RAIL_Z, 0.36, 2.3, 0.09, '#63493a', 0.1);
-  for (const side of [-0.72, 0.72]) p.slab(0, RAIL_Z + side, 600, 0.12, 0.2, '#c5cace', 0.12);
   for (const x of CROSSINGS) for (const z of [-1.25, 0, 1.25]) p.slab(x, RAIL_Z + z, 8.4, z ? 0.85 : 1.2, 0.17, '#8b6f52', 0.15);
   // A worn trail over the sand from the end of the street to the pier.
   for (let i = 0; i < 9; i++) p.slab(24 + i * 0.68, 43 + i * 0.36, 1.5, 0.3, -0.16 - Math.min(0.12, i * 0.03), '#b98f5f', 0.05);
@@ -401,11 +419,32 @@ function groundMaterial(uniforms: GroundUniforms) {
   return m;
 }
 
+/** The bed of the railway, with its sleepers and rails. */
+function railway(): THREE.BufferGeometry {
+  const p = new Paint();
+  const line = RAIL.points;
+  p.ribbon(line, 3.4, 0.03, '#978d7c', 0.15);
+  for (let s = 0; s < RAIL.length; s += 1.15) {
+    const { x, y, z, heading } = RAIL.at(s);
+    p.add(new THREE.BoxGeometry(2.3, 0.1, 0.36).rotateY(heading).translate(x, y + 0.04, z), '#63493a');
+  }
+  for (const side of [-0.72, 0.72]) {
+    const rail = line.map((p_, i) => {
+      const { heading } = RAIL.at(p_.s + (i ? 0 : 0.01));
+      return { x: p_.x + Math.cos(heading) * side, y: p_.y, z: p_.z - Math.sin(heading) * side };
+    });
+    // The top, and both faces.
+    p.ribbon(rail, 0.12, 0.2, '#c5cace');
+    for (const k of [-0.06, 0.06]) p.fence(rail, k, 0.08, 0.2, '#8f9499');
+  }
+  return p.join();
+}
+
 export function makeTerrain(tracks: readonly Track[]): Terrain {
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() } };
   const matte = groundMaterial(uniforms);
-  for (const g of [ground(), streets(), places(), trails(tracks), island()]) {
+  for (const g of [ground(), streets(), places(), railway(), trails(tracks), island()]) {
     const m = new THREE.Mesh(g, matte);
     m.receiveShadow = true;
     object.add(m);

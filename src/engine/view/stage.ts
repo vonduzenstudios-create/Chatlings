@@ -183,7 +183,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera.position);
+      this.sky.follow(camera);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
