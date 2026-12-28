@@ -69,6 +69,66 @@ export function townHall(s: Sculpt) {
   s.grounded(1.4);
 }
 
+/** A big gold coin standing upright with its middle at the origin, with a star on both faces. */
+function coin(s: Sculpt, r: number, thick: number) {
+  s.at(0, 0, 0, () => s.cyl(0, -thick / 2, 0, r, r, thick, metal(C.gold, 0.6), { seg: 30, bevel: 0.02 }), { rx: Math.PI / 2 });
+  if (s.mid) s.tube(Array.from({ length: s.fine ? 32 : 16 }, (_, i): V3 => { const a = (i / (s.fine ? 32 : 16)) * Math.PI * 2; return [Math.sin(a) * r * 0.93, Math.cos(a) * r * 0.93, 0]; }), thick * 0.72, metal(lighter(C.gold, 0.12), 0.6), { closed: true, seg: 8 });
+  const star = Array.from({ length: 10 }, (_, i): V2 => { const a = (i / 10) * Math.PI * 2, q = r * (i % 2 ? 0.28 : 0.64); return [Math.sin(a) * q, Math.cos(a) * q]; });
+  s.slab(0, 0, 0, star, thick + 0.09, metal(darker(C.brass, 0.12), 0.5), { bevel: 0.02 });
+}
+
+/** A teller window: a barred opening with a counter, and light behind it. (0, 0) is on the ground against the wall. */
+function teller(s: Sculpt, x: number, z: number) {
+  s.at(x, 0, z, () => {
+    window(s, 0, 1.85, 0, 0.74, 1.35, { arch: true, panes: [1, 1], sill: false });
+    if (s.fine) {
+      for (const k of [-0.22, 0, 0.22]) s.cyl(k, 1.36, 0.16, 0.022, 0.022, k ? 0.98 : 1.12, metal(C.brass, 0.7), { seg: 6 });
+      s.box(0, 1.92, 0.16, 0.72, 0.05, 0.05, metal(C.brass, 0.7), { bevel: 0.01 });
+      // A dish for the coins.
+      s.cyl(0, 1.13, 0.3, 0.1, 0.14, 0.05, metal(C.brass, 0.7), { seg: 10 });
+      for (const [cx, cy] of [[0.02, 1.16], [-0.04, 1.19]]) s.cyl(cx, cy, 0.3, 0.055, 0.055, 0.025, metal(C.gold), { seg: 8, bevel: 0.005 });
+    }
+    s.box(0, 1.03, 0.24, 0.94, 0.11, 0.5, C.woodDark, { bevel: 0.03 });
+    if (s.mid) s.box(0, 0.34, 0.1, 0.8, 0.7, 0.2, secondary(0.8), { bevel: 0.03 });
+  });
+}
+
+/** The bank: a small temple to money. A gold coin turns above the gable, so it can be told from every side and from above. */
+export function bank(s: Sculpt) {
+  const h = 3.75, front = 1.95, back = -2.45, deep = front - back, mid = (front + back) / 2, stone = 0xf1ecdc;
+  // Paving where the customers stand. It is almost flat, so nobody has to climb it.
+  s.box(0, 0, 2.55, 6.9, 0.04, 1.3, C.stone, { bevel: 0.01 });
+  s.at(0, 0, mid, () => {
+    walls(s, 6.4, h, deep, WALL, { foot: 0.34, corners: false });
+    for (const k of [1, -1]) for (const z of [-1.1, 1.1]) window(s, k * 3.2, 2, z, 0.85, 1.7, { arch: true, panes: [2, 3] }, (k * Math.PI) / 2);
+    for (const x of [-1.9, 0, 1.9]) window(s, x, 2, -deep / 2, 0.85, 1.7, { arch: true, panes: [2, 3] }, Math.PI);
+  });
+  for (const x of [1.47, 2.72]) for (const k of [-1, 1]) teller(s, k * x, front);
+  door(s, 0, 0.04, front, { w: 1.02, h: 2.25, double: true, steps: 0, paint: secondary(0.72) });
+  if (s.mid) {
+    // Fanlight over the door.
+    s.box(0, 2.62, front + 0.03, 1.02, 0.5, 0.14, TRIM, { bevel: 0.03 });
+    s.box(0, 2.7, front + 0.07, 0.86, 0.34, 0.12, lit(C.glass, Glow.window), { bevel: 0.02 });
+  }
+  for (const x of [0.84, 2.1, 3.25]) for (const k of [-1, 1]) column(s, k * x, 0.04, front + 0.26, h - 0.02, 0.165, stone);
+  // Beam, cornice and gable.
+  s.box(0, h, 0, 6.75, 0.42, 4.96, TRIM, { bevel: 0.05 });
+  if (s.mid) s.box(0, h + 0.13, 0, 6.8, 0.15, 5.01, secondary(0.85), { bevel: 0.03 });
+  s.box(0, h + 0.4, 0, 6.98, 0.16, 5.08, stone, { bevel: 0.05 });
+  if (s.fine) for (let i = 0; i < 17; i++) s.box(-3.2 + i * 0.4, h + 0.28, 2.5, 0.17, 0.12, 0.09, stone, { bevel: 0.015 });
+  const eaves = h + 0.55, rise = 1.75;
+  s.at(0, 0, 0, () => gableRoof(s, 4.94, 6.3, eaves, rise, { over: 0.2, overEnd: 0.05, thick: 0.18, gable: WALL }), { ry: Math.PI / 2 });
+  if (s.mid) for (const k of [1, -1]) s.at(k * 3.3, eaves + 0.02, 2.38, () => { s.box(0, 0, 0, 0.34, 0.2, 0.34, stone, { bevel: 0.04 }); s.ball(0, 0.36, 0, 0.18, metal(C.gold), { seg: 12 }); });
+  // Coin over the door, and the turning one on top.
+  s.at(0, eaves + 0.66, 2.5, () => coin(s, 0.55, 0.14));
+  const top = eaves + rise;
+  s.box(0, top - 0.25, 1.35, 0.95, 0.62, 0.95, stone, { bevel: 0.06 });
+  s.box(0, top + 0.35, 1.35, 1.12, 0.13, 1.12, stone, { bevel: 0.04 });
+  s.moving(Motion.spinY, [0, top, 1.35], () => s.at(0, top + 1.5, 1.35, () => { coin(s, 1.02, 0.2); if (s.mid) s.cyl(0, -1.05, 0, 0.3, 0.16, 0.16, metal(C.brass), { seg: 12 }); }));
+  if (s.mid) for (const x of [-0.84, 0.84]) lantern(s, x, 2.45, front + 0.55);
+  s.grounded(1.2);
+}
+
 /** Lighthouse on a stone foot. The lamp turns. */
 export function lighthouse(s: Sculpt) {
   const H = 12.5, n = 5, r = (y: number) => 1.95 - (y / H) * 0.85;
