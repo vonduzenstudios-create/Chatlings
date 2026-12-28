@@ -6,16 +6,25 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc -p website",
+    "test": "vitest run",
+    "dev:website": "tsx website/dev.ts",
+    "build:website": "vite build --config website/vite.config.ts",
+    "build:website-demo": "vite build --config website/vite.config.ts --mode demo"
   },
   "dependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "preact": "^11.3.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   }
 }
