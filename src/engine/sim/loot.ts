@@ -20,3 +20,8 @@ export function wearIfBetter(gear: Gear, found: Item) {
 }
 
 export const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+/** "an iron sword", "a pair of work boots", or with its grade, "a Rare top hat". */
+export const oneOf = ({ name }: Item, grade?: string) => {
+  const words = grade ? `${grade} ${name}` : name;
+  return /[^s]s$/.test(name) ? `a pair of ${words}` : `${article(words)} ${words}`;
+};

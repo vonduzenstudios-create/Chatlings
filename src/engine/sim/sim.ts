@@ -7,7 +7,7 @@ import { Arena } from '../arena/battle';
 import { ISLAND_NAME, onIsland } from '../arena/island';
 import type { Character, Social } from './character';
 import { Schedule, type OpenEvent } from './events';
-import { article, rollLoot, wearIfBetter } from './loot';
+import { article, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { minutesForNext, winChance } from './skills';
@@ -408,14 +408,14 @@ export class Sim {
   /** An item of their own, with a line on the ticker. */
   private reward(c: Character, item: Item) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
-    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${article(item.grade)} ${item.grade} ${item.name}`, { item: item.id });
+    this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], `found ${oneOf(item, item.grade)}`, { item: item.id });
     this.give(c, item);
   }
 
   private find(c: Character, item: Item, where: string) {
     const special = item.grade === 'Rare' ? 10 : item.grade === 'Epic' ? 20 : 0;
     this.reward(c, item);
-    this.moment({ kind: 'loot', score: 58 + special, subjects: [c.id], caption: `${c.name} found ${article(item.name)} ${item.name} ${where}`, place: this.placeOf(c) });
+    this.moment({ kind: 'loot', score: 58 + special, subjects: [c.id], caption: `${c.name} found ${oneOf(item)} ${where}`, place: this.placeOf(c) });
   }
 
   private give(c: Character, item: Item) {
