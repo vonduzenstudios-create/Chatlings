@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import type { Scene } from '../engine';
 import type { TownStatus } from '../engine/feed';
 import { makeRng } from '../engine/sim/rng';
 import { CLIPS } from '../models/people/clips';
 import type { Clip } from '../shared';
+import { parseNotes } from './band/theory';
+import { TIPTOE } from './band/tunes';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
 import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
 import { moodOf } from './jukebox';
 import { DEFAULT_MIX, parseMix } from './mix';
-import { CUES, groundUnder, soundOf } from './town';
+import { ScrapyardSounds } from './scrapyard';
+import { CUES, groundUnder, soundOf, type TownSounds } from './town';
 
 const loudest = (s: Float32Array) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const sound = (s: Float32Array) => {
@@ -63,6 +67,7 @@ describe('what goes with the picture', () => {
     expect(groundUnder({ x: 0, z: 50 })).toBe('sand');
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
+    expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
   });
 
   it('knows what a rubber chicken says', () => {
@@ -70,6 +75,31 @@ describe('what goes with the picture', () => {
     expect(soundOf('iron-sword')).toBe('clang');
     expect(soundOf('wooden-sword')).toBe('bonk');
   });
+});
+
+it('hears the scrapyard dog breathe, stir and bark in time with its animation', () => {
+  const heard: [string, number][] = [];
+  let time = 100, growling = 0;
+  const yard = new ScrapyardSounds({ at: (_: unknown, name: string) => heard.push([name, time]), loop: (_: string, level: number) => { growling = level; }, heard: () => ({ level: 1 }) } as unknown as TownSounds);
+  const run = (mood: string, seconds: number, clatter: object | null = null) => {
+    const dog = { mood, since: time, until: time + seconds, target: 1, clatter };
+    for (let i = 0; i < Math.round(seconds * 60); i++, time += 1 / 60) yard.update({ time, eye: { x: -100, y: 2, z: 14 }, status: { dog } } as unknown as Scene);
+    return heard.splice(0).map(([name]) => name);
+  };
+  expect(run('asleep', 12.6)).toEqual(['dogSnore', 'dogSnore', 'dogSnore']);
+  expect(run('stirring', 1.7, { at: time, x: -100, z: 14 })).toEqual(['dogGrunt', 'tin']);
+  expect(run('awake', 5)).toEqual([]);
+  expect(growling).toBeGreaterThan(0);
+  expect(run('barking', 3.2).filter((name) => name === 'dogBark')).toHaveLength(4);
+  expect(growling).toBe(0);
+});
+
+it('tiptoes to notes that plucked strings have', () => {
+  for (const note of TIPTOE.filter((n) => n !== '-')) {
+    const [{ pitch }] = parseNotes(note, null);
+    expect(pitch, note).toBeGreaterThanOrEqual(40);
+    expect(pitch, note).toBeLessThanOrEqual(80);
+  }
 });
 
 describe('the music', () => {
