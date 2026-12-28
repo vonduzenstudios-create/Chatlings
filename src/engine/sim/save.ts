@@ -1,4 +1,4 @@
-import { ITEMS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type Skill, type Slot, type Temperament } from '../../shared';
+import { ITEMS, MATERIALS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 
@@ -18,6 +18,7 @@ export interface SavedCharacter {
   skills: Partial<Record<Skill, number>>;
   progress: Partial<Record<Skill, number>>;
   numbers: Partial<Record<PlainNumber, number>>;
+  materials: Materials;
   bestArenaFinish: number | null;
   /** Their last meal, if it still does them good. */
   fed?: { boost: number; until: number };
@@ -53,9 +54,11 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], chosen: [...c.chosen],
     temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
     numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
+    materials: { ...c.materials },
     bestArenaFinish: c.bestArenaFinish, home: c.home,
-    // Whoever is in bed is saved as busy with what they will go back to.
-    activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null),
+    // Whoever is in bed or at a meal is saved as busy with what they will go back to. The counter is empty when the town opens again.
+    ...(c.activity === 'eat' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
+      : { activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null) }),
     // Residents never sleep, so theirs only counts up.
     fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,
     awakeUntil: c.userId ? round(c.awakeUntil - opened) : 0, asleep: c.asleep,
@@ -91,8 +94,13 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
     c.progress[s] = number(saved.progress?.[s], 0, 0);
   }
   for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
+  c.materials = {};
+  for (const id of Object.keys(MATERIALS) as MaterialId[]) {
+    const n = Math.floor(number(saved.materials?.[id], 0, 0));
+    if (n) c.materials[id] = n;
+  }
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
-  if (saved.fed) [c.fed, c.fedUntil] = [number(saved.fed.boost, 0, 0, 1), number(saved.fed.until, -Infinity) + opened];
+  [c.fed, c.fedUntil] = [number(saved.fed?.boost, 0, 0, 1), number(saved.fed?.until, -Infinity) + opened];
   c.home = number(saved.home, c.home);
   c.awakeUntil = number(saved.awakeUntil, c.awakeUntil - opened) + opened;
   c.asleep = c.userId !== null && saved.asleep === true;

@@ -1,4 +1,5 @@
 import type { Gear, ItemId, Slot } from './items';
+import type { Materials } from './materials';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
@@ -56,6 +57,8 @@ export interface CharacterProfile {
   coins: number;
   /** Safe in the bank. */
   banked: number;
+  /** What they have gathered and not used up. Nobody can take it from them. */
+  materials: Materials;
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];

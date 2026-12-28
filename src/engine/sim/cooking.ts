@@ -1,4 +1,4 @@
-import { PRIORITY, type GameEvent, type MaterialId, type Skill } from '../../shared';
+import { material, MATERIALS, PRIORITY, type GameEvent, type MaterialId, type Skill } from '../../shared';
 import type { Character } from './character';
 import { article } from './loot';
 import { between, pick, type Rng } from './rng';
@@ -8,14 +8,12 @@ import { between, pick, type Rng } from './rng';
  * Better cooks make better meals, so a good cook is worth something to the whole town.
  */
 
-/** What there is to cook. `level` is the Cooking at which it stops going wrong much more often than anything else. */
-const INGREDIENTS: { id: MaterialId | null; name: string; level: number; value: number }[] = [
-  // From the kitchen's own garden, so that nobody ever stands there with nothing to do.
-  { id: null, name: 'turnip', level: 0, value: 1 },
-  { id: 'perch', name: 'perch', level: 0, value: 1.5 }, { id: 'trout', name: 'trout', level: 0, value: 2.5 },
-  { id: 'eel', name: 'eel', level: 20, value: 3 }, { id: 'cod', name: 'cod', level: 40, value: 5 },
-  { id: 'pike', name: 'pike', level: 70, value: 7.5 }, { id: 'halibut', name: 'halibut', level: 120, value: 19 },
-];
+/** What there is to cook, easiest first. The skill that catches a fish and the skill that cooks it well are equally high. */
+interface Ingredient { id: MaterialId | null; name: string; level: number; value: number }
+const FISH: Ingredient[] = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => material(id).kind === 'fish')
+  .map((id) => ({ id, name: material(id).one ?? material(id).name, level: material(id).level, value: material(id).value }));
+/** From the kitchen's own garden, so that nobody ever stands there with nothing to do. */
+const TURNIP: Ingredient = { id: null, name: 'turnip', level: 0, value: 1 };
 
 /** Ways to cook, each learned at a level. `boost` is how much faster the eater learns. */
 export const RECIPES: { level: number; name: (what: string) => string; boost: number; worth: number }[] = [
@@ -59,7 +57,7 @@ export interface KitchenHost {
   readonly characters: readonly Character[];
   random: Rng;
   skill(c: Character, s: Skill): number;
-  spend(c: Character, id: MaterialId, n: number): boolean;
+  spend(c: Character, id: MaterialId): boolean;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string): void;
   note(c: Character, text: string): void;
   /** Something a camera should see. */
@@ -78,10 +76,10 @@ export class Kitchen {
     const cooking = this.host.skill(c, 'Cooking');
     const known = RECIPES.filter((r) => r.level <= cooking);
     const recipe = random() < 0.65 ? known.at(-1)! : pick(random, known);
-    const fish = INGREDIENTS.filter((i) => i.id && (c.materials[i.id] ?? 0) > 0);
+    const fish = FISH.filter((i) => c.materials[i.id!]);
     // The best fish they can manage, or else the easiest.
     const manageable = fish.filter((i) => i.level <= cooking);
-    const what = manageable.at(-1) ?? fish[0] ?? INGREDIENTS[0];
+    const what = manageable.at(-1) ?? fish[0] ?? TURNIP;
     c.cooking = { name: recipe.name(what.name), fish: what.id, needs: what.level, boost: recipe.boost * (what.id ? 1 : WITHOUT_FISH), worth: what.value * recipe.worth };
     c.nextResult = time + between(random, 18, 34) / (1 + cooking / 600);
   }
@@ -91,7 +89,7 @@ export class Kitchen {
     const { host } = this;
     const { name, fish, needs, boost, worth } = c.cooking!;
     c.cooking = null;
-    if (fish && !host.spend(c, fish, 1)) return;
+    if (fish && !host.spend(c, fish)) return;
     const cooking = host.skill(c, 'Cooking');
     if (host.random() < burnChance(cooking, needs)) {
       if (c.userId || host.random() < 0.1) host.emit(PRIORITY.progress, 'dish', [c], `burned ${article(name)} ${name}`);

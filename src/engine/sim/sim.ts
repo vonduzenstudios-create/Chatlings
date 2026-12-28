@@ -1,6 +1,6 @@
 import {
-  COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
+  COMMANDS, ITEMS, material, MATERIALS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -50,13 +50,9 @@ const DIARY_LENGTH = 40;
 const FRIENDS_AT = 3;
 const RIVALS_AT = -2;
 
-/** Fish they keep for cooking. */
-const BASKET = 40;
-
-const FISH: { name: FishId; level: number; max: number }[] = [
-  { name: 'perch', level: 0, max: 3 }, { name: 'trout', level: 0, max: 7 }, { name: 'eel', level: 20, max: 9 },
-  { name: 'cod', level: 40, max: 16 }, { name: 'pike', level: 70, max: 24 }, { name: 'halibut', level: 120, max: 60 },
-];
+/** The heaviest of each, in pounds. */
+const FISH = ([['perch', 3], ['trout', 7], ['eel', 9], ['cod', 16], ['pike', 24], ['halibut', 60]] as const)
+  .map(([name, max]) => ({ name, max, level: MATERIALS[name].level }));
 
 export class Sim {
   time = 0;
@@ -127,7 +123,7 @@ export class Sim {
       characters: this.characters,
       random: this.r,
       skill: (c, s) => this.skill(c, s),
-      spend: (c, id, n) => spend(c, id, n),
+      spend: (c, id) => this.spend(c, id),
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       note: (c, text) => this.note(c, text, true),
       show: (c, score, caption) => this.moment({ kind: 'dish', score, subjects: [c.id], caption, place: this.placeOf(c) }),
@@ -557,9 +553,8 @@ export class Sim {
     }
     const kind = pick(this.r, FISH.filter((f) => f.level <= level));
     const weight = Math.max(0.3, kind.max * this.r() ** 2.2);
-    // Every other fish is for the kitchen, as long as there is room in the basket. The rest are sold.
-    if (this.r() < 0.5 && FISH.reduce((n, f) => n + (c.materials[f.name] ?? 0), 0) < BASKET) gather(c, kind.name, 1);
-    else c.coins += Math.max(1, Math.round(weight));
+    c.coins += Math.max(1, Math.round(weight));
+    this.gather(c, kind.name);
     if (derby && weight > (derby.scores.get(c.id) ?? 0)) {
       const leader = Schedule.ranking(derby)[0]?.[1] ?? 0;
       derby.scores.set(c.id, weight);
@@ -592,6 +587,23 @@ export class Sim {
   private give(c: Character, item: Item) {
     c.owned.add(item.id);
     if (!c.chosen.has(item.slot)) wearIfBetter(c.gear, item);
+  }
+
+  /** Adds to what they have of a material, as far as they can hold it. Returns how many they took. The pay is up to the caller. */
+  gather(c: Character, id: MaterialId, n = 1): number {
+    const have = c.materials[id] ?? 0;
+    const took = Math.max(0, Math.min(n, (material(id).most ?? Infinity) - have));
+    if (took) c.materials[id] = have + took;
+    return took;
+  }
+
+  /** Uses some of a material up. Without enough of it nothing happens, and the answer is false. */
+  spend(c: Character, id: MaterialId, n = 1): boolean {
+    const left = (c.materials[id] ?? 0) - n;
+    if (left < 0) return false;
+    if (left) c.materials[id] = left;
+    else delete c.materials[id];
+    return true;
   }
 
   /** A viewer dresses their character by hand. */
@@ -876,7 +888,7 @@ export class Sim {
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
-      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked,
+      appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials },
       fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
       temperament: { ...c.temperament },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
@@ -901,7 +913,7 @@ export class Sim {
       }),
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
-      skills: {}, progress: {}, coins: 0, banked: 0,
+      skills: {}, progress: {}, coins: 0, banked: 0, materials: {},
       x: 0, y: 0, z: 0, heading: 0, side: SIDEWALK + r() * 0.35, offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, spot: null,

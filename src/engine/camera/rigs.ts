@@ -189,6 +189,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
   tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
+  kitchen: [
+    { from: { eye: V(66, 8, 31), at: V(60, 1, 12) }, to: { eye: V(61, 4.6, 23), at: V(60, 1.4, 8) } },
+    { from: { eye: V(50, 4, 20), at: V(60, 1.2, 11) }, to: { eye: V(57, 3, 15.5), at: V(62, 1.4, 6) } },
+  ],
   bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
 };
 

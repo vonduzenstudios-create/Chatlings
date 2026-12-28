@@ -1,5 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
+import { kitchen } from './places/kitchen';
 import { makeRng, pick } from './rng';
 
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
@@ -19,6 +20,8 @@ export interface World {
   spots: Record<PlaceId, Spot[]>;
   /** Round the campfire on the beach: seats on the logs, then places to lie down. */
   camp: Spot[];
+  /** Places to eat at the kitchen: seats at the tables, then places to stand. */
+  tables: Spot[];
   /** One front-door node per house. */
   homes: number[];
   blockers: Blocker[];
@@ -46,7 +49,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], kitchen: [] };
 
   const node = (x: number, z: number, y = 0, road = false) => {
     nodes.push({ id: nodes.length, x, y, z, road, links: [] });
@@ -109,7 +112,7 @@ export function makeWorld(seed = 7): World {
       const depth = ROADS_Z[row + 1] - bz;
       const isSquare = bx === 0 && bz === 0;
       const isDojo = bx === 24 && bz === 0;
-      if (isSquare || isDojo) return;
+      if (isSquare || isDojo || (bx === 48 && bz === 0)) return;
       for (const ox of [7.4, 16.6]) for (const north of [true, false]) {
         const x = bx + ox;
         const z = north ? bz + 7.4 : bz + depth - 7.4;
@@ -161,6 +164,11 @@ export function makeWorld(seed = 7): World {
     for (let z = 10.2; z < 21.5; z += 2.05) put('fence', 36 + side * 9.35, z, { yaw: Math.PI / 2 });
     put('banner', 36 + side * 2.6, 22.2);
   }
+
+  const gate = node(60, 22);
+  link(roadPoint(60, 26), gate);
+  const { cooks, eaters: tables } = kitchen({ put, node, link, random: r }, { x: 60, z: 13, w: 22, d: 18, gate });
+  spots.kitchen = cooks;
 
   // Town square: market stalls round the edge, fountain in the middle.
   const square = node(12, 21, 0.1);
@@ -263,7 +271,7 @@ export function makeWorld(seed = 7): World {
   // Lamps on alternate sides of the main streets.
   for (const x of [-24, 0, 24]) for (let z = -44; z < 24; z += 14) put('street_lamp', x + (z % 4 ? 4.3 : -4.3), z);
 
-  return { placements, nodes, spots, camp, homes, blockers: placements.flatMap(toBlocker) };
+  return { placements, nodes, spots, camp, tables, homes, blockers: placements.flatMap(toBlocker) };
 }
 
 function toBlocker(p: Placement): Blocker[] {

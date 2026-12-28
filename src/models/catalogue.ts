@@ -32,6 +32,8 @@ export const MODELS = {
   smithy: { w: 7.3, d: 6.2, h: 6.7, solid: true, anchors: { stand: [{ x: 1.75, y: 0.2, z: 1.5 }] } },
   sawmill: { w: 12, d: 6.2, h: 5.5, solid: true, anchors: { stand: [{ x: -0.6, y: 0.2, z: 1.3 }, { x: 1.6, y: 0.2, z: 1.3 }] } },
   mine_entrance: { w: 10.6, d: 9.4, h: 7, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.4 }], stand: [{ x: -1.5, y: 0, z: 2.6 }, { x: 1.5, y: 0, z: 2.6 }] } },
+  kitchen: { w: 12, d: 6, h: 6.5, solid: true, anchors: { stand: [-4.5, -2.7, -0.9, 0.9, 2.7, 4.5].map((x) => ({ x, y: 0.2, z: -1.2 })), counter: [-4.2, -3, 3, 4.2].map((x) => ({ x, y: 0, z: 3.3 })) } },
+  cook_pot: { w: 1.3, d: 1.3, h: 1.6, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.1 }, { x: 1.1, y: 0, z: 0 }, { x: 0, y: 0, z: -1.1 }, { x: -1.1, y: 0, z: 0 }] } },
   warehouse: { w: 10.2, d: 10.7, h: 7.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 4.1 }] } },
   shrine: { w: 4.2, d: 4.2, h: 5.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 2.6 }, { x: -1.2, y: 0, z: 2.5 }, { x: 1.2, y: 0, z: 2.5 }] } },
   town_wall: { w: 6, d: 1.9, h: 4.4, solid: true, anchors: { stand: [{ x: -2, y: 3.8, z: 0 }, { x: 0, y: 3.8, z: 0 }, { x: 2, y: 3.8, z: 0 }] } },
