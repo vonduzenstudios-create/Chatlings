@@ -79,6 +79,21 @@ export type Clip =
    * goes off at 1 s. `found` (once, 1.2 s) is a jump with fright, then slumped shoulders. `net` (once, 1 s) lands at 0.55 s.
    */
   | 'count' | 'sneeze' | 'found' | 'net'
+  /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
+  | 'tumble' | 'slide'
+  /**
+   * On thin ice. `swim` is a doggy paddle for someone whose feet are 1.15 m under water, 1.6 m/s at speed 1. `wobble` is on
+   * the edge of falling. `leap` (once, 0.8 s) stays in place and ends in a crouch. `cling` hangs with the arms on an edge
+   * 1.25 m above the feet and 0.35 m in front of them. `haul-out` (once, 1.4 s) climbs out from there. It ends as `crouch`
+   * begins, 1.25 m higher and 0.7 m farther forward: move the person there and play `crouch` without a fade.
+   */
+  | 'swim' | 'wobble' | 'shiver' | 'leap' | 'cling' | 'haul-out'
+  /**
+   * Musical chairs. `strut` is a bouncy march, 1.3 m/s at speed 1. `plop` (once, 0.6 s) hops from 0.3 m in front of the seat
+   * onto it, lands at 0.3 s and ends as `sit` begins, with the same origin as `sit`. `bumped` (once, 1.2 s) stumbles off to
+   * their own left and looks round. It stays in place: move the person about a metre during the first 0.7 s.
+   */
+  | 'strut' | 'plop' | 'bumped'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 

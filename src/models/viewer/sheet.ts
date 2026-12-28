@@ -3,6 +3,7 @@ import { ITEMS, noGear, type AnimalClip, type AnimalKind, GuardDogClip, type Cli
 import { Herd } from '../animals';
 import { Beast } from '../beast';
 import { GuardDog } from '../guardDog';
+import { createCheese } from '../solo';
 import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
@@ -268,8 +269,9 @@ function figure(gear: Partial<Gear> = {}, asleep = false) {
 }
 
 /** Models and people together in one picture. Places are [x, z, yaw]; the camera looks at `at` from `size` metres' worth of view. */
-function scene(models: [string, number, number, number][], folk: (Figure & { at: [number, number, number] })[], o: SheetOptions & { at?: [number, number, number]; size?: number; width?: number; height?: number; year?: number; snow?: number } = {}) {
+function scene(models: [string, number, number, number][], folk: (Figure & { at: [number, number, number] })[], o: SheetOptions & { at?: [number, number, number]; size?: number; width?: number; height?: number; year?: number; snow?: number; cheese?: [number, number, number, number, number, number][] } = {}) {
   const { renderer, scene } = stage;
+  const cheeses = (o.cheese ?? []).map(([x, y, z, rx, ry, rz]) => { const c = createCheese(); c.position.set(x, y, z); c.rotation.set(rx, ry, rz); scene.add(c); return c; });
   const field = new WorldField(), crowd = new PeopleCrowd();
   scene.add(field.object, crowd.object);
   stage.night(o.night ?? 0);
@@ -294,7 +296,7 @@ function scene(models: [string, number, number, number][], folk: (Figure & { at:
   field.prepare(cam);
   crowd.prepare(cam);
   renderer.render(scene, cam);
-  scene.remove(field.object, crowd.object);
+  scene.remove(field.object, crowd.object, ...cheeses);
 }
 
 /** Real size and triangle count of every model, to compare with the catalogue. */
