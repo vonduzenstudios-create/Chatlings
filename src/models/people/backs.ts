@@ -14,8 +14,8 @@ function straps(s: Sculpt, paint: Paint, low = 0.7) {
   s.bone(trunk, () => s.both(() => s.tube([[0.08, 1.0, -0.15], [0.112, 1.055, -0.05], [0.118, 1.045, 0.05], onChest(0.118, 0.94, 0.012), onChest(0.128, 0.82, 0.014), [0.168, low, 0.03], [0.13, low, -0.12]], 0.0165, paint, { seg: 6, smooth: 16, flat: 0.6 })));
 }
 /** One strap from the left shoulder to the right hip. */
-function sash(s: Sculpt, paint: Paint, w = 0.017) {
-  s.bone(trunk, () => s.tube([[0.1, 1.05, -0.06], [0.115, 1.052, 0.03], onChest(0.09, 0.95, 0.014), onChest(0, 0.82, 0.016), onChest(-0.1, 0.7, 0.016), [-0.186, 0.63, 0.02], [-0.12, 0.68, -0.135], [0, 0.84, -0.155], [0.08, 0.98, -0.155]], w, paint, { seg: 6, smooth: 26, flat: 0.6, closed: true }));
+function sash(s: Sculpt, paint: Paint, w = 0.017, low = 0.63) {
+  s.bone(trunk, () => s.tube([[0.1, 1.05, -0.06], [0.115, 1.052, 0.03], onChest(0.09, 0.95, 0.014), onChest(0, 0.82, 0.016), onChest(-0.1, 0.7, 0.016), [-0.186 - (0.63 - low) * 0.4, low, 0.02], [-0.12, 0.68, -0.135], [0, 0.84, -0.155], [0.08, 0.98, -0.155]], w, paint, { seg: 6, smooth: 26, flat: 0.6, closed: true }));
 }
 
 /** Cloth from the shoulders down the back. f gives extra shape: how far out each point lies. */
@@ -37,7 +37,7 @@ function wings(s: Sculpt, fn: () => void, out = 0.045) {
 export const BACKS = {
   satchel: (s) => {
     const c = 0x9a6238;
-    sash(s, darker(c, 0.2));
+    sash(s, darker(c, 0.2), 0.017, 0.555);
     s.bone(B.hips, () => s.at(-0.232, 0.5, -0.01, () => {
       s.box(0, -0.07, 0, 0.075, 0.15, 0.21, c, { bevel: 0.018 });
       s.box(-0.012, 0.0, 0, 0.075, 0.088, 0.218, lighter(c, 0.12), { bevel: 0.016 });

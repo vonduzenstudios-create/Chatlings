@@ -5,8 +5,13 @@ import { Batch } from './kit/batch';
 import { DataTable } from './kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from './kit/material';
 import { buildPart, PeopleCrowd } from './people/crowd';
+import { Slot as Paint } from './kit/paint';
 import type { AnyClip } from './people/clips';
+
+import { B } from './people/rig';
 import { buildHead, PLAIN, SHAPES } from './people/wardrobe';
+
+const SKIN = Paint.skin;
 
 /**
  * One character or one item by itself, for pages that do not draw the town.
@@ -58,8 +63,9 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
 }
 
 /**
- * One item by itself, standing where it would sit on a body. Null when there is no model for it.
- * A null item is what they were born with: their head of hair, plain shirt, trousers or shoes.
+ * One item by itself, turned to its best side. Null when there is no model for it. Clothes come without the arms,
+ * legs and feet that would show in them. A null item is what they were born with: their head of hair, plain shirt,
+ * trousers or shoes.
  */
 export function createItem(slot: Slot, item: ItemId | null, appearance: Appearance): THREE.Object3D | null {
   const build = item ? SHAPES[slot][item] : slot === 'hat' ? buildHead(appearance) : PLAIN[slot];
@@ -72,8 +78,32 @@ export function createItem(slot: Slot, item: ItemId | null, appearance: Appearan
     c.set(hex);
     look.set(0, i, c.r, c.g, c.b, 0);
   });
-  const batch = new Batch(buildPart(build, 0), makeMaterials('world', { uTime: { value: 0 }, uNight: { value: 0 }, tMove: place.uniform, tLook: look.uniform }));
+  const shape = buildPart(build, 0);
+  if (item || slot !== 'hat') hideSkin(shape);
+  const batch = new Batch(shape, makeMaterials('world', { uTime: { value: 0 }, uNight: { value: 0 }, tMove: place.uniform, tLook: look.uniform }));
   batch.push(0);
   batch.done();
-  return new THREE.Group().add(batch.mesh);
+  const turned = new THREE.Group().add(batch.mesh);
+  // Lets a page turn the item and still measure it.
+  batch.mesh.matrixAutoUpdate = true;
+  // Held things point forwards in the hand; here they stand up. Bags and wings show their back.
+  // Blades turn their flat side to the front, and the frying pan shows its breakfast.
+  if (slot === 'held') turned.rotation.set(-Math.PI / 2, 0, item === 'frying-pan' ? Math.PI : shape.getAttribute('aBone').getX(0) === B.staff ? 0 : Math.PI / 2);
+  if (slot === 'back' && item !== 'parrot') turned.rotation.y = Math.PI;
+  return new THREE.Group().add(turned);
+}
+
+/** Leaves out every triangle that takes the wearer's skin colour. */
+function hideSkin(shape: THREE.BufferGeometry) {
+  const mat = shape.getAttribute('aMat'), idx = shape.index!, keep: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+    if (mat.getX(t[0]) !== SKIN) keep.push(...t);
+  }
+  shape.setIndex(keep);
+  // The box is worked out from every point, so points that nothing uses move onto one that is used.
+  const pos = shape.getAttribute('position'), used = new Set(keep), first = keep[0] ?? 0;
+  for (let i = 0; i < pos.count; i++) if (!used.has(i)) pos.setXYZ(i, pos.getX(first), pos.getY(first), pos.getZ(first));
+  shape.computeBoundingBox();
+  shape.computeBoundingSphere();
 }

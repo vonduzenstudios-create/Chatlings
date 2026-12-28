@@ -25,7 +25,7 @@ class Shape {
   batch(lod: Lod): Batch {
     let b = this.batches[lod];
     if (!b) {
-      b = new Batch(buildModel(this.id, this.variant, lod), this.field.materials, RECIPES[this.id].shadow !== false);
+      b = new Batch(buildModel(this.id, this.variant, lod), this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both');
       b.mesh.name = `${this.id}_${this.variant}_${lod}`;
       this.batches[lod] = b;
       this.field.object.add(b.mesh);
@@ -136,8 +136,8 @@ export class WorldField implements Field {
     this.look.flush();
   }
 
-  prepare(camera: THREE.Camera) {
-    this.view.set(camera);
+  prepare(camera: THREE.Camera, pixels?: number) {
+    this.view.set(camera, pixels);
     for (const b of this.live) b.clear();
     const d = this.move_.data;
     for (let i = 0; i < this.items.length; i++) {
