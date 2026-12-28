@@ -118,7 +118,7 @@ export class Stage {
     this.traffic.update(dt, time, people, brawls);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
-    this.games.update(dt, time, game, people);
+    this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);

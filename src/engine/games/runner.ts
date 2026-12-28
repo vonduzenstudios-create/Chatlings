@@ -1,4 +1,4 @@
-import { PRIORITY, type GameBoard } from '../../shared';
+import type { GameBoard } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
@@ -171,10 +171,11 @@ export class Games {
   /** Hands out the honours, and gives the winner their moment. */
   private won() {
     const { host } = this;
-    const { places, won, note, together } = this.game!.result!;
+    const { places, won, note, together, lost } = this.game!.result!;
     const best = places[0], star = best.find((c) => c.userId) ?? best[0];
     this.setStage('won');
     host.finish(this.name, places, won, !!together);
+    if (lost) return;
     host.moment({
       kind: 'winner', score: 95, subjects: [star.id], place: star.game!.place,
       caption: together ? `${star.name} and everybody else ${won}` : `${star.name} ${won}`,
@@ -191,6 +192,7 @@ export class Games {
     for (const p of this.players) {
       p.health = null;
       p.held = undefined;
+      p.shot = null;
       if (this.rules!.home === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';
@@ -293,6 +295,3 @@ export class Games {
 
   board(): GameBoard | null { return this.game?.board() ?? null; }
 }
-
-/** The priority of a line about somebody losing or being caught: players' own names matter to them, residents' don't. */
-export const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);

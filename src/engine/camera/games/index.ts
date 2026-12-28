@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { GameId, GameSpot, GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
+import { BEAST_CAMERA } from './beast';
 import { CHAIRS_CAMERA } from './chairs';
 
 /**
@@ -38,6 +39,7 @@ export interface GamePart {
 export interface GameWide { rig: Rig; seconds: number; place: string; /** How far off people still get a name. */ tagRange: number; caption(g: GameStatus): string }
 
 export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
+  beast: BEAST_CAMERA,
   chairs: CHAIRS_CAMERA,
 };
 

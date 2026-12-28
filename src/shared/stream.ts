@@ -41,6 +41,14 @@ export interface GameBoard {
   until: string;
   /** Short lists, the most important first. There is room for about nine rows in all. */
   blocks: { heading: string; rows: { rank?: string; name: string; player: boolean; text: string }[] }[];
+  /** One large bar along the top of the main camera, such as the beast's health. `value` runs from 1 down to 0. */
+  bar?: {
+    name: string;
+    value: number;
+    text: string;
+    /** A thin line under it for how far something has come, from 0 to 1. */
+    way?: { value: number; text: string };
+  };
 }
 
 export interface BrawlFighter {

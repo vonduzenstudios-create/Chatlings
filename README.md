@@ -62,6 +62,12 @@ The events panel shows whatever `board()` returns, so it needs nothing. End the 
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
+A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
+
+| Game | Command | How it goes |
+| --- | --- | --- |
+| Beast attack | `!defend` | A giant beast wades ashore and walks to the monument in the square. Everybody fights it, it sends them flying, and they run back in. If its health is gone in time, the town wins. How tough it is goes by how many joined (`expected` in `beast/beast.ts`), set so that the town wins about three in four. |
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
