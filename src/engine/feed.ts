@@ -4,9 +4,9 @@ import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighte
 import type { Spot } from './arena/report';
 import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
+import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
-import { plotAt } from './sim/plots';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 import type { Felled } from './sim/woodland';
 
@@ -16,7 +16,9 @@ export type Pose =
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
-  | BrawlPose;
+  | BrawlPose
+  /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
+  | SneakPose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -83,6 +85,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   brawls: BrawlStatus[];
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
+  /** The guard dog at the scrapyard. */
+  dog: Dog;
   /** How many are in bed for the night. */
   abed: number;
   /** Trees in the forest that aren't fully grown: about to fall, lying there, or growing back. */
@@ -122,7 +126,7 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena;
-      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.moving ? c.walkSpeed * c.pace : 0;
+      p.speed = f ? f.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -130,7 +134,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.z > 43}|${c.z < -66}|${plotAt(c.x, c.z)?.place}|${c.y > 20}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
+      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
@@ -168,6 +172,7 @@ export class LocalFeed implements TownFeed {
       },
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
+      dog: { ...this.sim.scrapyard.dog },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
       felled: this.sim.woodland.felled,
@@ -192,9 +197,9 @@ export class LocalFeed implements TownFeed {
     };
   }
 
-  /** Changes whenever a street fight does, so that a blow and the health it costs can be sent together. */
-  brawlKey(): string {
-    return this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
+  /** Changes with whatever has to be on screen at once: a blow and the health it costs, or a dog that barks. */
+  urgentKey(): string {
+    return this.sim.scrapyard.dog.mood + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }
@@ -232,6 +237,8 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
   if (c.moving) return 'walk';
   if (sleepsRough(c)) return 'sleep';
+  // Whoever has just brought something out may cheer. Whoever is still inside had better not.
+  if (c.sneak && (time >= c.cheerUntil || c.sneak.speed || c.sneak.task !== 'waiting')) return c.sneak.pose;
   if (time < c.cheerUntil) return 'cheer';
   if (c.phase === 'going') return 'stand';
   switch (c.activity) {

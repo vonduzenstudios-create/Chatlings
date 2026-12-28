@@ -12,7 +12,7 @@ export const MAX_SKILL = 1000;
 export const minutesForNext = (level: number) => 1 + level / 25;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -24,6 +24,7 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   home: [],
   bank: [],
   hangout: [],
+  sneak: [{ skill: 'Stealth', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
