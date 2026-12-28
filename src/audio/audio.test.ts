@@ -10,6 +10,8 @@ import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } 
 import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
 import { moodOf, type Jukebox } from './jukebox';
 import { ChairsMusic } from './chairs';
+import type { Desk } from './desk';
+import { IceSounds } from './ice';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { ScrapyardSounds } from './scrapyard';
 import { CUES, groundUnder, soundOf, type TownSounds } from './town';
@@ -69,6 +71,8 @@ describe('what goes with the picture', () => {
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
     expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
+    expect(groundUnder({ x: 0, y: -0.1, z: 70 }, 'ice')).toBe('iceStep');
+    expect(groundUnder({ x: 0, y: 26, z: 8 }, 'chairs')).toBe('wood');
   });
 
   it('knows what a rubber chicken says', () => {
@@ -108,10 +112,10 @@ it('stops the record in musical chairs at the very moment, and lets it stick in 
   let time = 200;
   const note = (what: string, wait = 0) => done.push(`${what} ${(time + wait).toFixed(2)}`);
   const jukebox = { layOn: () => note('lay on'), putAway: () => note('put away'), needleDown: (wound: boolean) => note(wound ? 'faster' : 'play'), needleUp: (wait: number) => note('stop', wait), needleSticks: (from: number, until: number) => { note('stick', from); note('go on', until); } };
-  const chairs = new ChairsMusic(jukebox as unknown as Jukebox, { loop: () => {}, announce: () => {} } as unknown as TownSounds);
+  const chairs = new ChairsMusic(jukebox as unknown as Jukebox, { loop: () => {}, announce: () => {}, at: () => {} } as unknown as TownSounds);
   const run = (part: string, seconds: number, facts: object | null, stage = 'playing') => {
     const partAt = time;
-    for (const end = time + seconds; time < end - 1e-6; time += 0.05) chairs.update({ time, status: { game: { id: 'chairs', stage, part, partAt, facts } } } as unknown as Scene);
+    for (const end = time + seconds; time < end - 1e-6; time += 0.05) chairs.update({ time, status: { game: { id: 'chairs', stage, part, partAt, facts: facts && { chairs: 3, people: 4, ...facts } } } } as unknown as Scene);
     return done.splice(0);
   };
   expect(run('', 2, null, 'gathering')).toEqual(['lay on 200.00']);
@@ -119,6 +123,22 @@ it('stops the record in musical chairs at the very moment, and lets it stick in 
   expect(run('scramble', 3, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual([]);
   expect(run('music', 5, { stopsAt: 216, hiccup: null, final: true })).toEqual(['faster 211.00', 'stop 216.00']);
   expect(run('scramble', 1, null, 'won')).toEqual(['put away 216.00']);
+});
+
+it('breaks each floe once, in time, and not too many of them', () => {
+  const heard: [string, number][] = [];
+  let time = 300;
+  const note = (name: string, wait = 0) => heard.push([name, Number((time + wait).toFixed(1))]);
+  const ice = new IceSounds({ duck: () => {} } as unknown as Desk, { announce: (name: string, _: number, wait: number) => note(name, wait), at: (_: unknown, name: string, _p: unknown, _l: number, _r: number, wait: number) => note(name, wait) } as unknown as TownSounds);
+  const run = (seconds: number, facts: object) => {
+    const all = { seed: 5, players: 20, breaks: [], freezesAt: 300.2, shelfGoesAt: 1e9, bolt: null, ...facts };
+    for (const end = time + seconds; time < end - 1e-6; time += 1 / 30) ice.update({ time, eye: { x: 0, y: 5, z: 60 }, status: { game: { id: 'ice', facts: all } } } as unknown as Scene);
+    return heard.splice(0);
+  };
+  expect(run(2, {})).toEqual([['frost', 300.2]]);
+  expect(run(2, { breaks: [[4, 303.5]] })).toEqual([['iceCreak', 302.4], ['iceBreak', 303.5]]);
+  expect(run(3, { breaks: [[4, 303.5]], bolt: { at: 305, x0: 0, z0: 0, x1: 1, z1: 1 } })).toEqual([['bolt', 305]]);
+  expect(run(1, { breaks: Array.from({ length: 20 }, (_, i) => [i, 308]) }).filter(([name]) => name === 'iceBreak').length).toBeLessThan(7);
 });
 
 describe('the music', () => {

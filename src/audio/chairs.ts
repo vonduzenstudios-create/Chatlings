@@ -1,6 +1,6 @@
 import type { Scene } from '../engine';
 import type { GameStatus } from '../engine/games/game';
-import type { Vec3 } from '../shared';
+import { layoutOf, STAGE, TIMES, type ChairsFacts } from '../engine/games/chairs/stage';
 import type { Jukebox } from './jukebox';
 import type { TownSounds } from './town';
 
@@ -9,28 +9,26 @@ import type { TownSounds } from './town';
  * stage runs for a chair, so the stop is put on the audio clock a little ahead of time.
  */
 
-interface ChairsFacts {
-  /** Game time that the music stops. Known as soon as it starts. */
-  stopsAt: number;
-  /** The record sticks between these two, and plays on. */
-  hiccup: [number, number] | null;
-  horn: Vec3;
-  /** Two people, one chair. */
-  final: boolean;
-}
-
 /** Seconds ahead that a stop is handed to the audio clock. Longer than a slow frame, and too short to drift. */
 const AHEAD = 0.3;
+
+/** The most that can be told apart. */
+const CHAIRS = 14, TRAPDOORS = 5;
+/** Seconds from thin air to an umbrella: they fall 7 metres first. */
+const OPENS_AFTER = TIMES.hangs + 0.97;
 
 export class ChairsMusic {
   /** Start of the round that the record is playing for. */
   private round: number | null = null;
   private stuck = false;
   private laidOn = false;
+  /** Start of the latest part that has been dealt with. */
+  private partAt = 0;
 
   constructor(private jukebox: Jukebox, private town: TownSounds) {}
 
-  update({ status, time }: Pick<Scene, 'status' | 'time'>) {
+  update(scene: Scene) {
+    const { status, time } = scene;
     const game = status.game?.id === 'chairs' ? (status.game as GameStatus<ChairsFacts>) : null;
     this.town.loop('vinyl', this.round === null ? 0 : 0.05);
     if (!game || game.stage === 'won') {
@@ -44,7 +42,11 @@ export class ChairsMusic {
       void this.jukebox.layOn();
     }
     const { facts, part, partAt } = game;
-    if (part === 'music' && facts && this.round !== partAt && facts.stopsAt - time > 1) {
+    if (facts && partAt !== this.partAt) {
+      this.partAt = partAt;
+      if (time - partAt < 0.8) this.furniture(scene, part, partAt - time, facts);
+    }
+    if (part === 'music' && facts?.stopsAt && this.round !== partAt && facts.stopsAt - time > 1) {
       this.round = partAt;
       this.stuck = false;
       this.jukebox.needleDown(facts.final);
@@ -52,7 +54,7 @@ export class ChairsMusic {
     }
     if (this.round === null) return;
     // The next part has begun without us, for example because the page stood still.
-    if (part !== 'music' || !facts) return this.stop(0);
+    if (part !== 'music' || !facts?.stopsAt) return this.stop(0);
     const { hiccup, stopsAt } = facts;
     if (hiccup && !this.stuck && hiccup[0] - time < AHEAD) {
       this.stuck = true;
@@ -62,6 +64,26 @@ export class ChairsMusic {
       }
     }
     if (stopsAt - time < AHEAD) this.stop(Math.max(0, stopsAt - time));
+  }
+
+  /** Chairs that come and people that go. `from` is when this part began, in seconds from now. */
+  private furniture(scene: Scene, part: string, from: number, { chairs, people }: ChairsFacts) {
+    if (part === 'rise') this.town.announce('beamUp', 0.2);
+    if (part === 'set') {
+      const { seats } = layoutOf(chairs, people), few = Math.min(CHAIRS, chairs);
+      for (let k = 0; k < few; k++) {
+        const i = Math.floor((k / few) * chairs), { x, z } = seats[i];
+        this.town.at(scene, 'chair', { x: STAGE.x + x, y: STAGE.y, z: STAGE.z + z }, 0.42, 16, from + TIMES.placed + (i / chairs) * (TIMES.popped - TIMES.placed));
+      }
+    }
+    if (part === 'out') {
+      const out = Math.min(TRAPDOORS, Math.max(1, people - chairs));
+      for (let k = 0; k < out; k++) {
+        const at = from + TIMES.opens + (k / out) * 0.8, level = 1 / Math.sqrt(out);
+        this.town.announce('trapdoor', 0.36 * level, at);
+        this.town.announce('umbrella', 0.24 * level, at + OPENS_AFTER);
+      }
+    }
   }
 
   private stop(wait: number) {

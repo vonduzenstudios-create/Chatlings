@@ -5,6 +5,8 @@ import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
 import { ChairsMusic } from './chairs';
+import { CheeseSounds } from './cheese';
+import { IceSounds } from './ice';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -33,6 +35,8 @@ export class Sound {
   private jukebox: Jukebox;
   private town: TownSounds;
   private chairs: ChairsMusic;
+  private ice: IceSounds;
+  private cheese: CheeseSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -52,6 +56,8 @@ export class Sound {
     this.jukebox = new Jukebox(this.desk);
     this.town = new TownSounds(this.desk, () => this.tiptoe());
     this.chairs = new ChairsMusic(this.jukebox, this.town);
+    this.ice = new IceSounds(this.desk, this.town);
+    this.cheese = new CheeseSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -71,7 +77,7 @@ export class Sound {
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
-    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall']);
+    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples']);
   }
 
   setMix(mix: Mix) {
@@ -101,6 +107,8 @@ export class Sound {
     this.moments(scene);
     this.jukebox.set(moodOf(scene), scene.night);
     this.chairs.update(scene);
+    this.ice.update(scene);
+    this.cheese.update(scene);
     this.town.update(scene, dt);
   }
 
