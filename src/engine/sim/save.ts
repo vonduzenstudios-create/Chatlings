@@ -1,4 +1,4 @@
-import { ITEMS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type Skill, type Slot, type Temperament } from '../../shared';
+import { ITEMS, MATERIALS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 
@@ -18,6 +18,7 @@ export interface SavedCharacter {
   skills: Partial<Record<Skill, number>>;
   progress: Partial<Record<Skill, number>>;
   numbers: Partial<Record<PlainNumber, number>>;
+  materials: Materials;
   bestArenaFinish: number | null;
   home: number;
   activity: Activity;
@@ -51,6 +52,7 @@ export function pack(c: Character, opened: number, bonds: Record<string, number>
     appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], chosen: [...c.chosen],
     temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
     numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
+    materials: { ...c.materials },
     bestArenaFinish: c.bestArenaFinish, home: c.home,
     // Whoever is in bed is saved as busy with what they will go back to.
     activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null),
@@ -88,6 +90,11 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
     c.progress[s] = number(saved.progress?.[s], 0, 0);
   }
   for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
+  c.materials = {};
+  for (const id of Object.keys(MATERIALS) as MaterialId[]) {
+    const n = Math.floor(number(saved.materials?.[id], 0, 0));
+    if (n) c.materials[id] = n;
+  }
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
   c.home = number(saved.home, c.home);
   c.awakeUntil = number(saved.awakeUntil, c.awakeUntil - opened) + opened;
