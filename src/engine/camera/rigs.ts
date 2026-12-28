@@ -201,13 +201,16 @@ export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
 /** How many people would stand between the camera and its subject. */
 function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
   const dx = Math.sin(angle), dz = Math.cos(angle);
-  return others.filter((o) => {
+  let count = 0;
+  for (const o of others) {
     const along = (o.x - f.x) * dx + (o.z - f.z) * dz;
     const beside = Math.abs((o.x - f.x) * dz - (o.z - f.z) * dx);
     // The line of sight rises towards the camera, and passes over heads that are far enough below it.
     const lineHeight = f.y + (height * along) / radius;
-    return along > 0.4 && beside < 0.75 && lineHeight < o.y + 2.1;
-  }).length;
+    // Someone right in front of the lens hides far more than someone next to the subject.
+    if (along > 0.4 && along < radius + 0.6 && beside < 0.75 && lineHeight < o.y + 2.1) count += along > radius * 0.5 ? 2 : 1;
+  }
+  return count;
 }
 
 /** Can everyone in the shot be seen from here? */
