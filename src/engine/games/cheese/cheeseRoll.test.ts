@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HILL, hillAt, onHill } from '../../sim/cheeseHill';
 import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
-import { LET_GO, type CheeseRoll } from './cheeseRoll';
+import { LET_GO, type CheeseFacts, type CheeseRoll } from './cheeseRoll';
 import { leap, wheelAt } from './wheel';
 
 /** Everybody types !cheese, and the game begins. */
@@ -36,8 +36,8 @@ describe('the cheese roll', () => {
     let before = { s: 0, u: 0 }, at = sim.time, ledges = 0, last = '';
     while (!game.result) {
       sim.tick(0.1);
-      // The cheese never jumps from one place to another.
-      const { legs } = game.facts(), wheel = wheelAt(legs, sim.time);
+      // The cheese never jumps from one place to another, also on a page that hears about it as JSON.
+      const { legs } = JSON.parse(JSON.stringify(game.facts())) as CheeseFacts, wheel = wheelAt(legs, sim.time);
       expect(Math.hypot(wheel.s - before.s, wheel.u - before.u), `at ${sim.time - began}`).toBeLessThan(14 * (sim.time - at) + 0.6);
       [before, at] = [wheel, sim.time];
       if (wheel.kind === 'spin' && last !== 'spin') ledges++;

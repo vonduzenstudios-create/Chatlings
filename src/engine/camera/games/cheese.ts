@@ -88,10 +88,28 @@ function fromTheCheese(g: GameStatus, s: Surroundings, side: number): Rig {
       const w = wheelAt(legs, s.time());
       down += (w.s - down) * softly(dt, 0.35);
       across += (w.u - across) * softly(dt, 0.6);
-      set(out.eye, at(Math.min(HILL.end - 3, down + mix(17, 12, ease(t / 5))), across * 0.7 + side * 3.4, 4.2));
+      const eye = Math.min(HILL.end - 3, down + mix(17, 12, ease(t / 5)));
+      // Through the middle of the gate and under its sign, not through a tower.
+      const gate = ease((eye - (HILL.finish - 24)) / 16);
+      set(out.eye, at(eye, mix(across * 0.7 + side * 3.4, side * 1.5, gate), mix(4.2, 2.5, gate)));
       aboveGround(out.eye, 1);
       set(out.at, at(down + 1.5, across, 1 + w.air * 0.5));
       out.fov = 44;
+    },
+  };
+}
+
+/** Waits below the finish with a long lens, and widens as they come closer. The gate is round the picture when the first runs through. */
+function atTheLine(s: Surroundings, ids: number[]): Rig {
+  const place = () => Math.max(...ids.map((id) => { const p = s.people[id]; return hillAt(p.x, p.z)?.s ?? 0; }));
+  let lead = place();
+  return {
+    move(t, dt, out) {
+      lead += (place() - lead) * softly(dt, 0.5);
+      const near = Math.min(HILL.finish - 3, lead);
+      set(out.eye, at(HILL.finish + 12.5, -3.5 + t * 0.12, 3.4));
+      set(out.at, at(near, -0.6, 1.1));
+      out.fov = mix(44, 25, Math.min(1, (HILL.finish - 3 - near) / 28));
     },
   };
 }
@@ -145,7 +163,7 @@ export const cheeseCamera: GameCamera = {
     };
     if (part === 'ready') return {
       place: HILL.name, caption: () => 'The cheese is ready to go',
-      title: () => ({ text: `${Math.max(1, Math.ceil(letGo - s.time()))}`, note: 'Catch the cheese' }),
+      title: () => ({ text: `${Math.min(3, Math.max(1, Math.ceil(letGo - s.time())))}`, note: 'Catch the cheese' }),
       rig: {
         move(t, _dt, out) {
           const k = ease(t / 4);
@@ -155,7 +173,7 @@ export const cheeseCamera: GameCamera = {
         },
       },
     };
-    const look = new THREE.Vector3();
+    let look: THREE.Vector3 | null = null;
     return {
       place: HILL.name, caption: () => 'After that cheese!', title: () => (s.time() < letGo + 1.4 ? { text: 'Go, cheese, go!', note: 'It gets a head start' } : { text: 'After it!', note: 'First to the bottom wins' }),
       rig: {
@@ -165,8 +183,7 @@ export const cheeseCamera: GameCamera = {
           set(out.eye, at(17, -7, 2.4));
           const crowd = at(Math.max(-2, (t - 1.8) * 3.2 - 2), 0, 1), k = ease((t - 1.5) / 0.9);
           const x = mix(wheel.x, crowd.x, k), y = mix(wheel.y, crowd.y, k), z = mix(wheel.z, crowd.z, k);
-          if (!t || dt === 0) look.set(x, y, z);
-          else look.lerp(set(new THREE.Vector3(), { x, y, z }), softly(dt, 0.18));
+          look = look ? look.lerp(new THREE.Vector3(x, y, z), softly(dt, 0.18)) : new THREE.Vector3(x, y, z);
           out.at.copy(look);
           out.fov = 50;
         },
@@ -189,7 +206,7 @@ export const cheeseCamera: GameCamera = {
     const [id] = spot.subjects, side = s.random() < 0.6 ? -1 : 1;
     switch (spot.kind) {
       case 'chased': return fromTheCheese(g, s, side);
-      case 'sprint': return inFront(s, id, { ahead: 9, side: -3, up: 1.7, fov: 44, look: 2.5 });
+      case 'sprint': return atTheLine(s, spot.subjects);
       case 'line': return {
         move(t, _dt, out) {
           set(out.eye, at(HILL.finish + 10 - t * 0.4, -5.5, 2.6));

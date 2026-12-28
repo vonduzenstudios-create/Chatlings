@@ -177,7 +177,7 @@ export class CheeseRoll implements Game {
   private plan() {
     const { host: { time }, legs } = this, last = legs[legs.length - 1], end = last.at + last.takes;
     if (time < end - 1) return;
-    if (last.kind === 'topple') legs.push({ kind: 'flat', at: end, takes: Infinity, s: last.s, u: last.u });
+    if (last.kind === 'topple') legs.push({ kind: 'flat', at: end, takes: 1e6, s: last.s, u: last.u });
     else if (last.kind === 'roll') {
       const { s: [, s], u: [, u] } = last;
       if (s >= HILL.finish) legs.push({ kind: 'topple', at: end, takes: TOPPLES, s, u });
@@ -480,7 +480,7 @@ export class CheeseRoll implements Game {
     if (this.part === 'race' && a) {
       const toGo = HILL.finish - a.s;
       if (home.length) add('line', [home[0]], 96, `${home[0].c.name} is first over the line`);
-      else if (toGo < 34 && (toGo < 15 || wheel.kind !== 'roll' || wheel.s > a.s + 2 || this.ledge < 2)) add('sprint', b && a.s - b.s < 6 ? [a, b] : [a], 92, b ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The last stretch', note: `${a.c.name} is in front` });
+      else if (toGo < 34 && (toGo < 15 || wheel.kind !== 'roll' || wheel.s > a.s + 2 || this.ledge < 2)) add('sprint', b && a.s - b.s < 6 ? [a, b] : [a], 92, b ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The last stretch', note: 'Anybody can still win this' });
       else if (b && a.s - b.s < 2.5) add('lead', [a, b], 52, `${a.c.name} and ${b.c.name} are neck and neck`);
       else add('lead', [a], 46, b ? `${a.c.name} leads by ${Math.round(a.s - b.s)} metres` : `${a.c.name} leads`);
       // The cheese is coming up behind them.
