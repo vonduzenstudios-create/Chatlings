@@ -51,7 +51,7 @@ export const itemsFor = (slot: Slot) => ALL_ITEMS.filter((id) => ITEMS[id].slot 
 export const USED_SLOTS = SLOTS.filter((slot) => itemsFor(slot).length > 0);
 
 export function changed(name: string, slot: Slot, item: ItemId | null): string {
-  if (item) return `${name} put on the ${ITEMS[item].name}.`;
+  if (item) return `${name} ${slot === 'held' ? 'picked up' : 'put on'} the ${ITEMS[item].name}.`;
   return slot === 'top' || slot === 'legs' || slot === 'feet'
     ? `${name} changed back into their own ${{ top: 'top', legs: 'trousers', feet: 'shoes' }[slot]}.`
     : `${name} put it away.`;

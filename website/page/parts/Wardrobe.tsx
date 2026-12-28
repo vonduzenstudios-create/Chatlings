@@ -1,15 +1,15 @@
-import { useState } from 'preact/hooks';
 import { GRADES, ITEMS, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { thumbnail } from '../scene/thumbnails';
 import { capital, itemsFor, SLOT_WORDS, USED_SLOTS } from '../words';
 
-export function Wardrobe({ character: c, note, onWear }: {
+export function Wardrobe({ character: c, slot, onSlot, note, onWear }: {
   character: CharacterView;
+  slot: Slot;
+  onSlot: (slot: Slot) => void;
   note: string;
   onWear: (slot: Slot, item: ItemId | null) => void;
 }) {
-  const [slot, setSlot] = useState<Slot>(USED_SLOTS[0]);
   const words = SLOT_WORDS[slot];
   const all = itemsFor(slot);
   const rank = (id: ItemId) => GRADES.indexOf(ITEMS[id].grade);
@@ -20,7 +20,7 @@ export function Wardrobe({ character: c, note, onWear }: {
     <section class="wardrobe" aria-label="Clothes">
       <div class="slots" role="group" aria-label="What to change">
         {USED_SLOTS.map((s) => (
-          <button type="button" key={s} aria-pressed={s === slot} onClick={() => setSlot(s)}>{SLOT_WORDS[s].tab}</button>
+          <button type="button" key={s} aria-pressed={s === slot} onClick={() => onSlot(s)}>{SLOT_WORDS[s].tab}</button>
         ))}
       </div>
       <div class="items">
@@ -48,6 +48,7 @@ function Picture({ slot, id, character }: { slot: Slot; id: ItemId | null; chara
   return (
     <span class={`picture ${id ? ITEMS[id].grade.toLowerCase() : ''}`}>
       {src && <img src={src} alt="" width="96" height="96" />}
+      {!src && !id && <span class="nothing" />}
     </span>
   );
 }

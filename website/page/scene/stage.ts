@@ -19,6 +19,8 @@ export interface Look extends FigureLook {
   asleep: boolean;
   /** What they do with themselves while awake. */
   clip: Clip;
+  /** Turned away, to show what is on their back. */
+  away: boolean;
 }
 
 const FRONT = -0.38;
@@ -39,6 +41,8 @@ export class Stage {
   private look: Look | null = null;
   private turn = FRONT;
   private spin = 0;
+  /** Where they are turning to by themselves, until someone drags them. */
+  private turnTo: number | null = null;
   private dragX: number | null = null;
   private hopStarted = -1;
   private onScreen = true;
@@ -81,6 +85,7 @@ export class Stage {
     this.listen(canvas, 'pointerdown', (e) => {
       this.dragX = e.clientX;
       this.spin = 0;
+      this.turnTo = null;
       canvas.setPointerCapture(e.pointerId);
     });
     this.listen(canvas, 'pointermove', (e) => {
@@ -121,6 +126,13 @@ export class Stage {
       if (before.tool !== look.tool) this.figure.carry(look.tool);
       if (before.asleep !== look.asleep) this.setNight(look.asleep);
       if (!look.asleep && (before.asleep || before.clip !== look.clip)) this.figure.play(look.clip);
+    }
+    if ((before?.away ?? false) !== look.away) {
+      this.spin = 0;
+      this.turnTo = look.away ? FRONT + Math.PI : FRONT;
+      // Whole turns someone dragged them through don't need unwinding.
+      this.turn -= Math.round((this.turn - this.turnTo) / (2 * Math.PI)) * 2 * Math.PI;
+      if (this.still.matches) this.turn = this.turnTo;
     }
     if (this.still.matches) this.settle();
     this.wake();
@@ -186,7 +198,8 @@ export class Stage {
     if (!this.figure) return;
     const elapsed = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
-    if (this.dragX === null) {
+    if (this.turnTo !== null) this.turn += (this.turnTo - this.turn) * (1 - Math.exp(-7 * elapsed));
+    else if (this.dragX === null) {
       this.turn += this.spin;
       this.spin = this.still.matches ? 0 : this.spin * Math.exp(-5 * elapsed);
     }

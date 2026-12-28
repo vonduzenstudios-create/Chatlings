@@ -30,7 +30,7 @@ export function Welcome({ session, notice, signInUrl, onDemo }: {
     <main class="sky">
       <div class="wide hero hello">
         <Portrait
-          look={{ id: 0, appearance: MODEL, gear: { ...noGear(), ...OUTFITS[outfit] }, tool: null, clip: 'idle', asleep: false }}
+          look={{ id: 0, appearance: MODEL, gear: { ...noGear(), ...OUTFITS[outfit] }, tool: null, clip: 'idle', asleep: false, away: false }}
           label="A townsperson trying on different clothes"
         />
         <div class="intro welcome">
