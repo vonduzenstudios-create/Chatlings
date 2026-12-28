@@ -127,10 +127,12 @@ describe('the arena', () => {
     expect(sim.characters[2].arena).toBeNull();
     battle(sim);
     // Long enough for the next battle to be over, however slow the two of them are.
-    // They have to say something in the meantime, or they would all be asleep by then.
-    sim.tick(EVENT_TIMING.every * 3);
-    for (const name of ['Ann', 'Bo', 'Cy']) say(sim, name, null);
-    sim.tick(EVENT_TIMING.every * (EVENTS.length - 3) + 90);
+    // They have to say something now and then, or they would all be asleep by then.
+    for (let i = 0; i < EVENTS.length; i++) {
+      for (const name of ['Ann', 'Bo', 'Cy']) say(sim, name, null);
+      sim.tick(EVENT_TIMING.every);
+    }
+    sim.tick(90);
     expect(sim.characters[2].bestArenaFinish).not.toBeNull();
   });
 
