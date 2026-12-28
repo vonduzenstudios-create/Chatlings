@@ -83,7 +83,8 @@ export class Sound {
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
-    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe']);
+    // The ones that everything else can wait for.
+    await this.town.rehearse(['trainWhistle', 'stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe']);
   }
 
   setMix(mix: Mix) {
@@ -122,6 +123,7 @@ export class Sound {
 
   stop() {
     clearInterval(this.timer);
+    this.town.stop();
     void this.ctx.close();
   }
 
