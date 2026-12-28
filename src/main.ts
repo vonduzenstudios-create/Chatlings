@@ -66,7 +66,8 @@ function step(dt: number) {
 let running = true;
 let last = performance.now();
 function frame(now: number) {
-  const dt = Math.min(LONGEST_FRAME, (now - last) / 1000);
+  // The first frame can be stamped slightly before `last`.
+  const dt = Math.min(LONGEST_FRAME, Math.max(0, now - last) / 1000);
   last = now;
   if (running) {
     step(dt);
