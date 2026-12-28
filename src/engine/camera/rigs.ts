@@ -165,6 +165,8 @@ const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 /** A point on the mine's ledge, measured from its middle. */
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+/** Measured from the middle of the kitchen's plot. */
+const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -195,8 +197,8 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
   kitchen: [
     // Down over the tables to the stoves, then along the cooks' faces.
-    { from: { eye: V(71, 9.5, 33), at: V(60, 1, 11) }, to: { eye: V(62, 3.9, 20), at: V(60, 1.6, 8) } },
-    { from: { eye: V(65, 2.5, 13), at: V(62.2, 1.35, 8) }, to: { eye: V(55.4, 2.3, 13), at: V(58, 1.35, 8) } },
+    { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
+    { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
   ],
   bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
   mine: [
