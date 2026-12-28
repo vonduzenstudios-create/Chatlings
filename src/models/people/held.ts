@@ -5,6 +5,9 @@ import { B, joint } from './rig';
 /** How steeply a rod points up while fishing. The fish clip holds it at this angle. */
 export const ROD_TILT = 0.6;
 
+/** Where the bowl sits when eating, held to the chest. The clip puts the left hand under it. */
+export const BOWL: V3 = [0.07, 0.83, 0.31];
+
 /** Things in the hand are drawn upright with the grip at the origin, then laid along the fist. */
 export function inHand(s: Sculpt, fn: () => void, size = 1) {
   const [x, y, z] = joint(B.held);
@@ -53,7 +56,32 @@ export const TOOLS = {
     if (s.mid) for (const y of [0.186, 0.216]) s.at(0.036, y, 0.02, () => s.cyl(0, 0, 0, 0.012, 0.011, 0.007, metal(C.steelDark), { seg: 10 }), { rx: Math.PI / 2 });
     s.ball(-0.022, 0.2, 0.014, [0.013, 0.013, 0.006], lit(0xfff6d8, Glow.always), { seg: 8 });
   }),
-  'cardboard-box': (s) => s.bone(B.root, () => s.box(0, 0.15, 0, 0.8, 0.95, 0.8, C.woodLight)),
+  /** Spoon in the right hand, bowl in the left. The bowl goes with the chest, so it never spills. */
+  bowl: (s) => {
+    inHand(s, () => { s.tube([[0, -0.05, 0], [0, 0.13, 0]], 0.009, metal(C.steel), { seg: 6 }); s.ball(0, 0.155, 0.006, [0.026, 0.036, 0.013], metal(C.steel), { seg: 8 }); });
+    s.bone(B.chest, () => s.at(...BOWL, () => {
+      s.lathe(0, 0, 0, [[0, 0], [0.05, 0], [0.095, 0.045], [0.115, 0.095], [0.1, 0.095], [0.08, 0.075], [0, 0.075]], C.teal, { seg: 14 });
+      s.cyl(0, 0.068, 0, 0.092, 0.092, 0.014, 0xc9682f, { seg: 12, bevel: 0.002 });
+      if (s.fine) for (const [x, z, c] of [[0.03, 0.02, C.orange], [-0.035, 0.03, C.green], [0, -0.04, C.cream]] as const) s.ball(x, 0.085, z, 0.016, c, { seg: 6 });
+    }));
+  },
+  /** Worn over everything but the feet: the crowd leaves the rest of its owner out. Someone is looking out of the slot. */
+  'cardboard-box': (s) => s.bone(B.root, () => s.at(0, 0.17, 0.02, () => {
+    const card = 0xc99a62, tape = 0xe6cf9f;
+    s.box(0, 0, 0, 0.86, 0.96, 0.8, card, { bevel: 0.012, shade: [0.86, 1.04] });
+    // The flaps on top never quite closed.
+    s.at(0, 0.955, 0.4, () => s.box(0, 0, -0.2, 0.84, 0.016, 0.4, 0xd6a870, { bevel: 0.004 }), { rx: -0.1 });
+    s.at(0, 0.955, -0.4, () => s.box(0, 0, 0.2, 0.84, 0.016, 0.4, 0xd6a870, { bevel: 0.004 }), { rx: 0.17 });
+    s.box(0, 0.6, 0.394, 0.5, 0.15, 0.02, 0x2b2022, { bevel: 0.01 });
+    s.both(() => { s.ball(0.105, 0.675, 0.4, [0.05, 0.056, 0.016], C.white, { seg: 10 }); if (s.mid) s.ball(0.098, 0.668, 0.413, [0.021, 0.027, 0.008], C.ink, { seg: 8 }); });
+    if (!s.mid) return;
+    s.box(0, 0.12, 0.396, 0.09, 0.46, 0.014, tape, { bevel: 0.003 });
+    s.box(0, 0.05, -0.396, 0.09, 0.88, 0.014, tape, { bevel: 0.003 });
+    // This way up, supposedly: the arrows point down.
+    s.both(() => s.at(0.3, 0.3, 0.4, () => { s.box(0, -0.02, 0, 0.035, 0.13, 0.008, 0x6b4a35, { bevel: 0.002 }); s.at(0, -0.04, 0, () => s.slab(0, 0, 0, [[-0.055, 0], [0.055, 0], [0, -0.07]], 0.008, 0x6b4a35, { bevel: 0.002 })); }));
+    // Wine glass for "fragile", on the sides.
+    if (s.fine) s.both(() => s.at(0.431, 0.45, 0, () => { s.cyl(0, 0, 0, 0.06, 0.06, 0.01, 0x6b4a35, { seg: 8, flat: 1 }); s.box(0, 0, 0, 0.006, 0.16, 0.02, 0x6b4a35, { bevel: 0.001 }); s.box(0, 0.14, 0, 0.006, 0.12, 0.1, 0x6b4a35, { bevel: 0.002, taper: [1, 1.35] }); }));
+  })),
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });
     if (!s.mid) return;

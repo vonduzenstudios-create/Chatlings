@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { createGuardDog } from '../../models';
 import { PLOTS } from '../sim/plots';
 import type { Person } from '../feed';
@@ -9,19 +9,16 @@ import { YARD } from '../sneak/yard';
 
 /** How far it turns its head to either side, and how long it takes to look from one side to the other. */
 const LOOKS = 1.15, SWEEP = 2.4;
-const FURTHEST = 1.5;
 
 export class GuardDogView {
-  readonly object = new THREE.Group();
   private dog = createGuardDog();
+  readonly object = this.dog.object;
   private mood = '';
-  private angle = 0;
 
   constructor() {
     const { x, z, yaw } = YARD.dog;
-    this.object.add(this.dog.object);
-    this.object.position.set(x, PLOTS.scrapyard.y, z);
-    this.object.rotation.y = yaw;
+    const { y } = PLOTS.scrapyard, stake = YARD.toWorld({ x: 1.5, z: -3.4 });
+    this.dog.setTransform(x, y, z, yaw, { ...stake, y: y + 0.35 });
   }
 
   update(dt: number, time: number, { mood, since, target }: Dog, people: readonly Person[], night: number) {
@@ -29,13 +26,11 @@ export class GuardDogView {
     let goal = 0;
     if (mood === 'awake') goal = LOOKS * Math.sin(((time - since) / SWEEP) * Math.PI);
     const p = target === null ? undefined : people[target];
-    if (mood === 'barking' && p) {
-      const a = Math.atan2(p.x - YARD.dog.x, p.z - YARD.dog.z) - YARD.dog.yaw;
-      goal = Math.max(-FURTHEST, Math.min(FURTHEST, Math.atan2(Math.sin(a), Math.cos(a))));
-    }
-    this.angle += (goal - this.angle) * (1 - Math.exp(-dt / 0.12));
-    this.dog.look(this.angle);
+    if (mood === 'barking' && p) goal = Math.atan2(p.x - YARD.dog.x, p.z - YARD.dog.z) - YARD.dog.yaw;
+    this.dog.look(goal);
     this.dog.setNight(night);
     this.dog.update(dt);
   }
+
+  prepare(camera: THREE.Camera) { this.dog.prepare(camera); }
 }

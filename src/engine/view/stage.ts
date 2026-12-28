@@ -18,7 +18,7 @@ import { WeatherView } from './weather';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, sneak: 0.8 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, sneak: 0.8, shuffle: 0.5 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -195,6 +195,7 @@ export class Stage {
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       this.models.animals.prepare(camera, r.height * ratio);
+      this.dog.prepare(camera);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
@@ -245,7 +246,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': return 'sneak';
-    case 'box': return moving ? 'sneak' : 'crouch';
+    case 'box': return moving ? 'shuffle' : 'crouch';
     case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }

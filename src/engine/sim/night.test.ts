@@ -121,6 +121,9 @@ describe('people without a home', () => {
     const sim = new Sim({ residents: 0 });
     noEvents(sim);
     const c = say(sim, 'Dan', 'birth');
+    // Not up at the mine, where they would sleep in the bunkhouse.
+    until(sim, 19.5);
+    say(sim, 'Dan', 'fish');
     until(sim, 20.55);
     c.turnAt = sim.time;
     until(sim, 1);
