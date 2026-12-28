@@ -46,6 +46,7 @@ export class Show implements StreamSource {
     const world = makeWorld();
     this.stage = new Stage(canvas, models, world);
     this.director = new Director(feed, world.blockers, new Ground(world), {
+      trees: world.trees,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
