@@ -992,7 +992,7 @@ export class Sim {
   }
 
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -1168,6 +1168,8 @@ export class Sim {
     if (item) this.reward(c, item, `won ${oneOf(item, item.grade)} in the ${event}`, medal ? { prize: true, after, medal: { kind: medal, event } } : {});
     if (!medal) return coins(bracket.coins);
     c.medals[medal]++;
+    // The cameras come to them one by one, so they had better still be there.
+    c.doingUntil = Math.max(c.doingUntil, after + 2);
     this.outcome.medals.push({ medal, name: c.name, player: c.userId !== null, coins: bracket.coins });
     if (medal === 'gold') this.showResults(brackets);
     return `a ${medal} medal and ${coins(bracket.coins)}`;
