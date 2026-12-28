@@ -39,3 +39,18 @@ it('turns people back to the water after a talk', () => {
   expect(talks).toBeGreaterThan(0);
   expect(checked).toBeGreaterThan(1000);
 });
+
+it('sends a crowd of anglers further out, never back onto the sand', () => {
+  const sim = new Sim({ residents: 0, seed: 5 });
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  for (let i = 0; i < 900; i++) sim.hear({ userId: `${i}`, name: `Angler${i}`, color: null, command: 'birth' });
+  for (let i = 0; i < 900; i++) sim.hear({ userId: `${i}`, name: `Angler${i}`, color: null, command: 'fish' });
+  const ends = sim.characters.map((c) => ({ ...c.route.at(-1)!, heading: c.spot!.heading }));
+  for (const s of ends) {
+    const x = s.x + Math.sin(s.heading) * CAST, z = s.z + Math.cos(s.heading) * CAST;
+    expect(isDeck(x, z), `${s.x} ${s.z}`).toBe(false);
+    expect(groundHeight(x, z), `${s.x} ${s.z}`).toBeLessThan(SEA_LEVEL - 0.05);
+    // Up to the waist, and not over their heads.
+    expect(s.y).toBeGreaterThan(SEA_LEVEL - 0.75);
+  }
+});

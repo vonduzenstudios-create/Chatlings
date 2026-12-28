@@ -141,7 +141,7 @@ export class Jukebox {
     }
     // Things may have moved on while the recordings were on their way.
     if (this.mood.kind !== mood.kind || (this.mood.kind === 'event' && mood.kind === 'event' && this.mood.tune !== mood.tune)) return;
-    this.current = new Playing(this.orchestra, p, Math.max(at, this.desk.ctx.currentTime + 0.1), event ? 1.15 : 1);
+    this.current = new Playing(this.orchestra, p, Math.max(at, this.desk.ctx.currentTime + 0.1), event ? (tune.when === 'brawl' ? 0.72 : 1.15) : 1);
     this.balance(0.01);
     this.playing.push(this.current);
     this.title = tune.title;

@@ -99,6 +99,15 @@ export function shout(v: Voice, r: Rng): Sound {
   ], v, r), 0.8);
 }
 
+/** The one word that everybody in the woods has to know. */
+export function timber(v: Voice, r: Rng): Sound {
+  const [ah, eh, , , er, , uh] = VOWELS;
+  return finish(speak(1.35, [
+    { at: 0.01, length: 0.42, from: ah, to: eh, pitch: v.pitch * 2.1, start: 'stop', level: 1 },
+    { at: 0.44, length: 0.88, from: uh, to: er, pitch: v.pitch * 1.65, start: 'hum', level: 0.95 },
+  ], v, r), 0.8);
+}
+
 /** A howl, and then what is left of the breath in three pieces. */
 export function sob(v: Voice, r: Rng): Sound {
   const howl = 0.75 + r() * 0.25;
