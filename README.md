@@ -55,7 +55,7 @@ A game is an event that people join with one command and that then plays by its 
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
 2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
-3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there.
+3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.

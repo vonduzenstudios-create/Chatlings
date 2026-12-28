@@ -91,6 +91,13 @@ export class Finds {
       this.celebration.burst({ x: p.x, y: p.y + WORN_AT[ITEMS[item].slot], z: p.z }, time, GLOW[ITEMS[item].grade], 0.12);
   }
 
+  /** Has one ready, so that the first find doesn't have to wait for the shaders. */
+  rehearse() {
+    const exhibit = this.make('straw-hat');
+    exhibit.object.visible = false;
+    this.spare.set(exhibit.item, [exhibit]);
+  }
+
   private take(item: ItemId): Exhibit {
     const exhibit = this.spare.get(item)?.pop() ?? this.make(item);
     exhibit.object.visible = true;

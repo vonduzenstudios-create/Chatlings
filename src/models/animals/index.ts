@@ -174,6 +174,13 @@ export class Herd implements Animals {
     return b;
   }
 
+  *rehearse() {
+    for (const a of this.all) {
+      for (const lod of [0, 1, 2] as const) yield void this.batch(a, lod, 'seen');
+      for (const lod of [1, 2] as const) yield void this.batch(a, lod, 'shadow');
+    }
+  }
+
   /** With no camera, everything is drawn close up. */
   prepare(camera?: THREE.Camera, pixels?: number) {
     if (camera) this.view.set(camera, pixels);

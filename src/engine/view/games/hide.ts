@@ -41,6 +41,11 @@ export function hideView(): GameView {
     return m;
   };
 
+  // Never seen, but it gets the shader ready.
+  const first = new THREE.Sprite(material(' ', '#ffffff'));
+  first.visible = false;
+  object.add(first);
+
   return {
     object,
     update(_dt, time, game, people) {

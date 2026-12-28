@@ -16,6 +16,7 @@ class FakeHerd implements Animals {
   setNight() {}
   update() {}
   prepare() {}
+  rehearse() { return []; }
 }
 
 const world = makeWorld();

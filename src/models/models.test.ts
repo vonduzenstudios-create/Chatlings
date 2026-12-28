@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ITEMS, noGear, type ItemId } from '../shared';
+import { ITEMS, noGear, SLOTS, type Gear, type ItemId } from '../shared';
 import { BeastPose, BEAST_BONES, solve } from './beast/rig';
 import { poseOf } from './beast/clips';
 import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
 import { createFigure, createItem } from './figure';
+import { rng } from './kit/rng';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { BEARDS, EYES, GLASSES } from './people/body';
 import { buildPart, PeopleCrowd } from './people/crowd';
 import { CLIPS, type AnyClip } from './people/clips';
 import { motion } from './people/motion';
 import { B, BONES, Pose, Solver } from './people/rig';
-import { LOOKS, withFeatures } from './people/looks';
+import { BEARD_STYLES, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, LOOKS, withFeatures } from './people/looks';
 import { SHAPES } from './people/wardrobe';
 import { RECIPES } from './world/registry';
 
@@ -157,4 +158,25 @@ describe('beast', () => {
       if (info.hits) expect(info.hits.time).toBeLessThan(info.seconds);
     }
   });
+});
+
+it('has every shape of a crowd ready after its rehearsal, so that none is made in the middle of a shot', () => {
+  const crowd = new PeopleCrowd();
+  for (const _ of crowd.rehearse());
+  const made = crowd.object.children.length, r = rng(5);
+  const any = <T,>(list: readonly T[]) => list[Math.floor(r() * list.length)];
+  for (let i = 0; i < 400; i++) {
+    const gear = Object.fromEntries(SLOTS.map((slot) => [slot, r() < 0.3 ? null : any(items.filter(([, i]) => i.slot === slot))[0]])) as Gear;
+    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box'] as const) });
+    crowd.setTransform(p, (i % 20) * 2 - 20, 0, -3 - Math.floor(i / 20) * 5, 0);
+    crowd.play(p, any(Object.keys(CLIPS) as AnyClip[]));
+  }
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
+  for (const back of [2, 40]) {
+    camera.position.set(0, 3, back);
+    crowd.update(0);
+    crowd.prepare(camera);
+    expect(crowd.object.children.some((m) => m.visible)).toBe(true);
+    expect(crowd.object.children.length).toBe(made);
+  }
 });

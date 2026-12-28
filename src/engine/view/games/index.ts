@@ -26,22 +26,27 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   cheese: (models) => new CheeseView(models),
 };
 
-/** Makes the view of a game the first time it is played, and keeps it up to date. */
+/** Has a view for every game, and keeps it up to date. */
 export class GameViews {
   private views = new Map<GameId, GameView>();
 
   constructor(private parent: THREE.Object3D, private models: Models, private celebration: Celebration) {}
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
-    if (game && !this.views.has(game.id)) {
-      const view = GAME_VIEWS[game.id]?.(this.models, this.celebration);
-      if (view) {
-        this.views.set(game.id, view);
-        this.parent.add(view.object);
-      }
-    }
+    if (game) this.make(game.id);
     for (const [id, view] of this.views) view.update(dt, time, game?.id === id ? game : null, people, night);
   }
+
+  private make(id: GameId) {
+    if (this.views.has(id)) return;
+    const view = GAME_VIEWS[id]?.(this.models, this.celebration);
+    if (!view) return;
+    this.views.set(id, view);
+    this.parent.add(view.object);
+  }
+
+  /** Makes every view ahead of its first game, one at each step. */
+  *rehearse() { for (const id of Object.keys(GAME_VIEWS) as GameId[]) yield this.make(id); }
 
   prepare(camera: THREE.PerspectiveCamera, pixels: number) { for (const view of this.views.values()) view.prepare?.(camera, pixels); }
 }

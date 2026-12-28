@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SLOTS, type Clip, type Crowd, type FigureLook, type Slot } from '../../shared';
+import { noGear, SLOTS, type Clip, type Crowd, type FigureLook, type ItemId, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
@@ -7,7 +7,7 @@ import { Sculpt, type Lod } from '../kit/sculpt';
 import { BEARDS, EYES, farBody, GLASSES, head, MOUTHS, tears, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
 import { buildHair } from './hair';
-import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, type HairStyle } from './looks';
+import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, withFeatures, type HairStyle } from './looks';
 import { motion, type Track } from './motion';
 import { HAND_TOOLS, hatRim, PLAIN, SHAPES } from './wardrobe';
 
@@ -21,6 +21,11 @@ const MOST_CLOSE = 60, MOST_STREET = 420;
 const FACE = 5.5;
 /** Distances are counted in quarters of a metre. */
 const STEPS = 4;
+
+/** How many can wear the same thing before its list has to grow. */
+const ROOM = 256;
+/** The first instance is never seen. See Batch.introduce. */
+const NOBODY = 0;
 
 type Build = (s: Sculpt) => void;
 
@@ -38,9 +43,10 @@ class Part {
     let b = from[lod];
     if (b === undefined) {
       const g = buildPart(this.build, lod);
-      b = g.index!.count ? new Batch(g, lod === 2 ? this.crowd.farMaterials : this.crowd.materials, use) : null;
+      b = g.index!.count ? new Batch(g, lod === 2 ? this.crowd.farMaterials : this.crowd.materials, use, ROOM) : null;
       from[lod] = b;
       if (b) {
+        b.introduce(NOBODY);
         b.mesh.name = `${this.name}_${lod}_${use}`;
         this.crowd.object.add(b.mesh);
         this.crowd.live.push(b);
@@ -101,7 +107,7 @@ export class PeopleCrowd implements Crowd {
   private look = new DataTable(LOOK_CELLS);
   private uniforms: SharedUniforms;
   private parts = new Map<string, Part>();
-  private people: (Person | null)[] = [];
+  private people: (Person | null)[] = [null];
   private free: number[] = [];
   private away = new Float32Array(64);
   private near = new Uint16Array(STREET * STEPS);
@@ -113,6 +119,37 @@ export class PeopleCrowd implements Crowd {
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture } };
     this.materials = makeMaterials('people', this.uniforms);
     this.farMaterials = makeMaterials('people', this.uniforms, true);
+    this.place.set(NOBODY, 0, 0, -5000, 0, 0);
+  }
+
+  /** Dresses nobody in everything there is, one thing at a time. */
+  *rehearse() {
+    const plain = withFeatures({ skin: '#c68a5c', hair: 'short', hairColor: '#4a3020', topColor: '#d9534f', legsColor: '#3f5a7a' });
+    const none = noGear();
+    const looks: FigureLook[] = [
+      ...HAIR_STYLES.map((hair) => ({ hair })), ...FACES.map((face) => ({ face })), ...EYE_SHAPES.map((eyes) => ({ eyes })),
+      ...BEARD_STYLES.map((beard) => ({ beard })), ...GLASSES_STYLES.map((glasses) => ({ glasses })),
+    ].map((one) => ({ appearance: { ...plain, ...one }, gear: none }));
+    for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
+    for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box'] as const) looks.push({ appearance: plain, gear: none, tool });
+    // Every way that a hat can press on every kind of hair.
+    const hats = new Map((Object.keys(SHAPES.hat) as ItemId[]).map((id) => [hatRim(id), id]));
+    for (const hat of hats.values()) for (const hair of HAIR_STYLES) looks.push({ appearance: { ...plain, hair }, gear: { ...none, hat } });
+
+    const { far, bare } = { far: this.part('far', farBody), bare: this.dress(NOBODY, looks[0]) };
+    yield* make([far], [2], [2]);
+    for (const clip of Object.keys(CLIPS) as AnyClip[]) {
+      yield* make([this.mouth(CLIPS[clip].mood)], [0, 1], []);
+      yield* make([this.inHand(bare, clip)], [0, 1, 2], [1, 2]);
+    }
+    yield* make([this.part('tears', tears), this.part('tool_line', HAND_TOOLS.line)], [0, 1], []);
+    for (const look of looks) {
+      const { parts, solid, far, held, tool } = this.dress(NOBODY, look);
+      yield* make(parts, [0, 1], []);
+      yield* make(solid, [], [1]);
+      yield* make(far, [2], [2]);
+      yield* make([held, tool], [0, 1, 2], [1, 2]);
+    }
   }
 
   private part(name: string, build: Build): Part {
@@ -336,6 +373,14 @@ export class PeopleCrowd implements Crowd {
     if (clip === 'fish') return outfit.heldFor?.includes('rod') ? outfit.held : this.part('tool_fishing-rod', HAND_TOOLS['fishing-rod']);
     if (c.tool) return HAND_TOOLS[c.tool] ? this.part(`tool_${c.tool}`, HAND_TOOLS[c.tool]) : null;
     return c.empty ? null : outfit.held;
+  }
+}
+
+/** Makes shapes that aren't there yet, one at each step: at these levels to be seen, and at those for the shadow. */
+function* make(parts: (Part | null)[], seen: Lod[], shadow: Lod[]) {
+  for (const q of parts) if (q) {
+    for (const lod of seen) yield void q.batch(lod);
+    for (const lod of shadow) yield void q.shade(lod);
   }
 }
 

@@ -71,6 +71,25 @@ export class Stage {
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
     this.scene.add(this.arena.object, this.finds.object);
+    // Never seen. As long as it is here, the shader of these beams is kept.
+    const beam = new THREE.Mesh(BEAM, beamMaterial());
+    beam.visible = false;
+    this.scene.add(beam);
+  }
+
+  /**
+   * Gets ready for everything that may come into view, a small step at a time. Shapes are made and shaders are compiled when
+   * they are first drawn, which would hold up the picture just when something new happens.
+   */
+  *rehearse() {
+    yield* this.games.rehearse();
+    yield this.finds.rehearse();
+    // The graphics card goes on compiling by itself after this.
+    this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
+    yield;
+    yield* this.models.crowd.rehearse();
+    yield* this.models.field.rehearse();
+    yield* this.models.animals.rehearse();
   }
 
   /** Show a newborn coming down from the sky on a beam of light. */

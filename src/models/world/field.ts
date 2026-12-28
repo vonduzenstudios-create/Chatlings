@@ -16,6 +16,8 @@ class Shape {
   private radii = 0;
   readonly centreY: number;
   readonly radius: number;
+  /** How many there have been. */
+  uses = 0;
 
   constructor(readonly id: ModelId, readonly variant: number, private field: WorldField) {
     const m = MODELS[id];
@@ -26,7 +28,8 @@ class Shape {
   batch(lod: Lod): Batch {
     let b = this.batches[lod];
     if (!b) {
-      b = new Batch(buildModel(this.id, this.variant, lod), this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both');
+      b = new Batch(buildModel(this.id, this.variant, lod), this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both', Math.max(16, this.uses));
+      b.introduce(NOBODY);
       b.mesh.name = `${this.id}_${this.variant}_${lod}`;
       this.batches[lod] = b;
       this.field.object.add(b.mesh);
@@ -39,6 +42,9 @@ class Shape {
     return distance < 14 + this.radii * 5 ? 0 : distance < 50 + this.radii * 14 ? 1 : 2;
   }
 }
+
+/** The first instance is never seen. See Batch.introduce. */
+const NOBODY = 0;
 
 const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers']);
 
@@ -59,7 +65,7 @@ export class WorldField implements Field {
   private look = new DataTable(LOOK_CELLS);
   private uniforms: SharedUniforms & Required<Pick<SharedUniforms, 'uSnow' | 'uWet' | 'uWind'>>;
   private shapes = new Map<string, Shape>();
-  private items: (Shape | null)[] = [];
+  private items: (Shape | null)[] = [null];
   private free: number[] = [];
   private view = new View();
   /** Everything whose leaves change with the seasons: its model, its own colour, and a number of its own from 0 to 1. */
@@ -71,6 +77,20 @@ export class WorldField implements Field {
     this.object.name = 'field';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.move_.uniform, tLook: this.look.uniform, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.15 } };
     this.materials = makeMaterials('world', this.uniforms);
+    this.move_.set(NOBODY, 0, 0, -5000, 0, 0);
+  }
+
+  private shape(id: ModelId, variant: number): Shape {
+    const key = `${id}/${variant}`;
+    let shape = this.shapes.get(key);
+    if (!shape) this.shapes.set(key, (shape = new Shape(id, variant, this)));
+    return shape;
+  }
+
+  /** What stands in town comes first, and then whatever else there is, for the arena and the games. */
+  *rehearse() {
+    for (const shape of this.shapes.values()) for (const lod of [0, 1, 2] as const) yield void shape.batch(lod);
+    for (const id of Object.keys(RECIPES) as ModelId[]) for (let v = 0; v < (RECIPES[id].variants ?? 1); v++) for (const lod of [0, 1, 2] as const) yield void this.shape(id, v).batch(lod);
   }
 
   add(model: string, at: PlaceOptions): number {
@@ -83,9 +103,8 @@ export class WorldField implements Field {
     const seed = at.seed ?? 0;
     const r = rng(seed);
     const variant = Math.floor(r() * (recipe.variants ?? 1));
-    const key = `${id}/${variant}`;
-    let shape = this.shapes.get(key);
-    if (!shape) this.shapes.set(key, (shape = new Shape(id, variant, this)));
+    const shape = this.shape(id, variant);
+    shape.uses++;
 
     const i = this.free.pop() ?? this.items.length;
     this.items[i] = shape;

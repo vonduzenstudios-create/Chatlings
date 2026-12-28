@@ -41,12 +41,14 @@ export class Show implements StreamSource {
   private moments: Moment[] = [];
   private shot = 0;
   private trees: Scene['trees'];
+  private rehearsal: Iterator<void> | null;
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
     const world = makeWorld();
     this.trees = world.trees;
     this.stage = new Stage(canvas, models, world);
+    this.rehearsal = this.stage.rehearse();
     this.director = new Director(feed, world.blockers, new Ground(world), {
       trees: world.trees,
       sun: this.stage.sunDirection,
@@ -89,6 +91,12 @@ export class Show implements StreamSource {
       title: director.title(),
       upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,
     };
+  }
+
+  /** Call this after every frame: for some milliseconds it prepares things that will be needed later, until all of them are ready. */
+  rehearse(ms: number) {
+    const until = performance.now() + ms;
+    while (this.rehearsal && performance.now() < until) if (this.rehearsal.next().done) this.rehearsal = null;
   }
 
   draw(ui: StreamUi) {

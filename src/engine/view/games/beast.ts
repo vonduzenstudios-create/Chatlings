@@ -16,8 +16,7 @@ const LIFT = 2.6, SINK = 1.4;
 
 export class BeastView implements GameView {
   readonly object = new THREE.Group();
-  /** Made when it is first needed: it has a lot of teeth. */
-  private beast: Beast | null = null;
+  private beast = new Beast();
   private puffs = new Puffs();
   private ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, depthWrite: false }));
   private beam = new THREE.Mesh(new THREE.CylinderGeometry(11, 15, 130, 40, 1, true).translate(0, 65, 0), beamMaterial());
@@ -30,8 +29,8 @@ export class BeastView implements GameView {
   private poses = new Map<number, Person['pose']>();
 
   constructor() {
-    this.object.add(this.puffs.object, this.ring, this.beam);
-    this.ring.visible = this.beam.visible = false;
+    this.object.add(this.beast.object, this.puffs.object, this.ring, this.beam);
+    this.beast.object.visible = this.ring.visible = this.beam.visible = false;
     this.beam.frustumCulled = false;
   }
 
@@ -39,13 +38,12 @@ export class BeastView implements GameView {
     this.puffs.update(time, night);
     const facts = game?.facts as BeastFacts | null | undefined;
     if (!game || !facts) {
-      if (this.beast) this.beast.object.visible = false;
-      this.ring.visible = this.beam.visible = false;
+      this.beast.object.visible = this.ring.visible = this.beam.visible = false;
       this.playing = this.struck = null;
       if (game) this.brew(dt, time, time - game.partAt);
       return;
     }
-    const beast = (this.beast ??= this.make());
+    const { beast } = this;
     beast.setNight(night);
     this.act(time, facts, beast);
     const at = beastAt(facts.acts, time);
@@ -67,13 +65,7 @@ export class BeastView implements GameView {
     }
   }
 
-  prepare(camera: THREE.PerspectiveCamera) { if (this.beast?.object.visible) this.beast.prepare(camera); }
-
-  private make() {
-    const beast = new Beast();
-    this.object.add(beast.object);
-    return beast;
-  }
+  prepare(camera: THREE.PerspectiveCamera) { if (this.beast.object.visible) this.beast.prepare(camera); }
 
   /** Before it shows itself, the sea begins to boil. */
   private brew(dt: number, time: number, age: number) {

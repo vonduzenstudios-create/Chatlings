@@ -11,6 +11,8 @@ import { createStreamUi } from './ui';
  */
 
 const LONGEST_FRAME = 0.1;
+/** Milliseconds of every frame for getting things ready, in the first seconds after the page has opened. */
+const REHEARSAL = 6;
 const query = new URLSearchParams(location.search);
 
 /** Something to film. `tick` takes real seconds and gives back how many passed in the game. */
@@ -113,6 +115,7 @@ function frame(now: number) {
   if (running) {
     step(dt);
     show.draw(ui);
+    show.rehearse(REHEARSAL);
   }
   requestAnimationFrame(frame);
 }

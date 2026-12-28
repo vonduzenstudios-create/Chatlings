@@ -55,6 +55,8 @@ export interface Field {
   update(dt: number): void;
   /** Choose the level of detail for this camera, whose picture is `pixels` tall. Called before each camera is drawn. */
   prepare(camera: Camera, pixels?: number): void;
+  /** Makes every shape that could be needed, one at each step, so that none has to be made in the middle of a shot. */
+  rehearse(): Iterable<void>;
 }
 
 export type Clip =
@@ -123,6 +125,8 @@ export interface Crowd {
   setFlash(i: number, flash: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
+  /** As in Field. */
+  rehearse(): Iterable<void>;
 }
 
 export interface Models {
@@ -148,6 +152,8 @@ export interface Animals {
   setNight(night: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
+  /** As in Field, for the animals that there are. */
+  rehearse(): Iterable<void>;
 }
 
 /** Stirring lifts its head within 1.5 seconds and then holds still, listening. All the others go on until the next. */

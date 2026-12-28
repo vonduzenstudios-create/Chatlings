@@ -4,12 +4,15 @@ import type { MaterialSet } from './material';
 /** Draws one shape many times. The list of who to draw is filled again for every camera. */
 export class Batch {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>;
-  private list = new Float32Array(16);
+  private list: Float32Array<ArrayBuffer>;
   private attr: THREE.InstancedBufferAttribute;
   count = 0;
+  /** Somebody out of sight to draw once, so that the shape is on the graphics card before it is needed. */
+  private nobody: number | null = null;
 
-  /** 'both' is seen and casts a shadow. 'shadow' is never seen: a simpler shape stands in for a detailed one's shadow. */
-  constructor(shape: THREE.BufferGeometry, materials: MaterialSet, private use: 'both' | 'seen' | 'shadow' = 'both') {
+  /** 'both' is seen and casts a shadow. 'shadow' is never seen: a simpler shape stands in for a detailed one's shadow. More than `room` of them at once is possible, but costs a moment. */
+  constructor(shape: THREE.BufferGeometry, materials: MaterialSet, private use: 'both' | 'seen' | 'shadow' = 'both', room = 16) {
+    this.list = new Float32Array(room);
     const g = new THREE.InstancedBufferGeometry();
     g.setIndex(shape.index);
     for (const name of Object.keys(shape.attributes)) g.setAttribute(name, shape.getAttribute(name));
@@ -34,6 +37,9 @@ export class Batch {
     return new THREE.InstancedBufferAttribute(this.list, 1).setUsage(THREE.DynamicDrawUsage);
   }
 
+  /** Draws this shape once for an instance that nobody can see, unless it is needed first. */
+  introduce(nobody: number) { this.nobody = nobody; }
+
   clear() {
     this.count = 0;
   }
@@ -50,6 +56,8 @@ export class Batch {
     this.list[this.count++] = i;
   }
   done() {
+    if (!this.count && this.nobody !== null) this.push(this.nobody);
+    this.nobody = null;
     this.mesh.visible = this.count > 0;
     this.mesh.geometry.instanceCount = this.use === 'shadow' ? 0 : this.count;
     if (!this.count) return;

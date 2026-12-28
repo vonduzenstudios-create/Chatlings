@@ -53,6 +53,12 @@ export class IceView implements GameView {
     this.ripples.frustumCulled = false;
     this.ripples.renderOrder = 1;
     this.object.add(this.ripples);
+    // Never seen. As long as they are here, the shaders are kept for the next game.
+    for (const material of [iceMaterial(this.uniforms), boltMaterial()]) {
+      const mesh = new THREE.Mesh(flat, material);
+      mesh.visible = false;
+      this.object.add(mesh);
+    }
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[]) {
