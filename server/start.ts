@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { channelFrom } from './channel';
+import './settings';
 
 /** What `npm start` and "Start the town.cmd" run: asks which chat to read, starts the town, and opens its pages. */
 const env = process.env;
@@ -22,9 +23,8 @@ process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
 
 await import('./main');
 
-const website = env.SITE_URL || `http://localhost:${env.WEBSITE_PORT || 8787}/`;
 open(`http://localhost:${env.PORT || 8080}/`);
-open(website);
+open(`http://localhost:${env.WEBSITE_PORT || 8787}/`);
 console.log(`
 The town is running. Your pages are opening in the browser.
 ${env.TWITCH_CHANNEL ? `Type !birth in the chat of twitch.tv/${env.TWITCH_CHANNEL}, then enter your Twitch name on the player website.` : 'Pick a name you see in town, and enter it on the player website.'}

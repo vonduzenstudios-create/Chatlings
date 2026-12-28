@@ -4,8 +4,9 @@ import type { Backend, Watcher } from './backend';
 
 const RETRY_AFTER = 5000;
 
+/** For the site that the town program serves to its own computer. */
 export class HttpBackend implements Backend {
-  readonly signInUrl = '/auth/twitch';
+  async signIn(): Promise<void> {}
 
   async session(): Promise<Session> {
     const response = await fetch('/api/session');
@@ -34,16 +35,16 @@ export class HttpBackend implements Backend {
     return response.json();
   }
 
-  watch({ onCharacter, onConnection, onSignedOut }: Watcher): () => void {
+  watch({ onCharacter, onContact, onSignedOut }: Watcher): () => void {
     let source: EventSource;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const connect = () => {
       source = new EventSource('/api/character/live');
-      source.onopen = () => onConnection(true);
+      source.onopen = () => onContact('live');
       source.onmessage = (e) => onCharacter(JSON.parse(e.data) as CharacterView | null);
       source.onerror = () => {
-        onConnection(false);
+        onContact('lost');
         // Browsers reconnect by themselves after a dropped line, but give up when the server answers with an error.
         if (source.readyState === EventSource.CLOSED) retry = setTimeout(reconnect, RETRY_AFTER);
       };

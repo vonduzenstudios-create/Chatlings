@@ -1,11 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ITEMS, SLOTS, type ItemId, type Slot, type TownApi } from '../../src/shared';
-import { dress, viewOf, type DemoPlayer, type Session, type SignIn } from '../shared/api';
-import type { Config } from './config';
+import { dress, viewOf, type DemoPlayer, type Session } from '../shared/api';
 import { readCookies, seal, setCookie, unseal } from './cookies';
 import { serveFile } from './files';
-import { authorizeUrl, signIn, type TwitchUser } from './twitch';
 
 const SESSION_DAYS = 30;
 const DAY = 24 * 60 * 60;
@@ -13,16 +11,24 @@ const LIVE_INTERVAL = 2000;
 const HEARTBEAT = 25_000;
 const MAX_BODY = 4096;
 
+/** Someone signed in: their id in chat, and the name to greet them with. */
+export interface Player {
+  id: string;
+  name: string;
+}
+
 export interface AppOptions {
-  config: Config;
+  siteUrl: string;
+  /** The channel's address on Twitch, once there is one. */
+  channelUrl?: string | null;
   town: TownApi;
   /** The built page. Null while Vite serves it in development. */
   webRoot: string | null;
-  /** Lets anyone sign in as one of these pretend players. Only for trying the site out. */
+  /** Anyone may sign in as one of these pretend players, or as whoever `findPlayer` knows by name. */
   demoPlayers?: DemoPlayer[];
-  /** Lets anyone sign in as whoever they name. Only for a site that nobody else can open. */
-  findPlayer?: (name: string) => TwitchUser | null;
-  fetch?: typeof fetch;
+  findPlayer?: (name: string) => Player | null;
+  /** Signs the sign-in cookies. A new one signs everyone out. */
+  secret?: string;
 }
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
@@ -35,18 +41,20 @@ class HttpError extends Error {
   }
 }
 
-export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetch: request = fetch }: AppOptions): Handler {
-  const secure = config.siteUrl.startsWith('https://');
-  const siteOrigin = new URL(config.siteUrl).origin;
-  const signInWay: SignIn = findPlayer ? { by: 'name' } : demoPlayers ? { by: 'demo', players: demoPlayers } : { by: 'twitch' };
-  const redirectUri = `${config.siteUrl}/auth/callback`;
+/**
+ * The player website for the computer that runs the town. There is no real sign-in, so nobody else may reach it.
+ * Players use the online site, which goes through the database: see townLink.ts.
+ */
+export function createApp(options: AppOptions): Handler {
+  const { siteUrl, channelUrl = null, town, webRoot, demoPlayers, findPlayer, secret = randomBytes(32).toString('hex') } = options;
+  const siteOrigin = new URL(siteUrl).origin;
 
-  function currentUser(req: IncomingMessage): TwitchUser | null {
+  function currentUser(req: IncomingMessage): Player | null {
     const token = readCookies(req.headers.cookie).get('session');
-    return unseal(config.sessionSecret, 'session', token, Date.now()) as TwitchUser | null;
+    return unseal(secret, 'session', token, Date.now()) as Player | null;
   }
 
-  function requireUser(req: IncomingMessage): TwitchUser {
+  function requireUser(req: IncomingMessage): Player {
     const user = currentUser(req);
     if (!user) throw new HttpError(401, 'signed-out');
     return user;
@@ -57,12 +65,12 @@ export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetc
     if (req.headers.origin !== siteOrigin) throw new HttpError(403, 'wrong-origin');
   }
 
-  function sessionCookie(user: TwitchUser): string {
-    const value = seal(config.sessionSecret, 'session', user, Date.now() + SESSION_DAYS * DAY * 1000);
-    return setCookie('session', value, SESSION_DAYS * DAY, secure);
+  function sessionCookie(user: Player): string {
+    const value = seal(secret, 'session', user, Date.now() + SESSION_DAYS * DAY * 1000);
+    return setCookie('session', value, SESSION_DAYS * DAY);
   }
 
-  function live(res: ServerResponse, user: TwitchUser): void {
+  function live(res: ServerResponse, user: Player): void {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-store',
@@ -85,14 +93,14 @@ export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetc
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? '/', config.siteUrl);
+    const url = new URL(req.url ?? '/', siteUrl);
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/session': {
         const user = currentUser(req);
         const session: Session = {
           name: user?.name ?? null,
-          signIn: signInWay,
-          channelUrl: config.channelUrl,
+          signIn: demoPlayers ? { by: 'demo', players: demoPlayers } : { by: 'name' },
+          channelUrl,
         };
         return json(res, 200, session);
       }
@@ -110,31 +118,6 @@ export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetc
         if (!isSlot(slot) || !(item === null || isItem(item))) throw new HttpError(400, 'bad-request');
         const result = dress(town, user.id, slot, item);
         return json(res, result.ok ? 200 : 409, result);
-      }
-
-      case 'GET /auth/twitch': {
-        if (!config.twitch) throw new HttpError(404, 'not-found');
-        const state = randomBytes(24).toString('base64url');
-        const cookie = setCookie('signin', seal(config.sessionSecret, 'signin', state, Date.now() + 600_000), 600, secure);
-        return redirect(res, authorizeUrl(config.twitch, redirectUri, state), [cookie]);
-      }
-
-      case 'GET /auth/callback': {
-        if (!config.twitch) throw new HttpError(404, 'not-found');
-        const expected = unseal(config.sessionSecret, 'signin', readCookies(req.headers.cookie).get('signin'), Date.now());
-        const clear = setCookie('signin', '', 0, secure);
-        const code = url.searchParams.get('code');
-        if (!code || !expected || url.searchParams.get('state') !== expected) {
-          const declined = url.searchParams.get('error') === 'access_denied';
-          return redirect(res, declined ? '/' : '/?signin=failed', [clear]);
-        }
-        try {
-          const user = await signIn(config.twitch, redirectUri, code, request);
-          return redirect(res, '/', [clear, sessionCookie(user)]);
-        } catch (error) {
-          console.error('Sign-in failed:', error);
-          return redirect(res, '/?signin=failed', [clear]);
-        }
       }
 
       case 'POST /auth/demo': {
@@ -160,7 +143,7 @@ export function createApp({ config, town, webRoot, demoPlayers, findPlayer, fetc
 
       case 'POST /auth/signout':
         requireSameSite(req);
-        res.setHeader('Set-Cookie', setCookie('session', '', 0, secure));
+        res.setHeader('Set-Cookie', setCookie('session', '', 0));
         return json(res, 200, { ok: true });
     }
 
@@ -190,11 +173,6 @@ const isItem = (value: unknown): value is ItemId => typeof value === 'string' &&
 function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
-}
-
-function redirect(res: ServerResponse, to: string, cookies: string[]): void {
-  res.writeHead(302, { Location: to, 'Set-Cookie': cookies, 'Cache-Control': 'no-store' });
-  res.end();
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {

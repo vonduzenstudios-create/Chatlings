@@ -13,10 +13,10 @@ const OUTFITS: Partial<Gear>[] = [
   { hat: 'top-hat', top: 'long-coat' },
 ];
 
-export function Welcome({ session, notice, signInUrl, onDemo, onName }: {
+export function Welcome({ session, notice, onSignIn, onDemo, onName }: {
   session: Session;
   notice: string;
-  signInUrl: string;
+  onSignIn: () => void;
   onDemo: (userId: string) => void;
   onName: (name: string) => void;
 }) {
@@ -65,8 +65,8 @@ export function Welcome({ session, notice, signInUrl, onDemo, onName }: {
             </div>
           ) : (
             <>
-              <a class="button twitch" href={signInUrl}>Sign in with Twitch</a>
-              <p>Twitch only tells us who you are. We cannot post, follow or read anything as you.</p>
+              <button type="button" class="button twitch" onClick={onSignIn}>Sign in with Twitch</button>
+              <p>Twitch gives us your name, your public profile and your email address. We cannot post, follow or read anything as you.</p>
             </>
           )}
           <p>
