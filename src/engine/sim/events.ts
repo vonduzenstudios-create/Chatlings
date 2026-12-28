@@ -50,6 +50,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
+  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['square'], gathers: 60 },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

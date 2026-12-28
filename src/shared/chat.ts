@@ -33,7 +33,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   hide: { ready: false, activity: null, help: 'Play the next hide and seek' },
   cheese: { ready: false, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: false, activity: null, help: 'Go out on the thin ice' },
-  chairs: { ready: false, activity: null, help: 'Play the next musical chairs' },
+  chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */
