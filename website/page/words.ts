@@ -119,10 +119,17 @@ export function commandFor(skill: Skill): string | null {
   return null;
 }
 
+/** What a meal does for them. */
+export function mealLine({ fed }: CharacterView): string | null {
+  if (!fed) return null;
+  const left = fed.left < 60 ? 'less than a minute' : plural(Math.floor(fed.left / 60), 'more minute');
+  return `Well fed: learns every skill ${Math.round(fed.boost * 100)}% faster for ${left}.`;
+}
+
 /** Minutes until the next point if they carry on, or null when they are not practicing this. */
 export function minutesLeft(c: CharacterView, skill: Skill, level: number, progress: number): number | null {
   const pace = c.asleep ? undefined : TEACHES[c.activity].find((t) => t.skill === skill)?.pace;
-  return pace ? ((1 - progress) * minutesForNext(level)) / pace : null;
+  return pace ? ((1 - progress) * minutesForNext(level)) / (pace * (1 + (c.fed?.boost ?? 0))) : null;
 }
 
 export interface Trait {
@@ -157,31 +164,86 @@ export interface Entry {
   text: string;
 }
 
-const CATCH = /^caught an? (.+), ([\d.]+) lb$/;
+/** Lines about the same work that follow each other, on their way to becoming one. */
+interface Run {
+  /** False when this line is about something else. */
+  add(text: string): boolean;
+  text(): string;
+}
 
-/** A morning of fishing fills a diary with near-identical lines, so catches in a row become one. */
-export function foldCatches(diary: Entry[]): Entry[] {
+function fishing(): Run {
+  let count = 0, best = '', most = 0;
+  return {
+    add(text) {
+      const [, fish, pounds] = /^caught an? (.+), ([\d.]+) lb$/.exec(text) ?? [];
+      if (!fish) return false;
+      if (count++ === 0 || Number(pounds) > most) [best, most] = [fish, Number(pounds)];
+      return true;
+    },
+    text: () => `caught ${count} fish. Biggest: ${best}, ${most.toFixed(1)} lb`,
+  };
+}
+
+/** For woodcutters and miners, who write down every haul. */
+function gathering(verb: 'cut' | 'dug up'): Run {
+  const total = new Map<MaterialId, number>();
+  return {
+    add(text) {
+      if (!text.startsWith(`${verb} `)) return false;
+      const [, n, name] = /^([\d,]+) (.+)$/.exec(text.slice(verb.length + 1)) ?? [];
+      if (!n) return false;
+      const id = ALL_MATERIALS.find((m) => material(m).name === name || material(m).one === name);
+      if (!id) return false;
+      total.set(id, (total.get(id) ?? 0) + Number(n.replaceAll(',', '')));
+      return true;
+    },
+    text: () => `${verb} ${[...total].map(([id, n]) => amountOf(id, n)).join(', ')}`,
+  };
+}
+
+function cooking(): Run {
+  let cooked = 0, burned = 0;
+  const guests = new Set<string>();
+  return {
+    add(text) {
+      // Perfect dishes are rare enough to stand on their own.
+      if (/^cooked (?!a perfect )/.test(text)) cooked++;
+      else if (/^burned /.test(text)) burned++;
+      else {
+        const guest = /^fed (\S+(?: \d+)?) /.exec(text)?.[1];
+        if (!guest) return false;
+        guests.add(guest);
+      }
+      return true;
+    },
+    text() {
+      const did = [
+        ...(cooked ? [`cooked ${plural(cooked, 'dish', 'dishes')}`] : []),
+        ...(burned ? [cooked ? `burned ${number(burned)}` : `burned ${plural(burned, 'dish', 'dishes')}`] : []),
+      ].join(' and ');
+      const fed = guests.size ? `fed ${names([...guests], 3)}` : '';
+      return did && fed ? `${did}. ${capital(fed)}` : did || fed;
+    },
+  };
+}
+
+/** A morning at the same work fills a diary with near-identical lines, so those in a row become one. */
+export function foldDiary(diary: Entry[]): Entry[] {
   const out: Entry[] = [];
-  let run: { ago: number; first: string; count: number; best: string; weight: number } | null = null;
+  let open: { run: Run; first: Entry; count: number } | null = null;
   const close = () => {
-    if (!run) return;
-    const { ago, first, count, best, weight } = run;
-    out.push({ ago, text: count === 1 ? first : `caught ${count} fish. Biggest: ${best}, ${weight.toFixed(1)} lb` });
-    run = null;
+    if (open) out.push(open.count === 1 ? open.first : { ago: open.first.ago, text: open.run.text() });
+    open = null;
   };
   for (const { ago, text } of diary) {
-    const [, fish, pounds] = CATCH.exec(text) ?? [];
-    if (!fish) {
-      close();
-      out.push({ ago, text });
+    if (open?.run.add(text)) {
+      open.count++;
       continue;
     }
-    const weight = Number(pounds);
-    if (!run) run = { ago, first: text, count: 1, best: fish, weight };
-    else {
-      run.count++;
-      if (weight > run.weight) Object.assign(run, { best: fish, weight });
-    }
+    close();
+    const run = [fishing(), cooking(), gathering('cut'), gathering('dug up')].find((r) => r.add(text));
+    if (run) open = { run, first: { ago, text }, count: 1 };
+    else out.push({ ago, text });
   }
   close();
   return out;

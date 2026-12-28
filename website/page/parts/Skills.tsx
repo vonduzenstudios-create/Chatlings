@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { MAX_SKILL } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { Gathered } from './Gathered';
-import { commandFor, minutesLeft, number, plural } from '../words';
+import { commandFor, mealLine, minutesLeft, number, plural } from '../words';
 
 export function Skills({ character: c }: { character: CharacterView }) {
   // Array sorting keeps equal levels in the town's own order.
@@ -18,6 +18,7 @@ export function Skills({ character: c }: { character: CharacterView }) {
           <h2>Skills</h2>
           <span>Every skill goes up to {number(MAX_SKILL)}</span>
         </div>
+        <p class="meal">{mealLine(c) ?? <>Type <code>!eat</code> for a meal, to learn every skill faster for a while.</>}</p>
         <ul>
           {skills.map(({ skill, level, progress }) => {
             const left = minutesLeft(c, skill, level, progress);
