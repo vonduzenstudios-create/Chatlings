@@ -373,6 +373,12 @@ export const STINGERS = {
     parts: [{ by: 'harp', level: 0.8, notes: 'C4:.5 E4:.5 G4:.5 C5:.5 E5:.5 G5:.5 C6:.5 E6:4' }, { by: 'celesta', level: 0.6, notes: 'r:3.5 G6:.5 E6:.5 C7:3' }, { by: 'bassoon', level: 0.55, notes: 'r:7 G3 C3:2' }],
   },
   level: { bpm: 132, parts: [{ by: 'marimba', level: 0.9, notes: 'C5 E5 G5 C6:3' }, { by: 'glockenspiel', level: 0.4, notes: 'r:3 E6 G6:3' }] },
+  strike: {
+    bpm: 138,
+    parts: [
+      { by: 'glockenspiel', level: 0.5, notes: 'E6:.5 G#6:.5 B6:.5 E6:.5 G#6:.5 B6:3' }, { by: 'celesta', level: 0.6, notes: 'r:.25 B5:.5 E6:.5 G#6:.5 B5:.5 E6:.5 G#6:3' }, { by: 'harp', level: 0.6, notes: 'E4 B4 E5:3' },
+    ],
+  },
   Common: { bpm: 120, parts: [{ by: 'marimba', level: 0.7, notes: 'G4 C5:3' }] },
   Uncommon: { bpm: 120, parts: [{ by: 'marimba', level: 0.7, notes: 'G4 C5 E5:3' }, { by: 'glockenspiel', level: 0.3, notes: 'r:2 E6:3' }] },
   Rare: { bpm: 126, parts: [{ by: 'harp', level: 0.8, notes: 'C5:.5 E5:.5 G5:.5 B5:.5 D6:.5 G6:4' }, { by: 'glockenspiel', level: 0.45, notes: 'r:2.5 D6 G6:4' }, { by: 'strings', level: 0.45, notes: 'r:2 G4:5' }, { by: 'strings', level: 0.4, notes: 'r:2 D5:5' }] },
