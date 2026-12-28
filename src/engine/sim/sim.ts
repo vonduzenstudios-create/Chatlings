@@ -1,6 +1,6 @@
 import {
-  amountOf, COMMANDS, item, ITEMS, material, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  amountOf, COMMANDS, item, ITEMS, material, MATERIALS, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -13,6 +13,7 @@ import { YARD } from '../sneak/yard';
 import { Games } from '../games/runner';
 import { isAway, type Character, type Find, type Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
+import { aDish, Kitchen } from './cooking';
 import { Crowd } from './crowd';
 import { EVENTS, Schedule, type Contest, type OpenEvent } from './events';
 import { Lanes, rounded } from './lanes';
@@ -26,7 +27,7 @@ import { keyOf, pack, unpack, type SavedCharacter } from './save';
 import { dig, type Diggings } from './mining';
 import { minutesForNext } from './skills';
 import { ON_TRAIN, Riders } from './riders';
-import { squeezeIn, Standing } from './standing';
+import { squeezeIn, Standing, type Place } from './standing';
 import { Ticker } from './ticker';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { trainNear } from './transit';
@@ -36,7 +37,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World 
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak';
   score: number;
   subjects: number[];
   caption: string;
@@ -51,7 +52,7 @@ export interface Moment {
   tree?: { id: number; at: number };
 }
 
-const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'level', 'winner']);
+const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'dish', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
 /** Metres per second that people step aside, at most. */
@@ -87,10 +88,9 @@ const DIARY_LENGTH = 40;
 const FRIENDS_AT = 3;
 const RIVALS_AT = -2;
 
-const FISH: { name: string; level: number; max: number }[] = [
-  { name: 'perch', level: 0, max: 3 }, { name: 'trout', level: 0, max: 7 }, { name: 'eel', level: 20, max: 9 },
-  { name: 'cod', level: 40, max: 16 }, { name: 'pike', level: 70, max: 24 }, { name: 'halibut', level: 120, max: 60 },
-];
+/** The heaviest of each, in pounds. */
+const FISH = ([['perch', 3], ['trout', 7], ['eel', 9], ['cod', 16], ['pike', 24], ['halibut', 60]] as const)
+  .map(([name, max]) => ({ name, max, level: MATERIALS[name].level }));
 
 export class Sim {
   time = 0;
@@ -105,6 +105,7 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  readonly kitchen: Kitchen;
   readonly woodland: Woodland;
   readonly games: Games;
   readonly scrapyard: Scrapyard;
@@ -165,6 +166,16 @@ export class Sim {
       note: (c, text) => this.note(c, text),
       settle: (c) => this.place(c),
     }, this.world);
+    this.kitchen = new Kitchen({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      skill: (c, s) => this.skill(c, s),
+      spend: (c, id) => this.spend(c, id),
+      emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
+      note: (c, text) => this.note(c, text, true),
+      show: (c, score, caption) => this.moment({ kind: 'dish', score, subjects: [c.id], caption, place: this.placeOf(c) }),
+    });
     this.scrapyard = new Scrapyard({
       get time() { return sim.time; },
       random: this.r,
@@ -346,8 +357,8 @@ export class Sim {
 
   private wantsBed(c: Character): boolean {
     if (!this.night || this.time < c.turnAt || c.abed || c.asleep || this.bedsLeft <= 0 || this.scrapyard.isBusy(c)) return false;
-    // First finish at the bank, and whatever event they are here for.
-    if (c.activity === 'bank' || c.activity === activityOf(this.schedule.open)) return false;
+    // First finish at the bank or their meal, and whatever event they are here for.
+    if (isErrand(c.activity) || c.activity === activityOf(this.schedule.open)) return false;
     const lastHeard = c.awakeUntil - AWAKE_FOR;
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }
@@ -392,6 +403,8 @@ export class Sim {
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
       weight('bank', c.userId ? 0 : Math.min(1, c.coins / 150)),
+      weight('cook', 0.7 * lean(t.kind)),
+      weight('eat', this.time < c.fedUntil ? 0 : 0.5),
       weight('home', 0.35),
     ]), false);
   }
@@ -410,8 +423,10 @@ export class Sim {
     // From the middle of the scrapyard, first back to its gate.
     const wayOut = c.sneak ? this.scrapyard.wayOut(c) : [];
     this.release(c);
-    c.resume = activity === 'bank' && ordered && c.ordered ? c.activity : null;
+    // From one errand to the next, they remember what they were told to do before the first.
+    c.resume = !isErrand(activity) || !ordered || !c.ordered ? null : isErrand(c.activity) ? c.resume : c.activity;
     c.activity = activity;
+    c.cooking = null;
     c.ordered = ordered;
     // They set out for it when the game lets them go.
     if (c.game) { c.phase = 'going'; return; }
@@ -445,11 +460,13 @@ export class Sim {
 
   private findSpot(c: Character, activity: Activity): Spot {
     if (activity === 'chop') return this.woodland.findSpot(this.skill(c, 'Woodcutting'), c, this.standing, this.r, activityOf(this.schedule.open) === 'chop');
-    const options: Record<Exclude<Activity, 'home' | 'chop'>, PlaceId[]> = {
+    const options: Record<Exclude<Activity, 'home' | 'chop'>, Place[]> = {
       fish: ['pier', 'beach'],
       train: ['dojo'],
       mine: ['mine'],
       bank: ['bank'],
+      cook: ['kitchen'],
+      eat: ['kitchen tables'],
       sneak: ['scrapyard'],
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
       hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
@@ -457,7 +474,8 @@ export class Sim {
     const places = options[activity as Exclude<Activity, 'home' | 'chop'>];
     // Quiet people prefer the beach to the busy pier.
     if (activity === 'fish' && this.r() * 200 - 100 > c.temperament.sociable) places.reverse();
-    return this.standing.find(places, this.r);
+    // The six stoves fill up before the pots outside, so that the cookhouse looks alive.
+    return this.standing.find(places, this.r, activity === 'cook' ? 3 : undefined);
   }
 
   private release(c: Character) {
@@ -661,10 +679,12 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], cook: [120, 240], eat: [14, 22] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
+    if (c.activity === 'cook') this.kitchen.start(c);
+    if (c.activity === 'eat') this.kitchen.serve(c);
   }
 
   // --- Doing --------------------------------------------------------------
@@ -715,8 +735,18 @@ export class Sim {
       case 'bank':
         if (this.time < c.doingUntil) break;
         this.deposit(c);
-        if (c.resume) this.assign(c, c.resume, true);
-        else this.choose(c);
+        this.backToIt(c);
+        return;
+      case 'cook':
+        this.drift(c, 'kind', 3 * minutes);
+        if (this.time < c.nextResult) break;
+        this.kitchen.finish(c);
+        this.kitchen.start(c);
+        if (this.r() < 0.02) this.find(c, rollLoot(this.r), 'at the bottom of a pot');
+        break;
+      case 'eat':
+        if (this.time < c.doingUntil) break;
+        this.backToIt(c);
         return;
       case 'sneak':
         this.drift(c, 'sociable', -2 * minutes);
@@ -733,6 +763,12 @@ export class Sim {
     }
     // A player's order stands until the next one. Rest is the exception: it ends when they are rested.
     if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
+  }
+
+  /** After an errand, carry on with what their player told them before. */
+  private backToIt(c: Character) {
+    if (c.resume) this.assign(c, c.resume, true);
+    else this.choose(c);
   }
 
   /** Everything they carry goes in the bank. */
@@ -758,6 +794,7 @@ export class Sim {
     const kind = pick(this.r, FISH.filter((f) => f.level <= level));
     const weight = Math.max(0.3, kind.max * this.r() ** 2.2);
     c.coins += Math.max(1, Math.round(weight));
+    this.gather(c, kind.name);
     if (derby && weight > (derby.scores.get(c.id) ?? 0)) {
       const leader = Schedule.ranking(derby)[0]?.[1] ?? 0;
       derby.scores.set(c.id, weight);
@@ -966,7 +1003,8 @@ export class Sim {
     let level = this.skill(c, s);
     if (level >= MAX_SKILL) return;
     const rested = this.time < c.restedUntil ? 1.1 : 1;
-    let have = (c.progress[s] ?? 0) + minutes * rested;
+    const fed = this.time < c.fedUntil ? 1 + c.fed : 1;
+    let have = (c.progress[s] ?? 0) + minutes * rested * fed;
     while (level < MAX_SKILL && have >= minutesForNext(level)) {
       have -= minutesForNext(level);
       level++;
@@ -1244,14 +1282,14 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'timber' || kind === 'bank');
+    } else this.note(who[0], text, MINOR.has(kind));
   }
 
   private note(c: Character, text: string, minor = false) {
     if (!c.userId) return;
     c.diary.push({ at: this.time, text, minor });
     if (c.diary.length <= DIARY_LENGTH) return;
-    // Forget an everyday catch or a trip to the bank before anything they would want to look back on.
+    // Forget an everyday catch, a meal or a trip to the bank before anything they would want to look back on.
     const forget = c.diary.findIndex((d) => d.minor);
     c.diary.splice(Math.max(0, forget), 1);
   }
@@ -1327,6 +1365,8 @@ export class Sim {
       }
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
+      case 'cook': return c.cooking ? `cooking ${aDish(c.cooking.name)}` : 'cooking in the kitchen';
+      case 'eat': return `eating ${c.meal}`;
       case 'sneak': return 'waiting at the scrapyard';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
@@ -1348,6 +1388,7 @@ export class Sim {
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials },
+      fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
       temperament: { ...c.temperament },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
@@ -1376,7 +1417,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -1401,10 +1442,11 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
+    for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
     c.coins = Math.floor(r() * 90);
     c.banked = Math.floor(r() * 400);
     if (r() < 0.7) {
@@ -1444,7 +1486,7 @@ export class Sim {
   save(id: number): { key: string; data: SavedCharacter } {
     const c = this.characters[id];
     const bonds = Object.fromEntries([...this.bonds[id]].filter(([, bond]) => bond).map(([other, bond]) => [keyOf(this.characters[other]), bond]));
-    return { key: keyOf(c), data: pack(c, this.opened, bonds) };
+    return { key: keyOf(c), data: pack(c, this.opened, this.time, bonds) };
   }
 
   /**
@@ -1501,7 +1543,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];
@@ -1515,6 +1557,12 @@ const opens = (s: Skill, level: number) => {
   const wood = s === 'Woodcutting' && woodAt(level);
   return wood ? ` and can now cut ${WOODS[wood].name}` : '';
 };
+
+/** Things people do in passing, before going back to what they were told to do. */
+const isErrand = (a: Activity) => a === 'bank' || a === 'eat';
+
+/** Everyday things, the first to be forgotten in a diary. */
+const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal']);
 
 /** The two railway stations. */
 const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station' };

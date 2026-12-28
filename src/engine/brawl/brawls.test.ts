@@ -60,7 +60,8 @@ describe('a street fight', () => {
   });
 
   it('leaves the loser on the ground for a few minutes, and then they carry on', () => {
-    const { sim, brawl } = fight();
+    // With nobody else about, who could draw them into the next one.
+    const { sim, brawl } = fight(3, 0);
     const { loser } = finish(sim, brawl);
     sim.tick(BRAWL_TIMING.out[0] - 5);
     expect(loser.brawl?.pose).toBe('out-cold');
@@ -113,7 +114,7 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    const { sim, brawl } = fight(4); // A busy hour at the pier.
+    const { sim, brawl } = fight(4, 100);
     const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
     sim.tick(18);
     const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');

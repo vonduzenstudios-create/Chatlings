@@ -4,6 +4,7 @@ import { Ground } from '../brawl/ground';
 import { findSite } from '../brawl/site';
 import { Traffic } from '../view/traffic';
 import { Lanes } from './lanes';
+import { PLOTS } from './plots';
 import { Sim } from './sim';
 import { FOUNTAIN, inSquare, makeWorld, onStreet, ROAD_END_X, ROAD_END_Z, ROADS_Z } from './world';
 
@@ -81,7 +82,9 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], []);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  for (const p of world.placements) if (p.model === 'street_lamp' && Math.abs(p.x) < ROAD_END_X && p.z > ROADS_Z[0] - 5 && p.z < ROAD_END_Z) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  const { x, z, w, d } = PLOTS.kitchen; // has its own lamps
+  const atKitchen = (px: number, pz: number) => Math.abs(px - x) < w / 2 && Math.abs(pz - z) < d / 2;
+  for (const p of world.placements) if (p.model === 'street_lamp' && Math.abs(p.x) < ROAD_END_X && p.z > ROADS_Z[0] - 5 && p.z < ROAD_END_Z) expect(inSquare(p.x, p.z) || atKitchen(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {
