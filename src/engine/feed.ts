@@ -5,7 +5,7 @@ import type { Moment, Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'scuffle' | 'cheer';
+  | 'stand' | 'walk' | 'fish' | 'train' | 'sell' | 'carry' | 'chat' | 'argue' | 'scuffle' | 'cheer' | 'sit';
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -70,7 +70,7 @@ export class LocalFeed implements TownFeed {
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim.time);
-      const key = `${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
+      const key = `${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.pose = pose; p.visible = !c.inside;
@@ -119,6 +119,6 @@ function poseOf(c: Character, time: number): Pose {
     case 'fish': return 'fish';
     case 'train': return 'train';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
-    default: return 'stand';
+    default: return c.spot?.sit ? 'sit' : 'stand';
   }
 }

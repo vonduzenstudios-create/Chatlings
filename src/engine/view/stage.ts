@@ -110,7 +110,6 @@ export class Stage {
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);
-    renderer.shadowMap.needsUpdate = true;
     for (const { element, camera } of views) {
       const r = element.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
@@ -122,6 +121,8 @@ export class Stage {
       camera.updateMatrixWorld();
       this.models.field.prepare(camera);
       this.models.crowd.prepare(camera);
+      // Each camera keeps a different set of people and things, so each needs its own shadows.
+      renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
     }
   }
@@ -147,6 +148,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'argue': return 'argue';
     case 'scuffle': return (['punch', 'hit', 'kick', 'punch'] as const)[turn(1.2) % 4];
     case 'cheer': return 'cheer';
+    case 'sit': return 'sit';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }
@@ -162,6 +164,6 @@ function beamMaterial() {
     fragmentShader: `uniform float strength, time; varying vec2 at; varying vec3 n, eye; void main() {
       float core = pow(abs(dot(normalize(n), normalize(eye))), 1.6);
       float dust = .8 + .2 * sin(at.y * 160. + time * 6. + sin(at.x * 25.) * 2.);
-      gl_FragColor = vec4(vec3(1., .88, .6) * core * dust * strength * .55 * smoothstep(1., .25, at.y), 1.); }`,
+      gl_FragColor = vec4(vec3(1., .88, .6) * core * dust * strength * .3 * smoothstep(1., .25, at.y), 1.); }`,
   });
 }

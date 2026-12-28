@@ -2,6 +2,7 @@ import {
   COMMANDS, ITEMS, MAX_SKILL, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES,
   type Activity, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type Item, type ItemId, type PersonRef, type Skill, type Slot, type Temperament,
 } from '../../shared';
+import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../models/people/hairStyles';
 import type { Character, Social } from './character';
 import { Schedule, type LiveEvent } from './events';
 import { article, rollLoot, wearIfBetter } from './loot';
@@ -34,11 +35,6 @@ const DIARY_LENGTH = 40;
 /** How strong a bond has to be, from -5 to 6. */
 const FRIENDS_AT = 3;
 const RIVALS_AT = -2;
-
-const SKINS = ['#f1c7a0', '#c98e62', '#8a5a3c', '#e6b48a', '#6e4630', '#f6d6b8'];
-const HAIRS = ['#3a2618', '#171717', '#a8632c', '#d8b066', '#8c8c8c', '#7a2f1d'];
-const TOPS = ['#e2533f', '#3f7fb8', '#e8b23a', '#5a9c5c', '#8d5aa8', '#f0ede2', '#d97a9a', '#3b8f8a', '#c9763a'];
-const LEGS = ['#2f3b4d', '#5b4636', '#444444', '#6b5a7a'];
 
 const FISH: { name: string; level: number; max: number }[] = [
   { name: 'perch', level: 0, max: 3 }, { name: 'trout', level: 0, max: 7 }, { name: 'eel', level: 20, max: 9 },
@@ -93,7 +89,7 @@ export class Sim {
 
   private birth(userId: string, name: string): Character {
     const c = this.makeCharacter(name, userId);
-    const place = this.world.spots.square[Math.floor(this.r() * this.world.spots.square.length)];
+    const place = this.roomyPlace();
     this.putAt(c, place.x, 0.1, place.z, place.node);
     c.heading = 0;
     c.activity = 'hangout';
@@ -102,6 +98,15 @@ export class Sim {
     this.emit(PRIORITY.big, 'born', [c], 'was born in the town square', { group: 'born', plural: 'were born in the town square' });
     this.moment({ kind: 'birth', score: 90, subjects: [c.id], caption: `${name} has just been born`, place: PLACE_NAMES.square });
     return c;
+  }
+
+  /** Somewhere to stand in the square with nobody in the way of a newborn's big moment. */
+  private roomyPlace(): Spot {
+    const others = this.characters.filter((c) => !c.inside && Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < 14);
+    const room = (s: Spot) => Math.min(6, ...others.map((c) => Math.hypot(c.x - s.x, c.z - s.z)));
+    const open = this.world.spots.square.filter((s) => !s.sit);
+    const few = Array.from({ length: 8 }, () => pick(this.r, open));
+    return few.reduce((a, b) => (room(b) > room(a) ? b : a));
   }
 
   // --- Time ---------------------------------------------------------------
@@ -587,7 +592,8 @@ export class Sim {
       case 'train': return 'training at the dojo';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'home': return 'resting at home';
-      case 'hangout': return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
+      case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
+        return !place ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
   }
 
@@ -620,7 +626,10 @@ export class Sim {
     const roll = () => between(r, -35, 35);
     const c: Character = {
       id: this.characters.length, name, userId, color: null, bornAt: this.time,
-      appearance: { skin: pick(r, SKINS), hair: 'short', hairColor: pick(r, HAIRS), topColor: pick(r, TOPS), legsColor: pick(r, LEGS) },
+      appearance: {
+        skin: pick(r, SKIN_COLORS), hair: pickWeighted(r, HAIR_STYLES.map((h) => [h, h === 'bald' ? 0.3 : 1] as const)),
+        hairColor: pick(r, r() < 0.12 ? DYED_HAIR_COLORS : HAIR_COLORS), topColor: pick(r, SHIRT_COLORS), legsColor: pick(r, TROUSER_COLORS),
+      },
       gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, coins: 0,
