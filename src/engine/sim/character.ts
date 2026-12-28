@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/battle';
 import type { Role } from '../brawl/brawls';
 import type { Spot } from './world';
@@ -27,6 +27,8 @@ export interface Character {
   coins: number;
   /** In the bank, where nobody can take them. */
   banked: number;
+  /** Wood and the like that they gathered. Use `Sim.gather` and `Sim.spend`. */
+  materials: Materials;
 
   x: number; y: number; z: number;
   heading: number;
