@@ -1,6 +1,6 @@
 import { createSound } from './audio';
 import { chatForPage } from './chat/page';
-import { LocalTown, RemoteFeed, Show } from './engine';
+import { LocalTown, RemoteFeed, SEASONS, Show, WEATHER_KINDS } from './engine';
 import { createModels } from './models';
 import { ITEMS, SLOTS, type ItemId } from './shared';
 import { createStreamUi } from './ui';
@@ -20,9 +20,13 @@ function localTown(): Source {
   const { chat, say, panel } = chatForPage(query);
   const town = new LocalTown(chat);
   const speed = Number(query.get('speed')) || 1;
+  // ?season=winter&weather=snow&hour=20, or any of them.
+  const oneOf = <T extends string>(list: readonly T[], word: string | null) => list.find((x) => x === word);
+  const season = oneOf(SEASONS, query.get('season')), weather = oneOf(WEATHER_KINDS, query.get('weather')), hour = query.get('hour');
+  if (season || weather || hour) town.visit({ season, weather, hour: hour ? Number(hour) : undefined });
   void chat.start();
   // For trying things from the browser console: town.say('Dan', '!birth')
-  Object.assign(testing, { sim: town.sim, say });
+  Object.assign(testing, { sim: town.sim, say, visit: (want: Parameters<LocalTown['visit']>[0]) => town.visit(want) });
   panel?.addButton('My character', 'Opens the character page of whoever you are typing as', async () => {
     const { toggleCharacterPage } = await import('../website/page/beside');
     toggleCharacterPage({
@@ -32,6 +36,17 @@ function localTown(): Source {
       restyle: (id, part, value) => town.sim.restyle(id, part, value),
       onScreen: () => show.onScreen(),
     }, panel.viewer);
+  });
+  panel?.addButton('Season', 'For testing: goes to a bright day in the next season', () => {
+    const next = SEASONS[(SEASONS.indexOf(town.sim.season) + 1) % SEASONS.length];
+    town.visit({ season: next, weather: 'clear', hour: 11 });
+  });
+  panel?.addButton('Weather', 'For testing: goes to the next kind of weather this season can have', () => {
+    const { season } = town.sim, before = town.sim.weather;
+    for (let i = 1; i < WEATHER_KINDS.length && town.sim.weather === before; i++) {
+      const weather = WEATHER_KINDS[(WEATHER_KINDS.indexOf(before) + i) % WEATHER_KINDS.length];
+      town.visit({ season, weather });
+    }
   });
   panel?.addButton('Volume', 'The same as pressing V', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' })));
   panel?.addButton('Free clothes', 'For testing: hands whoever you are typing as something for every slot', () => {

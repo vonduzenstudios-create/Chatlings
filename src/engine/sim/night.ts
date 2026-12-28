@@ -1,6 +1,6 @@
-import { DAY_LENGTH } from './clock';
+import { DAY_LENGTH } from './climate';
 
-/** The hours that people go to bed and get up. An hour lasts about 27 seconds at night. */
+/** The hours that people go to bed and get up. An hour lasts 25 to 36 seconds at night, longest in winter. */
 const BED_FROM = 20.5, UP_FROM = 5;
 export const isBedtime = (dayTime: number) => dayTime * 24 >= BED_FROM || dayTime * 24 < UP_FROM;
 

@@ -25,6 +25,15 @@ export interface ModelInfo {
 
 export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number }
 
+export interface FieldClimate {
+  /** 0 to 4. Whole numbers are the first morning of spring, summer, fall and winter. */
+  year: number;
+  /** How much snow lies on things, how wet they are and how hard the wind blows, each from 0 to 1. */
+  snowCover: number;
+  wetness: number;
+  wind: number;
+}
+
 /** Draws everything that is not a person: buildings, trees, props and vehicles. */
 export interface Field {
   readonly object: Object3D;
@@ -33,6 +42,8 @@ export interface Field {
   remove(handle: number): void;
   /** 0 is full day, 1 is full night. Lights up windows and lamps. */
   setNight(night: number): void;
+  /** Snow on roofs, leaves in their colours, branches in the wind. */
+  setClimate(climate: FieldClimate): void;
   update(dt: number): void;
   /** Choose the level of detail for this camera, whose picture is `pixels` tall. Called before each camera is drawn. */
   prepare(camera: Camera, pixels?: number): void;
