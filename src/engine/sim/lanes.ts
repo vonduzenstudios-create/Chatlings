@@ -95,9 +95,10 @@ export class Lanes {
           // Where the two lanes cross.
           out.push({ x: x + (on.x * into.lane - into.x * on.lane) / turn, y, z: z + (on.z * into.lane - into.z * on.lane) / turn, node: n });
         } else {
-          put(into, into.lane);
-          const change = Math.abs(into.lane - on.lane);
-          if (change > 0.05) put(on, on.lane, change);
+          // From a path onto the pavement they move over before the road begins, and the other way round after it has ended.
+          const wider = on.lane - into.lane;
+          put(into, into.lane, -Math.max(0, wider));
+          if (Math.abs(wider) > 0.05) put(on, on.lane, Math.max(0, -wider));
         }
       } else if (into ?? on) put((into ?? on)!, (into ?? on)!.lane);
       else out.push({ x, y, z, node: n });

@@ -156,7 +156,8 @@ export class Crowd {
         const touching = Math.abs(across) < TOUCHING;
         if (touching && along > 0 && along < 1.15 && !onTrack) {
           // They only ever wait for someone nearer to the railway than themselves, so nobody can end up waiting for each other.
-          if (o.queues && o.toTrack < c.toTrack) c.queues = true;
+          // Nor for someone who was in the queue until a fight broke out, and may lie there for minutes.
+          if (o.queues && !o.brawl && o.toTrack < c.toTrack) c.queues = true;
           else if (theirs > 0.3) c.pace = Math.min(c.pace, Math.max(0.5, (theirs / c.walkSpeed) * (along < 0.7 ? 0.8 : 1)));
         }
         // Someone lying down takes up more room than someone standing.

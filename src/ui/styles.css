@@ -82,14 +82,15 @@
   border-radius: 50%;
 }
 
-/* While a title is up, the caption and names make way for it. */
+/* While a title is up, the caption and names make way for it. The weather makes way for the health bars. */
 .tags,
 .p-caption,
 .p-weather {
   transition: opacity 250ms;
 }
 .has-title :is(.tags, .p-caption),
-.has-call :is(.p-caption, .p-weather) {
+.has-call .p-caption,
+.has-brawl .p-weather {
   opacity: 0;
 }
 .we-card {
