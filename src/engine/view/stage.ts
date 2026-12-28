@@ -188,6 +188,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'argue': return 'argue';
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
+    case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
     case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': return 'knocked-down';

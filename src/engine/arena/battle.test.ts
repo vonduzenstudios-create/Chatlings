@@ -89,7 +89,8 @@ describe('the arena', () => {
     say(sim, 'Bo', 'arena');
     expect(sim.characters[2].arena).toBeNull();
     battle(sim);
-    sim.tick(EVENT_TIMING.every * 4);
+    // Long enough for the next battle to be over, however slow the two of them are.
+    sim.tick(EVENT_TIMING.every * 4 + 90);
     expect(sim.characters[2].bestArenaFinish).not.toBeNull();
   });
 
