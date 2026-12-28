@@ -24,7 +24,10 @@ export const HUSH = 8;
 const GAP: [number, number] = [7, 16];
 /** How much faster the record turns when somebody has wound it up. That makes it two semitones higher. */
 const WOUND = 2 ** (2 / 12);
-const RECORD = 1.5;
+/** By measurement: as loud as any other event's tune. */
+const RECORD = 0.86;
+/** Games in which people drop out one by one. For the last two, only the pulse is left. */
+const THINS = new Set(['hide', 'ice']);
 /** Tunes don't come back until this many others have been played. */
 const REST = 6;
 
@@ -54,7 +57,8 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   if (startsIn > HUSH) return townMood(scene);
   // The fanfare that opens the event needs its moment too.
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
-  return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: 'whole' };
+  const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
+  return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };
 }
 
 export class Jukebox {

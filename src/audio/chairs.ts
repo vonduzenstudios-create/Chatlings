@@ -66,7 +66,7 @@ export class ChairsMusic {
 
   private stop(wait: number) {
     this.jukebox.needleUp(wait);
-    this.town.announce('scratch', 0.32, wait);
+    this.town.announce('scratch', 0.4, wait);
     this.round = null;
   }
 }

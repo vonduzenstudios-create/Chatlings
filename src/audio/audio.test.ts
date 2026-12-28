@@ -141,6 +141,14 @@ describe('the music', () => {
     expect(battle('won', 1)).toEqual({ kind: 'hush' });
   });
 
+  it('gives every game its own tune, and leaves musical chairs to its record player', () => {
+    const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
+    for (const id of ['hide', 'beast', 'cheese', 'ice']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
+    expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
+    expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
+    expect(game('ice', 'won', 1)).toEqual({ kind: 'hush' });
+  });
+
   it('turns to a street fight only while the camera is on it', () => {
     const fight = (phase: string) => ({ brawls: [{ ids: [3, 8], phase }] }) as unknown as Partial<TownStatus>;
     const there = { number: 1, kind: 'brawl-wide', subjects: [3, 8] };
