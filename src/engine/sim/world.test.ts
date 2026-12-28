@@ -3,8 +3,9 @@ import type { Field } from '../../shared';
 import { Ground } from '../brawl/ground';
 import { findSite } from '../brawl/site';
 import { Traffic } from '../view/traffic';
+import { Lanes } from './lanes';
 import { Sim } from './sim';
-import { findPath, FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
+import { FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
 
 const world = makeWorld();
 
@@ -23,9 +24,11 @@ it('keeps the number of every front door, because homes are saved by it', () => 
 });
 
 it('has a way from every home to every place', () => {
+  const lanes = new Lanes(world.nodes, new Ground(world));
+  const reaches = (from: number, to: number) => lanes.path([{ node: from, cost: 0 }], to).at(-1) === to;
   for (const spots of Object.values(world.spots)) for (const node of new Set(spots.map((s) => s.node)))
-    expect(findPath(world, [{ node: world.homes[0], cost: 0 }], node).length).toBeGreaterThan(1);
-  for (const home of world.homes) expect(findPath(world, [{ node: home, cost: 0 }], world.spots.square[0].node).length).toBeGreaterThan(1);
+    expect(reaches(world.homes[0], node)).toBe(true);
+  for (const home of world.homes) expect(reaches(home, world.spots.square[0].node)).toBe(true);
 });
 
 describe('the square', () => {

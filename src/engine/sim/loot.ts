@@ -1,4 +1,5 @@
 import { GRADES, item, ITEMS, type Gear, type Grade, type Item, type ItemId } from '../../shared';
+import type { Character } from './character';
 import { pick, pickWeighted, type Rng } from './rng';
 
 /** Legendaries come from winning the arena, and later from the beast, never from ordinary finds. */
@@ -17,6 +18,13 @@ export function wearIfBetter(gear: Gear, found: Item) {
   const worn = gear[found.slot];
   if (worn && GRADES.indexOf(ITEMS[worn].grade) >= GRADES.indexOf(found.grade)) return;
   gear[found.slot] = found.id;
+}
+
+/** What someone wears once everything they found has been shown off. */
+export function gearAfter({ gear, chosen, finds }: Pick<Character, 'gear' | 'chosen' | 'finds'>): Gear {
+  const after = { ...gear };
+  for (const { item: id } of finds) if (!chosen.has(ITEMS[id].slot)) wearIfBetter(after, item(id));
+  return after;
 }
 
 export const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');

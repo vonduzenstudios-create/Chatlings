@@ -95,8 +95,15 @@ function kindOf(spell: number): WeatherKind {
   return HARSH.has(kind) && HARSH.has(roll(spell - 1)) ? 'cloudy' : kind;
 }
 
-/** The weather that is here, or that is just moving in. */
-export const weatherKindAt = (age: number) => kindOf(Math.floor(age / SPELL));
+/** What anyone looking up would call the weather: rain, snow and fog from when they first show until they are as good as gone. */
+export function weatherKindAt(age: number): WeatherKind {
+  const spell = Math.floor(age / SPELL), t = (age - spell * SPELL) / TURN;
+  const now = kindOf(spell);
+  if (t >= 0.88) return now;
+  const before = kindOf(spell - 1), was: Weather = KINDS[before].is, is: Weather = KINDS[now].is;
+  const falls = (w: Weather) => Math.max(w.rain, w.snow, w.fog) > 0.2;
+  return t < 0.18 || (falls(was) && !falls(is)) ? before : now;
+}
 
 export function weatherAt(age: number): Weather {
   const spell = Math.floor(age / SPELL);

@@ -1,4 +1,4 @@
-import type { ModelInfo } from '../shared';
+import type { AnimalKind, ModelInfo } from '../shared';
 
 /**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
@@ -137,4 +137,16 @@ export const BEAST: { w: number; d: number; h: number; walkSpeed: number; clips:
     collapse: { seconds: 5, once: true, stays: true },
     rise: { seconds: 6, once: true },
   },
+};
+
+/** Animals: height in metres, and the speeds in metres per second that match their walk and run at speed 1. */
+export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number }> = {
+  cat: { h: 0.56, walk: 0.55, run: 2.6 },
+  dog: { h: 0.86, walk: 0.9, run: 3.6 },
+  chicken: { h: 0.54, walk: 0.38, run: 1.5 },
+  chick: { h: 0.19, walk: 0.2, run: 0.7 },
+  duck: { h: 0.47, walk: 0.32, run: 1.2 },
+  duckling: { h: 0.19, walk: 0.2, run: 0.7 },
+  pigeon: { h: 0.29, walk: 0.28, run: 0.9 },
+  gull: { h: 0.41, walk: 0.38, run: 1.2 },
 };

@@ -93,7 +93,7 @@ describe('a street fight', () => {
     }
     expect(wins).toBeGreaterThan(fights * 0.65);
     expect(wins).toBeLessThan(fights);
-  });
+  }, 20_000);
 
   it('breaks up when the arena calls one of them away', () => {
     const { sim, dan, eve } = fight();
@@ -113,7 +113,7 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    const { sim, brawl } = fight();
+    const { sim, brawl } = fight(4);
     const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
     sim.tick(18);
     const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');

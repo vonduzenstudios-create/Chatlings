@@ -192,6 +192,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
+  forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
+  mine: [{ from: { eye: V(106, 34, -160), at: V(80, 22, -188) }, to: { eye: V(94, 28, -163), at: V(80, 23, -188) } }],
+  kitchen: [{ from: { eye: V(72, 8, 32), at: V(60, 1, 13) }, to: { eye: V(64, 5, 29), at: V(60, 1.4, 13) } }],
+  scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */

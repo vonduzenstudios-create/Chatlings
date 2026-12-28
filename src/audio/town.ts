@@ -19,7 +19,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -33,10 +33,20 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   wave: { every: 1.8, at: [[0.2, 'hey']] },
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
+  chop: { every: 1.5, at: [[0.96, 'axe']] },
+  cook: { every: 2.4, at: [[0.6, 'ladle']] },
+  mine: { every: 1.4, at: [[0.868, 'pick']] },
   'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
   sob: { every: 3.6, at: [[1.85, 'sob']] },
+  sleep: { every: 4, at: [[0.4, 'snore']] },
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
+
+/** On the beach, where people without a home spend the night. */
+const CAMPFIRE = { x: -13, y: 0.5, z: 49.4 };
+
+/** How many crickets there are. */
+const CRICKETS: Record<Scene['climate']['season'], number> = { spring: 0.6, summer: 1, fall: 0.5, winter: 0 };
 
 interface Running { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode; level: number }
 
@@ -61,6 +71,7 @@ export class TownSounds {
   update(scene: Scene, dt: number) {
     this.now += dt;
     this.surroundings(scene);
+    this.lightning(scene);
     this.nowAndThen(scene);
     this.people(scene);
   }
@@ -152,7 +163,7 @@ export class TownSounds {
   }
 
   private surroundings(scene: Scene) {
-    const { eye, night, status, time, people } = scene;
+    const { eye, night, status, time, people, climate } = scene;
     const { battle } = status;
     const toIsland = Math.hypot(eye.x - ISLAND.x, eye.z - ISLAND.z);
     const onIsland = toIsland < ISLAND.r * 2.2;
@@ -163,13 +174,20 @@ export class TownSounds {
     this.loop('shore', 0.3 * near);
     this.loop('sea', 0.03 + 0.13 / (1 + (Math.hypot(inland, up) / 60) ** 2));
     const high = Math.min(1, Math.max(0, (up - 14) / 45));
-    this.loop('breeze', 0.05 + 0.07 * high + (onIsland ? 0.08 : 0));
-    this.loop('highWind', 0.2 * high + (onIsland && battle ? 0.05 : 0));
-    this.loop('crickets', onIsland ? 0 : (0.16 * night * (1 - near)) / (1 + (up / 24) ** 2));
+    const { rain, wind } = climate;
+    this.loop('breeze', 0.05 + 0.07 * high + (onIsland ? 0.08 : 0) + 0.12 * wind);
+    this.loop('highWind', 0.2 * high + (onIsland && battle ? 0.05 : 0) + 0.12 * wind ** 2);
+    this.loop('howl', 0.1 * Math.max(0, wind - 0.45) / 0.55);
+    // From high up the drops can't be told apart, but it still pours.
+    this.loop('rain', 0.19 * Math.sqrt(rain) * (1 - 0.6 * high));
+    this.loop('downpour', 0.15 * rain ** 2);
+    this.loop('crickets', onIsland ? 0 : (CRICKETS[climate.season] * 0.16 * night * (1 - near) * (1 - Math.min(1, rain * 2))) / (1 + (up / 24) ** 2));
 
     let crowd = 0;
     if (!onIsland) for (const p of people) if (p.visible) crowd += 1 / (1 + (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) / 11) ** 3);
     this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
+
+    this.loop('campfire', night > 0.3 ? 0.3 * this.heard(scene, CAMPFIRE, 6).level : 0);
 
     let ring: Heard = { level: 0, pan: 0, distance: Infinity };
     for (const b of status.brawls) {
@@ -178,7 +196,7 @@ export class TownSounds {
       h.level *= Math.min(1, Math.sqrt(b.watching / 14)) * (b.phase === 'fight' ? 1 : 0.35);
       if (h.level > ring.level) ring = h;
     }
-    this.loop('ringside', 0.42 * ring.level, ring.pan);
+    this.loop('ringside', 0.26 * ring.level, ring.pan);
 
     const storm = battle?.phase === 'fight' ? battle.storm : null;
     let wall = 0;
@@ -192,6 +210,11 @@ export class TownSounds {
     if (battle || onIsland) for (const p of people) if (p.pose === 'float' && p.visible) floating = Math.max(floating, 0.34 * this.heard(scene, p, 14).level);
     this.loop('beam', floating);
     this.traffic(scene);
+  }
+
+  /** The flash comes first. */
+  private lightning({ climate, time }: Scene) {
+    for (const strike of climate.lightning) this.emit(this.shot('thunder'), 0.35 + this.random() * 0.25, (this.random() - 0.5) * 1.2, { far: 0.6, rate: 0.85 + this.random() * 0.3, wait: Math.max(0, strike - time) + 0.7 + this.random() * 1.6 });
   }
 
   private traffic(scene: Scene) {
@@ -224,7 +247,7 @@ export class TownSounds {
 
   // --- Things that happen now and then -------------------------------------
 
-  private nowAndThen({ eye, night, status }: Scene) {
+  private nowAndThen({ eye, night, status, climate }: Scene) {
     const { battle } = status;
     const low = 1 / (1 + (Math.max(0, eye.y) / 40) ** 2);
     const quietly = (name: OneShot, level: number) => this.emit(this.shot(name), level * (0.5 + this.random() * 0.5), (this.random() - 0.5) * 1.6, { far: 0.7, rate: 0.92 + this.random() * 0.16 });
@@ -237,10 +260,12 @@ export class TownSounds {
       if (battle.phase === 'fight' && seldom('thunder', 14, 34)) quietly('thunder', 0.4);
       return;
     }
-    if (night < 0.4 && seldom('bird', 2.5, 9)) quietly('bird', 0.13 * low * (eye.z > SHORE_Z ? 0.3 : 1));
+    // Birds sit out the rain, and few of them stay for the winter.
+    const dry = 1 - Math.min(1, climate.rain * 2), few = climate.season === 'winter' ? 5 : 1;
+    if (night < 0.4 && dry > 0.3 && seldom('bird', 2.5 * few, 9 * few)) quietly('bird', 0.13 * low * (eye.z > SHORE_Z ? 0.3 : 1));
     if (night < 0.7 && seldom('gull', 9, 28)) quietly('gull', 0.05 + 0.13 / (1 + (Math.max(0, SHORE_Z - eye.z) / 25) ** 2));
     if (night > 0.7 && seldom('owl', 25, 70)) quietly('owl', 0.12 * low);
-    if (night > 0.7 && seldom('frog', 12, 40)) quietly('frog', 0.07 * low);
+    if (night > 0.7 && climate.season !== 'winter' && seldom('frog', 12, 40)) quietly('frog', 0.07 * low);
     if (seldom('ship', 240, 600)) quietly('shipHorn', 0.07);
   }
 
@@ -288,7 +313,7 @@ export class TownSounds {
       const weapon = by?.pose === 'swing' ? by.gear.held : null;
       // A street fight in close-up is all about the blows.
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
-      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, starring ? 0.85 : 0.55, 10);
+      this.at(scene, weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch', head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }
     if (clip === 'knocked-down') {
@@ -303,7 +328,12 @@ export class TownSounds {
     const head = { x: p.x, y: p.y + 1.3, z: p.z };
     const fighting = p.pose === 'punch' || p.pose === 'kick';
     switch (cue) {
-      case 'step': return this.at(scene, groundUnder(p), p, p.pose === 'run' ? 0.2 : 0.13, 6);
+      case 'step': {
+        const ground = groundUnder(p), level = p.pose === 'run' ? 0.2 : 0.13;
+        if (scene.climate.snowCover > 0.3 && ground !== 'wood' && p.z < 150) return this.at(scene, 'snow', p, level, 6);
+        if (ground === 'stone' && this.random() < scene.climate.wetness * 0.5) this.at(scene, 'puddle', p, level * 0.7, 6);
+        return this.at(scene, ground, p, level, 6);
+      }
       case 'jab': case 'cross': case 'kick':
         // At the dojo they hit the air and the posts. In a real fight the blow is heard when it lands.
         this.at(scene, 'swish', head, 0.11, 7);
@@ -328,13 +358,24 @@ export class TownSounds {
         if (this.rested('hooray', 3.5)) this.at(scene, 'smallCheer', head, around > 3 ? 0.3 : 0.16, 9);
         return;
       case 'hammer': return this.at(scene, 'hammer', head, 0.25, 9);
+      case 'pick':
+        this.at(scene, 'pick', { x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 0.5, z: p.z + Math.cos(p.yaw) * 0.6 }, around > 4 ? 0.16 : 0.24, 9);
+        if (this.random() < 0.15 && this.rested('effort', 0.6)) this.say(scene, p, 'effort', 0.16);
+        return;
+      case 'axe': return this.at(scene, 'axe', head, 0.24, 10);
+      case 'ladle':
+        if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
+        return;
       case 'shout':
         if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));
         return;
       case 'sob':
         if (this.rested('sob', 2)) this.voice(scene, p, 'sob', 0.34, () => sob(voiceOf(p.id), this.random));
         return;
-      case 'snore': return this.at(scene, 'snore', { x: p.x, y: p.y + 0.2, z: p.z }, 0.2, 6);
+      case 'snore':
+        // Only some people do it.
+        if (p.pose !== 'out-cold' && p.id % 3) return;
+        return this.at(scene, 'snore', { x: p.x, y: p.y + 0.2, z: p.z }, 0.2, 6);
     }
   }
 

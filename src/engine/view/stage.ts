@@ -4,11 +4,13 @@ import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { World } from '../sim/world';
+import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
+import { Finds } from './finds';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
-import { dressGround, makeTerrain } from './terrain';
+import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { WeatherView } from './weather';
 
@@ -29,7 +31,7 @@ export class Stage {
   readonly scene = new THREE.Scene();
   dayTime = 0;
   private renderer: THREE.WebGLRenderer;
-  private terrain = makeTerrain();
+  private terrain: Terrain;
   readonly celebration = new Celebration();
   private sky: Sky;
   private weather = new WeatherView();
@@ -38,9 +40,11 @@ export class Stage {
   private free = 1;
   private age: number | null = null;
   private traffic: Traffic;
+  readonly wildlife: Wildlife;
   private arena: ArenaView;
+  private finds: Finds;
   private fightLight = new FightLight();
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -50,12 +54,15 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
+    this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration);
-    this.scene.add(this.arena.object);
+    this.finds = new Finds(models, this.celebration);
+    this.scene.add(this.arena.object, this.finds.object);
   }
 
   /** Show a newborn coming down from the sky on a beam of light. */
@@ -66,9 +73,12 @@ export class Stage {
     this.arrivals.set(id, { start: time, beam });
   }
 
+  /** The main camera has just turned to someone with a find, so it rises again for everyone to see. */
+  reveal(id: number, time: number) { this.finds.reveal(id, time); }
+
   get night() { return this.sky.night; }
   /** The weather makes way for a battle. */
-  get cleared() { return this.free < 0.5; }
+  get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
 
   clipOf(id: number) {
@@ -84,7 +94,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened'>) {
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -97,9 +107,11 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
+    this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
       const p = people[id];
@@ -120,7 +132,7 @@ export class Stage {
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
     let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity };
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -143,7 +155,8 @@ export class Stage {
         // Blows have to land when the battle says they do.
         from: blow ? 0 : undefined,
       });
-    }
+    } else if (clip === 'walk' && p.speed !== f.speed) crowd.play(f.index, clip, { speed: p.speed / WALK_CLIP_SPEED });
+    f.speed = p.speed;
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
@@ -175,6 +188,7 @@ export class Stage {
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
+      this.models.animals.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
@@ -218,7 +232,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
-    case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
+    case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': return 'knocked-down';
     case 'hide': return 'crouch';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';

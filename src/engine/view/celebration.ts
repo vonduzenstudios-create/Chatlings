@@ -123,10 +123,10 @@ export class Celebration {
   }
 
   /** A small burst of sparks, as when someone is knocked out. */
-  burst(at: Vec3, time: number) {
+  burst(at: Vec3, time: number, color = COLORS[1], size = 0.2) {
     for (let k = 0; k < 26; k++) {
       const turn = Math.random() * Math.PI * 2, speed = 2.5 + Math.random() * 3.5;
-      this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, COLORS[k % 3 ? 5 : 1], time, 0.5 + Math.random() * 0.4, 0.2, 0);
+      this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, k % 3 ? COLORS[5] : color, time, 0.5 + Math.random() * 0.4, size, 0);
     }
     this.sent();
   }
