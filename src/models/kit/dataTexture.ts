@@ -33,8 +33,9 @@ export class DataTable {
     const bigger = new Float32Array(WIDTH * this.rows * 4);
     bigger.set(this.data);
     this.data = bigger;
-    this.dirty = new Uint8Array(this.rows);
-    this.anyDirty = false;
+    // The new texture starts empty on the graphics card, so every row has to be sent again.
+    this.dirty = new Uint8Array(this.rows).fill(1);
+    this.anyDirty = true;
     this.uniform.value.dispose();
     this.uniform.value = this.texture();
   }

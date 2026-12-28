@@ -1,6 +1,6 @@
 import { chatForPage } from './chat/page';
 import { LocalTown, RemoteFeed, Show } from './engine';
-import { createPlaceholderModels } from './engine/view/placeholder';
+import { createModels } from './models';
 import { createStreamUi } from './ui';
 
 /**
@@ -53,7 +53,7 @@ document.body.style.background = '#15241f';
 document.body.prepend(canvas);
 
 const source = query.has('live') ? await liveTown() : localTown();
-const show = new Show(source.feed, canvas, await createPlaceholderModels());
+const show = new Show(source.feed, canvas, await createModels());
 const ui = createStreamUi(document.querySelector<HTMLElement>('#app')!, show);
 
 function step(dt: number) {
