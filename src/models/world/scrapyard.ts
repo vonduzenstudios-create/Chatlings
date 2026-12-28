@@ -181,6 +181,8 @@ export function yardGround(s: Sculpt) {
   patch(0, 1.6, 6.4, 6.6, 0xc6ab7e, 0);
   patch(0, 12, 9.5, 2.6, 0xc6ab7e, 1);
   for (let i = 0; i < 9; i++) patch((r() - 0.5) * 21, (r() - 0.5) * 24, 1 + r() * 1.8, 0.7 + r() * 1.2, r.pick([0xa88a5e, 0xc0a474, 0xa08058]), 2 + (i % 3), r() * 3);
+  // The post that the dog is chained to.
+  s.cyl(1.5, 0, -3.4, 0.09, 0.075, 0.46, metal(C.steelDark), { seg: 8 });
   if (!s.mid) return;
   for (const [x, z, k] of [[-9.2, 4.6, 0.8], [9.2, -0.8, 0.9], [3.4, 9.6, 0.5], [-4, -13, 0.7]]) patch(x, z, k, k * 0.7, 0x5e5347, 6, x);
   // Where cars were once towed in.

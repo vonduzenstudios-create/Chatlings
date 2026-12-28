@@ -28,6 +28,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
 | `src/engine/arena/` | The arena battle: the island's plan, the fighting, the storm. No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
+| `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -104,6 +105,16 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - `src/engine/sim/places/mine.ts` lays out the yard. Three people fit at every rock, each facing it.
 - Whoever is mining at bedtime sleeps in the bunkhouse beside the mine, also without a home of their own.
 - The gold rush lets people gather for longer than other events, because of the train ride. If the trip gets longer, raise `rushGathers` in `events.ts`.
+
+## The scrapyard
+
+`!sneak` sends someone to the scrapyard, to tiptoe past a giant sleeping dog, take something from the heap behind it, and bring it out through the gate. That teaches Stealth and pays in coins, now and then with loot.
+
+- `src/engine/sneak/yard.ts` plans the yard: four lanes from one hiding place to the next, two close by the dog and two along the fence. It works for a gate on any side of a plot.
+- `src/engine/sneak/sneaking.ts` moves everybody past the gate, one step at a time. `sim.ts` only sends people there and calls them away. All the numbers are at the top, and what they were tuned for is beside them.
+- The dog's mood is in the town's status for the pictures and the sound, with the place where somebody last trod on something.
+- What Stealth does elsewhere: whoever has it may slip away from a row before it becomes a street fight (`SLIPS_AWAY` in `sim.ts`).
+- Nothing here takes coins or items from other players. Keep it that way unless Matthew decides otherwise.
 
 ## Chat
 
