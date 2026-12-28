@@ -444,15 +444,14 @@ class MusicalChairs implements Game {
     const playing = this.round > 0;
     const lucky = this.dancers.filter((d) => d.closeCalls).sort((a, b) => b.closeCalls - a.closeCalls).slice(0, 3)
       .map((d) => ({ c: d.p.c, story: d.closeCalls === 1 ? 'last chair' : `last chair ×${d.closeCalls}` }));
-    const winner = this.result && this.dancers[0];
     return {
       name: 'Musical chairs',
-      value: winner ? winner.p.c.name : playing ? `${n(this.chairs)} ${this.chairs === 1 ? 'chair' : 'chairs'}` : n(this.dancers.length),
-      note: winner ? '' : playing ? `Round ${this.round} of ${this.plan.length}` : 'Get ready',
-      until: winner ? 'has won' : playing ? `for ${n(this.people)} players` : 'players',
+      value: playing ? `${n(this.chairs)} ${this.chairs === 1 ? 'chair' : 'chairs'}` : n(this.dancers.length),
+      note: playing ? `Round ${this.round} of ${this.plan.length}` : 'Get ready',
+      until: playing ? `for ${n(this.people)} players` : 'players',
       blocks: [
         ...(this.out.length ? [{ heading: 'Just out', rows: this.out.slice(0, lucky.length ? 5 : 8).map(row) }] : []),
-        ...(lucky.length && !winner ? [{ heading: 'Only just', rows: lucky.map(row) }] : []),
+        ...(lucky.length ? [{ heading: 'Only just', rows: lucky.map(row) }] : []),
       ],
     };
   }
