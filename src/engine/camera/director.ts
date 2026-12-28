@@ -5,11 +5,12 @@ import type { Moment } from '../sim/sim';
 import { trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
-import { bestAngle, city, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { pickAerial } from './aerials';
+import { bestAngle, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
- * The main camera tells stories: a look at the town, then a few people, then the town again.
+ * The main camera tells stories: a flight over the town, then a few people, then the town again.
  * The other camera shows whatever the main one doesn't, and only ever cuts.
  * While an event is on, the main camera films nothing else, from its opening to its winner,
  * and the other camera keeps an eye on the rest of the town.
@@ -41,9 +42,9 @@ const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
 const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, scuffle: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
-/** How long a winner's title stays up. */
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
+/** How long a winner's title stays up. */
 const TITLE_FOR = 7;
 /** Share of the picture's height that a title pushes it up by. */
 const TITLE_ROOM = 0.1;
@@ -86,6 +87,8 @@ export class Director {
   private lastSeen: number[] = [];
   private now = 0;
   private sinceWide = 99;
+  /** The last few flights over the town, so they keep changing. */
+  private flown: string[] = [];
   private around: Surroundings;
   private status: TownStatus;
 
@@ -144,8 +147,8 @@ export class Director {
     const shot = this.choose(op, which);
     const { random } = this.around;
     const before = op.shot;
-    // From high above, fly down to the next subject instead of cutting.
-    if (which === MAIN && before?.kind === 'city' && shot.subjects.length && op.age > 1) {
+    // From high above the town, fly down to the next subject instead of cutting.
+    if (which === MAIN && before?.kind.startsWith('aerial') && op.pose.eye.y > 30 && shot.subjects.length && op.age > 1) {
       shot.rig = flyInto(op.pose, shot.rig, 3.2 + random() * 0.8);
       shot.seconds = Math.max(shot.seconds, 10);
     }
@@ -173,13 +176,12 @@ export class Director {
   private choose(op: Operator, which: number): Shot {
     const { random } = this.around;
     if (which === MAIN && this.opening) return this.openingShot(this.opening);
-    const covering = this.covering && which === MAIN;
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
     const urgent = best && best.moment.score >= INTERRUPTS;
 
-    const wideDue = which === MAIN ? this.sinceWide >= (covering ? 2 : 3) + Math.floor(random() * 2) : random() < 0.4;
+    const wideDue = which === MAIN ? this.sinceWide >= 2 + Math.floor(random() * 2) : random() < 0.4;
     if (wideDue && !urgent) {
       const wide = this.wideShot(op, which);
       if (wide) return wide;
@@ -196,7 +198,7 @@ export class Director {
       // No clear view of them right now: try someone else next time.
       this.lastSeen[p.id] = this.now - UNSEEN_MATTERS / 2;
     }
-    return this.wideShot(op, which) ?? this.cityShot();
+    return this.wideShot(op, which) ?? this.aerialShot();
   }
 
   private openingShot(part: OpeningPart): Shot {
@@ -357,11 +359,12 @@ export class Director {
   private wideShot(op: Operator, which: number): Shot | null {
     const { random } = this.around;
     const covering = this.covering && which === MAIN;
+    // Between events the main camera mostly takes to the air.
+    if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();
     if (!covering) {
       const train = this.trainShot(op);
       if (train) return train;
     }
-    if (which === MAIN && !covering && op.shot?.kind !== 'city' && random() < 0.55) return this.cityShot();
     const other = this.ops[1 - which].shot?.place();
     const crowd = new Map<string, number>();
     for (const p of this.feed.people) if (p.visible) crowd.set(p.place, (crowd.get(p.place) ?? 0) + 1);
@@ -395,14 +398,12 @@ export class Director {
     };
   }
 
-  private cityShot(): Shot {
-    const { random } = this.around;
-    const turn = (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012);
-    // Mostly from over the sea, where the whole town is in view.
-    const angle = (random() - 0.5) * 2.4;
+  private aerialShot(): Shot {
+    const flight = pickAerial(this.around, this.flown);
+    this.flown = [flight.kind, ...this.flown].slice(0, 4);
     return {
-      kind: 'city', subjects: [], seconds: 8 + random() * 3, weight: 10, wide: true, tagRange: 170,
-      rig: city(angle, turn, 78 + random() * 22, 36 + random() * 22), place: () => 'The town',
+      ...flight, subjects: [], weight: 10, wide: true, tagRange: 170,
+      place: () => 'The town',
       caption: () => {
         const { residents, players, asleep } = this.status.population;
         const awake = players - asleep;
