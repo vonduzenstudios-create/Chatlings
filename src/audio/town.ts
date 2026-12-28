@@ -9,8 +9,10 @@ import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/wor
 import type { Clip, ItemId, Vec3 } from '../shared';
 import { ScrapyardSounds } from './scrapyard';
 import { toBuffer, type Desk } from './desk';
-import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, number, shout, sneeze, sob, timber, voiceOf, type Mood } from './effects/voices';
+import { ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
+import type { Order, Words } from './effects/orders';
+import type { Mood } from './effects/voices';
+import { Workshop } from './workshop';
 
 /** What the main camera can hear: the sea, the train, footsteps, people talking. Everything fades with distance. */
 
@@ -18,6 +20,8 @@ import { babble, grunt, number, shout, sneeze, sob, timber, voiceOf, type Mood }
 const EARSHOT = 24;
 /** Only this many people are listened to at once, nearest first. */
 const HEARD = 7;
+/** A sound that wasn't ready in time is still played if it comes this many seconds late at most. */
+const TOO_LATE = 0.25;
 /** No more than this many short sounds at a time. */
 const MOST = 26;
 
@@ -84,6 +88,8 @@ export class TownSounds {
   private loops = new Map<LoopName, Running | 'coming'>();
   private shots = new Map<string, AudioBuffer>();
   private kept = new Map<string, AudioBuffer>();
+  /** Sounds that are being made. */
+  private coming = new Map<string, Promise<AudioBuffer>>();
   private playing = 0;
   private bodies = new Map<number, { clip: Clip; time: number }>();
   /** Things that must not come too often: when each may next happen, in seconds of `now`. */
@@ -101,7 +107,9 @@ export class TownSounds {
   private scrapyard = new ScrapyardSounds(this);
 
   /** `tiptoe` is told of every quiet step that the main camera follows. */
-  constructor(private desk: Desk, private tiptoe: () => void = () => {}, private random: () => number = Math.random) {}
+  constructor(private desk: Desk, private tiptoe: () => void = () => {}, private random: () => number = Math.random, private workshop = new Workshop()) {}
+
+  stop() { this.workshop.stop(); }
 
   update(scene: Scene, dt: number) {
     this.now += dt;
@@ -138,30 +146,52 @@ export class TownSounds {
     source.start(ctx.currentTime + (o.wait ?? 0));
   }
 
-  private shot(name: OneShot): AudioBuffer {
-    const version = Math.floor(this.random() * ONE_SHOTS[name].versions), key = `${name}${version}`;
-    let buffer = this.shots.get(key);
-    if (!buffer) this.shots.set(key, (buffer = toBuffer(makeOneShot(name, this.random, version))));
-    return buffer;
+  /** Has a sound made and keeps it on the given shelf. `soon` puts it before everything that isn't needed yet. */
+  private fetch(shelf: Map<string, AudioBuffer>, key: string, order: Order, soon = true): Promise<AudioBuffer> {
+    let coming = this.coming.get(key);
+    if (!coming) {
+      coming = this.workshop.make(order, soon).then((sound) => {
+        const buffer = toBuffer(sound);
+        shelf.set(key, buffer);
+        this.coming.delete(key);
+        return buffer;
+      });
+      this.coming.set(key, coming);
+    }
+    return coming;
+  }
+
+  /** Plays a sound from the shelf, or has it made first. */
+  private playFrom(shelf: Map<string, AudioBuffer>, key: string, order: Order, level: number, pan: number, o: Parameters<TownSounds['emit']>[3] = {}) {
+    const buffer = shelf.get(key);
+    if (buffer) return this.emit(buffer, level, pan, o);
+    const { ctx } = this.desk, asked = ctx.currentTime;
+    void this.fetch(shelf, key, order).then((made) => {
+      const wait = (o.wait ?? 0) - (ctx.currentTime - asked);
+      if (wait > -TOO_LATE) this.emit(made, level, pan, { ...o, wait: Math.max(0, wait) });
+    });
+  }
+
+  private shot(name: OneShot, level: number, pan: number, o: Parameters<TownSounds['emit']>[3]) {
+    const version = Math.floor(this.random() * ONE_SHOTS[name].versions);
+    this.playFrom(this.shots, `${name}${version}`, { kind: 'shot', name, version }, level, pan, o);
   }
 
   /** Play something at a place in the world. */
   at(scene: Scene, name: OneShot, place: Vec3, level: number, reference = 9, wait = 0, vary = 0.12) {
     const h = this.heard(scene, place, reference);
-    if (h.level * level > 0.004) this.emit(this.shot(name), h.level * level, h.pan, { rate: 1 + (this.random() - 0.5) * vary, far: 1 - h.level, wait });
+    if (h.level * level > 0.004) this.shot(name, h.level * level, h.pan, { rate: 1 + (this.random() - 0.5) * vary, far: 1 - h.level, wait });
   }
 
   /** Play something for the whole audience, wherever the camera is. */
-  announce(name: OneShot, level: number, wait = 0) { this.emit(this.shot(name), level, 0, { wait, loud: true }); }
+  announce(name: OneShot, level: number, wait = 0) { this.shot(name, level, 0, { wait, loud: true }); }
 
-  /** Makes sounds that will be needed soon, one at a time, so that none of them holds up the picture. */
-  async rehearse(names: OneShot[]) {
-    for (const name of names) {
-      for (let v = 0; v < ONE_SHOTS[name].versions; v++) {
-        const key = `${name}${v}`;
-        if (!this.shots.has(key)) this.shots.set(key, toBuffer(makeOneShot(name, this.random, v)));
-        await new Promise((next) => setTimeout(next, 30));
-      }
+  /** Has every short sound made ahead of time, beginning with those named. */
+  async rehearse(first: OneShot[]) {
+    const names = new Set([...first, ...(Object.keys(ONE_SHOTS) as OneShot[])]);
+    for (const name of names) for (let version = 0; version < ONE_SHOTS[name].versions; version++) {
+      const key = `${name}${version}`;
+      if (!this.shots.has(key)) await this.fetch(this.shots, key, { kind: 'shot', name, version }, false);
     }
   }
 
@@ -178,9 +208,9 @@ export class TownSounds {
     if (!l) {
       if (level < 0.004) return;
       this.loops.set(name, 'coming');
-      setTimeout(() => {
+      void this.workshop.make({ kind: 'loop', name }, true).then((sound) => {
         const { ctx } = this.desk;
-        const source = new AudioBufferSourceNode(ctx, { buffer: toBuffer(makeLoop(name, this.random)), loop: true });
+        const source = new AudioBufferSourceNode(ctx, { buffer: toBuffer(sound), loop: true });
         const gain = new GainNode(ctx, { gain: 0 }), side = new StereoPannerNode(ctx);
         source.connect(gain).connect(side).connect(this.desk.into('town'));
         source.start(0, this.random() * source.buffer!.duration);
@@ -262,7 +292,7 @@ export class TownSounds {
 
   /** The flash comes first. */
   private lightning({ climate, time }: Scene) {
-    for (const strike of climate.lightning) this.emit(this.shot('thunder'), 0.35 + this.random() * 0.25, (this.random() - 0.5) * 1.2, { far: 0.6, rate: 0.85 + this.random() * 0.3, wait: Math.max(0, strike - time) + 0.7 + this.random() * 1.6 });
+    for (const strike of climate.lightning) this.shot('thunder', 0.35 + this.random() * 0.25, (this.random() - 0.5) * 1.2, { far: 0.6, rate: 0.85 + this.random() * 0.3, wait: Math.max(0, strike - time) + 0.7 + this.random() * 1.6 });
   }
 
   private traffic(scene: Scene) {
@@ -305,7 +335,7 @@ export class TownSounds {
     const { eye, night, status, climate } = scene;
     const { battle } = status;
     const low = 1 / (1 + (Math.max(0, eye.y) / 40) ** 2);
-    const quietly = (name: OneShot, level: number) => this.emit(this.shot(name), level * (0.5 + this.random() * 0.5), (this.random() - 0.5) * 1.6, { far: 0.7, rate: 0.92 + this.random() * 0.16 });
+    const quietly = (name: OneShot, level: number) => this.shot(name, level * (0.5 + this.random() * 0.5), (this.random() - 0.5) * 1.6, { far: 0.7, rate: 0.92 + this.random() * 0.16 });
     const seldom = (what: string, from: number, to: number) => {
       // The first one waits its turn as well.
       if (!this.rests.has(what)) this.rests.set(what, this.now + this.random() * to);
@@ -399,7 +429,7 @@ export class TownSounds {
       this.at(scene, 'dip', p, 0.32, 10);
       if (clip === 'cling') this.say(scene, p, 'hey', 0.4);
     }
-    if (clip === 'sneeze') this.voice(scene, p, 'sneeze', 0.6, () => sneeze(voiceOf(p.id), this.random));
+    if (clip === 'sneeze') this.voice(scene, p, 'sneeze', 0.6, 'sneeze');
     if (clip === 'found') this.say(scene, p, 'hey', 0.5);
     if (clip === 'net') this.at(scene, 'swish', head, 0.3, 9, 0.4);
     if (clip === 'leap' && this.random() < 0.5) this.say(scene, p, 'effort', 0.3);
@@ -458,7 +488,7 @@ export class TownSounds {
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
         return;
       // A whole table of soup eaters would be unbearable. One at a time is a character trait.
-      case 'number': return this.voice(scene, p, `number${Math.floor(this.random() * 6)}`, 0.42, () => number(voiceOf(p.id), this.random));
+      case 'number': return this.voice(scene, p, `number${Math.floor(this.random() * 6)}`, 0.42, 'number');
       case 'teeth':
         if (this.rested('teeth', 0.7)) this.at(scene, 'chatter', head, 0.16, 7);
         return;
@@ -486,10 +516,10 @@ export class TownSounds {
         if (p.pose === 'rummage') this.at(scene, 'scrap', { x: p.x, y: 0.6, z: p.z }, 0.26, 9);
         return;
       case 'shout':
-        if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, () => shout(voiceOf(p.id), this.random));
+        if (this.random() < 0.6 && this.rested('shout', 0.4)) this.voice(scene, p, `shout${Math.floor(this.random() * 3)}`, 0.34, 'shout');
         return;
       case 'sob':
-        if (this.rested('sob', 2)) this.voice(scene, p, 'sob', 0.34, () => sob(voiceOf(p.id), this.random));
+        if (this.rested('sob', 2)) this.voice(scene, p, 'sob', 0.34, 'sob');
         return;
       case 'snore':
         // Only some people do it.
@@ -499,21 +529,23 @@ export class TownSounds {
   }
 
   say(scene: Scene, p: Person, what: 'effort' | 'ouch' | 'down' | 'hey', level: number) {
-    this.voice(scene, p, `${what}`, level, () => grunt(voiceOf(p.id), what, this.random));
+    this.voice(scene, p, what, level, what);
   }
   private mumble(scene: Scene, p: Person, mood: Mood, level: number) {
-    this.voice(scene, p, `${mood}${Math.floor(this.random() * 3)}`, level, () => babble(voiceOf(p.id), mood, this.random, mood === 'calm' ? 5 + Math.floor(this.random() * 7) : undefined));
+    this.voice(scene, p, `${mood}${Math.floor(this.random() * 3)}`, level, mood);
   }
   /** Remembers what people sounded like the last few times, so that the same person keeps the same voice. */
-  private voice(scene: Scene, p: Person, what: string, level: number, make: () => Float32Array<ArrayBuffer>) {
+  private voice(scene: Scene, p: Person, what: string, level: number, words: Words) {
     const h = this.heard(scene, { x: p.x, y: p.y + 1.5, z: p.z }, 7.5);
     if (h.level * level < 0.004) return;
     const key = `${p.id} ${what}`;
-    const buffer = this.kept.get(key) ?? toBuffer(make());
-    this.kept.delete(key);
-    this.kept.set(key, buffer);
+    const known = this.kept.get(key);
+    if (known) {
+      this.kept.delete(key);
+      this.kept.set(key, known);
+    }
     if (this.kept.size > 160) this.kept.delete(this.kept.keys().next().value!);
-    this.emit(buffer, h.level * level, h.pan, { far: 1 - h.level });
+    this.playFrom(this.kept, key, { kind: 'voice', of: p.id, words }, h.level * level, h.pan, { far: 1 - h.level });
   }
 
   /** It creaks, somebody shouts, and it falls. */
@@ -533,7 +565,7 @@ export class TownSounds {
         else if (what === 'fall') this.at(scene, elder ? 'giantFall' : 'treeFall', { x, y: y + 2, z }, elder ? 0.95 : 0.7, elder ? 45 : 18, 0, 0);
         else {
           const p = people.find((p) => p.id === by);
-          if (p) this.voice(scene, p, 'timber', 0.8, () => timber(voiceOf(p.id), this.random));
+          if (p) this.voice(scene, p, 'timber', 0.8, 'timber');
         }
       }
     }
