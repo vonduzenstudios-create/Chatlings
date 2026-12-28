@@ -76,6 +76,13 @@ describe('words on the page', () => {
     expect(foldDiary(diary.slice(1, 2).concat(diary.slice(4, 5)))).toEqual([{ ago: 1, text: 'fed Dan, Ada 2' }]);
   });
 
+  it('adds up what woodcutters and miners bring in', () => {
+    const lines = ['cut 3 oak logs', 'cut 1 pine log', 'cut 1 oak log', 'dug up 2 iron ore', 'cut 2 oak logs', 'cut the ribbon'];
+    expect(foldDiary(lines.map((text, ago) => ({ ago, text })))).toEqual([
+      { ago: 0, text: 'cut 4 oak logs, 1 pine log' }, { ago: 3, text: 'dug up 2 iron ore' }, { ago: 4, text: 'cut 2 oak logs' }, { ago: 5, text: 'cut the ribbon' },
+    ]);
+  });
+
   it('says how long a meal helps, and counts it in', () => {
     const c = { ...jorm, asleep: false, activity: 'fish' as const };
     expect(mealLine({ ...c, fed: null })).toBeNull();

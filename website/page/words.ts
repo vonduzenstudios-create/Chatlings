@@ -184,6 +184,23 @@ function fishing(): Run {
   };
 }
 
+/** For woodcutters and miners, who write down every haul. */
+function gathering(verb: 'cut' | 'dug up'): Run {
+  const total = new Map<MaterialId, number>();
+  return {
+    add(text) {
+      if (!text.startsWith(`${verb} `)) return false;
+      const [, n, name] = /^([\d,]+) (.+)$/.exec(text.slice(verb.length + 1)) ?? [];
+      if (!n) return false;
+      const id = ALL_MATERIALS.find((m) => material(m).name === name || material(m).one === name);
+      if (!id) return false;
+      total.set(id, (total.get(id) ?? 0) + Number(n.replaceAll(',', '')));
+      return true;
+    },
+    text: () => `${verb} ${[...total].map(([id, n]) => amountOf(id, n)).join(', ')}`,
+  };
+}
+
 function cooking(): Run {
   let cooked = 0, burned = 0;
   const guests = new Set<string>();
@@ -210,7 +227,7 @@ function cooking(): Run {
   };
 }
 
-/** A morning of fishing or cooking fills a diary with near-identical lines, so those in a row become one. */
+/** A morning at the same work fills a diary with near-identical lines, so those in a row become one. */
 export function foldDiary(diary: Entry[]): Entry[] {
   const out: Entry[] = [];
   let open: { run: Run; first: Entry; count: number } | null = null;
@@ -224,7 +241,7 @@ export function foldDiary(diary: Entry[]): Entry[] {
       continue;
     }
     close();
-    const run = [fishing(), cooking()].find((r) => r.add(text));
+    const run = [fishing(), cooking(), gathering('cut'), gathering('dug up')].find((r) => r.add(text));
     if (run) open = { run, first: { ago, text }, count: 1 };
     else out.push({ ago, text });
   }
