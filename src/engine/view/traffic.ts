@@ -2,7 +2,7 @@ import type { Field } from '../../shared';
 import type { BrawlStatus, Person, Pose } from '../feed';
 import { RAIL_TOP } from '../sim/riders';
 import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
-import { ROADS_X, ROADS_Z } from '../sim/world';
+import { STREETS, type Corner } from '../sim/streets';
 import { SEA_LEVEL } from './terrain';
 
 /** The train, the bus, a few cars and boats. Only for show, so each page moves its own. */
@@ -10,32 +10,36 @@ import { SEA_LEVEL } from './terrain';
 interface Point { x: number; z: number }
 
 const LANE = 1.25;
-const CORNER = 3;
+/** How much of the way before and after a corner goes into turning. */
+const CORNER = 4.5;
 const PATIENCE = 14;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
-/** A closed drive along the right-hand lane through a list of junctions, with rounded corners. */
-export function lanePath(junctions: Point[]): Point[] {
-  const n = junctions.length;
-  const dir = (i: number) => {
-    const a = junctions[(i + n) % n], b = junctions[(i + 1) % n];
-    const d = Math.hypot(b.x - a.x, b.z - a.z);
-    return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
-  };
+/** A closed drive along the right-hand lane, from corner to corner through the streets, and round again. */
+export function drive(...corners: Corner[]): Point[] {
   const path: Point[] = [];
-  for (let i = 0; i < n; i++) {
-    const before = dir(i - 1), after = dir(i);
-    // Streets meet at right angles, so the lane's corner is one lane-width along each street's right-hand side.
-    const straight = before.x * after.x + before.z * after.z > 0.5;
-    const right = straight ? { x: -after.z, z: after.x } : { x: -before.z - after.z, z: before.x + after.x };
-    const c = { x: junctions[i].x + right.x * LANE, z: junctions[i].z + right.z * LANE };
-    if (straight) { path.push(c); continue; }
-    for (let k = 0; k <= 8; k++) {
-      const t = k / 8, a = (1 - t) ** 2 * CORNER, b = t ** 2 * CORNER;
-      path.push({ x: c.x - before.x * a + after.x * b, z: c.z - before.z * a + after.z * b });
+  const legs = corners.map((from, i) => {
+    const to = corners[(i + 1) % corners.length];
+    const street = STREETS.find((s) => (s.from === from && s.to === to) || (s.from === to && s.to === from));
+    if (!street) throw new Error(`No street from ${from} to ${to}`);
+    const { line } = street, back = street.to === from;
+    /** In the lane, some metres after setting off. */
+    return { length: line.length, at: (s: number): Point => {
+      const p = line.at(back ? line.length - s : s), side = back ? -LANE : LANE;
+      return { x: p.x - Math.cos(p.heading) * side, z: p.z + Math.sin(p.heading) * side };
+    } };
+  });
+  legs.forEach((leg, i) => {
+    for (let s = CORNER; s < leg.length - CORNER; s += 1.5) path.push(leg.at(s));
+    // Round the corner into the next street, bending towards where the two lanes would meet.
+    const next = legs[(i + 1) % legs.length], a = leg.at(leg.length - CORNER), b = next.at(CORNER), c = leg.at(leg.length), d = next.at(0);
+    const bend = { x: (c.x + d.x) / 2, z: (c.z + d.z) / 2 };
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6, u = (1 - t) ** 2, v = 2 * t * (1 - t), w = t ** 2;
+      path.push({ x: a.x * u + bend.x * v + b.x * w, z: a.z * u + bend.z * v + b.z * w });
     }
-  }
+  });
   return path;
 }
 
@@ -114,15 +118,13 @@ export class Traffic {
     boat('ferry', -150, 128, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
-    const j = (xi: number, zi: number) => ({ x: ROADS_X[xi], z: ROADS_Z[zi] });
-    const loop = (x0: number, x1: number, z0: number, z1: number) => lanePath([j(x0, z0), j(x1, z0), j(x1, z1), j(x0, z1)]);
-    const back = (x0: number, x1: number, z0: number, z1: number) => lanePath([j(x0, z0), j(x0, z1), j(x1, z1), j(x1, z0)]);
     this.vehicles.push(
-      new Vehicle(field, loop(0, 4, 1, 3), 'bus', 7, 6, 0.1, 1),
-      new Vehicle(field, back(0, 4, 0, 3), 'car', 3.6, 7.5, 0.3, 2),
-      new Vehicle(field, back(1, 3, 0, 3), 'car', 3.6, 7, 0.7, 3),
-      new Vehicle(field, loop(3, 4, 0, 2), 'car', 3.6, 7.8, 0.5, 4),
-      new Vehicle(field, back(0, 1, 1, 3), 'car', 3.6, 7.2, 0.9, 5),
+      // Along the shore and round the whole town.
+      new Vehicle(field, drive('west', 'station', 'south', 'dojo', 'east', 'farEast', 'hillEast', 'hallEast', 'hall', 'hallWest', 'hillWest', 'farWest'), 'bus', 7, 6, 0.1, 1),
+      new Vehicle(field, drive('north', 'hillWest', 'farWest', 'squareWest', 'station', 'south', 'dojo', 'squareEast', 'east', 'farEast', 'bend'), 'car', 3.6, 7.5, 0.3, 2),
+      new Vehicle(field, drive('hall', 'north', 'bend', 'hillEast', 'hallEast'), 'car', 3.6, 7, 0.7, 3),
+      new Vehicle(field, drive('squareEast', 'dojo', 'south', 'station', 'squareWest', 'hallWest', 'hall', 'hallEast'), 'car', 3.6, 7.8, 0.5, 4),
+      new Vehicle(field, drive('station', 'west', 'farWest', 'hillWest', 'hallWest', 'squareWest'), 'car', 3.6, 7.2, 0.9, 5),
     );
   }
 

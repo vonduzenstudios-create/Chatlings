@@ -7,15 +7,16 @@ import { Curve } from '../sim/curve';
 import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
 import { RAIL } from '../sim/rail';
-import { CROSSINGS, FOUNTAIN, onStreet, PIER, RAIL_Z, ROAD_END_X, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, SHORE_Z, SQUARE, STREETS, type Track } from '../sim/world';
+import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
+import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
 
 export { groundHeight, placeIsland };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
 export const SEA_LEVEL = -0.5;
-export const ROAD = -0.02;
 export const KERB = 0.012;
+export const ROAD = 0.02;
 
 const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
@@ -209,46 +210,37 @@ function trails(tracks: readonly Track[]): THREE.BufferGeometry {
   return p.join();
 }
 
-function streets(): THREE.BufferGeometry {
-  const p = new Paint();
-  const asphalt = '#73777d', pavement = '#c9c1ae', line = '#efe8d2';
-  const half = ROAD_WIDTH / 2;
-  const kerbWidth = 1.75;
-  const edge = ROAD_END_X + 1;
-
-  // Road surfaces, with a pavement along both sides of each stretch between two corners.
-  for (const s of STREETS) {
-    const alongX = s.z0 === s.z1;
-    if (alongX) {
-      const from = s.x0 === -ROAD_END_X ? -edge : s.x0 - half, to = s.x1 === ROAD_END_X ? edge : s.x1 + half;
-      p.slab((from + to) / 2, s.z0, to - from, ROAD_WIDTH, ROAD, asphalt);
-      const a = from < -ROAD_END_X ? from : s.x0 + half, b = to > ROAD_END_X ? to : s.x1 - half;
-      for (const side of [-1, 1]) p.slab((a + b) / 2, s.z0 + side * (half + kerbWidth / 2), b - a, kerbWidth, KERB, pavement);
-      for (let x = a + 3.6; x < b - 2.6; x += 3.2) p.slab(x, s.z0, 1.5, 0.14, ROAD + 0.012, line, 0.02);
-    } else {
-      const toSea = s.z1 === ROAD_END_Z, to = toSea ? s.z1 : s.z1 + half;
-      p.slab(s.x0, (s.z0 - half + to) / 2, ROAD_WIDTH, to - s.z0 + half, ROAD + 0.002, asphalt);
-      // Room for the railway.
-      const a = s.z0 + half + kerbWidth;
-      for (const [from, till] of toSea ? [[a, RAIL_Z - 1.6], [RAIL_Z + 1.6, s.z1]] : [[a, s.z1 - half - kerbWidth]])
-        for (const side of [-1, 1]) p.slab(s.x0 + side * (half + kerbWidth / 2), (from + till) / 2, kerbWidth, till - from, KERB, pavement);
-      for (let z = s.z0 + half + 3; z < s.z1 - (toSea ? 0 : half + 2.6); z += 3.2) if (Math.abs(z - RAIL_Z) > half + 2.6) p.slab(s.x0, z, 0.14, 1.5, ROAD + 0.012, line, 0.02);
+/**
+ * The streets in layers, each drawn over the one before. So they can cross and join at any angle, and every
+ * junction comes out clean.
+ */
+function streets(): THREE.BufferGeometry[] {
+  const [pavement, kerb, asphalt, line] = Array.from({ length: 4 }, () => new Paint());
+  const layers = [[pavement, ROAD_WIDTH + PAVEMENT_WIDTH * 2, '#c9c1ae', KERB], [kerb, ROAD_WIDTH + 0.3, '#aea692', KERB + 0.004], [asphalt, ROAD_WIDTH, '#73777d', ROAD]] as const;
+  const white = '#efe8d2';
+  /** A stripe across or along the street, at some metres along it and to its right. */
+  const stripe = (at: { x: number; z: number; heading: number }, right: number, w: number, d: number) =>
+    line.add(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(at.heading).translate(at.x - Math.cos(at.heading) * right, ROAD + 0.008, at.z + Math.sin(at.heading) * right), white);
+  const piece = (way: Curve, a: number, b: number) => [way.at(a), ...way.points.filter((p) => p.s > a && p.s < b), way.at(b)];
+  for (const { to, line: way } of STREETS) {
+    const toSea = to === 'sand' || to === 'pier';
+    // Boards lead over the railway.
+    const rail = RAIL_Z - way.points[0].z, parts = toSea ? [piece(way, 0, rail - 1.6), piece(way, rail + 1.6, way.length)] : [way.points];
+    for (const [paint, width, hex, top] of layers) for (const part of parts) paint.ribbon(part, width, top, hex);
+    // Zebra stripes where a street meets others, and dashes in between.
+    const start = 6, end = way.length - (toSea ? 0 : 6);
+    for (const s of toSea ? [start] : [start, end]) for (let k = -2; k <= 2; k++) stripe(way.at(s), k * 0.95, 0.5, 1.5);
+    const room = end - start - 4, dashes = Math.floor(room / 3.2);
+    for (let i = 0; i < dashes; i++) {
+      const at = way.at(start + 2 + (i + 0.5) * (room / dashes));
+      if (!onCrossing(at.x, at.z, 1)) stripe(at, 0, 0.14, 1.5);
     }
   }
-  // At each corner, zebra stripes where a street goes on and pavement where none does.
-  for (const x of ROADS_X) for (const z of ROADS_Z) {
-    if (!onStreet(x, z)) continue;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (onStreet(x + dx * 6, z + dz * 6)) for (let k = -2; k <= 2; k++) {
-        const along = half + 0.95, across = k * 0.95;
-        p.slab(x + dx * along + dz * across, z + dz * along + dx * across, dx ? 1.5 : 0.5, dz ? 1.5 : 0.5, ROAD + 0.012, line, 0.02);
-      } else {
-        const wide = ROAD_WIDTH + (dx ? kerbWidth * 2 : 0);
-        p.slab(x + dx * (half + kerbWidth / 2), z + dz * (half + kerbWidth / 2), dx ? kerbWidth : wide, dz ? kerbWidth : wide, KERB, pavement);
-      }
-    }
+  for (const [corner, [x, z]] of Object.entries(CORNERS)) {
+    if (corner === 'sand' || corner === 'pier') continue;
+    for (const [paint, width, hex, top] of layers) paint.add(new THREE.CircleGeometry(width / 2, 28).rotateX(-Math.PI / 2).translate(x, top, z), hex);
   }
-  return p.join();
+  return [pavement, kerb, asphalt, line].map((p) => p.join());
 }
 
 /** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
@@ -382,8 +374,9 @@ export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness
 }
 
 /** Ordinary matt ground that takes snow, puddles and leaves. `lie` says how much of it is grass, and how well snow stays. */
-function groundMaterial(uniforms: GroundUniforms) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+/** `layer` 1 and up are drawn over flat ground of a lower layer at the same height. */
+function groundMaterial(uniforms: GroundUniforms, layer = 0) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, polygonOffset: layer > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -layer * 3 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = `attribute vec2 lie;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
@@ -450,11 +443,13 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() } };
   const matte = groundMaterial(uniforms);
-  for (const g of [ground(), streets(), places(), railway(), trails(tracks)]) {
-    const m = new THREE.Mesh(g, matte);
+  const lay = (g: THREE.BufferGeometry, layer = 0) => {
+    const m = new THREE.Mesh(g, layer ? groundMaterial(uniforms, layer) : matte);
     m.receiveShadow = true;
     object.add(m);
-  }
+  };
+  for (const g of [ground(), places(), railway(), trails(tracks)]) lay(g);
+  streets().forEach((g, i) => lay(g, i + 1));
   const sea = new THREE.ShaderMaterial({
     vertexShader: SEA_VERTEX,
     fragmentShader: SEA_FRAGMENT,

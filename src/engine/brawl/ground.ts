@@ -1,5 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
+import { fromLine } from '../sim/curve';
 import { groundHeight } from '../sim/land';
 import { RAIL } from '../sim/rail';
 import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type World } from '../sim/world';
@@ -30,13 +31,6 @@ const PIER_POSTS = [-8.4, -4.2, 0, 4.2, 8.4, 12.6].flatMap((z) => [-1.8, 1.8].ma
 /** How close to one of those a line of sight may pass. */
 const SLIM = 0.25;
 
-/** How far a point is from the line between two others. */
-export function fromLine(p: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x, dz = b.z - a.z;
-  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
-}
-
 export class Ground {
   private solid = new Uint8Array(COLUMNS * ROWS);
 
@@ -46,15 +40,18 @@ export class Ground {
 
   private block(p: Placement) {
     const { w, d } = MODELS[p.model as ModelId];
-    const s = Math.abs(Math.sin(p.yaw)), c = Math.abs(Math.cos(p.yaw));
     // Only a trunk or a mast reaches the ground.
     const tree = p.model.startsWith('tree_') || p.model === 'string_lights';
-    const round = p.model === 'monument';
-    const halfX = (tree ? TRUNK : ((w * c + d * s) / 2) * p.scale) + BODY;
-    const halfZ = (tree ? TRUNK : ((w * s + d * c) / 2) * p.scale) + BODY;
-    for (let i = Math.floor((p.x - halfX - X0) / CELL); i <= (p.x + halfX - X0) / CELL; i++)
-      for (let j = Math.floor((p.z - halfZ - Z0) / CELL); j <= (p.z + halfZ - Z0) / CELL; j++)
-        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS && !(round && Math.hypot(X0 + (i + 0.5) * CELL - p.x, Z0 + (j + 0.5) * CELL - p.z) > halfX)) this.solid[j * COLUMNS + i] = 1;
+    const round = p.model === 'monument' || p.model === 'fountain';
+    const halfW = tree ? TRUNK : (w / 2) * p.scale, halfD = tree ? TRUNK : (d / 2) * p.scale;
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), reach = Math.hypot(halfW, halfD) + BODY;
+    for (let i = Math.max(0, Math.floor((p.x - reach - X0) / CELL)); i <= Math.min(COLUMNS - 1, (p.x + reach - X0) / CELL); i++)
+      for (let j = Math.max(0, Math.floor((p.z - reach - Z0) / CELL)); j <= Math.min(ROWS - 1, (p.z + reach - Z0) / CELL); j++) {
+        const dx = X0 + (i + 0.5) * CELL - p.x, dz = Z0 + (j + 0.5) * CELL - p.z;
+        // Half a cell more, so that a wall is never thinner than it looks.
+        const over = BODY + CELL / 2;
+        if (tree || round ? Math.hypot(dx, dz) < halfW + BODY : Math.abs(dx * cos - dz * sin) < halfW + over && Math.abs(dx * sin + dz * cos) < halfD + over) this.solid[j * COLUMNS + i] = 1;
+      }
   }
 
   /** Does something stand here? Lamps and benches count, water doesn't. */
