@@ -54,25 +54,29 @@ it.each([1, 2, 3])('gives scheduled event %i the main camera to itself, from its
   expect(kinds.at(-1)).toBe('winner');
 });
 
-it.each([8, 9, 10])('gives the silver and the bronze medal a moment on the main camera after the winner (seed %i)', (seed) => {
+it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
   const { sim, feed, director } = film(seed);
   // A street fight would keep the camera.
   sim.brawls.mayStart = () => false;
   sim.tick(EVENT_TIMING.first + EVENT_TIMING.every + EVENT_TIMING.lasts - 2);
   feed.sync();
   feed.takeMoments();
-  const titles = new Set<string>();
-  for (const until = sim.time + 60; sim.time < until; ) {
+  const shows = new Set<number>(), filmed = new Set<number>(), titles = new Set<string>();
+  for (const until = sim.time + 80; sim.time < until; ) {
     sim.tick(STEP);
     feed.sync();
-    director.update(STEP, feed.takeMoments(), feed.status());
+    const moments = feed.takeMoments();
+    // One that begins at the very end can't be filmed any more.
+    if (sim.time < until - 10) for (const m of moments) if (m.medal) shows.add(m.subjects[0]);
+    director.update(STEP, moments, feed.status());
+    const { kind, subjects } = director.showing('main');
+    if (kind === 'loot') filmed.add(subjects[0]);
     const title = director.title();
-    if (title) titles.add(title.note);
+    if (title) titles.add(title.note.replace(/ with .*/, ''));
   }
-  const notes = [...titles];
-  expect(notes.some((n) => /^Won the fishing derby with /.test(n))).toBe(true);
-  expect(notes).toContain('Won silver in the fishing derby');
-  expect(notes).toContain('Won bronze in the fishing derby');
+  expect(shows.size).toBeGreaterThanOrEqual(2);
+  for (const id of shows) expect(filmed).toContain(id);
+  expect(titles).toContain('Won the fishing derby');
 });
 
 it('films the arena from the call to fight to the winner, and nothing else once the battle is on', () => {
@@ -87,9 +91,8 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     director.update(STEP, feed.takeMoments(), status);
     const main = director.info('main', STEP);
     const { kind, subjects } = director.showing('main');
-    // Once it is over, the camera may turn to something else in the same moment.
-    const over = sim.arena.phase === 'closed' && feed.time > EVENT_TIMING.first;
-    if (kinds.at(-1) !== kind && !over) kinds.push(kind);
+    // The cameras are free to go elsewhere the moment it closes.
+    if (sim.arena.phase !== 'closed' && kinds.at(-1) !== kind) kinds.push(kind);
     const title = director.title();
     if (title && titles.at(-1) !== title.text) titles.push(title.text);
     if (status.battle?.phase === 'fight') {

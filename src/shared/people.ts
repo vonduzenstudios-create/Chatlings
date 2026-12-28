@@ -18,13 +18,14 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   fish: [{ skill: 'Fishing', pace: 1 }],
   train: [{ skill: 'Self-defense', pace: 1 }, { skill: 'Toughness', pace: 0.5 }],
   mine: [{ skill: 'Mining', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
+  chop: [{ skill: 'Woodcutting', pace: 1 }],
   work: [],
   home: [],
   bank: [],

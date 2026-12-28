@@ -87,12 +87,14 @@ describe('a prize', () => {
     const sim = new Sim({ seed: 3 });
     const seen: { c: Character; m: Moment }[] = [];
     let champion: Character | undefined;
-    while (sim.time < 900 && !seen.some(({ c }) => c === champion && !c.finds.length)) {
+    // They may have found something else before.
+    const prize = () => seen.find(({ c, m }) => c === champion && m.caption.endsWith(' in the arena'));
+    while (sim.time < 900 && !(prize() && !champion!.finds.length)) {
       sim.tick(0.1);
       champion ??= sim.characters.find((c) => c.name === sim.arena.winner);
       for (const m of loot(sim.takeMoments())) seen.push({ c: sim.characters[m.subjects[0]], m });
     }
-    const { m } = seen.find(({ c }) => c === champion)!;
+    const { m } = prize()!;
     expect(m.caption).toMatch(/ won an? .* in the arena$/);
     expect(m.title!.note).toMatch(/^An? (Epic|Legendary) prize for /);
     const { slot, grade } = ITEMS[m.item!];
