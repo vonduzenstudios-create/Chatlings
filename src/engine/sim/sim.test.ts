@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['beach', 'dojo', 'market', 'pier', 'square', 'station', 'tavern']);
+    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'market', 'pier', 'square', 'station', 'tavern']);
   });
 
   it('runs the scheduled events and names a winner', () => {
@@ -176,4 +176,51 @@ it('remembers the big days in a diary, however many fish follow', () => {
   const { diary } = sim.profile(c.id)!;
   expect(diary.length).toBeLessThanOrEqual(40);
   expect(diary.at(-1)!.text).toContain('was born');
+});
+
+describe('the bank', () => {
+  const rich = (sim: Sim) => {
+    const c = say(sim, 'Dan', 'birth')!;
+    c.coins = 45;
+    return c;
+  };
+
+  it('!bank puts away everything they carry, then they go back to what they were told to do', () => {
+    const sim = new Sim({ residents: 0 });
+    const seen: string[] = [];
+    sim.onEvent((e) => seen.push(e.text));
+    const c = rich(sim);
+    say(sim, 'Dan', 'train');
+    sim.tick(1);
+    say(sim, 'Dan', 'bank');
+    sim.tick(1);
+    // Asking twice changes nothing.
+    say(sim, 'Dan', 'bank');
+    expect(sim.profile(c.id)).toMatchObject({ coins: 45, banked: 0, now: 'is walking to the bank' });
+    sim.tick(5 * 60);
+    expect(sim.profile(c.id)).toMatchObject({ coins: 0, banked: 45, activity: 'train' });
+    expect(c.ordered).toBe(true);
+    expect(seen).toContain('banked 45 coins');
+    expect(sim.profile(c.id)!.diary.map((d) => d.text)).toContain('banked 45 coins');
+  });
+
+  it('gets nothing when they are sent somewhere else on the way', () => {
+    const sim = new Sim({ residents: 0 });
+    const c = rich(sim);
+    say(sim, 'Dan', 'bank');
+    sim.tick(1);
+    say(sim, 'Dan', 'train');
+    sim.tick(5 * 60);
+    expect([c.coins, c.banked, c.activity]).toEqual([45, 0, 'train']);
+  });
+
+  it('is never visited by a player who was not told to, but residents go by themselves', () => {
+    const sim = new Sim();
+    const c = rich(sim);
+    c.coins = 5000;
+    const before = sim.characters.map((x) => x.banked);
+    for (let i = 0; i < 4; i++) { sim.tick(15 * 60); say(sim, 'Dan', null); }
+    expect(c.banked).toBe(0);
+    expect(sim.characters.filter((x) => x.banked > before[x.id]).length).toBeGreaterThan(5);
+  });
 });

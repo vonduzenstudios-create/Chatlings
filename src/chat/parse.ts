@@ -10,6 +10,7 @@ const ALIASES: Record<string, CommandName> = {
   cooking: 'cook',
   building: 'build', craft: 'build',
   job: 'work', working: 'work',
+  deposit: 'bank', banking: 'bank',
   adventure: 'explore', exploring: 'explore',
   sleep: 'home', rest: 'home',
   fight: 'arena',

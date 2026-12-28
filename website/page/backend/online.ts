@@ -135,13 +135,13 @@ export class OnlineBackend implements Backend {
 
 /**
  * Makes up for a town that runs another version of the game: leaves out items this page has no picture of,
- * and fills in a body and face for a town that doesn't send them.
+ * and fills in a body, a face and an empty bank for a town that doesn't send them.
  */
 function known(view: CharacterView): CharacterView {
   const isKnown = (id: ItemId | null) => id !== null && Object.hasOwn(ITEMS, id);
   const gear = { ...view.gear };
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
-  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, gear, owned: view.owned.filter(isKnown) };
+  return { ...view, appearance: { ...withFeatures(view.appearance), ...view.appearance }, banked: view.banked ?? 0, gear, owned: view.owned.filter(isKnown) };
 }
 
 /** The same character some seconds after the town described them. In a closed town nobody grows older. */
