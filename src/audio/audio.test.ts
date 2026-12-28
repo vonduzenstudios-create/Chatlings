@@ -4,7 +4,7 @@ import { makeRng } from '../engine/sim/rng';
 import { CLIPS } from '../models/people/clips';
 import type { Clip } from '../shared';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, voiceOf } from './effects/voices';
+import { babble, grunt, shout, sob, voiceOf } from './effects/voices';
 import { moodOf } from './jukebox';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { CUES, groundUnder, soundOf } from './town';
@@ -43,6 +43,8 @@ describe('sounds made from scratch', () => {
     expect(new Set(Array.from({ length: 50 }, (_, i) => voiceOf(i).pitch.toFixed(1))).size).toBeGreaterThan(45);
     const r = makeRng(1);
     for (const mood of ['calm', 'cross', 'happy'] as const) sound(babble(voiceOf(3), mood, r));
+    sound(shout(voiceOf(5), r));
+    sound(sob(voiceOf(6), r));
     for (const kind of ['effort', 'ouch', 'down', 'hey'] as const) sound(grunt(voiceOf(8), kind, r));
   });
 });
@@ -70,7 +72,7 @@ describe('what goes with the picture', () => {
 });
 
 describe('the music', () => {
-  const at = (time: number, more: Partial<TownStatus> = {}) => moodOf({ time, status: { event: null, battle: null, ...more } as TownStatus });
+  const at = (time: number, more: Partial<TownStatus> = {}, shot = { number: 1, kind: 'follow', subjects: [] as number[] }) => moodOf({ time, shot, status: { event: null, battle: null, brawls: [], ...more } as unknown as TownStatus });
   const event = { name: 'Fishing derby', command: '!fish', places: [], startsAt: 100 } as TownStatus['event'];
 
   it('makes way for a countdown, then plays the event its own tune', () => {
@@ -87,6 +89,17 @@ describe('the music', () => {
     expect(battle('fight', 16)).toMatchObject({ tune: 'arena', part: 'whole' });
     expect(battle('fight', 2)).toMatchObject({ part: 'last-two' });
     expect(battle('won', 1)).toEqual({ kind: 'hush' });
+  });
+
+  it('turns to a street fight only while the camera is on it', () => {
+    const fight = (phase: string) => ({ brawls: [{ ids: [3, 8], phase }] }) as unknown as Partial<TownStatus>;
+    const there = { number: 1, kind: 'brawl-wide', subjects: [3, 8] };
+    expect(at(50, fight('face-off'), there)).toEqual({ kind: 'event', tune: 'brawl', part: 'waiting' });
+    expect(at(50, fight('fight'), there)).toEqual({ kind: 'event', tune: 'brawl', part: 'whole' });
+    expect(at(50, fight('over'), there)).toEqual({ kind: 'hush' });
+    expect(at(50, fight('fight'))).toEqual({ kind: 'town' });
+    // An event's countdown matters more.
+    expect(at(95, { ...fight('fight'), event }, there)).toEqual({ kind: 'hush' });
   });
 });
 

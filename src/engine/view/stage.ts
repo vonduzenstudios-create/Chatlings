@@ -6,6 +6,7 @@ import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt,
 import type { World } from '../sim/world';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
+import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain } from './terrain';
 import { Traffic } from './traffic';
@@ -38,6 +39,7 @@ export class Stage {
   private age: number | null = null;
   private traffic: Traffic;
   private arena: ArenaView;
+  private fightLight = new FightLight();
   private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
@@ -49,7 +51,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, models.field.object, models.crowd.object, this.weather.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.arena = new ArenaView(models.field, this.celebration);
@@ -93,6 +95,7 @@ export class Stage {
     this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
+    this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
     this.arena.update(dt, time, battle, people);
     this.celebration.update(time);
@@ -169,6 +172,7 @@ export class Stage {
       camera.updateMatrixWorld();
       this.sky.follow(camera.position);
       this.weather.follow(camera);
+      this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
@@ -207,7 +211,7 @@ function clipFor(pose: Pose, id: number, time: number): Clip {
     case 'fish': return 'fish';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
-    case 'carry': return 'carry';
+    case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
     case 'cheer': return 'cheer';

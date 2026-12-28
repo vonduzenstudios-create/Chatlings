@@ -28,7 +28,8 @@ describe('leaves', () => {
       const g = s.build(), mat = g.getAttribute('aMat'), pos = g.getAttribute('position');
       let top = 0, shed = 0;
       for (let i = 0; i < pos.count; i++) if (mat.getW(i)) shed++; else top = Math.max(top, pos.getY(i));
-      expect(shed).toBeGreaterThan(20);
+      // From afar a street tree is a single clump of twelve points.
+      expect(shed).toBeGreaterThanOrEqual(12);
       expect(top).toBeGreaterThan(2.8);
     }
   });

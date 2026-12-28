@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -302,6 +302,22 @@ export const TUNES: Tune[] = [
     backing: [{ by: 'strings', style: 'chug' }, { by: 'choir', style: 'pad' }], counter: ['trombone', 'choir'],
     beat1: { taikoLow: '6...4...', taiko: '..4..4..' }, beat2: { taikoLow: '7..5.6..', taiko: '..5..45.', snare: '2.222.22', bassDrum: '5.......' },
   },
+  {
+    id: 'brawl', title: 'It Was About a Bun', when: 'brawl', bpm: 152, beat: 2, bar: 8, form: 'ABAB',
+    sections: {
+      A: {
+        chords: 'Em | Em | C | D | Em | Em | Am | B7',
+        melody: 'E5 r E5 D5 E5 G5 r:2 | E5 r E5 D5 B4:4 | C5 r C5 B4 C5 E5 r:2 | D5:2 F#5:2 A5:4 | E5 r E5 D5 E5 G5 r:2 | B5:2 A5 G5 E5:4 | C5:2 E5 A5 r G5 E5 C5 | B4:2 D#5:2 F#5:2 r:2',
+      },
+      B: {
+        chords: 'G | D | Am | Em | C | G | F#7 | B7',
+        melody: 'B5:3 A5 G5:2 D5:2 | F#5:3 E5 D5:2 A4:2 | C5:3 D5 E5:2 A5:2 | G5:4 E5:4 | E5:3 D5 C5:2 G4:2 | B4:3 C5 D5:2 G5:2 | F#5 E5 C#5 E5 A#4:4 | B4 D#5 F#5 A5 B5:2 r:2',
+      },
+    },
+    leads: ['trumpet', 'xylophone', 'fiddle'], bass: { by: 'bass', style: 'pulse' },
+    backing: [{ by: 'guitar', style: 'strum' }, { by: 'strings', style: 'chug' }], counter: ['trombone', 'horns'], answers: ['mutedTrumpet', 'xylophone'],
+    beat1: { kick: '6...5...', snare: '..5...5.' }, beat2: { kick: '6..45...', snare: '..6...6.', cowbell: '4.3.4.33', tambourine: '..3...3.' },
+  },
 ];
 
 /** Short pieces for one moment. Each part is an instrument, how loud it is, and its notes. `drums` name drums instead. */
@@ -342,6 +358,15 @@ export const STINGERS = {
     bpm: 100,
     parts: [{ by: 'strings', level: 0.9, notes: 'D3:7' }, { by: 'strings', level: 0.7, notes: 'Eb4:7' }, { by: 'timpani', level: 1, notes: 'D3 D3:4' }, { by: 'bells', level: 0.6, notes: 'r D4:5' }],
     drums: [{ hit: 'bassDrum', at: 0, level: 0.9 }, { hit: 'taikoLow', at: 1, level: 1 }],
+  },
+  brawlWon: {
+    bpm: 144,
+    parts: [
+      { by: 'trumpet', level: 0.8, notes: 'B4:.5 B4:.5 B4 E5 G#5 B5:4' }, { by: 'trombone', level: 0.7, notes: 'G#3:.5 G#3:.5 G#3 B3 E4 G#4:4' }, { by: 'timpani', level: 0.7, notes: 'B2 B2 E3 B2 E3:3' },
+      // Nobody comes out of it with much dignity.
+      { by: 'bassoon', level: 0.7, notes: 'r:8 B2 E2:2' },
+    ],
+    drums: [{ hit: 'crash', at: 4, level: 0.4 }, { hit: 'bassDrum', at: 4, level: 0.6 }],
   },
   born: {
     bpm: 120,

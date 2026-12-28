@@ -90,6 +90,39 @@ export function grunt(v: Voice, kind: 'effort' | 'ouch' | 'down' | 'hey', r: Rng
   return finish(out, 0.8);
 }
 
+/** Advice for somebody who is in a fight. */
+export function shout(v: Voice, r: Rng): Sound {
+  const high = 1.9 + r() * 0.4, first = 0.13 + r() * 0.05, second = 0.24 + r() * 0.12;
+  return finish(speak(first + second + 0.08, [
+    { at: 0.01, length: first, from: pickOne(VOWELS, r), to: pickOne(VOWELS, r), pitch: v.pitch * high * 0.88, start: 'stop', level: 0.8 },
+    { at: 0.02 + first, length: second, from: pickOne([VOWELS[0], VOWELS[3], VOWELS[4]], r), to: VOWELS[0], pitch: v.pitch * high, start: 'stop', level: 1 },
+  ], v, r), 0.8);
+}
+
+/** A howl, and then what is left of the breath in three pieces. */
+export function sob(v: Voice, r: Rng): Sound {
+  const howl = 0.75 + r() * 0.25;
+  return finish(speak(howl + 0.85, [
+    { at: 0.01, length: howl * 0.4, from: VOWELS[5], to: VOWELS[0], pitch: v.pitch * 1.9, start: 'open', level: 0.9 },
+    { at: howl * 0.32, length: howl * 0.68, from: VOWELS[0], to: VOWELS[5], pitch: v.pitch * 1.45, start: 'open', level: 1 },
+    ...[0, 1, 2].map((i): Syllable => ({ at: howl + 0.06 + i * 0.22, length: 0.15, from: VOWELS[6], to: VOWELS[5], pitch: v.pitch * (1.5 - i * 0.12), start: 'hiss', level: 0.6 - i * 0.1 })),
+  ], v, r), 0.8);
+}
+
+/** Everybody says "ooh" at once, and means it. */
+export function gasping(people: number, r: Rng): Sound {
+  const out = silence(1.7);
+  for (let i = 0; i < people; i++) {
+    const v = voiceOf(Math.floor(r() * 900)), length = 0.9 + r() * 0.5;
+    const s = speak(length, [
+      { at: 0, length: length * 0.4, from: VOWELS[3], to: VOWELS[5], pitch: v.pitch * 1.75, start: 'open', level: 1 },
+      { at: length * 0.25, length: length * 0.75, from: VOWELS[5], to: VOWELS[5], pitch: v.pitch * 1.15, start: 'open', level: 0.9 },
+    ], v, r);
+    add(out, finish(s, 0.4 + r() * 0.5), r() * 0.14);
+  }
+  return filter(out, 'low', 3800);
+}
+
 /** A crowd that is pleased: `people` voices going up and coming down again, and clapping. */
 export function cheering(seconds: number, people: number, r: Rng): Sound {
   const out = silence(seconds);
@@ -115,6 +148,16 @@ export function cheering(seconds: number, people: number, r: Rng): Sound {
   const most = out.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
   add(out, finish(filter(claps, 'high', 700), most * 0.75));
   return finish(filter(out, 'low', 6500), 0.9, 0.5);
+}
+
+/** A ring of people with opinions about a fight. Goes round for ever. */
+export function rowdy(seconds: number, people: number, r: Rng): Sound {
+  const out = silence(seconds + 1);
+  for (let i = 0; i < people; i++) {
+    const v = voiceOf(Math.floor(r() * 900)), distance = 0.3 + r() * 0.7;
+    for (let at = r(); at < seconds; at += 0.7 + r() * 1.5) add(out, r() < 0.6 ? shout(v, r) : babble(v, 'cross', r, 4), at, distance * 0.3);
+  }
+  return loop(filter(out, 'low', 2400), 1, 0.7);
 }
 
 /** Many conversations at once, none of them close by. Goes round for ever. */
