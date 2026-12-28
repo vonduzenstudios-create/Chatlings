@@ -43,6 +43,12 @@ export type Clip =
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
+  /** Standing, with a bowl and spoon that come by themselves. */
+  | 'eat'
+  /** Tiptoeing like a cartoon burglar. Speed 1 is 0.8 m/s. */
+  | 'sneak'
+  /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
+  | 'shuffle'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
@@ -52,7 +58,7 @@ export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */

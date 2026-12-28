@@ -1,6 +1,6 @@
 import type { Clip } from '../../shared';
 import type { Mood } from './body';
-import { ROD_TILT } from './held';
+import { BOWL, ROD_TILT } from './held';
 import { B, HIP_Y, type Pose } from './rig';
 
 /**
@@ -13,7 +13,7 @@ export interface ClipInfo {
   once?: boolean;
   mood: Mood;
   /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle';
+  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl';
   /** The hands are busy or the item would look wrong, so what they hold is put away. */
   empty?: boolean;
   pose(p: Pose, u: number, t: number): void;
@@ -579,6 +579,67 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       const y = 0.84 + p.root.dy;
       p.handL = { x: 0.25, y, z: 0.32, bend: [0.8, -0.7, -0.4] };
       p.handR = { x: -0.25, y, z: 0.32, bend: [-0.8, -0.7, -0.4] };
+    },
+  },
+  eat: {
+    seconds: 3, mood: 'happy', tool: 'bowl',
+    pose(p, u, t) {
+      stand(p, u);
+      // Dip, lift, in it goes, and a moment to enjoy it.
+      const up = key(u, [[0, 0], [0.12, 0], [0.32, 1], [0.44, 1], [0.6, 0], [1, 0]]), stir = up < 0.02 ? 1 : 0;
+      p.chest.set(0.05);
+      p.head.set(0.2 - up * 0.1 + (u > 0.46 && u < 0.86 ? 0.025 * sin(u, 9) : 0), up * -0.06);
+      p.handL = { x: BOWL[0] + 0.05, y: BOWL[1] - 0.045 + p.hips.dy, z: BOWL[2] - 0.02, bend: [1, -0.6, -0.3] };
+      p.handR = { x: -0.1 - up * 0.07 + stir * 0.012 * sin(u, 4), y: 0.985 + up * 0.135, z: 0.38 + up * 0.05, bend: [-1, -0.35, -0.2] };
+      // The spoon points back at its owner.
+      p.aim = { tilt: -0.5 + up * 0.85, turn: 2.05 + up * 0.15 };
+      blink(p, t, [1.15, 1.3, 2.6]);
+    },
+  },
+  sneak: {
+    // Each foot is down for 60% of the clip and covers 0.53 m, which keeps it planted at 0.8 m/s.
+    seconds: 1.1, mood: 'gasp', empty: true,
+    pose(p, u, t) {
+      const foot = (at: number) => {
+        const q = ((at % 1) + 1) % 1;
+        if (q < 0.6) return { y: 0.15, z: 0.264 * (1 - (2 * q) / 0.6), pitch: 0.55 };
+        const k = (q - 0.6) / 0.4;
+        return { y: 0.15 + 0.27 * Math.sin(Math.PI * k), z: 0.264 * (-1 + 2 * soft(k)), pitch: 0.55 + 0.45 * Math.sin(Math.PI * k) };
+      };
+      const l = foot(u), r = foot(u + 0.5);
+      p.footL = { x: 0.07, y: l.y, z: l.z };
+      p.footR = { x: -0.07, y: r.y, z: r.z };
+      p.flatL = l.pitch;
+      p.flatR = r.pitch;
+      p.root.dy = -0.05 + 0.035 * cos(u, 2, 0.05);
+      p.hips.dy = -0.06;
+      p.hips.set(0.16, sin(u, 1, 0.25) * 0.16, sin(u) * 0.05);
+      p.chest.set(0.4 + 0.04 * cos(u, 2), -sin(u, 1, 0.25) * 0.2);
+      // Looks where it is going, then over one shoulder and the other.
+      p.head.set(-0.42, sin(u) * 0.38, sin(u) * 0.08);
+      // Paws up, one after the other.
+      const paw = (side: 1 | -1, k: number) => ({ x: side * 0.27, y: 0.93 + 0.09 * k, z: 0.52 - 0.05 * k, bend: [side * 0.9, -0.5, -0.2] as [number, number, number] });
+      p.handL = paw(1, sin(u, 1, 0.1));
+      p.handR = paw(-1, -sin(u, 1, 0.1));
+      p.t[B.handL].x = p.t[B.handR].x = 1.1;
+      p.brows.dy = 0.014;
+      blink(p, t, [0.5]);
+    },
+  },
+  shuffle: {
+    // Quick little steps of 0.18 m on bent knees.
+    seconds: 0.4, mood: 'calm', empty: true,
+    pose(p, u) {
+      stride(p, u, 0.055, 0.045, 0.55, 0.11);
+      p.root.z = 0.055 * sin(u);
+      p.root.y = 0.05 * sin(u, 1, 0.25);
+      p.root.dy = 0.012 * cos(u, 2);
+      p.hips.dy = -0.2;
+      p.hips.x = 0.2;
+      p.chest.set(0.25);
+      p.head.set(-0.4);
+      p.arm('L', 1.2, 0.3, 1.1);
+      p.arm('R', 1.2, 0.3, 1.1);
     },
   },
   load: {
