@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME, ISLAND_PLAN } from '../arena/island';
+import { ISLAND_NAME } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from '../sim/events';
@@ -17,7 +17,7 @@ function film(seed: number) {
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   const world = makeWorld();
-  const director = new Director(feed, [...world.blockers, ...ISLAND_PLAN.blockers], new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
+  const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random });
   return { sim, feed, director };
 }
 
@@ -184,8 +184,11 @@ it('names someone only when the main camera has them in view, also after flying 
     const who = subjects.length ? feed.people[subjects[0]] : null;
     if (!who || !caption.startsWith(who.name)) continue;
     named++;
+    // The shape of the main picture on the stream (src/ui/layout.ts), which the page sets when it draws.
+    director.mainCamera.aspect = 1456 / 1008;
+    director.mainCamera.updateProjectionMatrix();
     const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.15);
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
     expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);

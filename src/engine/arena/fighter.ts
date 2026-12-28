@@ -1,0 +1,97 @@
+import type { ItemId } from '../../shared';
+import type { Character } from '../sim/character';
+import type { Aim, Missile, SupplyKind } from './weapons';
+
+export type Stage = 'rising' | 'dropping' | 'fighting' | 'down' | 'leaving' | 'returning';
+/**
+ * What a fighter is up to. `flee` is from the storm, `escape` from somebody.
+ * Someone with a bow hunts from a distance, and someone in hiding may be getting their breath back.
+ */
+export type Mode = 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
+export type FighterPose =
+  | 'float' | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'cheer'
+  | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up';
+
+/** Something in the air, or that was a moment ago. */
+export interface Shot {
+  missile: Missile;
+  /** Game times that it leaves the hand and comes down. */
+  at: number;
+  lands: number;
+  /** Where it comes down, and who it hits there, if anyone. */
+  x: number; y: number; z: number;
+  hits: number | null;
+}
+
+/** Someone who is away in the arena. While this exists it owns where they are; their life in town waits for them. */
+export interface Fighter {
+  c: Character;
+  stage: Stage;
+  /** When this stage began, and how long after the others this one starts. */
+  since: number;
+  delay: number;
+  visible: boolean;
+  pose: FighterPose;
+  /** Metres per second right now. */
+  speed: number;
+  health: number;
+  weapon: ItemId | null;
+  /** A good day or a bad one. Bold people hit a little harder, which makes up for the trouble they run into. */
+  form: number;
+  /** Likely to hide until the crowd thins out. */
+  shy: boolean;
+  /** Runs at people from further away. */
+  sight: number;
+  /** With less health than this they try to get away. 0 for those who never would. */
+  nerve: number;
+  mode: Mode;
+  goal: { x: number; z: number };
+  supply: Supply | null;
+  foe: Fighter | null;
+  attackers: number;
+  thinkAt: number;
+  /** Can't do anything else until then: mid-swing, or reeling from a blow. */
+  busyUntil: number;
+  strikeAt: number;
+  /** When the swing under way connects, or 0. */
+  landsAt: number;
+  /** When the arrow on the string leaves it, or 0. */
+  leavesAt: number;
+  aim: Aim | null;
+  /** The last thing they shot or threw. */
+  shot: Shot | null;
+  /** Is there nothing between them and whoever they want to shoot? */
+  clear: boolean;
+  hitBy: Fighter | null;
+  hitAt: number;
+  /** Which hit from afar they have already made up their mind about. */
+  answered: number;
+  /** How long someone running for their life keeps up the sprint, and when they could do it again. */
+  windedAt: number;
+  restedAt: number;
+  /** How far they go after this foe, and for how long. */
+  leash: number;
+  chaseUntil: number;
+  /** Someone they have had enough of for now. */
+  bored: Fighter | null;
+  boredUntil: number;
+  /** Jumped out of a hiding place: until then their next blow comes as a surprise. */
+  surpriseUntil: number;
+  /** Lying on the ground, where nobody hits them, until then. */
+  upAt: number;
+  /** Still rolling or being thrown: metres per second, until `slideUntil`. */
+  slideX: number; slideZ: number;
+  slideUntil: number;
+  /** Seconds spent hidden with somebody close by. Good practice. */
+  lurked: number;
+  knockouts: number;
+  armed: boolean;
+  cell: number;
+  /** Which way they faced in the town. */
+  faced: number;
+}
+
+export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: ItemId[] }
+
+export const HEALTH = 100;
+export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);

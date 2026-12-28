@@ -1,5 +1,5 @@
 import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
-import type { Fighter } from '../arena/battle';
+import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { RoutePoint } from './lanes';
 import type { Spot } from './world';
