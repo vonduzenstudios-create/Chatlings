@@ -27,13 +27,14 @@ export interface Surroundings {
 }
 
 const HEAD = 1.35;
+const LYING = 0.5;
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 const approach = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 
 /** The middle of the group, at chest height. */
 export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THREE.Vector3 {
   out.set(0, 0, 0);
-  for (const id of ids) { const p = s.people[id]; out.x += p.x; out.y += p.y + HEAD + s.lift(id); out.z += p.z; }
+  for (const id of ids) { const p = s.people[id]; out.x += p.x; out.y += p.y + (p.pose === 'sleep' ? LYING : HEAD) + s.lift(id); out.z += p.z; }
   return out.divideScalar(ids.length);
 }
 
@@ -209,6 +210,9 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
   ],
 };
+
+/** The campfire on the beach, for when people sleep around it. */
+export const CAMPFIRE_AT_NIGHT = { from: { eye: V(-19, 6, 61), at: V(-13, 0, 49.6) }, to: { eye: V(-9, 3.6, 57.5), at: V(-13, 0.2, 49.2) } };
 
 /** The station from the town side, for when the train stands between it and the sea. */
 export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2, 33) }, to: { eye: V(-19, 4.2, 26), at: V(-10, 1.6, 33) } };

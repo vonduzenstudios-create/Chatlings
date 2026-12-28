@@ -17,6 +17,8 @@ export interface World {
   nodes: PathNode[];
   /** Places to stand, the best ones first. */
   spots: Record<PlaceId, Spot[]>;
+  /** Round the campfire on the beach: seats on the logs, then places to lie down. */
+  camp: Spot[];
   /** One front-door node per house. */
   homes: number[];
   blockers: Blocker[];
@@ -31,8 +33,9 @@ export const RAIL_Z = 35.5;
 /** The paved square in the middle of town, where two streets are closed to cars. */
 export const SQUARE = { x0: -19.75, x1: 19.75, z0: -4.25, z1: 21.75, y: 0.1 };
 export const inSquare = (x: number, z: number) => x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1;
-/** The monument in the middle of the square, with water round it. People sit on its edge, just inside r. */
+/** The monument in the middle of the square, with water round it. People sit on its edge. */
 export const FOUNTAIN = { x: 0, z: 8.75, r: 6.6 };
+export const CAMPFIRE = { x: -13, z: 49.4 };
 export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 export const SHORE_Z = 52.5;
 export const PLATFORM = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
@@ -256,21 +259,23 @@ export function makeWorld(seed = 7): World {
   for (const [along, out, turn] of [[-0.6, -1.05, 0], [0.6, -1.05, 0], [0, 1.6, Math.PI], [1.7, 0.2, 0], [1.1, 1.7, Math.PI], [-1.1, 1.7, Math.PI]])
     for (const s of stalls) spots.market.push({ x: s.x - s.side * out, y, z: s.z + along, node: out < 0 ? s.back : s.front, heading: (-s.side * Math.PI) / 2 + turn, place: 'market' });
 
-  for (const a of [35, 75, 120]) for (const side of [-1, 1]) {
+  // The sides stay open, for people to gather and for a fight now and then.
+  for (const a of [28, 60, 120]) for (const side of [-1, 1]) {
     const p = round((side * a * Math.PI) / 180, 13.4);
     put('string_lights', p.x, p.z, { y, yaw: (side * a * Math.PI) / 180 + Math.PI });
   }
   const nearest = (p: { x: number; z: number }) => [...onSquare, ...ring].reduce((a, b) => (Math.hypot(nodes[b].x - p.x, nodes[b].z - p.z) < Math.hypot(nodes[a].x - p.x, nodes[a].z - p.z) ? b : a));
-  for (const a of [18, 54, 106]) for (const side of [-1, 1]) {
+  for (const a of [14, 44]) for (const side of [-1, 1]) {
     const angle = (side * a * Math.PI) / 180, p = round(angle, 11.4);
     seats('bench', p.x, y, p.z, angle + Math.PI, nearest(p), 'square');
     for (const k of [-1, 1]) put('planter', p.x + Math.cos(angle) * k * 1.6, p.z - Math.sin(angle) * k * 1.6, { y, yaw: angle });
   }
+  for (const x of [-8.1, 8.1]) seats('bench', x, y, 20.9, Math.PI, nearest({ x, z: 20.9 }), 'square');
   for (const [x, z] of [[-17.9, -1.9], [-8.3, -2.6], [-7.9, -5.4]]) seats('parasol_table', x, y, z, r() * 6, tavernDoor, 'tavern');
   for (const side of [-1, 1]) {
     for (const x of [6, 10, 16.6]) put('tree_street', side * x, 21, { y, scale: 0.95 });
     put('tree_street', side * 8.2, -8, { scale: 1.1 });
-    for (const [x, z] of [[3.6, 21], [4.4, -3.4], [19.2, 21]]) put('banner', side * x, z, { y });
+    for (const [x, z] of [[3.2, 21], [4.7, -3.6], [19.2, 21]]) put('banner', side * x, z, { y });
     for (const [x, z] of [[9.2, -2.6], [13.4, 21], [19.1, 0.9]]) put('street_lamp', side * x, z, { y });
     // Behind the buildings.
     for (const [x, z] of [[8.6, -12.5], [12.4, -13.6], [17.9, -12.2]]) tree(side * x, z, 0.8 + r() * 0.2);
@@ -290,7 +295,7 @@ export function makeWorld(seed = 7): World {
     if (p.z < 1.2 || p.z > 20.4 || things.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.model === 'market_stall' ? 2.4 : 1.15))) continue;
     inSquareSpots.push({ ...p, y, node: nearest(p), heading: angle + (r() < 0.75 ? Math.PI : 0) + (r() - 0.5) * 1.4, place: 'square' });
   }
-  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2.2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
+  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
   // People spread out over the square, a little thicker by the water.
   const order = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
   spots.square.push(...inSquareSpots.sort((a, b) => order.get(a)! - order.get(b)!));
@@ -346,8 +351,21 @@ export function makeWorld(seed = 7): World {
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
   for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58, 70]) put('tree_palm', x + r() * 3, 44.6 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
   for (const x of [-24, 13, 40, 63]) put('rowboat', x, 49.1, { y: -0.3, yaw: Math.PI + (r() - 0.5) });
-  put('campfire', -13, 49.4, { y: -0.3 });
-  for (const [dx, dz, yaw] of [[-1.7, 0, Math.PI / 2], [1.7, 0, -Math.PI / 2], [0, -1.7, 0]]) put('log', -13 + dx, 49.4 + dz, { y: -0.3, yaw });
+  put('campfire', CAMPFIRE.x, CAMPFIRE.z, { y: -0.3 });
+  const camp: Spot[] = [];
+  const campSpot = (x: number, y: number, z: number, more: { sit?: boolean } = {}) => {
+    // Come from the outside, not across the fire.
+    const node = sand.reduce((a, b) => (Math.abs(nodes[b].x - x) < Math.abs(nodes[a].x - x) ? b : a));
+    camp.push({ x, y, z, node, heading: Math.atan2(CAMPFIRE.x - x, CAMPFIRE.z - z), place: 'beach', ...more });
+  };
+  for (const [dx, dz, yaw] of [[-1.7, 0, Math.PI / 2], [1.7, 0, -Math.PI / 2], [0, -1.7, 0]]) {
+    const x = CAMPFIRE.x + dx, z = CAMPFIRE.z + dz;
+    put('log', x, z, { y: -0.3, yaw });
+    for (const s of MODELS.log.anchors.seat) campSpot(x + s.x * Math.cos(yaw), -0.3 + s.y - SEAT, z - s.x * Math.sin(yaw), { sit: true });
+  }
+  // Lying with their feet to the fire, between the path along the sand and the water.
+  for (const column of [0, 1, 2]) for (const dz of [0, 1.45, -1.3]) for (const side of [-1, 1])
+    campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
   for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 43.6 + r() * 1.6, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
 
   // Waiting for the bus, and goods beside the platform.
@@ -372,7 +390,7 @@ export function makeWorld(seed = 7): World {
     if (onStreet(at, z, 2) && !inSquare(at, z)) put('street_lamp', at, z);
   }
 
-  return { placements, nodes, spots, homes, blockers: placements.flatMap(toBlocker) };
+  return { placements, nodes, spots, camp, homes, blockers: placements.flatMap(toBlocker) };
 }
 
 function toBlocker(p: Placement): Blocker[] {

@@ -56,6 +56,22 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - Only the town that started last may save. A version from before saving can't connect to the database any more once there are saves. To go back to one, or to start with an empty town, delete everything in `private.saves` first.
 - Pretend chat is never saved.
 
+## Nights
+
+`src/engine/sim/night.ts` has the numbers: when people go to bed and get up, how many stay up, and who has no home.
+
+- `abed` means in bed for the night. `asleep` is something else: a player who has said nothing for half an hour.
+- A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
+- Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
+
+## The town plan
+
+`src/engine/sim/world.ts` says what stands where. When you change it:
+
+- A home is saved as the number of its front door, so doors must keep their numbers. Add new ones after the last. `world.test.ts` has the list. A house can move, as five did for the square: its door takes the number along.
+- `STREETS` is every stretch that is open to cars. The roads, the traffic, the sound of footsteps and the street fights all read it. `SQUARE` is the paved part without cars.
+- The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+
 ## Chat
 
 The page address picks where chat comes from:

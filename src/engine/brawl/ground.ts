@@ -47,11 +47,12 @@ export class Ground {
     const s = Math.abs(Math.sin(p.yaw)), c = Math.abs(Math.cos(p.yaw));
     // Only a trunk or a mast reaches the ground.
     const tree = p.model.startsWith('tree_') || p.model === 'string_lights';
+    const round = p.model === 'monument';
     const halfX = (tree ? TRUNK : ((w * c + d * s) / 2) * p.scale) + BODY;
     const halfZ = (tree ? TRUNK : ((w * s + d * c) / 2) * p.scale) + BODY;
     for (let i = Math.floor((p.x - halfX - X0) / CELL); i <= (p.x + halfX - X0) / CELL; i++)
       for (let j = Math.floor((p.z - halfZ - Z0) / CELL); j <= (p.z + halfZ - Z0) / CELL; j++)
-        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS) this.solid[j * COLUMNS + i] = 1;
+        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS && !(round && Math.hypot(X0 + (i + 0.5) * CELL - p.x, Z0 + (j + 0.5) * CELL - p.z) > halfX)) this.solid[j * COLUMNS + i] = 1;
   }
 
   /** Does something stand here? Lamps and benches count, water doesn't. */

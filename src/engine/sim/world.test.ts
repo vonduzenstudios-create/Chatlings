@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../../shared';
 import { Ground } from '../brawl/ground';
+import { findSite } from '../brawl/site';
 import { Traffic } from '../view/traffic';
 import { Sim } from './sim';
 import { findPath, FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
@@ -33,8 +34,8 @@ describe('the square', () => {
   it('has room for a crowd, spread out over all of it', () => {
     expect(square.length).toBeGreaterThan(80);
     expect(market.length).toBeGreaterThan(50);
-    // The first ones to come don't all end up in one corner.
-    const quarters = new Set(square.slice(0, 14).map((s) => `${s.x > FOUNTAIN.x} ${s.z > FOUNTAIN.z}`));
+    // The first twenty to come don't all end up in one corner.
+    const quarters = new Set(square.slice(0, 20).map((s) => `${s.x > FOUNTAIN.x} ${s.z > FOUNTAIN.z}`));
     expect(quarters.size).toBe(4);
   });
 
@@ -46,6 +47,13 @@ describe('the square', () => {
       if (!s.sit) expect(near.map((p) => p.model)).toEqual([]);
     }
     expect(square.filter((s) => !s.sit && ground.at(s.x, s.z) !== null).length).toBeGreaterThan(50);
+  });
+
+  it('leaves room for a street fight and its ring of bystanders', () => {
+    const ground = new Ground(world);
+    const some = square.filter((_, i) => i % 3 === 0);
+    const sites = some.map((s) => findSite(ground, world.blockers, s, { x: s.x + 0.8, z: s.z })).filter((site) => site && site.ring.length > 15);
+    expect(sites.length).toBeGreaterThan(some.length * 0.6);
   });
 
   it('sees nobody walk through the water or the town hall', () => {
@@ -71,4 +79,27 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
   for (const p of world.placements) if (p.model === 'street_lamp') expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+});
+
+it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {
+  const sim = new Sim({ residents: 2 });
+  const [a, b] = sim.characters;
+  const [s, t] = world.spots.square.filter((spot) => spot.sit);
+  const sitDown = () => {
+    for (const [c, spot] of [[a, s], [b, t]] as const) {
+      const { x, z, heading } = spot;
+      Object.assign(c, { spot, phase: 'doing', inside: false, social: null, offX: 0, offZ: 0, baseX: x, baseZ: z, x, z, heading });
+    }
+  };
+  const moved = () => Math.hypot(a.x - s.x, a.z - s.z);
+  const seen = { chat: 0, argue: 0 };
+  for (let i = 0; i < 40; i++) {
+    sitDown();
+    sim.meet(a, b);
+    const { kind } = a.social!;
+    seen[kind]++;
+    expect(moved() > 0.5).toBe(kind === 'argue');
+    if (kind === 'chat') expect(a.heading).toBe(s.heading);
+  }
+  expect(Math.min(seen.chat, seen.argue)).toBeGreaterThan(0);
 });
