@@ -9,7 +9,8 @@ import { RESIDENT_NAMES } from './names';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { minutesForNext, winChance } from './skills';
 import { Ticker } from './ticker';
-import { findPath, FOUNTAIN, makeWorld, type Spot, type World } from './world';
+import { trainAt, TRAIN_LENGTH } from './transit';
+import { findPath, FOUNTAIN, makeWorld, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -19,6 +20,8 @@ export interface Moment {
   caption: string;
   place: string;
 }
+
+const CHEERS = new Set<Moment['kind']>(['catch', 'loot', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
 const SIDEWALK = 3.15;
@@ -95,7 +98,7 @@ export class Sim {
     c.activity = 'hangout';
     c.phase = 'doing';
     c.doingUntil = this.time + 12;
-    this.emit(PRIORITY.big, 'born', [c], 'was born in the town square', { group: 'born' });
+    this.emit(PRIORITY.big, 'born', [c], 'was born in the town square', { group: 'born', plural: 'were born in the town square' });
     this.moment({ kind: 'birth', score: 90, subjects: [c.id], caption: `${name} has just been born`, place: PLACE_NAMES.square });
     return c;
   }
@@ -227,6 +230,10 @@ export class Sim {
   }
 
   private walk(c: Character, dt: number) {
+    if (this.trainInTheWay(c)) {
+      c.moving = false;
+      return;
+    }
     let left = c.walkSpeed * dt;
     c.moving = true;
     while (left > 0 && c.route.length) {
@@ -254,6 +261,20 @@ export class Sim {
     }
     if (!c.route.length) this.arrive(c);
     this.place(c);
+  }
+
+  /** Stop at the level crossing when the train is there or about to be. */
+  private trainInTheWay(c: Character): boolean {
+    const next = c.route[0];
+    if (!next || Math.abs(next.z - c.baseZ) < 3) return false;
+    const gap = c.baseZ - RAIL_Z;
+    const towards = Math.sign(next.z - c.baseZ) === -Math.sign(gap);
+    if (!towards || Math.abs(gap) < 3 || Math.abs(gap) > 4) return false;
+    for (let ahead = 0; ahead <= 5; ahead++) {
+      const t = trainAt(this.time + ahead);
+      if (t.running && c.baseX > t.x - TRAIN_LENGTH - 4 && c.baseX < t.x + 4) return true;
+    }
+    return false;
   }
 
   private place(c: Character) {
@@ -339,7 +360,7 @@ export class Sim {
       derby.scores.set(c.id, weight);
       if (weight > leader && leader > 0) {
         this.emit(PRIORITY.big, 'event-lead', [c], `took the derby lead with ${article(kind.name)} ${kind.name} of ${weight.toFixed(1)} lb`);
-        this.moment({ kind: 'catch', score: 74, subjects: [c.id], caption: `${c.name} takes the derby lead`, place: this.placeOf(c) });
+        this.moment({ kind: 'catch', score: 74, subjects: [c.id], caption: `${c.name} took the derby lead`, place: this.placeOf(c) });
         return;
       }
     }
@@ -498,8 +519,8 @@ export class Sim {
   private tell(e: GameEvent) { for (const l of this.listeners) l(e); }
 
   /** Record something that happened: on the ticker, in diaries, and to anyone listening. */
-  private emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra: Pick<GameEvent, 'group' | 'skill' | 'level' | 'item'> = {}) {
-    this.ticker.push({ priority, names: who.map((c) => c.name), text, group: extra.group }, this.time);
+  private emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, { plural, ...extra }: Pick<GameEvent, 'group' | 'skill' | 'level' | 'item'> & { plural?: string } = {}) {
+    this.ticker.push({ priority, names: who.map((c) => c.name), text, plural, group: extra.group }, this.time);
     this.tell({ at: this.time, kind, who: who.map(personRef), text, place: this.placeOf(who[0]), priority, ...extra });
     if (who.length === 2) {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
@@ -515,6 +536,7 @@ export class Sim {
   }
 
   private moment(m: Moment) {
+    if (CHEERS.has(m.kind)) for (const id of m.subjects) this.characters[id].cheerUntil = this.time + 5;
     // Stay bounded even when nobody is collecting, as in tests.
     if (this.moments.length > 200) this.moments.shift();
     this.moments.push(m);
@@ -596,7 +618,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), moving: false,
       activity: 'home', phase: 'doing', ordered: false, doingUntil: 0, nextResult: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), inside: false,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, lastSeen: -Infinity, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cheerUntil: 0, diary: [],
     };
     this.characters.push(c);
     if (userId) this.byUser.set(userId, c);

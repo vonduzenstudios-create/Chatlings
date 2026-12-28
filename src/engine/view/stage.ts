@@ -1,0 +1,167 @@
+import * as THREE from 'three';
+import type { Clip, FigureLook, Models } from '../../shared';
+import type { Person, Pose } from '../feed';
+import type { World } from '../sim/world';
+import { dayTimeAt, Sky } from './sky';
+import { makeTerrain } from './terrain';
+import { Traffic } from './traffic';
+
+export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
+
+const WALK_CLIP_SPEED = 1.5;
+const DROP_TIME = 4.5;
+const DROP_FROM = 13;
+const BEAM_TIME = 8;
+
+interface Arrival { start: number; beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+
+/** The 3D world on screen: one scene, drawn once for each camera. */
+export class Stage {
+  readonly scene = new THREE.Scene();
+  dayTime = 0;
+  private renderer: THREE.WebGLRenderer;
+  private terrain = makeTerrain();
+  private sky: Sky;
+  private traffic: Traffic;
+  private figures: { index: number; rev: number; clip: string; visible: boolean }[] = [];
+  private arrivals = new Map<number, Arrival>();
+
+  constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.autoClear = false;
+    this.sky = new Sky(this.scene);
+    this.scene.add(this.terrain.object, this.sky.object, models.field.object, models.crowd.object);
+    for (const p of world.placements) models.field.add(p.model, p);
+    this.traffic = new Traffic(models.field);
+  }
+
+  /** Show a newborn coming down from the sky on a beam of light. */
+  welcome(id: number, time: number) {
+    const beam = new THREE.Mesh(BEAM, beamMaterial());
+    beam.visible = false;
+    this.scene.add(beam);
+    this.arrivals.set(id, { start: time, beam });
+  }
+
+  /** How far above their feet's resting place someone is still floating. */
+  liftOf(id: number, time: number): number {
+    const a = this.arrivals.get(id);
+    if (!a) return 0;
+    const t = Math.min(1, Math.max(0, (time - a.start) / DROP_TIME));
+    return DROP_FROM * (1 - t) ** 2;
+  }
+
+  update(dt: number, time: number, people: readonly Person[]) {
+    this.dayTime = dayTimeAt(time);
+    this.sky.update(this.dayTime, time, this.terrain);
+    this.models.field.setNight(this.sky.night);
+    this.traffic.update(dt, time, people);
+    for (const p of people) this.dress(p, time);
+    for (const [id, a] of this.arrivals) {
+      const age = time - a.start;
+      const p = people[id];
+      a.beam.visible = true;
+      a.beam.position.set(p.x, p.y, p.z);
+      a.beam.material.uniforms.strength.value = Math.min(1, age * 2) * Math.min(1, Math.max(0, (BEAM_TIME - age) / 2.5));
+      a.beam.material.uniforms.time.value = time;
+      if (age > BEAM_TIME) {
+        this.scene.remove(a.beam);
+        a.beam.material.dispose();
+        this.arrivals.delete(id);
+      }
+    }
+    this.models.field.update(dt);
+    this.models.crowd.update(dt);
+  }
+
+  private dress(p: Person, time: number) {
+    const { crowd } = this.models;
+    let f = this.figures[p.id];
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true };
+    if (f.rev !== p.rev) {
+      f.rev = p.rev;
+      crowd.setLook(f.index, lookOf(p));
+    }
+    if (f.visible !== p.visible) {
+      f.visible = p.visible;
+      crowd.setVisible(f.index, p.visible);
+    }
+    if (!p.visible) return;
+    const lift = this.liftOf(p.id, time);
+    crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    const clip = lift > 0.05 ? 'float' : clipFor(p.pose, p.id, time);
+    if (clip !== f.clip) {
+      f.clip = clip;
+      crowd.play(f.index, clip, { fade: 0.25, speed: clip === 'walk' ? p.speed / WALK_CLIP_SPEED : 1 });
+    }
+  }
+
+  render(views: View[]) {
+    const { renderer, canvas } = this;
+    const box = canvas.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    const w = Math.round(box.width), h = Math.round(box.height);
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) renderer.setSize(w, h, false);
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    renderer.shadowMap.needsUpdate = true;
+    for (const { element, camera } of views) {
+      const r = element.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const y = box.bottom - r.bottom;
+      renderer.setViewport(r.left - box.left, y, r.width, r.height);
+      renderer.setScissor(r.left - box.left, y, r.width, r.height);
+      camera.aspect = r.width / r.height;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      this.models.field.prepare(camera);
+      this.models.crowd.prepare(camera);
+      renderer.render(this.scene, camera);
+    }
+  }
+
+  get sunDirection() { return this.sky.sunDirection; }
+  get info() { return this.renderer.info; }
+}
+
+function lookOf(p: Person): FigureLook {
+  return { appearance: p.appearance, gear: p.gear, tool: p.pose === 'fish' ? 'fishing-rod' : p.pose === 'carry' ? 'crate' : null };
+}
+
+/** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
+function clipFor(pose: Pose, id: number, time: number): Clip {
+  const turn = (every: number) => Math.floor((time + id * 1.37) / every) * 7919 + id * 104729;
+  switch (pose) {
+    case 'walk': return 'walk';
+    case 'fish': return 'fish';
+    case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
+    case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
+    case 'carry': return 'carry';
+    case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
+    case 'argue': return 'argue';
+    case 'scuffle': return (['punch', 'hit', 'kick', 'punch'] as const)[turn(1.2) % 4];
+    case 'cheer': return 'cheer';
+    case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
+  }
+}
+
+const BEAM = new THREE.CylinderGeometry(0.75, 1.15, 90, 24, 1, true).translate(0, 45, 0);
+
+function beamMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { strength: { value: 0 }, time: { value: 0 } },
+    vertexShader: `varying vec2 at; varying vec3 n, eye; void main() {
+      at = uv; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); eye = normalize(-p.xyz); gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform float strength, time; varying vec2 at; varying vec3 n, eye; void main() {
+      float core = pow(abs(dot(normalize(n), normalize(eye))), 1.6);
+      float dust = .8 + .2 * sin(at.y * 160. + time * 6. + sin(at.x * 25.) * 2.);
+      gl_FragColor = vec4(vec3(1., .88, .6) * core * dust * strength * .55 * smoothstep(1., .25, at.y), 1.); }`,
+  });
+}

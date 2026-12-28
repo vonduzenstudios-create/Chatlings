@@ -1,0 +1,248 @@
+import * as THREE from 'three';
+import type { PlaceId, Vec3 } from '../../shared';
+import type { Person } from '../feed';
+import { CAR_SPACING, trainAt } from '../sim/transit';
+import { clearView, RAIL_Z, type Blocker } from '../sim/world';
+import { groundHeight } from '../view/terrain';
+
+/** Camera moves. A rig is asked once a frame where the camera should be. */
+
+export interface Pose { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
+
+export interface Rig {
+  /** `t` is seconds since the shot began. Writes into `out`. */
+  move(t: number, dt: number, out: Pose): void;
+}
+
+/** What the rigs may know about the world. */
+export interface Surroundings {
+  people: readonly Person[];
+  blockers: Blocker[];
+  sun: THREE.Vector3;
+  /** Game time. */
+  time(): number;
+  /** Extra height of someone who is still floating down. */
+  lift(id: number): number;
+  random(): number;
+}
+
+const HEAD = 1.35;
+const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const approach = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
+
+/** The middle of the group, at chest height. */
+export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THREE.Vector3 {
+  out.set(0, 0, 0);
+  for (const id of ids) { const p = s.people[id]; out.x += p.x; out.y += p.y + HEAD + s.lift(id); out.z += p.z; }
+  return out.divideScalar(ids.length);
+}
+
+/** Follows a focus point softly, but never lets a teleport smear across the screen. */
+class Tracker {
+  readonly point: THREE.Vector3;
+  private goal = new THREE.Vector3();
+  constructor(private s: Surroundings, private ids: number[], private seconds: number) { this.point = focusOf(s, ids, new THREE.Vector3()); }
+  update(dt: number) {
+    focusOf(this.s, this.ids, this.goal);
+    if (this.goal.distanceTo(this.point) > 12) this.point.copy(this.goal);
+    else this.point.lerp(this.goal, approach(dt, this.seconds));
+    return this.point;
+  }
+}
+
+const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
+
+export interface OrbitOptions { angle: number; radius: number; height: number; turn: number; fov: number; push?: number; rise?: number; seconds: number }
+
+/** A drone circling its subject, with an optional push in and rise. */
+export function orbit(s: Surroundings, ids: number[], o: OrbitOptions): Rig {
+  const track = new Tracker(s, ids, 0.45);
+  return {
+    move(t, dt, out) {
+      const f = track.update(dt);
+      const k = ease(t / o.seconds);
+      const r = o.radius * (1 - (o.push ?? 0) * k);
+      const a = o.angle + o.turn * t;
+      out.at.copy(f);
+      out.eye.set(f.x + Math.sin(a) * r, f.y + o.height + (o.rise ?? 0) * k, f.z + Math.cos(a) * r);
+      aboveGround(out.eye);
+      out.fov = o.fov;
+    },
+  };
+}
+
+/** Moves along with someone. `angle` is where the camera sits around them: 0 in front, π behind, π/2 beside. */
+export function escort(s: Surroundings, id: number, o: { angle: number; radius: number; height: number; fov: number }): Rig {
+  const track = new Tracker(s, [id], 0.3);
+  let facing = s.people[id].yaw;
+  const ahead = new THREE.Vector3();
+  return {
+    move(_t, dt, out) {
+      const f = track.update(dt);
+      const p = s.people[id];
+      // Turn slowly, so the camera swings round corners instead of snapping.
+      facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * approach(dt, 1.1);
+      const a = facing + o.angle;
+      out.eye.set(f.x + Math.sin(a) * o.radius, f.y + o.height, f.z + Math.cos(a) * o.radius);
+      aboveGround(out.eye);
+      ahead.set(Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(Math.abs(o.angle) > 2 ? 2.2 : 0);
+      out.at.copy(f).add(ahead);
+      out.fov = o.fov;
+    },
+  };
+}
+
+/** A camera on a tripod that pans to follow, zooming to keep its subject the same size. */
+export function tripod(s: Surroundings, ids: number[], eye: Vec3, width: number): Rig {
+  const track = new Tracker(s, ids, 0.35);
+  return {
+    move(_t, dt, out) {
+      out.eye.set(eye.x, eye.y, eye.z);
+      out.at.copy(track.update(dt));
+      const d = out.eye.distanceTo(out.at);
+      out.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(width / d)), 14, 50);
+    },
+  };
+}
+
+/** A slow glide between two camera positions. */
+export function glide(from: { eye: Vec3; at: Vec3 }, to: { eye: Vec3; at: Vec3 }, fov: number, seconds: number): Rig {
+  const mix = (out: THREE.Vector3, a: Vec3, b: Vec3, k: number) => out.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+  return {
+    move(t, _dt, out) {
+      const k = Math.min(1, t / seconds);
+      mix(out.eye, from.eye, to.eye, k);
+      mix(out.at, from.at, to.at, k);
+      out.fov = fov;
+    },
+  };
+}
+
+/** High above, drifting around the whole town. */
+export function city(angle: number, turn: number, radius: number, height: number): Rig {
+  return {
+    move(t, _dt, out) {
+      const a = angle + turn * t;
+      out.eye.set(4 + Math.sin(a) * radius, height, 4 + Math.cos(a) * radius);
+      out.at.set(4 - Math.sin(a) * 4, 0, 6 - Math.cos(a) * 4);
+      out.fov = 38;
+    },
+  };
+}
+
+/** Sitting on the roof of the train. */
+export function onTheTrain(s: Surroundings): Rig {
+  return {
+    move(_t, _dt, out) {
+      const { x } = trainAt(s.time());
+      const seat = x - CAR_SPACING * 1.6;
+      out.eye.set(seat, 5.4, RAIL_Z + 0.4);
+      out.at.set(seat + 16, 2.6, RAIL_Z - 5);
+      out.fov = 56;
+    },
+  };
+}
+
+/** Starts from wherever the camera was and flies into another rig. */
+export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
+  const start = { eye: from.eye.clone(), at: from.at.clone(), fov: from.fov };
+  return {
+    move(t, dt, out) {
+      rig.move(t, dt, out);
+      if (t >= seconds) return;
+      const k = ease(t / seconds);
+      // Turn towards the subject a little sooner than travelling there.
+      out.eye.lerpVectors(start.eye, out.eye, k);
+      out.at.lerpVectors(start.at, out.at, ease(t / (seconds * 0.8)));
+      out.fov = start.fov + (out.fov - start.fov) * k;
+    },
+  };
+}
+
+const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+
+/** Two ends of a glide for a first look at each place. */
+export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
+  pier: [
+    { from: { eye: V(47, 9, 84), at: V(30, 0.5, 60) }, to: { eye: V(41, 5.5, 79), at: V(30, 1, 61) } },
+    { from: { eye: V(12, 6, 74), at: V(30, 1, 60) }, to: { eye: V(19, 4, 72), at: V(30, 1.2, 61) } },
+  ],
+  beach: [
+    { from: { eye: V(-10, 4.5, 60), at: V(10, 0, 50) }, to: { eye: V(4, 3.4, 58.5), at: V(20, 0.4, 51) } },
+    { from: { eye: V(62, 7, 63), at: V(44, 0, 50) }, to: { eye: V(54, 4.5, 60), at: V(38, 0.4, 51) } },
+  ],
+  dojo: [
+    { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },
+    { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
+  ],
+  market: [
+    { from: { eye: V(3, 7.5, 30), at: V(11, 1.4, 10) }, to: { eye: V(12, 6, 28), at: V(12, 1.6, 8) } },
+    { from: { eye: V(21, 5, 13), at: V(9, 1.2, 6) }, to: { eye: V(15.5, 4, 12), at: V(8, 1.4, 5.5) } },
+  ],
+  square: [
+    { from: { eye: V(2.6, 7.2, 30.5), at: V(11, 1.6, 13.5) }, to: { eye: V(16, 8.5, 30), at: V(12, 1.2, 13) } },
+    { from: { eye: V(12, 17, 29), at: V(12, 0, 13) }, to: { eye: V(20, 5, 24), at: V(11, 1.4, 12) } },
+  ],
+  station: [
+    { from: { eye: V(-26, 6, 43), at: V(-12, 1.5, 33) }, to: { eye: V(-16, 4.5, 42), at: V(-9, 1.5, 33) } },
+    { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
+  ],
+  tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
+};
+
+/** Is this point clear of walls and trees? */
+export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
+  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin);
+}
+
+/** How many people would stand between the camera and its subject. */
+function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
+  const dx = Math.sin(angle), dz = Math.cos(angle);
+  return others.filter((o) => {
+    const along = (o.x - f.x) * dx + (o.z - f.z) * dz;
+    const beside = Math.abs((o.x - f.x) * dz - (o.z - f.z) * dx);
+    // The line of sight rises towards the camera, and passes over heads that are far enough below it.
+    const lineHeight = f.y + (height * along) / radius;
+    return along > 0.4 && beside < 0.75 && lineHeight < o.y + 2.1;
+  }).length;
+}
+
+/** Can everyone in the shot be seen from here? */
+export function seesAll(s: Surroundings, eye: Vec3, ids: number[]): boolean {
+  return ids.every((id) => {
+    const p = s.people[id];
+    return clearView(s.blockers, eye, { x: p.x, y: p.y + HEAD + s.lift(id), z: p.z });
+  });
+}
+
+/**
+ * Finds the best side to film someone from: an open view for the whole shot, their face rather than
+ * their back, sunlight on them, and a little chance. Returns null if there is no clear side.
+ */
+export function bestAngle(s: Surroundings, ids: number[], radius: number, height: number, opts: { turn?: number; seconds?: number; push?: number; rise?: number; face?: number } = {}): number | null {
+  const f = focusOf(s, ids, new THREE.Vector3());
+  const p = s.people[ids[0]];
+  const turn = (opts.turn ?? 0) * (opts.seconds ?? 0);
+  const eye = new THREE.Vector3();
+  const later = new THREE.Vector3(f.x + Math.sin(p.yaw) * p.speed * 4, f.y, f.z + Math.cos(p.yaw) * p.speed * 4);
+  const bystanders = s.people.filter((o) => o.visible && !ids.includes(o.id) && Math.hypot(o.x - f.x, o.z - f.z) < radius + 1);
+  let best: number | null = null, bestScore = -Infinity;
+  for (let i = 0; i < 20; i++) {
+    const a = ((i + s.random()) / 20) * Math.PI * 2;
+    const open = [0, 0.25, 0.5, 0.75, 1].every((k) => {
+      const from = k && p.speed ? later : f;
+      const r = radius * (1 - (opts.push ?? 0) * k);
+      eye.set(from.x + Math.sin(a + turn * k) * r, from.y + height + (opts.rise ?? 0) * k, from.z + Math.cos(a + turn * k) * r);
+      aboveGround(eye);
+      return openAir(s.blockers, eye) && seesAll(s, eye, k && p.speed ? [] : ids) && clearView(s.blockers, eye, from);
+    });
+    if (!open) continue;
+    // With a pair, the yaw of the first points at the second, so film across it.
+    const facing = Math.cos(a - p.yaw);
+    const score = (ids.length === 2 ? -Math.abs(facing) : facing) * (opts.face ?? 0.8)
+      - Math.min(2, inFront(bystanders, f, a, radius, height) * 0.7)
+      + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5 + s.random() * 0.7;
+    if (score > bestScore) { bestScore = score; best = a; }
+  }
+  return best;
+}

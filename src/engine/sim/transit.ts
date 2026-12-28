@@ -4,9 +4,13 @@ const APPROACH = 16;
 const STOP = 14;
 const LEAVE = 18;
 export const TRAIN_STOP_X = -4;
+/** Nose of the engine to the end of the last carriage. */
+export const TRAIN_CARS = 5;
+export const CAR_SPACING = 7.4;
+export const TRAIN_LENGTH = TRAIN_CARS * CAR_SPACING;
 const FAR = 190;
 
-export interface TrainState { x: number; running: boolean; atStation: boolean }
+export interface TrainState { /** Where its nose is; the carriages trail behind towards -x. */ x: number; running: boolean; atStation: boolean }
 
 export function trainAt(t: number): TrainState {
   const p = ((t % TRAIN_PERIOD) + TRAIN_PERIOD) % TRAIN_PERIOD;
