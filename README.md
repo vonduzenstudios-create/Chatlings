@@ -134,10 +134,17 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 ## The town plan
 
-`src/engine/sim/world.ts` says what stands where. When you change it:
+`src/engine/sim/world.ts` puts the town together. Three lists say what goes where:
 
-- A home is saved as the number of its front door, so doors must keep their numbers. Add new ones after the last. `world.test.ts` has the list. A house can move, as five did for the square: its door takes the number along.
-- `STREETS` is every stretch that is open to cars. The roads, the traffic, the sound of footsteps and the street fights all read it. `SQUARE` is the paved part without cars.
+- `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
+- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself.
+- `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`.
+
+When you change any of it:
+
+- A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street.
+- Gardens, lamps and meadow trees (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
+- `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
 
 ## Mining

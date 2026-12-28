@@ -471,7 +471,7 @@ export class Director {
     // The arena or a fight may have called them away.
     if (!show || show.until - this.feed.time < SHOW_LEFT) return null;
     const seconds = show.over - this.feed.time + (show.wears ? -0.3 : 0.8);
-    const turn = (this.around.random() < 0.5 ? -1 : 1) * 0.045;
+    const sweep = (this.around.random() < 0.5 ? -1 : 1) * 0.045;
     // Look at the space between their face and the find.
     const around = { ...this.around, lift: (id: number) => this.around.lift(id) + (m.title ? 0.38 : 0.48) };
     // They may still be turning round, or stepping out from behind a counter.
@@ -480,12 +480,14 @@ export class Director {
     const settled = { ...around, people };
     const caption = () => (this.feed.time < show.until || !show.wears ? m.caption : `${p.name} ${PUT_ON[ITEMS[show.item].slot]}`);
     const views = this.isPacked(p) ? [[6, 3], [6, 6]] : [[5.5, -0.1], [5.8, 1.2], [6, 3], [6, 6]];
-    for (const [radius, height] of views) {
+    // Among trees or under a roof there may only be room to stand still, or closer by.
+    const tight = [[5.5, 0.3, 40, 0], [4.2, 0.2, 52, 0], [4.2, 1.6, 52, 0]];
+    for (const [radius, height, fov = 40, turn = sweep] of [...views, ...tight]) {
       const angle = bestAngle(settled, m.subjects, radius, height, { face: 1.8, turn, push: 0.1, seconds });
       if (angle === null) continue;
       return {
         kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
-        rig: orbit(around, m.subjects, { angle, radius, height, turn, fov: 40, push: 0.1, seconds }),
+        rig: orbit(around, m.subjects, { angle, radius, height, turn, fov, push: 0.1, seconds }),
         place: () => p.place, caption,
       };
     }
@@ -884,10 +886,10 @@ export class Director {
     return { shot: op.number, place: op.shot!.place(), caption: gone ? '' : caption, tags };
   }
 
-  /** Is at least part of them on screen? */
+  /** Is at least half of them on screen? */
   private isInPicture(op: Operator, p: Person): boolean {
     const v = this.point.set(p.x, p.y + 1.2 + this.around.lift(p.id), p.z).project(op.camera);
-    return v.z < 1 && Math.abs(v.x) < 1.12 && Math.abs(v.y) < 1.12;
+    return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
   }
 
   private point = new THREE.Vector3();

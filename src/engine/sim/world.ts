@@ -530,8 +530,9 @@ function toBlocker(p: Placement): Blocker[] {
   }
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];
-  // The platform is only a roof on posts, so just its middle blocks the view.
-  const d = p.model === 'platform' ? 1.4 : m.d;
+  // Only the roof of a platform hides anything, and people wait under it.
+  if (p.model === 'platform') return [{ x0: p.x - 8.5, x1: p.x + 8.5, z0: p.z - 1.9, z1: p.z + 0.8, from: p.y + 2.95, h: p.y + m.h }];
+  const { d } = m;
   const sideways = Math.abs(Math.sin(p.yaw)) > 0.8;
   const [w, dd] = (sideways ? [d, m.w] : [m.w, d]).map((size) => size * p.scale + 0.6);
   if (p.model === 'market_stall') {
