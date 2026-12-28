@@ -13,8 +13,8 @@ export { groundHeight };
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
 export const SEA_LEVEL = -0.5;
-const ROAD = -0.02;
-const KERB = 0.012;
+export const ROAD = -0.02;
+export const KERB = 0.012;
 const CROSSINGS = [0, 24];
 
 const C = (hex: string) => new THREE.Color(hex);

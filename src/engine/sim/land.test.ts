@@ -3,7 +3,9 @@ import { Curve } from './curve';
 import { groundHeight } from './land';
 import { PLACES } from './places';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
-import { findPath, makeWorld } from './world';
+import { Ground } from '../brawl/ground';
+import { Lanes } from './lanes';
+import { makeWorld } from './world';
 
 describe('the land', () => {
   it('is level on every plot, all the way to its corners', () => {
@@ -29,11 +31,12 @@ describe('places out of town', () => {
   it('can all be reached from the square', () => {
     const world = makeWorld();
     const from = world.spots.square[0].node;
+    const lanes = new Lanes(world.nodes, new Ground(world));
     for (const { plot } of PLACES) {
       expect(world.spots[plot.place].length, plot.place).toBeGreaterThan(0);
-      for (const s of world.spots[plot.place]) expect(findPath(world, [{ node: from, cost: 0 }], s.node).length, plot.place).toBeGreaterThan(1);
+      for (const s of world.spots[plot.place]) expect(lanes.path([{ node: from, cost: 0 }], s.node).length, plot.place).toBeGreaterThan(1);
     }
-    expect(findPath(world, [{ node: from, cost: 0 }], world.boardingHouse).length).toBeGreaterThan(1);
+    expect(lanes.path([{ node: from, cost: 0 }], world.boardingHouse).length).toBeGreaterThan(1);
   });
 });
 

@@ -136,7 +136,7 @@ export class Scrapyard {
     if (this.host.time >= this.dog.until) this.dogMovesOn();
     if (!this.people.length) return;
     if (this.host.time >= this.nextTurn) this.takeTurns();
-    for (const s of this.people) if (!s.c.social && !s.c.brawl && !s.c.arena) this.live(s, dt);
+    for (const s of this.people) if (isHere(s)) this.live(s, dt);
   }
 
   private dogMovesOn() {
@@ -187,7 +187,7 @@ export class Scrapyard {
     const { random, time } = this.host;
     this.nextTurn = time + between(random, ...BETWEEN_TURNS);
     if (this.dog.mood !== 'asleep') return;
-    const waiting = this.people.filter((s) => s.task === 'waiting' && !s.c.social && !s.c.brawl && !s.c.arena && !s.c.asleep);
+    const waiting = this.people.filter((s) => s.task === 'waiting' && isHere(s) && !s.c.finds.length && !s.c.asleep);
     const room = Math.min(MOST_INSIDE, INSIDE + Math.floor(waiting.length / MORE_PER));
     if (!waiting.length || this.inside.length >= room) return;
     const turn = (s: Sneaker) => s.since - (s.c.userId ? PLAYERS_FIRST : 0);
@@ -389,6 +389,9 @@ export class Scrapyard {
     }
   }
 }
+
+/** Whether nothing else has their attention: a chat, a fight, or a find to show off. */
+const isHere = ({ c }: Sneaker) => !c.social && !c.brawl && !c.arena && !c.show;
 
 const CLATTERS = ['tin can', 'squeaky toy', 'rake', 'bag of crisps', 'loose hubcap', 'bicycle horn'];
 const withArticle = (thing: string) => `${article(thing)} ${thing}`;

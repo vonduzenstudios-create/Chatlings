@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'market', 'pier', 'square', 'station', 'tavern']);
+    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'market', 'pier', 'scrapyard', 'square', 'station', 'tavern']);
   });
 
   it('runs the scheduled events and names a winner', () => {
@@ -176,6 +176,20 @@ it('remembers the big days in a diary, however many fish follow', () => {
   const { diary } = sim.profile(c.id)!;
   expect(diary.length).toBeLessThanOrEqual(40);
   expect(diary.at(-1)!.text).toContain('was born');
+});
+
+describe('materials', () => {
+  it('are kept until they are used, and never go below nothing', () => {
+    const sim = new Sim({ seed: 3, residents: 1 });
+    const [c] = sim.characters;
+    expect(sim.gather(c, 'pine-log', 3)).toBe(3);
+    expect(sim.gather(c, 'pine-log')).toBe(1);
+    expect(sim.spend(c, 'pine-log', 5)).toBe(false);
+    expect(sim.profile(c.id)!.materials).toEqual({ 'pine-log': 4 });
+    expect(sim.spend(c, 'pine-log', 4)).toBe(true);
+    expect(sim.profile(c.id)!.materials).toEqual({});
+    expect(sim.spend(c, 'oak-log')).toBe(false);
+  });
 });
 
 describe('the bank', () => {

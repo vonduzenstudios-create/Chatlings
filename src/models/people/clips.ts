@@ -347,6 +347,22 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.back.set(-0.15 - air * 0.3);
     },
   },
+  'show-off': {
+    seconds: 3.2, mood: 'joy', empty: true,
+    pose(p, u, t) {
+      // Chest out, chin up, both hands spread under whatever is floating overhead.
+      const b = sin(u), sway = sin(u, 2);
+      p.hips.dy = -0.012 + b * 0.01;
+      p.stand(0.15, { z: 0.03 }, { z: -0.03 });
+      p.chest.set(-0.12 - b * 0.02, 0, sway * 0.02);
+      p.head.set(-0.26 - b * 0.03, 0, sway * 0.04);
+      p.arm('L', 0.25, 2.5 + b * 0.07, 0.3 - b * 0.08);
+      p.arm('R', 0.25, 2.5 + b * 0.07, 0.3 - b * 0.08);
+      p.brows.dy = 0.014;
+      p.back.set(-0.12 - b * 0.03);
+      blink(p, t, [1.4]);
+    },
+  },
   swing: {
     seconds: 1.15, mood: 'angry',
     pose(p, u) {

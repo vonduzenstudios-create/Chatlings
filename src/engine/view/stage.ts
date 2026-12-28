@@ -4,8 +4,10 @@ import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { World } from '../sim/world';
+import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
+import { Finds } from './finds';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
@@ -39,10 +41,12 @@ export class Stage {
   private free = 1;
   private age: number | null = null;
   private traffic: Traffic;
+  readonly wildlife: Wildlife;
   private arena: ArenaView;
   private dog = new GuardDogView();
+  private finds: Finds;
   private fightLight = new FightLight();
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -54,11 +58,13 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, this.weather.object, this.dog.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration);
-    this.scene.add(this.arena.object);
+    this.finds = new Finds(models, this.celebration);
+    this.scene.add(this.arena.object, this.finds.object);
   }
 
   /** Show a newborn coming down from the sky on a beam of light. */
@@ -69,9 +75,12 @@ export class Stage {
     this.arrivals.set(id, { start: time, beam });
   }
 
+  /** The main camera has just turned to someone with a find, so it rises again for everyone to see. */
+  reveal(id: number, time: number) { this.finds.reveal(id, time); }
+
   get night() { return this.sky.night; }
   /** The weather makes way for a battle. */
-  get cleared() { return this.free < 0.5; }
+  get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
 
   clipOf(id: number) {
@@ -87,7 +96,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened, dog }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened' | 'dog'>) {
+  update(dt: number, time: number, people: readonly Person[], { battle, brawls, event, opened, dog }: Pick<TownStatus, 'battle' | 'brawls' | 'event' | 'opened' | 'dog'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -100,10 +109,12 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
+    this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
       const p = people[id];
@@ -124,7 +135,7 @@ export class Stage {
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
     let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity };
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -150,7 +161,8 @@ export class Stage {
         // Blows have to land when the battle says they do.
         from: blow ? 0 : undefined,
       });
-    }
+    } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
+    f.speed = p.speed;
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
@@ -182,6 +194,7 @@ export class Stage {
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
+      this.models.animals.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
@@ -226,7 +239,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
-    case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
+    case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
     case 'down': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.

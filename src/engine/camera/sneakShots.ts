@@ -38,7 +38,7 @@ const VIEWS: Record<SneakShot, { choices: number; place(f: THREE.Vector3, side: 
     place(f, side, choice, out) {
       const { x, z, d } = fromDog(f), [back, beside, up] = OVER_THE_DOG[choice];
       out.eye.set(YARD.dog.x - x * back + z * side * beside, f.y + up, YARD.dog.z - z * back - x * side * beside);
-      out.at.set(f.x - x * d * 0.3, f.y - 0.4, f.z - z * d * 0.3);
+      out.at.set(f.x - x * Math.min(1.5, d * 0.3), f.y - 0.4, f.z - z * Math.min(1.5, d * 0.3));
       out.fov = 46;
     },
   },
@@ -63,7 +63,7 @@ function fromDog(f: THREE.Vector3) {
 
 /** Null when there is no clear view of them this way. */
 export function sneakRig(kind: SneakShot, s: Surroundings, id: number): Rig | null {
-  const track = new Tracker(s, [id], 0.5);
+  const track = new Tracker(s, [id], 0.2);
   const first = track.update(0).clone();
   const view: View = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
   const { choices, place } = VIEWS[kind];
@@ -77,11 +77,11 @@ export function sneakRig(kind: SneakShot, s: Surroundings, id: number): Rig | nu
   return {
     move(_t, dt, out) {
       place(track.update(dt), use.side, use.choice, view);
-      // Two smooth followers in a row, so that a dash for cover doesn't jerk the picture.
-      const k = cut ? 1 : 1 - Math.exp(-dt / 0.5);
+      // Two smooth followers in a row, so that a dash for cover doesn't jerk the picture. The further behind it is, the faster it goes.
+      const k = cut ? 1 : 1 - Math.exp((-dt * (1 + out.eye.distanceTo(view.eye) * 1.5)) / 0.45), turn = cut ? 1 : 1 - Math.exp(-dt / 0.2);
       cut = false;
       out.eye.lerp(view.eye, k);
-      out.at.lerp(view.at, k);
+      out.at.lerp(view.at, turn);
       aboveGround(out.eye);
       out.fov += (view.fov - out.fov) * k;
     },
