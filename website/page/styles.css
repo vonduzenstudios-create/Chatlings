@@ -101,6 +101,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .picture.rare { background: #d6e6f8; }
 .picture.epic { background: #eadcf6; }
 .picture.legendary { background: #fbe3a6; }
+.nothing { width: 44px; height: 44px; border: 3px solid #b9c6be; border-radius: 50%; background: linear-gradient(-45deg, transparent calc(50% - 1.5px), #b9c6be 0 calc(50% + 1.5px), transparent 0); }
 .item-name { font-weight: 600; line-height: 1.2; }
 .grade { font-size: 15px; font-weight: 600; color: #51605a; }
 .grade.uncommon { color: #2c6b34; }

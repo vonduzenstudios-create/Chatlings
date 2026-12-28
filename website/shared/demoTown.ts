@@ -7,8 +7,8 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 export const DEMO_PLAYERS: DemoPlayer[] = [
-  { userId: 'demo-jorm', name: 'Jorm', about: 'Fishing, with hats and tops to try on' },
-  { userId: 'demo-kiki', name: 'KikiPlays', about: 'Fast asleep at home' },
+  { userId: 'demo-jorm', name: 'Jorm', about: 'Fishing, with a wardrobe to try on' },
+  { userId: 'demo-kiki', name: 'KikiPlays', about: 'Fast asleep, holding a Legendary' },
   { userId: 'demo-tavi', name: 'Tavi', about: 'Born a few minutes ago' },
   { userId: 'demo-new', name: 'NewViewer', about: 'Has not typed !birth yet' },
 ];
@@ -26,7 +26,7 @@ export class DemoTown implements TownApi {
       age: 19 * DAY, coins: 1240,
       temperament: { bold: -56, patient: 72, kind: 22, sociable: -24 },
       skills: { Fishing: 249, Toughness: 27, 'Self-defense': 54 },
-      owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat'],
+      owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
     });
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
@@ -38,10 +38,11 @@ export class DemoTown implements TownApi {
       age: 74 * DAY, coins: 18_455,
       temperament: { bold: 62, patient: -30, kind: -60, sociable: 80 },
       skills: { Fishing: 377, Toughness: 131, 'Self-defense': 262 },
-      owned: ['wool-cap', 'party-hat', 'captains-cap', 'sailor-shirt', 'long-coat'],
+      owned: ['wool-cap', 'party-hat', 'captains-cap', 'sailor-shirt', 'long-coat', 'crown', 'gilded-trousers', 'moon-boots', 'starry-cape', 'tide-hook', 'katana'],
     });
     kiki.gear.top = 'long-coat';
-    kiki.chosen.add('hat').add('top');
+    kiki.gear.held = 'tide-hook';
+    kiki.chosen.add('hat').add('top').add('held');
     this.say('demo-kiki', 'train');
 
     const [ana, pike] = sim.characters;
