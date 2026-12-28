@@ -1,22 +1,123 @@
-import type { ChatInput, ChatSource, CommandName } from '../shared';
+import { makeRng, pick, type Rng } from '../engine/sim/rng';
+import { COMMANDS, type ChatInput, type ChatSource, type CommandName } from '../shared';
+import { ChatInbox } from './inbox';
+import type { ChatMessage } from './message';
+import { viewerName } from './viewerNames';
 
-/** Chat for testing without Twitch. A stand-in: the chat work replaces it with a fuller one. */
+export interface PretendChatOptions {
+  /** How many made-up viewers are chatting. Change it later with `setCrowd`. */
+  crowd?: number;
+  /** How often each made-up viewer types, on average. */
+  secondsBetweenMessages?: number;
+  /** The same seed gives the same viewers saying the same things. */
+  seed?: number;
+}
+
+const TICK_MS = 250;
+/** How long the crowd keeps answering a rush. */
+const RUSH_MS = 45_000;
+
+const COLORS = ['#ff4500', '#1e90ff', '#00c853', '#ff69b4', '#9acd32', '#8a2be2', '#daa520', '#5f9ea0', '#ff7f50', '#2e8b57'];
+const TALK = ['lol', 'LETS GOOO', 'where am i on the map', 'is that me by the dock??', 'hi chat', 'the camera found me', 'first time here, what is this', 'need a better hat', 'gg', 'brb food', 'when is the next event', 'that guy has been fishing for 3 hours'];
+/** What people get wrong, so testing covers more than tidy input. */
+const FUMBLES = ['!fihs', '! fish', '!FISH', '!fish!!', 'fish', 'try !work', '!dance', '!'];
+const ACTIVITIES = (Object.keys(COMMANDS) as CommandName[]).filter((c) => COMMANDS[c].ready && COMMANDS[c].activity);
+
+interface Viewer extends Omit<ChatMessage, 'text'> {
+  born: boolean;
+}
+
+/**
+ * Stands in for Twitch while testing. Type as anyone with `say`, and add a crowd of made-up
+ * viewers with `setCrowd`. Every message is read the same way as real chat.
+ */
 export class PretendChat implements ChatSource {
-  private said = new Map<string, ChatInput>();
+  /** Called with every message, for showing them somewhere. */
+  onMessage?: (message: ChatMessage) => void;
 
-  start() {}
-  stop() {}
+  private readonly inbox = new ChatInbox();
+  private readonly rng: Rng;
+  private readonly paceMs: number;
+  private crowd = 0;
+  /** Made the first time each one speaks, so a crowd of 10,000 costs nothing up front. */
+  private viewers: Viewer[] = [];
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private lastTick = 0;
+  /** Messages owed by the crowd. Fractions carry over, so small crowds still talk. */
+  private owed = 0;
+  private rushing: { text: string; until: number } | null = null;
 
-  say(name: string, text: string) {
-    const userId = name.toLowerCase();
-    const word = /^!(\w+)/.exec(text.trim())?.[1].toLowerCase();
-    const known: Record<string, CommandName> = { birth: 'birth', fish: 'fish', train: 'train', dojo: 'train', work: 'work', home: 'home' };
-    this.said.set(userId, { userId, name, color: null, command: (word && known[word]) || this.said.get(userId)?.command || null });
+  constructor(options: PretendChatOptions = {}) {
+    this.rng = makeRng(options.seed ?? 1);
+    this.paceMs = (options.secondsBetweenMessages ?? 180) * 1000;
+    this.setCrowd(options.crowd ?? 0);
   }
 
-  drain() {
-    const all = [...this.said.values()];
-    this.said.clear();
-    return all;
+  start(): void {
+    this.stop();
+    this.lastTick = Date.now();
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
+  }
+
+  drain(): ChatInput[] {
+    return this.inbox.drain();
+  }
+
+  /** Sends one message as a named viewer. The same name is always the same viewer. */
+  say(name: string, text: string): void {
+    name = name.trim();
+    const login = name.toLowerCase();
+    if (login && text.trim()) this.send({ userId: `pretend:${login}`, login, name, color: null, text });
+  }
+
+  setCrowd(size: number): void {
+    this.crowd = Number.isFinite(size) ? Math.max(0, Math.floor(size)) : 0;
+  }
+
+  /** Has most of the crowd type the same thing within 45 seconds, as when an event opens. */
+  rush(text: string): void {
+    this.rushing = { text, until: Date.now() + RUSH_MS };
+  }
+
+  private tick(): void {
+    const now = Date.now();
+    // A page in the background gets few ticks, so limit how much it catches up on.
+    const elapsed = Math.min(now - this.lastTick, 2_000);
+    this.lastTick = now;
+    if (this.rushing && now > this.rushing.until) this.rushing = null;
+    const pace = this.rushing ? Math.min(this.paceMs, RUSH_MS) : this.paceMs;
+    this.owed += (this.crowd * elapsed) / pace;
+    for (; this.owed >= 1; this.owed -= 1) {
+      const index = Math.floor(this.rng() * this.crowd);
+      const viewer = (this.viewers[index] ??= this.makeViewer(index));
+      const { userId, login, name, color } = viewer;
+      this.send({ userId, login, name, color, text: this.line(viewer) });
+    }
+  }
+
+  private line(viewer: Viewer): string {
+    if (!viewer.born) {
+      viewer.born = true;
+      return '!birth';
+    }
+    if (this.rushing && this.rng() < 0.8) return this.rushing.text;
+    const roll = this.rng();
+    if (roll < 0.7) return `!${pick(this.rng, ACTIVITIES)}`;
+    return pick(this.rng, roll < 0.95 ? TALK : FUMBLES);
+  }
+
+  private makeViewer(index: number): Viewer {
+    const name = viewerName(index);
+    const color = this.rng() < 0.7 ? pick(this.rng, COLORS) : null;
+    return { userId: `crowd:${index}`, login: name.toLowerCase(), name, color, born: false };
+  }
+
+  private send(message: ChatMessage): void {
+    this.inbox.add(message);
+    this.onMessage?.(message);
   }
 }

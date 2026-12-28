@@ -25,6 +25,18 @@ Each job stays in its own folder, so work can go on side by side.
 
 Two files are shared but belong to one job: the models work owns `src/shared/items.ts` (an item is added together with its model) and `src/models/catalogue.ts`.
 
+## Chat
+
+The page address picks where chat comes from:
+
+| Address ends in | Chat |
+| --- | --- |
+| nothing | Pretend chat with just you, typed into the box on screen |
+| `?crowd=200` | Pretend chat with 200 made-up viewers |
+| `?channel=name` | Real Twitch chat from that channel. It is read as a guest, so it needs no account and can't post. |
+
+Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. Twitch supports guest reading in practice but doesn't document it, so `TwitchChat` also accepts a login and token as a fallback.
+
 ## Ground rules
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.
