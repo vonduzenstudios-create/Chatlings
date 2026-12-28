@@ -52,6 +52,8 @@ export interface Field {
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
+  | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
   /** Standing, with a bowl and spoon that come by themselves. */

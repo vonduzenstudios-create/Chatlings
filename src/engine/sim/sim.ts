@@ -9,6 +9,7 @@ import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
 import { Scrapyard } from '../sneak/sneaking';
+import { isOn, PLOTS } from './plots';
 import { YARD } from '../sneak/yard';
 import type { Character, Social } from './character';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
@@ -987,6 +988,7 @@ export class Sim {
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
     if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
+    if (isOn(PLOTS.scrapyard, c.x, c.z)) return PLACE_NAMES.scrapyard;
     return 'Out in the streets';
   }
 

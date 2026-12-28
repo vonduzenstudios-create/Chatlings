@@ -18,7 +18,7 @@ import { WeatherView } from './weather';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, sneak: 0.8, shuffle: 0.5 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -62,7 +62,7 @@ export class Stage {
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.wildlife = new Wildlife(models.animals, world);
-    this.arena = new ArenaView(models.field, this.celebration);
+    this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
     this.scene.add(this.arena.object, this.finds.object);
   }
@@ -189,7 +189,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera.position);
+      this.sky.follow(camera, this.arena.island);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.models.field.prepare(camera, r.height * ratio);
@@ -222,7 +222,7 @@ function lookOf(p: Person): FigureLook {
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box' };
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit']);
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor({ pose, id, speed }: Person, time: number): Clip {
@@ -241,8 +241,9 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
+    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up': return pose;
-    case 'down': return 'knocked-down';
+    case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': return 'sneak';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ISLAND, onIsland } from '../arena/island';
+import { onIsland, type Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import type { Climate } from '../scene';
 import type { Terrain } from './terrain';
@@ -33,7 +33,7 @@ const SHADOW_REACH = 92;
 /** A sky full of cloud, by day and by night. */
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
 /** How far one can see, in metres: where the haze begins and where it hides everything. */
-const CLEAR_VIEW = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
+const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
 
 export class Sky {
   readonly object = new THREE.Group();
@@ -47,6 +47,7 @@ export class Sky {
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private look = new THREE.Vector3();
   private a = new THREE.Color();
   private b = new THREE.Color();
 
@@ -98,13 +99,30 @@ export class Sky {
     this.object.add(this.sun, this.sun.target, this.fill, this.dome);
   }
 
+  /** How far one sees in this weather: where the haze starts, and where it hides everything. */
+  private reach: readonly [near: number, far: number] = CLEAR_VIEW;
+
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
-  follow(eye: THREE.Vector3) {
-    if (onIsland(eye.z)) this.sun.target.position.set(ISLAND.x, 0, ISLAND.z);
-    else this.sun.target.position.set(0, 0, 2);
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDirection, 210);
+  follow(camera: THREE.Camera, island: Island) {
+    const eye = camera.position, { target } = this.sun;
+    if (!onIsland(eye.z)) target.position.set(0, 0, 2);
+    else {
+      target.position.set(island.x, 0, island.z);
+      if (island.r > SHADOW_REACH) {
+        // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
+        const look = camera.getWorldDirection(this.look);
+        const ahead = Math.min(70, look.y < -0.05 ? eye.y / -look.y : 70);
+        const step = (v: number, middle: number) => middle + Math.max(-island.r + 50, Math.min(island.r - 50, Math.round((v - middle) / 6) * 6));
+        target.position.set(step(eye.x + look.x * ahead, island.x), 0, step(eye.z + look.z * ahead, island.z));
+      }
+    }
+    this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
     const k = Math.min(1, Math.max(0, (eye.z - 90) / 130));
-    this.dome.position.set(ISLAND.x * k, 0, ISLAND.z * k);
+    this.dome.position.set(eye.x * k, 0, eye.z * k);
+    // Clearer air over a large island, or the far side of it would never be seen.
+    const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;
+    this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2));
+    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
   }
 
   update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null, climate: Climate) {
@@ -155,8 +173,7 @@ export class Sky {
     const haze = this.scene.fog as THREE.Fog;
     haze.color.copy(u.low.value);
     const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
-    haze.near = reach(0);
-    haze.far = reach(1);
+    this.reach = [reach(0), reach(1)];
     this.air.copy(this.fill.color).lerp(this.a.set('#ffffff'), 0.5).multiplyScalar(0.92 - this.night * 0.5 + flash * 0.4);
 
     const s = terrain.sea.uniforms;
