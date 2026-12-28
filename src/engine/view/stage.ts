@@ -122,8 +122,8 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.models.field.prepare(camera);
-      this.models.crowd.prepare(camera);
+      this.models.field.prepare(camera, r.height * ratio);
+      this.models.crowd.prepare(camera, r.height * ratio);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);

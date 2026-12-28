@@ -34,8 +34,8 @@ export interface Field {
   /** 0 is full day, 1 is full night. Lights up windows and lamps. */
   setNight(night: number): void;
   update(dt: number): void;
-  /** Choose the level of detail for this camera. Called before each camera is drawn. */
-  prepare(camera: Camera): void;
+  /** Choose the level of detail for this camera, whose picture is `pixels` tall. Called before each camera is drawn. */
+  prepare(camera: Camera, pixels?: number): void;
 }
 
 export type Clip =
@@ -60,7 +60,7 @@ export interface Crowd {
   /** Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing. */
   play(i: number, clip: Clip, options?: { fade?: number; speed?: number }): void;
   update(dt: number): void;
-  prepare(camera: Camera): void;
+  prepare(camera: Camera, pixels?: number): void;
 }
 
 export interface Models { field: Field; crowd: Crowd }

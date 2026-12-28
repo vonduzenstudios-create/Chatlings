@@ -42,6 +42,8 @@ const TAG_LIMIT = [14, 2];
 const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, loot: 6, chat: 7, argue: 8, scuffle: 8, level: 6, winner: 14 };
 const INTERRUPTS = 74;
 /** How long a winner's title stays up. */
+/** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
+const PACKED = 20;
 const TITLE_FOR = 7;
 /** Share of the picture's height that a title pushes it up by. */
 const TITLE_ROOM = 0.1;
@@ -267,7 +269,7 @@ export class Director {
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
   private winnerShot(m: Moment): Shot {
     const p = this.feed.people[m.subjects[0]];
-    let radius = 4.6, height = 1.3;
+    let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
     let angle = bestAngle(this.around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
     if (angle === null) {
       [radius, height] = [6, 6];
@@ -291,6 +293,13 @@ export class Director {
       rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.42, seconds: 7 }),
       place: () => p.place, caption: () => m.caption,
     };
+  }
+
+  /** Are people here standing shoulder to shoulder, so that a camera at head height would sit among heads? */
+  private isPacked(at: { x: number; z: number }) {
+    let near = 0;
+    for (const p of this.feed.people) if (p.visible && Math.hypot(p.x - at.x, p.z - at.z) < 3) near++;
+    return near > PACKED;
   }
 
   private personShot(op: Operator, ids: number[], caption: () => string, weight: number): Shot | null {
@@ -321,7 +330,9 @@ export class Director {
     };
 
     const side = random() < 0.5 ? 1 : -1;
-    const options: [string, number, () => Rig | null][] = ids.length > 1
+    const options: [string, number, () => Rig | null][] = this.isPacked(f)
+      ? [['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
+      : ids.length > 1
       ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]
       : p.speed > 0
         ? [['follow', 2, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5, planted]]
