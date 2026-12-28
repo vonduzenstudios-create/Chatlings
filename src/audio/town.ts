@@ -22,7 +22,7 @@ const HEARD = 7;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -42,6 +42,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
   chop: { every: 1.5, at: [[0.96, 'axe']] },
   cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
+  eat: { every: 3, at: [[0.95, 'slurp'], [1.85, 'spoon']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
   sneak: { every: 1.1, at: [[0, 'tiptoe'], [0.55, 'tiptoe']] },
   shuffle: { every: 0.4, at: [[0, 'box']] },
@@ -313,10 +314,11 @@ export class TownSounds {
       if (seldom('drip', 1, 5)) this.at(scene, 'drip', TUNNEL, 0.16, 12);
       if (seldom('cart', 14, 40)) this.at(scene, 'cart', TUNNEL, 0.2, 12);
     }
-    if (seldom('animal', 2.5, 9)) {
+    if (seldom('animal', 4, 12)) {
       const close = scene.animals.filter((a) => a.clip !== 'sleep' && Math.hypot(a.x - eye.x, a.y - eye.y, a.z - eye.z) < EARSHOT);
       const one = close[Math.floor(this.random() * close.length)];
-      if (one) this.at(scene, CALLS[one.kind], one, 0.24, 9);
+      // The same cat needn't say everything twice.
+      if (one && this.rested(`call ${one.kind}`, 15)) this.at(scene, CALLS[one.kind], one, 0.24, 9);
     }
     if (seldom('ship', 240, 600)) quietly('shipHorn', 0.07);
   }
@@ -334,6 +336,7 @@ export class TownSounds {
     near.sort((a, b) => a.d - b.d);
     const listening = new Map<number, { clip: Clip; time: number }>();
     for (const { p } of near.slice(0, HEARD)) {
+      if (p.pose === 'sit' && /\beating\b/.test(p.doing) && this.rested('table', 1.2 + this.random() * 3)) this.at(scene, /soup|curry/.test(p.doing) && this.random() < 0.6 ? 'slurp' : 'cutlery', { x: p.x, y: p.y + 1.1, z: p.z }, 0.11, 6);
       const body = scene.clipOf(p.id);
       if (!body) continue;
       listening.set(p.id, { ...body });
@@ -424,6 +427,13 @@ export class TownSounds {
       case 'axe': return this.at(scene, 'axe', head, 0.24, 10);
       case 'ladle':
         if (this.random() < 0.5 && this.rested('ladle', 1)) this.at(scene, 'ladle', head, 0.13, 7);
+        return;
+      // A whole table of soup eaters would be unbearable. One at a time is a character trait.
+      case 'slurp':
+        if (this.random() < 0.6 && this.rested('slurp', 1.4)) this.at(scene, 'slurp', head, 0.13, 6);
+        return;
+      case 'spoon':
+        if (this.random() < 0.6 && this.rested('spoon', 0.8)) this.at(scene, 'cutlery', head, 0.1, 6);
         return;
       case 'knife':
         if (this.random() < 0.3 && this.rested('knife', 3)) this.at(scene, 'knife', head, 0.14, 7);
