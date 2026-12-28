@@ -34,7 +34,8 @@ describe('at night', () => {
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);
-    expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
+    // Whoever was knocked out on the way to bed is still lying there.
+    expect(sim.characters.filter((c) => c.abed && !c.brawl)).toHaveLength(0);
   });
 
   /** A player with a house who has been told to fish, and is not one of those who stay up. */

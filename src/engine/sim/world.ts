@@ -14,11 +14,7 @@ export { RAIL_Z, SHORE_Z };
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
 
 /** A solid box the camera must not look through. */
-export interface Blocker {
-  x0: number; x1: number; z0: number; z1: number; h: number;
-  /** Where it begins, for something that people can see and walk under. */
-  from?: number;
-}
+export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number }
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number }[] }
 
@@ -52,7 +48,11 @@ export const ROADS_Z = [-50, -26, 0, 26];
 export const ROAD_WIDTH = 5;
 export const ROAD_END_X = 75;
 export const ROAD_END_Z = 42;
-export const FOUNTAIN = { x: 12, z: 12.5, r: 2.9 };
+/** The paved square in the middle of town, where two streets are closed to cars. */
+export const SQUARE = { x0: -19.75, x1: 19.75, z0: -4.25, z1: 21.75, y: 0.1 };
+export const inSquare = (x: number, z: number) => x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1;
+/** The monument in the middle of the square, with water round it. People sit on its edge. */
+export const FOUNTAIN = { x: 0, z: 8.75, r: 6.6 };
 export const CAMPFIRE = { x: -13, z: 49.4 };
 export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 /** How far in front of somebody's feet the float hangs while they fish. */
@@ -64,6 +64,30 @@ export function sandHeight(z: number, beach = -0.3): number {
   return beach + (-4 - beach) * t * t * (3 - 2 * t);
 }
 export const PLATFORM = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
+
+/** Where streets run down to the beach, over the railway. */
+export const CROSSINGS = [0, 24];
+
+/** A stretch of street between two corners. x0 and z0 are the smaller ones. */
+export interface Street { x0: number; x1: number; z0: number; z1: number }
+
+/** Every stretch that cars can drive on. The two that would cross in the square are missing. */
+export const STREETS: Street[] = [
+  ...ROADS_Z.flatMap((z) => between([-ROAD_END_X, ...ROADS_X, ROAD_END_X]).map(([x0, x1]) => ({ x0, x1, z0: z, z1: z }))),
+  ...ROADS_X.flatMap((x) => between(CROSSINGS.includes(x) ? [...ROADS_Z, ROAD_END_Z] : ROADS_Z).map(([z0, z1]) => ({ x0: x, x1: x, z0, z1 }))),
+].filter((s) => !(s.z0 === 0 && s.z1 === 0 && Math.abs(s.x0 + s.x1) < 48) && !(s.x0 === 0 && s.x1 === 0 && Math.abs(s.z0 + s.z1) < 52));
+
+function between(stops: number[]) { return stops.slice(1).map((to, i) => [stops[i], to] as const); }
+
+/** Is this point on a street, or within `margin` metres of its edge? */
+export const onStreet = (x: number, z: number, margin = 0) => {
+  const reach = ROAD_WIDTH / 2 + margin;
+  // At the beach a street just stops. Everywhere else it goes on to the far side of the corner.
+  return z < ROAD_END_Z + margin && STREETS.some((s) => x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach);
+};
+
+/** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
+const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
 
 const HOUSES = ['house_1', 'house_2', 'house_3', 'house_4', 'house_5', 'house_6'] as const;
 const TOWNHOUSES = ['townhouse_1', 'townhouse_2', 'townhouse_3'] as const;
@@ -92,14 +116,15 @@ export function makeWorld(seed = 7): World {
   const roadPoint = (x: number, z: number) => {
     const found = alongX.get(z)!.find((n) => Math.abs(nodes[n].x - x) < 0.01);
     if (found !== undefined) return found;
-    const n = node(x, z, 0, true);
+    // Where a street is closed, people have it to themselves.
+    const n = node(x, z, inSquare(x, z) ? SQUARE.y : 0, onStreet(x, z));
     alongX.get(z)!.push(n);
     return n;
   };
   for (const z of ROADS_Z) for (const x of ROADS_X) roadPoint(x, z);
 
   const put = (model: ModelId, x: number, z: number, more: Partial<Placement> = {}) =>
-    placements.push({ model, x, y: 0, z, yaw: 0, scale: 1, seed: Math.floor(r() * 1e6), ...more });
+    placements.push({ model, x, y: 0, z, yaw: 0, scale: 1, ...more, seed: more.seed ?? Math.floor(r() * 1e6) });
   const tree = (x: number, z: number, scale = 1) =>
     put(r() < 0.5 ? 'tree_pine' : 'tree_oak', x, z, { scale, yaw: r() * Math.PI * 2 });
 
@@ -132,7 +157,21 @@ export function makeWorld(seed = 7): World {
     }
   };
 
+  interface Lot { x: number; z: number; /** The street it faces, which is north or south of it. */ street: number }
+  /** Puts up a building and gives its front door, wherever this one has it, a path to the street. */
+  const build = (model: ModelId, { x, z, street }: Lot, door: number, seed?: number) => {
+    const { d, anchors } = MODELS[model] as { d: number; anchors: { door: Vec3[] } };
+    const side = Math.sign(street - z);
+    put(model, x, z, { yaw: side < 0 ? Math.PI : 0, seed });
+    Object.assign(nodes[door], { x: x + side * anchors.door[0].x, z: z + side * (d / 2 + 0.4) });
+    link(roadPoint(nodes[door].x, street), door);
+  };
+
   // Houses: four lots a block, every front door facing a road that runs along x.
+  // A home is saved as the number of its front door, so the doors must always be made in this order, with the same luck.
+  const empty: Lot[] = [];
+  const inTheWay: { model: ModelId; door: number; seed: number }[] = [];
+  let tavernDoor = -1, bankDoor = -1;
   for (let bx = -72; bx < 72; bx += 24) {
     ROADS_Z.slice(0, 3).forEach((bz, row) => {
       const depth = ROADS_Z[row + 1] - bz;
@@ -140,37 +179,38 @@ export function makeWorld(seed = 7): World {
       const isDojo = bx === 24 && bz === 0;
       if (isSquare || isDojo) return;
       for (const ox of [7.4, 16.6]) for (const north of [true, false]) {
-        const x = bx + ox;
-        const z = north ? bz + 7.4 : bz + depth - 7.4;
+        const lot = { x: bx + ox, z: north ? bz + 7.4 : bz + depth - 7.4, street: north ? bz : bz + depth };
+        const { x, z } = lot;
         const tavern = bx === -24 && bz === 0 && ox > 10 && !north;
-        // Opposite the square, where everyone passes.
         const bank = bx === 0 && bz === -26 && ox < 10 && !north;
+        const built = Math.abs(x) < 20 && z > -16 && z < 22;
         if (!tavern && r() < 0.13 && !bank) {
           for (let i = 0; i < 3; i++) tree(x - 2 + r() * 4, z - 2 + r() * 4);
+          if (!built) empty.push(lot);
           continue;
         }
         const central = Math.abs(bx + 12) < 30;
         // Drawn for the bank's lot as well, so that the rest of the town stays as it was.
-        const home = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
-        const model = bank ? 'bank' : home;
-        const { d, anchors } = MODELS[model];
-        put(model, x, z, { yaw: north ? Math.PI : 0 });
+        const model = tavern ? 'tavern' : pick<(typeof HOUSES | typeof TOWNHOUSES)[number]>(r, central && r() < 0.5 ? TOWNHOUSES : HOUSES);
+        const seed = Math.floor(r() * 1e6);
         const side = north ? -1 : 1;
-        // Walk up to the front door, wherever this house has it.
-        const doorX = x + side * anchors.door[0].x;
-        const access = roadPoint(doorX, north ? bz : bz + depth);
-        const door = node(doorX, z + side * (d / 2 + 0.4));
-        link(access, door);
-        if (tavern) {
-          for (let i = 0; i < 6; i++) spots.tavern.push({ x: x - 3 + i * 1.2, y: 0, z: z + d / 2 + 1, node: door, heading: 0.4 - i * 0.16, place: 'tavern' });
-        } else if (bank) {
-          // One at each teller window, then a line behind them.
-          for (const row of [0, 1.1]) for (const t of MODELS.bank.anchors.stand) spots.bank.push({ x: x + t.x, y: t.y, z: z + t.z + row, node: door, heading: Math.PI, place: 'bank' });
-        } else homes.push(door);
+        roadPoint(x + side * MODELS[bank ? 'bank' : model].anchors.door[0].x, lot.street);
+        const door = node(x, z);
+        if (tavern) tavernDoor = door;
+        else if (bank) bankDoor = door;
+        else homes.push(door);
+        if (!built) build(model, lot, door, seed);
+        else if (!tavern && !bank) inTheWay.push({ model, door, seed });
       }
       dressBlock(bx, bz, depth);
     });
   }
+
+  // The square took the place of a few houses. They moved to empty lots, front door and all, so nobody lost their home.
+  const plots: Lot[] = [{ x: 0, z: -18.6, street: -26 }, ...empty.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))].slice(0, inTheWay.length);
+  const kept = placements.filter((p) => !(Math.abs(p.x) < 20 && p.z > -16 && p.z < 22) && !plots.some((l) => p.model.startsWith('tree_') && Math.abs(p.x - l.x) < 2.5 && Math.abs(p.z - l.z) < 2.5));
+  placements.splice(0, placements.length, ...kept);
+  inTheWay.forEach(({ model, door, seed }, i) => build(model, plots[i], door, seed));
 
   // Dojo: a hall at the back and a yard of training dummies in front.
   put('dojo', 36, 6);
@@ -191,25 +231,111 @@ export function makeWorld(seed = 7): World {
     put('banner', 36 + side * 2.6, 22.2);
   }
 
-  // Town square: market stalls round the edge, fountain in the middle.
-  const square = node(12, 21, 0.1);
-  link(roadPoint(12, 26), square);
-  put('fountain', FOUNTAIN.x, FOUNTAIN.z, { y: 0.1 });
-  for (const [x, z, yaw] of [[6.6, 12.5, Math.PI / 2], [17.6, 12.5, -Math.PI / 2], [9, 18.6, Math.PI * 0.86], [15, 18.6, -Math.PI * 0.86]]) seats('bench', x, 0.1, z, yaw, square, 'square');
-  for (const [x, z] of [[8.6, 21.2], [15.4, 21.2]]) put('planter', x, z, { y: 0.1 });
-  put('news_board', 18.4, 21.2, { y: 0.1 });
-  const stalls = [{ x: 5.2, z: 6 }, { x: 9.6, z: 4.8 }, { x: 18.6, z: 6 }, { x: 19.4, z: 19.6 }, { x: 4.6, z: 19.6 }];
-  for (const s of stalls) put('market_stall', s.x, s.z, { y: 0.1 });
-  // Sellers behind the counter first, then helpers at the ends and in front.
-  for (const [dx, dz, heading] of [[-0.6, -1.05, 0], [0.6, -1.05, 0], [1.9, 0, -Math.PI / 2], [-1.9, 0, Math.PI / 2], [0, 1.6, Math.PI], [1.1, 1.7, Math.PI], [-1.1, 1.7, Math.PI]])
-    for (const s of stalls) spots.market.push({ x: s.x + dx, y: 0.1, z: s.z + dz, node: square, heading, place: 'market' });
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    const d = i % 2 ? 4.6 : 6.4;
-    const x = FOUNTAIN.x + Math.sin(a) * d;
-    const z = FOUNTAIN.z + Math.cos(a) * d;
-    if (stalls.some((s) => Math.hypot(s.x - x, s.z - z) < 2)) continue;
-    spots.square.push({ x, y: 0.1, z, node: square, heading: a + Math.PI + (r() - 0.5), place: 'square' });
+  // Town square. The town hall looks down on it from the north, between the tavern and the bank, with the monument
+  // in the middle, a row of market stalls on either side, and the street to the sea in the south.
+  const { y } = SQUARE;
+  const round = (angle: number, distance: number) => ({ x: FOUNTAIN.x + Math.sin(angle) * distance, z: FOUNTAIN.z + Math.cos(angle) * distance });
+  const onSquare: number[] = [];
+  const pave = (x: number, z: number) => { const n = node(x, z, y); onSquare.push(n); return n; };
+
+  put('town_hall', 0, -10.8);
+  build('tavern', { x: -13, z: -7.4, street: 0 }, tavernDoor);
+  build('bank', { x: 13, z: -7.4, street: 0 }, bankDoor);
+  for (let i = 0; i < 6; i++) spots.tavern.push({ x: -16 + i * 1.2, y, z: -3.4, node: tavernDoor, heading: 0.4 - i * 0.16, place: 'tavern' });
+  // One at each teller window, then a line behind them.
+  for (const row of [0, 1.1]) for (const t of MODELS.bank.anchors.stand) spots.bank.push({ x: 13 + t.x, y, z: -7.4 + t.z + row, node: bankDoor, heading: Math.PI, place: 'bank' });
+
+  // A path round the monument. It meets the one past the front doors, where the street used to be, in the north.
+  put('monument', FOUNTAIN.x, FOUNTAIN.z, { y });
+  const ring = Array.from({ length: 12 }, (_, i) => {
+    if (i === 6) return roadPoint(0, 0);
+    const p = round((i / 12) * Math.PI * 2, FOUNTAIN.z);
+    return pave(p.x, p.z);
+  });
+  ring.forEach((n, i) => link(n, ring[(i + 1) % 12]));
+  link(roadPoint(0, 26), ring[0]);
+
+  const stallZ = [2.4, 5.8, 11.7, 15.1, 18.5];
+  const stalls: { x: number; z: number; side: number; front: number; back: number }[] = [];
+  /** Where people come in from the streets on either side. */
+  const sideStreet = new Map<number, number>();
+  for (const side of [-1, 1]) {
+    // One path in front of the stalls and one behind them.
+    let front = roadPoint(side * 15.2, 0), back = roadPoint(side * 19.2, 0);
+    for (const z of [...stallZ, FOUNTAIN.z].sort((a, b) => a - b)) {
+      const f = pave(side * 15.2, z);
+      link(front, f);
+      front = f;
+      if (z === FOUNTAIN.z) {
+        const street = node(side * 24, z, 0, true);
+        sideStreet.set(side * 24, street);
+        link(f, street);
+        link(f, ring[side > 0 ? 3 : 9]);
+        continue;
+      }
+      const b = pave(side * 19.2, z);
+      link(back, b);
+      back = b;
+      stalls.push({ x: side * 17.4, z, side, front: f, back: b });
+      put('market_stall', side * 17.4, z, { y, yaw: (-side * Math.PI) / 2, seed: stalls.length * 7 });
+    }
+    const corner = pave(side * 12, 20.4);
+    link(front, corner);
+    link(corner, roadPoint(side * 12, 26));
+    link(corner, ring[side > 0 ? 1 : 11]);
+    link(roadPoint(side * 8, 0), ring[side > 0 ? 4 : 8]);
+  }
+  // Sellers behind the counter first, then helpers in front and in the gaps.
+  for (const [along, out, turn] of [[-0.6, -1.05, 0], [0.6, -1.05, 0], [0, 1.6, Math.PI], [1.7, 0.2, 0], [1.1, 1.7, Math.PI], [-1.1, 1.7, Math.PI]])
+    for (const s of stalls) spots.market.push({ x: s.x - s.side * out, y, z: s.z + along, node: out < 0 ? s.back : s.front, heading: (-s.side * Math.PI) / 2 + turn, place: 'market' });
+
+  // The sides stay open, for people to gather and for a fight now and then.
+  for (const a of [28, 60, 120]) for (const side of [-1, 1]) {
+    const p = round((side * a * Math.PI) / 180, 13.4);
+    put('string_lights', p.x, p.z, { y, yaw: (side * a * Math.PI) / 180 + Math.PI });
+  }
+  const nearest = (p: { x: number; z: number }) => [...onSquare, ...ring].reduce((a, b) => (Math.hypot(nodes[b].x - p.x, nodes[b].z - p.z) < Math.hypot(nodes[a].x - p.x, nodes[a].z - p.z) ? b : a));
+  for (const a of [14, 44]) for (const side of [-1, 1]) {
+    const angle = (side * a * Math.PI) / 180, p = round(angle, 11.4);
+    seats('bench', p.x, y, p.z, angle + Math.PI, nearest(p), 'square');
+    for (const k of [-1, 1]) put('planter', p.x + Math.cos(angle) * k * 1.6, p.z - Math.sin(angle) * k * 1.6, { y, yaw: angle });
+  }
+  for (const x of [-8.1, 8.1]) seats('bench', x, y, 20.9, Math.PI, nearest({ x, z: 20.9 }), 'square');
+  for (const [x, z] of [[-17.9, -1.9], [-8.3, -2.6], [-7.9, -5.4]]) seats('parasol_table', x, y, z, r() * 6, tavernDoor, 'tavern');
+  for (const side of [-1, 1]) {
+    for (const x of [6, 10, 16.6]) put('tree_street', side * x, 21, { y, scale: 0.95 });
+    put('tree_street', side * 8.2, -8, { scale: 1.1 });
+    for (const [x, z] of [[3.2, 21], [4.7, -3.6], [19.2, 21]]) put('banner', side * x, z, { y });
+    for (const [x, z] of [[9.2, -2.6], [13.4, 21], [19.1, 0.9]]) put('street_lamp', side * x, z, { y });
+    // Behind the buildings.
+    for (const [x, z] of [[8.6, -12.5], [12.4, -13.6], [17.9, -12.2]]) tree(side * x, z, 0.8 + r() * 0.2);
+    for (const [x, z] of [[18, -7], [18.4, -8.6], [15.2, -13.2]]) put('bush', side * x, z, { yaw: r() * 6 });
+  }
+  put('news_board', 7.8, -3.4, { y });
+
+  // On the step round the water, then standing about, looking at the monument or at each other.
+  const inSquareSpots: Spot[] = MODELS.monument.anchors.seat.map((s) => {
+    const p = { x: FOUNTAIN.x + s.x, z: FOUNTAIN.z + s.z };
+    return { ...p, y: y + s.y - SEAT, node: nearest(p), heading: Math.atan2(s.x, s.z), place: 'square', sit: true };
+  });
+  const things = placements.filter((p) => inSquare(p.x, p.z) && !['monument', 'town_hall', 'tavern', 'bank'].includes(p.model));
+  for (const [d, count] of [[7.6, 20], [10.1, 26], [12.4, 34]]) for (let i = 0; i < count; i++) {
+    const angle = ((i + 0.5) / count) * Math.PI * 2, p = round(angle, d);
+    // Leave room for the way past the front doors, and for whatever stands here.
+    if (p.z < 1.2 || p.z > 20.4 || things.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.model === 'market_stall' ? 2.4 : 1.15))) continue;
+    inSquareSpots.push({ ...p, y, node: nearest(p), heading: angle + (r() < 0.75 ? Math.PI : 0) + (r() - 0.5) * 1.4, place: 'square' });
+  }
+  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
+  // People fill the square in twos and threes, close enough to talk, a little thicker by the water.
+  const late = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
+  const waiting = inSquareSpots.sort((a, b) => late.get(a)! - late.get(b)!);
+  for (let i = 0; waiting.length; i++) {
+    // Each group goes to the next quarter of the square, while there is room.
+    const first = waiting.find((s) => (s.x > FOUNTAIN.x ? 1 : 0) + (s.z > FOUNTAIN.z ? 2 : 0) === i % 4) ?? waiting[0];
+    waiting.splice(waiting.indexOf(first), 1);
+    const beside = waiting.filter((s) => canTalk(first, s)).slice(0, 2);
+    spots.square.push(first, ...beside);
+    for (const s of beside) waiting.splice(waiting.indexOf(s), 1);
   }
 
   // Station platform beside the railway.
@@ -223,13 +349,20 @@ export function makeWorld(seed = 7): World {
     const row = alongX.get(z)!.sort((a, b) => nodes[a].x - nodes[b].x);
     for (let i = 1; i < row.length; i++) link(row[i - 1], row[i]);
   }
-  for (const x of ROADS_X) for (let i = 1; i < ROADS_Z.length; i++) link(roadPoint(x, ROADS_Z[i - 1]), roadPoint(x, ROADS_Z[i]));
+  for (const n of alongX.get(0)!) if (inSquare(nodes[n].x, 0)) Object.assign(nodes[n], { y, road: false });
+  for (const { x0, x1, z0, z1 } of STREETS) {
+    if (x0 !== x1 || z1 > 26) continue;
+    const ends = [roadPoint(x0, z0), roadPoint(x0, z1)];
+    const half = z0 === 0 ? sideStreet.get(x0) : undefined;
+    if (half === undefined) link(ends[0], ends[1]);
+    else for (const end of ends) link(end, half);
+  }
 
   // Down to the sea: across the railway at x = 24 and x = 0, then along the sand.
   const sand: number[] = [];
   for (let x = -64; x <= 72; x += 4) sand.push(node(x, 46.8, -0.3));
   for (let i = 1; i < sand.length; i++) link(sand[i - 1], sand[i]);
-  for (const x of [0, 24]) {
+  for (const x of CROSSINGS) {
     const end = node(x, ROAD_END_Z, 0, true);
     link(roadPoint(x, 26), end);
     link(end, sand.find((n) => nodes[n].x === x)!);
@@ -291,7 +424,10 @@ export function makeWorld(seed = 7): World {
   for (let i = 0; i < 60; i++) tree((r() < 0.5 ? -1 : 1) * (79 + r() * 22), -55 + r() * 95, 0.9 + r() * 0.7);
 
   // Lamps on alternate sides of the main streets.
-  for (const x of [-24, 0, 24]) for (let z = -44; z < 24; z += 14) put('street_lamp', x + (z % 4 ? 4.3 : -4.3), z);
+  for (const x of [-24, 0, 24]) for (let z = -44; z < 24; z += 14) {
+    const at = x + (z % 4 ? 4.3 : -4.3);
+    if (onStreet(at, z, 2) && !inSquare(at, z)) put('street_lamp', at, z);
+  }
 
   // --- Out of town ---------------------------------------------------------
   // Everything from here on comes after the front doors, whose numbers are saved with the characters.
@@ -362,11 +498,25 @@ function toBlocker(p: Placement): Blocker[] {
     // Low basin, slim column.
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  if (p.model === 'monument') {
+    const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
+    return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];
+  }
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];
   // The platform is only a roof on posts, so just its middle blocks the view.
   const d = p.model === 'platform' ? 1.4 : m.d;
-  const w = m.w * p.scale + 0.6, dd = d * p.scale + 0.6;
+  const sideways = Math.abs(Math.sin(p.yaw)) > 0.8;
+  const [w, dd] = (sideways ? [d, m.w] : [m.w, d]).map((size) => size * p.scale + 0.6);
+  if (p.model === 'market_stall') {
+    // The sellers can be seen between the counter and the awning.
+    const front = 0.45, x = p.x + Math.sin(p.yaw) * front, z = p.z + Math.cos(p.yaw) * front;
+    const [cw, cd] = sideways ? [1.1, 2.7] : [2.7, 1.1];
+    return [
+      { x0: x - cw / 2, x1: x + cw / 2, z0: z - cd / 2, z1: z + cd / 2, h: p.y + 1 },
+      { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, from: p.y + 1.9, h: p.y + m.h },
+    ];
+  }
   return [{ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, h: p.y + m.h * p.scale }];
 }
 

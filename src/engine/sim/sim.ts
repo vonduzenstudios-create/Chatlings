@@ -27,7 +27,7 @@ import { Ticker } from './ticker';
 import { trainAt, TRAIN_LENGTH } from './transit';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
-import { FOUNTAIN, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
+import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -59,6 +59,8 @@ const STEP_TAKES = 0.45;
 const PRIZE_WAITS = 11;
 const RESTED_FOR = 15 * 60;
 const MAX_STEP = 0.1;
+/** From a seat to where someone stands up in front of it. */
+const STEP_OFF = 0.85;
 const MEET_DISTANCE = 2.4;
 /** People busy side by side talk over a wider gap, but far less often. */
 const BESIDE_DISTANCE = 3.2;
@@ -847,7 +849,7 @@ export class Sim {
       // Friends stop to talk and rivals never let it lie, so stories carry on.
       const history = this.bond(a, b);
       const known = history >= FRIENDS_AT || history <= RIVALS_AT ? 0.25 : 0;
-      if (this.r() < (0.1 + 0.08 * warmth + known) * (busy ? BESIDE_CHANCE : 1)) this.meet(a, b);
+      if (this.r() < (0.115 + 0.08 * warmth + known) * (busy ? BESIDE_CHANCE : 1)) this.meet(a, b);
     }
   }
 
@@ -870,8 +872,14 @@ export class Sim {
     const until = this.time + between(this.r, 9, 15);
     a.social = { kind, other: b.id, until, about };
     b.social = { kind, other: a.id, until, about };
-    a.heading = Math.atan2(b.x - a.x, b.z - a.z);
-    b.heading = a.heading + Math.PI;
+    // Nobody argues sitting down.
+    if (row) for (const c of [a, b]) if (isSeated(c)) {
+      [c.offX, c.offZ] = [Math.sin(c.spot!.heading) * STEP_OFF, Math.cos(c.spot!.heading) * STEP_OFF];
+      this.place(c);
+    }
+    const towards = Math.atan2(b.x - a.x, b.z - a.z);
+    if (row || !isSeated(a)) a.heading = towards;
+    if (row || !isSeated(b)) b.heading = towards + Math.PI;
     const place = this.placeOf(a);
     const who = `${a.name} and ${b.name}`;
     const players = (a.userId ? 6 : 0) + (b.userId ? 6 : 0);
@@ -884,6 +892,11 @@ export class Sim {
     const { kind, other, about } = a.social!;
     const b = this.characters[other];
     a.social = b.social = null;
+    for (const c of [a, b]) if (isSeated(c)) {
+      c.offX = c.offZ = 0;
+      c.heading = c.spot!.heading;
+      this.place(c);
+    }
     a.socialReadyAt = this.time + between(this.r, 25, 60);
     b.socialReadyAt = this.time + between(this.r, 25, 60);
     if (kind === 'chat') for (const c of [a, b]) this.drift(c, 'kind', 0.5);
@@ -1035,7 +1048,7 @@ export class Sim {
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
-    if (Math.abs(c.x - FOUNTAIN.x) < 10 && Math.abs(c.z - FOUNTAIN.z) < 10) return PLACE_NAMES.square;
+    if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
     return 'Out in the streets';
   }
 
@@ -1258,6 +1271,8 @@ const opens = (s: Skill, level: number) => {
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;
 
+/** On a bench, a log or the edge of the fountain. */
+export const isSeated = (c: Character) => c.phase === 'doing' && !!c.spot?.sit;
 /** Has something to do where they stand, rather than walking somewhere or passing the time. */
 const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout';
 /** How quickly two people fall out, from -1 for two gentle souls to 1 for two hotheads. */

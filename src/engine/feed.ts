@@ -5,7 +5,7 @@ import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
 import { plotAt } from './sim/plots';
-import { sleepsRough, type Moment, type Sim } from './sim/sim';
+import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
@@ -214,7 +214,8 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
-  if (c.social) return c.social.kind;
+  // People on a bench stay seated for a chat.
+  if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
   if (c.moving) return 'walk';
   if (sleepsRough(c)) return 'sleep';
   if (time < c.cheerUntil) return 'cheer';
