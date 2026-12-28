@@ -25,6 +25,18 @@ function cloud(s: Sculpt, [x, y, z]: V3, [rx, ry, rz]: V3, paint: Paint, seed: n
   }
 }
 
+/** A cloud that falls off in winter, for the trees that aren't green all year. */
+const falling: typeof cloud = (s, at, r, paint, seed, o) => { s.shedding(at, () => cloud(s, at, r, paint, seed, o)); };
+
+/** A branch with twigs at its end, which show in winter. */
+function branch(s: Sculpt, from: V3, elbow: V3, to: V3, r: V3, paint: Paint) {
+  s.tube([from, elbow, to], r, paint, { seg: 6 });
+  if (!s.mid) return;
+  const [dx, dy, dz] = [to[0] - elbow[0], to[1] - elbow[1], to[2] - elbow[2]];
+  for (const k of [-0.7, 0.1, 0.75]) s.tube([to, [to[0] + (dx * 0.5 + dz * k) * 0.58, to[1] + (dy * 0.7 + 0.5 - Math.abs(k) * 0.35) * 0.66, to[2] + (dz * 0.5 - dx * k) * 0.58]], [r[2], 0.012], paint, { seg: 4 });
+  for (const k of [-0.6, 0.6]) s.tube([elbow, [elbow[0] + dx * 0.45 + dz * k, elbow[1] + dy * 0.8 + 0.2, elbow[2] + dz * 0.45 - dx * k]], [r[1] * 0.55, 0.015], paint, { seg: 4 });
+}
+
 /** A trunk with a flared foot and roots. */
 function trunk(s: Sculpt, h: number, r: number, paint: Paint, { top = 0.45, roots = 5, turn = 0 } = {}) {
   s.lathe(0, 0, 0, [[r * 1.55, -0.1], [r * 1.2, r * 0.5], [r, r * 1.6], [r * 0.92, h * 0.4], [r * top, h]], paint, { seg: 11, smooth: true, shade: [0.72, 1.08] });
@@ -77,11 +89,11 @@ export function birch(s: Sculpt, v: number) {
     const n = s.mid ? 7 : 4;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1), a = i * 2.4 + r(), y = 3.4 + t * 3.9, d = 0.95 * (1 - t) + 0.12, k = 1.08 - t * 0.42;
-      if (s.mid && i < n - 1) s.tube([[lean * t, y - 0.9, 0], around(a, d * 0.9, y - 0.1)], [0.07, 0.03], i % 2 ? white : ink, { seg: 5 });
-      cloud(s, [Math.sin(a) * d + lean * t, y, Math.cos(a) * d], [k * 0.92, k, k * 0.92], leaf, v * 9 + i, { tuft: primary(0.9) });
+      if (i < n - 1) branch(s, [lean * t, y - 0.9, 0], around(a, d * 0.5, y - 0.55), around(a, d * 0.95, y - 0.05), [0.07, 0.05, 0.03], i % 2 ? white : ink);
+      falling(s, [Math.sin(a) * d + lean * t, y, Math.cos(a) * d], [k * 0.92, k, k * 0.92], leaf, v * 9 + i, { tuft: primary(0.9) });
     }
     // Hanging sprays.
-    if (s.mid) for (let i = 0; i < 6; i++) { const a = i * 1.05 + v, d = 1.2; s.blob(Math.sin(a) * d, 2.85 + (i % 3) * 0.35, Math.cos(a) * d, [0.3, 0.62, 0.3], leaf, { seed: i + v, detail: 1, shade: [0.72, 1.05] }); }
+    if (s.mid) for (let i = 0; i < 6; i++) { const [x, y, z] = around(i * 1.05 + v, 1.2, 2.85 + (i % 3) * 0.35); s.shedding([x, y, z], () => s.blob(x, y, z, [0.3, 0.62, 0.3], leaf, { seed: i + v, detail: 1, shade: [0.72, 1.05] })); }
   });
 }
 
@@ -93,12 +105,13 @@ export function maple(s: Sculpt, v: number) {
     const n = 5;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + r() * 0.4, d = 1.45 + r() * 0.25, y = 4.1 + r() * 0.7, k = 1.25 + r() * 0.2;
-      if (s.mid) s.tube([[0, 2.4, 0], around(a, d * 0.45, 3.1), around(a, d, y)], [0.2, 0.14, 0.06], c, { seg: 6 });
-      cloud(s, around(a, d, y), [k, k * 0.82, k], leaf, v * 7 + i, { tuft: i % 2 ? 0xf0953a : 0xd9492f });
+      branch(s, [0, 2.4, 0], around(a, d * 0.45, 3.1), around(a, d, y), [0.2, 0.14, 0.06], c);
+      falling(s, around(a, d, y), [k, k * 0.82, k], leaf, v * 7 + i, { tuft: i % 2 ? 0xf0953a : 0xd9492f });
     }
-    s.tube([[0, 2.5, 0], [0.05, 5, 0]], [0.24, 0.1], c, { seg: 7 });
-    cloud(s, [0, 5.35, 0], [1.65, 1.35, 1.65], leaf, v + 30, { tuft: 0xf2a83c });
-    cloud(s, [0.2, 6.55, -0.1], [1.05, 0.85, 1.05], leaf, v + 33, { tuft: 0xf0953a });
+    s.tube([[0, 2.5, 0], [0.05, 5, 0], [0.15, 6.7, -0.05]], [0.24, 0.1, 0.02], c, { seg: 7 });
+    for (const a of [0.6, 3.7]) branch(s, [0, 4.1, 0], around(a, 0.4, 4.9), around(a, 0.8, 5.7), [0.1, 0.07, 0.035], c);
+    falling(s, [0, 5.35, 0], [1.65, 1.35, 1.65], leaf, v + 30, { tuft: 0xf2a83c });
+    falling(s, [0.2, 6.55, -0.1], [1.05, 0.85, 1.05], leaf, v + 33, { tuft: 0xf0953a });
   });
   if (s.fine) for (let i = 0; i < 9; i++) { const a = r() * TAU, d = 0.8 + r() * 1.1; s.at(Math.sin(a) * d, 0.02, Math.cos(a) * d, () => star(s, 0.13, i % 2 ? 0xf0913a : 0xd9483b), { ry: r() * 6 }); }
 }
@@ -155,12 +168,13 @@ export function forestOak(s: Sculpt, v: number) {
     const n = 6;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + r() * 0.4, d = 1.9 + r() * 0.35, y = 4.5 + r() * 0.9, k = 1.4 + r() * 0.3;
-      if (s.mid) s.tube([[0, 2.6, 0], around(a, d * 0.5, 3.5), around(a, d, y)], [0.27, 0.18, 0.07], c, { seg: 6 });
-      cloud(s, around(a, d, y), [k, k * 0.84, k], i % 2 ? leaf : primary(0.9), v * 3 + i, { tuft: primary(0.95) });
+      branch(s, [0, 2.6, 0], around(a, d * 0.5, 3.5), around(a, d, y), [0.27, 0.18, 0.07], c);
+      falling(s, around(a, d, y), [k, k * 0.84, k], i % 2 ? leaf : primary(0.9), v * 3 + i, { tuft: primary(0.95) });
     }
-    s.tube([[0, 2.9, 0], [0, 5.4, 0]], [0.36, 0.16], c, { seg: 7 });
-    cloud(s, [0, 5.9, 0], [2.1, 1.6, 2.1], leaf, v + 60, { tuft: primary(0.9) });
-    cloud(s, [0.3, 7.4, 0.1], [1.35, 1.05, 1.35], leaf, v + 63, { tuft: primary(0.93) });
+    s.tube([[0, 2.9, 0], [0, 5.4, 0], [0.25, 7.4, 0.1]], [0.36, 0.16, 0.03], c, { seg: 7 });
+    for (const a of [0.4, 2.5, 4.6]) branch(s, [0, 4.5, 0], around(a, 0.5, 5.5), around(a, 1.05, 6.6), [0.14, 0.1, 0.045], c);
+    falling(s, [0, 5.9, 0], [2.1, 1.6, 2.1], leaf, v + 60, { tuft: primary(0.9) });
+    falling(s, [0.3, 7.4, 0.1], [1.35, 1.05, 1.35], leaf, v + 63, { tuft: primary(0.93) });
   });
 }
 

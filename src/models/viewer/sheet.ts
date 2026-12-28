@@ -234,7 +234,7 @@ function figure(gear: Partial<Gear> = {}, asleep = false) {
 }
 
 /** Models and people together in one picture. Places are [x, z, yaw]; the camera looks at `at` from `size` metres' worth of view. */
-function scene(models: [string, number, number, number][], folk: (Figure & { at: [number, number, number] })[], o: SheetOptions & { at?: [number, number, number]; size?: number; width?: number; height?: number } = {}) {
+function scene(models: [string, number, number, number][], folk: (Figure & { at: [number, number, number] })[], o: SheetOptions & { at?: [number, number, number]; size?: number; width?: number; height?: number; year?: number; snow?: number } = {}) {
   const { renderer, scene } = stage;
   const field = new WorldField(), crowd = new PeopleCrowd();
   scene.add(field.object, crowd.object);
@@ -247,6 +247,7 @@ function scene(models: [string, number, number, number][], folk: (Figure & { at:
     crowd.setTransform(id, f.at[0], 0.04, f.at[1], f.at[2]);
     crowd.pose(id, f.clip ?? 'idle', f.u ?? 0.3);
   });
+  if (o.year !== undefined) field.setClimate({ year: o.year, snowCover: o.snow ?? 0, wetness: 0, wind: 0.15 });
   field.update(1);
   crowd.update(0);
   const w = o.width ?? 1200, h = o.height ?? 800, at = new THREE.Vector3(...(o.at ?? [0, 1, 0])), size = o.size ?? 4;

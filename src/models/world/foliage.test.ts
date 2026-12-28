@@ -22,7 +22,7 @@ describe('leaves', () => {
     }
   });
   it('leave a tree with branches behind at every distance', () => {
-    for (const id of ['tree_oak', 'tree_street'] as const) for (const lod of [0, 1, 2] as Lod[]) {
+    for (const id of ['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak'] as const) for (const lod of [0, 1, 2] as Lod[]) {
       const s = new Sculpt(lod);
       RECIPES[id].build(s, 0);
       const g = s.build(), mat = g.getAttribute('aMat'), pos = g.getAttribute('position');
