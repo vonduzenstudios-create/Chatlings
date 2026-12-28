@@ -33,7 +33,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   wave: { every: 1.8, at: [[0.2, 'hey']] },
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
-  chop: { every: 1.5, at: [[0.93, 'axe']] },
+  chop: { every: 1.5, at: [[0.96, 'axe']] },
   cook: { every: 2.4, at: [[0.6, 'ladle']] },
   mine: { every: 1.4, at: [[0.868, 'pick']] },
   'egg-on': { every: 1.5, at: [[0.3, 'shout'], [1.05, 'shout']] },
