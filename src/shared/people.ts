@@ -18,7 +18,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -30,6 +30,8 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   home: [],
   bank: [],
   hangout: [],
+  cook: [{ skill: 'Cooking', pace: 1 }],
+  eat: [],
   sneak: [{ skill: 'Stealth', pace: 1 }],
 };
 
@@ -69,6 +71,8 @@ export interface CharacterProfile {
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];
+  /** From their last meal: how much faster they learn (0.1 is a tenth) and for how many more seconds. Null when it has worn off. */
+  fed: { boost: number; left: number } | null;
   activity: Activity;
   /** Reads on from their name: "is fishing off the pier". */
   now: string;

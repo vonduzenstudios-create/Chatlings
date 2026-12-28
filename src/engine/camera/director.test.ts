@@ -96,6 +96,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     if (kinds.at(-1) !== kind && !over) kinds.push(kind);
     const title = director.title();
     if (title && titles.at(-1) !== title.text) titles.push(title.text);
+    if (kinds.includes('winner') && status.battle) expect(kind).toBe('winner');
     if (status.battle?.phase === 'fight') {
       expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
       expect(main.place).toBe(ISLAND_NAME);
@@ -235,7 +236,8 @@ it('names someone only when the main camera has them in view, also after flying 
     director.mainCamera.aspect = 1456 / 1008;
     director.mainCamera.updateProjectionMatrix();
     const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1);
+    // The caption goes once nothing of them is left on screen, which is a little past the edge.
+    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.12);
     expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);
