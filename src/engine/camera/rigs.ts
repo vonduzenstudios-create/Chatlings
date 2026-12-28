@@ -188,6 +188,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
   tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
+  bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */

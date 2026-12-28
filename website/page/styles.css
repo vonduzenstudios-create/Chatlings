@@ -71,6 +71,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .no-3d { width: auto; margin: 0; height: auto; padding: 48px 0; cursor: auto; }
 .intro { grid-area: intro; display: grid; gap: 24px; align-content: start; min-width: 0; padding-top: clamp(0px, 2cqw, 24px); }
 .lead { margin-top: 6px; font-size: 20px; }
+.purse { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 6px; font-size: 20px; }
+.purse strong { font: 700 26px/1.4 var(--narrow); font-variant-numeric: tabular-nums; }
 
 .now {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;

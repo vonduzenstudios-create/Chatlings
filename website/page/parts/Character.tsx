@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, LOOK_TABS, pastime, plural, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
@@ -44,7 +44,12 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
           <div class="intro">
             <div>
               <h1>{c.name}</h1>
-              <p class="lead">{born(c.age)}, {plural(c.coins, 'coin')} saved</p>
+              <p class="lead">{born(c.age)}</p>
+              <p class="purse">
+                <span><strong>{number(c.coins)}</strong> {c.coins === 1 ? 'coin' : 'coins'} carried</span>
+                <span><strong>{number(c.banked)}</strong> in the bank</span>
+              </p>
+              {c.coins > 0 && <p>Carried coins can be lost in a street fight. Type <code>!bank</code> to put them away.</p>}
             </div>
             <div class="now">
               <div>
