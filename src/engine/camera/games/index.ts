@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+import type { Vec3 } from '../../../shared';
+import type { GameId, GameSpot, GameStatus } from '../../games/game';
+import type { Rig, Surroundings } from '../rigs';
+
+/**
+ * How games are filmed. The director does the cutting: it goes from one spot that the game reports to the next,
+ * with a wide shot now and then. A game says how its opening goes, what a wide shot of it looks like,
+ * and, if it wants to, how to film each kind of spot.
+ */
+
+export interface GameCamera {
+  /** Where the camera comes down to during the countdown. */
+  meets: { eye: Vec3; at: Vec3; place: string };
+  /**
+   * The part of the opening that belongs on the main camera now, once the game has begun, or null as soon as it is free.
+   * Any later part that everybody should see may be shown in the same way.
+   */
+  opening(g: GameStatus, time: number): string | null;
+  /** The shot for a part of the opening, with a large title if it needs one. Ask `s.random()` for chance. */
+  part(part: string, g: GameStatus, s: Surroundings): GamePart;
+  /** The whole game in one picture. */
+  wide(g: GameStatus, s: Surroundings): GameWide;
+  /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
+  spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
+}
+
+export interface GamePart {
+  rig: Rig;
+  /** Who it is about, if anyone. They get their name over their head. */
+  subjects?: number[];
+  place: string;
+  caption(g: GameStatus): string;
+  title?(g: GameStatus): { text: string; note: string } | null;
+}
+
+export interface GameWide { rig: Rig; seconds: number; place: string; /** How far off people still get a name. */ tagRange: number; caption(g: GameStatus): string }
+
+export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {};
+
+/** Seconds that the invitation stays up when a game opens, and that its countdown takes. */
+export const CALL = 7;
+export const COUNTDOWN = 8;
+
+const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
+
+/** From high up over the town to where people gather. `seconds` is how long it takes. */
+export function comeDown({ eye, at }: GameCamera['meets'], seconds: number): Rig {
+  const to = vector(eye), out = vector(eye).sub(vector(at)).setY(0).normalize();
+  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(60), to.clone().addScaledVector(out, 40).setY(18), to);
+  const aim = vector(at);
+  return {
+    move(t, _dt, pose) {
+      const k = Math.min(1, t / seconds), e = k * k * k * (k * (6 * k - 15) + 10);
+      curve.getPoint(e, pose.eye);
+      pose.at.copy(aim);
+      pose.fov = 50 - 6 * e;
+    },
+  };
+}
+
+/** A slow half circle round where people gather, for the invitation. */
+export function lookRound({ eye, at }: GameCamera['meets'], seconds: number): Rig {
+  const from = vector(eye).sub(vector(at)), radius = Math.hypot(from.x, from.z) * 1.5, start = Math.atan2(from.x, from.z);
+  return {
+    move(t, _dt, pose) {
+      const a = start - 0.25 + (t / seconds) * 0.35;
+      pose.eye.set(at.x + Math.sin(a) * radius, eye.y * 1.6 + 2 + t * 0.4, at.z + Math.cos(a) * radius);
+      pose.at.set(at.x, at.y + 1, at.z);
+      pose.fov = 48;
+    },
+  };
+}

@@ -1,8 +1,10 @@
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
+import { ITEMS } from '../shared';
 import { DEFAULT_MIX, parseMix, type Mix } from './mix';
 import { Desk } from './desk';
 import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
+import { ChairsMusic } from './chairs';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -20,6 +22,9 @@ const FRESH = 8;
 /** The countdown can be heard for this many seconds. */
 const TICKS = 5;
 
+/** What people do when the scrapyard dog mustn't hear them. */
+const QUIET = new Set<Scene['people'][number]['pose']>(['sneak', 'freeze', 'hide', 'box']);
+
 export class Sound {
   readonly ctx = new AudioContext({ latencyHint: 'playback' });
   mix: Mix;
@@ -27,12 +32,16 @@ export class Sound {
   private desk: Desk;
   private jukebox: Jukebox;
   private town: TownSounds;
+  private chairs: ChairsMusic;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
   private event: { startsAt: number; left: number } | null = null;
   private phase: string | null = null;
   private lastTwo = false;
+  private barkingAt: number | null = null;
+  private steps = 0;
+  private hushedAt = -Infinity;
   private brawl: { id: number; phase: string } | null = null;
   private rests = new Map<string, number>();
   private timer: number;
@@ -41,7 +50,8 @@ export class Sound {
     this.mix = savedMix();
     this.desk = new Desk(this.ctx, this.mix);
     this.jukebox = new Jukebox(this.desk);
-    this.town = new TownSounds(this.desk);
+    this.town = new TownSounds(this.desk, () => this.tiptoe());
+    this.chairs = new ChairsMusic(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -57,11 +67,11 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
-    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp']);
+    await this.town.rehearse(['stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall']);
   }
 
   setMix(mix: Mix) {
@@ -86,9 +96,11 @@ export class Sound {
     this.countdown(scene);
     this.battle(scene);
     this.streetFight(scene);
+    this.scrapyard(scene);
     this.fireworks(scene);
     this.moments(scene);
     this.jukebox.set(moodOf(scene), scene.night);
+    this.chairs.update(scene);
     this.town.update(scene, dt);
   }
 
@@ -156,21 +168,41 @@ export class Sound {
     if (!news) return;
     if (b.phase === 'face-off') this.jukebox.drum('taikoLow', 0.6);
     if (b.phase === 'fight') {
-      this.town.announce('ringBell', 0.26);
-      this.jukebox.drum('crash', 0.35);
+      this.town.announce('ringBell', 0.2);
+      this.jukebox.drum('crash', 0.25);
     }
     if (b.phase === 'over' && b.winner !== null) {
       this.desk.duck(0, 6);
-      this.town.announce('haymaker', 0.55);
+      this.town.announce('haymaker', 0.34);
       if (b.watching) this.town.announce('gasp', 0.1 + 0.2 * Math.min(1, b.watching / 12), 0.15);
-      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.22, wait);
+      for (const wait of [0.55, 0.8, 1.05]) this.town.announce('ringBell', 0.16, wait);
       // The winner's name comes up when "K.O." has gone.
       const named = 1.7;
-      this.jukebox.sting('brawlWon', 0.85, named);
+      this.jukebox.sting('brawlWon', 0.7, named);
       if (b.watching > 2) this.town.announce('smallCheer', 0.26, named + 0.2);
       if (b.taken) this.town.announce('coins', 0.3, named + 2);
       this.rests.set('good news', this.now + 8);
     }
+  }
+
+  // --- The scrapyard ------------------------------------------------------
+
+  /** Whoever tiptoes past the dog brings their own music, one note to a step. */
+  private tiptoe() { this.jukebox.pluck(this.steps++); }
+
+  private scrapyard({ status: { dog }, shot, time, people }: Scene) {
+    const quiet = shot.kind.startsWith('sneak') && people.some((p) => p.id === shot.subjects[0] && QUIET.has(p.pose));
+    // The band holds its breath too, also while nobody dares to move.
+    if (quiet && Math.abs(time - this.hushedAt) > 0.8) {
+      this.hushedAt = time;
+      this.desk.duck(0.08, 1.8);
+    }
+    const target = dog.mood === 'barking' ? dog.target : null;
+    if (target !== null && target !== this.barkingAt && shot.subjects.includes(target) && time - dog.since < 1) {
+      this.desk.duck(0.08, this.jukebox.sting('spotted', 0.7));
+      this.steps = 0;
+    }
+    this.barkingAt = target;
   }
 
   private fireworks({ rockets, time, eye }: Scene) {
@@ -208,8 +240,8 @@ export class Sound {
     switch (m.kind) {
       case 'winner':
         this.desk.duck(0, this.jukebox.sting('winner'));
-        // They usually win something as well, but one fanfare is enough.
-        this.rests.set('good news', this.now + 12);
+        // Nothing else over this one. They show off their prize later, and that has a fanfare of its own.
+        this.rests.set('good news', this.now + 8);
         this.town.announce('cheer', 0.36, 0.3);
         this.town.announce('cheer', 0.28, 2.4);
         break;
@@ -225,14 +257,12 @@ export class Sound {
         this.town.announce('splash', 0.4);
         good('Uncommon', 0.75, 0.5);
         break;
-      case 'loot': good(gradeOf(m.score), 0.85, 0.2); break;
+      case 'strike': good('strike', m.score >= 70 ? 1 : 0.8, 0.2); break;
+      case 'loot': good(ITEMS[m.item!].grade, 0.85, 0.2); break;
       case 'level': good('level', 0.75, 0.2); break;
     }
   }
 }
-
-/** How good a find was, from how much the simulation thinks the cameras should care. */
-export const gradeOf = (score: number): StingerId => (score >= 78 ? 'Epic' : score >= 68 ? 'Rare' : 'Uncommon');
 
 function savedMix(): Mix {
   try {

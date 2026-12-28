@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { Scene } from '../engine';
 import type { TownStatus } from '../engine/feed';
 import { makeRng } from '../engine/sim/rng';
 import { CLIPS } from '../models/people/clips';
 import type { Clip } from '../shared';
+import { parseNotes } from './band/theory';
+import { TIPTOE } from './band/tunes';
 import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
-import { babble, grunt, shout, sob, voiceOf } from './effects/voices';
-import { moodOf } from './jukebox';
+import { babble, grunt, shout, sob, timber, voiceOf } from './effects/voices';
+import { moodOf, type Jukebox } from './jukebox';
+import { ChairsMusic } from './chairs';
 import { DEFAULT_MIX, parseMix } from './mix';
-import { CUES, groundUnder, soundOf } from './town';
+import { ScrapyardSounds } from './scrapyard';
+import { CUES, groundUnder, soundOf, type TownSounds } from './town';
 
 const loudest = (s: Float32Array) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const sound = (s: Float32Array) => {
@@ -45,6 +50,7 @@ describe('sounds made from scratch', () => {
     for (const mood of ['calm', 'cross', 'happy'] as const) sound(babble(voiceOf(3), mood, r));
     sound(shout(voiceOf(5), r));
     sound(sob(voiceOf(6), r));
+    sound(timber(voiceOf(7), r));
     for (const kind of ['effort', 'ouch', 'down', 'hey'] as const) sound(grunt(voiceOf(8), kind, r));
   });
 });
@@ -62,6 +68,7 @@ describe('what goes with the picture', () => {
     expect(groundUnder({ x: 0, z: 50 })).toBe('sand');
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
+    expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
   });
 
   it('knows what a rubber chicken says', () => {
@@ -69,6 +76,49 @@ describe('what goes with the picture', () => {
     expect(soundOf('iron-sword')).toBe('clang');
     expect(soundOf('wooden-sword')).toBe('bonk');
   });
+});
+
+it('hears the scrapyard dog breathe, stir and bark in time with its animation', () => {
+  const heard: [string, number][] = [];
+  let time = 100, growling = 0;
+  const yard = new ScrapyardSounds({ at: (_: unknown, name: string) => heard.push([name, time]), loop: (_: string, level: number) => { growling = level; }, heard: () => ({ level: 1 }) } as unknown as TownSounds);
+  const run = (mood: string, seconds: number, clatter: object | null = null) => {
+    const dog = { mood, since: time, until: time + seconds, target: 1, clatter };
+    for (let i = 0; i < Math.round(seconds * 60); i++, time += 1 / 60) yard.update({ time, eye: { x: -100, y: 2, z: 14 }, status: { dog } } as unknown as Scene);
+    return heard.splice(0).map(([name]) => name);
+  };
+  expect(run('asleep', 12.6)).toEqual(['dogSnore', 'dogSnore', 'dogSnore']);
+  expect(run('stirring', 1.7, { at: time, x: -100, z: 14 })).toEqual(['dogGrunt', 'tin']);
+  expect(run('awake', 5)).toEqual([]);
+  expect(growling).toBeGreaterThan(0);
+  expect(run('barking', 3.2).filter((name) => name === 'dogBark')).toHaveLength(4);
+  expect(growling).toBe(0);
+});
+
+it('tiptoes to notes that plucked strings have', () => {
+  for (const note of TIPTOE.filter((n) => n !== '-')) {
+    const [{ pitch }] = parseNotes(note, null);
+    expect(pitch, note).toBeGreaterThanOrEqual(40);
+    expect(pitch, note).toBeLessThanOrEqual(80);
+  }
+});
+
+it('stops the record in musical chairs at the very moment, and lets it stick in between', () => {
+  const done: string[] = [];
+  let time = 200;
+  const note = (what: string, wait = 0) => done.push(`${what} ${(time + wait).toFixed(2)}`);
+  const jukebox = { layOn: () => note('lay on'), putAway: () => note('put away'), needleDown: (wound: boolean) => note(wound ? 'faster' : 'play'), needleUp: (wait: number) => note('stop', wait), needleSticks: (from: number, until: number) => { note('stick', from); note('go on', until); } };
+  const chairs = new ChairsMusic(jukebox as unknown as Jukebox, { loop: () => {}, announce: () => {} } as unknown as TownSounds);
+  const run = (part: string, seconds: number, facts: object | null, stage = 'playing') => {
+    const partAt = time;
+    for (const end = time + seconds; time < end - 1e-6; time += 0.05) chairs.update({ time, status: { game: { id: 'chairs', stage, part, partAt, facts } } } as unknown as Scene);
+    return done.splice(0);
+  };
+  expect(run('', 2, null, 'gathering')).toEqual(['lay on 200.00']);
+  expect(run('music', 6, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual(['play 202.00', 'stick 204.50', 'go on 205.20', 'stop 208.00']);
+  expect(run('scramble', 3, { stopsAt: 208, hiccup: [204.5, 205.2], final: false })).toEqual([]);
+  expect(run('music', 5, { stopsAt: 216, hiccup: null, final: true })).toEqual(['faster 211.00', 'stop 216.00']);
+  expect(run('scramble', 1, null, 'won')).toEqual(['put away 216.00']);
 });
 
 describe('the music', () => {
@@ -89,6 +139,14 @@ describe('the music', () => {
     expect(battle('fight', 16)).toMatchObject({ tune: 'arena', part: 'whole' });
     expect(battle('fight', 2)).toMatchObject({ part: 'last-two' });
     expect(battle('won', 1)).toEqual({ kind: 'hush' });
+  });
+
+  it('gives every game its own tune, and leaves musical chairs to its record player', () => {
+    const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: id === 'beast' ? '!defend' : `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
+    for (const id of ['hide', 'beast', 'cheese', 'ice']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
+    expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
+    expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
+    expect(game('ice', 'won', 1)).toEqual({ kind: 'hush' });
   });
 
   it('turns to a street fight only while the camera is on it', () => {

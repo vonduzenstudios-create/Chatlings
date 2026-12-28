@@ -1,4 +1,5 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
+import { ANIMAL_SOUNDS, growl } from './animals';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -8,12 +9,15 @@ const TAU = Math.PI * 2;
 const knock = (r: Rng, seconds: number, hz: number, half: number, sharp = 6) => filter(shape(noise(seconds, r), (t) => decay(t, half * 0.5)), 'band', hz, sharp);
 const thump = (from: number, to: number, half: number, seconds = half * 6) => tone(seconds, (t) => to + (from - to) * 2 ** (-t / 0.018), (t) => decay(t, half, 0.001));
 
-function step(r: Rng, ground: 'grass' | 'sand' | 'wood' | 'stone'): Sound {
+function step(r: Rng, ground: 'grass' | 'sand' | 'wood' | 'stone' | 'snow' | 'dirt'): Sound {
   const heel = 0.9 + r() * 0.25;
   switch (ground) {
     case 'grass': return layer(0.2, [filter(shape(noise(0.18, r), (t) => swell(t, 0, 0.09) + 0.4 * swell(t, 0.05, 0.17)), 'band', 2100 * heel, 0.8), 0, 0.7], [thump(110, 70, 0.02), 0, 0.5]);
+    case 'dirt': return layer(0.18, [filter(shape(noise(0.16, r), (t) => swell(t, 0, 0.1) + 0.3 * swell(t, 0.06, 0.15)), 'band', 1100 * heel, 0.7), 0, 0.8], [thump(120, 65, 0.022), 0, 0.7]);
     case 'sand': return layer(0.24, [filter(shape(noise(0.24, r), (t) => swell(t, 0, 0.14) + 0.6 * swell(t, 0.08, 0.23)), 'band', 3400 * heel, 0.6), 0, 0.8]);
     case 'wood': return layer(0.2, [knock(r, 0.16, 330 * heel, 0.03, 5), 0, 3], [thump(190 * heel, 120, 0.025), 0, 0.8], [knock(r, 0.05, 1700, 0.006, 1), 0.004, 0.5]);
+    // Snow gives way in many small steps.
+    case 'snow': return layer(0.34, ...Array.from({ length: 16 }, (_, i): [Sound, number, number] => [filter(shape(noise(0.03, r), (t) => decay(t, 0.004)), 'band', (1500 + r() * 1700) * heel, 1.2), 0.01 + (i / 16) ** 1.2 * 0.24, 0.5 + r() * 0.8]), [filter(shape(noise(0.3, r), (t) => swell(t, 0, 0.28)), 'band', 900 * heel, 0.8), 0, 0.5]);
     case 'stone': return layer(0.12, [knock(r, 0.1, 1500 * heel, 0.012, 1.5), 0, 1], [thump(150, 90, 0.014), 0, 0.5]);
   }
 }
@@ -92,6 +96,68 @@ function wind(r: Rng, low: number, high: number): Sound {
   return loop(shape(filter(noise(seconds, r), 'band', (t) => mix(low, high, gust(t)), 0.9), (t) => 0.35 + 0.65 * gust(t)), 2, 0.8);
 }
 
+/** Rain is a great many drops. The ones close by can be told apart; the rest are a hush. */
+function rain(r: Rng, seconds: number, drops: number, hush: number, low: number): Sound {
+  const out = shape(filter(filter(noise(seconds, r), 'low', 5200), 'high', low), (t) => hush * (1 + 0.12 * Math.sin((t * TAU * 3) / seconds)));
+  for (let i = 0; i < drops * seconds; i++) {
+    const hz = 1400 * 3 ** r();
+    add(out, tone(0.02, (t) => hz * (1 + t * 9), (t) => decay(t, 0.0025, 0.0006)), r() * (seconds - 0.03), 0.06 + 0.5 * r() ** 4);
+  }
+  return loop(out, 1.5, 0.75);
+}
+
+/** A bit of a record that is pulled to and fro under the needle. */
+function scratch(r: Rng, seconds: number): Sound {
+  const groove = add(tone(1.2, () => 330, () => 0.5, (p) => 1 - 2 * p), add(tone(1.2, () => 494, () => 0.4, (p) => 1 - 2 * p), shape(noise(1.2, r), () => 0.7)));
+  const pulls = 1 + Math.round(seconds * 7);
+  let at = 0.5 * RATE;
+  return finish(filter(layer(seconds + 0.05, [make(seconds, (t) => {
+    const speed = 4.2 * Math.cos((t / seconds) * Math.PI * pulls) * (1 - 0.6 * (t / seconds));
+    at = Math.min(groove.length - 2, Math.max(1, at + speed));
+    const i = Math.floor(at);
+    return mix(groove[i], groove[i + 1], at - i) * Math.min(1, Math.abs(speed) / 1.5) * decay(t, seconds);
+  })]), 'band', 1500, 0.5), 0.9);
+}
+
+/** Wood under strain: it holds, and slips, and holds, more and more often. */
+function creak(r: Rng): Sound {
+  const seconds = 3.6, out = silence(seconds + 0.2);
+  for (let at = 0.05; at < seconds; ) {
+    const u = at / seconds;
+    add(out, knock(r, 0.12, 240 + 190 * u + r() * 60, 0.012 + 0.01 * r(), 14), at, 5 * (0.35 + u) * (0.5 + r() * 0.5));
+    at += mix(0.075, 0.014, u) * (0.7 + r() * 0.6);
+  }
+  // The last of it gives way all at once.
+  for (let i = 0; i < 5; i++) add(out, knock(r, 0.08, 900 + r() * 1300, 0.007, 1.5), seconds - 0.3 + r() * 0.3, 0.7 + r() * 0.9);
+  return out;
+}
+
+/** Seconds from when a tree begins to topple until it hits the ground. */
+export const TOPPLE = 1.7;
+function treeFall(r: Rng, size: number): Sound {
+  const seconds = TOPPLE + 1 + size * 1.4;
+  const branches = silence(1 + size);
+  for (let i = 0; i < 14 + size * 30; i++) add(branches, knock(r, 0.09, 500 + r() * 1900, 0.008 + r() * 0.01, 2), r() ** 1.6 * (0.6 + size * 0.7), 0.3 + r());
+  return layer(seconds,
+    [filter(shape(noise(TOPPLE + 0.5, r), (t) => (t < TOPPLE ? (t / TOPPLE) ** 2.2 : decay(t - TOPPLE, 0.09)) * (0.75 + 0.25 * Math.sin(t * 41 + 3 * Math.sin(t * 13)))), 'band', (t) => mix(1700, 3100, t / TOPPLE), 0.6), 0, 1.7],
+    [thump(105 - size * 40, 30, 0.1 + size * 0.14), TOPPLE, 1.1 + size * 0.5],
+    [filter(shape(noise(0.6 + size, r), (t) => decay(t, 0.07 + size * 0.12, 0.004)), 'low', 1300 - size * 500), TOPPLE, 1],
+    [branches, TOPPLE - 0.03, 0.6]);
+}
+
+function crackling(r: Rng): Sound {
+  const seconds = 9, out = shape(filter(noise(seconds, r), 'low', 380), (t) => 0.35 + 0.1 * Math.sin((t * TAU * 6) / seconds));
+  for (let i = 0; i < 90; i++) add(out, filter(shape(noise(0.04, r), (t) => decay(t, 0.002 + r() * 0.003)), 'band', 1200 + r() * 2600, 1), r() * (seconds - 0.05), 0.2 + r() ** 3 * 1.4);
+  return loop(out, 1, 0.8);
+}
+
+/** Wind that has found a gap to blow through. */
+function howl(r: Rng): Sound {
+  const seconds = 16, turn = TAU / (seconds - 2);
+  const pitch = (t: number) => 470 + 150 * Math.sin(t * turn * 2) + 70 * Math.sin(t * turn * 5 + 1);
+  return loop(shape(filter(noise(seconds, r), 'band', pitch, 9), (t) => (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * turn * 2 - 0.4))) * 3), 2, 0.7);
+}
+
 function storm(r: Rng): Sound {
   const seconds = 11;
   const out = shape(filter(filter(noise(seconds, r), 'low', 130), 'low', 190), () => 9);
@@ -162,6 +228,10 @@ export const ONE_SHOTS = {
   sand: { versions: 4, make: (r) => step(r, 'sand') },
   wood: { versions: 4, make: (r) => step(r, 'wood') },
   stone: { versions: 4, make: (r) => step(r, 'stone') },
+  snow: { versions: 4, make: (r) => step(r, 'snow') },
+  dirt: { versions: 4, make: (r) => step(r, 'dirt') },
+  /** A foot in a puddle. */
+  puddle: { versions: 3, make: (r) => splash(r, 0.02) },
   cast: { versions: 2, make: (r) => layer(1.25, [whoosh(r, 0.4, 500, 2400), 0, 0.7], [splash(r, 0.05), 0.72, 0.5]) },
   nibble: { versions: 3, make: (r) => layer(0.5, [bubbles(r, 0.12, 3, 420, 800), 0, 0.8], [bubbles(r, 0.12, 3, 420, 900), 0.32, 1]) },
   splash: { versions: 3, make: (r) => splash(r, 0.7) },
@@ -180,6 +250,10 @@ export const ONE_SHOTS = {
   /** A practice post being hit. */
   post: { versions: 4, make: (r) => layer(0.3, [knock(r, 0.25, 420 + r() * 90, 0.045, 9), 0, 4], [thump(200, 110, 0.03), 0, 0.7]) },
   clang: { versions: 3, make: (r) => layer(0.8, [metal(640 + r() * 260, 0.1)], [knock(r, 0.05, 3000, 0.006, 1), 0, 0.8], [thump(170, 70, 0.03), 0, 0.6]) },
+  bowstring: { versions: 3, make: (r) => layer(0.45, [tone(0.35, (t) => (150 + r() * 3) * (1 + 0.5 * decay(t, 0.02)), (t) => decay(t, 0.07), (p) => Math.sin(p * 6.283) + 0.5 * Math.sin(p * 18.85)), 0, 0.8], [knock(r, 0.1, 1100, 0.012, 3), 0, 0.8], [whoosh(r, 0.3, 1200, 3200), 0.02, 0.5]) },
+  sling: { versions: 2, make: (r) => layer(0.35, [tone(0.2, (t) => (300 + r() * 4) * (1 + decay(t, 0.03)), (t) => decay(t, 0.03)), 0, 0.7], [whoosh(r, 0.25, 900, 2600), 0.02, 0.6]) },
+  spell: { versions: 2, make: (r) => layer(0.8, [tone(0.7, (t) => 420 + 900 * t, (t) => Math.min(1, t / 0.05) * decay(t, 0.2)), 0, 0.5], [tone(0.6, (t) => 630 + 1300 * t, (t) => Math.min(1, t / 0.08) * decay(t, 0.16)), 0.03, 0.35], [whoosh(r, 0.5, 700, 3600), 0, 0.5]) },
+  arrowHit: { versions: 3, make: (r) => layer(0.3, [thump(190, 80, 0.04), 0, 1], [knock(r, 0.12, 900, 0.018, 3), 0, 0.9]) },
   bonk: { versions: 3, make: (r) => layer(0.35, [tone(0.3, (t) => (460 + r() * 4) * (1 - t * 0.5), (t) => decay(t, 0.05)), 0, 0.9], [knock(r, 0.2, 700, 0.03, 5), 0, 2]) },
   /** A large fish, used as a weapon. */
   slap: { versions: 2, make: (r) => layer(0.4, [filter(shape(noise(0.2, r), (t) => decay(t, 0.02)), 'band', 1300, 0.6), 0, 1.2], [thump(240, 90, 0.03), 0, 0.7], [bubbles(r, 0.35, 5), 0.02, 0.3]) },
@@ -187,6 +261,43 @@ export const ONE_SHOTS = {
   swish: { versions: 4, make: (r) => whoosh(r, 0.3 + r() * 0.06, 500, 1900 + r() * 700) },
   land: { versions: 2, make: (r) => layer(0.7, [thump(120, 38, 0.1), 0, 1], [filter(shape(noise(0.5, r), (t) => decay(t, 0.06, 0.006)), 'low', 900), 0, 0.8]) },
   crate: { versions: 2, make: (r) => layer(0.9, [thump(140, 45, 0.09), 0, 1], [knock(r, 0.4, 260, 0.06, 4), 0, 4], [knock(r, 0.3, 480, 0.04, 5), 0.09, 2.4], [metal(1300, 0.05), 0.11, 0.12]) },
+  /** A pickaxe on rock: the point rings, the rock doesn't, and some of it falls off. */
+  pick: { versions: 6, make: (r) => layer(0.75, [metal(1650 + r() * 700, 0.05, [1, 1.71, 2.63, 3.9]), 0, 0.55], [knock(r, 0.08, 2300 + r() * 500, 0.007, 1.2), 0, 1.5], [thump(210 + r() * 40, 95, 0.022), 0, 0.6], ...Array.from({ length: 4 }, (): [Sound, number, number] => [knock(r, 0.05, 1200 + r() * 1800, 0.006, 3), 0.14 + r() * 0.45, 0.15 + r() * 0.5])) },
+  /** An axe in a tree trunk. */
+  axe: { versions: 4, make: (r) => layer(0.5, [knock(r, 0.3, 300 + r() * 70, 0.035, 5), 0, 3.4], [knock(r, 0.08, 1500, 0.008, 1.2), 0, 1], [thump(180, 85, 0.03), 0, 0.8], [knock(r, 0.05, 2200, 0.005, 3), 0.12 + r() * 0.15, 0.4]) },
+  /** A tree about to come down, and a tree coming down: an ordinary one, and a giant. */
+  creak: { versions: 2, make: creak },
+  treeFall: { versions: 3, make: (r) => treeFall(r, 0.2) },
+  giantFall: { versions: 1, make: (r) => treeFall(r, 1) },
+  /** A knife on a board, by somebody in a hurry. */
+  knife: { versions: 3, make: (r) => layer(1.1, ...Array.from({ length: 5 + Math.floor(r() * 3) }, (_, i): [Sound, number, number] => [layer(0.12, [knock(r, 0.1, 620 + r() * 60, 0.014, 4), 0, 2.4], [knock(r, 0.03, 3200, 0.004, 1), 0, 0.7]), i * 0.125 + r() * 0.012, 0.7 + r() * 0.3])) },
+  cutlery: { versions: 4, make: (r) => layer(0.5, [metal(2300 + r() * 900, 0.03, [1, 1.83, 2.9]), 0, 0.5], [metal(3100 + r() * 800, 0.035, [1, 1.6, 2.7]), 0.09 + r() * 0.12, 0.35]) },
+  /** Soup, as eaten by somebody who lives alone. */
+  slurp: { versions: 3, make: (r) => layer(0.75, [filter(shape(noise(0.6, r), (t) => swell(t, 0, 0.6) * (0.5 + 0.5 * Math.sin(t * TAU * (31 + r() * 0.01)))), 'band', (t) => mix(900, 2600, t / 0.6), 2.2), 0, 1], [bubbles(r, 0.5, 6, 500, 1300), 0.08, 0.3]) },
+  /** A ladle against the side of a pot. */
+  ladle: { versions: 3, make: (r) => layer(0.8, [metal(1150 + r() * 260, 0.07, [1, 2.7, 4.3]), 0.1, 0.5], [bubbles(r, 0.7, 7, 260, 700), 0, 0.35]) },
+  /** Water finding its way down inside a mountain. */
+  drip: { versions: 4, make: (r) => { const hz = 700 + r() * 700; return layer(0.9, ...[1, 0.3, 0.12].map((level, i): [Sound, number, number] => [tone(0.12, (t) => hz * (1 + t * 5), (t) => decay(t, 0.014)), i * 0.23, level])); } },
+  /** A mine cart that nobody has oiled. */
+  cart: { versions: 2, make: (r) => layer(3.2, [filter(shape(noise(3, r), (t) => swell(t, 0, 3)), 'low', 260), 0, 1.6], ...Array.from({ length: 5 }, (_, i): [Sound, number, number] => [filter(tone(0.34, (t) => 640 + 190 * Math.sin((t / 0.34) * Math.PI) + r() * 12, (t) => swell(t, 0, 0.34), (p) => (p < 0.5 ? 1 : -1)), 'band', 1500, 3), 0.25 + i * 0.52, 0.22]), ...Array.from({ length: 9 }, (_, i): [Sound, number, number] => [metal(420 + r() * 60, 0.03), 0.2 + i * 0.31, 0.25])) },
+  /** Something empty, trodden on by somebody who was being quiet. */
+  tin: { versions: 3, make: (r) => layer(1.5, ...[0, 0.13, 0.31, 0.44, 0.7, 0.81, 0.9].map((at, i): [Sound, number, number] => [layer(0.3, [metal(780 + r() * 420, 0.028, [1, 1.47, 2.09, 2.56, 3.9]), 0, 0.8], [knock(r, 0.05, 2600, 0.006, 1), 0, 0.8]), at + r() * 0.03, 1 / (1 + i * 0.35)])) },
+  chain: { versions: 3, make: (r) => layer(0.8, ...Array.from({ length: 16 }, (): [Sound, number, number] => [metal(2100 + r() * 1900, 0.016, [1, 1.9, 2.7]), r() ** 1.5 * 0.55, 0.25 + r() * 0.6])) },
+  /** Going through scrap, one regrettable piece at a time. */
+  scrap: { versions: 4, make: (r) => layer(1.4, ...Array.from({ length: 5 }, (): [Sound, number, number] => [metal(700 + r() * 1700, 0.03 + r() * 0.03, [1, 1.6, 2.35, 3.4]), r() * 0.9, 0.3 + r() * 0.6]), [filter(shape(noise(0.9, r), (t) => swell(t, 0, 0.9)), 'band', 2200, 1), 0.1, 0.12]) },
+  /** Cardboard on dirt, with somebody in it. */
+  box: { versions: 3, make: (r) => layer(0.25, [filter(shape(noise(0.2, r), (t) => swell(t, 0, 0.2)), 'band', 800 + r() * 200, 1.1), 0, 0.9], [knock(r, 0.1, 210, 0.016, 2), 0.02, 1.2]) },
+  /** A needle across a record. */
+  scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
+  /** It only sticks for a moment. */
+  skip: { versions: 3, make: (r) => scratch(r, 0.16) },
+  needle: { versions: 1, make: (r) => layer(0.5, [thump(150, 80, 0.03), 0, 0.6], [knock(r, 0.05, 1800, 0.006, 1.5), 0, 0.8], [filter(shape(noise(0.45, r), (t) => swell(t, 0, 0.45)), 'band', 3000, 0.7), 0, 0.16]) },
+  /** A chair comes up through the floor. */
+  chair: { versions: 4, make: (r) => layer(0.4, [tone(0.12, (t) => 240 + 2600 * t, (t) => decay(t, 0.035)), 0, 0.9], [knock(r, 0.2, 520 + r() * 120, 0.025, 5), 0.07, 2.4]) },
+  sit: { versions: 4, make: (r) => layer(0.35, [thump(130, 65, 0.045), 0, 1], [knock(r, 0.2, 300 + r() * 80, 0.03, 4), 0.01, 1.6]) },
+  /** Two boards give way, and somebody goes. */
+  trapdoor: { versions: 2, make: (r) => layer(1.9, [knock(r, 0.2, 480, 0.02, 3), 0, 2.6], [knock(r, 0.25, 260, 0.04, 4), 0.09, 3.4], [thump(150, 60, 0.05), 0.09, 0.8], [tone(1.5, (t) => (1750 + 26 * Math.sin(t * 38)) * 2 ** (-t * 1.15), (t) => swell(t, -0.1, 1.5) * 0.8), 0.22, 0.42]) },
+  umbrella: { versions: 2, make: (r) => layer(0.5, [whoosh(r, 0.25, 500, 1900), 0, 0.7], [thump(230, 120, 0.03), 0.14, 0.9], [filter(shape(noise(0.2, r), (t) => decay(t, 0.03)), 'band', 1500, 0.8), 0.14, 0.9]) },
   coins: { versions: 4, make: coins },
   hammer: { versions: 2, make: (r) => layer(0.3, [knock(r, 0.12, 1100, 0.012, 3), 0, 2], [metal(1900, 0.03), 0, 0.3], [thump(200, 100, 0.02), 0, 0.5]) },
   flutter: { versions: 1, make: (r) => shape(filter(noise(1.4, r), 'band', 900, 0.7), (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 34))) * swell(t, 0, 1.4)) },
@@ -206,6 +317,7 @@ export const ONE_SHOTS = {
   shipHorn: { versions: 1, make: shipHorn },
   hiss: { versions: 1, make: (r) => shape(filter(noise(1.8, r), 'high', 2400), (t) => decay(t, 0.35, 0.05)) },
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
+  ...ANIMAL_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -218,6 +330,22 @@ export const LOOPS = {
   highWind: (r) => wind(r, 380, 1150),
   crickets,
   murmur: (r) => murmur(11, 13, r),
+  /** Light rain, and what joins in when it pours. */
+  rain: (r) => rain(r, 11, 70, 0.1, 1500),
+  downpour: (r) => rain(r, 13, 160, 0.4, 350),
+  howl,
+  /** Dust in the groove. */
+  vinyl: (r) => {
+    const out = shape(filter(noise(5.5, r), 'band', 2400, 0.4), () => 0.05);
+    for (let i = 0; i < 46; i++) add(out, knock(r, 0.03, 1800 + r() * 3200, 0.002, 1), r() * 5.4, 0.25 + r() ** 4 * 1.6);
+    return loop(out, 0.5, 0.8);
+  },
+  /** Wind in a great many leaves. */
+  leaves: (r) => wind(r, 1500, 3400),
+  growl: (r) => finish(growl(r), 0.8, 0),
+  /** A pot on the boil and something in a pan. */
+  stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
+  campfire: (r) => crackling(r),
   ringside: (r) => rowdy(9, 12, r),
   storm,
   train,

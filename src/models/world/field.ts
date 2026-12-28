@@ -40,7 +40,7 @@ class Shape {
   }
 }
 
-const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'bush', 'grass_tuft', 'flowers']);
+const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers']);
 
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {
@@ -94,10 +94,10 @@ export class WorldField implements Field {
     const o = this.move_.offset(i, 1);
     this.move_.data[o + 1] = 0;
     this.move_.data[o + 2] = r();
-    this.write(i, at);
     const tints = recipe.tints?.(r) ?? {};
     this.tint(i, tints);
     this.move_.data[o + 3] = 0;
+    this.write(i, at);
     if (SEASONAL.has(id)) {
       this.plants.set(i, { id, color: tints.primary ?? 0, own: rng(seed + 77)() });
       // Added while the year is under way, so it has to catch up with the others.
@@ -122,6 +122,8 @@ export class WorldField implements Field {
     const o = this.move_.offset(i, 0);
     d[o] = at.x; d[o + 1] = at.y; d[o + 2] = at.z; d[o + 3] = at.yaw;
     d[o + 4] = at.scale ?? 1;
+    if (at.climb !== undefined) d[this.move_.offset(i, 1) + 3] = 10 + at.climb;
+    d[o + 8] = at.tilt ?? 0; d[o + 9] = at.tips ?? 0;
     this.move_.touch(i);
   }
 
@@ -177,7 +179,8 @@ export class WorldField implements Field {
       const k = d[o + 4];
       const radius = shape.radius * k;
       // A little extra room so that shadows of things just out of view still fall into it.
-      const far = this.view.distance(d[o], d[o + 1] + shape.centreY * k, d[o + 2], radius + 6);
+      const up = shape.centreY * k, tilt = d[o + 8], over = tilt && Math.sin(tilt) * up, way = d[o + 3] + d[o + 9];
+      const far = this.view.distance(d[o] + over * Math.sin(way), d[o + 1] + up * Math.cos(tilt), d[o + 2] + over * Math.cos(way), radius + 6);
       if (far < 0 || (radius < 1.2 && far > radius * 420)) continue;
       shape.batch(shape.lodAt(far / k)).push(i);
     }

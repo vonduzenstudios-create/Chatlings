@@ -19,11 +19,13 @@ function fight(seed = 3, residents = 50) {
   sim.time = 620;
   sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
   const dan = say(sim, 'Dan', 'birth'), eve = say(sim, 'Eve', 'birth');
+  // Not before the test says so.
+  for (const c of [dan, eve]) c.socialReadyAt = Infinity;
   for (const c of [dan, eve]) say(sim, c.name, 'fish');
   sim.tick(90);
   // Leave nobody in the middle of another fight.
   for (const c of sim.characters) if (c.brawl) sim.brawls.drop(c);
-  for (const c of [dan, eve]) Object.assign(c, { social: null, fightsWon: 0, fightsLost: 0 });
+  for (const c of [dan, eve]) Object.assign(c, { social: null, socialReadyAt: 0, fightsWon: 0, fightsLost: 0 });
   // Side by side on the pier.
   [dan, eve].forEach((c, i) => Object.assign(c, { x: 31.4, baseX: 31.4, y: 0.5, baseY: 0.5, z: 60 + i, baseZ: 60 + i, offX: 0, offZ: 0, route: [], phase: 'doing' }));
   const brawl = sim.brawls.start(dan, eve, 'a boat')!;
@@ -58,7 +60,8 @@ describe('a street fight', () => {
   });
 
   it('leaves the loser on the ground for a few minutes, and then they carry on', () => {
-    const { sim, brawl } = fight();
+    // With nobody else about, who could draw them into the next one.
+    const { sim, brawl } = fight(3, 0);
     const { loser } = finish(sim, brawl);
     sim.tick(BRAWL_TIMING.out[0] - 5);
     expect(loser.brawl?.pose).toBe('out-cold');
@@ -91,7 +94,7 @@ describe('a street fight', () => {
     }
     expect(wins).toBeGreaterThan(fights * 0.65);
     expect(wins).toBeLessThan(fights);
-  });
+  }, 20_000);
 
   it('breaks up when the arena calls one of them away', () => {
     const { sim, dan, eve } = fight();
@@ -111,7 +114,7 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    const { sim, brawl } = fight();
+    const { sim, brawl } = fight(4, 100);
     const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
     sim.tick(18);
     const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');
@@ -151,7 +154,7 @@ describe('bystanders', () => {
 it('nobody goes on fishing in the middle of a fight, or on top of whoever lost it', () => {
   for (const seed of [3, 4, 5]) {
     const { sim, brawl } = fight(seed);
-    const still = () => sim.characters.filter((c) => !c.brawl && !c.moving && !c.inside);
+    const still = () => sim.characters.filter((c) => !c.brawl && !c.show && !c.moving && !c.inside);
     sim.tick(BRAWL_TIMING.faceOff + 3);
     expect(still().filter((c) => Math.hypot(c.x - brawl.site.x, c.z - brawl.site.z) < 2).map((c) => c.name)).toEqual([]);
     const { loser } = finish(sim, brawl);

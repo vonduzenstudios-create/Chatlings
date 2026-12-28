@@ -24,7 +24,7 @@ export class Town {
   private sentRev: number[] = [];
   private sentPlace: Place[] = [];
   private linesWanted = 0;
-  private sentBrawls = '';
+  private sentUrgent = '';
   private timers: NodeJS.Timeout[] = [];
 
   readonly api: TownApi = {
@@ -117,9 +117,9 @@ export class Town {
     const moments = this.feed.takeMoments();
     if (moments.length) this.broadcast({ type: 'moments', moments });
     // A health bar has to drop when the blow lands, not half a second later.
-    const brawls = this.feed.brawlKey();
-    if (brawls !== this.sentBrawls) {
-      this.sentBrawls = brawls;
+    const urgent = this.feed.urgentKey();
+    if (urgent !== this.sentUrgent) {
+      this.sentUrgent = urgent;
       this.sendStatus();
     }
     // Every page shows the same lines, so opening a second page doesn't use them up.

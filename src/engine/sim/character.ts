@@ -1,10 +1,43 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Skill, Slot, Temperament } from '../../shared';
-import type { Fighter } from '../arena/battle';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
+import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
+import type { Player } from '../games/game';
+import type { Sneaker } from '../sneak/sneaking';
+import type { RoutePoint } from './lanes';
+import type { Ride } from './riders';
 import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
+
+/** Something they found and have not shown off yet. It is theirs already, but they don't wear it before the show. */
+export interface Find {
+  item: ItemId;
+  /** Reads on from their name: "found a top hat on the end of the line". */
+  story: string;
+  /** Won in an event, so the cameras should not miss it. */
+  prize: boolean;
+  /** What they won with it: a medal, and in which event. */
+  medal?: { kind: Medal; event: string };
+  /** Not before this game time. */
+  after: number;
+}
+
+/** Someone holding up what they found, for everyone to see. */
+export interface ShowOff {
+  item: ItemId;
+  /** Game times that it goes up, and that it is put on or away. */
+  at: number;
+  until: number;
+  /** When they go back to what they were doing. If they put it on, everyone gets a look at them first. */
+  over: number;
+  /** Will they put it on? */
+  wears: boolean;
+  /** Where they step to for it, the way they face there, and the way they faced before. */
+  x: number; z: number;
+  facing: number;
+  faced: number;
+}
 
 export interface Character {
   id: number;
@@ -33,10 +66,21 @@ export interface Character {
 
   x: number; y: number; z: number;
   heading: number;
-  /** Which way and how far they stand from the middle of the path. */
-  side: number;
+  /** How far to the right they like to walk, from 0 to 1. */
+  habit: number;
+  /** How far they have stepped aside from their route. */
   offX: number; offZ: number;
   walkSpeed: number;
+  /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
+  pace: number;
+  /** How many times faster than their normal walk they are going. */
+  hurry: number;
+  aside: number;
+  queues: boolean;
+  /** Metres to the level crossing on the way there, or infinity. */
+  toTrack: number;
+  /** When they next look where they are going. */
+  looksAt: number;
   moving: boolean;
 
   activity: Activity;
@@ -47,9 +91,11 @@ export interface Character {
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
+  /** Part of a log cut so far, in work that no tree falls at the end of. */
+  split: number;
   spot: Spot | null;
-  /** Points still to walk through. `node` is the path node a point stands on, or -1 for the spot itself. */
-  route: { x: number; y: number; z: number; node: number; road: boolean }[];
+  /** Points still to walk through. The last one is the spot itself, or the front door. */
+  route: RoutePoint[];
   /** The last path node passed, and where the base line of the walk is now. */
   lastNode: number;
   baseX: number; baseY: number; baseZ: number;
@@ -58,6 +104,8 @@ export interface Character {
   /** Has no house, so they sleep by the campfire. Worked out again when the town starts, so it isn't saved. */
   homeless: boolean;
   inside: boolean;
+  /** Waiting for a train or on one. */
+  ride: Ride | null;
   /** In bed for the night, or on the way there. Has nothing to do with `asleep`, which is about a silent player. */
   abed: boolean;
   /** When they go to bed, or get up again. */
@@ -76,16 +124,29 @@ export interface Character {
   /** How much faster they learn after a meal, and until when. 0.1 is a tenth faster. */
   fed: number;
   fedUntil: number;
+  /** Oldest first. The first one is on show while `show` is set. */
+  finds: Find[];
+  show: ShowOff | null;
   /** Celebrating something that just happened. */
   cheerUntil: number;
   /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */
   arena: Fighter | null;
+  /** Set while they take part in a game such as hide and seek, which moves them. */
+  game: Player | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
+  medals: Medals;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
+  /** Set while they are at the scrapyard for its dog, which moves them about. */
+  sneak: Sneaker | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */
   diary: { at: number; text: string; minor: boolean }[];
 }
+
+/** Taking part in an event that moves them itself. Their life in town waits until they are back. */
+export const isAway = (c: Character) => c.arena !== null || c.game !== null;
+/** Not out on the streets of the town, so nobody has to step aside for them. */
+export const isGone = (c: Character) => c.inside || c.arena !== null || (c.game !== null && !(c.game.inTown && c.game.visible));

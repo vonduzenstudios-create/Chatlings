@@ -143,7 +143,7 @@ export class Brawls {
   active: Brawl[] = [];
   /** Everyone caught up in a fight, during and after. */
   private roles: Role[] = [];
-  private ground: Ground;
+  readonly ground: Ground;
   private blockers: Blocker[];
   private count = 0;
   private quietUntil = 0;
@@ -281,6 +281,8 @@ export class Brawls {
 
   /** The way to the nearest free place in the ring, without crossing the fight. */
   private wayToRing(b: Brawl, c: Character): Point[] | null {
+    // In a big crowd most people are too late for a place.
+    if (!b.free.length) return null;
     const { site } = b;
     const all = b.wayFrom(c);
     if (!all) return null;
@@ -537,6 +539,8 @@ export class Brawls {
     const { c } = r;
     c.brawl = null;
     if (c.phase === 'doing') [c.offX, c.offZ] = [c.x - c.baseX, c.z - c.baseZ];
+    // Told to go somewhere during the fight: their way starts from here.
+    else [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ] = [c.x, c.y, c.z, 0, 0];
     this.host.settle(c);
     if (c.phase === 'doing') c.heading = c.spot?.heading ?? r.faced;
     c.socialReadyAt = this.host.time + between(this.host.random, 25, 60);

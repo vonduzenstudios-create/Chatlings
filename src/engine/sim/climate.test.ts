@@ -46,6 +46,14 @@ describe('climate', () => {
     }
   });
 
+  it('never calls it fair while it still rains, snows or hangs in fog, nor the other way round', () => {
+    for (let age = 300; age < YEAR * 3; age += 1) {
+      const kind = weatherKindAt(age), { rain, snow, fog } = weatherAt(age);
+      if (['clear', 'cloudy', 'windy'].includes(kind)) expect(Math.max(rain, snow, fog), `${kind} at ${age}`).toBeLessThan(0.1);
+      if (kind === 'shower' || kind === 'thunder') expect(rain, `${kind} at ${age}`).toBeGreaterThan(0.01);
+    }
+  });
+
   it('covers winter in snow and lets it melt', () => {
     expect(snowCoverAt(findAge({ season: 'winter', weather: 'clear' }))).toBeGreaterThan(0.6);
     expect(snowCoverAt(findAge({ season: 'winter', weather: 'blizzard' }))).toBeGreaterThan(0.75);

@@ -1,13 +1,15 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
-import { PIER, PLATFORM, RAIL_Z, ROAD_END_Z, ROAD_WIDTH, ROADS_X, ROADS_Z, sandHeight, SHORE_Z, type World } from '../sim/world';
+import { groundHeight } from '../sim/land';
+import { RAIL } from '../sim/rail';
+import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
 
 export type Point = { x: number; z: number };
 
 const CELL = 0.5;
-const X0 = -74, Z0 = -53, X1 = 74, Z1 = 72;
+const X0 = -130, Z0 = -204, X1 = 130, Z1 = 72;
 const COLUMNS = Math.ceil((X1 - X0) / CELL), ROWS = Math.ceil((Z1 - Z0) / CELL);
 /** Half the width of a person. */
 const BODY = 0.35;
@@ -17,7 +19,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -29,7 +31,7 @@ const PIER_POSTS = [-8.4, -4.2, 0, 4.2, 8.4, 12.6].flatMap((z) => [-1.8, 1.8].ma
 const SLIM = 0.25;
 
 /** How far a point is from the line between two others. */
-function fromLine(p: Point, a: Point, b: Point): number {
+export function fromLine(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x, dz = b.z - a.z;
   const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
@@ -45,12 +47,14 @@ export class Ground {
   private block(p: Placement) {
     const { w, d } = MODELS[p.model as ModelId];
     const s = Math.abs(Math.sin(p.yaw)), c = Math.abs(Math.cos(p.yaw));
-    const tree = p.model.startsWith('tree_');
+    // Only a trunk or a mast reaches the ground.
+    const tree = p.model.startsWith('tree_') || p.model === 'string_lights';
+    const round = p.model === 'monument';
     const halfX = (tree ? TRUNK : ((w * c + d * s) / 2) * p.scale) + BODY;
     const halfZ = (tree ? TRUNK : ((w * s + d * c) / 2) * p.scale) + BODY;
     for (let i = Math.floor((p.x - halfX - X0) / CELL); i <= (p.x + halfX - X0) / CELL; i++)
       for (let j = Math.floor((p.z - halfZ - Z0) / CELL); j <= (p.z + halfZ - Z0) / CELL; j++)
-        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS) this.solid[j * COLUMNS + i] = 1;
+        if (i >= 0 && j >= 0 && i < COLUMNS && j < ROWS && !(round && Math.hypot(X0 + (i + 0.5) * CELL - p.x, Z0 + (j + 0.5) * CELL - p.z) > halfX)) this.solid[j * COLUMNS + i] = 1;
   }
 
   /** Does something stand here? Lamps and benches count, water doesn't. */
@@ -145,17 +149,15 @@ export class Ground {
 function height(x: number, z: number): number | null {
   const besidePier = Math.abs(x - PIER.x);
   if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
-  if (z > SHORE_Z + 2 || Math.abs(z - RAIL_Z) < 2.6) return null;
-  const { x0, x1, z0, z1, y } = PLATFORM;
-  if (x > x0 - BODY && x < x1 + BODY && z > z0 - BODY && z < z1 + BODY) return x > x0 + BODY && x < x1 - BODY && z > z0 + BODY && z < z1 - BODY ? y : null;
-  if (x > 4.25 && x < 19.75 && z > 4.25 && z < 21.75) return 0.1;
-  if (x > 26.5 && x < 45.5 && z > 9 && z < 22) return 0.05;
+  // The level middle of town, where nearly everybody is.
+  if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
+  if (z > SHORE_Z + 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;
+  // The edge of a platform is too high to step on or off.
+  if (onPlatform(x, z, BODY)) return onPlatform(x, z, -BODY)?.y ?? null;
+  if (z < 26) return groundHeight(x, z) + 0.05;
   const down = Math.min(1, Math.max(0, (z - 42) / 4));
   return sandHeight(z, -0.3 * down * down * (3 - 2 * down));
 }
 
 /** In the way of cars. */
-export function onRoad(x: number, z: number): boolean {
-  const near = (v: number) => (at: number) => Math.abs(at - v) < ROAD_WIDTH / 2;
-  return z < ROAD_END_Z && (ROADS_Z.some(near(z)) || (ROADS_X.some(near(x)) && z < ROADS_Z[ROADS_Z.length - 1] + ROAD_WIDTH / 2) || (x > -3 && [0, 24].some(near(x))));
-}
+export const onRoad = (x: number, z: number) => onStreet(x, z);

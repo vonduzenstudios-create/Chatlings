@@ -1,5 +1,5 @@
 import type { Camera, Object3D } from 'three';
-import type { Gear } from './items';
+import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
 import type { Appearance } from './people';
 
@@ -23,7 +23,15 @@ export interface ModelInfo {
   anchors?: Record<string, Vec3[]>;
 }
 
-export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number }
+export interface PlaceOptions {
+  x: number; y: number; z: number; yaw: number; scale?: number; seed?: number;
+  /** How far it is tipped over on its foot, towards its front, in radians. For trees that fall. */
+  tilt?: number;
+  /** Which way it tips instead, in radians from its front. */
+  tips?: number;
+  /** How much a vehicle climbs for every metre forwards. */
+  climb?: number;
+}
 
 export interface FieldClimate {
   /** 0 to 4. Whole numbers are the first morning of spring, summer, fall and winter. */
@@ -52,18 +60,33 @@ export interface Field {
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
+  | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
+  /** Standing, with a bowl and spoon that come by themselves. */
+  | 'eat'
+  /** Tiptoeing like a cartoon burglar. Speed 1 is 0.8 m/s. */
+  | 'sneak'
+  /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
+  | 'shuffle'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
-  | 'out-cold' | 'get-up';
+  | 'out-cold' | 'get-up'
+  /**
+   * Hide and seek. `count` covers the eyes and nods once a second. `sneeze` (once, 1.6 s) begins and ends in a crouch and
+   * goes off at 1 s. `found` (once, 1.2 s) is a jump with fright, then slumped shoulders. `net` (once, 1 s) lands at 0.55 s.
+   */
+  | 'count' | 'sneeze' | 'found' | 'net'
+  /** Both arms up towards something floating overhead. For showing off a find. */
+  | 'show-off';
 
 export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */
@@ -87,6 +110,46 @@ export interface Crowd {
   prepare(camera: Camera, pixels?: number): void;
 }
 
-export interface Models { field: Field; crowd: Crowd }
+export interface Models {
+  field: Field;
+  crowd: Crowd;
+  animals: Animals;
+  /** One item by itself, standing up with its best side to the front. It is a new object each time, so keep it for reuse. */
+  item(id: ItemId): Object3D;
+}
+
+export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull';
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. */
+export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
+
+/** Draws the town's animals. */
+export interface Animals {
+  readonly object: Object3D;
+  /** The seed picks the coat. */
+  add(kind: AnimalKind, seed: number): number;
+  setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** For walk and run, speed 1 matches the speeds in ANIMALS in src/models/catalogue.ts. */
+  play(i: number, clip: AnimalClip, options?: { fade?: number; speed?: number }): void;
+  setNight(night: number): void;
+  update(dt: number): void;
+  prepare(camera: Camera, pixels?: number): void;
+}
+
+/** Stirring lifts its head within 1.5 seconds and then holds still, listening. All the others go on until the next. */
+export type GuardDogClip = 'asleep' | 'stirring' | 'awake' | 'barking';
+
+/** The giant dog on a chain that guards the scrapyard. It lies, sits and leaps on one spot, facing its yaw. */
+export interface GuardDog {
+  readonly object: Object3D;
+  /** The chain runs to the stake: a place in the world, or left out for one behind the dog, on its left. A metre or more to one side keeps the chain clear of its hips. It is as long as the leap needs. */
+  setTransform(x: number, y: number, z: number, yaw: number, stake?: { x: number; y: number; z: number }): void;
+  play(clip: GuardDogClip): void;
+  /** Turns its head while awake or barking: radians from straight ahead, to its left if above 0. It turns there smoothly. */
+  look(angle: number): void;
+  setNight(night: number): void;
+  update(dt: number): void;
+  prepare(camera?: Camera): void;
+}
+
 /** src/models/index.ts exports a function of this type, called createModels. */
 export type CreateModels = () => Promise<Models>;

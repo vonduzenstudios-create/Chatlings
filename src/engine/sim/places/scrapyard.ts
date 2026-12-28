@@ -1,6 +1,8 @@
+import { YARD } from '../../sneak/yard';
 import type { BuildPlace } from './kit';
 
-/** The scrapyard: where people learn to sneak. A few spots stand in until it is built. */
-export const buildScrapyard: BuildPlace = (b, plot, gate) => {
-  for (let i = 0; i < 6; i++) b.spot({ x: plot.x + plot.w / 2 - 3, z: plot.z - 5 + i * 2, node: gate, heading: -Math.PI / 2 });
+/** The scrapyard: where people learn to sneak. Its plan is in src/engine/sneak/yard.ts, because the dog and the sneaking need it too. */
+export const buildScrapyard: BuildPlace = (b, _plot, gate) => {
+  for (const { model, x, z, yaw, scale } of YARD.things) b.put(model, x, z, { yaw, scale });
+  for (const w of YARD.waits) b.spot({ ...w, node: gate });
 };

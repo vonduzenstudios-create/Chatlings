@@ -2,10 +2,14 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as F from './forest';
 import * as H from './houses';
+import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
 import * as P from './props';
+import * as Y from './scrapyard';
+import * as S from './square';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -48,20 +52,23 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }) },
   bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }) },
+  kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }) },
+  cook_pot: { build: K.cookPot },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },
   boathouse: { build: L.boathouse, tints: (r) => ({ primary: r.pick([0x8fb7c4, 0xa9cdd2, 0xe8967a]), secondary: r.pick([0x44687f, 0xb84a36]), accent: 0xfaf5e8 }) },
   smithy: { build: L.smithy, tints: () => ({ secondary: 0x5a5672, accent: 0x74492c }) },
   sawmill: { build: L.sawmill, tints: () => ({ secondary: 0x8f5a3c }) },
   mine_entrance: { build: L.mineEntrance },
-  kitchen: { build: L.sawmill, tints: () => ({ secondary: 0x8f5a3c }) },
-  cook_pot: { build: P.campfire },
   warehouse: { build: L.warehouse, tints: urban },
   shrine: { build: L.shrine, variants: 3 },
   town_wall: { build: L.townWall },
   wall_tower: { build: L.wallTower, tints: () => ({ accent: 0xd9483b }) },
   town_gate: { build: L.townGate, tints: () => ({ accent: 0xd9483b, secondary: 0x74492c }) },
   ruin: { build: L.ruin, variants: 3 },
+
+  monument: { build: S.monument },
+  string_lights: { build: S.stringLights },
 
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
@@ -78,6 +85,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
   tree_street: { build: N.treeStreet, variants: 2, tints: leafy },
   tree_palm: { build: N.treePalm, variants: 3, tints: (r) => ({ primary: r.pick([0x6cab4f, 0x7cb557, 0x5b9d4e]) }) },
   tree_dead: { build: N.treeDead, variants: 2 },
+  tree_tall_pine: { build: F.tallPine, variants: 3, tints: (r) => ({ primary: r.pick(pines) }) },
+  tree_birch: { build: F.birch, variants: 3, tints: (r) => ({ primary: r.pick([0x9ccb5a, 0xafd46a, 0x8dc05a]) }) },
+  tree_maple: { build: F.maple, variants: 3, tints: (r) => ({ primary: r.pick([0xe0562f, 0xee8a34, 0xd23f34, 0xf2a83c]) }) },
+  tree_yew: { build: F.yew, variants: 2, tints: (r) => ({ primary: r.pick([0x2f5f4a, 0x2a5a50, 0x3a6648]) }) },
+  tree_moonwood: { build: F.moonwood, variants: 2 },
+  tree_forest_oak: { build: F.forestOak, variants: 3, tints: leafy },
+  tree_elder: { build: F.elder, tints: () => ({ primary: 0x5d9c4a }) },
+  stump_big: { build: F.bigStump },
+  log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
@@ -116,11 +132,20 @@ export const RECIPES: Record<ModelId, Recipe> = {
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
 
+  yard_ground: { build: Y.yardGround, shadow: false },
+  scrap_heap: { build: Y.scrapHeap },
+  tyre_stack: { build: Y.tyreStack, variants: 3 },
+  wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
+  scrap_fence: { build: Y.scrapFence, variants: 4 },
+  yard_gate: { build: Y.yardGate },
+  dog_house: { build: Y.dogHouse },
+
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },
   tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
   train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },
   train_carriage: { build: V.trainCarriage, tints: () => ({ primary: 0xc8452f, secondary: 0x3f5f73 }) },
+  train_open_carriage: { build: V.trainOpenCarriage, tints: () => ({ primary: 0x3f5f73 }) },
   train_wagon: { build: V.trainWagon, variants: 2, tints: (r) => ({ primary: r.pick([0x7a5238, 0x4c6b5a, 0x8d4a3a]) }) },
   rowboat: { build: V.rowboat, tints: painted },
   fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },

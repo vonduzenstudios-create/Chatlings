@@ -29,6 +29,7 @@ export class DemoTown implements TownApi {
       materials: { 'pine-log': 38, 'oak-log': 12, 'elder-log': 1 },
       owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
     });
+    jorm.medals = { gold: 1, silver: 3, bronze: 4 };
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
     jorm.fed = 0.24;
@@ -43,6 +44,7 @@ export class DemoTown implements TownApi {
       skills: { Fishing: 377, Toughness: 131, 'Self-defense': 262 },
       owned: ['wool-cap', 'party-hat', 'captains-cap', 'sailor-shirt', 'long-coat', 'crown', 'gilded-trousers', 'moon-boots', 'starry-cape', 'tide-hook', 'katana'],
     });
+    kiki.medals = { gold: 12, silver: 0, bronze: 5 };
     kiki.gear.top = 'long-coat';
     kiki.gear.held = 'tide-hook';
     kiki.chosen.add('hat').add('top').add('held');

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { PLOTS } from '../sim/plots';
+import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
-import { CAR_SPACING, trainAt } from '../sim/transit';
-import { clearView, RAIL_Z, type Blocker } from '../sim/world';
+import { ELDER } from '../sim/places/forest';
+import { carAt, trainAt } from '../sim/transit';
+import { clearView, type Blocker } from '../sim/world';
 import { groundHeight } from '../view/terrain';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
@@ -39,7 +42,7 @@ export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THR
 }
 
 /** Follows a focus point softly, but never lets a teleport smear across the screen. */
-class Tracker {
+export class Tracker {
   readonly point: THREE.Vector3;
   private goal = new THREE.Vector3();
   constructor(private s: Surroundings, private ids: number[], private seconds: number) { this.point = focusOf(s, ids, new THREE.Vector3()); }
@@ -51,7 +54,7 @@ class Tracker {
   }
 }
 
-const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
+export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
 
 export interface OrbitOptions { angle: number; radius: number; height: number; turn: number; fov: number; push?: number; rise?: number; seconds: number }
 
@@ -131,15 +134,33 @@ export function city(angle: number, turn: number, radius: number, height: number
   };
 }
 
-/** Sitting on the roof of the train. */
-export function onTheTrain(s: Surroundings): Rig {
+/** Sitting on the roof of the first carriage, looking ahead and a little to one side. */
+export function onTheTrain(s: Surroundings, train: number, side: number): Rig {
+  let way: number | null = null;
   return {
-    move(_t, _dt, out) {
-      const { x } = trainAt(s.time());
-      const seat = x - CAR_SPACING * 1.6;
-      out.eye.set(seat, 5.4, RAIL_Z + 0.4);
-      out.at.set(seat + 16, 2.6, RAIL_Z - 5);
+    move(_t, dt, out) {
+      const { x, y, z, yaw } = carAt(trainAt(s.time(), train).s, 1);
+      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 0.5);
+      out.eye.set(x, y + 5.4, z);
+      const a = way + side * 0.28;
+      out.at.set(x + Math.sin(a) * 17, y + 2.8, z + Math.cos(a) * 17);
       out.fov = 56;
+    },
+  };
+}
+
+/** Flying along beside the train. `from` is where the camera is, seen from the middle of the train: 0 ahead of it, π / 2 on its left. */
+export function besideTrain(s: Surroundings, train: number, o: { from: number; radius: number; height: number; fov: number }): Rig {
+  let way: number | null = null;
+  return {
+    move(t, dt, out) {
+      const { x, y, z, yaw } = carAt(trainAt(s.time(), train).s, 2);
+      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 1.6);
+      const a = way + o.from + t * 0.02;
+      out.eye.set(x + Math.sin(a) * o.radius, y + o.height, z + Math.cos(a) * o.radius);
+      aboveGround(out.eye, 2);
+      out.at.set(x, y + 1.8, z);
+      out.fov = o.fov;
     },
   };
 }
@@ -161,6 +182,13 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
 }
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+/** A point at the scrapyard, as seen from its gate. */
+const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, z }), y: PLOTS.scrapyard.y + y });
+
+/** A point on the mine's ledge, measured from its middle. */
+const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+/** Measured from the middle of the kitchen's plot. */
+const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -177,26 +205,45 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
   ],
   market: [
-    { from: { eye: V(3, 7.5, 30), at: V(11, 1.4, 10) }, to: { eye: V(12, 6, 28), at: V(12, 1.6, 8) } },
-    { from: { eye: V(20, 5.5, 14), at: V(9, 1.2, 6) }, to: { eye: V(16.8, 4, 9.6), at: V(8, 1.3, 5) } },
+    { from: { eye: V(12.2, 6.4, 20), at: V(17, 1.4, 9) }, to: { eye: V(13.4, 4.4, 17.4), at: V(17.4, 1.4, 8) } },
+    { from: { eye: V(-13, 5.8, -1), at: V(-17, 1.2, 10) }, to: { eye: V(-13.6, 3.8, 1.6), at: V(-17.4, 1.3, 11.5) } },
   ],
   square: [
-    { from: { eye: V(2.6, 7.2, 30.5), at: V(11, 1.6, 13.5) }, to: { eye: V(16, 8.5, 30), at: V(12, 1.2, 13) } },
-    { from: { eye: V(12, 17, 29), at: V(12, 0, 13) }, to: { eye: V(20, 5, 24), at: V(11, 1.4, 12) } },
+    { from: { eye: V(-9, 7.2, 32), at: V(0, 5.4, 8) }, to: { eye: V(6, 8.5, 33), at: V(0, 6, 8) } },
+    { from: { eye: V(-1, 24, 36), at: V(0, 1, 8) }, to: { eye: V(12, 9, 27.5), at: V(0, 5, 8) } },
+    // Low over the paving, with the monument against the sky and the clock tower beside it.
+    { from: { eye: V(-5.8, 1.5, 18.3), at: V(0.5, 6.6, 6) }, to: { eye: V(-3.4, 1.7, 18.6), at: V(0.3, 7, 6) } },
   ],
   station: [
     { from: { eye: V(-26, 6, 43), at: V(-12, 1.5, 33) }, to: { eye: V(-16, 4.5, 42), at: V(-9, 1.5, 33) } },
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
-  tavern: [{ from: { eye: V(-1, 4.5, 30), at: V(-7.4, 1.4, 21) }, to: { eye: V(-5, 2.8, 27.5), at: V(-7.8, 1.5, 21.5) } }],
+  tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
   kitchen: [
-    { from: { eye: V(66, 8, 31), at: V(60, 1, 12) }, to: { eye: V(61, 4.6, 23), at: V(60, 1.4, 8) } },
-    { from: { eye: V(50, 4, 20), at: V(60, 1.2, 11) }, to: { eye: V(57, 3, 15.5), at: V(62, 1.4, 6) } },
+    // Down over the tables to the stoves, then along the cooks' faces.
+    { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
+    { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
   ],
-  bank: [{ from: { eye: V(14, 4.5, 6), at: V(7.4, 1.6, -4) }, to: { eye: V(11.5, 2.8, 3.2), at: V(7.2, 1.5, -4) } }],
-  forest: [{ from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } }],
-  mine: [{ from: { eye: V(106, 34, -160), at: V(80, 22, -188) }, to: { eye: V(94, 28, -163), at: V(80, 23, -188) } }],
-  scrapyard: [{ from: { eye: V(-78, 9, 28), at: V(-100, 1, 14) }, to: { eye: V(-81, 6, 22), at: V(-100, 1, 14) } }],
+  bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
+  forest: [
+    // Over the gate and the sawmill, then in under the trees towards the giant one.
+    { from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } },
+    { from: { eye: V(ELDER.x + 5, 1.8, ELDER.z + 9), at: V(ELDER.x, 5, ELDER.z) }, to: { eye: V(ELDER.x - 3, 2.2, ELDER.z + 8.6), at: V(ELDER.x, 3, ELDER.z) } },
+    { from: { eye: V(ELDER.x + 16, 30, ELDER.z + 34), at: V(ELDER.x, 2, ELDER.z + 6) }, to: { eye: V(ELDER.x + 4, 25, ELDER.z + 28), at: V(ELDER.x, 3, ELDER.z) } },
+  ],
+  mine: [
+    // In over the gate towards the tunnel, then along one side past the rocks.
+    { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
+    { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
+    { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
+  ],
+  scrapyard: [
+    // In through the gate, under the sign.
+    { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },
+    // Over the heap, with the dog's back in front and everybody it is about to see beyond.
+    { from: { eye: yard(10.5, 9.5, -14), at: yard(0, 0.4, 0) }, to: { eye: yard(6.5, 7.6, -10.5), at: yard(-0.5, 0.8, 1.5) } },
+    { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
+  ],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */
@@ -210,7 +257,15 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(12, 1.2, 57), at: V(17, 0.9, 51.5) }, to: { eye: V(22, 1.2, 57), at: V(26, 0.9, 51.5) } },
   ],
   dojo: [{ from: { eye: V(42, 2.1, 9.7), at: V(39, 1.3, 14) }, to: { eye: V(31, 1.9, 9.7), at: V(33, 1.3, 14) } }],
-  market: [{ from: { eye: V(20, 2, 9.6), at: V(18.4, 1.4, 5.4) }, to: { eye: V(11, 2, 8.4), at: V(9.6, 1.4, 4.4) } }],
+  market: [
+    { from: { eye: V(14, 2, 18.6), at: V(18, 1.4, 14.6) }, to: { eye: V(14, 2, 9.4), at: V(18, 1.4, 5.4) } },
+    { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
+  ],
+  // From between the two rows of rocks, over the front one.
+  mine: [
+    { from: { eye: M(5.6, 2.4, -3.6), at: M(9.4, 1.2, 1) }, to: { eye: M(15.4, 2.4, -3.4), at: M(13, 1.2, 1.2) } },
+    { from: { eye: M(-5.6, 2.4, -3.6), at: M(-9.4, 1.2, 1) }, to: { eye: M(-15.4, 2.4, -3.4), at: M(-13, 1.2, 1.2) } },
+  ],
 };
 
 /** The campfire on the beach, for when people sleep around it. */
@@ -221,7 +276,7 @@ export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2
 
 /** Is this point clear of walls and trees? */
 export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
-  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin);
+  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin);
 }
 
 /** How many people would stand between the camera and its subject. */
