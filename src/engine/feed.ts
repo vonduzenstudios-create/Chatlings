@@ -9,6 +9,7 @@ import type { IcePose } from './games/ice/ice';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
@@ -24,7 +25,9 @@ export type Pose =
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
   | SneakPose
   /** On thin ice, and in the water under it. */
-  | IcePose;
+  | IcePose
+  /** In games. */
+  | GamePose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -167,10 +170,11 @@ export class LocalFeed implements TownFeed {
     const ranking = live ? Schedule.ranking(live) : [];
     return {
       upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
-      live: live && {
+      // A game is over as soon as somebody has won it, and the prizes take its place on the screen.
+      live: live && games.stage !== 'won' ? {
         name: live.def.name, command: live.def.command, endsIn: live.end === Infinity ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
         scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
-      },
+      } : null,
       pool: open && poolOf(open.joined.size),
       results: this.sim.results,
       entrants: arena.phase === 'entries' || games.stage === 'gathering' ? (arena.phase === 'entries' ? arena : games).entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],

@@ -1,9 +1,8 @@
-import { PRIORITY, type GameBoard } from '../../../shared';
+import type { GameBoard } from '../../../shared';
 import type { Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import { sandHeight, SHORE_Z, type World } from '../../sim/world';
-import type { Character } from '../../sim/character';
-import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
+import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { BOLT_SPEED, edgeOf, FREEZES_FOR, GIVES_WAY, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
 
 /**
@@ -111,9 +110,6 @@ const COUNT = new Intl.NumberFormat('en');
 const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}`;
-
-/** Players look for their own name on the ticker. Nobody looks for a resident's. */
-const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);
 
 /** Skills run to 1,000, but even a great one only helps a little. */
 const share = (skill: number) => skill / (skill + 400);
