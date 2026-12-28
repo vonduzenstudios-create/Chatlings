@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { noGear, type Clip, type FigureLook, type Gear } from '../../shared';
+import { ITEMS, noGear, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
 import { MODELS, type ModelId } from '../catalogue';
+import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
 import { CLIPS } from '../people/clips';
 import { PeopleCrowd } from '../people/crowd';
@@ -89,6 +90,52 @@ function people(figures: Figure[], o: PersonOptions = {}) {
   scene.remove(crowd.object);
 }
 
+/** Every item by itself, as on the website. */
+function items(ids = Object.keys(ITEMS) as ItemId[], o: SheetOptions = {}) {
+  const cell = o.cell ?? 200, cols = o.cols ?? 8, rows = Math.ceil(ids.length / cols);
+  const { renderer, scene } = stage;
+  stage.night(0);
+  stage.ground.visible = false;
+  renderer.setSize(cell * cols, cell * rows, false);
+  renderer.setScissorTest(true);
+  const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
+  ids.forEach((id, i) => {
+    const object = createItem(ITEMS[id].slot, id, randomLook(1).appearance);
+    if (!object) return;
+    scene.add(object);
+    const ball = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
+    stage.lightAt(ball.center, Math.max(0.5, ball.radius));
+    stage.frame(cam, ball.center, ball.radius * 0.95, o.turn ?? 0.45, o.tilt ?? 0.25);
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    renderer.setViewport(x, y, cell, cell);
+    renderer.setScissor(x, y, cell, cell);
+    renderer.render(scene, cam);
+    scene.remove(object);
+  });
+  stage.ground.visible = true;
+}
+
+/** One figure from src/models/figure.ts in a scene of its own: gear put on one slot at a time. */
+function figure(gear: Partial<Gear> = {}, asleep = false) {
+  const { renderer, scene } = stage;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  const f = createFigure(randomLook(3).appearance);
+  scene.add(f.object);
+  for (const [slot, item] of Object.entries(gear)) f.wear(slot as Slot, item);
+  f.setAsleep(asleep);
+  for (let t = 0; t < 1.5; t += 0.05) f.pose(t);
+  const box = new THREE.Box3().setFromObject(f.object);
+  renderer.setSize(700, 700, false);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, 700, 700);
+  const target = new THREE.Vector3(0, 0.92, 0);
+  stage.lightAt(target, 1.2);
+  stage.frame(cam, target, 1.08, 0.4, 0.1);
+  renderer.render(scene, cam);
+  scene.remove(f.object);
+  return [box.min.toArray(), box.max.toArray()];
+}
+
 /** Real size and triangle count of every model, to compare with the catalogue. */
 function measure() {
   return (Object.keys(MODELS) as ModelId[]).map((id) => {
@@ -107,4 +154,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, items, figure, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

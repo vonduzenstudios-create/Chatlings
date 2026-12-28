@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
-import { awakeLine, born, commandFor, doing, foldCatches, minutesLeft, names, portrait } from './words';
+import { awakeLine, born, commandFor, doing, foldCatches, minutesLeft, names, pastime, portrait } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -13,6 +13,13 @@ describe('words on the page', () => {
     expect(doing({ ...jorm, now: 'has gone missing' })).toBe('Jorm has gone missing');
     expect(awakeLine({ ...jorm, sleepsIn: 90 })).toBe('Awake for 1 more minute unless you chat.');
     expect(awakeLine(kiki)).toMatch(/wakes them up/);
+  });
+
+  it('shows them fishing only once they are at the water', () => {
+    const c = { ...jorm, asleep: false };
+    expect(pastime({ ...c, now: 'is fishing off the pier' })).toEqual({ clip: 'fish', tool: 'fishing-rod' });
+    expect(pastime({ ...c, now: 'is walking to the pier' })).toEqual({ clip: 'idle', tool: null });
+    expect(pastime(kiki)).toEqual({ clip: 'idle', tool: null });
   });
 
   it('counts ages', () => {

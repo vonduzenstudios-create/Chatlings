@@ -39,7 +39,7 @@ export function sleeves(s: Sculpt, paint: Paint, o: { r?: number; to?: number; c
       const wide = pts.map(([, y]) => r + (o.puff ?? 0) * Math.sin(((0.97 - y) / (0.97 - to)) * Math.PI) - (0.97 - y) * 0.02);
       s.tube(pts, wide, paint, { seg: 10, caps: 'top', shade: [0.88, 1.02] });
       if (to > 0.63 || o.bare) s.tube([[ax(to + 0.03), to + 0.03, 0], [ax(0.72), Math.min(0.72, to), 0], [ax(0.6), 0.6, 0]], [0.047, 0.045, 0.041], o.bare ?? skin(0.97), { seg: 9, caps: 'none' });
-      if (o.cuff) s.cyl(ax(to), to - 0.005, 0, r * 0.98, r * 1.0, 0.045, o.cuff, { seg: 11, bevel: 0.01 });
+      if (o.cuff) { const w = wide[wide.length - 1]; s.lathe(ax(to), to - 0.006, 0, [[w - 0.01, 0], [w + 0.007, 0.002], [w + 0.01, 0.044], [w - 0.006, 0.05]], o.cuff, { seg: 14 }); }
     });
   }
 }

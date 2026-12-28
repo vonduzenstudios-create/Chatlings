@@ -42,21 +42,22 @@ export const TOPS = {
   'puffy-vest': (s) => {
     const c = 0xe0523c;
     torso(s, 0xefe1c2);
+    torso(s, darker(c, 0.25), { puff: 0.014, hem: 0.59 });
     sleeves(s, 0xefe1c2);
     s.bone(trunk, () => {
       const rows = s.mid ? 5 : 2;
       for (let i = 0; i < rows; i++) {
         const y = 0.6 + (i + 0.5) * (0.42 / rows), r = frontZ(y) / 0.74;
-        s.lathe(0, y, 0, [[r - 0.02, -0.21 / rows], [r + 0.032, -0.16 / rows], [r + 0.046, 0], [r + 0.032, 0.16 / rows], [r - 0.02, 0.21 / rows]], c, { seg: 20, flat: 0.8, smooth: true, shade: [0.85, 1.05] });
+        s.lathe(0, y, 0, [[r, -0.21 / rows], [r + 0.036, -0.15 / rows], [r + 0.05, 0], [r + 0.036, 0.15 / rows], [r, 0.21 / rows]], c, { seg: 20, flat: 0.8, smooth: true, shade: [0.85, 1.05] });
       }
     });
     s.bone(B.chest, () => s.lathe(0, 0, 0, [[0.115, 1.02], [0.128, 1.05], [0.122, 1.095], [0.1, 1.1], [0.092, 1.04]], c, { seg: 16, flat: 0.92, smooth: true }));
-    if (s.fine) s.bone(trunk, () => s.tube([0.6, 0.72, 0.86, 0.96, 1.03].map((y): V3 => [0, y, (frontZ(y) / 0.74 + 0.044) * 0.8]), 0.008, metal(C.steel), { seg: 5 }));
+    if (s.fine) s.bone(trunk, () => s.tube([0.6, 0.72, 0.86, 0.96, 1.03].map((y): V3 => [0, y, (frontZ(y) / 0.74 + 0.05) * 0.8]), 0.009, metal(C.steel), { seg: 5 }));
   },
   'long-coat': (s) => {
     const c = 0x2f3d66, brass = metal(C.gold);
     torso(s, c, { puff: 0.014 });
-    s.bone(skirtSkin, () => s.lathe(0, 0, 0, [[0.18, 0.68], [0.2, 0.58], [0.225, 0.42], [0.25, 0.27], [0.24, 0.262], [0.19, 0.5]], c, { seg: 22, flat: 0.8, shade: [0.8, 1] }));
+    s.bone(skirtSkin, () => s.lathe(0, 0, 0, [[0.19, 0.5], [0.24, 0.262], [0.252, 0.27], [0.228, 0.42], [0.206, 0.56], [0.19, 0.67]], c, { seg: 22, flat: 0.8, shade: [0.8, 1] }));
     sleeves(s, c, { r: 0.069, cuff: metal(C.gold, 0.4) });
     placket(s, 0.6, 1.02, 0.02, darker(c, 0.35), 0.016);
     collar(s, brass, 0.108, 0.055);
