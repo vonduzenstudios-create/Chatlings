@@ -97,6 +97,14 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
 - Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
 
+## The town plan
+
+`src/engine/sim/world.ts` says what stands where. When you change it:
+
+- A home is saved as the number of its front door, so doors must keep their numbers. Add new ones after the last. `world.test.ts` has the list. A house can move, as five did for the square: its door takes the number along.
+- `STREETS` is every stretch that is open to cars. The roads, the traffic, the sound of footsteps and the street fights all read it. `SQUARE` is the paved part without cars.
+- The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+
 ## Mining
 
 `!mine` sends someone up to the mountain mine, where `src/engine/sim/mining.ts` decides what comes out of the rock and how often. The skill that each ore and gem takes, and what it pays, is in `src/shared/materials.ts`.

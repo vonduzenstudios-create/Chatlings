@@ -112,7 +112,7 @@ describe('standing', () => {
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'fish');
     sim.tick(200);
     // Not counting whoever has moved over for somebody who was knocked out.
-    const there = sim.characters.filter((c) => c.phase === 'doing' && !c.social && !c.brawl && !c.offX);
+    const there = sim.characters.filter((c) => c.phase === 'doing' && !c.social && !c.brawl && !c.offX && !c.offZ);
     expect(there.length).toBeGreaterThan(200);
     for (const a of there) for (const b of there) if (a.id < b.id) expect(gap(a, b)).toBeGreaterThan(0.6);
   });

@@ -4,7 +4,7 @@ import type { AnimalClip, AnimalKind, Animals } from '../../shared';
 import { Ground, onRoad } from '../brawl/ground';
 import { LocalFeed, type BrawlStatus, type Person } from '../feed';
 import { Sim } from '../sim/sim';
-import { makeWorld } from '../sim/world';
+import { makeWorld, SQUARE } from '../sim/world';
 import { Wildlife, type Animal } from './animals';
 
 class FakeHerd implements Animals {
@@ -95,7 +95,7 @@ describe('animals and people', () => {
   });
   it('sends the pigeons up when the square is packed', () => {
     const w = new Wildlife(new FakeHerd(), world), people: Person[] = [];
-    for (let x = 3; x < 22; x++) for (let z = 3; z < 23; z++) people.push(someone({ id: people.length, x, z, speed: 0.5 }));
+    for (let { x0: x } = SQUARE; x < SQUARE.x1; x++) for (let { z0: z } = SQUARE; z < SQUARE.z1; z++) people.push(someone({ id: people.length, x, z, speed: 0.5 }));
     run(w, 12, people);
     expect(of(w, 'pigeon').every((a: Animal) => a.flight || a.y > 3)).toBe(true);
   });
