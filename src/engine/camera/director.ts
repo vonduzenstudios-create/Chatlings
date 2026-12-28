@@ -7,14 +7,15 @@ import { circleAt } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import type { Moment } from '../sim/sim';
-import { trainAt } from '../sim/transit';
+import { ON_TRAIN } from '../sim/riders';
+import { trainIn } from '../sim/transit';
 import { groundHeight, placeIsland } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
-import { pickAerial } from './aerials';
+import { pickAerial, rollingTrain } from './aerials';
 import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, type ArenaPart } from './arenaShots';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
-import { bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -182,7 +183,7 @@ export class Director {
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     // The winner of a battle keeps the camera for as long as they are on the island.
     if (age >= shot.seconds) return !(which === MAIN && shot.kind === 'winner' && this.status.battle?.phase === 'won');
-    if (shot.subjects.some((id) => !this.feed.people[id].visible)) return true;
+    if (shot.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].place === ON_TRAIN)) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
     if (this.fight && this.fightMovedOn(op, which)) return true;
@@ -255,7 +256,8 @@ export class Director {
 
   /** While an event is on, the main camera films only the people in it, and the other camera everyone else. */
   private mayFilm(which: number, p: Person) {
-    if (!p.visible) return false;
+    // On the train they are for the train's own shots, which move along with it.
+    if (!p.visible || p.place === ON_TRAIN) return false;
     // The second camera may find another fight, but nobody on their way home from one.
     if (this.status.battle && which === ALT) return p.inEvent || p.pose !== 'float';
     return !this.covering || p.inEvent === (which === MAIN);
@@ -656,7 +658,7 @@ export class Director {
     const { random } = this.around;
     const seconds = 8 + random() * 3;
     const { time } = this.feed;
-    const trainIsNear = trainAt(time).running || trainAt(time + seconds).running;
+    const trainIsNear = trainIn('town', time) !== null || trainIn('town', time + seconds) !== null;
     const camping = id === 'beach' && !faces && this.feed.people.some((p) => p.pose === 'sleep');
     const options = camping ? [CAMPFIRE_AT_NIGHT] : id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...PLACE_SHOTS[id], ...((faces && FACE_SHOTS[id]) || [])];
     const { from, to } = options[Math.floor(random() * options.length)];
@@ -691,13 +693,15 @@ export class Director {
   }
 
   private trainShot(op: Operator): Shot | null {
-    const t = this.feed.time;
-    const soon = trainAt(t + 7);
-    if (!trainAt(t).running || trainAt(t).x < -115 || soon.atStation || !soon.running || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
-    return {
-      kind: 'train', subjects: [], seconds: 7, weight: 20, wide: true, tagRange: 30,
-      rig: onTheTrain(this.around), place: () => 'On the train', caption: () => '',
-    };
+    const { random } = this.around;
+    const train = rollingTrain(this.feed.time, 8);
+    if (train === null || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
+    // Close beside the people on the open carriages, or up on the roof.
+    const riders = this.feed.people.some((p) => p.visible && p.place === ON_TRAIN);
+    const rig = riders && random() < 0.7
+      ? besideTrain(this.around, train, { from: 0.9 + random() * 0.8, radius: 11, height: 4.5, fov: 44 })
+      : onTheTrain(this.around, train, random() < 0.5 ? -1 : 1);
+    return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 30, rig, place: () => ON_TRAIN, caption: () => '' };
   }
 
   // --- Telling the screen -------------------------------------------------

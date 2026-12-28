@@ -23,7 +23,7 @@ export interface ModelInfo {
   anchors?: Record<string, Vec3[]>;
 }
 
-export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number }
+export interface PlaceOptions { x: number; y: number; z: number; yaw: number; scale?: number; seed?: number; /** How much a vehicle climbs for every metre forwards. */ climb?: number }
 
 export interface FieldClimate {
   /** 0 to 4. Whole numbers are the first morning of spring, summer, fall and winter. */

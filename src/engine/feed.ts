@@ -6,6 +6,7 @@ import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Character, ShowOff } from './sim/character';
 import { Schedule, type OpenEvent } from './sim/events';
+import { isHidden } from './sim/riders';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
 
 /** What a body is doing, for whoever draws it. */
@@ -126,10 +127,10 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${c.z < -66}|${c.y > 20}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
+      const key = `${battle}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.z > 43}|${c.z < -66}|${c.y > 20}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside; p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : null;
       p.shot = f?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
@@ -223,6 +224,7 @@ function poseOf(c: Character, time: number): Pose {
   if (c.arena) return c.arena.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
+  if (c.ride && !c.moving) return c.ride.phase === 'aboard' ? 'sit' : 'stand';
   // People on a bench stay seated for a chat.
   if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
   if (c.moving) return 'walk';

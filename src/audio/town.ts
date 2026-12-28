@@ -2,9 +2,9 @@ import type { Scene } from '../engine';
 import type { Person } from '../engine/feed';
 import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
-import { trainAt, TRAIN_LENGTH } from '../engine/sim/transit';
+import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
-import { inSquare, onStreet, PLATFORM, PIER, RAIL_Z, SHORE_Z } from '../engine/sim/world';
+import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, Vec3 } from '../shared';
 import { toBuffer, type Desk } from './desk';
 import { makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
@@ -69,8 +69,8 @@ export class TownSounds {
   /** Things that must not come too often: when each may next happen, in seconds of `now`. */
   private rests = new Map<string, number>();
   private now = 0;
-  private trainRan = false;
-  private trainStood = false;
+  private trainComes: boolean[] = [];
+  private trainStood: boolean[] = [];
   private landing = new Map<number, number>();
   private island: Island = islandOf(FIRST_ISLAND);
 
@@ -235,19 +235,25 @@ export class TownSounds {
   }
 
   private traffic(scene: Scene) {
-    const { eye, time, vehicles } = scene;
-    const t = trainAt(time);
-    // The part of the train that is closest to the camera.
-    const along = { x: Math.max(t.x - TRAIN_LENGTH, Math.min(t.x, eye.x)), y: 1, z: RAIL_Z };
-    const speed = t.running ? Math.abs(trainAt(time + 0.1).x - t.x) / 0.1 : 0;
-    const h = this.heard(scene, along, 13);
-    this.loop('train', t.running && !t.atStation ? 0.55 * h.level * Math.min(1, speed / 3) : 0, h.pan, Math.min(1.7, 0.45 + speed / 16));
-    const station = { x: -12, y: 3, z: RAIL_Z };
-    if (t.running && !this.trainRan) this.at(scene, 'trainWhistle', { x: t.x + 60, y: 4, z: RAIL_Z }, 0.4, 34, 4);
-    if (t.atStation && !this.trainStood) this.at(scene, 'hiss', station, 0.4, 15);
-    if (!t.atStation && this.trainStood && t.running) this.at(scene, 'trainWhistle', station, 0.22, 17);
-    this.trainRan = t.running;
-    this.trainStood = t.atStation;
+    const { time, vehicles } = scene;
+    // Of both trains, the car that is closest to the camera.
+    let near: Heard = { level: 0, pan: 0, distance: Infinity }, rolls = 0;
+    for (let i = 0; i < TRAINS; i++) {
+      const t = trainAt(time, i);
+      for (let car = 0; car < TRAIN_CARS; car++) {
+        const h = this.heard(scene, carAt(t.s, car), 13);
+        if (h.distance < near.distance) [near, rolls] = [h, t.speed];
+      }
+      const engine = { ...carAt(t.s, 0) }, was = this.trainStood[i];
+      engine.y += 3;
+      // Coming round the last bend, standing, and off again.
+      if (!t.at && t.left < 9 && !this.trainComes[i]) this.at(scene, 'trainWhistle', engine, 0.4, 34);
+      if (t.at && !was) this.at(scene, 'hiss', engine, 0.4, 15);
+      if (!t.at && was) this.at(scene, 'trainWhistle', engine, 0.22, 17);
+      this.trainComes[i] = !t.at && t.left < 9;
+      this.trainStood[i] = t.at !== null;
+    }
+    this.loop('train', 0.55 * near.level * Math.min(1, rolls / 3), near.pan, Math.min(1.7, 0.45 + rolls / 16));
 
     for (const kind of ['bus', 'car'] as const) {
       let best: Heard = { level: 0, pan: 0, distance: Infinity }, rate = 1;
@@ -458,7 +464,7 @@ const onMine = ({ x, z }: { x: number; z: number }) => Math.abs(x - PLOTS.mine.x
 export function groundUnder({ x, z }: { x: number; z: number }): 'grass' | 'sand' | 'wood' | 'stone' {
   if (z > 150) return 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
-  if (x > PLATFORM.x0 && x < PLATFORM.x1 && z > PLATFORM.z0 && z < PLATFORM.z1) return 'wood';
+  if (onPlatform(x, z)) return 'wood';
   if (z > 41) return 'sand';
   if (onMine({ x, z })) return 'stone';
   return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';

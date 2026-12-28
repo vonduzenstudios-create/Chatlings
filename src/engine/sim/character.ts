@@ -3,6 +3,7 @@ import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
 import type { RoutePoint } from './lanes';
+import type { Ride } from './riders';
 import type { Spot } from './world';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
@@ -95,6 +96,8 @@ export interface Character {
   /** Has no house, so they sleep by the campfire. Worked out again when the town starts, so it isn't saved. */
   homeless: boolean;
   inside: boolean;
+  /** Waiting for a train or on one. */
+  ride: Ride | null;
   /** In bed for the night, or on the way there. Has nothing to do with `asleep`, which is about a silent player. */
   abed: boolean;
   /** When they go to bed, or get up again. */

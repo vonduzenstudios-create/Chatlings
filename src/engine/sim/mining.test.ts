@@ -94,20 +94,15 @@ describe('mining', () => {
   });
 });
 
-it('nobody is seen crossing the hills, and a hundred miners each find room', () => {
+it('nobody crosses the hills on foot, and a hundred miners each find room', () => {
   const sim = new Sim({ residents: 0, seed: 4 });
   sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
   const say = (i: number, command: 'birth' | 'mine') => sim.hear({ userId: `m${i}`, name: `Digger${i}`, color: null, command })!;
   for (const command of ['birth', 'mine'] as const) for (let i = 0; i < 100; i++) say(i, command);
-  let hidden = 0;
   for (let t = 0; t < 230; t++) {
     sim.tick(1);
-    for (const c of sim.characters) {
-      if (c.inside) hidden++;
-      else expect(c.y < 1.1 || c.y > 21, `${c.name} at ${c.y}`).toBe(true);
-    }
+    for (const c of sim.characters) if (!c.ride) expect(c.y < 1.1 || c.y > 21, `${c.name} at ${c.y}`).toBe(true);
   }
-  expect(hidden).toBeGreaterThan(100);
   const there = sim.characters.filter((c) => c.phase === 'doing' && c.activity === 'mine' && !c.brawl);
   expect(there.length).toBeGreaterThan(70);
   expect(there.every((c) => !c.inside)).toBe(true);

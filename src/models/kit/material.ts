@@ -81,7 +81,7 @@ mat3 mTurn = mat3( 1. );
 /** Works out where a world vertex goes: its own motion, then the instance's place. */
 const WORLD_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
-vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, how bare of leaves 0-1
+vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, how bare of leaves 0-1 (or 10 plus the slope a vehicle is on)
 #define SWAY ( .6 + uWind * 3. )
 #define LEAN ( uWind * uWind * 5. )
 #define TIME ( uTime + iMore.z * 40. )
@@ -92,6 +92,9 @@ if ( aMat.w > .5 ) {
   // Leaves shrink into the middle of their clump, which moves with the wind like the rest of the tree.
   vec3 middle = vec3( aAnim.y, ( aMat.w - 1. ) / ${SHED_STEPS}., aAnim.w ) + ( mPos - position );
   mPos = mix( mPos, middle, iMore.w );
+} else if ( iMore.w > 5. ) {
+  // A vehicle on a slope, leaning along its length.
+  mPos.y += mPos.z * ( iMore.w - 10. );
 }
 mat3 iTurn = turnY( iPlace.w );
 vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;

@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../shared';
 import type { Ground } from '../brawl/ground';
+import { waysTo } from './paths';
 import type { PathNode } from './world';
 
 /**
@@ -21,59 +22,44 @@ type Point = { x: number; z: number };
 interface Leg { x: number; z: number; lane: number }
 
 export class Lanes {
-  /** Room to the right of the paths that aren't roads, by where they start and end. */
+  /** Room to the right of the paths that aren't roads, by where they start and end, once someone has walked there. */
   private room = new Map<number, number>();
 
-  /** For every goal and every start: the length of the shortest way there, and the first node on it. */
-  private lengths: Float32Array;
-  private via: Int16Array;
+  /** For every goal that anyone has gone to: from each node, the length of the shortest way there and the first node on it. */
+  private ways: { lengths: Float32Array; via: Int16Array }[] = [];
 
-  constructor(private nodes: PathNode[], ground: Ground) {
-    const n = nodes.length;
-    this.lengths = new Float32Array(n * n).fill(Infinity);
-    this.via = new Int16Array(n * n).fill(-1);
-    for (let goal = 0; goal < n; goal++) this.measure(goal);
-    for (const a of nodes) for (const { to } of a.links) {
-      const b = nodes[to];
-      if (!a.road || !b.road) this.room.set(this.key(a.id, to), roomBeside(a, b, ground));
-    }
-  }
+  constructor(private nodes: PathNode[], private ground: Ground) {}
 
-  /** Works out the ways to one goal from everywhere, outwards from the goal. */
-  private measure(goal: number) {
-    const { nodes } = this, n = nodes.length;
-    const length = this.lengths.subarray(goal * n, (goal + 1) * n), via = this.via.subarray(goal * n, (goal + 1) * n);
-    const done = new Uint8Array(n);
-    length[goal] = 0;
-    for (;;) {
-      let best = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && length[i] < Infinity && (best < 0 || length[i] < length[best])) best = i;
-      if (best < 0) return;
-      done[best] = 1;
-      for (const l of nodes[best].links) if (length[best] + l.cost < length[l.to]) {
-        length[l.to] = length[best] + l.cost;
-        via[l.to] = best;
-      }
-    }
-  }
-
-  /** The shortest walk to a node, starting from one of some nodes with a head start each. A look-up, so thousands can set out at once. */
+  /** The shortest walk to a node, starting from one of some nodes with a head start each. Mostly a look-up, so thousands can set out at once. */
   path(starts: { node: number; cost: number }[], goal: number): number[] {
-    const row = goal * this.nodes.length;
-    let at = starts.reduce((a, b) => (a.cost + this.lengths[row + a.node] <= b.cost + this.lengths[row + b.node] ? a : b)).node;
+    const { lengths, via } = (this.ways[goal] ??= this.work(goal));
+    let at = starts.reduce((a, b) => (a.cost + lengths[a.node] <= b.cost + lengths[b.node] ? a : b)).node;
     const out = [at];
-    while (at !== goal && (at = this.via[row + at]) >= 0) out.push(at);
+    while (at !== goal && (at = via[at]) >= 0) out.push(at);
     return out;
   }
 
-  private key(a: number, b: number) { return a * this.nodes.length + b; }
+  private work(goal: number) {
+    const n = this.nodes.length, lengths = new Float32Array(n).fill(Infinity), via = new Int16Array(n).fill(-1);
+    waysTo(this.nodes, goal, lengths, via);
+    return { lengths, via };
+  }
+
+  /** How far to the right of this path people can walk, or null on a road, where they take the pavement. */
+  private roomOn(a: number, b: number): number | null {
+    const from = this.nodes[a], to = this.nodes[b], key = a * this.nodes.length + b;
+    if (from.road && to.road) return null;
+    let room = this.room.get(key);
+    if (room === undefined) this.room.set(key, (room = from.links.some((l) => l.to === b && l.rail) ? 0 : roomBeside(from, to, this.ground)));
+    return room;
+  }
 
   /** `habit`, from 0 to 1, is how far to the right this person likes to walk. */
   leg(a: number, b: number, habit: number): Leg {
     const p = this.nodes[a], q = this.nodes[b];
     const d = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-    const room = this.room.get(this.key(a, b));
-    const [near, far] = room === undefined ? PAVEMENT : [Math.min(PATH[0], room), Math.min(PATH[1], room)];
+    const room = this.roomOn(a, b);
+    const [near, far] = room === null ? PAVEMENT : [Math.min(PATH[0], room), Math.min(PATH[1], room)];
     return { x: (q.x - p.x) / d, z: (q.z - p.z) / d, lane: near + (far - near) * habit };
   }
 
