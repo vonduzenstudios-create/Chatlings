@@ -337,7 +337,7 @@ export class Sim {
       goalNode = spot.node;
       // When every spot is taken, squeeze in beside whoever is there.
       const others = this.standing.on(spot);
-      end = others ? squeezeIn(spot, others, this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
+      end = others ? squeezeIn(spot, others, activity === 'fish', this.brawls.ground, (x, z, enough) => this.crowd.roomAt(x, z, enough), this.r) : { x: spot.x, y: spot.y, z: spot.z };
       this.standing.claim(spot);
     }
     this.route(c, goalNode, end);

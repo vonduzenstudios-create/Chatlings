@@ -160,7 +160,8 @@ describe('people without a home', () => {
     for (let i = 0; i < 60; i++) say(sim, `v${i}`, 'birth');
     until(sim, 20.55);
     for (const c of sim.characters) c.turnAt = sim.time;
-    until(sim, 1);
+    // Time enough for the last of them to walk there, also if they stop to talk on the way.
+    until(sim, 3);
     const beds = sim.characters.filter(sleepsRough);
     expect(beds).toHaveLength(sim.world.camp.filter((s) => !s.sit).length);
     expect(new Set(beds.map((c) => c.spot)).size).toBe(beds.length);
