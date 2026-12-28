@@ -65,6 +65,8 @@ export class Stage {
   }
 
   get night() { return this.sky.night; }
+  /** The weather makes way for a battle. */
+  get cleared() { return this.free < 0.5; }
   get engines() { return this.traffic.engines; }
 
   clipOf(id: number) {

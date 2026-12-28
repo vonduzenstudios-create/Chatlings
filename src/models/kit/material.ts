@@ -210,11 +210,12 @@ uniform float uNight;
 
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
 const WEATHER = /* glsl */ `
+vSnow = -1.;
 if ( aMat.y < .5 ) {
   float up = objectNormal.y;
-  float white = uSnow * smoothstep( .3, .62, up + .12 * sin( position.x * 5. + position.z * 7. + iMore.z * 9. ) );
+  vSnow = uSnow > 0. ? up + .1 * sin( position.x * 5. + position.z * 7. + iMore.z * 9. ) - .75 * ( 1. - uSnow ) : -1.;
   float damp = uWet * ( .35 + .65 * max( 0., up ) );
-  vPaint = mix( vec4( vPaint.rgb * ( 1. - damp * .3 ), max( vPaint.a, damp * .4 ) ), vec4( .8, .86, .94, 0. ), white );
+  vPaint = vec4( vPaint.rgb * ( 1. - damp * .3 ), max( vPaint.a, damp * .4 ) );
 }
 `;
 
@@ -231,11 +232,14 @@ const FINISH = (kind: Kind) => /* glsl */ `
 #include <opaque_fragment>
 `;
 
+/** Decided for each pixel, so that the snow has an edge instead of fading out over a whole face. */
+const SNOW_CAP = 'diffuseColor.rgb = mix( vPaint.rgb, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) );';
+
 function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUniforms, depthOnly: boolean) {
   const place = kind === 'world' ? WORLD_PLACE : PEOPLE_PLACE;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared);
-    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\n');
+    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\nvarying float vSnow;\n');
     sh.vertexShader = head + sh.vertexShader;
     if (depthOnly) {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
@@ -249,9 +253,9 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     sh.fragmentShader =
-      FRAG_HEAD +
+      FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : '') +
       sh.fragmentShader
-        .replace('#include <color_fragment>', 'diffuseColor.rgb = vPaint.rgb;')
+        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : 'diffuseColor.rgb = vPaint.rgb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, .28, vPaint.a );')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));

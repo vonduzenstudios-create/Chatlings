@@ -33,7 +33,7 @@ const SHADOW_REACH = 92;
 /** A sky full of cloud, by day and by night. */
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
 /** How far one can see, in metres: where the haze begins and where it hides everything. */
-const CLEAR_VIEW = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [30, 210], FOG_VIEW = [14, 150];
+const CLEAR_VIEW = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
 
 export class Sky {
   readonly object = new THREE.Group();

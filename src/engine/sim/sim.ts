@@ -651,7 +651,7 @@ export class Sim {
   private lookOutside() {
     const season = seasonAt(this.age), weather = weatherKindAt(this.age);
     if (season !== this.season) this.announce(season[0].toUpperCase() + season.slice(1), 'has begun');
-    if (weather !== this.weather) {
+    if (weather !== this.weather && this.arena.phase === 'closed') {
       const [who, what] = aboutWeather(weather).news;
       this.ticker.push({ priority: PRIORITY.filler, names: [who], text: what }, this.time);
     }

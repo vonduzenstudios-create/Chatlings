@@ -78,7 +78,7 @@ export class Show implements StreamSource {
     stage.update(townDt, feed.time, feed.people, status);
     const age = feed.time - status.opened;
     this.latest = {
-      time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(weatherKindAt(age)).name,
+      time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(stage.cleared ? 'clear' : weatherKindAt(age)).name,
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
       upcoming: status.upcoming, live: status.live, entrants: status.entrants, arena: status.arena, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population,

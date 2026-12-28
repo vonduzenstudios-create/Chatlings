@@ -304,7 +304,7 @@ export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness
   ground.grass.value.copy(a).lerp(b, (year - from) / (to - from));
   ground.snow.value = snowCover;
   ground.wet.value = wetness;
-  ground.litter.value = Math.min(1, Math.max(0, (year - 2.15) / 0.5));
+  ground.litter.value = Math.max(0, Math.min(1, (year - 2.15) / 0.5, (3.08 - year) / 0.08));
   ground.mirror.value.copy(sea.uniforms.sky.value);
 }
 
@@ -337,14 +337,16 @@ function groundMaterial(uniforms: GroundUniforms) {
           float leaf = step(one, .3 * litter * (.35 + vLie.x)) * smoothstep(.2, .15, length(in_ - (vec2(dice(cell + 7.), dice(cell + 13.)) - .5) * .6));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.62, .2, .05), vec3(.75, .42, .08), fract(one * 41.)), leaf * sharp * step(.1, vLie.y) * step(-.4, vSpot.y));
         }
-        float white = smoothstep(.3, .58, snow * vLie.y + (rough - .5) * .5) * step(.01, snow);
-        float puddle = smoothstep(.62, .72, cloudy(place * .42 + 90.) + wet * .22 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
+        // Where people and cars go, it is trodden into thin grey slush without clear edges.
+        float trodden = smoothstep(.8, .5, vLie.y);
+        float white = smoothstep(.3 - trodden * .5, .58 + trodden * .35, snow * vLie.y + (rough - .5) * (.5 - trodden * .3)) * step(.01, snow) * (1. - trodden * .25);
+        float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet * .7 * (1. - white));')
       .replace('#include <opaque_fragment>', /* glsl */ `
         float graze = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
-        outgoingLight = mix(outgoingLight, mirror, puddle * (.28 + .6 * graze));
+        outgoingLight = mix(outgoingLight, mirror, puddle * (.2 + .6 * graze));
         #include <opaque_fragment>`);
   };
   return m;
