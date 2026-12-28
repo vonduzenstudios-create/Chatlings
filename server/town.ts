@@ -17,7 +17,8 @@ const MAX_BACKLOG = 4_000_000;
 export class Town {
   readonly sim = new Sim({ seed: Date.now() });
   private feed = new LocalFeed(this.sim);
-  private run = `${Date.now()}`;
+  /** Differs every time the town starts. */
+  readonly run = `${Date.now()}`;
   private pages = new Set<WebSocket>();
   private shown = { main: [] as number[], alt: [] as number[] };
   private sentRev: number[] = [];

@@ -15,7 +15,7 @@ export interface TownLinkOptions {
   url: string;
   /** The secret key: it may do anything in the database, so it stays on the computer that runs the town. */
   secretKey: string;
-  /** Differs every time the town starts. The database forgets the characters of an earlier run. */
+  /** Differs every time the town starts. The database listens to one run at a time. */
   run: string;
   fetch?: typeof fetch;
   log?: (line: string) => void;

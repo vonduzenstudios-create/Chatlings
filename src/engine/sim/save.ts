@@ -1,0 +1,96 @@
+import { ITEMS, MAX_SKILL, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type Skill, type Slot, type Temperament } from '../../shared';
+import { LOOKS } from '../../models/people/looks';
+import type { Character } from './character';
+
+/**
+ * What is kept of a character while the town is off. Times count from when the town first opened, over all its runs,
+ * so that nothing changes in the save of someone who is fast asleep.
+ */
+export interface SavedCharacter {
+  name: string;
+  color: string | null;
+  bornAt: number;
+  appearance: Partial<Appearance>;
+  gear: Partial<Record<Slot, ItemId | null>>;
+  owned: ItemId[];
+  chosen: Slot[];
+  temperament: Temperament;
+  skills: Partial<Record<Skill, number>>;
+  progress: Partial<Record<Skill, number>>;
+  numbers: Partial<Record<PlainNumber, number>>;
+  bestArenaFinish: number | null;
+  home: number;
+  activity: Activity;
+  ordered: boolean;
+  awakeUntil: number;
+  asleep: boolean;
+  diary: { at: number; text: string; minor: boolean }[];
+  /** How they feel about others, by the key of the other's save. */
+  bonds: Record<string, number>;
+}
+
+/** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
+const PLAIN_NUMBERS = ['coins'] as const satisfies readonly (keyof Character)[];
+type PlainNumber = (typeof PLAIN_NUMBERS)[number];
+
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, work: true, home: true, hangout: true };
+
+/** Residents have no account, but there is only one of each name. */
+export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
+
+const round = (n: number, digits = 0) => Math.round(n * 10 ** digits) / 10 ** digits;
+const rounded = <K extends string>(numbers: Partial<Record<K, number>>, digits: number) =>
+  Object.fromEntries(Object.entries<number>(numbers as Record<K, number>).map(([k, n]) => [k, round(n, digits)])) as Record<K, number>;
+/** The database refuses text with half a character in it, and one such name would hold up everybody's save. */
+const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+
+/** `opened` is when the town first opened, on the town's present clock: 0 or before. */
+export function pack(c: Character, opened: number, bonds: Record<string, number>): SavedCharacter {
+  return {
+    name: whole(c.name), color: c.color, bornAt: round(c.bornAt - opened),
+    appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], chosen: [...c.chosen],
+    temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
+    numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
+    bestArenaFinish: c.bestArenaFinish, home: c.home,
+    activity: c.activity, ordered: c.ordered,
+    // Residents never sleep, so theirs only counts up.
+    awakeUntil: c.userId ? round(c.awakeUntil - opened) : 0, asleep: c.asleep,
+    diary: c.diary.map((d) => ({ at: round(d.at - opened), text: whole(d.text), minor: d.minor })),
+    bonds,
+  };
+}
+
+/** Puts a save back into a freshly made character. Whatever is missing or no longer exists in the game stays as they were made. */
+export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: number) {
+  const number = (n: unknown, otherwise: number, min = -Infinity, max = Infinity) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : otherwise);
+  c.name = saved.name || c.name;
+  c.color = saved.color ?? null;
+  c.bornAt = number(saved.bornAt, c.bornAt - opened) + opened;
+
+  for (const part of Object.keys(LOOKS) as (keyof Appearance)[]) {
+    const value = saved.appearance?.[part];
+    if (value && LOOKS[part].includes(value)) c.appearance[part] = value;
+  }
+  c.owned = new Set(saved.owned?.filter((id) => Object.hasOwn(ITEMS, id)));
+  c.chosen = new Set(saved.chosen?.filter((slot) => SLOTS.includes(slot)));
+  for (const slot of SLOTS) {
+    const id = saved.gear?.[slot];
+    c.gear[slot] = id && c.owned.has(id) && ITEMS[id].slot === slot ? id : null;
+  }
+
+  for (const trait of Object.keys(c.temperament) as (keyof Temperament)[]) c.temperament[trait] = number(saved.temperament?.[trait], c.temperament[trait], -100, 100);
+  c.skills = {};
+  c.progress = {};
+  for (const s of SKILLS) {
+    if (saved.skills?.[s] === undefined && saved.progress?.[s] === undefined) continue;
+    c.skills[s] = Math.floor(number(saved.skills?.[s], 0, 0, MAX_SKILL));
+    c.progress[s] = number(saved.progress?.[s], 0, 0);
+  }
+  for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
+  c.bestArenaFinish = saved.bestArenaFinish ?? null;
+  c.home = number(saved.home, c.home);
+  c.awakeUntil = number(saved.awakeUntil, c.awakeUntil - opened) + opened;
+  c.asleep = c.userId !== null && saved.asleep === true;
+  c.diary = (saved.diary ?? []).map((d) => ({ at: d.at + opened, text: d.text, minor: d.minor }));
+  return { activity: saved.activity && ACTIVITIES[saved.activity] ? saved.activity : 'hangout', ordered: saved.ordered === true };
+}

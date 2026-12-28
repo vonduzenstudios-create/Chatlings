@@ -1,9 +1,11 @@
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { PretendChat, TwitchChat } from '../src/chat';
 import { serveFile } from '../website/server/files';
-import { connectOnline, startWebsite } from '../website/server';
+import { connectOnline, databaseFrom, startWebsite } from '../website/server';
+import { TownSaves } from './saves';
 import './settings';
 import { Town } from './town';
 
@@ -13,7 +15,7 @@ import { Town } from './town';
  *   CROWD           how many pretend viewers chat (default 0)
  *   PORT            where the stream page is served (default 8080)
  *   SPEED           game seconds per real second, for testing (default 1)
- *   SUPABASE_SECRET_KEY  connects the online player website; see website/README.md. Only used with a real channel.
+ *   SUPABASE_SECRET_KEY  saves the characters and connects the online player website; see website/README.md. Only used with a real channel.
  * town.env, in the main folder, may hold any of these.
  */
 const env = process.env;
@@ -42,11 +44,39 @@ const server = createServer((req, res) => {
     () => res.destroy(),
   );
 });
+// Only this computer can open the stream page and this copy of the player website.
+// A second town on this computer stops here, before it can touch the saved characters.
+await once(server.listen(port, '127.0.0.1'), 'listening');
+
+// Made-up viewers have no Twitch account to sign in with, and nobody would miss them.
+const database = channel ? databaseFrom() : null;
+export const saving = database !== null;
+const saves = database && new TownSaves({ sim: town.sim, ...database, run: town.run });
+// Nobody may be born before the saved characters are back, or their old one would be overwritten.
+await saves?.load();
+
 town.listenOn(server);
 town.start();
 void chat.start();
-// Only this computer can open the stream page and this copy of the player website.
-server.listen(port, '127.0.0.1', () => console.log(`Stream page: http://localhost:${port}/`));
+console.log(`Stream page: http://localhost:${port}/`);
 startWebsite(town.api);
-// Made-up viewers have no Twitch account to sign in with.
-if (channel) connectOnline(town.api);
+
+if (saves) {
+  const link = connectOnline(town.api, database, town.run);
+  saves.start(() => {
+    console.error('Another computer runs this town now, so this one stops. Its latest changes are not saved.');
+    process.exit(1);
+  });
+  let closing = false;
+  const close = async () => {
+    if (closing) return;
+    closing = true;
+    console.log('Saving everybody...');
+    link.stop();
+    town.stop();
+    console.log((await saves.close()) ? 'Everybody is saved.' : 'The database could not be reached. Changes since the last save are lost.');
+    process.exit(0);
+  };
+  // Ctrl+C, a request to stop, and closing the window. Windows allows about ten seconds after that last one.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, close);
+} else if (channel) console.log('Nothing is saved and the online website is not connected, because this computer has no key for the database.');

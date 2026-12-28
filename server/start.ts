@@ -21,14 +21,14 @@ process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
   process.exit(1);
 });
 
-await import('./main');
+const { saving } = await import('./main');
 
 open(`http://localhost:${env.PORT || 8080}/`);
 open(`http://localhost:${env.WEBSITE_PORT || 8787}/`);
 console.log(`
 The town is running. Your pages are opening in the browser.
 ${env.TWITCH_CHANNEL ? `Type !birth in the chat of twitch.tv/${env.TWITCH_CHANNEL}, then enter your Twitch name on the player website.` : 'Pick a name you see in town, and enter it on the player website.'}
-Closing this window stops the town, and its characters are not saved yet.
+Closing this window stops the town. ${saving ? 'Its characters are saved, and come back when you start it again.' : 'Its characters are not saved.'}
 `);
 
 function open(url: string) {
