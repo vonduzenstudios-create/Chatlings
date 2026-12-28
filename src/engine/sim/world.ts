@@ -481,9 +481,11 @@ export function makeWorld(seed = 7): World {
 
 function toBlocker(p: Placement): Blocker[] {
   const m = MODELS[p.model as ModelId];
+  const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
+  // Miners stand close to all sides of the front, so only its middle counts.
+  if (p.model === 'ore_rock') return [ring(0.95, 1.5)];
   if (p.model === 'fountain') {
     // Low basin, slim column.
-    const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h });
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
   if (p.model === 'monument') {

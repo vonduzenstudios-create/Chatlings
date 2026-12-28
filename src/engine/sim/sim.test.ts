@@ -24,7 +24,7 @@ describe('viewers', () => {
     expect(sim.characters).toHaveLength(1);
   });
 
-  it.each([['fish', 'Fishing'], ['train', 'Self-defense']] as const)('!%s raises %s and carries on until told otherwise', (command, skill) => {
+  it.each([['fish', 'Fishing'], ['train', 'Self-defense'], ['mine', 'Mining']] as const)('!%s raises %s and carries on until told otherwise', (command, skill) => {
     const sim = new Sim({ residents: 0 });
     const c = say(sim, 'Dan', 'birth')!;
     say(sim, 'Dan', command);
@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'market', 'pier', 'square', 'station', 'tavern']);
+    expect([...arrived].sort()).toEqual(['bank', 'beach', 'dojo', 'market', 'mine', 'pier', 'square', 'station', 'tavern']);
   });
 
   it('runs the scheduled events and names a winner', () => {

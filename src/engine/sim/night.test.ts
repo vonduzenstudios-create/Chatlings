@@ -26,7 +26,8 @@ describe('at night', () => {
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
-    until(sim, 0.5);
+    // Some have a long way home.
+    until(sim, 2);
     const beds = sim.characters.filter(inBed);
     expect(beds.length).toBeGreaterThan(30);
     expect(beds.length).toBeLessThan(47);
@@ -142,7 +143,7 @@ describe('people without a home', () => {
       for (const name of ['Dan', 'Eve', 'Flo']) say(sim, name, 'home').awakeUntil -= STAYS_UP_FOR;
       for (let t = 0; t < 300; t++) {
         sim.tick(1);
-        for (const c of sim.characters.filter((c) => c.homeless && c.phase === 'doing')) expect(c.inside, `${c.name} at ${hour(sim)}`).toBe(false);
+        for (const c of sim.characters.filter((c) => c.homeless && c.phase === 'doing' && c.lastNode !== sim.world.boardingHouse)) expect(c.inside, `${c.name} at ${hour(sim)}`).toBe(false);
         for (const c of sim.characters.filter(sleepsRough)) expect(sim.world.camp.filter((s) => !s.sit), `${c.name} at ${hour(sim)}`).toContain(c.spot);
       }
     }
@@ -163,7 +164,7 @@ describe('people without a home', () => {
     // Time enough for the last of them to walk there, also if they stop to talk on the way.
     until(sim, 3);
     // One of them may still be on their way, or have come off worst in a street fight.
-    const beds = sim.characters.filter((c) => c.abed);
+    const beds = sim.characters.filter((c) => c.abed && c.spot);
     expect(beds.filter(sleepsRough).length).toBeGreaterThan(12);
     expect(beds).toHaveLength(sim.world.camp.filter((s) => !s.sit).length);
     expect(new Set(beds.map((c) => c.spot)).size).toBe(beds.length);

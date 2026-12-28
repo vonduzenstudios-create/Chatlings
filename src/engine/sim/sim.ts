@@ -16,8 +16,10 @@ import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
+import { MOUNTAIN_Y } from './rail';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter } from './save';
+import { dig, type Diggings } from './mining';
 import { minutesForNext } from './skills';
 import { squeezeIn, Standing } from './standing';
 import { Ticker } from './ticker';
@@ -27,7 +29,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World 
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
+  kind: 'birth' | 'catch' | 'strike' | 'loot' | 'chat' | 'argue' | 'level' | 'winner';
   score: number;
   subjects: number[];
   caption: string;
@@ -38,7 +40,7 @@ export interface Moment {
   title?: { text: string; note: string };
 }
 
-const CHEERS = new Set<Moment['kind']>(['catch', 'level', 'winner']);
+const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'level', 'winner']);
 
 export const AWAKE_FOR = 30 * 60;
 /** Metres per second that people step aside, at most. */
@@ -83,6 +85,7 @@ export class Sim {
   readonly schedule = new Schedule();
   readonly arena: Arena;
   readonly brawls: Brawls;
+  private diggings: Diggings;
   private listeners: ((e: GameEvent) => void)[] = [];
   /** New moments since the camera director last collected them. */
   private moments: Moment[] = [];
@@ -143,6 +146,16 @@ export class Sim {
     this.standing = new Standing(this.world, ground);
     this.lanes = new Lanes(this.world.nodes, ground);
     this.crowd = new Crowd(this.characters, ground);
+    this.diggings = {
+      get time() { return sim.time; },
+      random: this.r,
+      skill: (c) => this.skill(c, 'Mining'),
+      gather: (c, id, n) => this.gather(c, id, n),
+      find: (c, item, where) => this.find(c, item, where),
+      emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
+      moment: (m) => this.moment(m),
+      place: (c) => this.placeOf(c),
+    };
     for (let i = 0; i < (opts.residents ?? 50); i++) this.addResident(RESIDENT_NAMES[i % RESIDENT_NAMES.length] + (i >= RESIDENT_NAMES.length ? ` ${1 + Math.floor(i / RESIDENT_NAMES.length)}` : ''));
     this.settleOldScores();
   }
@@ -278,14 +291,17 @@ export class Sim {
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }
 
-  private hasBed(c: Character) { return !c.homeless || this.freeAtCamp(false).length > 0; }
+  /** The mine puts people up for the night, because home is a train ride away: whoever works there, or is still up there. */
+  private sleepsAtMine(c: Character) { return c.activity === 'mine' || this.world.nodes[c.lastNode].y === MOUNTAIN_Y; }
+
+  private hasBed(c: Character) { return !c.homeless || this.sleepsAtMine(c) || this.freeAtCamp(false).length > 0; }
 
   /** A player's order waits until the morning, unless it was the player who sent them to bed. */
   private goToBed(c: Character, keepOrder = true) {
     const order = keepOrder && c.ordered && c.activity !== 'home' ? c.activity : null;
     // Whoever is resting by the fire may be on a seat, and has to lie down.
     if (c.homeless) this.release(c);
-    this.assign(c, 'home', false, true);
+    this.assign(c, 'home', false, true, this.sleepsAtMine(c));
     c.resume = order;
   }
 
@@ -307,6 +323,8 @@ export class Sim {
     this.assign(c, pickWeighted(this.r, [
       weight('fish', 1.1 * lean(t.patient)),
       weight('train', 0.8 * lean(t.bold)),
+      // Seldom, because the trip is long and so is the shift. A few are always up there.
+      weight('mine', 0.3 * lean(t.bold) * lean(-t.sociable)),
       weight('work', 0.9 * lean(-t.sociable)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
@@ -315,7 +333,7 @@ export class Sim {
     ]), false);
   }
 
-  private assign(c: Character, activity: Activity, ordered: boolean, abed = false) {
+  private assign(c: Character, activity: Activity, ordered: boolean, abed = false, bunk = false) {
     c.abed = abed;
     const { open } = this.schedule;
     if (open && activityOf(open) === activity) open.joined.add(c.id);
@@ -332,7 +350,8 @@ export class Sim {
     c.ordered = ordered;
     let goalNode: number;
     let end: { x: number; y: number; z: number } | null = null;
-    if (activity === 'home' && !c.homeless) goalNode = c.home;
+    if (bunk) goalNode = this.world.boardingHouse;
+    else if (activity === 'home' && !c.homeless) goalNode = c.home;
     else {
       const spot = this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity);
       c.spot = spot;
@@ -358,6 +377,7 @@ export class Sim {
     const options: Record<Exclude<Activity, 'home'>, PlaceId[]> = {
       fish: ['pier', 'beach'],
       train: ['dojo'],
+      mine: ['mine'],
       bank: ['bank'],
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
       hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
@@ -435,6 +455,8 @@ export class Sim {
       this.stepAside(c, dx / d, dz / d, aside, dt);
       c.heading = turnTo(c.heading, Math.atan2((dx / d) * speed + (c.offX - offX) / dt, (dz / d) * speed + (c.offZ - offZ) / dt), dt * 7);
     }
+    // Nobody sees them on the way up to the mine and back, which leads through the hillside. The train will take it over.
+    c.inside = c.baseY > 1 && c.baseY < MOUNTAIN_Y - 0.5;
     if (!c.route.length) this.arrive(c);
     this.place(c);
   }
@@ -481,7 +503,7 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80] };
     c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
   }
@@ -509,6 +531,11 @@ export class Sim {
       case 'train':
         this.drift(c, 'bold', 5 * minutes);
         if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * (1 + this.skill(c, 'Self-defense') / 200) * between(this.r, 0.6, 1.4));
+        break;
+      case 'mine':
+        this.drift(c, 'patient', 2 * minutes);
+        this.drift(c, 'bold', 2 * minutes);
+        if (this.time >= c.nextResult) dig(this.diggings, c, inEvent ? live : null);
         break;
       case 'work':
         this.drift(c, 'sociable', -2 * minutes);
@@ -880,7 +907,7 @@ export class Sim {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
-    } else this.note(who[0], text, kind === 'catch' || kind === 'bank');
+    } else this.note(who[0], text, kind === 'catch' || kind === 'dig' || kind === 'bank');
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -918,8 +945,10 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && onIsland(c.z)) return ISLAND_NAME;
     if (c.arena) return 'Up in the air';
-    if (c.inside) return 'At home';
+    if (c.inside) return c.phase === 'going' ? 'On the way' : 'At home';
     if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
+    if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
+    if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
     if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
     return 'Out in the streets';
@@ -930,22 +959,24 @@ export class Sim {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
-    if (c.asleep && c.inside) return 'asleep at home';
+    if (c.asleep && c.inside && c.phase === 'doing') return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
     if (c.spot && this.world.camp.includes(c.spot)) {
       if (c.phase === 'going') return 'walking to the campfire';
       return `${c.abed ? 'asleep' : c.activity === 'home' ? 'resting' : 'sitting'} by the campfire`;
     }
-    if (c.abed && c.inside) return 'asleep at home';
+    if (c.abed && c.inside) return c.lastNode === this.world.boardingHouse ? `asleep in the miners' bunkhouse` : 'asleep at home';
+    if (c.abed && c.route.at(-1)?.node === this.world.boardingHouse) return `walking to the miners' bunkhouse`;
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
     if (c.phase === 'going') return c.activity === 'home' && !c.homeless ? 'walking home' : `walking to ${place.replace('outside ', '')}`;
     switch (c.activity) {
       case 'fish': return `fishing ${place === 'the pier' ? 'off the pier' : 'from the beach'}`;
       case 'train': return 'training at the dojo';
+      case 'mine': return 'mining up in the mountains';
       case 'work': return c.spot?.place === 'station' ? 'loading crates at the station' : 'working a market stall';
       case 'bank': return 'at the bank';
-      case 'home': if (c.inside) return 'resting at home';
+      case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
       case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
@@ -1018,7 +1049,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -1041,7 +1072,7 @@ export class Sim {
   /** Puts someone where they were going. */
   private skipWalk(c: Character) {
     const end = c.route.at(-1);
-    if (end) this.putAt(c, end.x, end.y, end.z, c.spot?.node ?? c.home);
+    if (end) this.putAt(c, end.x, end.y, end.z, c.spot?.node ?? end.node);
     this.arrive(c);
   }
 
@@ -1118,7 +1149,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, mine: 0.2, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6 };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;
@@ -1138,8 +1169,8 @@ function makeRoom({ sit, place, z }: Spot): { ahead: number; turn: number } | nu
   if (place === 'market') return { ahead: -1.2, turn: Math.PI };
   // Out from under the roof of the platform, by whichever side is nearer.
   if (place === 'station') return z > (PLATFORM.z0 + PLATFORM.z1) / 2 ? { ahead: 0.75, turn: 0 } : { ahead: -0.75, turn: Math.PI };
-  // A training dummy would hide them, and so would the wall of the bank.
-  if (place === 'dojo' || place === 'bank') return { ahead: 0, turn: Math.PI };
+  // A training dummy would hide them, and so would the wall of the bank or a rock.
+  if (place === 'dojo' || place === 'mine' || place === 'bank') return { ahead: 0, turn: Math.PI };
   return null;
 }
 
