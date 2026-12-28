@@ -178,6 +178,20 @@ it('remembers the big days in a diary, however many fish follow', () => {
   expect(diary.at(-1)!.text).toContain('was born');
 });
 
+describe('materials', () => {
+  it('are kept until they are used, and never go below nothing', () => {
+    const sim = new Sim({ seed: 3, residents: 1 });
+    const [c] = sim.characters;
+    expect(sim.gather(c, 'pine-log', 3)).toBe(3);
+    expect(sim.gather(c, 'pine-log')).toBe(1);
+    expect(sim.spend(c, 'pine-log', 5)).toBe(false);
+    expect(sim.profile(c.id)!.materials).toEqual({ 'pine-log': 4 });
+    expect(sim.spend(c, 'pine-log', 4)).toBe(true);
+    expect(sim.profile(c.id)!.materials).toEqual({});
+    expect(sim.spend(c, 'oak-log')).toBe(false);
+  });
+});
+
 describe('the bank', () => {
   const rich = (sim: Sim) => {
     const c = say(sim, 'Dan', 'birth')!;
