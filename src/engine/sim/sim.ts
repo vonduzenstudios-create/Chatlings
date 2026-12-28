@@ -12,10 +12,11 @@ import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
 import { Games } from '../games/runner';
 import { isAway, type Character, type Find, type Social } from './character';
+import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { aDish, Kitchen } from './cooking';
 import { Crowd } from './crowd';
-import { EVENTS, Schedule, type Contest, type OpenEvent } from './events';
+import { EVENTS, Schedule, type Contest, type OpenEvent, type GameEventDef } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { RESIDENT_NAMES } from './names';
@@ -91,6 +92,16 @@ const RIVALS_AT = -2;
 /** The heaviest of each, in pounds. */
 const FISH = ([['perch', 3], ['trout', 7], ['eel', 9], ['cod', 16], ['pike', 24], ['halibut', 60]] as const)
   .map(([name, max]) => ({ name, max, level: MATERIALS[name].level }));
+
+interface PayOut {
+  joined?: number;
+  placed?: number;
+  /** Reads on from the winner's name. */
+  won?: string;
+  title?: Moment['title'];
+  caption?: string;
+  ranks?: { place: number; joint: boolean }[];
+}
 
 export class Sim {
   time = 0;
@@ -199,7 +210,7 @@ export class Sim {
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
       tell: (priority, who, text, more) => this.emit(priority, 'game', who, text, more),
-      send: (p, node, end, hurry = 1) => this.send(p.c, node, end, hurry),
+      send: (p, node, way, hurry = 1, exit) => this.send(p.c, node, way, hurry, exit),
       stride: (p, dt) => {
         const there = this.stride(p.c, dt);
         p.speed = p.c.moving ? p.c.walkSpeed * p.c.pace * p.c.hurry : 0;
@@ -211,8 +222,7 @@ export class Sim {
       freeUp: (c) => this.freeUp(c),
       resume: (c) => this.resumeLife(c),
       announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
-      moment: (m) => this.moment(m),
-      finish: (event, places, won, together) => this.finishGame(event, places, won, together),
+      finish: (def, result) => this.finishGame(def, result),
     });
     this.diggings = {
       get time() { return sim.time; },
@@ -582,11 +592,24 @@ export class Sim {
     if (c.show) this.endShow(c);
   }
 
-  private send(c: Character, node: number, end: Vec3 | null, hurry: number) {
+  private send(c: Character, node: number | null, way: Vec3[], hurry: number, exit?: Exit) {
     this.findFeet(c);
     c.hurry = hurry;
     c.inside = false;
-    this.route(c, node, end);
+    const off = (points: Vec3[]) => points.map(({ x, y, z }) => ({ x, y, z, node: -1 }));
+    const { x, z } = c;
+    if (exit) {
+      // The streets begin where the exit leads to, part-way along a path.
+      Object.assign(c, { x: exit.way[exit.way.length - 1].x, z: exit.way[exit.way.length - 1].z, lastNode: exit.ends[0] });
+      c.route = [{ ...this.world.nodes[exit.ends[1]], node: exit.ends[1] }];
+    }
+    if (node === null) c.route = off(way);
+    else {
+      this.route(c, node, way[0] ?? null);
+      c.route.push(...off(way.slice(1)));
+    }
+    if (exit) c.route.unshift(...off(exit.way));
+    Object.assign(c, { x, z, baseX: x, baseZ: z, offX: 0, offZ: 0, aside: 0 });
   }
 
   private put(c: Character, x: number, y: number, z: number, heading = c.heading) {
@@ -627,16 +650,22 @@ export class Sim {
     c.resume = resume;
   }
 
-  /** The result of a game. The runner has given the winner their moment on camera. */
-  private finishGame(event: string, [best]: Character[][], won: string, together: boolean) {
-    if (together) {
-      this.announce(event, `is over. The town ${won}`, 'event-end');
+  /** The result of a game: everybody gets their prize, and the winner their moment on camera. */
+  private finishGame({ name, prize }: GameEventDef, { places, won, note, together, lost }: GameResult) {
+    // Where people share a place, players go first, so that a prize for one of them is theirs.
+    const inOrder = places.flatMap((p) => [...p].sort((a, b) => Number(!!b.userId) - Number(!!a.userId)));
+    const ranks = places.flatMap((p, i) => { const first = 1 + places.slice(0, i).reduce((n, q) => n + q.length, 0); return p.map(() => ({ place: first, joint: p.length > 1 })); });
+    if (lost) {
+      // Nobody did well enough for a medal, but nobody goes home with nothing.
+      this.announce(name, `is over. The town ${won}`, 'event-end');
+      this.payOut(prize ?? name.toLowerCase(), inOrder, { placed: 0 });
       return;
     }
-    const [winner] = best;
-    this.emit(PRIORITY.event, 'event-end', [winner], won);
-    const item = rollLoot(this.r, 20);
-    this.reward(winner, item, `won ${oneOf(item, item.grade)} in ${event.toLowerCase()}`, { prize: true, after: this.time + PRIZE_WAITS });
+    const [star] = inOrder;
+    this.payOut(prize ?? name.toLowerCase(), inOrder, {
+      won: together ? `led the town, which ${won}` : won, ranks,
+      title: { text: together ?? star.name, note }, caption: together ? `${star.name} and everybody else ${won}` : `${star.name} ${won}`,
+    });
   }
 
   /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
@@ -1173,8 +1202,9 @@ export class Sim {
   /**
    * Ends an event: names the winner, and pays everyone who took part. `event` reads on from "the", and `inOrder` has the best first.
    * Only the first `placed` have a place. The others get the prize for taking part.
+   * Where people share a place, `ranks` says which. The order still decides who gets what, so that nobody's share depends on how many tied.
    */
-  payOut(event: string, inOrder: Character[], { joined = inOrder.length, placed = inOrder.length, won = `won the ${event}` } = {}) {
+  payOut(event: string, inOrder: Character[], { joined = inOrder.length, placed = inOrder.length, won = `won the ${event}`, title, caption = `${inOrder[0]?.name} won the ${event}`, ranks }: PayOut = {}) {
     const entered = inOrder.length;
     if (!entered) return;
     const brackets = bracketsFor(entered, { joined, placed });
@@ -1186,12 +1216,12 @@ export class Sim {
       if (medal === 'gold') {
         this.emit(PRIORITY.event, 'event-end', [c], `${won}, and got ${got}`);
         this.moment({
-          kind: 'winner', score: 95, subjects: [c.id], caption: `${c.name} won the ${event}`, place: this.placeOf(c),
-          title: { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
+          kind: 'winner', score: 95, subjects: [c.id], caption, place: this.placeOf(c),
+          title: title ?? { text: c.name, note: won[0].toUpperCase() + won.slice(1) },
         });
         return;
       }
-      const text = `${place <= placed ? `finished ${ordinal(place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${event}, and got ${got}`;
+      const text = `${place <= placed ? `finished ${ranks?.[i].joint ? 'joint ' : ''}${ordinal(ranks?.[i].place ?? place)} of ${entered.toLocaleString('en')}` : 'took part'} in the ${event}, and got ${got}`;
       if (medal) this.emit(PRIORITY.big, 'medal', [c], text);
       else if (c.userId) {
         (place < brackets.at(-1)!.from ? top : rest).push(c);
@@ -1323,7 +1353,7 @@ export class Sim {
     if (c.game?.place) return c.game.place;
     if (c.ride) return c.ride.phase === 'aboard' ? ON_TRAIN : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
     if (c.inside) return 'At home';
-    if (c.phase === 'doing' && c.spot) return PLACE_NAMES[c.spot.place];
+    if (c.phase === 'doing' && c.spot && !c.game) return PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';

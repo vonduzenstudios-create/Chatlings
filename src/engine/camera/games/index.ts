@@ -4,6 +4,9 @@ import type { GameId, GameSpot, GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { CHAIRS_CAMERA } from './chairs';
+import { HIDE_CAMERA } from './hide';
+import { ICE_CAMERA } from './ice';
+import { cheeseCamera } from './cheese';
 
 /**
  * How games are filmed. The director does the cutting: it goes from one spot that the game reports to the next,
@@ -41,6 +44,9 @@ export interface GameWide { rig: Rig; seconds: number; place: string; /** How fa
 export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   beast: BEAST_CAMERA,
   chairs: CHAIRS_CAMERA,
+  hide: HIDE_CAMERA,
+  ice: ICE_CAMERA,
+  cheese: cheeseCamera,
 };
 
 /** Seconds that the invitation stays up when a game opens, and that its countdown takes. */
@@ -52,7 +58,7 @@ const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 /** From high up over the town to where people gather. `seconds` is how long it takes. */
 export function comeDown({ eye, at }: GameCamera['meets'], seconds: number): Rig {
   const to = vector(eye), out = vector(eye).sub(vector(at)).setY(0).normalize();
-  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(60), to.clone().addScaledVector(out, 40).setY(18), to);
+  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(at.y + 56), to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
   const aim = vector(at);
   return {
     move(t, _dt, pose) {
@@ -70,7 +76,7 @@ export function lookRound({ eye, at }: GameCamera['meets'], seconds: number): Ri
   return {
     move(t, _dt, pose) {
       const a = start - 0.25 + (t / seconds) * 0.35;
-      pose.eye.set(at.x + Math.sin(a) * radius, eye.y * 1.6 + 2 + t * 0.4, at.z + Math.cos(a) * radius);
+      pose.eye.set(at.x + Math.sin(a) * radius, at.y + (eye.y - at.y) * 1.8 + 2 + t * 0.4, at.z + Math.cos(a) * radius);
       pose.at.set(at.x, at.y + 1, at.z);
       pose.fov = 48;
     },

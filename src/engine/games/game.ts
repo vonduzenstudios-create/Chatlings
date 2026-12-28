@@ -15,6 +15,9 @@ import type { World } from '../sim/world';
 
 export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
 
+/** `box-sneeze` is the same sneeze under a cardboard box. */
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
+
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
   c: Character;
@@ -30,7 +33,7 @@ export interface Player {
   visible: boolean;
   /** Reads on from their name and "is": "hiding behind the bakery". */
   doing: string;
-  /** Where they are: "Town square". */
+  /** Where they are: "Town square". Left empty, it is worked out from where they stand. */
   place: string;
   /** What they hold instead of their own things. Null is nothing, undefined their own. */
   held?: ItemId | null;
@@ -44,6 +47,9 @@ export interface Player {
 
 /** A place to stand, and the path node to come from. */
 export interface Meeting extends Vec3 { node: number; heading: number }
+
+/** The way back to the streets for someone who is off them: past these points, onto the path between these two nodes. */
+export interface Exit { way: Vec3[]; ends: [number, number] }
 
 /** Something worth filming, best first. A score of about 30 is somebody busy, 60 a good story, 90 the climax. */
 export interface GameSpot {
@@ -69,8 +75,11 @@ export interface GameHost {
   gain(c: Character, s: Skill, minutes: number): void;
   /** A line on the ticker and in the diaries: "found Bea in a bush". Lower priorities go first; see PRIORITY. */
   tell(priority: number, who: Character[], text: string, more?: { group?: string; plural?: string }): void;
-  /** Sends a player along the streets, to a spot off the paths or, without `end`, to the node itself. `hurry` multiplies their walking speed. */
-  send(p: Player, node: number, end: Vec3 | null, hurry?: number): void;
+  /**
+   * Sends a player along the streets to a path node, and from there past the points in `way`, in straight lines. `hurry` multiplies their walking speed.
+   * Without an `exit` they take the straight line to the streets. Without a node they go straight from the exit to the first point.
+   */
+  send(p: Player, node: number | null, way: Vec3[], hurry?: number, exit?: Exit): void;
   /** Moves someone on along the way that `send` gave them, round everyone they meet. True once they are there. Sets their speed, not their pose. */
   stride(p: Player, dt: number): boolean;
   /** Metres along the streets from where someone is. */
@@ -127,8 +136,8 @@ export interface GameRules {
    * Asked once per person, with 0, 1, 2…
    */
   meet(i: number, host: GameHost): Meeting;
-  /** How people get back afterwards: on foot from where they are, or on a beam of light. */
-  home: 'walk' | 'beam';
+  /** How people get back afterwards: on foot from where they are, or on a beam of light. It may depend on where each of them ended up. */
+  home: 'walk' | 'beam' | ((p: Player) => 'walk' | 'beam');
   start(host: GameHost, players: Player[]): Game;
 }
 

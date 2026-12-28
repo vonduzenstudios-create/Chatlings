@@ -20,7 +20,7 @@ import { WoodlandView } from './woodland';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -50,7 +50,7 @@ export class Stage {
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -144,7 +144,7 @@ export class Stage {
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
     let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0 };
+    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -157,21 +157,25 @@ export class Stage {
     const lift = this.liftOf(p.id, time);
     crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
-    const rate = clip in PACES ? p.speed / PACES[clip]! : 1;
+    // Nobody can hold still in deep water.
+    const rate = clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
     // The same clip again, when it stops or goes on.
     const key = rate ? clip : `${clip}, held`;
     if (key !== f.clip) {
       f.clip = key;
       const blow = BLOWS.has(p.pose);
+      // The first clip ends exactly as the second begins, but somewhere else.
+      const joined = clip === 'crouch' && f.pose === 'haul-out';
       if (p.pose === 'hit') f.hitAt = time;
       crowd.play(f.index, clip, {
-        fade: blow ? 0.08 : 0.25,
+        fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
         // Blows have to land when the battle says they do.
-        from: blow ? 0 : undefined,
+        from: blow || joined ? 0 : undefined,
       });
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
+    f.pose = p.pose;
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
@@ -230,9 +234,9 @@ function lookOf(p: Person): FigureLook {
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null };
 }
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box' };
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'plop', 'bumped']);
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'leap', 'haul-out', 'plop', 'bumped']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor({ pose, id, speed }: Person, time: number): Clip {
@@ -254,14 +258,17 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
-    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic':
+    case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
-    case 'strut': case 'plop': case 'bumped': return pose;
+    case 'strut': case 'plop': case 'bumped':
+    case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': return 'sneak';
     case 'box': return moving ? 'shuffle' : 'crouch';
+    case 'count': case 'sneeze': case 'found': case 'net': return pose;
+    case 'box-sneeze': return 'sneeze';
     case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }

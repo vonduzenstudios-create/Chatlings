@@ -60,13 +60,17 @@ A game is an event that people join with one command and that then plays by its 
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
+`result` ranks everyone, best first, and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
+
+Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
-A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
+**Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
 
-| Game | Command | How it goes |
-| --- | --- | --- |
-| Beast attack | `!defend` | A giant beast wades ashore and walks to the monument in the square. Everybody fights it, it sends them flying, and they run back in. If its health is gone in time, the town wins. How tough it is goes by how many joined (`expected` in `beast/beast.ts`), set so that the town wins about three in four. |
+A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
+
+**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
 
 ## Materials
 
@@ -75,6 +79,14 @@ Whatever people gather to use later (wood, ore, raw fish) is a row in `src/share
 ## Finds
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
+
+### The cheese roll
+
+`!cheese`: a wheel of cheese goes down Cheese Hill and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
+
+- `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
+- `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
+- `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
 ## Prizes
 

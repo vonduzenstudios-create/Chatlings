@@ -71,6 +71,7 @@ describe('the beast attack', () => {
     expect(game.result!.lost).toBeFalsy();
     sim.tick(1);
     expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(1);
+    expect(game.result!.places[0][0].medals.gold).toBe(1);
     // Somebody stands on its head by then, and nobody underneath it.
     const facts = game.facts();
     expect(facts.champion).not.toBeNull();
@@ -80,12 +81,16 @@ describe('the beast attack', () => {
 
   it('gets through when nobody can hurt it, and has no winner then', () => {
     const { sim, game } = attack(20, 4);
+    const coins = game.all.map((d) => d.p.c.coins);
     untilOver(sim, game, () => { game.health = game.most; });
     expect(game.part).toBe('lost');
     expect(game.result!.lost).toBe(true);
     expect(game.board().bar).toBeUndefined();
     sim.tick(1);
     expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(0);
+    // No medals, but a little something for everybody.
+    expect(game.all.every((d, i) => d.p.c.coins > coins[i])).toBe(true);
+    expect(game.all.every((d) => Object.values(d.p.c.medals).every((n) => n === 0))).toBe(true);
     sim.tick(WON_FOR + 6);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
   }, 30_000);
