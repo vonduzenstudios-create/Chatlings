@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { ITEMS, noGear, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
+import { ITEMS, noGear, type AnimalClip, type AnimalKind, type Clip, type FigureLook, type Gear, type ItemId, type Slot } from '../../shared';
+import { Herd } from '../animals';
 import { Beast } from '../beast';
-import { BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
+import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
 import { rng } from '../kit/rng';
+import type { Lod } from '../kit/sculpt';
 import { CLIPS } from '../people/clips';
 import { PeopleCrowd } from '../people/crowd';
 import { HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../people/looks';
@@ -152,6 +154,31 @@ function beasts(shots: [BeastClip, number][], o: SheetOptions = {}) {
   return renderer.info.render.triangles;
 }
 
+/** Animals at a moment of a clip, one per cell: [kind, clip, 0 to 1, seed, turn]. `far` 2 or 3 shows the simpler shapes. */
+function animals(shots: [AnimalKind, AnimalClip, number, number?, number?][], o: SheetOptions & { size?: number; lod?: Lod } = {}) {
+  const cell = o.cell ?? 260, cols = o.cols ?? 7, rows = Math.ceil(shots.length / cols);
+  const { renderer, scene } = stage, herd = new Herd();
+  scene.add(herd.object);
+  stage.night(o.night ?? 0);
+  herd.setNight(o.night ?? 0);
+  shots.forEach(([kind, clip, u, seed], i) => { herd.add(kind, seed ?? 0); herd.setTransform(i, i * 20, 0, 0, 0); herd.pose(i, clip, u); });
+  herd.update(0);
+  renderer.setSize(cell * cols, cell * rows, false);
+  renderer.setScissorTest(true);
+  const cam = new THREE.PerspectiveCamera(25, 1, 0.01, 5000);
+  shots.forEach(([kind, , , , turn], i) => {
+    const h = ANIMALS[kind].h, at = new THREE.Vector3(i * 20, h * 0.48, 0), size = h * 0.8 * (o.size ?? 1);
+    stage.lightAt(at, Math.max(size, 0.5));
+    stage.frame(cam, at, size, turn ?? o.turn ?? 0.7, o.tilt ?? 0.2);
+    herd.prepare(cam, o.lod === 2 ? 20 : o.lod === 1 ? 100 : 20000);
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    renderer.setViewport(x, y, cell, cell);
+    renderer.setScissor(x, y, cell, cell);
+    renderer.render(scene, cam);
+  });
+  scene.remove(herd.object);
+}
+
 /** Items as worn, one person each, framed on the part of the body where they go. */
 function wear(slot: Slot, o: PersonOptions & { clip?: Clip; ids?: ItemId[] } = {}) {
   const frame = { hat: [1.45, 0.5], top: [0.75, 0.62], legs: [0.42, 0.52], feet: [0.16, 0.28], back: [0.9, 0.95], held: [0.85, 1.1] }[slot];
@@ -253,4 +280,4 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, load, beasts, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+Object.assign(window, { sheet: { world, people, wear, load, beasts, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
