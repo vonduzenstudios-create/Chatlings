@@ -152,7 +152,7 @@ export class Stage {
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
-    this.traffic.update(dt, time, people, brawls);
+    this.traffic.update(dt, time, people, brawls, game?.id === 'bulls');
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others);

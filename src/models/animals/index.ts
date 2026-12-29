@@ -9,7 +9,7 @@ import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { birdClips, fourLegClips, type ClipSet } from './clips';
 import { AnimalPose, solve, type Rig } from './rig';
-import { bear, BEAR_RIG, fox, FOX_RIG, goat, GOAT_RIG, pig, PIG_RIG, rabbit, RABBIT_RIG, sheep, SHEEP_RIG, unicorn, UNICORN_RIG } from './farm';
+import { bear, BEAR_RIG, bull, BULL_RIG, fox, FOX_RIG, goat, GOAT_RIG, pig, PIG_RIG, rabbit, RABBIT_RIG, sheep, SHEEP_RIG, unicorn, UNICORN_RIG } from './farm';
 import { cat, CAT_RIG, chick, CHICK_RIG, dog, DOG_RIG, duck, DUCK_RIG, gull, GULL_RIG, hen, HEN_RIG, pigeon, PIGEON_RIG } from './shapes';
 
 /** One look: the shape's variant, then colours for the coat, the markings and the collar. */
@@ -34,6 +34,7 @@ export const SPECIES: Record<AnimalKind, Species> = {
   fox: { rig: FOX_RIG, build: fox, clips: fourLegClips({ ...ANIMALS.fox, k: 0.85, top: 0.31, feline: false, fun: 'beg', wags: 0.6, calm: true }), coats: [[0, 0xe07a34, 0xf7efe0, 0], [0, 0xcc6630, 0xf3e4cc, 0], [0, 0xdfe3e8, 0xffffff, 0]] },
   bear: { rig: BEAR_RIG, build: bear, clips: fourLegClips({ ...ANIMALS.bear, k: 1.1, top: 0.32, feline: false, fun: 'butt', wags: 0, calm: true }), coats: [[0, 0x7d5236, 0xd3a878, 0], [0, 0x3d3437, 0xc09a74, 0], [0, 0xa9764a, 0xecd2a8, 0]] },
   unicorn: { rig: UNICORN_RIG, build: unicorn, clips: fourLegClips({ ...ANIMALS.unicorn, k: 1.5, top: 0.68, feline: false, fun: 'rear', wags: 0.8, calm: true }), coats: [[0, 0xfbf7ff, 0xf29ac0, 0x8fc7f2], [0, 0xf4f8ff, 0xb79af0, 0x8fe3cf], [0, 0xfff6f0, 0xffc56e, 0xf28aa8]] },
+  bull: { rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.bull, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0x4a2f28, 0x2b1d1c, 0], [0, 0x2f2a30, 0x1c191e, 0], [1, 0x8a4b2c, 0xf0e4d0, 0], [0, 0xa86a3e, 0x6a3d26, 0], [1, 0x35303a, 0xf3ece0, 0], [0, 0xd9c3a0, 0xa88d6a, 0]] },
 };
 
 /** Frames per second that clips are kept at. The shader blends between them, so slow ones need fewer. */
@@ -73,6 +74,8 @@ export function buildAnimal(kind: AnimalKind, variant: number, lod: Lod): THREE.
 
 /** Distances at which simpler shapes are good enough, and where animals are too small to see. Farther ones cast no shadow. */
 const CLOSE = 8, STREET = 26, SHADOWS = 45, GONE = 120;
+/** Big ones can be seen from farther away. */
+const BIG: Partial<Record<AnimalKind, number>> = { bull: 2.4 };
 
 interface Animal { kind: AnimalKind; size: number; visible: boolean; variant: number; clip: AnimalClip; time: number; speed: number; old: { clip: AnimalClip; time: number; speed: number } | null; fade: number; fadeLeft: number }
 
@@ -205,7 +208,8 @@ export class Herd implements Animals {
     this.all.forEach((a, i) => {
       if (!a.visible) return;
       const o = this.place.offset(i, 0), d = this.place.data;
-      const away = camera ? this.view.distance(d[o], d[o + 1] + 0.3, d[o + 2], 1.2, 'middle') : 0;
+      const big = BIG[a.kind] ?? 1, seen = camera ? this.view.distance(d[o], d[o + 1] + 0.3, d[o + 2], 1.2 * big, 'middle') : 0;
+      const away = seen / big;
       if (away < 0 || away > GONE) return;
       const lod: Lod = away < CLOSE ? 0 : away < STREET ? 1 : 2;
       this.batch(a, lod, 'seen').push(i);
