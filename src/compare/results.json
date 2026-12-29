@@ -1,1 +1,44 @@
-[]
+[
+ {
+  "name": "Usual stream shot",
+  "note": "6 people, 5 houses, one stall",
+  "ms": [
+   0.5,
+   0.95,
+   1.48
+  ],
+  "triangles": [
+   202446,
+   2369920,
+   2369938
+  ]
+ },
+ {
+  "name": "Wide shot of a full town",
+  "note": "206 people, 33 houses",
+  "ms": [
+   0.57,
+   1.2,
+   1.58
+  ],
+  "triangles": [
+   852796,
+   3350122,
+   3350140
+  ]
+ },
+ {
+  "name": "Packed square, close",
+  "note": "The usual stream shot with 206 people on the square",
+  "ms": [
+   0.67,
+   3.61,
+   4.9
+  ],
+  "triangles": [
+   1162686,
+   11140636,
+   11140654
+  ]
+ }
+]

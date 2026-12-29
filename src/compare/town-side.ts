@@ -125,6 +125,9 @@ function square() {
 }
 
 
+/** Up to where houses have all their detail, and up to where they have most of it, in metres. */
+const HOUSE_REACH = [22, 160];
+
 export class Better extends Side {
   private things = new FineThings();
   private far = new FineThings();
@@ -137,7 +140,7 @@ export class Better extends Side {
   constructor() {
     super();
     const { things } = this, r = random(41);
-    things.add(this.shapes.house, HOUSES.map(paint));
+    things.add(this.shapes.house, HOUSES.map(paint), true, HOUSE_REACH);
     things.add(baked('tree'), TREES.map((s, i) => ({ ...s, yaw: i * 1.3, tints: [GREEN[i % 3], 0, 0] })));
     things.add(baked('lamp'), LAMPS);
     things.add(baked('bench'), BENCHES);
@@ -151,7 +154,7 @@ export class Better extends Side {
       lawn.push({ x, z, y: -0.03, yaw: r() * 6.28 });
     }
     things.add(baked('meadow'), lawn, false, [7, 26]);
-    this.far.add(this.shapes.house, MORE.map((s, i) => paint(s, i + 2)));
+    this.far.add(this.shapes.house, MORE.map((s, i) => paint(s, i + 2)), true, HOUSE_REACH);
     this.folk = new FinePeople(this.shapes.person);
     this.scene.add(things.object, this.far.object, this.folk.object);
     this.far.object.visible = false;
@@ -177,8 +180,9 @@ export class Better extends Side {
   shine(renderer: THREE.WebGLRenderer, hour: number, focus: THREE.Vector3, size: number) {
     const cam = this.sun.shadow.camera, wide = this.better ? Math.min(92, Math.max(16, size)) : 92;
     if (cam.right !== wide) { cam.left = cam.bottom = -wide; cam.right = cam.top = wide; cam.updateProjectionMatrix(); }
-    this.sun.shadow.normalBias = this.better ? 0.02 : 0.06;
-    this.sun.shadow.bias = this.better ? -0.0002 : -0.0004;
+    // The coarser the shadows, the further they have to stay off what throws them.
+    this.sun.shadow.normalBias = this.better ? 0.012 + wide * 0.0009 : 0.06;
+    this.sun.shadow.bias = this.better ? -0.0001 - wide * 0.000006 : -0.0004;
     if (!this.better) { this.scene.environment = null; return; }
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sky.sunDirection, 210);

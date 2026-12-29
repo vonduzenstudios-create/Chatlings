@@ -214,13 +214,13 @@ export interface Row { name: string; note: string; ms: number[]; triangles: numb
 async function all(say: (s: string) => void, rounds?: number) {
   const was = { ...state }, keep = { ...orbit, at: orbit.at.clone() }, rows: Row[] = [];
   let card = true;
-  for (const [shot, crowded, name] of [['stream', 'few', 'Usual stream shot'], ['wide', 'many', 'Wide shot of a full town']] as const) {
+  for (const [shot, crowded, name, note] of [['stream', 'few', 'Usual stream shot', '6 people, 5 houses, one stall'], ['wide', 'many', 'Wide shot of a full town', `${PEOPLE + 6} people, 33 houses`], ['stream', 'many', 'Packed square, close', `The usual stream shot with ${PEOPLE + 6} people on the square`]] as const) {
     say(`Timing: ${name.toLowerCase()}`);
     set('busy', crowded); go(shot, true);
     step(0.01);
     const t = await measure(WAYS, rounds);
     card &&= t.every((e) => e.card !== null);
-    rows.push({ name, note: crowded === 'many' ? `${PEOPLE + 6} people and 33 houses` : '6 people, 5 houses, one stall', ms: t.map((e) => e.card ?? e.whole), triangles: t.map((e) => e.triangles) });
+    rows.push({ name, note, ms: t.map((e) => e.card ?? e.whole), triangles: t.map((e) => e.triangles) });
   }
   set('busy', was.busy); state.shot = was.shot; Object.assign(orbit, keep); buttons();
   return { rows, card };
