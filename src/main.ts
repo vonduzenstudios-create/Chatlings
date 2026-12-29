@@ -62,6 +62,10 @@ function localTown(): Source {
       town.sim.characters[profile.id].owned.add(choice[Math.floor(Math.random() * choice.length)]);
     }
   });
+  panel?.addButton('Mob battle', 'For testing: whoever you are typing as has one with whoever is nearest', () => {
+    const profile = town.sim.profileOfUser(panel.viewer().userId);
+    if (profile) town.sim.stageMobBattle(town.sim.characters[profile.id]);
+  });
   return {
     feed: town.feed,
     tick(dt) {

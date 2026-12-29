@@ -1,4 +1,4 @@
-import { levelAt, noGear } from '../shared';
+import { levelAt, MOBS, noGear } from '../shared';
 import { withFeatures } from '../models/people/looks';
 import { onShip } from './sea/charts';
 import { PIRATE_SHIP, STRANGERS } from './sea/fight';
@@ -18,6 +18,7 @@ import type { PullPose } from './games/pull/pull';
 import type { CarePose, StretcherStatus } from './heal/clinic';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
+import { MOB_TIMING, type MobBattle } from './brawl/mobBattle';
 import { THROW_TAKES, type Summon } from './taming/summons';
 import type { TamePose, WildAnimal } from './taming/taming';
 import type { Point } from './taming/meadow';
@@ -221,7 +222,7 @@ export class LocalFeed implements TownFeed {
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
-      const key = `${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -315,16 +316,25 @@ export class LocalFeed implements TownFeed {
     });
     const [left, right] = b.fighters;
     return {
-      id: b.id, phase: b.phase === 'done' ? 'over' : b.phase, phaseAt: b.phaseAt, endsAt: b.phase === 'fight' ? b.phaseAt + BRAWL_TIMING.most : null,
+      id: b.id, phase: b.phase === 'done' ? 'over' : b.phase, phaseAt: b.phaseAt, endsAt: b.phase === 'fight' ? b.phaseAt + (b.mobs ? MOB_TIMING : BRAWL_TIMING).most : null,
       about: b.about, fighters: [fighter(left, 0), fighter(right, 1)], winner: b.winner, taken: b.taken,
+      mobs: b.mobs && this.mobBattle(b, b.mobs),
       x, y, z, front, ids: [left.role.c.id, right.role.c.id], watching: sim.brawls.watching(b),
     };
+  }
+
+  private mobBattle(b: Brawl, { sides, move }: MobBattle): BrawlStatus['mobs'] {
+    const [left, right] = sides.map(({ c, team, now }, i) => {
+      const { name, kind } = team[now].mob;
+      return { name, kind: MOBS[kind].name, grade: MOBS[kind].grade, team: team.map((m) => m.health), now, taming: this.sim.skill(c, 'Taming'), won: c.mobWins - (b.winner === i ? 1 : 0) };
+    });
+    return { teams: [left, right], move: move && { id: move.at, side: move.side, name: move.name, missed: move.done && !move.hits } };
   }
 
   /** Changes with whatever has to be on screen at once: a blow and the health it costs, a dog that barks, or the next part of a game. */
   urgentKey(): string {
     const { game } = this.sim.games;
-    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.meadow.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
+    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.meadow.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}${b.mobs?.move?.at}${b.mobs?.move?.done}${b.mobs?.sides.map((s) => s.now)}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }

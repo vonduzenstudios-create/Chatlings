@@ -1,4 +1,4 @@
-import { GRADES, MOB_BLOWS, MOBS, TEACHES, type Activity, type Mob, type Skill } from '../../shared';
+import { GRADES, MOB_BLOWS, MOBS, TEACHES, type Activity, type Mob, type MobKind, type MoveStyle, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { between, pickWeighted, type Rng } from '../sim/rng';
 import type { Point } from './meadow';
@@ -31,11 +31,33 @@ export interface Summon {
   /** When the orb was thrown, and when it is all over. */
   at: number;
   until: number;
-  /** In a battle: who it goes for, or just where, and when it hits. On board a ship that is in the ship's own terms, so that it comes along. */
-  charge: { foe: number | null; x: number; y: number; z: number; lands: number; done: boolean } | null;
+  /** Against a giant beast: where it charges, and when it hits. On board a ship that is in the ship's own terms, so that it comes along. */
+  charge: { x: number; y: number; z: number; lands: number; done: boolean } | null;
   /** Just won over, right here, and about to see its orb for the first time. */
   caught: Point | null;
+  /** In a battle with another mob: where it stands, and what it is doing. */
+  bout: Bout | null;
 }
+
+/** A mob's part in a mob battle. Each page works out every step it takes from this and the time. */
+export interface Bout extends Point {
+  y: number;
+  /** Where the other one stands, and how large that is, to know where to stop. */
+  foe: Point;
+  foeKind: MobKind;
+  act: BoutAct;
+}
+export type BoutAct =
+  /** Out of its orb, or back in its place and waiting for its turn. */
+  | { kind: 'ready'; at: number }
+  /** It begins now, and what it does lands later. After that it goes back to its place. */
+  | { kind: 'strike'; at: number; lands: number; style: MoveStyle; color: number | null; hits: boolean; hard: boolean }
+  /** These are known a little ahead, so that every page has them on time. */
+  | { kind: 'hurt' | 'dodge' | 'faint'; at: number }
+  /** `near`: it has only just hit the other one, and has to walk back to its place before this begins. */
+  | { kind: 'won'; at: number; near: boolean };
+/** Seconds that a mob takes to get back into its place after a move. */
+export const BACK_IN = 0.55;
 
 export const gradeOf = ({ kind }: Pick<Mob, 'kind'>) => GRADES.indexOf(MOBS[kind].grade);
 
@@ -54,15 +76,15 @@ export function summonForWork(c: Character, time: number, r: Rng): Mob | null {
   // Nothing in their orbs is any good at this. Ask again when there may be something new.
   if (!good.length) { c.summonAt = time + PAUSE[0]; return null; }
   const mob = pickWeighted(r, good.map((m) => [m, 1 + gradeOf(m)] as const));
-  c.summon = { mob, at: time, until: time + between(r, ...HELPS), charge: null, caught: null };
+  c.summon = { mob, at: time, until: time + between(r, ...HELPS), charge: null, caught: null, bout: null };
   c.summonAt = c.summon.until + between(r, ...PAUSE);
   return mob;
 }
 
-/** Their best one charges at somebody, or at something. */
-export function summonToCharge(c: Character, time: number, at: Point & { y: number }, foe: number | null) {
+/** Their best one charges at a giant beast. Never at a person: Matthew decided that mobs don't fight people. */
+export function summonToCharge(c: Character, time: number, at: Point & { y: number }) {
   const mob = c.mobs.reduce((a, b) => (gradeOf(b) > gradeOf(a) ? b : a));
-  c.summon = { mob, at: time, until: time + CHARGE_TAKES, charge: { foe, x: at.x, y: at.y, z: at.z, lands: time + ORB.lands, done: false }, caught: null };
+  c.summon = { mob, at: time, until: time + CHARGE_TAKES, charge: { x: at.x, y: at.y, z: at.z, lands: time + ORB.lands, done: false }, caught: null, bout: null };
 }
 
 /** The mob whose charge hits home now, and how hard. Says so once. */
@@ -74,7 +96,7 @@ export function landsCharge({ summon }: Character, time: number): { mob: Mob; ha
 
 export function catchMob(c: Character, time: number, mob: Mob, at: Point) {
   // It is out already. All that is left is the way in.
-  c.summon = { mob, at: time - ORB.opens - 1, until: time + CAUGHT, charge: null, caught: at };
+  c.summon = { mob, at: time - ORB.opens - 1, until: time + CAUGHT, charge: null, caught: at, bout: null };
 }
 
 /** Whatever it was doing, it goes back into its orb. */
@@ -84,7 +106,7 @@ export function callBack(c: Character, time: number) {
 
 /** How many times as fast they learn something, with what is out beside them. */
 export function lessonsWith({ summon }: Pick<Character, 'summon'>, skill: Skill): number {
-  if (!summon || summon.charge || summon.caught) return 1;
+  if (!summon || summon.charge || summon.caught || summon.bout) return 1;
   const { gift } = MOBS[summon.mob.kind];
   return gift.kind === 'teach' && (gift.skills === 'all' || gift.skills.includes(skill)) ? 1 + gift.share : 1;
 }

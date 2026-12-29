@@ -3,7 +3,8 @@ import type { Skill } from './people';
 
 /**
  * Mobs: animals that people win over in the meadow. They live in orbs, out of everybody's way. Now and then their owner
- * lets one out, to help for half a minute with something it is good at, or to charge at somebody in a battle.
+ * lets one out, to help for half a minute with something it is good at, to charge at a giant beast, or to battle the mobs
+ * of somebody they have a score to settle with. Mobs never fight people.
  */
 export type MobKind = 'chicken' | 'rabbit' | 'duck' | 'sheep' | 'goat' | 'dog' | 'cat' | 'pig' | 'fox' | 'bear' | 'unicorn';
 
@@ -43,8 +44,42 @@ export const isMobKind = (kind: unknown): kind is MobKind => MOB_KINDS.includes(
 /** How many looks a kind can have, at most. */
 export const MOB_LOOKS = 12;
 
-/** What a charge takes from somebody's health, out of 100. A mob gets one charge in every battle. */
+/** How hard one charges at the giant beast or at an arm of the kraken. It gets one charge in every such battle. */
 export const MOB_BLOWS: Record<Grade, number> = { Common: 7, Uncommon: 9, Rare: 11, Epic: 14, Legendary: 18 };
+
+/** How a mob goes about a move: straight at the other one, through the air, from side to side, or from where it stands. */
+export type MoveStyle = 'rush' | 'leap' | 'zigzag' | 'throw';
+export interface MobMove {
+  name: string;
+  style: MoveStyle;
+  /** Of whatever it throws. */
+  color?: number;
+}
+
+/** What a mob is like in a battle with another mob. Its grade counts as well: see src/engine/brawl/mobBattle.ts. */
+export interface MobFighter {
+  /** Health, next to others of its grade. */
+  tough: number;
+  /** Good for getting out of the way. */
+  quick: number;
+  /** What it mostly does. */
+  usual: MobMove;
+  /** Now and then it does this instead. It hits harder and misses more often. */
+  special: MobMove;
+}
+export const MOB_FIGHTERS: Record<MobKind, MobFighter> = {
+  chicken: { tough: 0.92, quick: 1.15, usual: { name: 'Peck', style: 'rush' }, special: { name: 'Egg toss', style: 'throw', color: 0xfff3d6 } },
+  rabbit: { tough: 0.88, quick: 1.3, usual: { name: 'Thump', style: 'rush' }, special: { name: 'Flying kick', style: 'leap' } },
+  duck: { tough: 1, quick: 1, usual: { name: 'Nip', style: 'rush' }, special: { name: 'Puddle splash', style: 'throw', color: 0x6fc3e8 } },
+  sheep: { tough: 1.15, quick: 0.75, usual: { name: 'Butt', style: 'rush' }, special: { name: 'Woolly wallop', style: 'leap' } },
+  goat: { tough: 1.05, quick: 0.95, usual: { name: 'Headbutt', style: 'rush' }, special: { name: 'Mountain charge', style: 'zigzag' } },
+  dog: { tough: 1, quick: 1, usual: { name: 'Tail whack', style: 'rush' }, special: { name: 'Zoomies', style: 'zigzag' } },
+  cat: { tough: 0.88, quick: 1.3, usual: { name: 'Swat', style: 'rush' }, special: { name: 'Pounce', style: 'leap' } },
+  pig: { tough: 1.15, quick: 0.75, usual: { name: 'Barge', style: 'rush' }, special: { name: 'Mud pie', style: 'throw', color: 0x7a5236 } },
+  fox: { tough: 0.9, quick: 1.25, usual: { name: 'Snap', style: 'rush' }, special: { name: 'Foxtrot', style: 'zigzag' } },
+  bear: { tough: 1.12, quick: 0.8, usual: { name: 'Swipe', style: 'rush' }, special: { name: 'Belly flop', style: 'leap' } },
+  unicorn: { tough: 1, quick: 1, usual: { name: 'Hoof kick', style: 'rush' }, special: { name: 'Rainbow blast', style: 'throw', color: 0xf29ac0 } },
+};
 
 /** One animal that somebody owns. Nobody has two of a kind. */
 export interface Mob {

@@ -592,8 +592,9 @@ export class Director {
       kind, brawl: b.id, subjects: b.ids, rig, seconds, weight: 94, wide: false, tagRange: 14, place: () => place,
       caption: () => {
         const latest = this.status.brawls.find((o) => o.id === b.id);
-        if (!latest || latest.winner === null) return `${left.name} and ${right.name} are fighting over ${b.about}`;
+        if (!latest || latest.winner === null) return b.mobs ? `${left.name} and ${right.name} let their mobs battle over ${b.about}` : `${left.name} and ${right.name} are fighting over ${b.about}`;
         const [w, l] = latest.winner ? [right, left] : [left, right];
+        if (b.mobs) return `${w.name} beat ${l.name} in a mob battle over ${b.about}`;
         return `${w.name} knocked out ${l.name} over ${b.about}`;
       },
     };
