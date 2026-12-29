@@ -99,6 +99,8 @@ export const MODELS = {
   note_lamp: { w: 1.7, d: 0.8, h: 5.1, solid: false },
 
   // The arena and the town's defence.
+  /** Arms for the taking under a banner, large enough to be seen from the other side of the colosseum. */
+  armoury: { w: 4.9, d: 2.2, h: 9.3, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.9 }] } },
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
   supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },

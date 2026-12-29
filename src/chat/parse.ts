@@ -23,6 +23,7 @@ const ALIASES: Record<string, CommandName> = {
   healing: 'heal', medic: 'heal', doctor: 'heal', nurse: 'heal', clinic: 'heal', heals: 'heal',
   sleep: 'home', rest: 'home',
   fight: 'arena',
+  ffa: 'melee', freeforall: 'melee', grandmelee: 'melee', mele: 'melee', meele: 'melee', gladiator: 'melee', gladiators: 'melee', colosseum: 'melee', coliseum: 'melee',
   paint: 'paintball', paintballs: 'paintball', paintballing: 'paintball', splat: 'paintball', splatter: 'paintball',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   rides: 'ride', riding: 'ride', coaster: 'ride', rollercoaster: 'ride', park: 'ride', themepark: 'ride', amusementpark: 'ride', carousel: 'ride', ferriswheel: 'ride', whirligig: 'ride', fair: 'ride',

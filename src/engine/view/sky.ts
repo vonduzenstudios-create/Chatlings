@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { onIsland, type Island } from '../arena/island';
+import { groundsAt } from '../arena/venues';
 import { SEA_LEVEL } from '../sea/charts';
 import type { BattleStatus } from '../feed';
 import type { Climate } from '../scene';
@@ -113,11 +113,12 @@ export class Sky {
   private reach: readonly [near: number, far: number] = CLEAR_VIEW;
 
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
-  follow(camera: THREE.Camera, island: Island) {
+  follow(camera: THREE.Camera) {
     const eye = camera.position, { target } = this.sun;
     const look = camera.getWorldDirection(this.look);
-    // Ships sail past it, and want their own shadows.
-    if (onIsland(eye.z) && Math.hypot(eye.x - island.x, eye.z - island.z) < island.r + 70) {
+    // Not from much further away: ships sail past, and want their own shadows.
+    const island = groundsAt(eye.x, eye.z);
+    if (island) {
       target.position.set(island.x, 0, island.z);
       if (island.r > SHADOW_REACH) {
         // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
@@ -140,10 +141,10 @@ export class Sky {
     // Out at sea, overseas, in the far west and up at the crown it has to come along, or its other side would be too far away to be drawn.
     const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130, (-eye.z - 170) / 130));
     this.dome.position.set(eye.x * k, 0, eye.z * k);
-    // Clearer air over a large island, or the far side of it would never be seen.
+    // Clearer air out there, or the far side of an island would never be seen.
     // The same up at the crown, where it's all about what stands round the lake.
     const crown = this.crown = Math.max(0, Math.min(1, 2.2 - Math.hypot(eye.x - CROWN.x, eye.z - CROWN.z) / 100));
-    const clear = 1 + Math.max((Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k, 1.6 * crown);
+    const clear = 1 + Math.max(k, 1.6 * crown);
     // Never so large that its far side is out of sight, which leaves a black hole in the sky.
     this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2, (870 - Math.hypot(eye.x, eye.z) * (1 - k)) / 560));
     Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
