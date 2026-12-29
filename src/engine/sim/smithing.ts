@@ -1,10 +1,11 @@
 import {
-  GRADES, ITEMS, MATERIALS, material, metalLevel, PRIORITY, toolBoost, toolName, TOOL_KINDS, TOOL_METALS,
+  GRADES, isToolMetal, ITEMS, MATERIALS, material, metalLevel, PRIORITY, toolBoost, toolName, TOOL_KINDS, TOOL_METALS,
   type Activity, type GameEvent, type ItemId, type MaterialId, type Skill, type Tool, type ToolKind, type ToolMetal,
 } from '../../shared';
 import { RANGED } from '../arena/weapons';
 import type { Character } from './character';
 import { oneOf } from './loot';
+import { keyOf, whole } from './save';
 import { between, pick, type Rng } from './rng';
 
 /**
@@ -70,15 +71,18 @@ const SHELF = 60, RACK = 90;
 /** What a smith is busy with. Without a plan it is something small from scrap. */
 export interface Work { plan: Blueprint | null; name: string }
 
-export interface Good { item?: ItemId; tool?: Omit<Tool, 'maker'>; fine: boolean; price: number; maker: number }
+/** Who made something. The key is the one they are saved under, so it still fits when the town opens again. */
+export interface Maker { key: string; name: string }
+
+export interface Good { item?: ItemId; tool?: Omit<Tool, 'maker'>; fine: boolean; price: number; maker: Maker }
 
 /** A weapon with its smith, if it has one. */
-export interface Arm { item: ItemId; maker: { id: number; name: string } | null }
+export interface Arm { item: ItemId; maker: Maker | null }
 
 export const nameOf = (b: Blueprint) => (b.item ? ITEMS[b.item].name : toolName(b.tool!));
 const aPiece = (name: string, fine: boolean) => oneOf({ name: fine ? `masterwork ${name}` : name });
 /** "Fern's katana", "their own katana", or "a katana" when nobody signed it. */
-export const signed = ({ item, maker }: Arm, holder: number) => (!maker ? oneOf(ITEMS[item]) : `${maker.id === holder ? 'their own' : `${maker.name}'s`} ${ITEMS[item].name}`);
+export const signed = ({ item, maker }: Arm, holder: Character) => (!maker ? oneOf(ITEMS[item]) : `${maker.key === keyOf(holder) ? 'their own' : `${maker.name}'s`} ${ITEMS[item].name}`);
 
 /** How often a piece cracks. New smiths lose about one in five, and nobody is ever quite safe. */
 export const crackChance = (smithing: number, level: number) => Math.min(0.5, Math.max(0.02, 0.2 + (level - smithing) / 300));
@@ -93,11 +97,16 @@ const FOR: Record<ToolKind, { activity: Activity; skill: Skill; verb: string }> 
 };
 const faster = (t: Omit<Tool, 'maker'>) => `now ${FOR[t.kind].verb} ${Math.round(toolBoost(t) * 100)}% faster`;
 
+const makerOf = (c: Character): Maker => ({ key: keyOf(c), name: whole(c.name) });
 const isWeapon = (id: ItemId) => ITEMS[id].slot === 'held';
+
+/** What is kept of the forge while the town is closed. */
+export interface SavedForge { shelf: Good[]; rack: Arm[] }
 
 export interface ForgeHost {
   readonly time: number;
-  readonly characters: readonly Character[];
+  /** The character saved under a key, if they are in town. */
+  find(key: string): Character | undefined;
   random: Rng;
   skill(c: Character, s: Skill): number;
   spend(c: Character, id: MaterialId, n: number): boolean;
@@ -181,10 +190,10 @@ export class Forge {
     const worth = valueOf(plan) * (fine ? 2 : 1), forArena = !!plan.item && isWeapon(plan.item);
     c.coins += Math.ceil(worth * (forArena ? ARENA_PAYS : PAYS));
     if (forArena) {
-      rack.push({ item: plan.item!, maker: { id: c.id, name: c.name } });
+      rack.push({ item: plan.item!, maker: makerOf(c) });
       if (rack.length > RACK) rack.shift();
     } else {
-      shelf.push({ item: plan.item, tool: plan.tool && { ...plan.tool, fine }, fine, price: Math.ceil(worth * PRICE), maker: c.id });
+      shelf.push({ item: plan.item, tool: plan.tool && { ...plan.tool, fine }, fine, price: Math.ceil(worth * PRICE), maker: makerOf(c) });
       if (shelf.length > SHELF) shelf.shift();
     }
     const words = `forged ${what} for the ${forArena ? 'arena' : 'shop'}`;
@@ -209,7 +218,7 @@ export class Forge {
     const { host, shelf } = this;
     const budget = Math.floor((c.coins + c.banked) * SHARE);
     const rank = ({ tool, item, price, maker }: Good): number => {
-      if (maker === c.id || price > budget) return 0;
+      if (maker.key === keyOf(c) || price > budget) return 0;
       if (tool) {
         const better = toolBoost(tool) - toolBoost(c.tools[tool.kind]);
         return better > 0 ? 10 + better + (FOR[tool.kind].activity === c.resume ? 10 : 0) : 0;
@@ -222,20 +231,29 @@ export class Forge {
       return;
     }
     const [{ item, tool, price, fine, maker }] = shelf.splice(best, 1);
-    const smith = host.characters[maker];
+    const smith = host.find(maker.key);
     const carried = Math.min(c.coins, price);
     c.coins -= carried;
     c.banked -= price - carried;
-    smith.coins += Math.floor(price / 2);
-    const name = `${smith.name}'s ${fine ? 'masterwork ' : ''}${item ? ITEMS[item].name : toolName(tool!)}`;
-    host.note(smith, `sold ${aPiece(item ? ITEMS[item].name : toolName(tool!), fine)} to ${c.name}`);
+    const name = `${maker.name}'s ${fine ? 'masterwork ' : ''}${item ? ITEMS[item].name : toolName(tool!)}`;
+    if (smith) {
+      smith.coins += Math.floor(price / 2);
+      host.note(smith, `sold ${aPiece(item ? ITEMS[item].name : toolName(tool!), fine)} to ${c.name}`);
+    }
     if (tool) {
-      c.tools[tool.kind] = { ...tool, maker: smith.name };
+      c.tools[tool.kind] = { ...tool, maker: maker.name };
       host.emit(PRIORITY.progress, 'shop', [c], `bought ${name} and ${faster(tool)}`);
     } else {
-      c.makers[item!] = smith.name;
+      c.makers[item!] = maker.name;
       host.keep(c, item!, `bought ${name}`);
     }
+  }
+
+  /** Puts back what was on the shelf and the rack, leaving out whatever the game doesn't have any more. */
+  restore({ shelf = [], rack = [] }: Partial<SavedForge>) {
+    const isMaker = (m: Maker | null) => typeof m?.key === 'string' && typeof m.name === 'string', exists = (id?: ItemId) => !!id && Object.hasOwn(ITEMS, id);
+    this.shelf.splice(0, Infinity, ...shelf.filter((g) => g.price > 0 && isMaker(g.maker) && (g.tool ? TOOL_KINDS.includes(g.tool.kind) && isToolMetal(g.tool.metal) : exists(g.item))));
+    this.rack.splice(0, Infinity, ...rack.filter((a) => isMaker(a.maker) && exists(a.item)));
   }
 
   /** What the residents made before the town opened, so that neither the shop nor the arena starts out empty. */
@@ -244,8 +262,8 @@ export class Forge {
       const can = BLUEPRINTS.filter((b) => b.level <= this.host.skill(smith, 'Smithing'));
       for (let n = 0; n < 2; n++) {
         const plan = pick(r, can);
-        if (plan.item && isWeapon(plan.item)) this.rack.push({ item: plan.item, maker: { id: smith.id, name: smith.name } });
-        else this.shelf.push({ item: plan.item, tool: plan.tool && { ...plan.tool, fine: false }, fine: false, price: Math.ceil(valueOf(plan) * PRICE), maker: smith.id });
+        if (plan.item && isWeapon(plan.item)) this.rack.push({ item: plan.item, maker: makerOf(smith) });
+        else this.shelf.push({ item: plan.item, tool: plan.tool && { ...plan.tool, fine: false }, fine: false, price: Math.ceil(valueOf(plan) * PRICE), maker: makerOf(smith) });
       }
     }
   }

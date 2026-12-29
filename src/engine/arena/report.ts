@@ -9,7 +9,7 @@ import { powerOf, RANGED } from './weapons';
 export interface Spot { kind: 'duel' | 'shoot' | 'chase' | 'ambush' | 'hide' | 'arm' | 'flee' | 'hunt'; subjects: number[]; score: number; caption: string }
 
 /** "a katana", or "Fern's katana". */
-const armOf = ({ weapon, maker, c }: Fighter) => signed({ item: weapon!, maker }, c.id);
+const armOf = ({ weapon, maker, c }: Fighter) => signed({ item: weapon!, maker }, c);
 
 const isShooting = (f: Fighter) => !!f.foe && f.clear && !!f.weapon && !!RANGED[f.weapon];
 

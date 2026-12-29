@@ -3,6 +3,7 @@ import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 import { xpFromSkills } from './skills';
 import { gearAfter } from './loot';
+import type { SavedForge } from './smithing';
 
 /**
  * What is kept of a character while the town is off. Times count from when the town first opened, over all its runs,
@@ -44,6 +45,8 @@ export interface SavedCharacter {
 export interface SavedTown {
   /** Seconds that the town has been open, over all its runs. */
   age: number;
+  /** What smiths made that nobody has bought or fought with yet. */
+  forge?: SavedForge;
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
@@ -59,7 +62,7 @@ const round = (n: number, digits = 0) => Math.round(n * 10 ** digits) / 10 ** di
 const rounded = <K extends string>(numbers: Partial<Record<K, number>>, digits: number) =>
   Object.fromEntries(Object.entries<number>(numbers as Record<K, number>).map(([k, n]) => [k, round(n, digits)])) as Record<K, number>;
 /** The database refuses text with half a character in it, and one such name would hold up everybody's save. */
-const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+export const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 
 /** `opened` is when the town first opened, on the town's present clock: 0 or before. */
 export function pack(c: Character, opened: number, now: number, bonds: Record<string, number>): SavedCharacter {

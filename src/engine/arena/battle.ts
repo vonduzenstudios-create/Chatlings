@@ -952,7 +952,7 @@ export class Arena {
     const others = entered - 1;
     const arm = f.weapon && f.maker ? { item: f.weapon, maker: f.maker } : null;
     if (arm) host.wonWith(c, arm);
-    host.emit(PRIORITY.event, 'event-end', [c], `won the arena${arm ? ` with ${signed(arm, c.id)}` : ''}, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
+    host.emit(PRIORITY.event, 'event-end', [c], `won the arena${arm ? ` with ${signed(arm, c)}` : ''}, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
     const { name } = c;
     host.moment({
       kind: 'winner', score: 95, subjects: [c.id], place: ISLAND_NAME, caption: `${name} is the last one standing`,

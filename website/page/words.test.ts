@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
 import { later } from './backend/online';
-import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, pastime, portrait } from './words';
+import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, pastime, portrait, toolLines } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -61,6 +61,23 @@ describe('words on the page', () => {
     expect(foldDiary(diary)).toEqual([
       { ago: 1, text: 'caught 2 fish. Biggest: eel, 8.0 lb' }, { ago: 3, text: 'reeled in a boot' }, { ago: 4, text: 'caught a cod, 2.0 lb' },
     ]);
+  });
+
+  it('folds a run of smithing, but leaves masterworks and what they keep alone', () => {
+    const diary = [
+      'forged a spear for the arena', 'cracked an iron sword on the anvil', 'forged a silver axe for the shop', 'sold a copper pickaxe to Dan',
+      'forged a masterwork katana for the arena', 'forged an Epic crown', 'cracked a spear on the anvil', 'cracked a bow on the anvil',
+    ].map((text, ago) => ({ ago, text }));
+    expect(foldDiary(diary)).toEqual([
+      { ago: 0, text: 'forged 2 pieces, 1 for the arena, cracked 1 and sold 1' },
+      { ago: 4, text: 'forged a masterwork katana for the arena' }, { ago: 5, text: 'forged an Epic crown' }, { ago: 6, text: 'cracked 2 pieces' },
+    ]);
+  });
+
+  it('says who made their tools and what those do', () => {
+    expect(toolLines(kiki)).toEqual([]);
+    expect(toolLines(jorm)).toEqual([{ name: 'Masterwork silver fishing rod by Fern', does: '19% faster fishing' }, { name: 'Iron axe by Jorm', does: '10% faster woodcutting' }]);
+    expect(commandFor('Smithing')).toBe('!smith');
   });
 
   it('folds a run of cooking, but leaves perfect dishes and single lines alone', () => {

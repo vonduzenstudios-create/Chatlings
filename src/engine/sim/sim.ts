@@ -163,7 +163,7 @@ export class Sim {
       award: (c, place, entered) => this.award(c, place, bracketsFor(entered), 'arena', LEGENDARY_CHANCE),
       arm: (like) => this.forge.arm(like),
       // Whoever made it hears about it, even if they weren't watching.
-      wonWith: (c, { item, maker }) => { if (maker && maker.id !== c.id) this.note(this.characters[maker.id], `made the ${ITEMS[item].name} that ${c.name} won the arena with`); },
+      wonWith: (c, { item, maker }) => { const smith = maker && this.byKey(maker.key); if (smith && smith !== c) this.note(smith, `made the ${ITEMS[item].name} that ${c.name} won the arena with`); },
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -194,7 +194,7 @@ export class Sim {
     });
     this.forge = new Forge({
       get time() { return sim.time; },
-      characters: this.characters,
+      find: (key) => this.byKey(key),
       random: this.r,
       skill: (c, s) => this.skill(c, s),
       spend: (c, id, n) => this.spend(c, id, n),
@@ -1590,11 +1590,17 @@ export class Sim {
 
   /** What to keep of the town itself. */
   saveTown(): SavedTown {
-    return { age: Math.round(this.age) };
+    return { age: Math.round(this.age), forge: { shelf: [...this.forge.shelf], rack: [...this.forge.rack] } };
   }
 
   /** Puts the town back as it was. Call this before `restore`, so that people find everything where they left it. */
-  restoreTown({ age = 0 }: Partial<SavedTown>) { this.skipTo(age); }
+  restoreTown({ age = 0, forge }: Partial<SavedTown>) {
+    this.skipTo(age);
+    if (forge) this.forge.restore(forge);
+  }
+
+  /** Whoever is saved under a key. */
+  private byKey(key: string): Character | undefined { return this.byUser.get(key) ?? this.characters.find((c) => !c.userId && keyOf(c) === key); }
 
   /**
    * Brings everyone back who was saved, busy with what they were doing. For a town that has only just been made.

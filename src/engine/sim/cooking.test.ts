@@ -74,6 +74,8 @@ describe('a meal', () => {
     expect(dan.ordered).toBe(true);
     say(sim, 'Eve', 'train');
     until(sim, () => eve.phase === 'doing');
+    // She may have had a bowl of soup by herself.
+    eve.fedUntil = 0;
     const start = [dan, eve].map((c) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0));
     sim.tick(4 * 60);
     const [d, e] = [dan, eve].map((c, i) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0) - start[i]);

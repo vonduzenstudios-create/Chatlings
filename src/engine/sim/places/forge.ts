@@ -45,5 +45,4 @@ export const buildForge: BuildPlace = (b, plot, gate) => {
   put('log_pile', -plot.w / 2 + 1.6, hall + 1.5, Math.PI / 2);
   for (const [model, x, z] of [['crate', 8.2, hall - 1.4], ['barrel', 8.1, hall - 0.3], ['crate', 9.3, hall - 1.8], ['barrel', 5.6, front + 9.9]] as const) put(model, x, z, r());
   for (const x of [-12.2, 7.4]) put('street_lamp', x, front + 7.6);
-  for (let x = -11.8; x < 5; x += 2.05) put('fence', x, plot.d / 2 - 0.4);
 };
