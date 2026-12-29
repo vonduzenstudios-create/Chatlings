@@ -21,6 +21,7 @@ import { TomatoSounds } from './tomato';
 import { RaceSounds } from './race';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
+import { TriathlonSounds } from './triathlon';
 import type { StingerId } from './band/tunes';
 
 /**
@@ -56,6 +57,7 @@ export class Sound {
   private sea: SeaSounds;
   private fair: FairSounds;
   private race: RaceSounds;
+  private triathlon: TriathlonSounds;
   private paintball: PaintballSounds;
   private bulls: BullSounds;
   private tomato: TomatoSounds;
@@ -88,6 +90,7 @@ export class Sound {
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
     this.fair = new FairSounds(this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
+    this.triathlon = new TriathlonSounds(this.jukebox, this.town);
     this.paintball = new PaintballSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
     this.tomato = new TomatoSounds(this.desk, this.town);
@@ -150,6 +153,7 @@ export class Sound {
     this.sea.update(scene);
     this.fair.update(scene);
     this.race.update(scene);
+    this.triathlon.update(scene);
     this.paintball.update(scene);
     this.bulls.update(scene);
     this.gauntlet.update(scene);

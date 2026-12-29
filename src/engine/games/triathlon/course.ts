@@ -129,6 +129,9 @@ export const JOINS = trackAt(-111.5, 38.7)!.s;
 /** From where they leave their bikes to the track. */
 export const LINK = line([-136.4, 28.4], [-135, 32.6], [-131.5, 37], [-124, 38], [-117, 37.8], [-111.5, 38.7]);
 
+/** What the stream calls the parts of the course that aren't a place of their own. */
+export const COAST = 'The coast road', TRACK = 'The running track';
+
 /** Metres from the start to where each part of the course begins. The way to the bike and out of the deck counts as this much. */
 const FETCH = 42;
 export const FROM = {

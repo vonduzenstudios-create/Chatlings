@@ -8,7 +8,7 @@ import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
 import { lineFor, type Bike, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
-  APRON, BENDS, bendAt, beside, BIKE_GATE, DECK, deckAt, FETCH_LONG, FROM, JOINS, KICKER, LINK, rackAt, RAMP, RIDE, rideEdges, rideHeight, SWIM, swimHalf, SWIMS_AT, TAIL, TAIL_AT, tailAt, type TriathlonFacts,
+  APRON, BENDS, bendAt, beside, BIKE_GATE, COAST, DECK, deckAt, FETCH_LONG, FROM, JOINS, KICKER, LINK, rackAt, RAMP, RIDE, rideEdges, rideHeight, SWIM, swimHalf, SWIMS_AT, TAIL, TAIL_AT, tailAt, TRACK, type TriathlonFacts,
 } from './course';
 import { flow, type Mover } from './flow';
 
@@ -317,6 +317,7 @@ export class Triathlon implements Game {
         r.u += (Math.max(-0.7, Math.min(0.7, r.lane)) - r.u) * Math.min(1, dt);
         if (r.s < LINK.length) return;
         this.turn(r, 'track');
+        r.p.place = TRACK;
         r.s = JOINS + r.s - LINK.length;
         r.lane = Math.max(-1.6, Math.min(1.6, r.lane));
         r.task = 'run';
@@ -407,7 +408,7 @@ export class Triathlon implements Game {
     r.v = 3;
     r.w = r.air = r.rise = 0;
     r.lane = Math.max(-1.3, Math.min(1, r.lane / 2.6));
-    r.p.place = '';
+    r.p.place = COAST;
   }
 
   private pedal(r: Triathlete, mood: number) {
@@ -415,6 +416,7 @@ export class Triathlon implements Game {
     r.goal = r.rides * mood * slow * (1 + (TILT * r.tough) / 2);
     // Straight at the jump.
     if (r.s > KICKER.from - 30 && r.s < KICKER.to) r.goal = Math.max(r.goal, 9.3);
+    if (r.s > KICKER.from - 20) r.p.place = PLACE_NAMES.bikeyard;
   }
 
   private fallsAt(r: Triathlete, chance: number) {
@@ -494,6 +496,7 @@ export class Triathlon implements Game {
       r.stitchUntil = time + 5;
     }
     const toGo = LAP - r.s, heavy = Math.min(1, (r.s - JOINS) / HEAVY);
+    if (toGo < HOME_STRAIGHT) r.p.place = PLACE_NAMES.track;
     const sprint = toGo < HOME_STRAIGHT - 4 ? 1 + r.sprint * (1 - 0.5 * r.nerve) : 1;
     r.goal = r.runs * mood * sprint * (0.86 + 0.14 * heavy) * (1 + TILT * r.skilled) * (time < r.stitchUntil ? 0.62 : 1);
     const back = this.order.length > 1 ? r.rank / (this.order.length - 1) : 0, last = r.rank < 4 && toGo < HOME_STRAIGHT + 12 ? 1.6 : 1;
