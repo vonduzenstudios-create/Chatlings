@@ -3,14 +3,17 @@ import type { Person } from '../../feed';
 import {
   AT_REST, BALL, ballAt, BOUNCERS, bridgeRoll, clockAt, DECK, fishAngle, FISH, gapAt, inWorld, LANES, laneAt, malletAngle, MALLETS, nearestLane, openFor, SLOPE, TOP, type Clock, type GauntletFacts,
 } from '../../games/gauntlet/course';
+import { ducklings, seatsIn, SIDES, STANDS, WHEEL, wheelAngle } from '../../games/gauntlet/fortress';
 import { BELL } from '../../games/gauntlet/gauntlet';
 import type { GameStatus } from '../../games/game';
 import type { Celebration } from '../celebration';
+import type { Audience } from '../audience';
 import type { GameView } from '.';
-import { ballShape, barrierShape, bellShape, bouncerShape, bridgeShape, butterShape, courseShape, FLAGS, fishShape, flagShape, malletShape } from './gauntletProps';
+import { ballShape, barrierShape, bellShape, bouncerShape, bridgeShape, butterShape, courseShape, FLAGS, fishShape, flagShape, gateShape, malletShape, wheelShape } from './gauntletProps';
+import { Octopus } from './octopus';
 import { Puffs } from './puffs';
 
-/** The obstacle course at Wallop Bay. It stands there all the time, and its machinery only runs during the event. */
+/** The obstacle course at Wallop Bay, with the octopus and the full stands of the Sea Fortress round it. All of it is there all the time, and only runs during the event. The castle itself is part of the town plan: sim/places/gauntlet.ts. */
 
 const BALLS = 16;
 /** Metres from which the smaller parts can be seen. */
@@ -37,6 +40,15 @@ export class GauntletView implements GameView {
   private balls = this.many(ballShape(), BALLS);
   private flags = this.many(flagShape(), FLAGS.length);
   private barriers = this.many(barrierShape(), LANES);
+  private gates = this.many(gateShape(), LANES);
+  /** How far the gates at the start are up, from 0 to 1. */
+  private closed = 0;
+  private wheels = this.many(wheelShape(), 2);
+  private octopus = new Octopus();
+  private stands: number[];
+  /** How much there has been to see lately, from 0 to 1. */
+  private thrill = 0;
+  private leader = new THREE.Vector3();
   private bell = new THREE.Mesh(bellShape(), this.material);
   private butter = { left: { value: 1 }, poured: { value: 0 }, light: this.light };
   private spread: THREE.Mesh;
@@ -45,24 +57,29 @@ export class GauntletView implements GameView {
   /** Game time that the last event ended, while things are still coming to rest. */
   private endsAt: number | null = null;
   private still = false;
+  /** Radians that the big wheels have turned. */
+  private turned = 0;
   private budget = 0;
   private poses = new Map<number, string>();
   private hitAt = -Infinity;
   private put = new THREE.Object3D();
 
-  constructor(private celebration: Celebration) {
+  constructor(private celebration: Celebration, private audience: Audience) {
     const solid = new THREE.Mesh(courseShape(), this.material);
     this.spread = new THREE.Mesh(butterShape(), butterMaterial(this.butter));
     this.spread.receiveShadow = true;
     this.bell.position.set(0, TOP + 5.8, BELL.s);
     for (const mesh of [solid, this.bell]) mesh.castShadow = mesh.receiveShadow = true;
-    this.course.add(solid, this.bell, this.spread, this.mallets, this.fish, this.bridges, this.bouncers, this.balls, this.flags, this.barriers);
+    this.course.add(solid, this.bell, this.spread, this.mallets, this.fish, this.bridges, this.bouncers, this.balls, this.flags, this.barriers, this.gates, this.wheels, this.octopus.object);
     const { x, z } = inWorld(0, 0);
     this.course.position.set(x, 0, z);
     // Splashes are in world coordinates.
     this.object.add(this.course, this.puffs.object);
     FLAGS.forEach(({ color }, i) => this.flags.setColorAt(i, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.08)));
+    const ducks = ducklings();
+    this.stands = SIDES.map((side) => audience.add([...STANDS.filter((q) => q.side === side).flatMap(seatsIn), ...ducks.filter((q) => (q.x - x) * side > 0)], { full: 0.86, seed: 5 + side }));
     this.machinery(AT_REST, 0, null);
+    this.hold(0);
     this.squash(0, []);
   }
 
@@ -79,6 +96,7 @@ export class GauntletView implements GameView {
     const facts = game && game.stage !== 'gathering' ? (game.facts as GauntletFacts | null) : null;
     this.wave(time);
     this.puffs.update(time, night);
+    this.watch(dt, time, game, facts, people, night);
     if (facts?.players !== undefined) {
       this.facts = facts;
       this.endsAt = null;
@@ -101,10 +119,33 @@ export class GauntletView implements GameView {
     this.squash(dt, people);
   }
 
+  /** Everybody who only looks on: the people in the stands, and the octopus. */
+  private watch(dt: number, time: number, game: GameStatus | null, f: GauntletFacts | null, people: readonly Person[], night: number) {
+    const { audience, stands, leader } = this, won = f?.wonAt ?? null, first = f && people[f.front[0]], { x, z } = this.course.position;
+    this.thrill = Math.max(0, this.thrill - dt / 3.5);
+    if (f) for (const h of f.hits) if (h.at > this.hitAt && time - h.at < 1) this.thrill = Math.min(0.75, this.thrill + 0.12);
+    const mood = !game ? 0.05 : !f ? 0.18 : won !== null ? 1 : Math.max(time < f.goAt ? 0.45 : f.lead > 83 ? 0.55 : 0.3, this.thrill, time - f.goAt < 4 && time > f.goAt ? 0.85 : 0);
+    for (const stand of stands) {
+      audience.fill(stand, game ? 1 : 0);
+      audience.cheer(stand, mood);
+    }
+    const up = !!f && f.players !== undefined && time > f.wakesAt;
+    // Before the start it looks at all of them.
+    if (first && time > f!.goAt) leader.set(first.x - x, first.y + 1, first.z - z);
+    else leader.set(0, 1, -7);
+    this.octopus.update(dt, time, night, { at: up ? leader : null, up, joy: won === null ? 0 : clamp((time - won) * 2) * clamp((won + 9 - time) / 3), wheel: this.turned });
+    const shut = !!game && (!f || f.goAt === undefined || time < f.goAt), before = this.closed;
+    this.closed = clamp(this.closed + (shut ? dt / 1.5 : -dt / 0.35));
+    if (this.closed !== before) this.hold(this.closed);
+  }
+
+  /** The gates in front of the first lanes. */
+  private hold(up: number) { for (let lane = 0; lane < LANES; lane++) this.set(this.gates, lane, laneAt(lane), DECK - 1.75 * (1 - ease(up)), -0.32); }
+
   /** From the other side of the world only the floats themselves are drawn. */
   prepare(camera: THREE.PerspectiveCamera) {
     const { x, z } = this.course.position, near = Math.hypot(camera.position.x - x, camera.position.z - z - 47) < DETAILS;
-    for (const mesh of [this.fish, this.bridges, this.bouncers, this.balls, this.flags, this.barriers, this.bell]) mesh.visible = near;
+    for (const mesh of [this.fish, this.bridges, this.bouncers, this.balls, this.flags, this.barriers, this.gates, this.wheels, this.bell]) mesh.visible = near;
   }
 
   private set(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, scale = 1) {
@@ -131,6 +172,8 @@ export class GauntletView implements GameView {
       this.set(this.bridges, lane, x, DECK, 0, 0, 0, f && !shut(lane) ? bridgeRoll(lane, time, f.sway[lane] ?? 0, f.flips[lane] ?? null) : 0);
       this.set(this.barriers, lane, x, DECK, 0.35, 0, 0, 0, shut(lane) ? 1 : 0.0001);
     }
+    this.turned = wheelAngle(c);
+    SIDES.forEach((side, i) => this.set(this.wheels, i, side * WHEEL.u, WHEEL.y, WHEEL.s, 0, (-side * Math.PI) / 2, -this.turned));
     for (let i = 0; i < BALLS; i++) {
       const b = f?.balls[i], at = b && ballAt(b, time);
       if (at) this.set(this.balls, i, at.u, at.y, at.s, -at.rolled, 0, 0.5);

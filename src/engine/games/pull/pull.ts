@@ -2,7 +2,8 @@ import type { Appearance, GameBoard, Slot } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
 import { lineFor, type Dress, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
-import { FIELD, hauled, inWorld, lineup, out, READY, SIDES, SINK, standsAt, sway, type Lineup, type PullFacts, type SideId } from './field';
+import { PIT_TURN } from '../../sim/titansPit';
+import { facing, FIELD, hauled, inWorld, lineup, onField, out, READY, SIDES, SINK, standsAt, sway, type Lineup, type PullFacts, type SideId } from './field';
 
 /**
  * Tug of war. The whole town on one rope, in two sides, with a pit of mud in between. The rope creeps back and forth,
@@ -120,7 +121,7 @@ export class TugOfWar implements Game {
   readonly sides: [Puller[], Puller[]] = [[], []];
   round = 1;
   wins: [number, number] = [0, 0];
-  /** Where the flag is, in metres to the east. */
+  /** Where the flag is, in metres to the south. */
   rope = 0;
   speed = 0;
   /** The same without the heaving. */
@@ -143,7 +144,7 @@ export class TugOfWar implements Game {
     this.partAt = host.time;
     // Everybody stays on the half that they came to, as far as the numbers allow.
     const halves: [Player[], Player[]] = [[], []];
-    for (const p of shuffled(players, host.random)) halves[p.meet.x < FIELD.x ? 0 : 1].push(p);
+    for (const p of shuffled(players, host.random)) halves[onField(p.meet.x, p.meet.z).along < 0 ? 0 : 1].push(p);
     for (const [a, b] of [[0, 1], [1, 0]]) while (halves[a].length > halves[b].length + 1) {
       // Whoever is still up in the sky can come down anywhere.
       const k = halves[a].findIndex((p) => p.task === 'dropping');
@@ -186,18 +187,17 @@ export class TugOfWar implements Game {
   // --- Places ---------------------------------------------------------------
 
   /** Metres from the middle of the mud, on their own side. Below 0 they are past it. */
-  private away(m: Puller) { return (m.c.x - FIELD.x) * out(m.side); }
-  private facing(side: SideId) { return -out(side) * (Math.PI / 2); }
+  private away(m: Puller) { return onField(m.c.x, m.c.z).along * out(m.side); }
 
   /** Where somebody belongs now, which moves with the rope. */
   private placeOf(m: Puller) {
     const { x, z } = inWorld(out(m.side) * m.along + this.rope, m.across);
-    return { x, y: this.heightAt(x, z), z, heading: this.facing(m.side) };
+    return { x, y: this.heightAt(x, z), z, heading: facing(m.side) };
   }
 
   /** People sink in where the mud is. */
   private heightAt(x: number, z: number) {
-    const { half, wide } = this.plan.mud, a = half - Math.abs(x - FIELD.x), b = wide - Math.abs(z - FIELD.z);
+    const { half, wide } = this.plan.mud, at = onField(x, z), a = half - Math.abs(at.along), b = wide - Math.abs(at.across);
     return standsAt(x, z) - SINK * clamp(Math.min(a, b) / 1.1, 0, 1);
   }
 
@@ -390,6 +390,12 @@ export class TugOfWar implements Game {
     m.c.stained = { ...dress, until: this.host.time + STAINS };
   }
 
+  /** Slides somebody who is lying in the mud along the rope, away from its middle or, below 0, towards it. */
+  private shift(m: Puller, by: number) {
+    const { along, across } = onField(m.c.x, m.c.z), { x, z } = inWorld(along + out(m.side) * by, across);
+    this.host.put(m.p, x, standsAt(x, z) - 0.12, z);
+  }
+
   // --- Moving everybody -----------------------------------------------------------
 
   /** Towards a point, on foot. True once they are there. */
@@ -425,7 +431,7 @@ export class TugOfWar implements Game {
         if (m.fallsAt <= time && this.part === 'pull') {
           m.fallsAt = Infinity;
           this.set(m, 'down', time + between(random, ...LIES));
-          return this.act(m, 'floored', 'flat on the grass');
+          return this.act(m, 'floored', 'flat on the ground');
         }
         const at = this.placeOf(m);
         // Off with the rope and everybody on the other end of it.
@@ -438,7 +444,7 @@ export class TugOfWar implements Game {
         host.put(p, at.x, at.y, at.z, at.heading);
         // Their own side is going the wrong way.
         const losing = this.speed * out(side) < -0.45 || m.fallsAt < time + WOBBLES;
-        this.pose(m, losing ? 'skid' : 'heave', losing ? 'losing their grip on the grass' : `pulling for ${SIDES[side].name}`);
+        this.pose(m, losing ? 'skid' : 'heave', losing ? 'losing their footing' : `pulling for ${SIDES[side].name}`);
         m.drift += (-m.drift * dt) / 14 + DRIFT * Math.sqrt((2 * dt) / 14) * normal(random);
         m.kilos += KILOS * (1 + m.form + m.drift) * dt;
         return;
@@ -456,8 +462,9 @@ export class TugOfWar implements Game {
       case 'dragged': {
         const at = this.placeOf(m), before = this.away(m);
         // Whoever was down or on the way catches up with their place on the rope.
-        const x = c.x + clamp(at.x - c.x, -12 * dt, 12 * dt), z = c.z + clamp(at.z - c.z, -3 * dt, 3 * dt);
-        const away = (x - FIELD.x) * out(side), flat = away < m.drops, { half } = this.plan.mud;
+        const here = onField(c.x, c.z), goal = onField(at.x, at.z);
+        const along = here.along + clamp(goal.along - here.along, -12 * dt, 12 * dt), { x, z } = inWorld(along, here.across + clamp(goal.across - here.across, -3 * dt, 3 * dt));
+        const away = along * out(side), flat = away < m.drops, { half } = this.plan.mud;
         host.put(p, x, flat ? standsAt(x, z) - (away < half ? 0.12 : 0) : this.heightAt(x, z), z, at.heading);
         p.speed = Math.abs(this.speed);
         if (flat) this.act(m, m.tumbles ? 'tumble' : 'slide', 'being dragged through the mud');
@@ -469,18 +476,18 @@ export class TugOfWar implements Game {
       case 'edge':
         if (time < m.until || this.result) return;
         this.letGo(m);
-        host.put(p, c.x - out(side) * 1.4, standsAt(c.x, c.z) - 0.12, c.z);
+        this.shift(m, -1.4);
         return this.act(m, 'slide', 'in the mud after all');
       case 'mud': return this.wallow(m, age, dt);
       case 'cheer': {
         if (this.result && m.c === this.result.places[0][0]) {
           // The strongest of them comes to the front, where everybody can see them.
           const { x, z } = inWorld(out(side) * (this.plan.mud.half + 1.6), 0);
-          if (this.go(m, x, z, 5.5, dt)) { c.heading = 0; this.act(m, 'cheer', 'cheering in dry shoes'); }
+          if (this.go(m, x, z, 5.5, dt)) { c.heading = PIT_TURN; this.act(m, 'cheer', 'cheering in dry shoes'); }
           else this.act(m, 'run', 'running up to the mud to cheer');
           return;
         }
-        c.heading = this.facing(side) + 0.5 * Math.sin(c.id * 1.7);
+        c.heading = facing(side) + 0.5 * Math.sin(c.id * 1.7);
         this.act(m, (c.id * 7 + Math.floor((time + c.id) / 3)) % 5 === 0 ? 'strut' : 'cheer', `cheering for ${SIDES[side].name}`);
         if (p.pose === 'strut') p.speed = 0.001;
         else p.speed = 0;
@@ -491,10 +498,10 @@ export class TugOfWar implements Game {
   /** Slides to a stop, comes up for air with only the head out, and wades back to the grass. */
   private wallow(m: Puller, age: number, dt: number) {
     const { host } = this, { time } = host, { p, c, side } = m, slides = m.until - m.since, floor = standsAt(c.x, c.z);
-    const deep = this.plan.mud.half - Math.abs(c.x - FIELD.x);
+    const here = onField(c.x, c.z), deep = this.plan.mud.half - Math.abs(here.along);
     if (age < slides) {
       const speed = 2.6 * (1 - age / slides);
-      host.put(p, c.x - out(side) * speed * dt, floor - 0.12, c.z);
+      this.shift(m, -speed * dt);
       if (p.pose !== 'tumble') this.act(m, 'slide', 'face down in the mud');
       p.speed = 5 * (1 - age / slides) + 0.5;
       return;
@@ -503,18 +510,18 @@ export class TugOfWar implements Game {
     const under = 1.2 + ((c.id * 0.37) % 1) * 3.4;
     if (age < slides + under && deep > 0.7) {
       p.speed = 0.8;
-      host.put(p, c.x, floor - 1.12, c.z, this.facing(side) + Math.sin(c.id * 3.1) * 2.5);
+      host.put(p, c.x, floor - 1.12, c.z, facing(side) + Math.sin(c.id * 3.1) * 2.5);
       return this.act(m, 'swim', 'up to the chin in mud');
     }
     if (deep > -1.4) {
-      const x = FIELD.x + out(side) * (this.plan.mud.half + 1.5), y = c.y;
-      this.go(m, x, c.z, 1.25, dt);
+      const { x, z } = inWorld(out(side) * (this.plan.mud.half + 1.5), here.across), y = c.y;
+      this.go(m, x, z, 1.25, dt);
       // Up out of it bit by bit.
       c.y = Math.min(this.heightAt(c.x, c.z), y + 0.9 * dt);
       return this.act(m, 'walk', 'wading out of the mud');
     }
     p.speed = 0;
-    c.heading = this.facing(side);
+    c.heading = facing(side);
     const mood = (c.id * 5 + Math.floor((time + c.id * 0.7) / 4)) % 4;
     this.act(m, mood === 0 ? 'shiver' : mood === 1 ? 'sob' : mood === 2 ? 'stand' : 'cheer', mood === 3 ? 'covered in mud and proud of it' : 'covered in mud from head to toe');
   }
@@ -611,7 +618,7 @@ function shuffled<T>(list: readonly T[], r: () => number): T[] {
 function meet(i: number, host: GameHost): Meeting {
   const side = (i % 2) as SideId, k = i >> 1, wide = 16, row = Math.floor(k / wide), sway = Math.sin(k * 12.9898) * 0.35;
   const { x, z } = inWorld(out(side) * (12.5 + (row % 26) * 1.15 + sway), ((((k * 7) % wide) - (wide - 1) / 2) * 2.05) + sway);
-  return { x, y: standsAt(x, z), z, node: host.nodeBy(x, FIELD.z + 17.5), heading: -out(side) * (Math.PI / 2) };
+  return { x, y: standsAt(x, z), z, node: host.nodeBy(x, z), heading: facing(side) };
 }
 
 export const TUG_OF_WAR: GameRules = { id: 'pull', fewest: 16, home: 'walk', meet, start: (host, players) => new TugOfWar(host, players) };

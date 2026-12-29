@@ -32,13 +32,23 @@ export const FLIGHTS: Flight[] = [
   // From the last houses over the sawmill and the tree tops, until the mountains stand behind the giant tree.
   { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(2, 22, -40), V(-8, 19, -62), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(20, 26, -178)] },
   // Out along the coast road, over whoever carries their pack, to the village in the west.
-  { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-132, 15, 66), V(-164, 13, 64), V(-198, 13, 60), V(-226, 14, 52)], at: [V(-164, 1, 38), V(-198, 1, 34), V(-236, 2, 28), V(-262, 2, 25)] },
+  { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-126, 16, 62), V(-146, 24, 60), V(-190, 29, 56), V(-232, 23, 50)], at: [V(-164, 1, 38), V(-198, 1, 34), V(-236, 2, 28), V(-262, 2, 25)] },
+  // Round the Sea Fortress, from behind the octopus to the gate, with the coast behind it.
+  { kind: 'aerial-fortress', seconds: 14, fov: 50, eye: [V(-108, 30, 186), V(-104, 24, 150), V(-112, 26, 104), V(-140, 34, 50)], at: [V(-186, 20, 182), V(-186, 17, 166), V(-186, 12, 146), V(-186, 11, 142)] },
+  // Round the towers of the Harvest Cathedral, in through its front and up to the round window.
+  { kind: 'aerial-cathedral', seconds: 14, fov: 54, eye: [V(-112, 36, 38), V(-150, 32, 44), V(-187, 22, 40), V(-195, 13, 14), V(-199, 13, -14)], at: [V(-188, 16, -22), V(-194, 16, -30), V(-196, 16, -50), V(-196, 17, -66), V(-196, 20, -74)] },
   // In from the open sea past the shipyard, over the masts in the harbour.
   { kind: 'aerial-harbour', seconds: 13, fov: 46, eye: [V(204, 15, 122), V(176, 13, 108), V(146, 16, 104), V(104, 26, 100)], at: [V(158, 3, 60), V(142, 4, 62), V(122, 3, 62), V(106, 2, 54)] },
   // Round the pier with the rides on it, from the open sea.
   { kind: 'aerial-pier', seconds: 14, fov: 46, eye: [V(338, 24, 122), V(306, 19, 134), V(262, 16, 132), V(214, 24, 122)], at: [V(294, 11, 86), V(284, 9, 82), V(264, 9, 76), V(250, 8, 70)] },
+  // Along the shore to the Grand Gramophone, and over its seats until the record lies below.
+  { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [V(388, 22, 42), V(362, 25, 26), V(330, 30, 20), V(292, 36, 14)], at: [V(300, 16, -60), V(296, 17, -62), V(294, 14, -64), V(294, 12, -66)] },
+  // Over the village in the west and the gate of the paint works, to the giant tin and its falls.
+  { kind: 'aerial-paint-works', seconds: 14, fov: 50, eye: [V(-226, 27, 56), V(-262, 28, 36), V(-289, 31, 8), V(-304, 24, -26)], at: [V(-292, 4, -28), V(-299, 8, -60), V(-300, 14, -120), V(-300, 18, -150)] },
   // Over the bulls' field, with the town behind it.
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
+  // In from the harbour towards the two titans and the rope between them, and along the pit.
+  { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(128, 30, 66), V(146, 33, 34), V(153, 38, -4), V(152, 46, -46)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
   // Between the giants on Arena Island, and over the gate into the colosseum.
   { kind: 'aerial-colosseum', seconds: 14, fov: 50, eye: [V(-104, 14, 222), V(-116, 40, 262), V(-92, 74, 318), V(-62, 70, 376)], at: [V(-40, 26, 320), V(-40, 32, 330), V(-40, 10, 420), V(-36, 0, 500)] },
   // Along the railway to the mine, high up, with the town far below at the end.

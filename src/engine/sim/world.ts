@@ -1,6 +1,7 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
-import type { PlaceId, Placement, Vec3 } from '../../shared';
+import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
+import { roundOf } from '../games/paintball/field';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
@@ -8,7 +9,9 @@ import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import type { RideId } from '../fair/rides';
 import { PASTURE } from './pasture';
+import { CASE } from '../games/chairs/venue';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
+import { pitBlockers } from './titansPit';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
@@ -433,7 +436,7 @@ export function makeWorld(seed = 7): World {
   const westwards = coastRoad(sand[0], toSaltmere, COAST_WEST);
   link(westwards[8], toCrowField);
   // Round behind Saltmere to the paintball field.
-  link(track(toSaltmere, [{ x: -225.5, z: 26 }, { x: -229, z: 17 }, { x: -240, z: 7.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
+  link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -268, z: 6.4 }, { x: -277, z: 7.6 }, { x: -299, z: 7.8 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
   // From Barleywick straight to the boardwalk.
@@ -444,7 +447,7 @@ export function makeWorld(seed = 7): World {
   link(east[7], toShipyard);
   // And, in the west, the obstacle course.
   for (const n of [westwards[7], westwards[8]]) link(n, toGauntlet);
-  link(east[8], toPit);
+  for (const n of [east[8], east[9]]) link(n, toPit);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
@@ -605,7 +608,16 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
 const steepAt = (x: number, z: number) => Math.hypot(groundHeight(x + 1, z) - groundHeight(x - 1, z), groundHeight(x, z + 1) - groundHeight(x, z - 1)) / 2;
 
 function toBlocker(p: Placement): Blocker[] {
+  if (p.model.startsWith('titan_') || p.model.startsWith('pit_stand')) return pitBlockers(p);
   const m = MODELS[p.model as ModelId];
+  const boxes = (m as ModelInfo).boxes;
+  if (boxes) {
+    const c = Math.cos(p.yaw) * p.scale, n = Math.sin(p.yaw) * p.scale;
+    return boxes.map(([x0, x1, y0, y1, z0, z1]) => {
+      const xs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.x + x * c + z * n)), zs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.z - x * n + z * c));
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), h: p.y + y1 * p.scale, ...(y0 > 0 && { from: p.y + y0 * p.scale }) };
+    });
+  }
   const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
   // Miners stand close to all sides of the front, so only its middle counts.
   if (p.model === 'ore_rock') return [ring(0.95, 1.5)];
@@ -613,6 +625,22 @@ function toBlocker(p: Placement): Blocker[] {
     // Low basin, slim column.
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  // Somebody close to a round thing on the paintball field would otherwise be inside a corner of its box, and hidden from all sides.
+  const round = roundOf(p.model);
+  if (round) return [ring(round.r * 0.78, round.h)];
+  // Only the two stacks of a fort and the bridge between them hide anybody, not its mast.
+  if (p.model === 'fort') return [{ ...ring(Math.abs(Math.cos(p.yaw)) * m.w / 2 + 0.4, 3.4), z0: p.z - Math.abs(Math.sin(p.yaw)) * m.w / 2 - 0.4, z1: p.z + Math.abs(Math.sin(p.yaw)) * m.w / 2 + 0.4, askew: { x: p.x, z: p.z, sin: Math.sin(p.yaw), cos: Math.cos(p.yaw), w: m.w + 0.2, d: 1.7 } }];
+  // The way in is open below the arch.
+  if (p.model === 'works_gate') return [
+    ...[-1, 1].map((k) => ({ x0: p.x + k * 10.7 - 6, x1: p.x + k * 10.7 + 6, z0: p.z - m.d / 2, z1: p.z + m.d / 2, h: p.y + 12 })),
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z + m.d / 2, from: p.y + 7, h: p.y + m.h },
+  ];
+  // The hall, the tin on its roof, and the paint in front.
+  if (p.model === 'works_tin') return [
+    { x0: p.x - 13.5, x1: p.x + 13.5, z0: p.z - 20, z1: p.z + 0.5, h: p.y + 15 },
+    { x0: p.x - 10, x1: p.x + 10, z0: p.z - 19, z1: p.z + 10.5, from: p.y + 14, h: p.y + m.h },
+    { x0: p.x - 11, x1: p.x + 11, z0: p.z, z1: p.z + 14, h: p.y + 18 },
+  ];
   // The front of the kitchen is open, so just its back wall blocks the view.
   if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
   // So does that of the clinic, which faces east, and its roof.
@@ -625,6 +653,10 @@ function toBlocker(p: Placement): Blocker[] {
     { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 1, h: p.y + 7.2 },
     { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - 1, z1: p.z + 3, from: p.y + 3.2, h: p.y + 6 },
   ];
+  // Under the horn there is room for a camera, and the shell is a wall that leans over.
+  if (p.model === 'gramophone_horn') return [[2.5, 18, -2, 2], [15, 38, -5, 21]].map(([r, h, z0, z1], i) => ({ x0: p.x - r, x1: p.x + r, z0: p.z + z0, z1: p.z + z1, from: p.y + i * 11, h: p.y + h }));
+  if (p.model === 'gramophone_shell') return [{ x0: p.x - 46, x1: p.x + 46, z0: p.z - 59, z1: p.z - 50, h: p.y + 38 }];
+  if (p.model === 'gramophone_case') return [{ x0: p.x - CASE.half, x1: p.x + CASE.half, z0: p.z + CASE.back, z1: p.z + CASE.front, h: p.y + CASE.top - 0.2 }];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

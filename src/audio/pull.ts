@@ -1,12 +1,12 @@
 import type { Scene } from '../engine';
 import type { GameStatus } from '../engine/games/game';
-import { BEAT, FIELD, inWorld, lineup, out, READY, type PullFacts } from '../engine/games/pull/field';
+import { BEAT, inWorld, lineup, onField, out, READY, type PullFacts } from '../engine/games/pull/field';
 import type { Jukebox } from './jukebox';
 import type { TownSounds } from './town';
 
 /** The tug of war: both sides pull by turns and in time, the rope complains, and then somebody goes into the mud. */
 
-/** Seconds into the beat at which the side in the west begins to shout. The pull itself comes with the second syllable. */
+/** Seconds into the beat at which the side in the north begins to shout. The pull itself comes with the second syllable. */
 const SHOUTS = 0.1;
 /** How much faster the band plays when one side has its toes in the mud. */
 const HURRY = 0.14;
@@ -50,7 +50,7 @@ export class PullSounds {
     // Every one of them goes in with a sound of their own, as far as there is room for it.
     for (const p of people) {
       if (!p.inEvent) continue;
-      const inside = (p.pose === 'slide' || p.pose === 'tumble') && Math.abs(p.x - FIELD.x) < mud.half && Math.abs(p.z - FIELD.z) < mud.wide;
+      const at = onField(p.x, p.z), inside = (p.pose === 'slide' || p.pose === 'tumble') && Math.abs(at.along) < mud.half && Math.abs(at.across) < mud.wide;
       if (!inside) this.inMud.delete(p.id);
       else if (!this.inMud.has(p.id)) {
         this.inMud.add(p.id);

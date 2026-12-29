@@ -20,7 +20,7 @@ const NEAR = 55, FAR = 130;
 const STRAY = 0.03, FILLS_IN = 25;
 
 /** For each stand: how excited it is, and how many of its people are there. */
-const shared = { time: { value: 0 }, moods: { value: new Float32Array(MOODS) }, there: { value: new Float32Array(MOODS) } };
+const shared = { clocks: { value: new Float32Array(MOODS) }, moods: { value: new Float32Array(MOODS) }, there: { value: new Float32Array(MOODS) } };
 
 const enum Part { skin, shirt, hair, legs, dark }
 
@@ -63,7 +63,7 @@ function material(): THREE.MeshLambertMaterial {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        uniform float time, moods[${MOODS}], there[${MOODS}];
+        uniform float clocks[${MOODS}], moods[${MOODS}], there[${MOODS}];
         attribute vec2 part;
         /** A number of their own from 0 to 1, how far along the stand they sit, and which stand. */
         attribute vec3 facts;
@@ -71,7 +71,7 @@ function material(): THREE.MeshLambertMaterial {
         varying vec3 paint;`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `#include <beginnormal_vertex>
         paint = part.x < .5 ? skin * 1.15 : part.x < 1.5 ? mix(shirt, vec3(.6), .1) * 1.25 : part.x < 2.5 ? hair * 1.2 : part.x < 3.5 ? vec3(.1, .12, .18) : vec3(.02);
-        float mood = moods[int(facts.z + .5)], own = facts.x;
+        float mood = moods[int(facts.z + .5)], time = clocks[int(facts.z + .5)], own = facts.x;
         // Some are hard to please. Now and then a wave goes round, once they are warm.
         float wave = smoothstep(.93, 1., sin(facts.y * 6.2832 * 2. - time * 1.5)) * smoothstep(.25, .5, mood);
         float joy = max(wave, smoothstep(own - .12, own + .12, mood * 1.12 - .06) * step(.001, mood));
@@ -122,6 +122,7 @@ export class Audience {
   private parts: { at: THREE.Vector3; r: number; meshes: THREE.InstancedMesh[] }[] = [];
   private wanted: number[] = [];
   private coming: number[] = [];
+  private frozen: boolean[] = [];
   private view = new THREE.Vector3();
 
   /** Fills a stand. Do this once, when the view is made. Returns its number, for `cheer`. */
@@ -175,11 +176,17 @@ export class Audience {
    */
   fill(stand: number, share: number) { this.coming[stand] = Math.min(1, Math.max(STRAY, share)); }
 
-  update(dt: number, time: number) {
-    shared.time.value = time % 3600;
+  /** Stops a stand dead in the middle of whatever it is doing, for as long as this is true. */
+  freeze(stand: number, still: boolean) { this.frozen[stand] = still; }
+
+  update(dt: number) {
     const { value } = shared.moods;
     // Quick to jump up, slow to settle.
-    this.wanted.forEach((to, i) => { value[i] += (to - value[i]) * (1 - Math.exp(-dt / (to > value[i] ? 0.35 : 1.6))); });
+    this.wanted.forEach((to, i) => {
+      if (this.frozen[i]) return;
+      shared.clocks.value[i] = (shared.clocks.value[i] + dt) % 3600;
+      value[i] += (to - value[i]) * (1 - Math.exp(-dt / (to > value[i] ? 0.35 : 1.6)));
+    });
     const { value: there } = shared.there;
     this.coming.forEach((to, i) => { there[i] += Math.max(-dt / FILLS_IN, Math.min(dt / FILLS_IN, to - there[i])); });
   }
