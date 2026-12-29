@@ -1,17 +1,24 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { baseOf, blocksNear, PARK, TEAMS } from '../../games/paintball/field';
+import { baseOf, blocksNear, FORT, PARK, TEAMS } from '../../games/paintball/field';
 import type { PaintballFacts } from '../../games/paintball/paintball';
+import { arcSeats, type Seat } from '../../sim/seats';
+import { CHIMNEYS, isOpen, STRETCHES } from '../../sim/places/splatter';
+import { CHIMNEY, WALK } from '../../../models/world/paintWorks';
+import type { Audience } from '../audience';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
 
-/** The paint: balls in the air, splats on the ground and on everything people hide behind, the bases, and the line round the field. */
+/** The paint: balls in the air, splats on the ground and on everything people hide behind, the colours of the forts, the line round the field, and the smoke of the chimneys. */
 
 const COLORS = TEAMS.map((t) => new THREE.Color(t.color));
 /** Balls in the air at once, and splats that stay until the end. Then the oldest go first. */
 const BALLS = 400, SPLATS = 1400;
+/** Seconds between two puffs from a chimney. */
+const SMOKES = 0.45;
 const UP = new THREE.Vector3(0, 1, 0), FRONT = new THREE.Vector3(0, 0, 1);
 
 interface Ball { from: THREE.Vector3; to: THREE.Vector3; at: number; lands: number; team: number; hits: boolean }
@@ -27,6 +34,7 @@ export class PaintballView implements GameView {
   /** When each person last fired, and the paint that they had on, as far as we know. */
   private fired = new Map<number, number>();
   private worn = new Map<number, string>();
+  private teams = new Map<number, number>();
   /** Splats that are still spreading. */
   private fresh: { i: number; at: number; place: THREE.Vector3; turn: THREE.Quaternion; size: number }[] = [];
   private next = 0;
@@ -35,8 +43,12 @@ export class PaintballView implements GameView {
   private turn = new THREE.Quaternion();
   private size = new THREE.Vector3();
   private way = new THREE.Vector3();
+  /** The supporters of each team have a fifth of the walkway to themselves. */
+  private stands: number[];
+  private smoked = 0;
 
-  constructor() {
+  constructor(private audience: Audience) {
+    this.stands = TEAMS.map(({ color }, i) => audience.add(seatsOf(i), { full: 0.82, colors: [color], seed: i + 1 }));
     const many = (g: THREE.BufferGeometry, m: THREE.Material, room: number) => {
       const mesh = new THREE.InstancedMesh(g, m, room);
       mesh.setColorAt(0, COLORS[0]);
@@ -59,6 +71,8 @@ export class PaintballView implements GameView {
   update(_dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     if (!!game !== this.shown) this.setUp(!!game);
     if (!game) return;
+    this.supporters(game, time);
+    this.smoke(game, time);
     const facts = game.facts as PaintballFacts | null;
     this.line.visible = !!facts;
     if (facts) this.line.scale.setScalar(facts.r + 0.6);
@@ -71,7 +85,7 @@ export class PaintballView implements GameView {
       const flag = b.children[1];
       flag.rotation.y = Math.sin(time * 1.7 + i) * 0.25;
       // It comes down when the last one of the team is out.
-      flag.position.y += ((facts!.teams[i] ? 3.6 : 0.9) - flag.position.y) * 0.04;
+      flag.position.y += ((facts!.teams[i] ? FLAG.up : FLAG.down) - flag.position.y) * 0.04;
     });
     for (const p of people) {
       if (!p.paint) continue;
@@ -83,8 +97,35 @@ export class PaintballView implements GameView {
     this.puffs.update(time, night * 0.6);
   }
 
+  /** Each fifth of the crowd is there for one team. With fewer teams, the others like whatever happens. */
+  private supporters({ stage, part, facts: f }: GameStatus, time: number) {
+    const facts = f as PaintballFacts | null;
+    this.stands.forEach((stand, team) => {
+      let mood = stage === 'gathering' ? 0.2 : part === 'fight' ? 0.22 : 0.45;
+      if (facts && facts.winner !== null) mood = facts.winner === team ? 1 : 0.5;
+      else if (facts && part === 'fight') {
+        const plays = team < facts.teams.length;
+        if (plays && !facts.teams[team]) mood = 0.04;
+        for (const { by, at } of facts.splats) if (time - at < 2.5 && (!plays || this.teams.get(by) === team)) mood += 0.2;
+      }
+      this.audience.cheer(stand, mood);
+    });
+  }
+
+  /** Every team has a chimney, which goes on smoking in its colour for as long as somebody is left of it. */
+  private smoke({ facts: f }: GameStatus, time: number) {
+    if (time < this.smoked + SMOKES && time >= this.smoked) return;
+    this.smoked = time;
+    const facts = f as PaintballFacts | null;
+    CHIMNEYS.forEach(({ x, z }, team) => {
+      if (facts && facts.coloured && !(facts.teams[team] > 0)) return;
+      this.puffs.add({ x: PARK.x + x, y: CHIMNEY + 0.6, z: PARK.z + z }, { x: 2.6 + Math.random() * 1.2, y: 4.2 + Math.random() * 1.4, z: 0.6 - Math.random() * 1.6 }, COLORS[team], 0.75, time, 9, 6.5 + Math.random() * 2.5, -0.22);
+    });
+  }
+
   /** Someone gets a shirt in a cloud of paint, or somebody else's paint all over it. */
   private dress({ id, paint, x, y, z, visible }: Person, time: number) {
+    this.teams.set(id, paint!.team);
     const key = `${paint!.team}/${paint!.by}`, before = this.worn.get(id);
     if (before === key) return;
     this.worn.set(id, key);
@@ -174,13 +215,16 @@ export class PaintballView implements GameView {
 
   private setUp(on: boolean) {
     this.shown = this.object.visible = on;
+    for (const stand of this.stands) this.audience.fill(stand, on ? 1 : 0);
     // Washed away for the next round.
     this.balls.count = this.splats.count = this.next = 0;
     this.flying = [];
     this.fresh = [];
     this.fired.clear();
     this.worn.clear();
-    for (const b of this.bases) { b.visible = false; b.children[1].position.y = 0.9; }
+    this.teams.clear();
+    this.smoked = 0;
+    for (const b of this.bases) { b.visible = false; b.children[1].position.y = FLAG.down; }
   }
 }
 
@@ -197,19 +241,36 @@ function blot(): THREE.BufferGeometry {
   return g;
 }
 
-/** Where a team starts: a disc of its colour on the ground, and a flag. */
+/** How high on the mast of a fort a flag flies, and where it ends up when the last of the team is out. */
+const FLAG = { up: 5.1, down: 3.75 };
+
+/** What a team does to its fort: labels on the tins, a cloth over the bridge, a flag, and its colour on the ground. The fort itself always stands there. */
 function base(color: THREE.Color): THREE.Group {
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 4.6, 8).translate(0, 2.3, 0), new THREE.MeshStandardMaterial({ color: '#f3ecdc', roughness: 0.8 }));
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.35, 8, 1).translate(1.08, 0, 0), new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.18 }));
+  const g = new THREE.Group(), { tin } = FORT;
+  const dyed = (more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, emissive: color, emissiveIntensity: 0.18, ...more });
+  const shells = [-1, 1].flatMap((side) => [0.75, 2.26].map((y) => new THREE.CylinderGeometry(tin.r + 0.05, tin.r + 0.05, 0.96, 26, 1, true).translate(side * tin.x, y, 0)));
+  const labels = new THREE.Mesh(mergeGeometries(shells)!, dyed({ side: THREE.DoubleSide }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3, 8, 1).translate(1.04, 0, 0), dyed({ roughness: 0.8, side: THREE.DoubleSide }));
   const at = cloth.geometry.getAttribute('position');
   for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 3.4) * 0.12);
   cloth.geometry.computeVertexNormals();
-  cloth.position.y = 0.9;
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  cloth.position.set(tin.x, FLAG.down, -0.1);
+  // Hung over the battlements, back and front.
+  const banner = new THREE.Mesh(mergeGeometries([0.46, -0.46].map((z) => new THREE.PlaneGeometry(1.75, 0.66).translate(0, 2.62, z)))!, dyed({ roughness: 0.85, side: THREE.DoubleSide }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.7, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   disc.position.y = 0.014;
   disc.receiveShadow = true;
-  pole.castShadow = cloth.castShadow = true;
-  g.add(pole, cloth, disc);
+  cloth.castShadow = true;
+  g.add(labels, cloth, banner, disc);
   return g;
+}
+
+/** Where the supporters of one team stand, on the walkway round the field. */
+function seatsOf(team: number): Seat[] {
+  const each = STRETCHES / TEAMS.length, step = (Math.PI * 2) / STRETCHES, seats: Seat[] = [];
+  for (let i = team * each; i < (team + 1) * each; i++) {
+    if (isOpen((i + 0.5) * step)) continue;
+    seats.push(...arcSeats({ x: PARK.x, z: PARK.z, r: WALK.out - WALK.first, y: WALK.y + 0.12, rows: WALK.rows, rise: WALK.rise, deep: WALK.deep, from: i * step, to: (i + 1) * step }));
+  }
+  return seats;
 }

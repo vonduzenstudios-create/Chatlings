@@ -1,6 +1,7 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
+import { roundOf } from '../games/paintball/field';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
@@ -435,7 +436,7 @@ export function makeWorld(seed = 7): World {
   const westwards = coastRoad(sand[0], toSaltmere, COAST_WEST);
   link(westwards[8], toCrowField);
   // Round behind Saltmere to the paintball field.
-  link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
+  link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -268, z: 6.4 }, { x: -277, z: 7.6 }, { x: -299, z: 7.8 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
   // From Barleywick straight to the boardwalk.
@@ -624,6 +625,22 @@ function toBlocker(p: Placement): Blocker[] {
     // Low basin, slim column.
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  // Somebody close to a round thing on the paintball field would otherwise be inside a corner of its box, and hidden from all sides.
+  const round = roundOf(p.model);
+  if (round) return [ring(round.r * 0.78, round.h)];
+  // Only the two stacks of a fort and the bridge between them hide anybody, not its mast.
+  if (p.model === 'fort') return [{ ...ring(Math.abs(Math.cos(p.yaw)) * m.w / 2 + 0.4, 3.4), z0: p.z - Math.abs(Math.sin(p.yaw)) * m.w / 2 - 0.4, z1: p.z + Math.abs(Math.sin(p.yaw)) * m.w / 2 + 0.4, askew: { x: p.x, z: p.z, sin: Math.sin(p.yaw), cos: Math.cos(p.yaw), w: m.w + 0.2, d: 1.7 } }];
+  // The way in is open below the arch.
+  if (p.model === 'works_gate') return [
+    ...[-1, 1].map((k) => ({ x0: p.x + k * 10.7 - 6, x1: p.x + k * 10.7 + 6, z0: p.z - m.d / 2, z1: p.z + m.d / 2, h: p.y + 12 })),
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z + m.d / 2, from: p.y + 7, h: p.y + m.h },
+  ];
+  // The hall, the tin on its roof, and the paint in front.
+  if (p.model === 'works_tin') return [
+    { x0: p.x - 13.5, x1: p.x + 13.5, z0: p.z - 20, z1: p.z + 0.5, h: p.y + 15 },
+    { x0: p.x - 10, x1: p.x + 10, z0: p.z - 19, z1: p.z + 10.5, from: p.y + 14, h: p.y + m.h },
+    { x0: p.x - 11, x1: p.x + 11, z0: p.z, z1: p.z + 14, h: p.y + 18 },
+  ];
   // The front of the kitchen is open, so just its back wall blocks the view.
   if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
   // So does that of the clinic, which faces east, and its roof.

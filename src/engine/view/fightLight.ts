@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, or the titans over the pit. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, or the field of the Paint Works. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -18,12 +19,16 @@ interface Room {
   seen: readonly [number, number]; own: number;
   /** Only after dark. */
   night?: true;
+  /** It comes from so many metres towards the camera, or everybody in the picture would be dark against the light. */
+  aside?: number;
 }
 const ROOMS: readonly Room[] = [
   // Under the front of the forge's roof, shining in.
   { from: new THREE.Vector3(PLOTS.forge.x - 1.5, 2.9, PLOTS.forge.z - 2.2), at: new THREE.Vector3(PLOTS.forge.x - 1.5, 0.7, PLOTS.forge.z - 6.4), color: '#ffb066', power: 2.6, cone: 1.25, seen: [70, 35], own: 0 },
   // As if all the fires and lanterns of the Titans' Pit were one: from above the low stands, so that the cameras in the west see what it shines on.
   { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
+  // All the lamps round the field of the Paint Works.
+  { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
 ];
 
 interface Lamp { fight: BrawlStatus; strength: number }
@@ -55,7 +60,8 @@ export class FightLight {
     for (const room of ROOMS) {
       const away = eye.distanceTo(room.at), [off, full] = room.seen, power = room.power * (room.night ? this.night : 1) * Math.min(1, Math.max(0, (off - away) / (off - full)));
       if (power <= 0 || (best && (far(best) <= away - room.own || Math.hypot(best.fight.x - room.at.x, best.fight.z - room.at.z) <= room.own))) continue;
-      this.set(room.color, power, room.cone, room.from, room.at);
+      const dx = eye.x - room.at.x, dz = eye.z - room.at.z, k = room.aside ? room.aside / Math.max(20, Math.hypot(dx, dz)) : 0;
+      this.set(room.color, power, room.cone, HERE.set(room.from.x + dx * k, room.from.y, room.from.z + dz * k), room.at);
       return;
     }
     this.light.intensity = 0;

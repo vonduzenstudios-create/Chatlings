@@ -32,7 +32,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   gauntlet: (_models, celebration, audience) => new GauntletView(celebration, audience),
   hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
-  paintball: () => new PaintballView(),
+  paintball: (_models, _celebration, audience) => new PaintballView(audience),
   cheese: (models) => new CheeseView(models),
   tomato: () => new TomatoView(),
   statues: (_models, _celebration, audience) => new StatuesView(audience),

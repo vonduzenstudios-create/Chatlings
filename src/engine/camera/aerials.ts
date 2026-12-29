@@ -43,6 +43,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-pier', seconds: 14, fov: 46, eye: [V(338, 24, 122), V(306, 19, 134), V(262, 16, 132), V(214, 24, 122)], at: [V(294, 11, 86), V(284, 9, 82), V(264, 9, 76), V(250, 8, 70)] },
   // Along the shore to the Grand Gramophone, and over its seats until the record lies below.
   { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [V(388, 22, 42), V(362, 25, 26), V(330, 30, 20), V(292, 36, 14)], at: [V(300, 16, -60), V(296, 17, -62), V(294, 14, -64), V(294, 12, -66)] },
+  // Over the village in the west and the gate of the paint works, to the giant tin and its falls.
+  { kind: 'aerial-paint-works', seconds: 14, fov: 50, eye: [V(-226, 27, 56), V(-262, 28, 36), V(-289, 31, 8), V(-304, 24, -26)], at: [V(-292, 4, -28), V(-299, 8, -60), V(-300, 14, -120), V(-300, 18, -150)] },
   // Over the bulls' field, with the town behind it.
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
   // In from the harbour towards the two titans and the rope between them, and along the pit.

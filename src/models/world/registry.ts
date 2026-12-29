@@ -21,6 +21,7 @@ import * as N from './nature';
 import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
+import * as Works from './paintWorks';
 import * as Splat from './splatter';
 import * as S from './square';
 import * as Titans from './titans';
@@ -49,7 +50,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
-const inflated = (r: Rng) => ({ primary: r.pick(Splat.INFLATED) });
+const poured = (r: Rng) => ({ primary: r.pick(Splat.PAINTS) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
 
 /** How to build and colour each model in the catalogue. */
@@ -219,12 +220,26 @@ export const RECIPES: Record<ModelId, Recipe> = {
   scrap_heap: { build: Y.scrapHeap },
   paint_can: { build: Splat.paintCan },
   splat_bus: { build: Splat.splatBus, variants: 2, tints: (r) => ({ primary: r.pick([0xf0b63a, 0xe9e2cf]) }) },
-  bunker_can: { build: Splat.bunkerCan, variants: 4, tints: inflated },
-  bunker_wedge: { build: Splat.bunkerWedge, variants: 4, tints: inflated },
-  bunker_brick: { build: Splat.bunkerBrick, variants: 4, tints: inflated },
-  bunker_snake: { build: Splat.bunkerSnake, variants: 3, tints: inflated },
-  splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
-  splat_gate: { build: Splat.splatGate },
+  paint_silo: { build: Splat.paintSilo, variants: 2, tints: poured },
+  paint_vat: { build: Splat.paintVat, variants: 2, tints: poured },
+  forklift: { build: Splat.forklift, variants: 2 },
+  big_pipe: { build: Splat.bigPipe, variants: 2, tints: poured },
+  brick_corner: { build: Splat.brickCorner, variants: 3 },
+  drum_stack: { build: Splat.drumStack, variants: 3, tints: poured },
+  tin_pile: { build: Splat.tinPile, variants: 3 },
+  conveyor: { build: Splat.conveyor, variants: 2 },
+  fort: { build: Splat.fort, variants: 3 },
+  works_walk: { build: Works.worksWalk, variants: 4, tints: poured },
+  works_hall: { build: Works.worksHall, variants: 3 },
+  works_gate: { build: Works.worksGate },
+  works_tin: { build: Works.worksTin },
+  works_chimney: { build: Works.worksChimney, tints: poured },
+  works_tower: { build: Works.worksTower },
+  works_tins: { build: Works.worksTins },
+  works_tank: { build: Works.worksTank, variants: 2, tints: poured },
+  works_lid: { build: Works.worksLid },
+  works_brush: { build: Works.worksBrush },
+  splat_net: { build: Works.splatNet, variants: 5, shadow: false },
   paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
   titan_orange: { build: Titans.titanOrange },
   titan_blue: { build: Titans.titanBlue },

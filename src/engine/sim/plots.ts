@@ -39,8 +39,8 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
-  // The paintball field in the hills behind Saltmere. The bus stops in front of its gate.
-  splatter: { place: 'splatter', x: PARK.x, z: PARK.z, w: 128, d: 128, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
+  // The paintball field in the hills behind Saltmere, and the ruined factory round it, most of which is in the north. The bus stops in front of its gate.
+  splatter: { place: 'splatter', x: -302, z: -88, w: 144, d: 184, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
   /** The Harvest Cathedral with the scarecrow in it, off the coast road in the west, with some level ground round it. */
   crowfield: {
