@@ -141,7 +141,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, game, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -153,7 +153,7 @@ export class Stage {
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
-    this.traffic.update(dt, time, people, brawls, game?.id === 'bulls');
+    this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls');
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others);

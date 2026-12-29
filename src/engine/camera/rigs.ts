@@ -213,6 +213,9 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
   return { from: end(from, (r * 2 + 8) * out, h + 3), to: end(to, (r * 1.7 + 5) * out, h * 0.6 + 1.5) };
 };
 
+/** Measured from the middle of Gramophone Green. */
+const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.green.y + y, PLOTS.green.z + z);
+
 /** Measured from the middle of the meadow. */
 const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
 
@@ -285,6 +288,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(3, 3.2, 37.6), at: V(14, 1.4, 43) }, to: { eye: V(9, 2.4, 37.4), at: V(18, 1.3, 43.6) } },
     // Over the houses in the north, where the track goes round behind them.
     { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
+  ],
+  busstation: [
+    // Along the row of buses, over the people upstairs, and from the front.
+    { from: { eye: V(74, 7.5, 27), at: V(56, 2.4, 31.5) }, to: { eye: V(58, 5.6, 26.6), at: V(42, 2.4, 31.5) } },
+    { from: { eye: V(27, 2.2, 28.4), at: V(44, 2, 31.4) }, to: { eye: V(30, 4.4, 27.4), at: V(46, 2.4, 31.4) } },
+  ],
+  green: [
+    // Over the buses to the gramophone, and round it from the side.
+    { from: { eye: G(-24, 17, 58), at: G(0, 6, 0) }, to: { eye: G(-8, 11, 44), at: G(0, 7, 0) } },
+    { from: { eye: G(42, 6, 26), at: G(0, 7, -2) }, to: { eye: G(34, 9, 34), at: G(0, 7, -2) } },
   ],
   scrapyard: [
     // In through the gate, under the sign.

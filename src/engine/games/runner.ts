@@ -1,4 +1,5 @@
 import type { GameBoard } from '../../shared';
+import { Buses } from '../coach/buses';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
@@ -52,9 +53,11 @@ export class Games {
 
   /** What a game gets to work with. */
   private lent: GameHost;
+  readonly buses: Buses;
 
   constructor(private host: RunnerHost) {
     this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() } }) as GameHost;
+    this.buses = new Buses(host);
   }
 
   // --- Entering -----------------------------------------------------------
@@ -75,6 +78,7 @@ export class Games {
     if (this.stage !== 'gathering' || c.arena || c.game) return;
     const meet = this.rules!.meet(joined.size - 1, this.lent);
     this.meets.set(c.id, meet);
+    if (this.rules!.bus) return this.byBus(c, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
     if (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
     const p = this.take(c, meet);
@@ -82,6 +86,30 @@ export class Games {
     p.doing = `on the way to ${this.name}`;
     host.send(p, meet.node, [meet], HASTE);
   }
+
+  /** To a game out of town. Those who can't be at the station in time are among the crowd that gets off at the other end. */
+  private byBus(c: Character, meet: Meeting) {
+    const { buses, host } = this, there = host.time >= buses.trip!.there;
+    if (!there && (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || !buses.canCatch(c))) return;
+    const p = this.take(c, meet);
+    p.task = 'coming';
+    if (there) buses.stepOff(p, host.random());
+    else buses.walk(p);
+  }
+
+  /** The buses are there, and so is everybody who entered. */
+  private allOff() {
+    for (const id of this.open!.joined) {
+      const c = this.host.characters[id];
+      if (c.game || c.arena) continue;
+      const p = this.take(c, this.meets.get(id)!);
+      p.task = 'coming';
+      this.buses.stepOff(p, 0);
+      p.bus!.at = Infinity;
+    }
+    this.came = true;
+  }
+  private came = false;
 
   private meets = new Map<number, Meeting>();
 
@@ -111,8 +139,13 @@ export class Games {
     return p;
   }
 
-  /** Brings someone to the start on a beam of light. */
+  /** Brings someone to the start: on a beam of light, or off the last bus. */
   private fetch(p: Player, delay: number) {
+    if (this.rules!.bus) {
+      p.task = 'dropping';
+      this.buses.stepOff(p, delay);
+      return;
+    }
     const { x, y, z, heading } = p.meet;
     this.host.put(p, x, y, z, heading);
     p.task = 'dropping';
@@ -133,6 +166,11 @@ export class Games {
     this.entered = 0;
     this.meets.clear();
     this.setStage('gathering');
+    // Whoever is still on the way home from the last game is home now.
+    for (const p of this.players) this.letGo(p);
+    this.players = [];
+    this.came = false;
+    if (this.rules.bus) this.buses.open(this.rules.bus, event.start, this.rules.way);
     const seconds = event.start - host.time;
     this.volunteers = host.characters
       .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.sociable / 300)
@@ -159,7 +197,8 @@ export class Games {
       if (!c.game && !c.arena) this.take(c, this.meets.get(id) ?? rules!.meet(this.players.length, this.lent)).task = 'dropping';
     }
     for (const p of this.players) {
-      if (p.task === 'dropping') this.fetch(p, host.random() * 1.2);
+      if (p.bus) p.task = 'dropping';
+      else if (p.task === 'dropping') this.fetch(p, host.random() * 1.2);
       else p.task = 'playing';
     }
     this.entered = this.players.length;
@@ -186,12 +225,18 @@ export class Games {
   }
 
   private sendHome() {
-    const { home } = this.rules!;
+    const { home, bus } = this.rules!;
+    if (bus) this.buses.leave();
     for (const p of this.players) {
       p.health = null;
       p.held = undefined;
       p.shot = null;
       p.paint = null;
+      if (bus) {
+        p.task = 'leaving';
+        this.buses.home(p);
+        continue;
+      }
       if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';
@@ -203,6 +248,7 @@ export class Games {
   }
 
   private letGo(p: Player) {
+    p.bus = null;
     p.c.game = null;
     this.host.resume(p.c);
   }
@@ -222,6 +268,7 @@ export class Games {
     const { time } = host;
     if (stage === 'gathering') while (this.volunteers.length && this.volunteers[0].at <= time) this.join(host.characters[this.volunteers.shift()!.id]);
     if (this.forgiving && time - this.stageAt >= EVENT_TIMING.forgives) this.closeEntries();
+    if (stage === 'gathering' && this.rules!.bus && !this.came && time >= this.buses.trip!.there) this.allOff();
     for (const p of this.players) if (p.task !== 'playing') this.move(p, dt);
     if (this.players.some((p) => p.c.game !== p)) this.players = this.players.filter((p) => p.c.game === p);
     if (stage === 'playing' || stage === 'won') this.game!.step(dt);
@@ -236,6 +283,13 @@ export class Games {
   private move(p: Player, dt: number) {
     const { c } = p, { host } = this;
     const age = host.time - p.since;
+    if (p.bus) {
+      if (!this.buses.step(p, dt)) return;
+      p.bus = null;
+      if (p.task === 'leaving') return this.letGo(p);
+      p.task = p.task === 'dropping' ? 'playing' : 'waiting';
+      p.doing = `waiting for ${this.name} to begin`;
+    }
     switch (p.task) {
       case 'coming':
         if (host.stride(p, dt)) {

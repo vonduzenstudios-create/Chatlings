@@ -7,6 +7,7 @@ import * as A from './arena';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
+import * as G from './gramophone';
 import * as H from './houses';
 import * as Forge from './forge';
 import * as K from './kitchen';
@@ -83,6 +84,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   monument: { build: S.monument },
   string_lights: { build: S.stringLights },
+  gramophone: { build: G.gramophone },
+  record_stage: { build: G.recordStage },
 
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
@@ -177,6 +180,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   pack_table: { build: Trade.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
+  tour_bus: { build: V.tourBus, tints: (r) => ({ primary: r.pick([0xd9483b, 0x2f8f93, 0xf0913a]), secondary: 0xf2bd3e }) },
   car: { build: V.car, variants: 3, tints: painted },
   tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
   train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },

@@ -3,7 +3,7 @@ import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
-import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, type Cover } from './field';
+import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, wayFromGate, type Cover } from './field';
 
 /**
  * Paintball at Splatter Park. If everybody can be shared out evenly over five teams there are five, or else four, three or two.
@@ -89,6 +89,8 @@ export const PAINTBALL: GameRules = {
     const { x, z } = waitingAt(i);
     return { x, y: 0, z, node: host.world.spots.splatter[0].node, heading: Math.atan2(PARK.x - x, PARK.z - z) };
   },
+  bus: 'splatter',
+  way: wayFromGate,
   start: (host, players) => new Paintball(host, players),
 };
 

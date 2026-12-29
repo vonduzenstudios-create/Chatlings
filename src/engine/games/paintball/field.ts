@@ -138,3 +138,63 @@ export const baseOf = (team: number, teams: number, r: number) => {
 
 /** Five teams if everybody can be shared out evenly, or else four, three or two. Null when it doesn't come out even with any of them. */
 export const teamsFor = (players: number): number | null => [5, 4, 3, 2].find((n) => players % n === 0 && players >= n * 2) ?? null;
+
+type Point = { x: number; z: number };
+const isClear = (a: Point, b: Point) => {
+  const dx = b.x - a.x, dz = b.z - a.z, far = Math.hypot(dx, dz) || 1, steps = Math.ceil(far / 1.3);
+  for (let i = 0; i <= steps; i++) for (const o of blocksNear(a.x + (dx * i) / steps, a.z + (dz * i) / steps)) {
+    const k = Math.min(1, Math.max(0, ((o.x - a.x) * dx + (o.z - a.z) * dz) / (far * far)));
+    if (Math.hypot(a.x + dx * k - o.x, a.z + dz * k - o.z) < o.r + 0.3) return false;
+  }
+  return true;
+};
+
+/** Just inside the gate. */
+const INSIDE: Point = { x: PARK.x, z: PARK.z + PARK.r + 1 };
+/** Points all over the park, each with the one to go to next on the shortest way to the gate. Worked out once, when somebody first needs it. */
+let trail: { at: Point; next: number; far: number }[] | null = null;
+function makeTrail() {
+  const step = 4, points: Point[] = [INSIDE];
+  for (let x = -PARK.r; x <= PARK.r; x += step) for (let z = -PARK.r; z <= PARK.r; z += step) {
+    const at = { x: PARK.x + x, z: PARK.z + z };
+    if (Math.hypot(x, z) <= PARK.r + 2 && isFree(at.x, at.z)) points.push(at);
+  }
+  const made = points.map((at, i) => ({ at, next: 0, far: i ? Infinity : 0 })), open = new Set(made);
+  while (open.size) {
+    let a = made[0], least = Infinity;
+    for (const p of open) if (p.far < least) [a, least] = [p, p.far];
+    if (least === Infinity) break;
+    open.delete(a);
+    for (const b of open) {
+      const d = Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z);
+      if (d < step * 1.6 && a.far + d < b.far && isClear(a.at, b.at)) [b.far, b.next] = [a.far + d, made.indexOf(a)];
+    }
+  }
+  return made;
+}
+
+/** What to run past on the way from the gate to a spot in the park, so that nobody runs through anything. */
+export function wayFromGate(x: number, z: number): Point[] {
+  const to = { x, z };
+  if (isClear(to, INSIDE)) return [INSIDE];
+  trail ??= makeTrail();
+  let from = -1, least = Infinity;
+  trail.forEach(({ at, far }, i) => {
+    const d = far + Math.hypot(at.x - x, at.z - z) * 1.2;
+    if (d < least && Math.hypot(at.x - x, at.z - z) < 9 && isClear(at, to)) [from, least] = [i, d];
+  });
+  if (from < 0) return [INSIDE];
+  const all = [to];
+  for (let i = from; ; i = trail[i].next) {
+    all.push(trail[i].at);
+    if (!i) break;
+  }
+  // Straight on, past every point that doesn't have to be there.
+  const way: Point[] = [];
+  for (let i = 0; i < all.length - 1; ) {
+    let k = all.length - 1;
+    while (k > i + 1 && !isClear(all[i], all[k])) k--;
+    way.push(all[(i = k)]);
+  }
+  return way.reverse();
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../sim/sim';
 import { groundHeight } from '../../sim/land';
-import { baseOf, blocksNear, COVERS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt } from './field';
+import { baseOf, blocksNear, COVERS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt, wayFromGate } from './field';
 import type { Paintball } from './paintball';
 
 /** Everybody types !paintball, and the game begins. */
@@ -30,6 +30,25 @@ describe('Splatter Park', () => {
     expect(inTheWay(can.x - 6, can.z, can.x + 6, can.z, TALL)?.block.cover).toBe(0);
     expect(inTheWay(can.x - 6, can.z + 6, can.x - 5, can.z + 6, TALL)).toBeNull();
     expect(blocksNear(can.x, can.z)).toContain(can.blocks[0]);
+  });
+});
+
+describe('the way from the bus', () => {
+  it('is short enough for everybody to be there when the teams are drawn', () => {
+    const { sim, game } = play(80, 6, 30);
+    while (game.part === 'land') sim.tick(0.5);
+    expect(game.fighters.filter((f) => f.p.task === 'playing').length).toBeGreaterThan(game.fighters.length * 0.9);
+  });
+
+  it('goes round things, there and back', () => {
+    const spots = [...Array.from({ length: 300 }, (_, i) => waitingAt(i)), ...Array.from({ length: 40 }, (_, i) => ({ x: PARK.x + Math.sin(i) * 57.5, z: PARK.z + Math.cos(i) * 57.5 }))];
+    for (const spot of spots.filter((p) => isFree(p.x, p.z))) {
+      let at: { x: number; z: number } = { x: PARK.x, z: PARK.z + PARK.fence };
+      for (const next of [...wayFromGate(spot.x, spot.z), spot]) {
+        for (let k = 0; k <= 1; k += 0.02) expect(isFree(at.x + (next.x - at.x) * k, at.z + (next.z - at.z) * k, 0.2), `to ${spot.x}, ${spot.z}`).toBe(true);
+        at = next;
+      }
+    }
   });
 });
 
@@ -74,7 +93,8 @@ describe('paintball', () => {
     // Everybody else went out on a single hit.
     expect(game.fighters.reduce((s, f) => s + f.splats, 0)).toBe(n - winners.filter((f) => f.alive).length);
     for (const f of game.fighters) expect(Math.hypot(f.x - PARK.x, f.z - PARK.z), f.task).toBeLessThan(PARK.fence);
-    sim.tick(25);
+    // Home by bus.
+    for (const until = sim.time + 200; sim.time < until && sim.characters.some((c) => c.game); ) sim.tick(1);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
   }, 60_000);
 });
