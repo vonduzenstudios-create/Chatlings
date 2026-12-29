@@ -7,6 +7,7 @@ import type { Sailor } from '../sea/sailor';
 import type { Work } from './smithing';
 import type { Dress, Player } from '../games/game';
 import type { Guest } from '../fair/fair';
+import type { Visitor } from '../skate/park';
 import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
 import type { Summon } from '../taming/summons';
@@ -181,6 +182,8 @@ export interface Character {
   bestLap: number;
   /** Set while they are at Whirligig Pier for a ride, which moves them. */
   fun: Guest | null;
+  /** Set while they are at the Deep End to skate, which moves them. */
+  skating: Visitor | null;
   /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
   care: Care | null;
   fightsWon: number;
@@ -192,6 +195,6 @@ export interface Character {
 /** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */
-export const isAboard = ({ fun }: Character) => !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');
+export const isAboard = ({ fun, skating }: Character) => (!!skating && skating.stage !== 'wait') || !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');
 /** Not out on the streets of the town, so nobody has to step aside for them. */
 export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || isAboard(c) || (c.game !== null && !(c.game.inTown && c.game.visible));

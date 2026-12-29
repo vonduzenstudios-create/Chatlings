@@ -1,6 +1,6 @@
 import type { Rng } from '../sim/rng';
 import { between } from '../sim/rng';
-import { clamp, ease, FLAT, inPool, LIP, POOL, profile, turnBetween, waterQ, type At } from './pool';
+import { clamp, ease, FLAT, FOAM, inPool, LIP, POOL, profile, SPOUT, turnBetween, waterQ, type At } from './pool';
 
 /**
  * How people skate in the Deep End, for the event and for everybody who comes by on an ordinary day. The whole pack goes round
@@ -118,6 +118,30 @@ export function poseFor(s: Skater): SkatePose {
   if (s.hop > 0) return 'skate-grab';
   // Everybody bends their knees for the wall.
   return s.q > FLAT + 2 ? 'skate-low' : s.style;
+}
+
+/** Somebody who has fallen: off the wall, along the floor, and slowly round to the plughole. `age` is seconds since they fell. */
+export function slideDown(s: Skater, age: number, dt: number): At {
+  const wall = s.q > FLAT;
+  if (wall) s.vq -= 9.8 * (s.q > LIP ? 1 : Math.sin((s.q - FLAT) / POOL.bend)) * dt;
+  else {
+    // Down the slope to the plughole, slowly at first and round and round at the end.
+    s.vq += (clamp(-(3 + age * 1.1), -8.5, 0) - s.vq) * Math.min(1, 1.5 * dt);
+    s.va += (2.6 - s.va) * Math.min(1, 1.1 * dt);
+  }
+  s.q += s.vq * dt;
+  s.a += (s.va / Math.max(1.6, profile(s.q).r)) * dt;
+  s.heading = s.a + Math.atan2(s.va, s.vq);
+  const at = inPool(Math.max(0.5, s.q), s.a);
+  if (!wall && age < 0.7) at.y += 1.1 * Math.sin((Math.PI * age) / 0.7);
+  return at;
+}
+
+/** Out of the overflow in a high curve, and into the foam. `way` is how far to the side, from -1 to 1, and `k` how far along. */
+export function outOfThePipe(id: number, way: number, k: number): At {
+  const side = way * FOAM.r * 0.55, far = 0.55 + 0.35 * ((id * 0.37) % 1);
+  const to = { x: SPOUT.x + (FOAM.x - SPOUT.x) * 2 * far + Math.cos(SPOUT.a) * side, z: SPOUT.z + (FOAM.z - SPOUT.z) * 2 * far - Math.sin(SPOUT.a) * side };
+  return { x: SPOUT.x + (to.x - SPOUT.x) * k, y: SPOUT.y - 0.6 + (0.7 - SPOUT.y) * k + 8.8 * k * (1 - k), z: SPOUT.z + (to.z - SPOUT.z) * k };
 }
 
 const CELL = 1.6, ROOM = 1.25;

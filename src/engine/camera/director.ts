@@ -28,6 +28,7 @@ import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
+import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
@@ -74,7 +75,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -873,6 +874,7 @@ export class Director {
       return rig && { kind: 'deck', subjects: ids.slice(0, 1), rig, seconds, weight, place: () => p.place, caption, tagRange: 20, wide: false };
     }
     if (p.seat) return this.rideShot(op, p, p.seat, caption, weight);
+    if (isInPool(p)) return { kind: 'pool', subjects: ids.slice(0, 1), rig: skaterRig(s, p.id), seconds: 7 + random() * 3, weight, place: () => p.place, caption, tagRange: 24, wide: false };
     const turn = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.07);
     const f = focusOf(s, ids, new THREE.Vector3());
 

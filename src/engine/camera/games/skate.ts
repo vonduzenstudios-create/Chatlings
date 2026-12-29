@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
+import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { STEPS, type SkateFacts, READY } from '../../games/skate/skate';
 import { angleOf, clamp, ease, FLAT, FOAM, HOME_A, LIFT, liftY, outOf, POOL, profile, rideAt, round, TOWER, turnBetween } from '../../skate/pool';
@@ -82,7 +83,7 @@ function fromAbove(s: Surroundings): Rig {
 }
 
 /** Somebody in the bowl, filmed from its middle. `ahead` is metres round the pool in front of them, `inside` how much nearer to the middle. */
-function inside(g: GameStatus, s: Surroundings, id: number, o: { ahead: number; inside: number; up: number; fov: number; look?: number }): Rig {
+function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: number; inside: number; up: number; fov: number; look?: number }): Rig {
   const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), eye = new THREE.Vector3();
   let first = true, way = 0, before = angleOf(p.x, p.z);
   return {
@@ -97,7 +98,7 @@ function inside(g: GameStatus, s: Surroundings, id: number, o: { ahead: number; 
       goal.set(near.x + dx, 0, near.z + dz);
       const far = outOf(goal.x, goal.z);
       if (far > POOL.r - 2.5) goal.set(POOL.x + (goal.x - POOL.x) * (POOL.r - 2.5) / far, 0, POOL.z + (goal.z - POOL.z) * (POOL.r - 2.5) / far);
-      goal.y = Math.max(profile(Math.min(far, FLAT)).y + (far > FLAT ? 3 : 0.7), at.y * 0.75 + o.up, wet(g) ? 7.4 : 0);
+      goal.y = Math.max(profile(Math.min(far, FLAT)).y + (far > FLAT ? 3 : 0.7), at.y * 0.75 + o.up, over() ? 7.4 : 0);
       if (first || eye.distanceTo(goal) > 14) eye.copy(goal); else eye.lerp(goal, softly(dt, 0.4));
       first = false;
       out.eye.copy(eye);
@@ -107,6 +108,11 @@ function inside(g: GameStatus, s: Surroundings, id: number, o: { ahead: number; 
     },
   };
 }
+
+/** Is this somebody on a board in the bowl, or on the way down the plughole? Cameras for the street would end up under the floor. */
+export const isInPool = (p: Person) => p.y > 0.5 && outOf(p.x, p.z) < POOL.r + 0.3;
+/** Whoever skates there between events. */
+export const skaterRig = (s: Surroundings, id: number): Rig => inside(() => false, s, id, s.random() < 0.5 ? { ahead: 5, inside: 4.8, up: 1.2, fov: 46 } : { ahead: 2.6, inside: 8, up: 1.6, fov: 44 });
 
 /** Stays where it is and turns after somebody. */
 function watch(s: Surroundings, id: number, eye: Vec3, fov: [number, number], o: { drift?: [number, number, number]; softly?: number; seconds?: number } = {}): Rig {
@@ -254,13 +260,13 @@ export const SKATE_CAMERA: GameCamera = {
   },
 
   spot(spot, g, s) {
-    const [id] = spot.subjects, side = s.random();
+    const [id] = spot.subjects, side = s.random(), over = () => wet(g);
     switch (spot.kind) {
       case 'spat': return watch(s, id, { x: FOAM.x - 13.5, y: 4.4, z: FOAM.z - 8.5 }, [52, 40], { drift: [0, -0.2, 0], seconds: 2.6 });
-      case 'air': return inside(g, s, id, { ahead: 4, inside: 9, up: 1.4, fov: 50 });
-      case 'crash': case 'fall': return inside(g, s, id, { ahead: 4.5, inside: 6.5, up: 1.6, fov: 50, look: -0.2 });
-      case 'cling': return inside(g, s, id, { ahead: 4, inside: 10, up: 5, fov: 48, look: -0.9 });
-      default: return side < 0.5 ? inside(g, s, id, { ahead: 5, inside: 4.5, up: 1.1, fov: 46 }) : inside(g, s, id, { ahead: 2.4, inside: 6.5, up: 0.9, fov: 46 });
+      case 'air': return inside(over, s, id, { ahead: 4, inside: 9, up: 1.4, fov: 50 });
+      case 'crash': case 'fall': return inside(over, s, id, { ahead: 4.5, inside: 6.5, up: 1.6, fov: 50, look: -0.2 });
+      case 'cling': return inside(over, s, id, { ahead: 4, inside: 10, up: 5, fov: 48, look: -0.9 });
+      default: return side < 0.5 ? inside(over, s, id, { ahead: 5, inside: 4.5, up: 1.1, fov: 46 }) : inside(over, s, id, { ahead: 2.4, inside: 6.5, up: 0.9, fov: 46 });
     }
   },
 };

@@ -5,10 +5,10 @@ import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between, pick } from '../../sim/rng';
 import {
-  airTime, angleOf, clamp, ease, FINALISTS, FLAT, FLOOD, FOAM, HOME_A, inPool, LANDS, LIFT, liftY, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
+  airTime, angleOf, clamp, ease, FINALISTS, FLAT, FLOOD, HOME_A, inPool, LANDS, LIFT, liftY, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
   STAIRS, TAKES_OFF, upTo, waitsAt, waterQ, waterY,
 } from '../../skate/pool';
-import { halfFor, HOP, newSkater, poseFor, roll, skate, spread, whereIs, type Pack, type Skater, type Trick } from '../../skate/skater';
+import { halfFor, HOP, newSkater, outOfThePipe, poseFor, roll, skate, slideDown, spread, whereIs, type Pack, type Skater, type Trick } from '../../skate/skater';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 
 /**
@@ -32,14 +32,13 @@ const SAVES = 0.34;
 /** Chance that a body on the floor takes the legs from under somebody who skates into it. Otherwise they jump over it. */
 const BOWLS = 0.45;
 /** The most that skills do, at 1000 in all of Running, Toughness and Luck: this much less likely to be the next to fall, and to land badly. */
-const TILT = 0.3;
+const TILT = 0.15;
 /** Seconds of "four left", of the way up, and of each part of a jump. */
 export const STEPS = 1.4;
 const CUT = 3.6, LANDED = 2.6, SCORED = 4.2;
 export const UP = 7.4;
 /** Metres over the rim of the jumps off the tower. */
 const HIGH: [number, number] = [8, 13];
-const GRAVITY = 9.8;
 /** Metres per second on the way back up from the foam. */
 const RUNS = 5;
 
@@ -363,20 +362,9 @@ export class Skate implements Game {
         break;
       }
       case 'fall': case 'slide': {
-        const { r: far } = profile(s.q), wall = s.q > FLAT;
-        if (wall) s.vq -= GRAVITY * (s.q > LIP ? 1 : Math.sin((s.q - FLAT) / POOL.bend)) * dt;
-        else {
-          // Down the slope to the plughole, slowly at first and round and round at the end.
-          s.vq += (clamp(-(3 + age * 1.1), -8.5, 0) - s.vq) * Math.min(1, 1.5 * dt);
-          s.va += (2.6 - s.va) * Math.min(1, 1.1 * dt);
-        }
-        s.q += s.vq * dt;
-        s.a += (s.va / Math.max(1.6, far)) * dt;
-        const at = inPool(Math.max(0.5, s.q), s.a);
-        if (r.task === 'fall') at.y += Math.max(0, 1.1 * Math.sin(Math.PI * Math.min(1, age / 0.7)) * Number(!wall));
+        const at = slideDown(s, r.task === 'fall' ? age : age + 0.75, dt);
         if (r.task === 'fall' && age > 0.75 && s.q < FLAT + 4) this.set(r, 'slide');
         if (pack.water !== null && at.y < pack.water && r.task === 'slide') this.set(r, 'swept');
-        s.heading = s.a + Math.atan2(s.va, s.vq);
         [pose, doing] = r.task === 'fall' ? ['tumble', 'flying through the air'] : ['slide', 'sliding down to the plughole'];
         if (s.q < POOL.hole + 0.2) this.down(r);
         [c.x, c.y, c.z, c.heading] = [at.x, at.y, at.z, s.heading];
@@ -413,11 +401,8 @@ export class Skate implements Game {
       }
       // falls through
       case 'spat': {
-        const k = clamp((time - r.since) / SPAT, 0, 1), side = r.way * FOAM.r * 0.55;
-        const dx = Math.cos(SPOUT.a), dz = -Math.sin(SPOUT.a), far = 0.55 + 0.35 * ((c.id * 0.37) % 1);
-        const to = { x: SPOUT.x + (FOAM.x - SPOUT.x) * 2 * far + dx * side, z: SPOUT.z + (FOAM.z - SPOUT.z) * 2 * far + dz * side };
-        const land = 0.1, y = SPOUT.y - 0.6 + (land - SPOUT.y + 0.6) * k + 4 * 2.2 * k * (1 - k);
-        [c.x, c.y, c.z] = [SPOUT.x + (to.x - SPOUT.x) * k, y, SPOUT.z + (to.z - SPOUT.z) * k];
+        const k = clamp((time - r.since) / SPAT, 0, 1), at = outOfThePipe(c.id, r.way, k);
+        [c.x, c.y, c.z] = [at.x, at.y, at.z];
         c.heading = SPOUT.a;
         [pose, doing] = ['tumble', 'flying out of the overflow'];
         if (k === 1) this.set(r, 'foam', time + between(random, 0.7, 2));

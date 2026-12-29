@@ -9,7 +9,7 @@ export type CommandName =
   | 'statues'
   | 'pull'
   | 'shred'
-  | 'ride';
+  | 'ride' | 'skate';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -53,6 +53,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   ride: { ready: true, activity: 'ride', help: 'Ride the rollercoaster at Whirligig Pier, then carry on' },
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
+  skate: { ready: true, activity: 'skate', help: 'Skate a few rounds in the Deep End, then carry on' },
   shred: { ready: true, activity: null, help: 'Drop into the Deep End, and be the last one still on a skateboard' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
   pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
