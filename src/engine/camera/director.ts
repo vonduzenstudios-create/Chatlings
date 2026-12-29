@@ -31,6 +31,7 @@ import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
+import { liftPart, liftShot, type LiftPart } from './liftShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -301,7 +302,7 @@ export class Director {
     if (game) {
       if (game.stage !== 'gathering') return this.camera?.opening(game, this.feed.time) ?? null;
       const left = event.startsAt - this.feed.time;
-      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : busPart(this.status.trip, event.startsAt, this.feed.time);
+      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : this.camera?.lift ? liftPart(event.startsAt, this.feed.time) : busPart(this.status.trip, event.startsAt, this.feed.time);
     }
     const startsIn = event.startsAt - this.feed.time;
     return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);
@@ -752,8 +753,8 @@ export class Director {
     const { name, command, startsAt } = this.status.event!;
     const camera = this.camera, meets = camera?.meets ?? TOWN;
     const latest = () => this.status.game;
-    if (part.startsWith('bus-')) {
-      const { rig, place, caption } = busShot(part as BusPart, this.around, this.status.trip!);
+    if (part.startsWith('bus-') || part.startsWith('lift-')) {
+      const { rig, place, caption } = part.startsWith('bus-') ? busShot(part as BusPart, this.around, this.status.trip!) : liftShot(part as LiftPart, this.around);
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'

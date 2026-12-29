@@ -81,7 +81,7 @@ describe('what goes with the picture', () => {
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
     expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
-    expect(groundUnder({ x: 0, y: -0.1, z: 70 }, 'ice')).toBe('iceStep');
+    expect(groundUnder({ x: 250, y: 46, z: -230 }, 'ice')).toBe('iceStep');
     expect(groundUnder({ x: 292, y: 15, z: -38 }, 'chairs')).toBe('wood');
   });
 
@@ -160,11 +160,11 @@ it('breaks each floe once, in time, and not too many of them', () => {
   const note = (name: string, wait = 0) => heard.push([name, Number((time + wait).toFixed(1))]);
   const ice = new IceSounds({ duck: () => {} } as unknown as Desk, { announce: (name: string, _: number, wait: number) => note(name, wait), at: (_: unknown, name: string, _p: unknown, _l: number, _r: number, wait: number) => note(name, wait) } as unknown as TownSounds);
   const run = (seconds: number, facts: object) => {
-    const all = { seed: 5, players: 20, breaks: [], freezesAt: 300.2, shelfGoesAt: 1e9, bolt: null, ...facts };
+    const all = { seed: 5, players: 20, breaks: [], cracksAt: 300.2, shelfGoesAt: 1e9, closesAt: 1e9, bolt: null, ...facts };
     for (const end = time + seconds; time < end - 1e-6; time += 1 / 30) ice.update({ time, eye: { x: 0, y: 5, z: 60 }, status: { game: { id: 'ice', facts: all } } } as unknown as Scene);
     return heard.splice(0);
   };
-  expect(run(2, {})).toEqual([['frost', 300.2]]);
+  expect(run(2, {})).toEqual([['bolt', 300.2]]);
   expect(run(2, { breaks: [[4, 303.5]] })).toEqual([['iceCreak', 302.4], ['iceBreak', 303.5]]);
   expect(run(3, { breaks: [[4, 303.5]], bolt: { at: 305, x0: 0, z0: 0, x1: 1, z1: 1 } })).toEqual([['bolt', 305]]);
   expect(run(1, { breaks: Array.from({ length: 20 }, (_, i) => [i, 308]) }).filter(([name]) => name === 'iceBreak').length).toBeLessThan(7);

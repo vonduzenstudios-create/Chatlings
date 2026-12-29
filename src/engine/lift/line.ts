@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../shared';
-import { CROWN, onWay, STEPS } from '../sim/crown';
+import { CROWN, onWay } from '../sim/crown';
 
 /**
  * The cable car from the edge of town up to the Frozen Crown. It runs all day and all year. Where a cabin is follows from the
@@ -111,12 +111,3 @@ export function nextCabin(way: 'up' | 'down', from: number): { cabin: number; at
   const n = Math.ceil((from - AT[way].on) / EVERY);
   return { cabin: ((n % CABINS) + CABINS) % CABINS, at: AT[way].on + n * EVERY };
 }
-
-/** Somewhere on the platform where people wait for the way up or down, or get off: metres towards the middle of the line, and out from the cable. */
-export const platform = (way: 'up' | 'down', end: 'on' | 'off', along = 0, out = 2.1): Vec3 => {
-  const p = onCable(MARKS[way][end] + along), side = way === 'up' ? 1 : -1;
-  return { ...beside(p.t, side * (ASIDE + out)) };
-};
-
-/** On foot between the platforms at the top and the lake: past the big wheel, along the avenue, through the gate and down the steps. */
-export const AVENUE: Vec3[] = [onWay(94, 0, CROWN.terrace + 0.05), onWay(STEPS.top + 0.2, 0, CROWN.terrace + 0.05), onWay(65, 0, 0)];

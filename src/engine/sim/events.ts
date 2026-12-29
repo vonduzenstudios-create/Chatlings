@@ -39,7 +39,7 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
- * The gold rush needs time for a train ride, a game out of town for one by bus, and Crow Field for a walk along the coast.
+ * The gold rush needs time for a train ride, a game out of town for one by bus or cable car, and Crow Field for a walk along the coast.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
@@ -57,7 +57,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
   { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['green'], gathers: EVENT_TIMING.busGathers, prize: 'game of musical chairs' },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
-  { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'], prize: 'thin ice contest' },
+  { kind: 'game', gathers: EVENT_TIMING.busGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['crown'], prize: 'thin ice contest' },
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   // The whole field walks to the start, right by the town.

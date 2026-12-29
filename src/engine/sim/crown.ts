@@ -72,7 +72,7 @@ function top(a: number, r: number, side: number, out: number): number {
 /** The ground here and how much of it is the crown's, from 0 to 1. Null where the mountain ends. */
 export function crownAt(x: number, z: number): { y: number; share: number; r: number } | null {
   const dx = x - CROWN.x, dz = z - CROWN.z, r = Math.hypot(dx, dz);
-  if (r > CROWN.rim + 30 + FALLS_AWAY) return null;
+  if (r > 152) return null;
   const a = Math.atan2(dx, dz), s = Math.sin(CROWN.gate), c = Math.cos(CROWN.gate);
   const out = dx * s + dz * c, side = dx * c - dz * s;
   const rim = CROWN.rim + 14 * bump(between(CROWN.palace, a), 0.62) + 26 * bump(between(CROWN.falls, a), 0.5) + 6 * bump(between(CROWN.gate, a), 0.3) + 2.4 * Math.sin(a * 9 + 1) + 1.3 * Math.sin(a * 21);
@@ -80,6 +80,6 @@ export function crownAt(x: number, z: number): { y: number; share: number; r: nu
   if (r <= rim) return { y, share: 1, r };
   // Ribs of rock run down it. It is steepest at the top.
   const ribs = 1 + 0.26 * Math.sin(a * 13 + 0.7) + 0.14 * Math.sin(a * 29 + 2);
-  const down = ((r - rim) / FALLS_AWAY) * (1 + (ribs - 1) * ease(0, 8, r - rim));
+  const down = ((r - rim) / Math.min(FALLS_AWAY, 152 - rim)) * (1 + (ribs - 1) * ease(0, 8, r - rim));
   return down >= 1 ? null : { y, share: (1 - down) ** 1.5, r };
 }

@@ -89,10 +89,10 @@ function mainland(x: number, z: number): number {
   // Out of town the land rolls, and rises towards the hills. It stays low by the sea.
   const wild = 1 - smooth(-18, 26, z);
   h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
-  for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
-  // The Frozen Crown is a mountain by itself.
+  // The Frozen Crown is a mountain by itself. Everything around it is level all the same.
   const crown = crownAt(x, z);
   if (crown) h = lerp(h, crown.y, crown.share);
+  for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   const hill = hillAt(x, z);
   if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
   // The running track is level all the way round.

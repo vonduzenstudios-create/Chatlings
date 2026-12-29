@@ -12,19 +12,19 @@ function buildCrown(b: Builder) {
     const p = round(a, d, up);
     return b.put(model, p.x, p.z, { y: p.y, yaw: inwards(a), ...more });
   };
-  put('ice_palace', palace, 84, 0.3);
-  put('frozen_falls', falls, 87, 0);
+  put('ice_palace', palace, 87.5, 0.3, { scale: 1.2 });
+  put('frozen_falls', falls, 87.5, 0, { scale: 1.12 });
   put('ice_gate', gate, STEPS.top + 2.2, terrace);
   put('ice_steps', gate, STEPS.foot, 0);
   put('ice_terrace', gate, 84.6, terrace + 0.02);
   // The spires: a crown of them, tallest next to the palace and beside the gate.
-  const free = (a: number, wide: number) => [[gate, 0.27], [palace, 0.5], [falls, 0.36]].every(([at, room]) => Math.abs(between(at, a)) > room + wide);
-  const many = 26;
+  const free = (a: number, wide: number) => [[gate, 0.27], [palace, 0.53], [falls, 0.36]].every(([at, room]) => Math.abs(between(at, a)) > room + wide);
+  const many = 34;
   for (let i = 0; i < many; i++) {
     const a = gate + ((i + 0.5) / many) * Math.PI * 2;
     if (!free(a, 0)) continue;
-    const near = Math.min(...[gate, palace].map((at) => Math.abs(between(at, a)))), tall = near < 0.75;
-    put('ice_spire', a + (r() - 0.5) * 0.05, tall ? 87.5 : 86.5 + r() * 4, 0.6, { yaw: inwards(a) + (r() - 0.5) * 0.4, scale: tall ? 0.98 + r() * 0.08 : 0.55 + r() * 0.3, seed: i });
+    const near = Math.min(...[gate, palace].map((at) => Math.abs(between(at, a)))), tall = near < 0.72;
+    put('ice_spire', a + (r() - 0.5) * 0.05, tall ? 87.5 : 86.5 + r() * 4, 0.6, { yaw: inwards(a) + (r() - 0.5) * 0.4, scale: tall ? 0.8 + r() * 0.28 : 0.5 + r() * 0.34, seed: i });
   }
   // Smaller ones where the big ones leave room, and over the edge of the cliff.
   for (let i = 0; i < 46; i++) {

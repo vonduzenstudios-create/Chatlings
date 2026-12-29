@@ -41,6 +41,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
   // Along the railway to the mine, high up, with the town far below at the end.
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
+  // Up beside the cable car, over the gate, and round the lake to the palace.
+  { kind: 'aerial-crown', seconds: 15, fov: 50, eye: [V(120, 46, -66), V(150, 66, -112), V(181, 80, -150), V(214, 78, -186)], at: [V(172, 44, -150), V(196, 50, -180), V(232, 50, -226), V(262, 58, -266)] },
 ];
 
 /** `back` flies it the other way round. */

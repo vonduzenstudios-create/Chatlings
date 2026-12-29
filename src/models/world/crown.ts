@@ -8,7 +8,7 @@ import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
 
 /** From the heart of the ice to where the light goes through it. */
 const DEEP = 0x1f6fb4, BLUE = 0x4fa9dc, PALE = 0xa6dbf2, FROST = 0xe4f5fd, SNOW = 0xf6fafd;
-const SLATE = 0x5d6b7c, SLATE_DARK = 0x465364;
+const SLATE = 0x8595a6, SLATE_DARK = 0x6c7d90;
 const GOLD = metal(0xf0bd45, 0.7);
 /** Gold that the lamps shine on at night. */
 const gilt = (c: number): PaintSpec => ({ c, glow: Glow.ice, shine: 0.9 });
@@ -34,8 +34,14 @@ function faceted(s: Sculpt, sides: number, rings: readonly Ring[], o: { turn?: n
 /** One crystal of ice, dark blue at the foot and white at the tip. `lean` moves the tip. */
 function crystal(s: Sculpt, x: number, y: number, z: number, r: number, h: number, lean: V2 = [0, 0], seed = 0) {
   const at = (k: number) => ({ x: x + lean[0] * k, z: z + lean[1] * k, y: y + h * k });
-  const rings: Ring[] = [{ r: r * 0.86, ...at(0), c: DEEP }, { r, ...at(0.16), c: mix(DEEP, BLUE, 0.55) }, { r: r * 0.9, ...at(0.46), c: BLUE }, { r: r * 0.72, ...at(0.76), c: PALE }, { r: 0, ...at(1), c: SNOW }];
-  faceted(s, 6, s.mid ? rings : [rings[0], rings[2], rings[3], rings[4]], { turn: seed * 1.7, seed });
+  // Big ones get more steps from dark to light.
+  const steps = !s.mid ? 3 : h > 12 ? 7 : 4, rings: Ring[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const k = (i / steps) * 0.78, c = k < 0.42 ? mix(DEEP, BLUE, k / 0.42) : mix(BLUE, PALE, (k - 0.42) / 0.36);
+    rings.push({ r: r * (0.86 + 0.14 * Math.sin(Math.min(1, k * 5) * 1.57) - 0.3 * k), ...at(k), c });
+  }
+  rings.push({ r: 0, ...at(1), c: SNOW });
+  faceted(s, 6, rings, { turn: seed * 1.7, seed });
 }
 
 /** A heap of snow. */
