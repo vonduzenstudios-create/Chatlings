@@ -26,7 +26,7 @@ export function builtRig(s: Surroundings, id: ProjectId, floor: number): Rig {
     const eye = at(a + TURN * k, height(k));
     return openAir(s.blockers, eye, 1) && clearView(s.blockers, eye, { x: site.x, y: site.y + top + 1.5, z: site.z });
   })) ?? site.yaw - TURN / 2;
-  const reading = new THREE.Vector3(plaque.x + Math.sin(plaque.yaw + 0.16) * READ_FROM, plaque.y + 2.1, plaque.z + Math.cos(plaque.yaw + 0.16) * READ_FROM);
+  const reading = new THREE.Vector3(plaque.x + Math.sin(plaque.yaw + 0.16) * READ_FROM, plaque.y + 2.9, plaque.z + Math.cos(plaque.yaw + 0.16) * READ_FROM);
   const names = new THREE.Vector3(plaque.x, plaque.y + 1.3, plaque.z);
   return {
     move(t, _dt, out) {
