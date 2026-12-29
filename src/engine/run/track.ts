@@ -25,8 +25,6 @@ export const HALF = 2.3, STADIUM_HALF = 4.4;
 const WIDE = { before: 48, after: 7, widens: 15, narrows: 26 };
 /** On either side of it, for people to stand and to walk. Nothing may be planted within this many metres of the middle. */
 export const VERGE = 4.6;
-/** Where people who aren't running walk along it: just outside. */
-export const FOOTWAY = 3.1;
 
 /** Somewhere on the track, with the way it runs there. */
 export function onTrack(s: number, u: number) {
@@ -49,6 +47,9 @@ export function halfAt(s: number): number {
   const k = 1 - Math.min(1, Math.max(0, out));
   return HALF + (STADIUM_HALF - HALF) * k * k * (3 - 2 * k);
 }
+
+/** Where people who aren't running walk along it: just outside. */
+export const footwayAt = (s: number) => halfAt(s) + 0.8;
 
 /** Where the railway crosses it. */
 export interface Crossing {

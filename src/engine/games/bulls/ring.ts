@@ -21,8 +21,11 @@ export const RING_ROWS = { r: 16.95, rows: 7, deep: 0.86, rise: 0.52, y: 1.5 };
 export const RING_TOP = 12.6;
 /** The gatehouse, by its width, and where the bull's horns end. */
 export const GATEHOUSE = { half: 7.6, from: 18.4, to: 28, top: 11.5, horns: 32 };
+/** The stands and the arches are built in slices, all alike. */
+export const BAYS = 16;
 /** Half the angle that the gatehouse takes out of the ring. */
 export const GAP = 0.36;
+export const BAY = (Math.PI * 2 - GAP * 2) / BAYS;
 
 /** Metres into the ring, seen from the gate, and to the right of the middle. */
 export function inRing(ahead: number, right: number) {
@@ -35,8 +38,6 @@ export function ringSeats(): Seat[][] {
   const from = RING.gate + GAP, long = Math.PI * 2 - GAP * 2, parts = 4;
   return Array.from({ length: parts }, (_, i) => arcSeats({ x: RING.x, z: RING.z, from: from + (long * i) / parts + 0.02, to: from + (long * (i + 1)) / parts - 0.02, ...RING_ROWS }));
 }
-
-const angleFromGate = (x: number, z: number) => { const a = Math.atan2(x - RING.x, z - RING.z) - RING.gate; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
 
 /** Is there a wall or a stand here? The fence doesn't count, because people jump over it. */
 export function inBullring(x: number, z: number, margin = 0): boolean {
@@ -51,10 +52,9 @@ export const nearBullring = (x: number, z: number, margin: number) => Math.hypot
 
 /** What a camera can't look through: the stands in two steps with the arches behind them, and the gatehouse on either side of the way in and above it. */
 export function ringBlockers(): Blocker[] {
-  const out: Blocker[] = [], slices = 18, wide = (Math.PI * 2) / slices;
-  for (let i = 0; i < slices; i++) {
-    const a = RING.gate + (i + 0.5) * wide;
-    if (angleFromGate(RING.x + Math.sin(a), RING.z + Math.cos(a)) < GAP + 0.02) continue;
+  const out: Blocker[] = [], wide = BAY;
+  for (let i = 0; i < BAYS; i++) {
+    const a = RING.gate + GAP + (i + 0.5) * wide;
     out.push(askew(RING.x, RING.z, a, RING.front, 19.8, wide, 3.4), askew(RING.x, RING.z, a, 19.8, RING.back, wide, 5.4), askew(RING.x, RING.z, a, RING.back, RING.wall + 0.4, wide, RING_TOP));
   }
   const { half, from, to, top, horns } = GATEHOUSE, sin = Math.sin(RING.gate), cos = Math.cos(RING.gate);

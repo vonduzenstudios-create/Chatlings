@@ -8,7 +8,8 @@ import type { GameCamera } from './index';
 
 /**
  * How the town race is filmed: mostly from the track itself, just in front of whoever leads, because nothing stands in the way there.
- * Low behind the hurdles for the falls, over people's shoulders when they have to wait for the train, and at the line with a long lens.
+ * Low behind the hurdles for the falls, over people's shoulders when they have to wait for the train, and in the stadium from the stands,
+ * from the grass, and through the arch over the line.
  */
 
 /** Metres round the track from the start, to the right of the middle, and up. */
@@ -95,15 +96,42 @@ function atRails(s: Surroundings, id: number, side: number): Rig {
   };
 }
 
+/** From the top of the straight stand: the runners below, and the full house and the flame behind them. */
+function fromTheStand(s: Surroundings, id: number): Rig {
+  const track = follow(s, id, 0.7);
+  return {
+    move(t, dt, out) {
+      const p = onTrack(track(dt).s, 0);
+      out.eye.set(101.2, 8.2, -9 - t * 0.9);
+      out.at.set(mix(p.x, 116, 0.35), 3.4, mix(p.z, -20, 0.3));
+      out.fov = 62;
+    },
+  };
+}
+
+/** Low on the grass, with the straight stand and the arch behind whoever comes past. */
+function fromTheGrass(s: Surroundings, id: number): Rig {
+  const track = follow(s, id, 0.3);
+  return {
+    move(t, dt, out) {
+      const p = onTrack(track(dt).s, track(0).u);
+      out.eye.set(117.6 - t * 0.08, 1.15, -27.5);
+      out.at.set(p.x, 1.7, p.z);
+      out.fov = 50;
+    },
+  };
+}
+
 /** Waits beyond the finish with a long lens, and widens as they come closer. */
 function atTheLine(s: Surroundings, id: number): Rig {
   const track = follow(s, id, 0.5);
   return {
     move(t, dt, out) {
       const left = Math.max(2, -between(LAP, track(dt).s));
-      set(out.eye, at(LAP + 11.5, -1.5 + t * 0.1, 2.5));
-      set(out.at, at(LAP - left, 0, 1.2));
-      out.fov = mix(46, 17, Math.min(1, (left - 2) / 50));
+      const far = Math.min(1, (left - 2) / 50);
+      set(out.eye, at(LAP + 13.5, -1.5 + t * 0.1, 2.5));
+      set(out.at, at(LAP - left, 0, mix(2.4, 1.6, far)));
+      out.fov = mix(50, 19, far);
     },
   };
 }
@@ -132,7 +160,8 @@ const place = PLACE_NAMES.track;
 const LINE_UP = GO - 3.6;
 
 export const RACE_CAMERA: GameCamera = {
-  meets: { eye: at(12, 3.4, 3.2), at: at(-4, 0, 1.2), place },
+  // Over the hills behind the stadium, over the gate, and down to the people under the arch.
+  meets: { eye: at(12.5, 2.6, 3), at: at(-4, 0, 2.6), place, from: { x: 72, y: 64, z: -142 }, by: { x: 107.5, y: 31, z: -73 } },
 
   opening: ({ part }) => (part === 'race' ? null : part),
 
@@ -142,13 +171,12 @@ export const RACE_CAMERA: GameCamera = {
       place, caption: () => 'Everybody to the start line',
       title: (now) => ({ text: 'Once round the town', note: `${players(now.entered)}, ${Math.round(LAP)} metres` }),
       rig: {
-        // The whole town with the track round it, and down from there to the people at the start.
+        // The stadium in front of the town that they are about to run round. Then past the flame and over the roof, down to the grass in front of the start.
         move(t, _dt, out) {
-          const k = ease((t + since) / LINE_UP), end = at(15, 2.6, 3);
-          out.eye.set(mix(34, end.x, k), mix(105, end.y, k ** 0.8), mix(128, end.z, k));
-          const look = at(-4, 0, 1.2);
-          out.at.set(mix(-4, look.x, k), look.y, mix(-8, look.z, k));
-          out.fov = mix(56, 48, k);
+          const k = ease((t + since) / LINE_UP), a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k;
+          out.eye.set(a * 196 + b * 122 + c * 117.5, a * 62 + b * 46 + c * 3.2, a * 32 + b * -34 + c * -31.5);
+          out.at.set(mix(92, 109, k), mix(8, 3.6, k), mix(-34, -45, k));
+          out.fov = mix(50, 58, k);
         },
       },
     };
@@ -169,9 +197,9 @@ export const RACE_CAMERA: GameCamera = {
       rig: {
         // From beside the track, turning after them as they come past.
         move(t, _dt, out) {
-          set(out.eye, at(13, -3.5, 1.5));
-          set(out.at, at(Math.max(0, t - 0.6) * 4.1 - 1, 0, 1.1));
-          out.fov = 54;
+          set(out.eye, at(15, -3.6, 1.5));
+          set(out.at, at(Math.max(0, t - 0.6) * 4.1 - 1, 0, 2.3 - Math.min(1.1, t * 0.35)));
+          out.fov = 58;
         },
       },
     };
@@ -180,8 +208,8 @@ export const RACE_CAMERA: GameCamera = {
   wide(g, s) {
     const { lead, front } = factsOf(g);
     return {
-      // Nobody should see the finish from behind.
-      rig: lead > LAP - 30 ? atTheLine(s, front[0]) : helicopter(g, s, s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
+      // Nobody should see the finish from behind. On the way in there is the stand to look down from.
+      rig: lead > LAP - 24 ? atTheLine(s, front[0]) : lead > LAP - 78 ? fromTheStand(s, front[0]) : lead < 26 ? fromTheStand(s, front[0]) : helicopter(g, s, s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
       caption: (now) => {
         const { front: [first], lead, wonAt } = factsOf(now), { name } = s.people[first], left = Math.round(LAP - lead);
         return wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;
@@ -195,12 +223,12 @@ export const RACE_CAMERA: GameCamera = {
     switch (spot.kind) {
       case 'hurdle': return atHurdle(s, id, side);
       case 'train': return atRails(s, id, side);
-      case 'sprint': return atTheLine(s, id);
+      case 'sprint': return between(LAP, follow(s, id, 1)(0).s) < -22 && s.random() < 0.45 ? fromTheGrass(s, id) : atTheLine(s, id);
       case 'line': return {
         move(t, _dt, out) {
-          set(out.eye, at(LAP + 9 - t * 0.3, -3.4, 2));
-          set(out.at, at(LAP + 1, 0.4, 1.1));
-          out.fov = 52;
+          set(out.eye, at(LAP + 11 - t * 0.3, -3.6, 1.7));
+          set(out.at, at(LAP + 1, 0.4, 2.5));
+          out.fov = 56;
         },
       };
       case 'tumble': return along(s, id, { far: 5, side: side * 1.6, up: 1.1, fov: 46, look: 0 });

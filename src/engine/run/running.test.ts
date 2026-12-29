@@ -7,7 +7,7 @@ import { Sim } from '../sim/sim';
 import { groundHeight } from '../sim/land';
 import { onStreet } from '../sim/streets';
 import { makeWorld, onPlatform } from '../sim/world';
-import { FOOTWAY, HALF, HURDLES, LAP, onTrack, RAILWAY, TRACK, trackAt } from './track';
+import { footwayAt, HALF, halfAt, HURDLES, LAP, onTrack, RAILWAY, TRACK, trackAt } from './track';
 
 const say = (sim: Sim, name: string, command: 'birth' | 'run' | 'fish') => sim.hear({ userId: name, name, color: null, command })!;
 
@@ -22,12 +22,12 @@ describe('the track', () => {
   const world = makeWorld();
 
   it('is clear and level all the way round', () => {
-    const allowed = new Set(['hurdle', 'track_arch']);
+    const allowed = new Set(['hurdle', 'stadium_gate', 'finish_arch']);
     for (const p of world.placements) {
       const at = trackAt(p.x, p.z);
       if (!at || allowed.has(p.model)) continue;
       const { w, d } = MODELS[p.model as ModelId], half = p.model.startsWith('tree_') ? 0.5 : (Math.min(w, d) / 2) * p.scale;
-      expect(Math.abs(at.u) - half, `${p.model} at ${p.x}, ${p.z}`).toBeGreaterThan(HALF + 0.2);
+      expect(Math.abs(at.u) - half, `${p.model} at ${p.x}, ${p.z}`).toBeGreaterThan(halfAt(at.s) + 0.2);
     }
     for (const t of world.trees) expect(Math.abs(trackAt(t.x, t.z)?.u ?? 99)).toBeGreaterThan(HALF + 1);
     for (let s = 0; s < LAP; s += 2) {
@@ -48,10 +48,12 @@ describe('the track', () => {
   });
 
   it('has places to get off it', () => {
-    for (const n of world.lap) expect(Math.abs(trackAt(world.nodes[n].x, world.nodes[n].z)!.u - FOOTWAY)).toBeLessThan(0.1);
+    for (const n of world.lap) { const { s, u } = trackAt(world.nodes[n].x, world.nodes[n].z)!; expect(Math.abs(u - footwayAt(s))).toBeLessThan(0.1); }
     const out = world.lap.filter((n) => world.nodes[n].links.some((l) => !world.lap.includes(l.to)));
     expect(out.length).toBeGreaterThanOrEqual(6);
-    expect(onTrack(0, 1).z).toBeGreaterThan(TRACK.at(0).z);
+    // To the right is away from town, and everybody sets off to the north.
+    expect(onTrack(0, 1).x).toBeGreaterThan(TRACK.at(0).x);
+    expect(TRACK.at(5).z).toBeLessThan(TRACK.at(0).z);
   });
 });
 

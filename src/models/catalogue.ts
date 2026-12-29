@@ -146,11 +146,28 @@ export const MODELS = {
   cheese_arch: { w: 17.3, d: 1.8, h: 6, solid: false },
   /** Three side by side reach across the running track. */
   hurdle: { w: 1.36, d: 0.65, h: 0.67, solid: false },
-  /** Over its start line: 5.4 m free between the posts, and 2.8 m under the board. */
-  track_arch: { w: 7.4, d: 0.85, h: 5.7, solid: false },
   bunting: { w: 6.1, d: 0.2, h: 3.4, solid: false },
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
+
+  // The Town Stadium. Everything in it is placed by engine/run/stadium.ts, which also says where a camera can't look through.
+  /** One slice of the curved stand, with its petal of the roof. It faces -z. */
+  stadium_bay: { w: 8.8, d: 25.5, h: 25.6, solid: false },
+  stadium_stairs: { w: 1.3, d: 21, h: 15.6, solid: false },
+  stadium_end: { w: 2, d: 23.4, h: 18, solid: false },
+  stadium_west: { w: 7.1, d: 10.5, h: 13.2, solid: false },
+  stadium_west_stairs: { w: 1.3, d: 6.8, h: 5.2, solid: false },
+  stadium_west_end: { w: 2, d: 8.1, h: 9.5, solid: false },
+  /** 13 m free between its towers, and 8.6 m under the bow. */
+  stadium_gate: { w: 21, d: 3.4, h: 20.4, solid: false },
+  /** 10.4 m free between its posts, and 5.3 m under the board. */
+  finish_arch: { w: 14, d: 1.6, h: 14.2, solid: false },
+  /** The shoe on top points at +z. The flame itself is drawn by engine/view/games/race.ts. */
+  flame_tower: { w: 11, d: 13, h: 39, solid: false },
+
+  // The Bullring, placed by engine/games/bulls/ring.ts. A slice has the sand at -z, and the bull looks at +z.
+  ring_bay: { w: 9.2, d: 12.6, h: 18, solid: false },
+  bull_gate: { w: 22, d: 17.5, h: 32, solid: false },
 
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
   yard_ground: { w: 26, d: 30, h: 0.46, solid: false },
