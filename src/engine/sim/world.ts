@@ -430,7 +430,7 @@ export function makeWorld(seed = 7): World {
   };
   const westwards = coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
   // Round behind Saltmere to the paintball field.
-  link(track(toSaltmere, [{ x: -234.5, z: 27 }, { x: -235, z: 17 }, { x: -243, z: 9.5 }, { x: -258, z: 7.5 }, { x: -277, z: 8 }, { x: -292, z: 9 }, { x: -299, z: 8 }], 0).at(-1)!, toSplatter);
+  link(track(toSaltmere, [{ x: -225.5, z: 26 }, { x: -229, z: 17 }, { x: -240, z: 7.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
   link(east[4], toHarbour);
