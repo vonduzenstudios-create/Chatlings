@@ -64,8 +64,8 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-580, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
-  const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
+  const xs = steps([ENDS.x, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
@@ -512,6 +512,9 @@ function places(): THREE.BufferGeometry {
   return p.join();
 }
 
+/** Where the ground ends in the north and in the west. */
+const ENDS = { x: -580, z: -380 };
+
 const SEA_VERTEX = /* glsl */ `
   uniform float time, swell;
   varying vec3 spot;
@@ -552,6 +555,8 @@ const SEA_FRAGMENT = /* glsl */ `
     // The same outline as shoreAt in src/engine/arena/island.ts.
     // The coast east of the mountains, and open sea beyond it.
     out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
+    // Behind the mountains and in the far west, where the ground ends.
+    out_ = max(out_, max(${ENDS.z.toFixed(1)} - spot.z, ${ENDS.x.toFixed(1)} - spot.x));
     out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
     off = spot.xz - vec2(${ROYALE.x.toFixed(1)}, ${ROYALE.z.toFixed(1)});
     way = atan(off.x, off.y);
@@ -777,5 +782,9 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water(-998, north - 300, 1240, 600, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
   water(-200, north + 1118, 2836, 800, 20, SEA_LEVEL - 0.12);
+  // Behind the mountains, west of the land and far out in the east, for whoever looks down on all of it from high above.
+  water(0, north - bay - 400, 3600, 802, 40, SEA_LEVEL - 0.12);
+  water(-1180, north - bay / 2, 1240, bay, 40, SEA_LEVEL - 0.12);
+  water(1508, north + 160, 582, 1120, 40, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms };
 }

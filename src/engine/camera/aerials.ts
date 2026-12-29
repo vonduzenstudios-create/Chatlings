@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import { trainAt, TRAINS } from '../sim/transit';
 import { besideTrain, city, type Rig, type Surroundings } from './rigs';
+import { TOWN, type Vistas } from './vistas';
 
 /** Drone flights that show the world rather than one person. All stay well above the rooftops. */
 
@@ -107,24 +108,29 @@ export function rollingTrain(time: number, seconds = TRAIN_FLIGHT): number | nul
   return null;
 }
 
-export interface Aerial { kind: string; rig: Rig; seconds: number }
+export interface Aerial { kind: string; rig: Rig; seconds: number; place: string; /** What to remember it by, so that nothing comes round again too soon. */ seen: string }
 
-/** Picks a flight, leaving out the ones seen lately. */
-export function pickAerial(s: Surroundings, lately: string[]): Aerial {
+/** How often it is a flight written out above. The others are vistas, which find every place in the world by themselves. */
+const BY_HAND = 0.4;
+
+/** Picks a flight, leaving out the ones seen lately. `view` is how far one can see in this weather. */
+export function pickAerial(s: Surroundings, lately: string[], vistas: Vistas, view: number): Aerial {
   const { random } = s;
+  const vista = random() < BY_HAND ? null : vistas.pick(s, lately, view);
+  if (vista) return { kind: `aerial-${vista.kind}`, rig: vista.rig, seconds: vista.seconds, place: vista.sight.name, seen: vista.kind === 'world' ? 'world' : vista.sight.name };
   const train = rollingTrain(s.time());
   // From the inside of the loop, so that the hills are behind it.
-  if (!lately.includes('aerial-train') && train !== null) return {
-    kind: 'aerial-train', seconds: TRAIN_FLIGHT, rig: besideTrain(s, train, { from: 0.75 + random() * 0.9, radius: 30, height: 13, fov: 46 }),
+  if (!lately.includes('aerial-train') && train !== null && random() < 0.4) return {
+    kind: 'aerial-train', seen: 'aerial-train', place: TOWN, seconds: TRAIN_FLIGHT, rig: besideTrain(s, train, { from: 0.75 + random() * 0.9, radius: 30, height: 13, fov: 46 }),
   };
   const options: (() => Aerial)[] = [];
-  const add = (kind: string, make: () => Omit<Aerial, 'kind'>) => { if (!lately.includes(kind)) options.push(() => ({ kind, ...make() })); };
-  for (const f of FLIGHTS) add(f.kind, () => ({ rig: fly(f, EITHER_WAY.has(f.kind) && random() < 0.5), seconds: f.seconds }));
+  const add = (kind: string, make: () => { rig: Rig; seconds: number }, place = TOWN) => { if (!lately.includes(kind)) options.push(() => ({ kind, place, seen: kind, ...make() })); };
+  for (const f of FLIGHTS) add(f.kind, () => ({ rig: fly(f, EITHER_WAY.has(f.kind) && random() < 0.5), seconds: f.seconds }), vistas.nameAt(f.at[f.at.length - 1]));
   add('aerial-above', () => ({ rig: birdsEye(random), seconds: 11 }));
   // Drifting round the whole town, mostly from over the sea.
   add('aerial-town', () => ({
-    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 78 + random() * 22, 36 + random() * 22),
-    seconds: 8 + random() * 3,
+    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 92 + random() * 40, 46 + random() * 34),
+    seconds: 9 + random() * 3,
   }));
   return options[Math.floor(random() * options.length)]();
 }
