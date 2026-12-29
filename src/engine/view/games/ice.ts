@@ -577,6 +577,8 @@ function curtain(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
+  // Without these, the shader that is made at the start would not be the one it needs.
+  g.computeVertexNormals();
   return g;
 }
 

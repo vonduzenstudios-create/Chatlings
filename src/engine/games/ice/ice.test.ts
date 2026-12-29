@@ -74,7 +74,7 @@ describe('thin ice', () => {
     sim.tick(WON_FOR - 8.5);
     for (const id of ids.slice(1)) {
       const { game: p, y } = sim.characters[id];
-      expect(p!.dress?.on?.back).toBeTruthy();
+      expect(p!.dress?.blanket).toBe(true);
       expect(y).toBeCloseTo(ICE_TOP);
     }
     // Then everybody goes down by cable car, and nobody is left up there.

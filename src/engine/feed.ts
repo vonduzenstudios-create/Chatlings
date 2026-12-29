@@ -102,8 +102,8 @@ export interface Person {
   show: ShowOff | null;
   /** Their mob, while it is out of its orb. */
   summon: Summon | null;
-  /** The trade pack on their back. */
-  pack: GoodsId | null;
+  /** The trade pack on their back, or the blanket round them. */
+  pack: GoodsId | 'blanket' | null;
   place: string;
   /** Reads on from their name: "is fishing off the pier". */
   doing: string;
@@ -217,7 +217,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.dress?.look.topColor}|${m.dress?.on?.back}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.dress?.look.topColor}|${m.dress?.blanket}`;
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
@@ -234,10 +234,9 @@ export class LocalFeed implements TownFeed {
       p.show = c.show;
       p.seat = seatOf(c);
       // Whoever is called away to an event leaves their pack somewhere safe.
-      p.pack = c.pack && !f && !m && !b && (v ? v.task !== 'aboard' || this.sim.sea.fight?.ship !== v.ship : !c.care && this.sim.packs.carries(c)) ? c.pack.goods : null;
+      p.pack = c.pack && !f && !m && !b && (v ? v.task !== 'aboard' || this.sim.sea.fight?.ship !== v.ship : !c.care && this.sim.packs.carries(c)) ? c.pack.goods : dress?.blanket ? 'blanket' : null;
       p.appearance = { ...c.appearance, ...dress?.look };
       for (const slot of dress?.off ?? []) p.gear[slot] = null;
-      Object.assign(p.gear, dress?.on);
       p.summon = c.summon;
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;

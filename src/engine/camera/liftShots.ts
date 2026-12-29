@@ -1,5 +1,5 @@
 import { PLACE_NAMES, type Vec3 } from '../../shared';
-import { beside, cabinAt, HANGS, nextCabin, SPAN } from '../lift/line';
+import { beside, cabinAt, nextCabin, SPAN } from '../lift/line';
 import { LIFT_TIMING } from '../lift/lift';
 import { CROWN, onWay } from '../sim/crown';
 import { COUNTDOWN } from './games';
@@ -23,7 +23,9 @@ const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * 
 
 /** Beside a cabin on its way up, first looking back at it over the town, then on to the mountain. */
 function along(s: Surroundings, seconds: number): Rig {
-  const { cabin } = nextCabin('up', s.time() - 5);
+  const now = s.time(), riders = (cabin: number) => { const c = cabinAt(cabin, now); return s.people.filter((p) => p.visible && Math.hypot(p.x - c.x, p.z - c.z) < 1.4 && Math.abs(p.y - c.y) < 2).length; };
+  // One that is just leaving, and better one with people in it than an empty one.
+  const cabin = [-3, -5, -8, -11].map((ago) => nextCabin('up', now + ago).cabin).reduce((best, c) => (Math.min(3, riders(c)) > Math.min(3, riders(best)) ? c : best));
   return {
     move(t, _dt, out) {
       const c = cabinAt(cabin, s.time()), k = ease(t / seconds), at: Vec3 = beside(c.t + mix(7, -8, k), 2.7 + mix(5.5, 7, k), mix(2.6, 4.2, k));
@@ -38,11 +40,11 @@ function along(s: Surroundings, seconds: number): Rig {
 export function liftShot(part: LiftPart, s: Surroundings): { rig: Rig; place: string; caption: string } {
   const [, seconds] = TIMES[part];
   switch (part) {
-    // In under the roof from the back, past the ones who wait, to the cabins as they swing out over the edge.
-    case 'lift-board': return { rig: glide({ eye: beside(-13, 9, 4.6), at: beside(4, 3, 2) }, { eye: beside(13, 10.5, 3.4), at: beside(2, 3.6, 1.6) }, 50, seconds + 1), place: PLACE_NAMES.cablecar, caption: 'All aboard for the Frozen Crown' };
+    // From the way in, over the ones who wait, with the cabins going up the mountain behind them.
+    case 'lift-board': return { rig: glide({ eye: beside(-15, 7, 5), at: beside(4, 1, 2.4) }, { eye: beside(-13.5, 0.5, 3), at: beside(4, 1, 2.6) }, 50, seconds + 1), place: PLACE_NAMES.cablecar, caption: 'All aboard for the Frozen Crown' };
     case 'lift-ride': return { rig: along(s, seconds), place: PLACE_NAMES.cablecar, caption: 'Up over the forest' };
-    // The last of the way up, with the town far below, and people pouring out.
-    case 'lift-top': return { rig: glide({ eye: beside(SPAN - 14, 15, HANGS + 5), at: beside(SPAN - 4, 1, 2) }, { eye: beside(SPAN + 11, 8.5, 4.4), at: beside(SPAN + 1, 3.6, 1.4) }, 50, seconds + 1), place: PLACE_NAMES.crown, caption: 'Everybody out at the Frozen Crown' };
+    // People pour out of the cabins, with the town and the sea far below.
+    case 'lift-top': return { rig: glide({ eye: beside(SPAN + 21, -5, 6), at: beside(SPAN, 0, 2) }, { eye: beside(SPAN + 15, 1.5, 3.4), at: beside(SPAN, 2.4, 1.6) }, 50, seconds + 1), place: PLACE_NAMES.crown, caption: 'Everybody out at the Frozen Crown' };
     // Over their heads, through the gate, and the whole lake opens up.
     case 'lift-gate': return { rig: glide({ eye: onWay(95, 0, CROWN.terrace + 7.5), at: onWay(60, 0, 5) }, { eye: onWay(66, 0, CROWN.terrace + 7), at: onWay(-40, 0, 12) }, 56, seconds + 1), place: PLACE_NAMES.crown, caption: 'Onto the ice' };
   }

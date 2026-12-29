@@ -1,4 +1,4 @@
-import { PRIORITY, type Appearance, type GameBoard, type Gear, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
+import { PRIORITY, type Appearance, type GameBoard, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
 import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
@@ -61,8 +61,8 @@ export interface Player {
   inTown: boolean;
 }
 
-/** Other colours for somebody's looks, whatever has to come off for them to show, and what they get to wear instead. */
-export interface Dress { look: Partial<Appearance>; off: Slot[]; on?: Partial<Gear> }
+/** Other colours for somebody's looks, whatever has to come off for them to show, and whether they are wrapped in a blanket. */
+export interface Dress { look: Partial<Appearance>; off: Slot[]; blanket?: boolean }
 
 /** A place to stand, and the path node to come from. */
 export interface Meeting extends Vec3 { node: number; heading: number }

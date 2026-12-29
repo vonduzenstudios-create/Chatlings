@@ -715,7 +715,11 @@ export class ThinIce implements Game {
     }
     if (this.result) {
       const [winner] = this.dry;
-      if (winner.mode === 'still') this.act(winner, 'cheer', 'the last one dry');
+      if (winner.mode === 'still') {
+        this.act(winner, 'cheer', 'the last one dry');
+        // With the palace behind them, for the camera.
+        winner.p.c.heading = CROWN.gate;
+      }
     }
     if (time < this.looksAt) return;
     this.looksAt = time + 0.25;
@@ -795,7 +799,7 @@ export class ThinIce implements Game {
 export const PLACE = PLACE_NAMES.crown;
 /** Metres between the people who watch. */
 const WATCH_APART = 0.84;
-const BLANKET: Dress = { look: {}, off: [], on: { back: 'beach-towel' } };
+const BLANKET: Dress = { look: {}, off: [], blanket: true };
 
 export const ICE: GameRules = {
   id: 'ice',

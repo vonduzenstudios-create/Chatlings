@@ -1,8 +1,9 @@
 import type { GoodsId } from '../../shared';
 import { C, darker, Glow, lighter, metal, pulse, type Paint } from '../kit/paint';
-import type { Sculpt } from '../kit/sculpt';
+import type { Sculpt, V3 } from '../kit/sculpt';
 import { fishShape } from '../world/props';
 import { onBack, straps } from './backs';
+import { B } from './rig';
 
 /**
  * Trade packs, carried on the back in place of whatever they wear there. They are far too big, so that one can tell from
@@ -45,7 +46,23 @@ function box(s: Sculpt, h: number, c: number) {
 }
 const FISH = [0x6d9fb5, 0xe08a5b, 0x9cb8a5];
 
-export const PACKS: Record<GoodsId, (s: Sculpt) => void> = {
+/** A warm blanket round the shoulders and both arms, open at the front, where they hold it shut. */
+function blanket(s: Sculpt) {
+  const red = 0xc4453c, cream = 0xf6e7c8, bands = [red, red, cream, red, 0x2f6f86, red, cream, red, cream];
+  const round = (from: number, to: number, bulge: number, wide: number) => (u: number, vv: number): V3 => {
+    const v = from + (to - from) * vv, a = (u * 2 - 1) * (2.62 - 0.16 * v), out = Math.min(1, v / 0.3), r = 0.11 + (wide - 0.11) * Math.sin(out * Math.PI / 2) + bulge;
+    // It hangs from the shoulders, folded, and lower at the back.
+    return [Math.sin(a) * r, 1.115 - v * (0.6 + 0.07 * Math.cos(a)) - 0.05 * Math.sin(out * Math.PI / 2) * Math.abs(Math.sin(a)), -Math.cos(a) * r * 0.86 + 0.02 + Math.sin(a * 7) * 0.012 * v];
+  };
+  s.bone((_x, y) => [B.hips, B.chest, Math.min(1, Math.max(0, (y - 0.6) / 0.15))], () => {
+    for (let i = 0; i < bands.length; i++) s.cloth(26, 2, round(i / bands.length, (i + 1) / bands.length, 0, 0.365), bands[i], { back: darker(bands[i], 0.18), shade: [0.86, 1.04] });
+    // Rolled over round the neck.
+    s.tube(Array.from({ length: 13 }, (_, i): V3 => { const a = (i / 6 - 1) * 2.7; return [Math.sin(a) * 0.125, 1.1 - 0.035 * (1 - Math.cos(a - Math.PI)) * 0.4 - (Math.abs(a) > 2.2 ? 0.03 : 0), -Math.cos(a) * 0.115 + 0.01]; }), 0.036, cream, { seg: 7, smooth: 26 });
+  });
+}
+
+export const PACKS: Record<GoodsId | 'blanket', (s: Sculpt) => void> = {
+  blanket,
   mail: (s) => {
     straps(s, 0x8a5a34);
     onBack(s, () => {

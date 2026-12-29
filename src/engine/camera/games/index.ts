@@ -37,6 +37,8 @@ export interface GameCamera {
   wide(g: GameStatus, s: Surroundings): GameWide;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
   spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
+  /** The shot of the winner, under the large title with their name. Null, or leaving this out, films them face to face. */
+  winner?(id: number, s: Surroundings): Rig | null;
 }
 
 export interface GamePart {

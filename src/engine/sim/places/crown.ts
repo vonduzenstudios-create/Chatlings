@@ -62,6 +62,6 @@ export const buildCableCar: BuildPlace = (b, _plot, gate) => {
   const side = { x: Math.cos(HEADING), z: -Math.sin(HEADING) }, back = { x: -Math.sin(HEADING), z: -Math.cos(HEADING) };
   const at = (out: number, aside: number) => ({ x: BASE.x + back.x * out + side.x * aside, z: BASE.z + back.z * out + side.z * aside });
   for (let i = 0; i < 8; i++) b.spot({ ...at(8.4 + (i >> 2) * 1.1, (i % 4 - 1.5) * 1.2), node: gate, heading: HEADING });
-  for (const k of [-1, 1]) { const p = at(7.4, k * 6); b.put('street_lamp', p.x, p.z); const s = at(8.6, k * 7.6); b.put('snowman', s.x, s.z, { yaw: HEADING + Math.PI, seed: k + 1 }); }
+  for (const k of [-1, 1]) { const p = at(6.2, k * 9.6); b.put('street_lamp', p.x, p.z); const s = at(5.6, k * 7.8); b.put('snowman', s.x, s.z, { yaw: HEADING + Math.PI, seed: k + 1 }); }
   buildCrown(b);
 };

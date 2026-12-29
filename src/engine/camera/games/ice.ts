@@ -82,6 +82,19 @@ export const ICE_CAMERA: GameCamera = {
       default: return null;
     }
   },
+
+  // On one little floe in the middle of it all, and then back over the water until the palace stands behind them.
+  winner(id, s) {
+    const p = s.people[id], dx = Math.sin(CROWN.gate), dz = Math.cos(CROWN.gate);
+    return {
+      move(t, _dt, out) {
+        const k = Math.min(1, t / 7) ** 1.4, away = 5 + 6.5 * k;
+        out.eye.set(p.x + dx * away, ICE_TOP + 1.2 + 0.9 * k, p.z + dz * away);
+        out.at.set(p.x, ICE_TOP + 0.5 + 0.5 * k, p.z); // Above the title.
+        out.fov = 42;
+      },
+    };
+  },
 };
 
 /** Circles them slowly. In a crowd it goes up, so that nobody's head is in the way. `face` is how much it matters to see theirs. */
