@@ -1,9 +1,8 @@
 import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
-import { CROW_FIELD, onField, POST } from '../../sim/crowField';
+import { AISLE, CROW_FIELD, GIANT, INSIDE, middleOfBay, onField, POST } from '../../sim/crowField';
 import { groundHeight } from '../../sim/land';
-import { PLOTS } from '../../sim/plots';
 import { between, pickWeighted } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { RETRACT, SEES, STRETCH, turnAt, type Look, type StatuesFacts, type Turn, type Visit } from './gaze';
@@ -54,7 +53,7 @@ const JUMPS = 0.65, LIES = 1.2, GETS_UP = 2.4, SNEEZES_AT = 1, SNEEZE = 1.6;
 export const CROW_FLIES = 1.4;
 
 /** The winner gets lifted onto the scarecrow's arm: seconds after the win, how long it takes, and where that is, between two crows. */
-const LIFTS = { after: 2.3, takes: 1.1, high: 1.3 }, ARM = { x: POST.x - 3.35, y: 8.02, z: POST.z + 0.1 };
+const LIFTS = { after: 2.3, takes: 1.5, high: 1.6 }, ARM = { x: POST.x - 3.35 * GIANT, y: 8.02 * GIANT, z: POST.z + 0.1 };
 
 type Mode = 'wait' | 'creep' | 'still' | 'sway' | 'topple' | 'sneeze' | 'caught' | 'fly' | 'land' | 'down' | 'rise' | 'out' | 'won' | 'lift';
 /** What the lot decides for somebody in this look. `sway` is a wobble that ends well. */
@@ -390,7 +389,10 @@ export class Statues implements Game {
     let to: { x: number; z: number };
     if (r.outAt < Infinity) {
       const side = Math.abs(r.u) < 5 ? r.side : Math.sign(r.u);
-      to = { x: CROW_FIELD.x + side * (HALF + between(random, 2.4, 6)), z: clamp(z0 + between(random, -7, 7), POST.z - 3, CROW_FIELD.z + 9) };
+      const u1 = HALF + between(random, 3, 5.2), into = between(random, -2.2, 2.2);
+      // Out into the aisle, through the middle of an arch.
+      const crosses = clamp((AISLE.pillars - side * r.u) / (u1 - side * r.u), 0.3, 1);
+      to = onField(clamp(r.s + (middleOfBay(r.s) + into - r.s) / crosses, -9, LENGTH + 5), side * u1);
     } else {
       r.lane = clamp(r.lane + between(random, -4, 4), 1 - HALF, HALF - 1);
       to = onField(-between(random, 1, 9), r.lane);
@@ -648,11 +650,11 @@ const PLACES = Array.from({ length: WIDE * ROWS }, (_, i) => {
 export const STATUES: GameRules = {
   id: 'statues',
   fewest: 14,
-  /** Everybody comes in by the gate. */
+  /** Everybody comes in through the front. */
   meet(i, { random, nodeBy }): Meeting {
     const spot = PLACES[i % PLACES.length], squeeze = i < PLACES.length ? 0.16 : 0.42;
     const { x, z } = onField(spot.s + between(random, -squeeze, squeeze), spot.u + between(random, -squeeze, squeeze));
-    return { x, y: 0, z, node: nodeBy(PLOTS.crowfield.gate.x, PLOTS.crowfield.gate.z), heading: Math.PI + between(random, -0.2, 0.2) };
+    return { x, y: 0, z, node: nodeBy(INSIDE.x, INSIDE.z), heading: Math.PI + between(random, -0.2, 0.2) };
   },
   /** The winner is still up there. */
   home: ({ c }) => (c.y > 2 ? 'beam' : 'walk'),

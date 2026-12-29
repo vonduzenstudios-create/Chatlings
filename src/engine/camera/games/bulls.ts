@@ -4,7 +4,7 @@ import { OPENS, type BullFacts } from '../../games/bulls/bullRun';
 import { bullAt, FLOWERS, herdAt, LOOP, onRoute, PEN, RING_GATE, routeAt } from '../../games/bulls/herd';
 import { inRing } from '../../games/bulls/ring';
 import type { GameStatus } from '../../games/game';
-import { aboveGround, type Rig, type Surroundings } from '../rigs';
+import { aboveGround, glide, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera } from './index';
 
 /**
@@ -153,6 +153,8 @@ const place = PLACE_NAMES.station;
 
 export const BULLS_CAMERA: GameCamera = {
   meets: { eye: at(PEN.gate + 17, 2.2, 3.4), at: at(PEN.gate, 0, 1.3), place },
+  // Up the lane to the ring where it is going to end, and the giant on its gate.
+  invites: (seconds) => glide({ eye: { x: -45, y: 15, z: -30 }, at: { x: -73, y: 14, z: -86 } }, { eye: { x: -58, y: 6, z: -52 }, at: { x: -73, y: 17, z: -86 } }, 50, seconds + 1),
 
   opening: ({ part }) => (part === 'land' || part === 'ready' || part === 'away' ? part : null),
 
@@ -204,7 +206,8 @@ export const BULLS_CAMERA: GameCamera = {
 
   wide(g, s) {
     const { s: herd } = herdAt(factsOf(g).legs, s.time()), side = s.random() < 0.5 ? -1 : 1;
-    const rig = herd > LOOP - 12 ? (s.random() < 0.55 ? fromTheSeats(g, s, side) : fromTheMiddle(g, s)) : herd > RING_GATE - 34 ? throughTheGate(side) : withTheHerd(g, s, s.random() < 0.5);
+    // In front of them it would get to the ring first, and run into the seats.
+    const rig = herd > LOOP - 12 ? (s.random() < 0.55 ? fromTheSeats(g, s, side) : fromTheMiddle(g, s)) : herd > RING_GATE - 34 ? throughTheGate(side) : withTheHerd(g, s, s.random() < 0.5 || herd > RING_GATE - 60);
     return {
       rig, seconds: 5 + s.random() * 1.5,
       place: herd > RING_GATE - 60 ? PLACE_NAMES.bullring : 'The streets of town', tagRange: 40,

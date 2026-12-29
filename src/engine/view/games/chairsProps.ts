@@ -4,9 +4,8 @@ import { DataTable } from '../../../models/kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from '../../../models/kit/material';
 import { accent, C, darker, metal, primary, Slot } from '../../../models/kit/paint';
 import { Sculpt, type V2 } from '../../../models/kit/sculpt';
-import { box, horn, record } from '../../../models/world/gramophone';
 
-/** The things on the stage for musical chairs, made in the same way as everything else in town: chairs, a throne and a giant gramophone. */
+/** The things on the stage for musical chairs, made in the same way as everything else in town: chairs and a throne. */
 
 /** A painted kitchen chair. The seat is 0.45 m high, as people sit. */
 function chair(s: Sculpt) {
@@ -45,7 +44,7 @@ function throne(s: Sculpt) {
   }
 }
 
-const SHAPES = { chair, throne, box, record, horn };
+const SHAPES = { chair, throne };
 export type Prop = keyof typeof SHAPES;
 /** Metres round each one that a camera has to see for it to be drawn. */
 const REACH = 3;

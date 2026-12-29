@@ -29,15 +29,15 @@ export interface GameView {
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration, audience: Audience) => GameView>> = {
   beast: () => new BeastView(),
   bulls: (models, _celebration, audience) => new BullsView(models, audience),
-  chairs: (models, celebration) => new ChairsView(models, celebration),
-  gauntlet: (_models, celebration) => new GauntletView(celebration),
+  chairs: (models, celebration, audience) => new ChairsView(models, celebration, audience),
+  gauntlet: (_models, celebration, audience) => new GauntletView(celebration, audience),
   hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
-  paintball: () => new PaintballView(),
+  paintball: (_models, _celebration, audience) => new PaintballView(audience),
   cheese: (models) => new CheeseView(models),
   tomato: () => new TomatoView(),
-  statues: () => new StatuesView(),
-  pull: () => new PullView(),
+  statues: (_models, _celebration, audience) => new StatuesView(audience),
+  pull: (_models, _celebration, audience) => new PullView(audience),
   race: (_models, _celebration, audience) => new RaceView(audience),
 };
 

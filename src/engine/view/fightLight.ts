@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { RING } from '../games/bulls/ring';
+import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
+import { PIT } from '../sim/titansPit';
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the faces in the forge. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works, the home straight, or the sand of the Bullring. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -11,10 +14,26 @@ const IN_FRONT = 5;
 const UP = 7.5;
 const FADE = 1.2;
 const CONE = 0.62;
-/** Under the front of the forge's roof, shining in, and what it shines at. */
-const HALL = { from: new THREE.Vector3(PLOTS.forge.x - 1.5, 2.9, PLOTS.forge.z - 2.2), at: new THREE.Vector3(PLOTS.forge.x - 1.5, 0.7, PLOTS.forge.z - 6.4), color: '#ffb066', power: 2.6, cone: 1.25 };
-/** It comes on between these distances from the camera. */
-const HALL_SEEN = [70, 35];
+interface Room {
+  from: THREE.Vector3; at: THREE.Vector3; color: string; power: number; cone: number;
+  /** It comes on between these distances from the camera, and fights further away than `own` from `at` leave it alone. */
+  seen: readonly [number, number]; own: number;
+  /** Only after dark. */
+  night?: true;
+  /** It comes from so many metres towards the camera, or everybody in the picture would be dark against the light. */
+  aside?: number;
+}
+const ROOMS: readonly Room[] = [
+  // Under the front of the forge's roof, shining in.
+  { from: new THREE.Vector3(PLOTS.forge.x - 1.5, 2.9, PLOTS.forge.z - 2.2), at: new THREE.Vector3(PLOTS.forge.x - 1.5, 0.7, PLOTS.forge.z - 6.4), color: '#ffb066', power: 2.6, cone: 1.25, seen: [70, 35], own: 0 },
+  // As if all the fires and lanterns of the Titans' Pit were one: from above the low stands, so that the cameras in the west see what it shines on.
+  { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
+  // All the lamps round the field of the Paint Works.
+  { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
+  // The floodlights of the Town Stadium, and all the lamps in the arches of the Bullring.
+  { from: new THREE.Vector3(112, 62, -26), at: new THREE.Vector3(114, 4, -30), color: '#fff0d8', power: 1.7, cone: 0.72, seen: [150, 95], own: 50, night: true, aside: 24 },
+  { from: new THREE.Vector3(RING.x, 52, RING.z), at: new THREE.Vector3(RING.x, 3, RING.z), color: '#ffc98a', power: 2, cone: 0.7, seen: [130, 80], own: 34, night: true, aside: 20 },
+];
 
 interface Lamp { fight: BrawlStatus; strength: number }
 
@@ -42,19 +61,25 @@ export class FightLight {
     const far = ({ fight }: Lamp) => Math.hypot(fight.x - eye.x, fight.z - eye.z);
     let best: Lamp | null = null;
     for (const lamp of this.lamps.values()) if (!best || far(lamp) < far(best)) best = lamp;
-    const away = eye.distanceTo(HALL.at), hall = Math.min(1, Math.max(0, (HALL_SEEN[0] - away) / (HALL_SEEN[0] - HALL_SEEN[1])));
-    const inHall = hall > 0 && (!best || far(best) > away);
-    this.light.color.set(inHall ? HALL.color : COLOR);
-    this.light.angle = inHall ? HALL.cone : CONE;
-    this.light.intensity = inHall ? HALL.power * hall : best ? POWER * best.strength * this.night : 0;
-    if (inHall) {
-      this.light.position.copy(HALL.from);
-      this.light.target.position.copy(HALL.at);
+    for (const room of ROOMS) {
+      const away = eye.distanceTo(room.at), [off, full] = room.seen, power = room.power * (room.night ? this.night : 1) * Math.min(1, Math.max(0, (off - away) / (off - full)));
+      if (power <= 0 || (best && (far(best) <= away - room.own || Math.hypot(best.fight.x - room.at.x, best.fight.z - room.at.z) <= room.own))) continue;
+      const dx = eye.x - room.at.x, dz = eye.z - room.at.z, k = room.aside ? room.aside / Math.max(20, Math.hypot(dx, dz)) : 0;
+      this.set(room.color, power, room.cone, HERE.set(room.from.x + dx * k, room.from.y, room.from.z + dz * k), room.at);
       return;
     }
+    this.light.intensity = 0;
     if (!best) return;
     const { x, y, z, front } = best.fight;
-    this.light.position.set(x + Math.sin(front) * IN_FRONT, y + UP, z + Math.cos(front) * IN_FRONT);
-    this.light.target.position.set(x, y + 0.6, z);
+    this.set(COLOR, POWER * best.strength * this.night, CONE, HERE.set(x + Math.sin(front) * IN_FRONT, y + UP, z + Math.cos(front) * IN_FRONT), THERE.set(x, y + 0.6, z));
+  }
+
+  private set(color: string, power: number, cone: number, from: THREE.Vector3, at: THREE.Vector3) {
+    this.light.color.set(color);
+    this.light.intensity = power;
+    this.light.angle = cone;
+    this.light.position.copy(from);
+    this.light.target.position.copy(at);
   }
 }
+const HERE = new THREE.Vector3(), THERE = new THREE.Vector3();

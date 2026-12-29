@@ -1,13 +1,13 @@
 import { PLACE_NAMES } from '../../../shared';
 import { groundHeight } from '../../sim/land';
-import { PLOTS } from '../../sim/plots';
+import { PIT, PIT_TURN, pitToWorld, worldToPit } from '../../sim/titansPit';
 
 /**
  * Where the tug of war is held, and how everybody lines up for it. The simulation, the cameras and the drawing all work
  * it out from the number of people, so nothing of it has to be sent. No three.js in here.
  *
- * Places are given as `along`, metres to the east of the middle of the mud, and `across`, metres to the south of it.
- * Side 0 stands in the west and pulls that way, side 1 in the east.
+ * Places are given as in sim/titansPit.ts: `along`, metres to the south of the middle of the mud, and `across`, metres to
+ * the west of it. Side 0 stands in the north and pulls that way, side 1 in the south, each with its own titan behind it.
  */
 
 export type SideId = 0 | 1;
@@ -15,11 +15,13 @@ export const SIDES = [
   { name: 'Orange', color: '#ff7a1a', dark: '#c4500a' },
   { name: 'Blue', color: '#1f6bff', dark: '#123f9e' },
 ] as const;
-/** -1 for the side in the west, 1 for the one in the east. */
+/** -1 for the side in the north, 1 for the one in the south. */
 export const out = (side: SideId) => (side ? 1 : -1);
 
-export const FIELD = { x: PLOTS.pit.x, z: PLOTS.pit.z, name: PLACE_NAMES.pit };
-export const inWorld = (along: number, across: number) => ({ x: FIELD.x + along, z: FIELD.z + across });
+export const FIELD = { x: PIT.x, z: PIT.z, name: PLACE_NAMES.pit };
+export const inWorld = pitToWorld, onField = worldToPit;
+/** The way that a side looks, which is at the other one. */
+export const facing = (side: SideId) => -out(side) * (Math.PI / 2) + PIT_TURN;
 export const standsAt = (x: number, z: number) => groundHeight(x, z) + 0.05;
 
 /** Seconds from one heave to the next. The animations keep the same time, and the two sides take turns. */
@@ -90,7 +92,7 @@ export interface PullFacts {
   /** 1, 2 or 3. */
   round: number;
   wins: [number, number];
-  /** Where the flag was at a time, in metres to the east, and how fast it moved. `sway` is not in it. */
+  /** Where the flag was at a time, in metres to the south, and how fast it moved. `sway` is not in it. */
   rope: { along: number; speed: number; at: number };
   /** While a side is being dragged through the mud, and afterwards. */
   drag: { loser: SideId; at: number; takes: number; from: number } | null;

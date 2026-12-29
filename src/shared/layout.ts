@@ -32,7 +32,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   harbour: 'The harbour', shipyard: 'The shipyard', meadow: 'The meadow',
   depot: 'The trade post', saltmere: 'Saltmere', barleywick: 'Barleywick',
   track: 'The town stadium', clinic: 'The clinic',
-  forge: 'The forge', crowfield: 'Crow Field', splatter: 'Splatter Park', pit: 'The mud pit',
+  forge: 'The forge', crowfield: 'The Harvest Cathedral', splatter: 'The Paint Works', pit: 'The Titans\u2019 Pit',
   guesthouse: 'The guest house', bridge: 'The footbridge', island: 'Gull Island', watchtower: 'The watchtower', library: 'The library', skytower: 'The sky tower',
   park: 'Whirligig Pier',
   busstation: 'The bus station', green: 'Gramophone Green',
