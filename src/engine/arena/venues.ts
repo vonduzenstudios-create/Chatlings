@@ -2,8 +2,8 @@ import type { Placement } from '../../shared';
 import { between, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
 import { openness, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
-import { battleRadius, ISLAND, type Bulk, type Obstacle } from './island';
-import { PACE, type Circle, type Pace } from './storm';
+import { AT_THE_WALL, ISLAND, type Bulk, type Obstacle } from './island';
+import { type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
 
 /**
@@ -81,13 +81,12 @@ export interface Venue {
   landsWithin(field: Circle, entered: number): number;
   /** The weapons that lie there when they land. */
   weapons(random: Rng, field: Circle, entered: number): Lying[];
-  storm: Pace;
+  /** Null where there is none. Then people run back to the middle to find each other, and blows get harder when it takes long. */
+  storm: Pace | null;
   /** Seconds that going up and coming down last, where that differs from ARENA_TIMING. */
   takes?: { lift: number; drop: number };
   /** Seconds at the start in which nearly everybody runs for a weapon, however far away it is. */
   dash(field: Circle): number;
-  /** How far out people wander while they look for a fight, as a share of the safe circle. Left out, nearly all of it. */
-  roams?: number;
   crossing?: Crossing;
   /** Where somebody comes down. Left out, anywhere within `landsWithin`. */
   landing?(random: Rng, field: Circle): Spot;
@@ -107,13 +106,13 @@ export function clearing(ground: Grounds, random: Rng, at: Spot, from: number, t
   return [x, z];
 }
 
-/** Armouries in a ring round the outside, with their backs to the wall. There is a weapon for most people, but not for all. */
+/** Armouries all along the wall, with their backs to it, however many people there are. */
 function allRound(ground: Grounds, random: Rng, field: Circle, entered: number): Lying[] {
-  const out: Lying[] = [], stands = Math.min(100, Math.max(12, Math.ceil(entered * 0.13))), from = random() * 7;
+  const out: Lying[] = [], stands = Math.min(100, Math.max(32, Math.ceil(entered * 0.2))), from = random() * 7;
   for (let k = 0; k < stands; k++) {
     const a = from + (k / stands) * Math.PI * 2;
     // Past whatever stands in the way.
-    for (const back of [1, 3, 5, 7]) {
+    for (const back of [0, 2, 4, 6]) {
       const x = field.x + Math.sin(a) * (field.r - back), z = field.z + Math.cos(a) * (field.r - back);
       if (!ground.isClear(x, z, 2.4)) continue;
       out.push({ kind: 'armoury', x, z, yaw: a + Math.PI });
@@ -130,17 +129,15 @@ export const VENUES = {
     storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [30, 12, 9, 7, 6], opening: (from) => Math.min(38, 30 + (330 - from.r) / 18), suits: openness, hurts: [2, 3] },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 12, drop: 17 }, dash: () => 0,
   },
-  /** A circle of dirt. Everybody comes down in the middle with nothing in their hands, the weapons are all round the outside, and the storm drives them back. */
+  /** A circle of dirt. Everybody comes down in the middle with nothing in their hands, the weapons are along the wall, and then they come back to fight. */
   colosseum: {
     grounds: ISLAND,
     rule: 'Weapons all round the outside',
-    field: (_random, entered) => ({ x: ISLAND.x, z: ISLAND.z, r: battleRadius(entered) }),
+    field: () => ({ x: ISLAND.x, z: ISLAND.z, r: AT_THE_WALL }),
     landsWithin: (field, entered) => Math.min(field.r * 0.5, 9 + Math.sqrt(entered) * 1.1),
     weapons: (...all) => allRound(ISLAND, ...all),
-    // The first wait is long enough to get to the weapons and come back with one. It ends near the middle, but never quite in the same place.
-    storm: { ...PACE, waits: [24, 15, 13, 12, 11], opening: (from) => 14 + from.r / 2.6, ends: (random) => ({ x: ISLAND.x + between(random, -12, 12), z: ISLAND.z + between(random, -12, 12) }) },
-    dash: (field) => 8 + field.r / 3,
-    roams: 0.35,
+    storm: null,
+    dash: () => 26,
   },
 } satisfies Record<string, Venue>;
 

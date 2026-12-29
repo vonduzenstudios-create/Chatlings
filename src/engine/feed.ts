@@ -147,6 +147,7 @@ export interface BattleStatus {
   phaseAt: number;
   entered: number;
   left: number;
+  /** Null where a battle has none. */
   storm: Storm | null;
   supplies: Pick<Supply, 'id' | 'kind' | 'x' | 'z' | 'yaw' | 'landsAt'>[];
   spots: Spot[];

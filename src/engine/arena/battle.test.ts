@@ -5,7 +5,8 @@ import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { airshipAt, MOORED, OVER_SQUARE } from './airship';
 import { royaleRadius } from './royale/grounds';
-import { groundsAt, VENUES } from './venues';
+import { FLOOR } from './colosseum';
+import { groundsAt, VENUES, type Venue } from './venues';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 const ISLAND = VENUES.royale.grounds;
@@ -220,7 +221,8 @@ describe('the arena', () => {
     expect(seen.floored).toBeGreaterThan(0);
     expect(seen.dodged).toBeGreaterThan(4);
     feed.sync();
-    expect(feed.people.every((p) => p.health === null)).toBe(true);
+    // Whoever is at sea may be in a fight of their own.
+    expect(feed.people.filter((p, i) => p.health !== null && !sim.characters[i]?.voyage)).toEqual([]);
   });
 
   it('gives a sneak a small edge, and practice', () => {
@@ -290,16 +292,18 @@ describe('the free-for-all in the colosseum', () => {
   it.each([[4, 1], [150, 2]])('drops %i viewers in the middle with empty hands, and they run for the weapons all round', (viewers, seed) => {
     const sim = landed(viewers, seed), { arena } = sim, { field } = arena;
     expect(fighters(sim).every((c) => !c.arena!.weapon && out(sim, c) <= field.r * 0.5 + 0.1)).toBe(true);
-    expect(arena.supplies.every((s) => out(sim, s) > field.r - 8)).toBe(true);
+    expect(arena.supplies.every((s) => out(sim, s) > FLOOR.r - 9)).toBe(true);
     // In every direction.
     expect(new Set(arena.supplies.map((s) => Math.floor(((Math.atan2(s.x - field.x, s.z - field.z) + Math.PI) / (Math.PI * 2)) * 6))).size).toBe(6);
-    sim.tick(field.r / 2.4);
+    sim.tick(24);
     const armed = fighters(sim).filter((c) => c.arena!.weapon).length;
     expect(armed).toBeGreaterThan(fighters(sim).length * 0.5);
     // Then they come back to where the others are.
     const farthest = Math.max(...fighters(sim).map((c) => out(sim, c)));
     for (let i = 0; i < 4000 && arena.phase !== 'closed'; i++) sim.tick(0.1);
     expect(farthest).toBeGreaterThan(field.r * 0.7);
+    // No storm, and no weapons that fall in the middle.
+    expect(arena.storm).toBeNull();
     expect(arena.phase).toBe('closed');
     const winner = sim.characters.find((c) => c.name === arena.winner)!;
     expect(winner.medals.gold).toBeGreaterThan(0);
@@ -326,7 +330,7 @@ describe('the venues', () => {
     expect(groundsAt(0, 0)).toBeNull();
   });
 
-  it.each(Object.entries(VENUES))('%s puts its field, its people and its weapons on its own ground', (_, venue) => {
+  it.each(Object.entries<Venue>(VENUES))('%s puts its field, its people and its weapons on its own ground', (_, venue) => {
     for (const entered of [16, 200, 3000]) {
       const random = () => 0.37, field = venue.field(random, entered);
       expect(venue.landsWithin(field, entered)).toBeLessThanOrEqual(field.r);
