@@ -7,6 +7,7 @@ import { Arena } from '../arena/battle';
 import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
+import { canBattle } from '../brawl/mobBattle';
 import { rowOver } from '../brawl/reactions';
 import { Fair } from '../fair/fair';
 import { RIDE_IDS, RIDES, waitFor, type RideId } from '../fair/rides';
@@ -105,6 +106,8 @@ const BESIDE_CHANCE = 0.05;
 
 /** How often a master of Stealth is gone before a row turns into a fight. */
 const SLIPS_AWAY = 0.25;
+/** How often two people who both own mobs let those settle a row, if neither is much of a tamer or a fighter. */
+const MOB_BATTLES = 0.75;
 
 /** Of those without a home, this many take a bed once there is a guest house. The others like it by the fire. */
 const TAKES_A_BED = 0.7;
@@ -215,6 +218,10 @@ export class Sim {
         this.warmTo(w, l, -1);
         this.drift(w, 'kind', -2);
         this.drift(w, 'bold', 2);
+      },
+      settleScore: (w, l) => {
+        this.warmTo(w, l, 1);
+        this.drift(w, 'kind', 1);
       },
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       note: (c, text) => this.note(c, text),
@@ -1606,8 +1613,25 @@ export class Sim {
     a.socialReadyAt = this.time + between(this.r, 25, 60);
     b.socialReadyAt = this.time + between(this.r, 25, 60);
     if (kind === 'chat') for (const c of [a, b]) this.drift(c, 'kind', 0.5);
-    else if (mayFight && this.brawls.mayStart(a, b) && this.r() < this.fightChance(a, b) && !this.slipsAway(a, b) && !this.slipsAway(b, a) && this.brawls.start(a, b, about!)) return;
+    else if (mayFight && this.brawls.mayStart(a, b) && this.r() < this.fightChance(a, b) && !this.slipsAway(a, b) && !this.slipsAway(b, a) && this.comeToBlows(a, b, about!)) return;
     this.warmTo(a, b, kind === 'chat' ? 1 : -1);
+  }
+
+  /** With their fists, or with their mobs if both have any. Good tamers like to show off what they have, and good fighters would rather do it themselves. */
+  private comeToBlows(a: Character, b: Character, about: string) {
+    const lead = [a, b].reduce((n, c) => n + this.skill(c, 'Taming') - this.skill(c, 'Self-defense'), 0) / MAX_SKILL;
+    const mobs = canBattle(a, b) && this.r() < Math.min(0.92, Math.max(0.45, MOB_BATTLES + lead));
+    // A mob battle takes more room.
+    return (mobs && this.brawls.start(a, b, about, true)) || this.brawls.start(a, b, about);
+  }
+
+  /** For testing: a mob battle right now, between somebody and whoever is nearest. Whoever has no mobs is given some. */
+  stageMobBattle(c: Character, foe?: Character): boolean {
+    const far = (o: Character) => Math.hypot(o.x - c.x, o.z - c.z);
+    const near = foe ? [foe] : this.characters.filter((o) => o !== c && this.isFree(o)).sort((a, b) => far(a) - far(b)).slice(0, 6);
+    if (!this.isFree(c)) return false;
+    for (const o of [c, ...near.slice(0, 1)]) if (!o.mobs.length) for (const kind of ['duck', 'goat', 'fox'] as const) o.mobs.push(newMob(this.r, kind, Math.floor(this.r() * MOB_LOOKS), o.mobs));
+    return near.some((o) => canBattle(c, o) && this.brawls.start(c, o, rowOver(this.r), true));
   }
 
   /** How likely a row is to end in a fight. Players are likelier to, because somebody is watching for them. */
@@ -1980,7 +2004,7 @@ export class Sim {
       walkSpeed: 0, stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, care: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, care: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);

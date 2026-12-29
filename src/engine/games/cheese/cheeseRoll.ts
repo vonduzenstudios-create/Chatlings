@@ -8,7 +8,7 @@ import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player }
 import { LAP, TOPPLES, WHEEL, wheelAt, type Leg } from './wheel';
 
 /**
- * The cheese roll: a wheel of cheese goes down Cheese Hill, and everybody runs after it. The first over the line wins.
+ * The cheese roll: a wheel of cheese goes down Cheese Mountain, and everybody runs after it. The first over the line wins.
  * Hardly anybody stays on their feet. Whoever leads trips more often and whoever is behind runs a little faster,
  * and twice the cheese gets caught on a ledge until the leaders have run past it, only to come loose behind them.
  * No three.js in here.
@@ -455,11 +455,11 @@ export class CheeseRoll implements Game {
     const { time } = this.host;
     switch (r.task) {
       case 'wait': return [time > this.letGo ? 'egg-on' : Math.sin(time * 0.9 + r.beat) > 0.75 ? 'cheer' : 'stand', 'waiting for the cheese to go'];
-      case 'run': return [time - this.looseAt < 9 && this.isChased(r) ? 'panic' : r.beat % 5 < 1.6 ? 'panic' : 'run', 'racing down Cheese Hill'];
-      case 'tumble': return ['tumble', 'tumbling down Cheese Hill'];
-      case 'slide': return ['slide', 'sliding down Cheese Hill on their belly'];
-      case 'lie': return ['out-cold', 'seeing stars on Cheese Hill'];
-      case 'rise': return ['get-up', 'getting back up on Cheese Hill'];
+      case 'run': return [time - this.looseAt < 9 && this.isChased(r) ? 'panic' : r.beat % 5 < 1.6 ? 'panic' : 'run', 'racing down Cheese Mountain'];
+      case 'tumble': return ['tumble', 'tumbling down Cheese Mountain'];
+      case 'slide': return ['slide', 'sliding down Cheese Mountain on their belly'];
+      case 'lie': return ['out-cold', 'seeing stars on Cheese Mountain'];
+      case 'rise': return ['get-up', 'getting back up on Cheese Mountain'];
       case 'home': return speed > 0.4 ? ['run', 'over the line'] : ['cheer', r.place === 1 ? 'standing on the cheese' : 'cheering at the finish'];
     }
   }

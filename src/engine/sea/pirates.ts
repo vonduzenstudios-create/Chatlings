@@ -212,16 +212,9 @@ export class PirateFight extends Fight {
   protected aim(h: Hand, dt: number) {
     if (this.phase === 'sighted') return this.toRail(h, this.pirateShip.side, dt);
     const foe = this.choose(h, this.pirates.filter((q) => q.part === 'fighting'));
-    if (foe) return this.letOut(h, foe.body, dt) ? undefined : this.engage(h, foe, dt, this.crew);
+    if (foe) return this.engage(h, foe, dt, this.crew);
     h.body.pose = 'guard';
     h.body.yaw = (this.pirateShip.side * Math.PI) / 2;
-  }
-
-  /** Whoever is nearest by then has a mob at their shins. */
-  protected pounce(h: Hand, at: { x: number; z: number }, harm: number) {
-    const far = (q: Pirate) => Math.hypot(q.body.x - at.x, q.body.z - at.z);
-    const foe = this.pirates.filter((q) => q.part === 'fighting' && !q.down && far(q) < 2.2).sort((a, b) => far(a) - far(b))[0];
-    if (foe) this.hurt(foe, harm, h);
   }
 
   /** The last of them is overboard, or they have had enough. */

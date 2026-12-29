@@ -3,6 +3,7 @@ import { hurdle } from './track';
 import * as Tri from './triathlon';
 import * as Stadium from './stadium';
 import { bullGate, ringBay } from './bullring';
+import * as Mountain from './cheeseMountain';
 import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
@@ -213,6 +214,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   sea_keep: { build: Sea.keepWall },
   sea_stand: { build: Sea.seaStand, variants: 2 },
   duck_boat: { build: Sea.duckBoat },
+  cheese_keep: { build: Mountain.cheeseKeep },
+  cheese_tower: { build: Mountain.cheeseTower, variants: 4 },
+  cheese_wall: { build: Mountain.cheeseWall },
+  cheese_gate: { build: Mountain.cheeseGate },
+  cheese_span: { build: Mountain.cheeseSpan },
+  cheese_stand: { build: Mountain.cheeseStand },
+  cheese_benches: { build: Mountain.cheeseBenches },
+  cheese_lamp: { build: Mountain.cheeseLamp },
+  cheese_mouse: { build: Mountain.cheeseMouse },
+  mousetrap: { build: Mountain.cheeseTrap },
+  mousetrap_bar: { build: Mountain.trapBar },
   hurdle: { build: hurdle },
   stadium_bay: { build: Stadium.stadiumBay },
   stadium_stairs: { build: Stadium.stadiumStairs, shadow: false },

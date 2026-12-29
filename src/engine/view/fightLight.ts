@@ -33,7 +33,7 @@ const ROOMS: readonly Room[] = [
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
   // The lamps along the deck of Whale Bay, on the swimmers and the whale.
-  { from: new THREE.Vector3(BAY.x, 58, BAY.z), at: new THREE.Vector3(BAY.x, 0, BAY.z), color: '#dcebff', power: 1.7, cone: 0.85, seen: [120, 80], own: 45, night: true, aside: 30 },
+  { from: new THREE.Vector3(BAY.x, 58, BAY.z), at: new THREE.Vector3(BAY.x, 0, BAY.z), color: '#dcebff', power: 1.7, cone: 0.85, seen: [100, 70], own: 45, night: true, aside: 30 },
 ];
 
 interface Lamp { fight: BrawlStatus; strength: number }
