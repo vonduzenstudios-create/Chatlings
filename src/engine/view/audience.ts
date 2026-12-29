@@ -14,15 +14,19 @@ const SHIRTS = ['#d9483b', '#e8a33d', '#f1d15c', '#5fa35a', '#2f8f93', '#3f77c4'
 const MOODS = 48;
 /** People this close together are drawn together, or not at all. Metres. */
 const PART = 24;
-/** Nearer than this they have arms with hands, and faces. */
-const NEAR = 55;
+/** Nearer than the first they have hands and faces, and past the second they are little more than spots of colour. */
+const NEAR = 55, FAR = 130;
+/** The share of a full house that is there when nothing is on, and the seconds that an empty stand takes to fill up. */
+const STRAY = 0.03, FILLS_IN = 25;
 
-const shared = { time: { value: 0 }, moods: { value: new Float32Array(MOODS) } };
+/** For each stand: how excited it is, and how many of its people are there. */
+const shared = { time: { value: 0 }, moods: { value: new Float32Array(MOODS) }, there: { value: new Float32Array(MOODS) } };
 
 const enum Part { skin, shirt, hair, legs, dark }
 
 /** One spectator, 1.75 m tall, facing +z. `limb` is -1 or 1 for a left or right arm. */
-function figure(near: boolean): THREE.BufferGeometry {
+function figure(detail: 0 | 1 | 2): THREE.BufferGeometry {
+  const near = detail === 0;
   const pieces: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, part: Part, limb = 0) => {
     const flat = g.index ? g.toNonIndexed() : g;
@@ -32,6 +36,13 @@ function figure(near: boolean): THREE.BufferGeometry {
     flat.setAttribute('part', new THREE.BufferAttribute(facts, 2));
     pieces.push(flat);
   };
+  if (detail === 2) {
+    add(new THREE.CylinderGeometry(0.17, 0.27, 1.1, 4, 1, true).translate(0, 0.56, 0), Part.shirt);
+    add(new THREE.OctahedronGeometry(0.36).translate(0, 1.36, 0), Part.skin);
+    add(new THREE.ConeGeometry(0.4, 0.3, 4, 1, true).translate(0, 1.62, 0), Part.hair);
+    for (const k of [-1, 1]) add(new THREE.PlaneGeometry(0.13, 0.5).translate(k * 0.27, 0.8, 0), Part.shirt, k);
+    return mergeGeometries(pieces)!;
+  }
   const around = near ? 8 : 5;
   add(new THREE.CylinderGeometry(0.17, 0.15, 0.55, around, 1, true).translate(0, 0.28, 0), Part.legs);
   add(new THREE.CylinderGeometry(0.17, 0.25, 0.58, around, 1, !near).translate(0, 0.82, 0), Part.shirt);
@@ -52,7 +63,7 @@ function material(): THREE.MeshLambertMaterial {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        uniform float time, moods[${MOODS}];
+        uniform float time, moods[${MOODS}], there[${MOODS}];
         attribute vec2 part;
         /** A number of their own from 0 to 1, how far along the stand they sit, and which stand. */
         attribute vec3 facts;
@@ -79,7 +90,9 @@ function material(): THREE.MeshLambertMaterial {
         // Out past their large heads, once they are up.
         if (part.y != 0.) transformed += turn * vec3(part.y * .5, .12, .06) * smoothstep(1.1, 1.65, transformed.y);
         transformed.x += transformed.y * sin(beat * .5) * .05 * joy;
-        transformed.y += joy * .3 * abs(sin(beat * .5));`);
+        transformed.y += joy * .3 * abs(sin(beat * .5));
+        // Whoever isn't there has no size at all.
+        transformed *= step(fract(own * 41.), there[int(facts.z + .5)] - .001);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 paint;')
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= paint;');
@@ -104,16 +117,18 @@ export interface StandOptions {
 
 export class Audience {
   readonly object = new THREE.Group();
-  private near = figure(true);
-  private far = figure(false);
+  private shapes = [figure(0), figure(1), figure(2)];
   private skin = material();
-  private parts: { at: THREE.Vector3; r: number; near: THREE.InstancedMesh; far: THREE.InstancedMesh }[] = [];
+  private parts: { at: THREE.Vector3; r: number; meshes: THREE.InstancedMesh[] }[] = [];
   private wanted: number[] = [];
+  private coming: number[] = [];
   private view = new THREE.Vector3();
 
   /** Fills a stand. Do this once, when the view is made. Returns its number, for `cheer`. */
   add(seats: readonly Seat[], { full = 0.8, colors, seed = 1 }: StandOptions = {}): number {
     const stand = this.wanted.push(0.1) - 1;
+    this.coming.push(STRAY);
+    shared.there.value[stand] = STRAY;
     if (stand >= MOODS) throw new Error('Too many stands for one audience. Give neighbours the same one, or raise MOODS.');
     const r = makeRng(seed * 7919 + stand);
     const parts = new Map<string, { seat: Seat; along: number }[]>();
@@ -126,7 +141,7 @@ export class Audience {
     for (const people of parts.values()) {
       const n = people.length;
       const data = { facts: new Float32Array(n * 3), skin: new Float32Array(n * 3), shirt: new Float32Array(n * 3), hair: new Float32Array(n * 3) };
-      const near = new THREE.InstancedMesh(alike(this.near), this.skin, n), far = new THREE.InstancedMesh(alike(this.far), this.skin, n);
+      const meshes = this.shapes.map((shape) => new THREE.InstancedMesh(alike(shape), this.skin, n)), [near] = meshes;
       people.forEach(({ seat, along }, i) => {
         place.position.set(seat.x + (r() - 0.5) * 0.12, seat.y, seat.z + (r() - 0.5) * 0.12);
         place.rotation.y = seat.yaw + (r() - 0.5) * 0.3;
@@ -138,17 +153,15 @@ export class Audience {
         color.set(colors && r() < 0.8 ? pick(r, colors) : pick(r, SHIRTS)).toArray(data.shirt, i * 3);
         color.set(pick(r, HAIR_COLORS)).toArray(data.hair, i * 3);
       });
-      far.instanceMatrix = near.instanceMatrix;
-      for (const [name, list] of Object.entries(data)) {
-        const attribute = new THREE.InstancedBufferAttribute(list, 3);
-        near.geometry.setAttribute(name, attribute);
-        far.geometry.setAttribute(name, attribute);
-      }
       near.computeBoundingSphere();
-      far.boundingSphere = near.boundingSphere!.clone();
-      for (const mesh of [near, far]) mesh.receiveShadow = true;
-      this.parts.push({ at: near.boundingSphere!.center, r: near.boundingSphere!.radius, near, far });
-      this.object.add(near, far);
+      for (const mesh of meshes) {
+        mesh.instanceMatrix = near.instanceMatrix;
+        mesh.boundingSphere = near.boundingSphere;
+        mesh.receiveShadow = true;
+        for (const [name, list] of Object.entries(data)) mesh.geometry.setAttribute(name, new THREE.InstancedBufferAttribute(list, 3));
+        this.object.add(mesh);
+      }
+      this.parts.push({ at: near.boundingSphere!.center, r: near.boundingSphere!.radius, meshes });
     }
     return stand;
   }
@@ -156,19 +169,27 @@ export class Audience {
   /** How excited a stand is: 0 sits and looks, 1 goes wild. It gets there within a second or so. */
   cheer(stand: number, mood: number) { this.wanted[stand] = Math.min(1, Math.max(0, mood)); }
 
+  /**
+   * How much of the house is there, from 0 to 1. People come and go one by one, so say it as soon as an event takes entries.
+   * Until somebody says so, a stand has only a few strays in it.
+   */
+  fill(stand: number, share: number) { this.coming[stand] = Math.min(1, Math.max(STRAY, share)); }
+
   update(dt: number, time: number) {
     shared.time.value = time % 3600;
     const { value } = shared.moods;
     // Quick to jump up, slow to settle.
     this.wanted.forEach((to, i) => { value[i] += (to - value[i]) * (1 - Math.exp(-dt / (to > value[i] ? 0.35 : 1.6))); });
+    const { value: there } = shared.there;
+    this.coming.forEach((to, i) => { there[i] += Math.max(-dt / FILLS_IN, Math.min(dt / FILLS_IN, to - there[i])); });
   }
 
   /** Before each camera's picture. */
   prepare(camera: THREE.Camera) {
     this.view.setFromMatrixPosition(camera.matrixWorld);
-    for (const p of this.parts) {
-      p.near.visible = p.at.distanceTo(this.view) - p.r < NEAR;
-      p.far.visible = !p.near.visible;
+    for (const { at, r, meshes } of this.parts) {
+      const d = at.distanceTo(this.view) - r, detail = d < NEAR ? 0 : d < FAR ? 1 : 2;
+      meshes.forEach((mesh, i) => { mesh.visible = i === detail; });
     }
   }
 }
