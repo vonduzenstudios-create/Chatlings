@@ -1,5 +1,6 @@
 import type { NameTag } from '../../shared';
 import { el } from '../dom';
+import { LevelBadge } from './levelBadge';
 
 const MAX_TAGS = 10;
 const GAP = 4;
@@ -10,6 +11,7 @@ const SETTLE_MS = 120;
 
 interface Tag {
   node: HTMLElement;
+  badge: LevelBadge;
   w: number;
   h: number;
   lift: number;
@@ -47,6 +49,7 @@ export class NameTags {
     for (const v of ranked) {
       const isNew = !this.tags.has(v.id);
       const tag = this.tags.get(v.id) ?? this.create(v);
+      if (tag.badge.show(v.level)) tag.w = tag.node.offsetWidth;
       const x = Math.min(W - tag.w - GAP, Math.max(GAP, v.x * W - tag.w / 2));
       const base = v.y * H - tag.h;
       const lift = findLift({ x, y: base, w: tag.w, h: tag.h }, placed);
@@ -71,6 +74,8 @@ export class NameTags {
 
   private create(v: NameTag): Tag {
     const node = el('div', v.player ? 'tag is-player' : 'tag');
+    const badge = new LevelBadge(v.level);
+    node.append(badge.node);
     if (v.player && v.color) {
       const dot = el('span', 'tag-dot');
       dot.style.backgroundColor = v.color;
@@ -78,7 +83,7 @@ export class NameTags {
     }
     node.append(el('span', 'tag-name', v.name));
     this.root.append(node);
-    const tag = { node, w: node.offsetWidth, h: node.offsetHeight, lift: 0 };
+    const tag = { node, badge, w: node.offsetWidth, h: node.offsetHeight, lift: 0 };
     this.tags.set(v.id, tag);
     return tag;
   }
