@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import { PLACE_NAMES, type Vec3 } from '../../../shared';
+import type { GameStatus } from '../../games/game';
+import type { RaceFacts } from '../../games/race/race';
+import { APRON, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, TAIL, type TriathlonFacts } from '../../games/triathlon/course';
+import { GO } from '../../games/triathlon/triathlon';
+import { aboveGround, type Rig, type Surroundings } from '../rigs';
+import type { GameCamera } from './index';
+import { RACE_CAMERA } from './race';
+
+/**
+ * How the triathlon is filmed: from a boat beside the swimmers and from over the whale, out of the racks, from a motorbike in
+ * front of the riders, and from underneath the jump. The run is filmed like the town race.
+ */
+
+const set = (out: THREE.Vector3, v: Vec3) => out.set(v.x, v.y, v.z);
+const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const softly = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const factsOf = (g: GameStatus) => g.facts as TriathlonFacts;
+const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'athlete' : 'athletes'}`;
+const place = PLACE_NAMES.whalebay;
+/** Where people are when they swim, seen from their feet: their heads are out of the water. */
+const chest = (y: number) => (y < -1 ? 0.1 : y + 1.1);
+
+/** Goes along with somebody at the same distance: so many metres ahead of them, to their left, and up. They stay out of the middle a little when `look` is ahead. */
+function chase(s: Surroundings, id: number, o: { far: number; side: number; up: number; fov: number; look?: number; drift?: number; soft?: number }): Rig {
+  const p = s.people[id], at = new THREE.Vector3(p.x, chest(p.y), p.z), soft = o.soft ?? 0.22;
+  let yaw = p.yaw;
+  return {
+    move(t, dt, out) {
+      const now = s.people[id], k = Math.hypot(now.x - at.x, now.z - at.z) > 14 ? 1 : softly(dt, soft);
+      at.x += (now.x - at.x) * k;
+      at.z += (now.z - at.z) * k;
+      at.y += (chest(now.y) - at.y) * softly(dt, 0.25);
+      // Only while they are on the move: whoever falls or looks for something turns this way and that.
+      if (now.speed > 1) yaw += Math.atan2(Math.sin(now.yaw - yaw), Math.cos(now.yaw - yaw)) * softly(dt, 0.7);
+      const f = o.far + (o.drift ?? 0) * t, sin = Math.sin(yaw), cos = Math.cos(yaw), look = o.look ?? 0;
+      out.eye.set(at.x + sin * f + cos * o.side, Math.max(at.y - 1.1, -0.45) + o.up, at.z + cos * f - sin * o.side);
+      aboveGround(out.eye, 0.5);
+      out.eye.y = Math.max(out.eye.y, 0.25);
+      if (out.eye.z > DECK.z0 && out.eye.z < DECK.z1 && out.eye.x > DECK.x0 && out.eye.x < DECK.x1) out.eye.y = Math.max(out.eye.y, DECK.y + 0.8);
+      out.at.set(at.x + sin * look, at.y, at.z + cos * look);
+      out.fov = o.fov;
+    },
+  };
+}
+
+/** From one fixed place, turning after somebody. */
+function post(s: Surroundings, id: number, eye: Vec3, o: { fov: number; up?: number; toward?: Vec3; share?: number; to?: Vec3; seconds?: number }): Rig {
+  const p = s.people[id], at = new THREE.Vector3(p.x, chest(p.y), p.z);
+  return {
+    move(t, dt, out) {
+      const now = s.people[id], k = softly(dt, 0.22), share = o.share ?? 0, by = o.toward ?? eye, go = o.to ? ease(t / (o.seconds ?? 5)) : 0;
+      at.set(at.x + (now.x - at.x) * k, at.y + (chest(now.y) + (o.up ?? 0) - at.y) * k, at.z + (now.z - at.z) * k);
+      set(out.eye, o.to ? { x: mix(eye.x, o.to.x, go), y: mix(eye.y, o.to.y, go), z: mix(eye.z, o.to.z, go) } : eye);
+      out.at.set(mix(at.x, by.x, share), mix(at.y, by.y, share), mix(at.z, by.z, share));
+      out.fov = o.fov;
+    },
+  };
+}
+
+/** The race camera gets the same facts that it has in the town race. */
+const asRace = (g: GameStatus): GameStatus => { const f = factsOf(g), facts: RaceFacts = { goAt: f.goAt, front: f.front, lead: f.lead - FROM.track + JOINS, wonAt: f.wonAt }; return { ...g, facts }; };
+const LINE_UP = GO - 3.6;
+
+export const TRIATHLON_CAMERA: GameCamera = {
+  // Over the whale and its tail, down to the people at the edge.
+  meets: { eye: { x: APRON.x + 4, y: 3.2, z: 87.5 }, at: { x: APRON.x, y: 1.4, z: 77.5 }, place, from: { x: -128, y: 58, z: 188 }, by: { x: -70, y: 22, z: 128 } },
+
+  opening: ({ part }) => (part === 'race' ? null : part),
+
+  part(part, g, s) {
+    const { goAt } = factsOf(g), since = s.time() - g.partAt;
+    if (part === 'line-up') return {
+      place, caption: () => 'Everybody to the edge of the deck',
+      title: (now) => ({ text: 'Swim, bike and run', note: `${players(now.entered)}, once round the whale, out to Saltmere and into the stadium` }),
+      rig: {
+        // Low over the water towards the eye of the whale, over its back past the turning key, and down to the bikes and the people.
+        move(t, _dt, out) {
+          const k = ease((t + since) / LINE_UP), a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k;
+          out.eye.set(a * -14 + b * -24 + c * -40, a * 7 + b * 27 + c * 3, a * 134 + b * 116 + c * 89);
+          out.at.set(mix(-58, APRON.x - 3, k), mix(4.5, 1.2, k), mix(107, 77, ease(k * 1.15)));
+          out.fov = mix(54, 50, k);
+        },
+      },
+    };
+    if (part === 'ready') return {
+      place, caption: () => 'On your marks',
+      title: () => ({ text: `${Math.min(3, Math.max(1, Math.ceil(goAt - s.time())))}`, note: 'First into the stadium wins' }),
+      rig: {
+        // Along their toes.
+        move(t, _dt, out) {
+          const k = ease(t / 4);
+          out.eye.set(APRON.x + mix(9.5, 7.6, k), mix(2, 1.5, k), mix(82.4, 81, k));
+          out.at.set(APRON.x + mix(1, 0, k), 1.35, 78.6);
+          out.fov = mix(48, 42, k);
+        },
+      },
+    };
+    return {
+      place, caption: () => 'They are off!', title: () => (s.time() < goAt + 2.5 ? { text: 'Go!', note: 'Mind the tail of the whale' } : null),
+      rig: {
+        // From a boat beside them as they fly over the edge, and then up for a look at all of them in the water.
+        move(t, _dt, out) {
+          const k = ease((t - 1.6) / 3.4);
+          out.eye.set(APRON.x + mix(13.5, 12, k), mix(0.7, 9, k), mix(85.5, 99, k));
+          out.at.set(APRON.x + mix(-1, 0, k), mix(1.5, -0.4, k), mix(80.5, 85.5, k));
+          out.fov = mix(56, 52, k);
+        },
+      },
+    };
+  },
+
+  wide(g, s) {
+    const { lead, front } = factsOf(g), [id] = front, seconds = 6 + s.random() * 1.5;
+    if (lead > FROM.track + 4) return RACE_CAMERA.wide(asRace(g), s);
+    const caption = (now: GameStatus) => {
+      const { front: [first], lead: far } = factsOf(now), { name } = s.people[first];
+      return far < FROM.fetch ? `${name} is in front, with ${Math.max(1, Math.round(FROM.fetch - far))} metres to swim` : far < FROM.ride ? `${name} is the first to the bikes` : far < FROM.link ? `${name} is in front, with ${Math.max(1, Math.round(FROM.link - far))} metres to ride` : `${name} is the first to start running`;
+    };
+    if (lead < FROM.fetch - 8) {
+      // The whole whale, from the side of it that they are on.
+      const p = s.people[id], from = Math.atan2(p.x + 61, p.z - 107);
+      return {
+        place, seconds, tagRange: 60, caption,
+        rig: {
+          move(t, _dt, out) {
+            const now = s.people[id], a = from + 0.5 - t * 0.05;
+            out.eye.set(-61 + Math.sin(a) * 44, 17 + t * 0.3, 107 + Math.cos(a) * 33);
+            out.at.set(mix(-61, now.x, 0.55), 0.5, mix(107, now.z, 0.55));
+            out.fov = 50;
+          },
+        },
+      };
+    }
+    if (lead < FROM.ride + 6) return {
+      place, seconds, tagRange: 45, caption,
+      rig: { move(t, _dt, out) { out.eye.set(-101 + t * 0.5, 9 - t * 0.35, 83 - t * 0.9); out.at.set(-80, 0.2, 66); out.fov = 50; } },
+    };
+    return { place: '', seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52, soft: 0.5 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48, soft: 0.5 }) };
+  },
+
+  spot(spot, g, s) {
+    const [id] = spot.subjects, side = s.random() < 0.5 ? -1 : 1, p = s.people[id];
+    if (['run', 'hurdle', 'train', 'sprint', 'line', 'tumble', 'stitch'].includes(spot.kind) || factsOf(g).lead > FROM.track && !p.bike) return RACE_CAMERA.spot!(spot, asRace(g), s);
+    const swims = p.y < -1, racing = p.pose === 'run' && p.z < 45;
+    switch (spot.kind) {
+      case 'tail':
+        // Across the water, with the flukes against the sky.
+        return post(s, id, { x: TAIL.x - 13, y: 1.5, z: TAIL.z + side * 7 }, { fov: 58, toward: { x: TAIL.x + 3, y: 4.5, z: TAIL.z }, share: 0.5 });
+      case 'racks': case 'lost':
+        if (swims || p.z > DECK.z1) return post(s, id, { x: -76.5, y: 2.3, z: 77.4 }, { fov: 50 });
+        return chase(s, id, { far: 4.2, side: side * 0.9, up: 1.9, fov: 52, look: -0.8 });
+      case 'jump': {
+        // From right beside the lane, with the big wheel behind them.
+        const lip = RIDE.at(KICKER.to);
+        return s.random() < 0.65
+          ? post(s, id, { x: PENNY.x + 5.5, y: 1, z: 34.2 }, { fov: 64, toward: { x: PENNY.x - 0.5, y: 5.2, z: 26 }, share: 0.55 })
+          : post(s, id, { x: lip.x + 14.5, y: 1.4, z: lip.z + 2.6 }, { fov: 46, toward: { x: lip.x + 3, y: 3, z: lip.z }, share: 0.4 });
+      }
+      case 'heap': return post(s, id, { x: -125.6, y: 3, z: 37.6 }, { fov: 52, toward: { x: HEAP.x, y: 2, z: HEAP.z }, share: 0.45, to: { x: -124.4, y: 2.2, z: 40.4 }, seconds: 4 });
+      case 'crash': case 'mend': return chase(s, id, { far: 5.4, side: side * 2.4, up: 1.5, fov: 50 });
+      default:
+        if (swims) return s.random() < 0.7 ? chase(s, id, { far: 5.5, side: side * 3, up: 1.1, fov: 44, look: -1 }) : chase(s, id, { far: -5.5, side: side * 1.6, up: 2.3, fov: 50, look: 4 });
+        if (racing) return chase(s, id, { far: 5.4, side: side * 1.6, up: 1.6, fov: 48, look: -1 });
+        return s.random() < 0.7 ? chase(s, id, { far: 5.6, side: side * 1.7, up: 1.3, fov: 48, look: -1.5, drift: 0.1 }) : chase(s, id, { far: -5, side: side * 1.6, up: 2, fov: 54, look: 5 });
+    }
+  },
+};

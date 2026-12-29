@@ -62,6 +62,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
+  // Swimming, a long bike ride and most of the way round the town. It starts from a deck at the western end of the beach.
+  { kind: 'game', id: 'triathlon', name: 'Triathlon', command: '!triathlon', places: ['whalebay'], gathers: 90 },
   { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
   { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'beach'], gathers: EVENT_TIMING.gameGathers },
   // Out along the coast road, so that most of the town has time to walk there.

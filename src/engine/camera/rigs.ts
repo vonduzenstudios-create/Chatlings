@@ -297,6 +297,17 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
     { from: { eye: V(-98, 9, -113), at: V(-78, 3, -98) }, to: { eye: V(-92, 8, -119), at: V(-76, 4, -94) } },
   ],
+  whalebay: [
+    // In from the sea over the whale and its key, then past its tail to the ramp, and along the racks.
+    { from: { eye: V(-22, 20, 138), at: V(-58, 3, 108) }, to: { eye: V(-34, 11, 126), at: V(-62, 3, 100) } },
+    { from: { eye: V(-106, 6, 122), at: V(-84, 5, 107) }, to: { eye: V(-103, 3.4, 104), at: V(-78, 4, 104) } },
+    { from: { eye: V(-98, 4.4, 80), at: V(-78, 0.8, 66) }, to: { eye: V(-96, 3.4, 68), at: V(-76, 1, 60) } },
+  ],
+  bikeyard: [
+    // Up at the penny-farthing from below, and over the ramp with it on the way.
+    { from: { eye: V(-138, 1.4, 36.5), at: V(-145, 9, 20) }, to: { eye: V(-141.5, 1.8, 34.5), at: V(-145, 11, 18) } },
+    { from: { eye: V(-164, 9, 34), at: V(-145, 5, 24) }, to: { eye: V(-157, 5, 30.5), at: V(-144, 6, 25) } },
+  ],
   gauntlet: [
     // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
     { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },

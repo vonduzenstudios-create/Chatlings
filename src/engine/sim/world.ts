@@ -1,3 +1,4 @@
+import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
@@ -108,7 +109,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -335,7 +336,8 @@ export function makeWorld(seed = 7): World {
   const byPier = [...sand].sort((a, b) => Math.abs(nodes[a].x - PIER.x) - Math.abs(nodes[b].x - PIER.x));
   for (const row of [0, 1]) for (const n of byPier) {
     const { x } = nodes[n], z = SHORE_Z + 1.5 + row * 1.9;
-    if (Math.abs(x - PIER.x) < 3.5) continue;
+    // Under the deck of Whale Bay and beside it nobody can cast a line.
+    if (Math.abs(x - PIER.x) < 3.5 || x < BAY_DECK.x1 + 3) continue;
     // The trade post stands in the water at one end of the beach.
     for (const dx of [-1.33, 0, 1.33]) if (!onQuay(x + dx + row * 0.66, z, 1.2)) spots.beach.push({ x: x + dx + row * 0.66, y: sandHeight(z), z, node: n, heading: 0, place: 'beach' });
   }
@@ -412,7 +414,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -448,6 +450,9 @@ export function makeWorld(seed = 7): World {
   // And, in the west, the obstacle course.
   for (const n of [westwards[7], westwards[8]]) link(n, toGauntlet);
   link(east[8], toPit);
+  // Up to the deck at Whale Bay from the sand, and to the bike yard.
+  link(nodes[toWhaleBay].links[0].to, sand.reduce((a, b) => (Math.abs(nodes[b].x - WAY_IN.x) < Math.abs(nodes[a].x - WAY_IN.x) ? b : a)));
+  link(westwards[5], toBikeYard);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 

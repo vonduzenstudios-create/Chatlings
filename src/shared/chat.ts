@@ -8,6 +8,7 @@ export type CommandName =
   | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
   | 'statues'
   | 'pull'
+  | 'triathlon'
   | 'ride';
 
 export interface CommandInfo {
@@ -53,6 +54,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
+  triathlon: { ready: true, activity: null, help: 'Swim, ride and run in the next triathlon' },
   pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
 };
 

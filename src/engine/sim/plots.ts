@@ -5,6 +5,7 @@ import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
@@ -65,6 +66,9 @@ export const PLOTS = {
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
   stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
   bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
+  // The triathlon: the deck over the water where it starts, and the yard beside the coast road with the jump.
+  whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
+  bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

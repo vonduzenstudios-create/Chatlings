@@ -15,10 +15,12 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
-export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up';
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up'
+  /** In the triathlon. `crawl` is swimming fast, and `no-hands` is on a bike in the air. */
+  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
@@ -50,6 +52,8 @@ export interface Player {
   stain?: number;
   /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
   paint?: { team: number; by: number | null } | null;
+  /** Their bike in the triathlon. */
+  bike?: Bike | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** On their way by bus, to a game out of town or back. */
@@ -57,6 +61,9 @@ export interface Player {
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
+
+/** Somebody's bike: its place in the racks, what has been going on with it since `at`, in game time, and how many were in the heap before it. The bike itself is drawn from that. */
+export interface Bike { rack: number; how: 'rack' | 'push' | 'ride' | 'down' | 'mend' | 'heap'; at: number; heap?: number }
 
 /** Other colours for somebody's looks, and whatever has to come off for them to show. */
 export interface Dress { look: Partial<Appearance>; off: Slot[] }

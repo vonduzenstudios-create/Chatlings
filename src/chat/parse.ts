@@ -30,6 +30,7 @@ const ALIASES: Record<string, CommandName> = {
   gauntlets: 'gauntlet', gantlet: 'gauntlet', guantlet: 'gauntlet', obstacle: 'gauntlet', obstacles: 'gauntlet', wallop: 'gauntlet',
   tomatoes: 'tomato', tomatina: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
+  tri: 'triathlon', triathalon: 'triathlon', triatlon: 'triathlon', triathlete: 'triathlon', ironman: 'triathlon', swim: 'triathlon', bike: 'triathlon', cycle: 'triathlon',
   statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 

@@ -485,7 +485,7 @@ export class Sim {
     this.scrapyard.step(dt);
     this.sea.step(dt);
     this.meadow.step(dt);
-    this.runningTrack.closed = this.games.rules?.id === 'race' && this.games.stage !== 'gathering';
+    this.runningTrack.closed = (this.games.rules?.id === 'race' || this.games.rules?.id === 'triathlon') && this.games.stage !== 'gathering';
     this.runningTrack.step(dt);
     this.fair.step(dt);
     this.clinic.step(dt);
@@ -929,7 +929,7 @@ export class Sim {
 
   /** Back to what they were doing, or to whatever they have been told to do since, from where they are now. */
   private resumeLife(c: Character) {
-    if (this.games.rules?.id === 'race') this.ontoFootway(c);
+    if (this.games.rules?.id === 'race' || this.games.rules?.id === 'triathlon') this.ontoFootway(c);
     this.findFeet(c);
     [c.hurry, c.moving, c.phase, c.route] = [1, false, 'going', []];
     this.place(Object.assign(c, { baseX: c.x, baseY: c.y, baseZ: c.z, offX: 0, offZ: 0 }));
