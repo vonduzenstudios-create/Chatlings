@@ -76,6 +76,9 @@ export interface CharacterProfile {
   /** Who made the things they own that came from the forge, by name. */
   makers: Partial<Record<ItemId, string>>;
   temperament: Temperament;
+  /** Their overall level, and the experience they have towards the next one, out of what it takes. */
+  level: number;
+  xp: { have: number; need: number };
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];
   /** From their last meal: how much faster they learn (0.1 is a tenth) and for how many more seconds. Null when it has worn off. */

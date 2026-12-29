@@ -1,3 +1,4 @@
+import { levelAt } from '../shared';
 import type { Appearance, ArenaState, BrawlState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
@@ -13,11 +14,14 @@ import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import { QUENCH } from './sim/smithing';
 import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
   | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat'
+  /** At the forge. `quench` is a glowing blade going into the water, at the end of every piece. */
+  | 'smith' | 'quench'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -39,6 +43,8 @@ export interface Person {
   name: string;
   player: boolean;
   color: string | null;
+  /** Their overall level, for the badge by their name. */
+  level: number;
   x: number; y: number; z: number;
   yaw: number;
   /** Metres per second right now. */
@@ -149,10 +155,11 @@ export class LocalFeed implements TownFeed {
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
-      const key = `${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
+      const level = levelAt(c.xp);
+      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : null;
       p.shot = f?.shot ?? m?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
@@ -205,7 +212,7 @@ export class LocalFeed implements TownFeed {
     const { sim } = this;
     const { x, y, z, front } = b.site;
     const fighter = ({ role: { c }, health }: Brawl['fighters'][0], i: number) => ({
-      name: c.name, player: c.userId !== null, color: c.color, health: Math.max(0, health) / 100,
+      name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), health: Math.max(0, health) / 100,
       selfDefense: sim.skill(c, 'Self-defense'), toughness: sim.skill(c, 'Toughness'),
       won: c.fightsWon - (b.winner === i ? 1 : 0), lost: c.fightsLost - (b.winner === 1 - i ? 1 : 0),
     });
@@ -245,7 +252,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 
 function newPerson(c: Character): Person {
   return {
-    id: c.id, name: c.name, player: c.userId !== null, color: c.color, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
+    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
     pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, place: '', doing: '', rev: 0,
   };
 }
@@ -272,6 +279,8 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     case 'cook': return 'cook';
+    // Whoever has no anvil waits for one. The last thing they do to every piece is to drop it into the water.
+    case 'smith': return c.spot && Math.hypot(c.x - c.spot.x, c.z - c.spot.z) > 0.3 ? 'stand' : c.work && c.nextResult - time < QUENCH ? 'quench' : 'smith';
     case 'eat': return c.spot?.sit ? 'sit' : 'eat';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }

@@ -78,7 +78,7 @@ export interface Arm { item: ItemId; maker: { id: number; name: string } | null 
 export const nameOf = (b: Blueprint) => (b.item ? ITEMS[b.item].name : toolName(b.tool!));
 const aPiece = (name: string, fine: boolean) => oneOf({ name: fine ? `masterwork ${name}` : name });
 /** "Fern's katana", "their own katana", or "a katana" when nobody signed it. */
-export const signed = ({ item, maker }: Arm, holder: number) => (!maker ? oneOf({ id: item, ...ITEMS[item] }) : `${maker.id === holder ? 'their own' : `${maker.name}'s`} ${ITEMS[item].name}`);
+export const signed = ({ item, maker }: Arm, holder: number) => (!maker ? oneOf(ITEMS[item]) : `${maker.id === holder ? 'their own' : `${maker.name}'s`} ${ITEMS[item].name}`);
 
 /** How often a piece cracks. New smiths lose about one in five, and nobody is ever quite safe. */
 export const crackChance = (smithing: number, level: number) => Math.min(0.5, Math.max(0.02, 0.2 + (level - smithing) / 300));
@@ -171,7 +171,7 @@ export class Forge {
     }
     if (!c.owned.has(item!)) {
       c.makers[item!] = c.name;
-      return host.keep(c, item!, `forged ${fine ? what : oneOf({ id: item!, ...ITEMS[item!] }, ITEMS[item!].grade)}`);
+      return host.keep(c, item!, `forged ${fine ? what : oneOf(ITEMS[item!], ITEMS[item!].grade)}`);
     }
     this.sell(c, plan, fine, what);
   }

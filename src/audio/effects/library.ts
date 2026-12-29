@@ -318,6 +318,10 @@ export const ONE_SHOTS = {
   trapdoor: { versions: 2, make: (r) => layer(1.9, [knock(r, 0.2, 480, 0.02, 3), 0, 2.6], [knock(r, 0.25, 260, 0.04, 4), 0.09, 3.4], [thump(150, 60, 0.05), 0.09, 0.8], [tone(1.5, (t) => (1750 + 26 * Math.sin(t * 38)) * 2 ** (-t * 1.15), (t) => swell(t, -0.1, 1.5) * 0.8), 0.22, 0.42]) },
   umbrella: { versions: 2, make: (r) => layer(0.5, [whoosh(r, 0.25, 500, 1900), 0, 0.7], [thump(230, 120, 0.03), 0.14, 0.9], [filter(shape(noise(0.2, r), (t) => decay(t, 0.03)), 'band', 1500, 0.8), 0.14, 0.9]) },
   coins: { versions: 4, make: coins },
+  /** Hammer on hot iron on an anvil: the ring of it, and a little bounce. */
+  anvil: { versions: 4, make: (r) => { const hz = 1180 + r() * 220; return layer(1.1, [metal(hz, 0.13, [1, 1.51, 2.74, 4.1]), 0, 0.55], [knock(r, 0.06, 2600, 0.007, 1), 0, 0.9], [thump(150, 70, 0.03), 0, 0.7], [metal(hz, 0.06, [1, 1.51, 2.74]), 0.15 + r() * 0.03, 0.14]); } },
+  /** Red-hot iron in water: a sharp hiss that settles into bubbles. */
+  quench: { versions: 2, make: (r) => layer(2, [shape(filter(noise(1.9, r), 'high', 2100), (t) => Math.min(1, t / 0.03) * (0.75 * decay(t, 0.16) + 0.4 * decay(t, 0.55))), 0, 0.9], [bubbles(r, 1.7, 26), 0.08, 0.5]) },
   hammer: { versions: 2, make: (r) => layer(0.3, [knock(r, 0.12, 1100, 0.012, 3), 0, 2], [metal(1900, 0.03), 0, 0.3], [thump(200, 100, 0.02), 0, 0.5]) },
   flutter: { versions: 1, make: (r) => shape(filter(noise(1.4, r), 'band', 900, 0.7), (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 34))) * swell(t, 0, 1.4)) },
   dive: { versions: 1, make: (r) => layer(8.2, [whoosh(r, 8, 220, 1500, 0.72), 0, 1], [tone(8, (t) => 70 + 30 * Math.sin((t / 8) * Math.PI), (t) => swell(t, 1, 8) * 0.1), 0, 1]) },
@@ -375,6 +379,8 @@ export const LOOPS = {
   /** A pot on the boil and something in a pan. */
   stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
   campfire: (r) => crackling(r),
+  /** Bellows breathing into coals. */
+  hearth: (r) => { const s = 9; return loop(add(shape(filter(noise(s, r), 'band', 330, 0.5), (t) => 0.3 + 0.5 * Math.max(0, Math.sin((t * TAU * 3) / s)) ** 2), crackling(r), 0, 0.5), 1, 0.8); },
   ringside: (r) => rowdy(9, 12, r),
   storm,
   train,

@@ -528,6 +528,11 @@ function toBlocker(p: Placement): Blocker[] {
   }
   // The front of the kitchen is open, so just its back wall blocks the view.
   if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
+  // The forge is open in front as well. Its roof hides whoever is under it from above.
+  if (p.model === 'forge') return [
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 1, h: p.y + 7.2 },
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - 1, z1: p.z + 3, from: p.y + 3.2, h: p.y + 6 },
+  ];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

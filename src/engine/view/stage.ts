@@ -8,6 +8,7 @@ import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { Finds } from './finds';
+import { ForgeView } from './forge';
 import { GameViews } from './games';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
@@ -47,6 +48,7 @@ export class Stage {
   private arena: ArenaView;
   private woodland: WoodlandView;
   private dog = new GuardDogView();
+  private forge = new ForgeView(this.celebration);
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
@@ -62,7 +64,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
@@ -142,6 +144,7 @@ export class Stage {
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
+    this.forge.update(time, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
@@ -190,7 +193,7 @@ export class Stage {
         fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
         // Blows have to land when the battle says they do.
-        from: blow || joined ? 0 : undefined,
+        from: blow || joined || clip === 'quench' ? 0 : undefined,
       });
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
@@ -272,6 +275,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
     case 'argue': return 'argue';
     case 'cook': return 'cook';
+    case 'smith': return 'forge';
     case 'eat': return 'eat';
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
@@ -280,7 +284,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
     case 'strut': case 'plop': case 'bumped':
-    case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': return pose;
+    case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.

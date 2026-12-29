@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatInput, COMMANDS } from '../../shared';
 import { gearAfter } from './loot';
 import { Sim } from './sim';
+import { xpFromSkills } from './skills';
 import type { SavedCharacter } from './save';
 
 const says = (userId: string, name: string, command: keyof typeof COMMANDS | null = null) => ({ userId, name, color: '#ff8800', command, text: '', at: 0 }) as unknown as ChatInput;
@@ -28,6 +29,7 @@ function busyTown() {
   sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
   sim.byUser.get('11')!.banked = 120;
   sim.byUser.get('11')!.fightsWon = 3;
+  sim.earn(sim.byUser.get('11')!, 1234);
   sim.gather(sim.byUser.get('11')!, 'oak-log', 7);
   return sim;
 }
@@ -58,6 +60,7 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
+    expect(next.profileOfUser('11')!.level).toBeGreaterThan(14);
     expect(next.profileOfUser('11')!.materials).toEqual({ ...sim.profileOfUser('11')!.materials, 'oak-log': 7 });
     expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
   });
@@ -111,6 +114,17 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('33')).toMatchObject({ name: 'Cy', coins: 0 });
     expect(next.characters.some((c) => c.name === 'Nobody')).toBe(false);
     next.tick(120);
+  });
+
+  it('gives everybody from before there were levels the one their skills are worth, without any news of it', () => {
+    const sim = busyTown();
+    const next = reopen(sim, (saves) => new Map([...saves].map(([key, s]) => [key, { ...s, numbers: { ...s.numbers, xp: undefined } }])));
+    for (const c of sim.characters) {
+      const now = next.characters.find((d) => d.name === c.name)!;
+      expect(Math.abs(now.xp - xpFromSkills(c))).toBeLessThanOrEqual(1);
+    }
+    expect(next.profileOfUser('11')!.level).toBeGreaterThan(2);
+    expect(next.takeMoments()).toEqual([]);
   });
 
   it('never makes anybody younger than nothing when the age of the town is lost', () => {

@@ -62,6 +62,8 @@ export interface Field {
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** At the forge: a blow on whatever lies on the anvil, which lands after 0.68 s. */
+  | 'forge'
   /** At the forge: a glowing blade goes into the tub at their right hand. It is under water from 0.85 s to 2.2 s. */
   | 'quench'
   /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */

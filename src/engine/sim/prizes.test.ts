@@ -54,7 +54,7 @@ function derby(players: number) {
   for (let i = 0; i < players; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'fish'); }
   sim.tick(EVENT_TIMING.gathers + EVENT_TIMING.lasts - 1.2);
   const { there, joined } = sim.schedule.live!;
-  const before = sim.characters.map((c) => ({ coins: c.coins, medals: { ...c.medals } }));
+  const before = sim.characters.map((c) => ({ coins: c.coins, xp: c.xp, medals: { ...c.medals } }));
   const events: GameEvent[] = [];
   sim.onEvent((e) => events.push(e));
   for (let i = 0; sim.schedule.live; i++) {
@@ -72,6 +72,7 @@ describe('a contest', () => {
     expect(results.medals.map((m) => m.medal)).toEqual(['gold', 'silver', 'bronze']);
     expect(results.medals.length + results.brackets.reduce((sum, b) => sum + b.people, 0)).toBe(there.size);
     for (const id of there) expect(sim.characters[id].coins).toBeGreaterThanOrEqual(before[id].coins + 10);
+    for (const id of there) expect(sim.characters[id].xp).toBeGreaterThanOrEqual(before[id].xp + 50);
     results.medals.forEach(({ medal, name, coins }, i) => {
       const c = sim.characters.find((x) => x.name === name)!;
       expect(c.medals[medal]).toBe(before[c.id].medals[medal] + 1);

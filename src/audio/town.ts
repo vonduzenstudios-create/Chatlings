@@ -26,7 +26,7 @@ const TOO_LATE = 0.25;
 const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
-type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'number' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
+type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'anvil' | 'quench' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'number' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -44,6 +44,8 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   wave: { every: 1.8, at: [[0.2, 'hey']] },
   cheer: { every: 1.1, at: [[0.2, 'hooray']] },
   hammer: { every: 1.1, at: [[0.6, 'hammer']] },
+  forge: { every: 1.1, at: [[0.68, 'anvil']] },
+  quench: { every: 3.2, at: [[0.8, 'quench']] },
   chop: { every: 1.5, at: [[0.96, 'axe']] },
   cook: { every: 2.4, at: [[0.6, 'ladle'], [1.5, 'knife']] },
   eat: { every: 3, at: [[0.95, 'slurp'], [1.85, 'spoon']] },
@@ -70,6 +72,8 @@ const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5,
 
 /** The beach ends and the frozen bay begins. */
 const ICE_FROM = SHORE_Z + 0.5;
+
+const HEARTH = { x: PLOTS.forge.x - 1.5, y: PLOTS.forge.y + 1.2, z: PLOTS.forge.z - 7 };
 
 /** Where the tunnel goes into the mountain. */
 const TUNNEL = { x: PLOTS.mine.x, y: PLOTS.mine.y + 1, z: PLOTS.mine.z - 7 };
@@ -266,6 +270,8 @@ export class TownSounds {
       if (distance < EARSHOT && level > stove && scene.clipOf(p.id)?.clip === 'cook') stove = level;
     }
     this.loop('stove', 0.2 * stove);
+
+    this.loop('hearth', 0.26 * this.heard(scene, HEARTH, 8).level);
 
     let ring: Heard = { level: 0, pan: 0, distance: Infinity };
     for (const b of status.brawls) {
@@ -479,6 +485,8 @@ export class TownSounds {
         if (this.rested('hooray', 3.5)) this.at(scene, 'smallCheer', head, around > 3 ? 0.3 : 0.16, 9);
         return;
       case 'hammer': return this.at(scene, 'hammer', head, 0.25, 9);
+      case 'anvil': return this.at(scene, 'anvil', head, around > 4 ? 0.15 : 0.25, 12);
+      case 'quench': return this.at(scene, 'quench', head, 0.34, 9);
       case 'pick':
         this.at(scene, 'pick', { x: p.x + Math.sin(p.yaw) * 0.6, y: p.y + 0.5, z: p.z + Math.cos(p.yaw) * 0.6 }, around > 4 ? 0.16 : 0.24, 9);
         if (this.random() < 0.15 && this.rested('effort', 0.6)) this.say(scene, p, 'effort', 0.16);
@@ -606,6 +614,6 @@ export function groundUnder({ x, y = 0, z }: { x: number; y?: number; z: number 
   if (onPlatform(x, z)) return 'wood';
   if (z > 41) return 'sand';
   if (onPlot(PLOTS.mine, x, z)) return 'stone';
-  if (onPlot(PLOTS.scrapyard, x, z)) return 'dirt';
+  if (onPlot(PLOTS.scrapyard, x, z) || onPlot(PLOTS.forge, x, z)) return 'dirt';
   return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';
 }

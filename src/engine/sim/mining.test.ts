@@ -23,7 +23,9 @@ describe('mining', () => {
   it('fills the store, pays coins and teaches Mining and a little Toughness', () => {
     const { sim, c } = miner(0, 40);
     expect(sim.describe(c)).toBe('mining up in the mountains');
-    expect(Object.keys(c.materials).length).toBeGreaterThan(1);
+    expect(Object.keys(c.materials).length).toBeGreaterThan(2);
+    // One or two blocks with every load, and a load every half minute or so.
+    expect(c.materials.stone).toBeGreaterThan(60);
     expect(c.coins).toBeGreaterThan(40);
     expect(c.skills.Mining).toBeGreaterThan(20);
     expect(c.skills.Toughness).toBeGreaterThan(3);
@@ -39,7 +41,7 @@ describe('mining', () => {
 
   it('is worth getting better at', () => {
     // What the ore pays, without the prizes from gold rushes.
-    const paid = (level: number) => (Object.entries(miner(level, 60).c.materials) as [MaterialId, number][]).reduce((sum, [id, n]) => sum + n * MATERIALS[id].value, 0);
+    const paid = (level: number) => (Object.entries(miner(level, 60).c.materials) as [MaterialId, number][]).filter(([id]) => id !== 'stone').reduce((sum, [id, n]) => sum + n * MATERIALS[id].value, 0);
     const [beginner, skilled, master] = [0, 250, 900].map(paid);
     expect(skilled).toBeGreaterThan(beginner * 1.5);
     expect(master).toBeGreaterThan(skilled * 1.5);

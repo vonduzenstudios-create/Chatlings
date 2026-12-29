@@ -62,7 +62,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, forge: 6 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -900,7 +900,7 @@ export class Director {
     const v = this.point.set(p.x, p.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), p.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
     if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible) return null;
-    return { id: p.id, name: p.name, player: p.player, color: p.color, x, y };
+    return { id: p.id, name: p.name, player: p.player, color: p.color, level: p.level, x, y };
   }
 
   private chooseTags(op: Operator, which: number): number[] {

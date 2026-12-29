@@ -1,5 +1,5 @@
 import {
-  amountOf, COMMANDS, item, ITEMS, material, MATERIALS, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost,
+  amountOf, COMMANDS, item, ITEMS, levelAt, material, MATERIALS, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
   type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -24,9 +24,9 @@ import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS
 import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
 import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
-import { keyOf, pack, unpack, type SavedCharacter } from './save';
+import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
 import { dig, type Diggings } from './mining';
-import { minutesForNext } from './skills';
+import { minutesForNext, xpFromSkills } from './skills';
 import { ON_TRAIN, Riders } from './riders';
 import { Forge } from './smithing';
 import { squeezeIn, Standing, type Place } from './standing';
@@ -757,6 +757,7 @@ export class Sim {
     const inEvent = activityOf(live) === c.activity;
     // Watching a tree fall teaches nobody anything.
     if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
+    this.earn(c, minutes * (WORK_PACE[c.activity] ?? 0) * this.keenness(c) * XP_PER_MINUTE);
     if (inEvent) live!.there.add(c.id);
     switch (c.activity) {
       case 'fish':
@@ -1067,12 +1068,34 @@ export class Sim {
 
   skill(c: Character, s: Skill) { return c.skills[s] ?? 0; }
 
+  /** How much faster they learn, after a rest and a meal. */
+  private keenness(c: Character) { return (this.time < c.restedUntil ? 1.1 : 1) * (this.time < c.fedUntil ? 1 + c.fed : 1); }
+
+  /**
+   * Gives someone experience, and with it their level. `gain` does this for every minute of practice,
+   * so it is only for what comes on top or teaches no skill: a prize, a delivery, a finished building.
+   */
+  earn(c: Character, xp: number) {
+    if (!(xp > 0)) return;
+    const before = levelAt(c.xp);
+    c.xp += xp;
+    const level = levelAt(c.xp);
+    if (level === before) return;
+    // As with skills, only a new character hears about every level.
+    const passed = (step: number) => Math.floor(level / step) > Math.floor(before / step);
+    const big = passed(10);
+    if (!big && !(c.userId && (level <= 3 || passed(5)))) return;
+    this.emit(big && c.userId ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached level ${level}`, { group: `level ${level}`, level });
+    if (big && c.userId) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached level ${level}`, place: this.placeOf(c) });
+  }
+
   private gain(c: Character, s: Skill, minutes: number) {
+    const learned = minutes * this.keenness(c);
+    // Also from a skill that can't go any higher.
+    this.earn(c, learned * XP_PER_MINUTE);
     let level = this.skill(c, s);
     if (level >= MAX_SKILL) return;
-    const rested = this.time < c.restedUntil ? 1.1 : 1;
-    const fed = this.time < c.fedUntil ? 1 + c.fed : 1;
-    let have = (c.progress[s] ?? 0) + minutes * rested * fed;
+    let have = (c.progress[s] ?? 0) + learned;
     while (level < MAX_SKILL && have >= minutesForNext(level)) {
       have -= minutesForNext(level);
       level++;
@@ -1288,6 +1311,7 @@ export class Sim {
     const bracket = bracketAt(brackets, place);
     const { medal } = bracket;
     c.coins += bracket.coins;
+    this.earn(c, bracket.xp);
     const item = prizeItem(this.r, bracket, legendary);
     if (item) this.reward(c, item, `won ${oneOf(item, item.grade)} in the ${event}`, medal ? { prize: true, after, medal: { kind: medal, event } } : {});
     if (!medal) return coins(bracket.coins);
@@ -1455,12 +1479,14 @@ export class Sim {
   profile(id: number): CharacterProfile | null {
     const c = this.characters[id];
     if (!c) return null;
+    const level = levelAt(c.xp);
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials }, tools: { ...c.tools }, makers: { ...c.makers },
       fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
       temperament: { ...c.temperament },
+      level, xp: { have: Math.floor(c.xp - xpAt(level)), need: xpForNext(level) },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
@@ -1483,7 +1509,7 @@ export class Sim {
       }),
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
-      skills: {}, progress: {}, coins: 0, banked: 0, materials: {}, tools: {}, makers: {},
+      skills: {}, progress: {}, xp: 0, coins: 0, banked: 0, materials: {}, tools: {}, makers: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
       walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
@@ -1517,6 +1543,7 @@ export class Sim {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
+    c.xp = xpFromSkills(c);
     for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
     for (const id of ['copper', 'iron', 'silver', 'pine-log'] as const) if (MATERIALS[id].level <= c.skills.Smithing! && r() < 0.6) this.gather(c, id, 2 + Math.floor(r() * 6));
     c.coins = Math.floor(r() * 90);
@@ -1561,11 +1588,19 @@ export class Sim {
     return { key: keyOf(c), data: pack(c, this.opened, this.time, bonds) };
   }
 
+  /** What to keep of the town itself. */
+  saveTown(): SavedTown {
+    return { age: Math.round(this.age) };
+  }
+
+  /** Puts the town back as it was. Call this before `restore`, so that people find everything where they left it. */
+  restoreTown({ age = 0 }: Partial<SavedTown>) { this.skipTo(age); }
+
   /**
    * Brings everyone back who was saved, busy with what they were doing. For a town that has only just been made.
    * Residents take up the life of the resident who has their name now.
    */
-  restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age: number) {
+  restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age = this.age) {
     // Should the age have been lost, then nobody can have been born later than now.
     for (const { bornAt } of saves.values()) age = Math.max(age, bornAt ?? 0);
     this.skipTo(age);
@@ -1650,15 +1685,15 @@ const isBusy = (c: Character) => c.phase === 'doing' && c.activity !== 'hangout'
 const heatBetween = ({ temperament: a }: Character, { temperament: b }: Character) => (a.bold + b.bold - a.kind - b.kind) / 400;
 
 /** How far to step forward, and how far round to turn, for the cameras to see someone who is showing something off. */
-function makeRoom({ sit, place, z }: Spot): { ahead: number; turn: number } | null {
+function makeRoom({ sit, place, z, heading }: Spot): { ahead: number; turn: number } | null {
   // Nobody can stand up through a bench.
   if (sit) return { ahead: 0.75, turn: 0 };
   // Out from under the awning of a stall, with their back to it.
   if (place === 'market') return { ahead: -1.2, turn: Math.PI };
   // Out from under the roof of the platform, by whichever side is nearer.
   if (place === 'station') return z > (PLATFORM.z0 + PLATFORM.z1) / 2 ? { ahead: 0.75, turn: 0 } : { ahead: -0.75, turn: Math.PI };
-  // A training dummy would hide them, and so would the wall of the bank or a rock.
-  if (place === 'dojo' || place === 'mine' || place === 'bank') return { ahead: 0, turn: Math.PI };
+  // A training dummy would hide them, and so would the wall of the bank, a rock or the forge behind its counter.
+  if (place === 'dojo' || place === 'mine' || place === 'bank' || (place === 'forge' && heading === Math.PI)) return { ahead: 0, turn: Math.PI };
   return null;
 }
 

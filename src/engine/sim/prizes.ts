@@ -9,12 +9,14 @@ import type { Rng } from './rng';
 
 /** Everyone who joins adds to the pool, on top of what the town puts in. */
 const POOL = { town: 400, perPerson: 15 };
-/** After the medals: which part of the others is in each bracket, what each person in it gets, and whether an item comes with it. */
-const AFTER = [{ part: 0.05, coins: 60, find: true }, { part: 0.05, coins: 30, find: false }];
+/** After the medals: which part of the others is in each bracket, what each person in it gets in coins and experience, and whether an item comes with it. */
+const AFTER = [{ part: 0.05, coins: 60, xp: 100, find: true }, { part: 0.05, coins: 30, xp: 75, find: false }];
 /** For everyone left. */
-const TAKING_PART = 10;
+const TAKING_PART = { coins: 10, xp: 50 };
 /** How the medals divide what the brackets leave. */
 const MEDAL_SHARE: Record<Medal, number> = { gold: 0.5, silver: 0.3, bronze: 0.2 };
+/** Experience for the medals. An hour of ordinary work gives 600. */
+const MEDAL_XP: Record<Medal, number> = { gold: 300, silver: 200, bronze: 150 };
 
 export interface Bracket {
   /** First and last place in it. */
@@ -23,6 +25,8 @@ export interface Bracket {
   medal: Medal | null;
   /** For each person in it. */
   coins: number;
+  /** Experience, for each person in it. */
+  xp: number;
   /** Whether an ordinary find comes with it. The medals have better ones. */
   find: boolean;
   /** "Top 5%" */
@@ -42,22 +46,22 @@ export function bracketsFor(n: number, { joined = n, placed = n } = {}): Bracket
   let left = poolOf(Math.max(n, joined));
   let until = 0, part = 0;
   const others: Bracket[] = [];
-  const add = (to: number, coins: number, find: boolean, name: string) => {
+  const add = (to: number, coins: number, xp: number, find: boolean, name: string) => {
     if (to <= until) return;
     const from = medals + until + 1;
-    others.push({ from, to: medals + to, medal: null, coins, find, label: name });
+    others.push({ from, to: medals + to, medal: null, coins, xp, find, label: name });
     left -= (to - until) * coins;
     until = to;
   };
-  for (const { part: more, coins, find } of AFTER) {
+  for (const { part: more, coins, xp, find } of AFTER) {
     part += more;
     const to = Math.min(placed - medals, until + Math.ceil(rest * more));
     // "Top 5%" would be wrong for the fourth of ten.
-    add(to, coins, find, to - until === 1 ? `${ordinal(medals + to)} place` : `Top ${Math.round(part * 100)}%`);
+    add(to, coins, xp, find, to - until === 1 ? `${ordinal(medals + to)} place` : `Top ${Math.round(part * 100)}%`);
   }
-  add(rest, TAKING_PART, false, medals ? 'Everyone else' : 'Everyone');
+  add(rest, TAKING_PART.coins, TAKING_PART.xp, false, medals ? 'Everyone else' : 'Everyone');
   return [
-    ...MEDALS.slice(0, medals).map((medal, i): Bracket => ({ from: i + 1, to: i + 1, medal, coins: Math.round(left * MEDAL_SHARE[medal]), find: false, label: medal })),
+    ...MEDALS.slice(0, medals).map((medal, i): Bracket => ({ from: i + 1, to: i + 1, medal, coins: Math.round(left * MEDAL_SHARE[medal]), xp: MEDAL_XP[medal], find: false, label: medal })),
     ...others,
   ];
 }

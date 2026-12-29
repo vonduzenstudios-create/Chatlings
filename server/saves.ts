@@ -1,4 +1,4 @@
-import type { SavedCharacter } from '../src/engine/sim/save';
+import type { SavedCharacter, SavedTown } from '../src/engine/sim/save';
 import type { Sim } from '../src/engine/sim/sim';
 
 const SAVE_EVERY_MS = 30_000;
@@ -7,7 +7,7 @@ const RETRY_MS = 5_000;
 const CLOSE_WITHIN_MS = 6_000;
 /** How many characters are looked at, or fetched, at once. Keeps the town moving while a big crowd is saved. */
 const PAGE = 250;
-/** The save that isn't a character: how long the town has existed. */
+/** The save that isn't a character: how long the town has existed, and whatever belongs to all of it. */
 const TOWN_KEY = 'town';
 
 export interface TownSavesOptions {
@@ -40,9 +40,9 @@ export class TownSaves {
       try {
         const saves = await this.fetchAll();
         if (saves) {
-          const { age = 0 } = (saves.get(TOWN_KEY) ?? {}) as { age?: number };
+          sim.restoreTown((saves.get(TOWN_KEY) ?? {}) as Partial<SavedTown>);
           saves.delete(TOWN_KEY);
-          sim.restore(saves as Map<string, Partial<SavedCharacter>>, age);
+          sim.restore(saves as Map<string, Partial<SavedCharacter>>);
           const players = [...saves.keys()].filter((key) => sim.byUser.has(key)).length;
           this.say(`Saved characters: ${players.toLocaleString('en')} ${players === 1 ? 'player is' : 'players are'} back in town.`);
           return;
@@ -104,7 +104,7 @@ export class TownSaves {
           changed.push({ id, text });
           saves[key] = data;
         }
-        if (!more) saves[TOWN_KEY] = { age: Math.round(sim.age) };
+        if (!more) saves[TOWN_KEY] = sim.saveTown();
         else if (!changed.length) continue;
         const reply = await this.call('town_save', { saves, closing: closing && !more });
         if (reply.replaced) {
