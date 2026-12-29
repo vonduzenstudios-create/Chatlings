@@ -4,6 +4,8 @@ import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMine } from './mine';
 import { buildScrapyard } from './scrapyard';
+import { buildTradePost } from './tradePost';
+import { buildBarleywick, buildSaltmere } from './villages';
 
 /** Every place that has a plot, and who builds it. Add new ones at the end. */
 export const PLACES: { plot: Plot; build: BuildPlace }[] = [
@@ -11,4 +13,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.mine, build: buildMine },
   { plot: PLOTS.kitchen, build: buildKitchen },
   { plot: PLOTS.scrapyard, build: buildScrapyard },
+  { plot: PLOTS.depot, build: buildTradePost },
+  { plot: PLOTS.saltmere, build: buildSaltmere },
+  { plot: PLOTS.barleywick, build: buildBarleywick },
 ];
