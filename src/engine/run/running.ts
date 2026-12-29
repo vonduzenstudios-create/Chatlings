@@ -5,7 +5,7 @@ import { rollLoot } from '../sim/loot';
 import { between, type Rng } from '../sim/rng';
 import { turnTo } from '../sim/turn';
 import { newBody, Pack, place, poseOf, type Body } from './pack';
-import { ahead, HALF, LAP, onTrack, RAILWAY } from './track';
+import { ahead, halfAt, LAP, onTrack, RAILWAY } from './track';
 
 /**
  * Training on the running track. People warm up by the start, run a lap or two round the town, and walk it off again.
@@ -26,8 +26,8 @@ const TWO_LAPS_AT = 60;
 const STROLL = 1.7;
 /** What a lap is worth. A master runs more of them in the same time. */
 const COINS = [9, 15] as const, LOOT = 0.2;
-/** Where people step onto the grass when the track is wanted, to the right of the middle, and a little apart from each other. */
-const ASIDE = [HALF + 0.9, HALF + 1.8] as const;
+/** Where people step onto the grass when the track is wanted: metres from its edge, and a little apart from each other. */
+const ASIDE = [0.9, 1.8] as const;
 /** Only somebody who beats their best by this many seconds hears about it. */
 const NEWS = 0.5;
 
@@ -200,7 +200,7 @@ export class RunningTrack {
       r.task = 'run';
       return;
     }
-    const goal = ASIDE[0] + (ASIDE[1] - ASIDE[0]) * ((r.beat * 7) % 1), left = goal - r.u;
+    const goal = halfAt(r.s) + ASIDE[0] + (ASIDE[1] - ASIDE[0]) * ((r.beat * 7) % 1), left = goal - r.u;
     r.v = Math.max(0, r.v - 3 * dt);
     r.u += Math.min(left, STROLL * dt);
     r.s += r.v * dt;

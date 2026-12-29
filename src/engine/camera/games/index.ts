@@ -23,7 +23,7 @@ import { STATUES_CAMERA } from './statues';
 
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
-  meets: { eye: Vec3; at: Vec3; place: string };
+  meets: { eye: Vec3; at: Vec3; place: string; /** Where it comes from, and what it bends towards on the way, if something tall stands behind it. */ from?: Vec3; by?: Vec3 };
   /**
    * The part of the opening that belongs on the main camera now, once the game has begun, or null as soon as it is free.
    * Any later part that everybody should see may be shown in the same way.
@@ -70,9 +70,9 @@ export const COUNTDOWN = 8;
 const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 
 /** From high up over the town to where people gather. `seconds` is how long it takes. */
-export function comeDown({ eye, at }: GameCamera['meets'], seconds: number): Rig {
+export function comeDown({ eye, at, from, by }: GameCamera['meets'], seconds: number): Rig {
   const to = vector(eye), out = vector(eye).sub(vector(at)).setY(0).normalize();
-  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(at.y + 56), to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
+  const curve = new THREE.QuadraticBezierCurve3(from ? vector(from) : to.clone().addScaledVector(out, 90).setY(at.y + 56), by ? vector(by) : to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
   const aim = vector(at);
   return {
     move(t, _dt, pose) {

@@ -1,6 +1,7 @@
 import { ISLAND } from '../arena/island';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
+import { RING } from '../games/bulls/ring';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
@@ -29,6 +30,8 @@ const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w /
 
 const PIT = onItsOwn(PLOTS.pit, 26);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
+/** The way into the stadium, the track through it and the foot of its tower. */
+const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
@@ -42,6 +45,8 @@ const FLATS: Flat[] = [
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
   PIT,
+  { x0: 90, x1: 146, z0: -66, z1: 14, y: 0, edge: 26 },
+  { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: -60, y: 0, edge: 30 },
 ];
 
 /** Peaks: where, how high, and how far they reach. */
@@ -99,7 +104,8 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
-  // It passes close to the mud pit, which has to stay level right up to its corner.
+  // It passes close to the stadium and the mud pit, which have to stay level right up to their corners.
+  if (rail && x > 85 && x < 127) h = lerp(GRASS, h, smooth(0, 5, outside(STADIUM, x, z)));
   if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
   return h;
 }

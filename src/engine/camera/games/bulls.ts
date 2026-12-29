@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import { OPENS, type BullFacts } from '../../games/bulls/bullRun';
-import { bullAt, FLOWERS, herdAt, onRoute, PEN, routeAt, SHORE } from '../../games/bulls/herd';
+import { bullAt, FLOWERS, herdAt, LOOP, onRoute, PEN, RING_GATE, routeAt } from '../../games/bulls/herd';
+import { inRing } from '../../games/bulls/ring';
 import type { GameStatus } from '../../games/game';
 import { aboveGround, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera } from './index';
 
 /**
  * How the bull run is filmed: from the street itself, because nothing stands in the way there. Mostly backing away in front of
- * people with the horns right behind them, sometimes from over the herd, and from the water when they come to the beach.
+ * people with the horns right behind them, sometimes from over the herd, and in the Bullring from the sand, the seats and the gate.
  */
 
 const at = (s: number, u: number, up: number): Vec3 => { const p = onRoute(s, u); return { x: p.x, y: p.y + up, z: p.z }; };
@@ -20,11 +21,13 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const factsOf = (g: GameStatus) => g.facts as BullFacts;
 
 /** Somebody's place on the way, followed softly. */
-function follow(s: Surroundings, id: number, seconds: number) {
-  const now = () => { const p = s.people[id], t = routeAt(p.x, p.z, 20); return t && { s: p.z > 51 ? SHORE + Math.max(0, p.z - 51) : t.s, u: t.u, up: Math.max(0, p.y - onRoute(t.s, 0).y) }; };
-  const place = now() ?? { s: 0, u: 0, up: 0 };
+function follow(s: Surroundings, g: GameStatus, id: number, seconds: number) {
+  // In the ring everybody goes round and round, but never far from the herd.
+  const about = herdAt(factsOf(g).legs, s.time()).s + 6;
+  const now = (about: number) => { const p = s.people[id], t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y) }; };
+  const place = now(about) ?? { s: 0, u: 0, up: 0 };
   return (dt: number) => {
-    const next = now();
+    const next = now(place.s);
     if (next) {
       const k = Math.abs(next.s - place.s) > 15 ? 1 : softly(dt, seconds);
       place.s += (next.s - place.s) * k;
@@ -48,8 +51,8 @@ function overHeads(s: Surroundings) {
 }
 
 /** Backs away in front of somebody, looking at them and at whatever comes after them. */
-function backingAway(s: Surroundings, id: number, o: { far: number; side: number; up: number; fov: number; look?: number }): Rig {
-  const track = follow(s, id, 0.26), rise = overHeads(s);
+function backingAway(s: Surroundings, g: GameStatus, id: number, o: { far: number; side: number; up: number; fov: number; look?: number }): Rig {
+  const track = follow(s, g, id, 0.26), rise = overHeads(s);
   return {
     move(t, dt, out) {
       const p = track(dt);
@@ -64,8 +67,8 @@ function backingAway(s: Surroundings, id: number, o: { far: number; side: number
 }
 
 /** Stays where it is, and turns after somebody who flies past. */
-function lookUp(s: Surroundings, id: number, side: number): Rig {
-  const track = follow(s, id, 0.1), from = track(0), stand = at(from.s + 10, side * 2.6, 2.1), rise = overHeads(s);
+function lookUp(s: Surroundings, g: GameStatus, id: number, side: number): Rig {
+  const track = follow(s, g, id, 0.1), from = track(0), stand = at(from.s + 10, side * 2.6, 2.1), rise = overHeads(s);
   return {
     move(t, dt, out) {
       const p = track(dt);
@@ -100,14 +103,46 @@ function withTheHerd(g: GameStatus, s: Surroundings, behind: boolean): Rig {
   };
 }
 
-/** From over the shallows, with everybody who is left between the camera and the herd. */
-function fromTheSea(side: number): Rig {
+/** Metres into the ring from its middle, to the right, and up, as seen from the gate. */
+const inside = (ahead: number, right: number, up: number): Vec3 => ({ ...inRing(ahead, right), y: up });
+/** Where whoever is left runs now, more or less. */
+const chase = (g: GameStatus, s: Surroundings) => { const { legs, back } = factsOf(g); return (herdAt(legs, s.time()).s + back) / 2; };
+
+/** On the sand, with the gate in front and the giant above it, when they burst in with the herd behind them. */
+function throughTheGate(side: number): Rig {
   return {
     move(t, _dt, out) {
-      set(out.eye, at(SHORE + 9 - t * 0.12, side * (5 - t * 0.35), 0));
-      out.eye.y = 2.1;
-      set(out.at, at(SHORE - 4, 0, 1.1));
-      out.fov = 50;
+      set(out.eye, inside(6.5 - t * 0.25, side * (6.5 - t * 0.2), 1.7));
+      set(out.at, inside(-15, 0, 5.6 - Math.min(1.8, t * 0.35)));
+      out.fov = 66;
+    },
+  };
+}
+
+/** From high up in the seats, across the whole ring. */
+function fromTheSeats(g: GameStatus, s: Surroundings, side: number): Rig {
+  let round = chase(g, s);
+  return {
+    move(t, dt, out) {
+      round += (chase(g, s) - round) * softly(dt, 0.7);
+      const p = onRoute(round, 0), a = 0.95 + t * 0.03, mid = inside(0, 0, 0);
+      set(out.eye, inside(Math.cos(a) * 20.4, side * Math.sin(a) * 20.4, 8.6));
+      out.at.set(mix(mid.x, p.x, 0.45), 1.6, mix(mid.z, p.z, 0.45));
+      out.fov = 62;
+    },
+  };
+}
+
+/** From the middle of the sand, turning after them, with the full stands going by behind. */
+function fromTheMiddle(g: GameStatus, s: Surroundings): Rig {
+  let round = chase(g, s);
+  return {
+    move(t, dt, out) {
+      round += (chase(g, s) - round) * softly(dt, 0.3);
+      const p = onRoute(round, 0), q = onRoute(round, -11.5);
+      out.eye.set(q.x, 2.1 + t * 0.05, q.z);
+      out.at.set(p.x, 1.6, p.z);
+      out.fov = 60;
     },
   };
 }
@@ -127,12 +162,13 @@ export const BULLS_CAMERA: GameCamera = {
       place, caption: () => 'Everybody into the street',
       title: (now) => ({ text: 'The last one running wins', note: `${players(now.entered)}, ${factsOf(now).bulls} bulls` }),
       rig: {
-        // The town that they are about to run through, and down to the crowd in front of the gate. It stops short of the first bunting.
+        // The giant over the gate where they mean to end up, then up over the town that lies in between, and down to the crowd in front of the pen. It stops short of the first bunting.
         move(t, _dt, out) {
           const k = ease((t + since) / LAND), end = at(PEN.gate + 18.5, 1.4, 4.4), look = at(PEN.gate + 4, 0, 1);
-          out.eye.set(mix(-62, end.x, k), mix(70, end.y, k ** 0.7), mix(86, end.z, k));
-          out.at.set(mix(-8, look.x, k), look.y, mix(-12, look.z, k));
-          out.fov = mix(56, 50, k);
+          const a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k, turn = ease((k - 0.12) / 0.6);
+          out.eye.set(a * -52 + b * -14 + c * end.x, a * 15 + b * 62 + c * end.y, a * -40 + b * -26 + c * end.z);
+          out.at.set(mix(-73.5, look.x, turn), mix(15, look.y, turn), mix(-85, look.z, turn));
+          out.fov = mix(58, 50, k);
         },
       },
     };
@@ -151,7 +187,7 @@ export const BULLS_CAMERA: GameCamera = {
     };
     let from = 0;
     return {
-      place, caption: () => 'They are out!', title: () => (s.time() < opens + 2.4 ? { text: 'Run!', note: 'All the way to the sea' } : null),
+      place, caption: () => 'They are out!', title: () => (s.time() < opens + 2.4 ? { text: 'Run!', note: 'All the way to the Bullring' } : null),
       rig: {
         move(t, dt, out) {
           const herd = herdAt(legs, s.time()).s;
@@ -167,20 +203,21 @@ export const BULLS_CAMERA: GameCamera = {
   },
 
   wide(g, s) {
-    const herd = herdAt(factsOf(g).legs, s.time());
+    const { s: herd } = herdAt(factsOf(g).legs, s.time()), side = s.random() < 0.5 ? -1 : 1;
+    const rig = herd > LOOP - 12 ? (s.random() < 0.55 ? fromTheSeats(g, s, side) : fromTheMiddle(g, s)) : herd > RING_GATE - 34 ? throughTheGate(side) : withTheHerd(g, s, s.random() < 0.5);
     return {
-      rig: herd.s > SHORE - 16 ? fromTheSea(s.random() < 0.5 ? -1 : 1) : withTheHerd(g, s, s.random() < 0.5), seconds: 5 + s.random() * 1.5,
-      place: herd.s > SHORE - 40 ? PLACE_NAMES.beach : 'The streets of town', tagRange: 40,
+      rig, seconds: 5 + s.random() * 1.5,
+      place: herd > RING_GATE - 60 ? PLACE_NAMES.bullring : 'The streets of town', tagRange: 40,
       caption: (now) => {
-        const left = Math.round(SHORE - herdAt(factsOf(now).legs, s.time()).s), n = now.left;
-        return now.stage === 'won' ? 'There is nobody left to chase' : left > 12 ? `${players(n)} left, and ${left} metres to the sea` : `${players(n)} left, and no more street`;
+        const left = Math.round(RING_GATE - herdAt(factsOf(now).legs, s.time()).s), n = now.left;
+        return now.stage === 'won' ? 'There is nobody left to chase' : left > 12 ? `${players(n)} left, and ${left} metres to the Bullring` : `${players(n)} left, and no way out`;
       },
     };
   },
 
   spot(spot, g, s) {
     const [id] = spot.subjects, side = s.random() < 0.5 ? -1 : 1, { legs, charges } = factsOf(g);
-    const beach = herdAt(legs, s.time()).s > SHORE - 14;
+    const herd = herdAt(legs, s.time()).s, ring = herd > LOOP - 12;
     if (spot.kind === 'flowers') {
       let back = 0;
       return {
@@ -192,9 +229,9 @@ export const BULLS_CAMERA: GameCamera = {
         },
       };
     }
-    if (!s.people[id] || !routeAt(s.people[id].x, s.people[id].z, 20)) return null;
-    if (spot.kind === 'sea') return fromTheSea(side);
-    if (beach && spot.kind !== 'toss') return s.random() < 0.6 ? fromTheSea(side) : backingAway(s, id, { far: 6, side: side * 2, up: 1.5, fov: 52, look: 3 });
+    if (!s.people[id] || !routeAt(s.people[id].x, s.people[id].z, 20, herd)) return null;
+    if (herd > RING_GATE - 26 && herd < LOOP - 14) return throughTheGate(side);
+    if (ring && spot.kind !== 'toss') return s.random() < 0.35 ? fromTheSeats(g, s, side) : s.random() < 0.6 ? fromTheMiddle(g, s) : backingAway(s, g, id, { far: 6, side: side * 1.6, up: 1.5, fov: 56, look: 3 });
     switch (spot.kind) {
       case 'charge': {
         const c = charges.find((o) => o.id === id);
@@ -211,12 +248,12 @@ export const BULLS_CAMERA: GameCamera = {
             },
           };
         }
-        return backingAway(s, id, { far: 5.4, side: side * 1.5, up: 1.5, fov: 54, look: 3 });
+        return backingAway(s, g, id, { far: 5.4, side: side * 1.5, up: 1.5, fov: 54, look: 3 });
       }
-      case 'toss': return lookUp(s, id, side);
-      case 'lamp': return backingAway(s, id, { far: 6.5, side: -Math.sign(follow(s, id, 1)(0).u) * 2, up: 1.7, fov: 50, look: 0.5 });
-      case 'fall': case 'dive': return backingAway(s, id, { far: 6, side: side * 1.6, up: 1.4, fov: 52, look: 1.5 });
-      default: return backingAway(s, id, { far: 5.8, side: side * 1.7, up: 1.6, fov: 52, look: 3.2 });
+      case 'toss': return lookUp(s, g, id, side);
+      case 'lamp': return backingAway(s, g, id, { far: 6.5, side: -Math.sign(follow(s, g, id, 1)(0).u) * 2, up: 1.7, fov: 50, look: 0.5 });
+      case 'fall': case 'dive': return backingAway(s, g, id, { far: 6, side: side * 1.6, up: 1.4, fov: 52, look: 1.5 });
+      default: return backingAway(s, g, id, { far: 5.8, side: side * 1.7, up: 1.6, fov: 52, look: 3.2 });
     }
   },
 };

@@ -1,6 +1,6 @@
 import type { Scene } from '../engine';
 import type { BullFacts } from '../engine/games/bulls/bullRun';
-import { bullAt, herdAt, onRoute, SHORE } from '../engine/games/bulls/herd';
+import { bullAt, herdAt, LOOP, onRoute, RING_GATE } from '../engine/games/bulls/herd';
 import type { GameStatus } from '../engine/games/game';
 import type { Jukebox } from './jukebox';
 import type { TownSounds } from './town';
@@ -46,8 +46,8 @@ export class BullSounds {
       const p = scene.people[id];
       if (!p) continue;
       town.at(scene, 'haymaker', p, 0.65, REACH);
-      if (herd.s > SHORE - 12 && p.visible) town.announce('smallCheer', 0.25);
+      if (herd.s > RING_GATE && p.visible) town.announce('smallCheer', 0.25);
     }
-    this.jukebox.hurry(1 + HURRY * Math.min(1, Math.max(0, herd.s / SHORE)));
+    this.jukebox.hurry(1 + HURRY * Math.min(1, Math.max(0, herd.s / LOOP)));
   }
 }

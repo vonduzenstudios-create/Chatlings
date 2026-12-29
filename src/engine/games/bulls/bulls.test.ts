@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Ground } from '../../brawl/ground';
-import { RAIL } from '../../sim/rail';
 import { Sim } from '../../sim/sim';
-import { trainNear } from '../../sim/transit';
 import { makeWorld } from '../../sim/world';
 import type { BullRun } from './bullRun';
-import { bullAt, HALF, herdAt, onRoute, planRun, RAILS, routeAt, SHORE, when } from './herd';
+import { ALLEY, bullAt, FENCE, HALF, herdAt, LOOP, onRoute, planRun, RING_GATE, ROUND, routeAt, when } from './herd';
+import { inBullring, inRing, RING } from './ring';
 
 /** Everybody types !bulls, and it begins. */
 function run(players: number, seed = 1, residents = 20) {
@@ -20,30 +19,41 @@ function run(players: number, seed = 1, residents = 20) {
 }
 
 describe('the way of the bulls', () => {
-  it('goes through the streets with nothing standing in it', () => {
+  it('goes through the streets and into the ring with nothing standing in it', () => {
     const ground = new Ground(makeWorld());
     const taken: string[] = [];
-    for (let s = 14; s < SHORE; s += 0.5) for (const u of [-HALF + 0.3, -1.5, 0, 1.5, HALF - 0.3]) {
+    for (let s = 14; s < LOOP + ROUND; s += 0.5) for (const u of [-HALF + 0.3, -1.5, 0, 1.5, HALF - 0.3]) {
       const { x, z } = onRoute(s, u);
       if (ground.isTaken({ x, z })) taken.push(`${s} ${u}: ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
     expect(taken).toEqual([]);
   });
 
+  it('leaves an alley behind the fence, all the way round, and a wall behind that', () => {
+    const ground = new Ground(makeWorld());
+    for (let s = LOOP; s < LOOP + ROUND; s += 0.5) {
+      const { x, z } = onRoute(s, ALLEY), a = Math.atan2(x - RING.x, z - RING.z) - RING.gate;
+      expect(ground.isTaken({ x, z }), `${s}`).toBe(false);
+      const wall = onRoute(s, RING.front + 1 - RING.run);
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.5) expect(inBullring(wall.x, wall.z)).toBe(true);
+    }
+    expect(ALLEY).toBeGreaterThan(FENCE);
+    expect(ground.isTaken(inRing(0, 0))).toBe(false);
+  });
+
   it('finds the place on the way again', () => {
-    for (const [s, u] of [[30, 2], [200, -2.5], [400, 1]]) {
-      const { x, z } = onRoute(s, u), at = routeAt(x, z)!;
+    for (const [s, u] of [[30, 2], [200, -2.5], [400, 1], [RING_GATE, 2], [LOOP + 20, -2], [LOOP + ROUND * 2 + 9, 2]]) {
+      const { x, z } = onRoute(s, u), at = routeAt(x, z, 14, s + 4)!;
       expect(at.s).toBeCloseTo(s, 0);
       expect(at.u).toBeCloseTo(u, 1);
     }
   });
 
-  it('never meets a train, whenever it starts, and never jumps', () => {
-    const rail = RAIL.nearest(onRoute(RAILS, 0).x, onRoute(RAILS, 0).z, 5)!.s;
-    for (let start = 0; start < 130; start += 3) {
-      const legs = planRun(start), at = when(legs, RAILS);
-      expect(herdAt(legs, at).s).toBeCloseTo(RAILS, 1);
-      for (let t = at - 4; t <= at + 5; t++) expect(trainNear(rail, 3, t, 0), `${start}`).toBe(false);
+  it('never jumps', () => {
+    expect(herdAt(planRun(3), when(planRun(3), RING_GATE)).s).toBeCloseTo(RING_GATE, 1);
+    for (let s = 0; s < LOOP + ROUND; s += 0.5) {
+      const a = onRoute(s, 0), b = onRoute(s + 0.5, 0);
+      expect(Math.hypot(a.x - b.x, a.z - b.z), `${s}`).toBeLessThan(0.7);
     }
     const legs = planRun(10), charge = { bull: 2, at: 40, takes: 2, reach: 9, u: 2, id: 0 };
     for (let t = 10; t < 140; t += 0.1) {
@@ -55,7 +65,7 @@ describe('the way of the bulls', () => {
 });
 
 describe('the bull run', () => {
-  it.each([[4, 1], [60, 2], [600, 3]])('with %i players ends on the beach with one of them left, and everybody gets home', (players, seed) => {
+  it.each([[4, 1], [60, 2], [600, 3]])('with %i players ends in the ring with one of them left, and everybody gets home', (players, seed) => {
     const { sim, game, began } = run(players, seed);
     const everybody = game.runners.length, kinds = new Set<string>(), ways = new Set<string>();
     while (!game.result) {
@@ -70,12 +80,13 @@ describe('the bull run', () => {
     expect(places).toHaveLength(everybody);
     for (const kind of ['charge', 'toss', 'flowers', 'daring']) expect(kinds, kind).toContain(kind);
     if (players > 20) for (const way of ['tossed', 'fell', 'dived', 'climbed']) expect(ways, way).toContain(way);
-    // The winner ends up on the sand, side by side with a bull.
+    // The winner ends up on the sand of the ring, side by side with a bull.
     const [winner] = places[0];
     sim.tick(8);
-    const at = routeAt(winner.x, winner.z)!;
-    expect(at.s).toBeGreaterThan(SHORE - 9);
-    const { legs, charges } = game.facts(), after = charges.find((c) => c.stays)!;
+    const { legs, charges } = game.facts(), at = routeAt(winner.x, winner.z, 14, herdAt(legs, sim.time).s)!;
+    expect(at.s).toBeGreaterThan(LOOP - 9);
+    expect(Math.hypot(winner.x - RING.x, winner.z - RING.z)).toBeLessThan(RING.fence);
+    const after = charges.find((c) => c.stays)!;
     const bull = bullAt(legs, charges, after.bull, sim.time);
     expect(Math.abs(at.s - bull.s)).toBeLessThan(1.2);
     expect(Math.abs(at.u - bull.u)).toBeGreaterThan(1.1);

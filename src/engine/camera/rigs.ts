@@ -292,6 +292,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
+  bullring: [
+    // Up the lane to the giant on the gate, and over the sand from the seats.
+    { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
+    { from: { eye: V(-98, 9, -113), at: V(-78, 3, -98) }, to: { eye: V(-92, 8, -119), at: V(-76, 4, -94) } },
+  ],
   gauntlet: [
     // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
     { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },
@@ -304,9 +309,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: H(13, 7, -22), at: H(0, 0.4, 2) }, to: { eye: H(6, 5, -17), at: H(-1, 0.6, 4) } },
   ],
   track: [
-    // Past the line with the sea behind it, and along the home straight.
-    { from: { eye: V(24, 5.5, 34), at: V(10, 1.6, 42) }, to: { eye: V(17.5, 3, 37.8), at: V(6, 1.7, 42) } },
-    { from: { eye: V(3, 3.2, 37.6), at: V(14, 1.4, 43) }, to: { eye: V(9, 2.4, 37.4), at: V(18, 1.3, 43.6) } },
+    // Down from the top of the straight stand to whoever warms up, and across the grass to the arch over the line.
+    { from: { eye: V(101.4, 8.4, -9), at: V(116, 4, -30) }, to: { eye: V(102.6, 6, -16), at: V(116, 2.4, -34) } },
+    { from: { eye: V(119.4, 5, -15.5), at: V(110, 4.6, -40) }, to: { eye: V(117.4, 2.6, -19.5), at: V(110, 4, -42) } },
+    // From outside, with the flame in front.
+    { from: { eye: V(84, 22, 40), at: V(114, 16, -10) }, to: { eye: V(92, 14, 33), at: V(116, 14, -12) } },
     // Over the houses in the north, where the track goes round behind them.
     { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
   ],
