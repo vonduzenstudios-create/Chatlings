@@ -64,13 +64,17 @@ export function tallPine(s: Sculpt, v: number) {
     s.cyl(0, 3.5, 0, 0.25, 0.05, 5.4, c, { seg: 7 });
     // A few dead snags below the green.
     if (s.mid) for (let i = 0; i < 4; i++) { const a = r() * TAU, y = 2.5 + i * 0.22; s.tube([around(a, 0.2, y), around(a, 0.75, y + 0.12)], [0.045, 0.012], darker(c, 0.15), { seg: 4 }); }
+    // Always in its own shadow, so it needs a bright colour not to look black.
+    const under = primary(1.6);
     const tiers = s.lod === 2 ? 4 : 6, pts = s.fine ? 11 : s.mid ? 9 : 6;
     for (let i = 0; i < tiers; i++) {
       const t = i / tiers, y = 2.75 + t * 5.6, R = 2.05 * (1 - t * 0.78), h = 2.0 - t * 0.5, turn = r() * 3;
+      // Boughs under each skirt, for when somebody looks up into it, or into the open end of a felled one.
+      if (s.mid && i < 4) for (let b = 0; b < 6; b++) { const a = b * (TAU / 6) + turn; s.tube([around(a, 0.12, y + h * 0.42), around(a, R * 0.72, y + 0.02)], [0.05, 0.018], c, { seg: 4 }); }
       s.at(0, y, 0, () => s.cloth(pts * 2, 3, (u, q) => {
         const tip = Math.round(u * pts * 2) % 2 === 0, k = tip ? 1 : 0.76, rad = R * (1 - q) ** 0.85 * (1 - (1 - k) * (1 - q)), a = u * TAU + turn;
         return [Math.sin(a) * rad, q * h - (tip ? 0.32 : 0) * (1 - q), Math.cos(a) * rad] as V3;
-      }, leaf, { shade: [0.62, 1.12], back: primary(0.42) }), { rx: (r() - 0.5) * 0.07, rz: (r() - 0.5) * 0.07 });
+      }, leaf, { shade: [0.62, 1.12], back: under }), { rx: (r() - 0.5) * 0.07, rz: (r() - 0.5) * 0.07 });
     }
   });
 }
