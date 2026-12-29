@@ -1,6 +1,6 @@
 import { C, darker, Glow, lighter, lit, metal, mix, type Paint } from '../kit/paint';
 import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
-import { HULLS, STAGES, type Hull, type ShipType } from './hulls';
+import { gunsOf, HULLS, STAGES, type Hull, type ShipType } from './hulls';
 
 /** The ships. All of them come from one drawing: what differs is the size, the colours and how much is on board. */
 
@@ -182,13 +182,6 @@ export function ship(s: Sculpt, type: ShipType, stage = STAGES - 1) {
     s.at(0.7, h.deck, -2.7, () => { s.cyl(0, 0, 0, 0.32, 0.3, 0.5, metal(C.steelDark, 0.4), { seg: 12, open: true }); s.tube([[-0.31, 0.45, 0], [0, 0.85, 0], [0.31, 0.45, 0]], 0.02, C.ink, { seg: 4 }); });
   }
   for (const [x, z, k] of [[h.half * 0.8, h.aft + 1.4, 1], [-h.half * 0.8, h.aft + 1.2, 0.9], [-h.half * 0.72, h.aft + 2, 0.8]] as const) if (s.mid && big) s.lathe(x, h.deck, z, [[0.24 * k, 0], [0.34 * k, 0.42 * k], [0.24 * k, 0.84 * k], [0, 0.84 * k]], C.wood, { seg: 10 });
-}
-
-/** Where the guns stand, on both sides. */
-export function gunsOf(type: ShipType): number[] {
-  const { length, aft, fore } = HULLS[type];
-  const n = length > 30 ? 6 : length > 20 ? 4 : length > 12 ? 2 : 0;
-  return Array.from({ length: n }, (_, i) => aft + 2.6 + ((i + 0.5) / n) * (fore - aft - 5));
 }
 
 interface Yard { y: number; w: number; /** How far down its sail comes. */ drop: number }

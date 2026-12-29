@@ -9,6 +9,8 @@ import { ArenaView } from './arena';
 import { Celebration } from './celebration';
 import { Finds } from './finds';
 import { GameViews } from './games';
+import { STRANGERS } from '../sea/fight';
+import { SeaView } from './sea';
 import { FightLight } from './fightLight';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
@@ -49,7 +51,10 @@ export class Stage {
   private dog = new GuardDogView();
   private finds: Finds;
   private games: GameViews;
+  private sea = new SeaView();
   private fightLight = new FightLight();
+  /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
+  private strangers: Stage['figures'] = [];
   private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose }[] = [];
   private arrivals = new Map<number, Arrival>();
 
@@ -70,7 +75,7 @@ export class Stage {
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
-    this.scene.add(this.arena.object, this.finds.object);
+    this.scene.add(this.arena.object, this.finds.object, this.sea.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -83,6 +88,7 @@ export class Stage {
    */
   *rehearse() {
     yield* this.games.rehearse();
+    yield* this.sea.rehearse();
     yield this.finds.rehearse();
     // The graphics card goes on compiling by itself after this.
     this.renderer.compile(this.scene, new THREE.PerspectiveCamera());
@@ -122,7 +128,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, game, brawls, event, opened, felled, dog, sea }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -136,11 +142,13 @@ export class Stage {
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
-    this.arena.update(dt, time, battle, people);
+    this.arena.update(dt, time, battle, people, others);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
+    this.sea.update(dt, time, sea, people, others, this.sky.night);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
+    for (const p of others) this.dress(p, time);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
@@ -162,8 +170,10 @@ export class Stage {
 
   private dress(p: Person, time: number) {
     const { crowd } = this.models;
-    let f = this.figures[p.id];
-    if (!f) f = this.figures[p.id] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose };
+    const [list, i] = p.id < STRANGERS ? [this.figures, p.id] : [this.strangers, p.id - STRANGERS];
+    let f = list[i];
+    if (!f && !p.visible && list === this.strangers) return;
+    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -264,7 +274,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
   switch (pose) {
     case 'walk': return 'walk';
     case 'haul': return 'haul';
-    case 'pack': return 'hammer';
+    case 'pack': case 'hammer': return 'hammer';
     case 'fish': return 'fish';
     case 'chop': return 'chop';
     case 'mine': return 'mine';

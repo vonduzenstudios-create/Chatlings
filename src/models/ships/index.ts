@@ -6,7 +6,6 @@ import { furled, sail, ship, yardsOf } from './ship';
 
 export * from './hulls';
 export { createKraken, createTentacle, type Tentacle } from './kraken';
-export { gunsOf } from './ship';
 
 /** Seen from further away than this, a ship is drawn with less detail. */
 const FAR = 75;

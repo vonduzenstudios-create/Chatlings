@@ -4,7 +4,7 @@ import type { Pack } from './packs';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck', 'Hauling',
+  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck', 'Hauling', 'Sailing',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
@@ -19,7 +19,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'pack';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -36,6 +36,9 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   sneak: [{ skill: 'Stealth', pace: 1 }],
   /** Also on the road, for as long as they have a pack on their back. */
   pack: [{ skill: 'Hauling', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
+  /** Also at sea. In the harbour they pick things up from the old hands. */
+  sail: [{ skill: 'Sailing', pace: 1 }],
+  ship: [{ skill: 'Building', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */

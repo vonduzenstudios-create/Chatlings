@@ -84,7 +84,7 @@ export class Show implements StreamSource {
     const { shot, kind, subjects } = { shot: director.shotNumber, ...director.showing('main') };
     if (shot !== this.shot && kind === 'loot') stage.reveal(subjects[0], feed.time);
     this.shot = shot;
-    stage.update(townDt, feed.time, feed.people, status, [director.mainCamera.position, director.altCamera.position]);
+    stage.update(townDt, feed.time, feed.people, feed.others, status, [director.mainCamera.position, director.altCamera.position]);
     const age = feed.time - status.opened;
     this.latest = {
       time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(stage.cleared ? 'clear' : weatherKindAt(age)).name,

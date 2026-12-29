@@ -46,3 +46,10 @@ export function halfAt({ half, fore, aft }: Hull, z: number): number {
 /** How far a ship is along at the shipyard: the keel, the ribs, the planks, the deck and masts, and then ready to go. */
 export const STAGES = 5;
 export const stageAt = (progress: number) => Math.min(STAGES - 1, Math.floor(progress * (STAGES - 1) + 1e-9));
+
+/** Where the guns stand, on both sides. */
+export function gunsOf(type: ShipType): number[] {
+  const { length, aft, fore } = HULLS[type];
+  const n = length > 30 ? 6 : length > 20 ? 4 : length > 12 ? 2 : 0;
+  return Array.from({ length: n }, (_, i) => aft + 2.6 + ((i + 0.5) / n) * (fore - aft - 5));
+}

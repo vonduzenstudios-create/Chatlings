@@ -21,8 +21,8 @@ export class Town {
   readonly run = `${Date.now()}`;
   private pages = new Set<WebSocket>();
   private shown = { main: [] as number[], alt: [] as number[] };
-  private sentRev: number[] = [];
-  private sentPlace: Place[] = [];
+  private sentRev = new Map<number, number>();
+  private sentPlace = new Map<number, Place>();
   private linesWanted = 0;
   private sentUrgent = '';
   private timers: NodeJS.Timeout[] = [];
@@ -66,7 +66,7 @@ export class Town {
   private welcome(page: WebSocket) {
     this.feed.sync();
     this.send(page, { type: 'hello', run: this.run, rate: this.rate, time: this.sim.time });
-    this.send(page, { type: 'people', people: this.feed.people });
+    this.send(page, { type: 'people', people: [...this.feed.people, ...this.feed.others] });
     this.send(page, { type: 'status', status: this.feed.status() });
     this.pages.add(page);
     page.on('close', () => {
@@ -99,17 +99,19 @@ export class Town {
       return;
     }
     this.feed.sync();
-    const { people } = this.feed;
-    const changed = people.filter((p) => this.sentRev[p.id] !== p.rev);
-    for (const p of changed) this.sentRev[p.id] = p.rev;
+    const people = [...this.feed.people, ...this.feed.others];
+    const changed = people.filter((p) => this.sentRev.get(p.id) !== p.rev);
+    for (const p of changed) this.sentRev.set(p.id, p.rev);
     if (changed.length) this.broadcast({ type: 'people', people: changed });
 
     const moved: Place[] = [];
     for (const p of people) {
-      const was = this.sentPlace[p.id];
-      if (was && was.x === p.x && was.y === p.y && was.z === p.z && was.yaw === p.yaw && was.speed === p.speed) continue;
-      const { id, x, y, z, yaw, speed } = p;
-      moved.push((this.sentPlace[id] = { id, x, y, z, yaw, speed }));
+      // Whoever is on a ship moves with it by themselves, so only their place on deck counts.
+      const { x, y, z, yaw } = p.deck ?? p, { id, speed } = p, was = this.sentPlace.get(id);
+      if (was && was.x === x && was.y === y && was.z === z && was.yaw === yaw && was.speed === speed) continue;
+      const place = { id, x, y, z, yaw, speed };
+      this.sentPlace.set(id, place);
+      moved.push(place);
     }
     const packed = packPlaces(this.sim.time, moved);
     for (const page of this.pages) if (page.bufferedAmount < MAX_BACKLOG) page.send(packed);

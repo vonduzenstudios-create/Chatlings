@@ -15,6 +15,8 @@ const ALIASES: Record<string, CommandName> = {
   adventure: 'explore', exploring: 'explore',
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
   packs: 'pack', packing: 'pack', haul: 'pack', hauling: 'pack', deliver: 'pack', delivery: 'pack',
+  sailing: 'sail', voyage: 'sail', crew: 'sail', sea: 'sail', harbour: 'sail', harbor: 'sail', party: 'sail',
+  ships: 'ship', shipyard: 'ship', shipbuild: 'ship', shipbuilding: 'ship', boat: 'ship',
   sleep: 'home', rest: 'home',
   fight: 'arena',
   defence: 'defend', defense: 'defend', beast: 'defend',

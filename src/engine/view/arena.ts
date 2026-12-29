@@ -68,11 +68,12 @@ export class ArenaView {
     this.terrain.settle(island);
   }
 
-  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[]) {
+  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[] = []) {
     // This happens as the beams come down over the town, when nobody can see the island.
     if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) this.settle(islandOf(battle.island));
     this.missiles.update(time, people);
-    this.health.update(dt, time, people);
+    // Also for street games and fights at sea, against people who don't live here.
+    this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
     this.knock(time, people);

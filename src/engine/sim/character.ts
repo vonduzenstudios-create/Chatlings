@@ -2,6 +2,7 @@ import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
+import type { Sailor } from '../sea/sailor';
 import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
@@ -139,6 +140,8 @@ export interface Character {
   arena: Fighter | null;
   /** Set while they take part in a game such as hide and seek, which moves them. */
   game: Player | null;
+  /** Set while they are on a ship or ashore overseas. The voyage moves them. */
+  voyage: Sailor | null;
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
   medals: Medals;
@@ -152,7 +155,7 @@ export interface Character {
   diary: { at: number; text: string; minor: boolean }[];
 }
 
-/** Taking part in an event that moves them itself. Their life in town waits until they are back. */
-export const isAway = (c: Character) => c.arena !== null || c.game !== null;
+/** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
+export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
 /** Not out on the streets of the town, so nobody has to step aside for them. */
-export const isGone = (c: Character) => c.inside || c.arena !== null || (c.game !== null && !(c.game.inTown && c.game.visible));
+export const isGone = (c: Character) => c.inside || c.arena !== null || c.voyage !== null || (c.game !== null && !(c.game.inTown && c.game.visible));

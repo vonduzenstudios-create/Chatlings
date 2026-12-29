@@ -1,5 +1,6 @@
 import { GOODS, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pack, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
+import type { SavedFleet } from '../sea/sea';
 import type { Character } from './character';
 import { xpFromSkills } from './skills';
 import { gearAfter } from './loot';
@@ -43,13 +44,15 @@ export interface SavedCharacter {
 export interface SavedTown {
   /** Seconds that the town has been open, over all its runs. */
   age: number;
+  /** The ships in the harbour, and the one that is being built. */
+  fleet?: SavedFleet;
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
 const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true, pack: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true, pack: true, sail: true, ship: true };
 
 /** Residents have no account, but there is only one of each name. */
 export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
