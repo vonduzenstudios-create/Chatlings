@@ -183,13 +183,15 @@ it('is still on their back after the town was closed', () => {
 });
 
 it('has residents on the road with packs, too', () => {
-  const sim = new Sim();
   const seen = new Set<string>(), goods = new Set<string>();
-  for (let i = 0; i < 1500; i++) {
-    sim.tick(1);
-    for (const c of sim.characters) if (sim.packs.carries(c)) { seen.add(c.name); goods.add(c.pack!.goods); }
+  for (const seed of [1, 2]) {
+    const sim = new Sim({ seed });
+    for (let i = 0; i < 1500; i++) {
+      sim.tick(1);
+      for (const c of sim.characters) if (sim.packs.carries(c)) { seen.add(`${seed} ${c.name}`); goods.add(c.pack!.goods); }
+    }
   }
-  // Between 8 and 13 of the 50, depending on the seed.
-  expect(seen.size).toBeGreaterThan(6);
+  // Between 8 and 13 of the 50 in each town, depending on the seed.
+  expect(seen.size).toBeGreaterThan(12);
   expect(goods.size).toBeGreaterThan(2);
 });
