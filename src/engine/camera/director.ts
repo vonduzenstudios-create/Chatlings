@@ -20,7 +20,7 @@ import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
 import { ElbowRoom } from './elbowRoom';
-import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
+import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
@@ -98,6 +98,8 @@ const SEA_RESTS = 420;
 const SAILS = 0.35;
 /** How often a train on the rollercoaster does. */
 const THRILLS = 0.4;
+/** Then it makes way for the people who run. */
+const DASH_TITLE_FOR = 2.8;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
 
@@ -219,9 +221,9 @@ export class Director {
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
+    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
     this.around.blockers = [...this.blockers, ...this.scenery, ...big.map(({ kind, x, z }) => {
-      const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
+      const h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
     })];
@@ -423,7 +425,7 @@ export class Director {
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
     const { shot, age } = this.ops[MAIN];
-    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : TITLE_FOR) && shot.title) || null;
+    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
@@ -699,6 +701,11 @@ export class Director {
     const { people } = this.feed;
     const { random } = this.around;
     if (which === MAIN) {
+      const { field, venue, entered } = this.status.battle!;
+      if (op.shot?.opening && venueOf(venue).dash(field) > 0) return {
+        kind: 'arena-dash', subjects: [], seconds: DASH, weight: 80, wide: true, tagRange: 60, rig: dashRig(field), place: () => this.grounds.name,
+        caption: () => 'Everybody runs for a weapon', title: { text: 'Run for a weapon!', note: `${entered.toLocaleString('en')} fighters, nothing in their hands` },
+      };
       if (left === 2 && this.finalOf !== phaseAt) {
         const pair = people.filter((p) => p.inEvent && p.visible && p.pose !== 'down').map((p) => p.id);
         const shot = pair.length === 2 && this.duelShot(pair, () => this.fightCaption(pair, `${people[pair[0]].name} or ${people[pair[1]].name}`), 90, true);

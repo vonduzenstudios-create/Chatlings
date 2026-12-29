@@ -3,7 +3,7 @@ import type { Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
 import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
-import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
+import { callBack } from '../taming/summons';
 import type { Moment } from '../sim/sim';
 import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
@@ -88,6 +88,8 @@ const LEAVE_TAKES = 3;
 const RETURN_FROM = 30;
 const RETURN_TAKES = 5;
 const SPOTS_EVERY = 0.5;
+/** Whoever feels at least this strong, about one in five, starts with their fists while everybody else runs for a weapon. */
+const BRAZEN = 1.2;
 export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
@@ -99,8 +101,13 @@ export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5,
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
 const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
-/** Everybody who owns a mob lets it out once in a battle, at somebody this near. How often in a second, and once they are hurt. */
-const CHARGE = { from: 2, to: 11, calm: 0.16, hurt: 0.7 };
+
+/** Where somebody stands to take something. An armoury is wide, so people spread out along the front of it. */
+function inFrontOf({ kind, x, z, yaw }: Supply, id: number) {
+  if (kind !== 'armoury') return { x, z };
+  const along = ((id % 5) - 2) * 0.85;
+  return { x: x + Math.sin(yaw) * 1.9 + Math.cos(yaw) * along, z: z + Math.cos(yaw) * 1.9 - Math.sin(yaw) * along };
+}
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
 
@@ -267,6 +274,8 @@ export class Arena {
   private call(c: Character): Fighter {
     const { random, time } = this.host;
     this.host.freeUp(c);
+    // Mobs are not allowed in the arena.
+    callBack(c, time);
     const { bold, patient } = c.temperament;
     // Whoever is better at sneaking than at fighting is a little likelier to hide.
     const sneaky = Math.min(20, Math.max(0, this.host.skill(c, 'Stealth') - this.host.skill(c, 'Self-defense')) / 25);
@@ -279,7 +288,7 @@ export class Arena {
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
-      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
+      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, armed: false, cell: 0, faced: c.heading,
     });
   }
 
@@ -595,12 +604,12 @@ export class Arena {
     if (this.keepAtIt(f, time, aim)) return;
     this.forget(f);
 
-    const wanted = this.bestSupply(f, safe, time);
+    const wanted = this.bestSupply(f, safe, time, this.dashing ? 8 : undefined);
     const foe = this.nearestFoe(f, aim ? aim.range : f.sight);
     if (wanted && !(foe && gap(foe.c, c) < 3.5 && random() < 0.5 + c.temperament.bold / 250)) {
       f.mode = 'arm';
       f.supply = wanted;
-      f.goal = wanted;
+      f.goal = inFrontOf(wanted, c.id);
       return;
     }
     if (f.health < Math.min(RESTED, f.nerve + 25) || (f.shy && this.left > Math.max(5, this.entered * 0.3))) {
@@ -617,19 +626,22 @@ export class Arena {
     if (foe) { this.target(f, foe, aim ? aim.range + 3 : undefined); this.keepAtIt(f, time, aim); return; }
     if (f.mode !== 'roam' || gap(f.goal, c) < 1.5 || gap(f.goal, safe) > safe.r) {
       f.mode = 'roam';
-      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * 0.8));
+      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * (this.venue.roams ?? 0.8)));
       f.goal = { x, z };
     }
   }
 
-  /** At the start of some battles nearly everybody runs for a weapon first. The boldest start with their fists. */
+  private get dashing() { return this.host.time < this.phaseAt + this.dashFor; }
+
+  /** At the start of some battles nearly everybody runs for a weapon first. The strongest start with their fists. */
   private dashes(f: Fighter, safe: Circle, time: number): boolean {
-    if (f.weapon || time > this.phaseAt + this.dashFor || (f.c.temperament.bold > 80 && f.form > 1.4)) return false;
+    if (f.weapon || !this.dashing || f.form > BRAZEN) return false;
     const wanted = this.bestSupply(f, safe, time, Infinity);
     if (!wanted) return false;
     this.forget(f);
     f.mode = 'arm';
-    f.supply = f.goal = wanted;
+    f.supply = wanted;
+    f.goal = inFrontOf(wanted, f.c.id);
     return true;
   }
 
@@ -775,7 +787,6 @@ export class Arena {
     }
     if (f.landsAt && time >= f.landsAt) this.connect(f, time);
     if (f.leavesAt && time >= f.leavesAt) this.loose(f, time);
-    this.mobLands(f, time);
     if (this.phase !== 'fight') return;
     if (f.foe && f.foe.stage !== 'fighting') {
       this.forget(f);
@@ -795,7 +806,6 @@ export class Arena {
     const { foe } = f;
     if (foe && f.mode !== 'arm' && f.mode !== 'escape') {
       const d = gap(foe.c, c);
-      if (!f.charged && this.letOut(f, foe, d, time, dt)) return;
       const aim = f.weapon ? RANGED[f.weapon] : undefined;
       const lying = foe.upAt > time;
       if (d < REACH || (lying && d < 2.4) || (aim && f.clear && f.mode === 'hunt')) {
@@ -911,23 +921,6 @@ export class Arena {
     this.hurt(o, f, between(random, 9, 23) * (bow ? FISTS : powerOf(f.weapon)) * (surprise ? 1.6 * (1 + 0.15 * this.stealth(f)) : 1), surprise ? 0.6 : f.pose === 'kick' ? 0.16 : floors(f.weapon), time);
   }
 
-  /** Throws an orb at the feet of somebody. What comes out of it does the rest. */
-  private letOut(f: Fighter, foe: Fighter, d: number, time: number, dt: number): boolean {
-    if (d < CHARGE.from || d > CHARGE.to || foe.upAt > time || this.host.random() > dt * (f.health < 60 ? CHARGE.hurt : CHARGE.calm)) return false;
-    f.charged = true;
-    summonToCharge(f.c, time, foe.c, foe.c.id);
-    f.c.heading = Math.atan2(foe.c.x - f.c.x, foe.c.z - f.c.z);
-    f.speed = 0;
-    f.pose = 'throw';
-    f.busyUntil = time + THROW_TAKES;
-    return true;
-  }
-
-  private mobLands(f: Fighter, time: number) {
-    const hit = landsCharge(f.c, time), foe = hit && this.host.characters[f.c.summon!.charge!.foe!].arena;
-    if (foe && foe.stage === 'fighting' && foe.upAt <= time) this.hurt(foe, f, hit.harm * between(this.host.random, 0.7, 1.3), 0.4, time);
-  }
-
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
     const { random } = this.host;
     o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
@@ -1038,7 +1031,6 @@ export class Arena {
     const place = this.left--;
     this.fighting = this.fighting.filter((x) => x !== f);
     this.enterStage(f, 'down');
-    callBack(c, host.time);
     if (by) c.heading = Math.atan2(by.c.x - c.x, by.c.z - c.z);
     this.knockouts.unshift({ name: c.name, player: c.userId !== null, by: by?.c.name ?? null, at: host.time });
     this.knockouts.length = Math.min(this.knockouts.length, 8);

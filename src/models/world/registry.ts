@@ -91,6 +91,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   gramophone: { build: G.gramophone },
   record_stage: { build: G.recordStage },
 
+  armoury: { build: A.armoury, variants: 4 },
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
   supply_crate: { build: A.supplyCrate },

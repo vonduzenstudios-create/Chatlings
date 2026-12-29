@@ -1,3 +1,4 @@
+import { crossed } from './arena';
 import { COLOSSEUM as K } from '../catalogue';
 import { C, darker, Glow, lit, metal, pulse, type Paint } from '../kit/paint';
 import { rng } from '../kit/rng';
@@ -71,7 +72,8 @@ function stands(s: Sculpt) {
   ring(s, [[K.wall.r + 0.15, 0.9], [K.wall.r - 0.1, 0.9], [K.wall.r - 0.1, -1.5]], DARK);
   if (s.mid) for (let i = 0; i < 5; i++) round(s, (i + 0.5) / 5 - 0.5, () => {
     s.box(-1.33, 0.8, -K.wall.r - 0.1, 0.7, 3, 0.5, PALE, { bevel: 0.05 });
-    s.at(0, 2.3, -K.wall.r - 0.1, () => s.cyl(0, 0, 0, 0.72, 0.6, 0.22, GOLD, { seg: 10 }), { rx: Math.PI / 2 });
+    // Weapons on the wall, all the way round.
+    s.at(0, 2.3, -K.wall.r + 0.12, () => crossed(s, i % 2 ? 0 : 1, i % 2 ? GOLD : BRONZE));
   });
   steps(s, lower);
   // The walk between the two, and the wall behind it with its doors.

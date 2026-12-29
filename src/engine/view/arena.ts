@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Field, PlaceOptions, Vec3 } from '../../shared';
 import { CRATE_FALLS_FOR } from '../arena/battle';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
-import { LANDS, seatsAt } from '../arena/colosseum';
+import { seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { circleAt } from '../arena/storm';
 import { venueOf, type Grounds } from '../arena/venues';
@@ -15,7 +15,7 @@ import { groundHeight } from './terrain';
 
 /** The arena on screen: the colosseum and its audience, the weapons on the floor, the airship and whatever carries people, and the storm. */
 
-const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', crate: 'supply_crate' } as const;
+const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', armoury: 'armoury', crate: 'supply_crate' } as const;
 const MOST_BEAMS = 260;
 /** Light adds up, so with more beams than this each one gets dimmer. */
 const BRIGHT_BEAMS = 24;
@@ -26,8 +26,8 @@ const MOST_ROPES = 1500;
 const ROPE_TAKES = 0.35;
 const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
 const STORM_HEIGHT = 34;
-/** Each quarter of the stands supports the landscape in front of it. */
-const COLORS = { sands: ['#e8a33d', '#d9483b', '#f1d15c'], wilds: ['#5fa35a', '#9bc85a', '#2f7a4a'], frost: ['#e9f3f8', '#7cc4e0', '#3f77c4'], ashes: ['#b8322f', '#ff7a3c', '#3a3436'] } as const;
+/** What the spectators wear. */
+const COLORS = ['#d9483b', '#f1d15c', '#3f77c4', '#f4efe4', '#e8863d', '#5fa35a'];
 
 interface Beam { x: number; y: number; z: number; strength: number; phase: number; on: boolean }
 
@@ -51,13 +51,13 @@ export class ArenaView {
   /** Where the battle is that goes on, or where the last one was. */
   private ground: Grounds = ISLAND;
 
-  /** The stands, in the order of LANDS, and how each of them feels. */
+  /** The stand in each quarter of the ring, and how each of them feels. */
   private stands: number[];
-  private mood = LANDS.map(() => 0);
+  private mood = [0, 0, 0, 0];
   private lastKnock = -1;
 
   constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
-    this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS[LANDS[i]], seed: i + 40 }));
+    this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS, seed: i + 40 }));
     for (const p of ISLAND.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
