@@ -28,6 +28,10 @@ export const MODELS = {
   bank: { w: 7, d: 5.1, h: 8.7, solid: true, anchors: { door: [{ x: 0, y: 0.04, z: 2.95 }], stand: [-2.72, -1.47, 1.47, 2.72].map((x) => ({ x, y: 0.04, z: 3 })) } },
   /** Open in front, so a camera can look in. `stand` is behind the six stoves, facing +z. `counter` is where customers stand, facing -z. */
   kitchen: { w: 12, d: 6, h: 8.4, solid: false, anchors: { stand: [0, 1, 2, 3, 4, 5].map((i) => ({ x: (i - 2.5) * 1.35, y: 0.2, z: 1.18 })), counter: [-5.35, -4.6, 4.6, 5.35].map((x) => ({ x, y: 0, z: 3.25 })) } },
+  /** Open in front. `stand` is behind the five anvils, facing +z. `counter` is where customers stand, facing -z. */
+  forge: { w: 14.1, d: 7, h: 9, solid: false, anchors: { stand: [0, 1, 2, 3, 4].map((i) => ({ x: -5.35 + i * 1.75, y: 0.2, z: 0.92 })), counter: [4.1, 5.05, 6].map((x) => ({ x, y: 0, z: 3.35 })) } },
+  /** An anvil in the open. Two people work at it, each facing the middle. */
+  forge_post: { w: 3.8, d: 1, h: 0.9, solid: false, anchors: { stand: [{ x: 0, y: 0, z: -0.58 }, { x: 0, y: 0, z: 0.58 }] } },
   lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
   windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
   boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },

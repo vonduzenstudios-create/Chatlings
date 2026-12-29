@@ -14,7 +14,7 @@ export interface ClipInfo {
   once?: boolean;
   mood: Mood;
   /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl';
+  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs';
   /** The hands are busy or the item would look wrong, so what they hold is put away. */
   empty?: boolean;
   pose(p: Pose, u: number, t: number): void;
@@ -290,6 +290,21 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   mine: {
     seconds: 1.4, mood: 'angry', tool: 'pickaxe',
     pose(p, u) { bigSwing(p, key(u, [[0, 0.1], [0.42, 1], [0.5, 1], [0.62, -0.45, 'slow'], [0.74, -0.38], [1, 0.1]]), 0.1); },
+  },
+  quench: {
+    // Down into the tub at their right hand, hold it there while it hisses, and up again for a look.
+    seconds: 3.2, mood: 'calm', tool: 'tongs',
+    pose(p, u, t) {
+      stand(p, u);
+      const down = key(u, [[0, 0], [0.12, 0], [0.26, 1, 'slow'], [0.68, 1], [0.84, 0], [1, 0]]), lean = down * (0.9 + 0.1 * sin(u, 6));
+      p.chest.set(0.08 + lean * 0.24, -down * 0.22, 0);
+      p.head.set(0.12 + down * 0.16, -down * 0.3, 0);
+      p.handR = { x: -0.24 - down * 0.2, y: 0.98 - down * 0.12, z: 0.36 + down * 0.04, bend: [-1, -0.2, -0.3] };
+      aimHeld(p, 0.5 - down * 1.75, -down * 0.35);
+      p.arm('L', 0.2, 0.3 + down * 0.35, 0.5 + down * 0.3);
+      p.eyes.sy = 1 - 0.45 * down;
+      blink(p, t, [0.2, 2.9]);
+    },
   },
   cook: {
     seconds: 2.4, mood: 'happy', tool: 'ladle',

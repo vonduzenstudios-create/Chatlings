@@ -1,9 +1,10 @@
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
+import type { Tools } from './tools';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck',
+  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
@@ -18,7 +19,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'smith' | 'shop';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -33,6 +34,8 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   cook: [{ skill: 'Cooking', pace: 1 }],
   eat: [],
   sneak: [{ skill: 'Stealth', pace: 1 }],
+  smith: [{ skill: 'Smithing', pace: 1 }],
+  shop: [],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
@@ -68,6 +71,10 @@ export interface CharacterProfile {
   banked: number;
   /** What they have gathered and not used up. Nobody can take it from them. */
   materials: Materials;
+  /** Made by smiths, for gathering faster. */
+  tools: Tools;
+  /** Who made the things they own that came from the forge, by name. */
+  makers: Partial<Record<ItemId, string>>;
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];
