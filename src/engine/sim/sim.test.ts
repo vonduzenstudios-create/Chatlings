@@ -93,7 +93,7 @@ describe('looks', () => {
 describe('the town', () => {
   it('gets everyone everywhere they set out for', () => {
     const sim = new Sim();
-    const places = ['bank', 'barleywick', 'beach', 'clinic', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track'];
+    const places = ['bank', 'barleywick', 'beach', 'clinic', 'deepend', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track'];
     const arrived = new Set<string>();
     // Half an hour at least. Quiet places, such as the tavern, can go without a visitor for longer than that.
     for (let i = 0; i < 1800 || (i < 5400 && arrived.size < places.length); i++) {

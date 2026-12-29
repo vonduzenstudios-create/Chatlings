@@ -68,7 +68,8 @@ describe.each([10, 400])('the way up for %i viewers', (viewers) => {
       most = Math.max(most, riding.length);
       expect(new Set(riding.map((c) => `${c.game!.lift!.cabin} ${c.game!.lift!.seat}`)).size).toBe(riding.length);
     }
-    expect(most).toBeGreaterThan(5);
+    // At least the five who are neither late nor in the mountains.
+    expect(most).toBeGreaterThanOrEqual(5);
     // These two only make up their minds when it is too late to walk.
     say('ice', viewers - 2);
     sim.tick(start - 0.5 - sim.time);
