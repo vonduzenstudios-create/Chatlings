@@ -134,6 +134,16 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
 - Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
 
+### The tomato fight
+
+`!tomato`: two lorries tip a load of tomatoes into the square and everybody throws at everybody. The third splat puts you out. Whoever is out sits in the pulp and still throws now and then. The last one left wins, and the others are ranked by how long they lasted.
+
+- `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Skills only help a little.
+- `yard.ts` works out where the lorries, the heaps and the giant tomato are from the time alone, so the rules, the picture, the cameras and the sounds all agree.
+- `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
+- In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
+- When somebody has won, the fountain washes the square and everybody in it. No cars drive during the fight.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.

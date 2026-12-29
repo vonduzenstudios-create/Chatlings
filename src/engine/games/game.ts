@@ -15,7 +15,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'bulls' | 'gauntlet';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'bulls' | 'gauntlet' | 'tomato';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
@@ -44,6 +44,8 @@ export interface Player {
   held?: ItemId | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
+  /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
+  stain?: number;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** On their way by bus, to a game out of town or back. */

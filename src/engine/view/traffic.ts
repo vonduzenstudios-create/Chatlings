@@ -130,7 +130,7 @@ export class Traffic {
 
   private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
   private trawler: number;
-  /** No cars or buses while the streets belong to the bulls. */
+  /** No cars or buses while the streets belong to the bulls, or to lorries full of tomatoes. */
   private closed = false;
 
   constructor(private field: Field) {

@@ -164,6 +164,7 @@ export class PeopleCrowd implements Crowd {
     const i = this.free.pop() ?? this.people.length;
     this.place.ensure(i + 1);
     this.look.ensure(i + 1);
+    this.setStain(i, 0);
     // Everybody starts somewhere else in the animation, so crowds never move in step.
     const start = ((i * 0.618034) % 1) * CLIPS.idle.seconds;
     this.people[i] = { outfit: this.dress(i, look), visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
@@ -186,6 +187,12 @@ export class PeopleCrowd implements Crowd {
   setFlash(i: number, flash: number) {
     const o = this.place.offset(i, 2);
     this.place.data[o + 1] = flash;
+    this.place.touch(i);
+  }
+
+  /** Changes how much tomato is on someone, 0 to 1. */
+  setStain(i: number, stain: number) {
+    this.place.data[this.place.offset(i, 2) + 3] = stain;
     this.place.touch(i);
   }
 
@@ -235,7 +242,7 @@ export class PeopleCrowd implements Crowd {
     const o = this.place.offset(i, 1);
     this.place.data[o + 3] = size(HEIGHTS, a.height, 1);
     // A cardboard box is the same whoever is in it.
-    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), 0);
+    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), this.place.data[o + 7]);
 
     const held = worn('held');
     return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };

@@ -4,6 +4,7 @@ import { BEAST_SOUNDS, beastBreath } from './beast';
 import { GAUNTLET_SOUNDS } from './gauntlet';
 import { ICE_SOUNDS } from './ice';
 import { SEA_SOUNDS, underWay } from './sea';
+import { TOMATO_SOUNDS } from './tomato';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -349,6 +350,7 @@ export const ONE_SHOTS = {
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
   ...SEA_SOUNDS,
+  ...TOMATO_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 

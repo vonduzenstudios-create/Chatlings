@@ -26,6 +26,7 @@ const ALIASES: Record<string, CommandName> = {
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   bull: 'bulls', bullrun: 'bulls', stampede: 'bulls',
   gauntlets: 'gauntlet', gantlet: 'gauntlet', guantlet: 'gauntlet', obstacle: 'gauntlet', obstacles: 'gauntlet', wallop: 'gauntlet',
+  tomatoes: 'tomato', tomatina: 'tomato', splat: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
 };
 

@@ -10,6 +10,7 @@ import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
+import { TOMATO_CAMERA } from './tomato';
 
 /**
  * How games are filmed. The director does the cutting: it goes from one spot that the game reports to the next,
@@ -53,6 +54,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   ice: ICE_CAMERA,
   race: RACE_CAMERA,
   cheese: cheeseCamera,
+  tomato: TOMATO_CAMERA,
 };
 
 /** Seconds that the invitation stays up when a game opens, and that its countdown takes. */
