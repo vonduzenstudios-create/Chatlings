@@ -173,7 +173,7 @@ export class Stage {
     this.sea.update(dt, time, sea, people, others, this.sky.night);
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
-    this.audience.update(dt, time);
+    this.audience.update(dt);
     for (const p of people) this.dress(p, time, dt);
     for (const p of others) this.dress(p, time, dt);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
@@ -309,7 +309,7 @@ function lookOf(p: Person): FigureLook {
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
-const onTheBeat = (p: Person, time: number) => (((time + (p.yaw > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
+const onTheBeat = (p: Person, time: number) => (((time + (Math.cos(p.yaw) > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
 
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'dive', 'plop', 'bumped', 'lob']);
 

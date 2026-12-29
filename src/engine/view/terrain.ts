@@ -8,14 +8,16 @@ import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/c
 import { PARK } from '../games/paintball/field';
 import { HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
-import { CROW_FIELD } from '../sim/crowField';
 import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
+import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
+import { FLAGS, isBare } from '../sim/places/crowField';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
+import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
@@ -53,7 +55,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const xs = steps([-580, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -74,6 +76,14 @@ function ground(): THREE.BufferGeometry {
     // Many feet keep the paintball field bare, most of all in the middle.
     const field = Math.hypot(x - PARK.x, z - PARK.z);
     if (field < PARK.fence + 6) color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.85 * (1 - smooth(PARK.r - 8, PARK.fence + 3, field + n * 7)) * (n > 0.1 ? 1 : 0.55 + 0.45 * (1 - field / PARK.fence)));
+    // Hundreds of heels have worn the floor of the Titans' Pit down to sand.
+    if (nearPit(x, z)) {
+      const { along, across } = worldToPit(x, z), worn = Math.max(1 - smooth(13, 21, outOfPit(along, across) + n * 5), 1 - smooth(4, 7, Math.hypot(across, Math.max(0, Math.abs(along) - 68)) + n * 2));
+      color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.9 * worn);
+    }
+    // Soot and gravel in the yard of the paint works, all round the field and between the halls.
+    const yard = Math.max(1 - smooth(74, 84, field + n * 5), Math.abs(x - PARK.x) < 80 && z < PARK.z ? smooth(PARK.z - 126, PARK.z - 104, z + n * 8) : 0) * smooth(PARK.fence - 3, PARK.fence + 1, field) * (1 - smooth(-4, 6, z));
+    color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), yard * 0.85);
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
@@ -110,9 +120,9 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Hill, so its squares are cut up into smaller ones.
+  // People run down Cheese Hill, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && !!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (!!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {
@@ -391,13 +401,28 @@ function townSquare(p: Paint) {
   flat(new THREE.RingGeometry(7.9, 8.3, 64), y + 0.005, '#e08a6a');
 }
 
+/** The floor of the Harvest Cathedral: flagstones, and the field coming through wherever they are gone. */
+function cathedralFloor(p: Paint) {
+  const { x, z, length } = CROW_FIELD, soil = ['#cfa851', '#c79d4a'], from = FRONT.s - 1.4, to = ROSE.s;
+  p.slab(x, z - (from + to) / 2, (AISLE.wall + 0.3) * 2, to - from, 0.004, soil[0]);
+  const { size, from: first, rows, across } = FLAGS, STONES = ['#e3d6b8', '#d8c9a7', '#cfbf9d'], WARM = ['#e0bd86', '#d6b079'];
+  for (let k = 0; k < rows; k++) for (let i = -across; i <= across; i++) {
+    if (isBare(k, i)) continue;
+    const luck = noise(i * 7.31 + 3, k * 5.17), w = size - 0.14;
+    p.slab(x + i * size, z - first - (k + 0.5) * size, w, w, 0.018 + (luck + 1) * 0.004, i ? STONES[(i + k + 60) % 2 ? 0 : luck > 0.2 ? 2 : 1] : WARM[k % 2], 0.06);
+  }
+  // The line that everybody starts from.
+  for (let i = 0; i < 23; i++) p.slab(x - CROW_FIELD.half + 1.3 + i * 2.04, z, 1.4, 0.32, 0.045, '#fffaf0', 0.05);
+  // Where the scarecrow stands nothing but earth is left.
+  p.add(new THREE.CircleGeometry(4.4, 28).rotateX(-Math.PI / 2).translate(x, 0.04, z - length), soil[1]);
+  // Up to it from the road.
+  for (let k = 0; k < 7; k++) for (let i = -2; i <= 2; i++) if (noise(i * 3.3, k * 4.1) < 0.45) p.slab(x + i * 1.95, 21.6 + k * 1.95, 1.8, 1.8, 0.03, STONES[(i + k + 8) % 2], 0.06);
+}
+
 function places(): THREE.BufferGeometry {
   const p = new Paint();
   townSquare(p);
-  // Crow Field, ploughed towards the scarecrow, with the starting line across it.
-  const { x: fx, z: fz, half: fh, back: fb, length: fl } = CROW_FIELD, furrows = 22, fw = (fh * 2) / furrows;
-  for (let i = 0; i < furrows; i++) p.slab(fx - fh + (i + 0.5) * fw, fz + (fb - fl - 6) / 2, fw, fb + fl + 6, 0.004 - (i % 2) * 0.002, i % 2 ? '#cfa851' : '#dcb964');
-  for (let i = 0; i < 27; i++) p.slab(fx - fh + 1.5 + i * 2.04, fz, 1.3, 0.28, 0.012, '#f6efdb');
+  cathedralFloor(p);
   // The stadium: grass in stripes in the middle of it, and paving round the foot of the flame and out to the gate.
   const flat = (g: THREE.BufferGeometry, x: number, top: number, z: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(x, top, z), hex);
   /** A piece of a disc, from the angle `from` on, by the angles that everything else goes by. */

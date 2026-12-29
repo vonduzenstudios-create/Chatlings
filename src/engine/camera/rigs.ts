@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POST } from '../sim/crowField';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
+import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
 import { BRIDGE, SITES } from '../sim/sites';
@@ -219,8 +220,8 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
 /** Measured from the middle of Gramophone Green. */
 const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.green.y + y, PLOTS.green.z + z);
 
-/** Measured from the middle of the mud pit. */
-const U = (x: number, y: number, z: number): Vec3 => V(PLOTS.pit.x + x, PLOTS.pit.y + y, PLOTS.pit.z + z);
+/** In the Titans' Pit: metres to the south of its middle, up, and to the west. */
+const U = (along: number, y: number, across: number): Vec3 => ({ ...pitToWorld(along, across), y });
 
 /** Measured from the middle of the meadow. */
 const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
@@ -309,9 +310,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(-164, 9, 34), at: V(-145, 5, 24) }, to: { eye: V(-157, 5, 30.5), at: V(-144, 6, 25) } },
   ],
   gauntlet: [
-    // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
-    { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },
-    { from: { eye: V(-152, 7, 60), at: V(-186, 2, 88) }, to: { eye: V(-158, 5, 72), at: V(-188, 2.5, 96) } },
+    // Up the slope to the octopus, which is asleep, then the gate from the coast road, and past the mallets towards the bell.
+    { from: { eye: V(-172, 9, 136), at: V(-186, 19, 188) }, to: { eye: V(-179, 12, 148), at: V(-186, 24, 190) } },
+    { from: { eye: V(-203, 4.5, 39), at: V(-186, 9, 54) }, to: { eye: V(-193, 3.6, 36), at: V(-186, 11, 56) } },
+    { from: { eye: V(-172, 8, 62), at: V(-188, 3, 92) }, to: { eye: V(-178, 7, 70), at: V(-187, 6, 110) } },
   ],
   meadow: [
     // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
@@ -334,9 +336,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(27, 2.2, 28.4), at: V(44, 2, 31.4) }, to: { eye: V(30, 4.4, 27.4), at: V(46, 2.4, 31.4) } },
   ],
   green: [
-    // Over the buses to the gramophone, and round it from the side.
-    { from: { eye: G(-24, 17, 58), at: G(0, 6, 0) }, to: { eye: G(-8, 11, 44), at: G(0, 7, 0) } },
-    { from: { eye: G(42, 6, 26), at: G(0, 7, -2) }, to: { eye: G(34, 9, 34), at: G(0, 7, -2) } },
+    // Up the piano steps between the tuning forks, down past the shell to the record, and from the shore round the side.
+    { from: { eye: G(-5, 7, 72), at: G(0, 20, 0) }, to: { eye: G(-3, 15, 46), at: G(0, 16, 0) } },
+    { from: { eye: G(-44, 38, 52), at: G(0, 10, 0) }, to: { eye: G(-30, 27, 48), at: G(0, 11, 0) } },
+    { from: { eye: G(56, 24, 44), at: G(0, 13, -4) }, to: { eye: G(44, 21, 54), at: G(0, 13, -4) } },
   ],
   scrapyard: [
     // In through the gate, under the sign.
@@ -368,18 +371,22 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
   ],
-  // Over the scarecrow's shoulder down to the sea, and up the field at its back.
+  // Up the avenue to the front, down the nave to the scarecrow with the window behind it, and over its shoulder.
   crowfield: [
-    { from: { eye: V(POST.x + 15, 17, POST.z - 13), at: V(POST.x, 5, POST.z + 14) }, to: { eye: V(POST.x + 8, 12, POST.z - 11), at: V(POST.x - 1, 5, POST.z + 16) } },
-    { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
+    { from: { eye: V(POST.x + 3.6, 3, POST.z + 102), at: V(POST.x, 17, POST.z + 60) }, to: { eye: V(POST.x + 1.5, 4.8, POST.z + 87), at: V(POST.x, 14, POST.z + 30) } },
+    { from: { eye: V(POST.x - 15, 7, POST.z + 52), at: V(POST.x, 13, POST.z) }, to: { eye: V(POST.x - 6, 4, POST.z + 32), at: V(POST.x, 15, POST.z) } },
+    { from: { eye: V(POST.x + 12, 23, POST.z - 10.5), at: V(POST.x, 4, POST.z + 26) }, to: { eye: V(POST.x + 8, 20, POST.z - 9.5), at: V(POST.x - 1, 4, POST.z + 28) } },
   ],
   splatter: [
-    { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },
+    // Over the wall, towards the giant tin and what came out of it.
+    { from: { eye: V(PARK.x - 34, 27, PARK.z + 74), at: V(PARK.x, 6, PARK.z - 20) }, to: { eye: V(PARK.x - 15, 14, PARK.z + 46), at: V(PARK.x, 11, PARK.z - 50) } },
     { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
   ],
   pit: [
-    { from: { eye: U(-26, 11, 27), at: U(0, 0, 0) }, to: { eye: U(-12, 5, 15), at: U(0, 0, -1) } },
-    { from: { eye: U(20, 8, 20), at: U(0, 0, 0) }, to: { eye: U(10, 3.5, 11), at: U(-1, 0, -2) } },
+    // Over the low side with both titans in the picture, up at the one in the north from between the feet of the other, and out of the mud.
+    { from: { eye: U(14, 34, 82), at: U(0, 15, 0) }, to: { eye: U(4, 25, 60), at: U(0, 15, 0) } },
+    { from: { eye: U(47, 3, 2), at: U(-54, 16, 0) }, to: { eye: U(34, 4, 4), at: U(-54, 22, 0) } },
+    { from: { eye: U(-4, 3, 16), at: U(40, 14, -4) }, to: { eye: U(-10, 6, 15), at: U(54, 23, 0) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

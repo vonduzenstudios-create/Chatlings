@@ -20,6 +20,7 @@ export const createModels: CreateModels = async () => ({
 });
 export { Beast } from './beast';
 export { createCheese, createScarecrow } from './solo';
+export { ARM_POINTS, createOctopus, OCTOPUS_EYE, OctopusArms } from './octopus';
 export { EYES as SCARECROW_EYES } from './world/crowField';
 export { createGuardDog, GuardDog } from './guardDog';
 export { BEAST, type BeastClip } from './catalogue';

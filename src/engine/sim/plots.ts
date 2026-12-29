@@ -6,9 +6,11 @@ import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
 import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
+import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
+import { PIT } from './titansPit';
 
 const GATE = inRing(-GATEHOUSE.to - 1.6, 0);
 
@@ -23,6 +25,8 @@ export interface Plot {
   gate: { x: number; z: number };
   /** It stands on posts, above whatever is under it. */
   raised?: true;
+  /** Only this much round the middle of it is level, along x and z. The rest goes up the hills. */
+  floor?: { w: number; d: number };
 }
 
 export const PLOTS = {
@@ -39,12 +43,12 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
-  // The paintball field in the hills behind Saltmere. The bus stops in front of its gate.
-  splatter: { place: 'splatter', x: PARK.x, z: PARK.z, w: 128, d: 128, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
+  // The paintball field in the hills behind Saltmere, and the ruined factory round it, most of which is in the north. The bus stops in front of its gate.
+  splatter: { place: 'splatter', x: -302, z: -88, w: 144, d: 184, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
-  /** The field of the scarecrow, off the coast road in the west, with some level ground round it. */
+  /** The Harvest Cathedral with the scarecrow in it, off the coast road in the west, with some level ground round it. */
   crowfield: {
-    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.back + 2 - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.back + 2, y: 0,
+    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.front - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.front, y: 0,
     gate: { x: CROW_FIELD.x, z: 36 },
   },
   // What the town builds together. What stands on these, and when, is in sites.ts.
@@ -56,13 +60,13 @@ export const PLOTS = {
   skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
   /** The amusement park, on a boardwalk over the sea. The rollercoaster goes out further than this. */
   park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: 240, z: 49.6 }, raised: true },
-  // Events. The lane where the buses stand, and the green north of Barleywick where musical chairs is played.
+  // Events. The lane where the buses stand, and the green north of Barleywick with the Grand Gramophone.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
-  green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
+  green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
-  /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
-  pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
+  /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
+  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
   stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
   bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },

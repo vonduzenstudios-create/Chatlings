@@ -14,8 +14,8 @@ const AHEAD = 0.3;
 
 /** The most that can be told apart. */
 const CHAIRS = 14, TRAPDOORS = 5;
-/** Seconds from thin air to an umbrella: they fall 7 metres first. */
-const OPENS_AFTER = TIMES.hangs + 0.97;
+/** Seconds from thin air until the horn blows them out again, and until their umbrella opens. */
+const BLOWN_AFTER = TIMES.hangs + TIMES.blown, OPENS_AFTER = TIMES.hangs + TIMES.opened;
 
 export class ChairsMusic {
   /** Start of the round that the record is playing for. */
@@ -81,6 +81,7 @@ export class ChairsMusic {
       for (let k = 0; k < out; k++) {
         const at = from + TIMES.opens + (k / out) * 0.8, level = 1 / Math.sqrt(out);
         this.town.announce('trapdoor', 0.36 * level, at);
+        this.town.announce('sling', 0.4 * level, at + BLOWN_AFTER);
         this.town.announce('umbrella', 0.24 * level, at + OPENS_AFTER);
       }
     }

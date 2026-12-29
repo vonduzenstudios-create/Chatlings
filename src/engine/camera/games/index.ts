@@ -25,6 +25,10 @@ import { STATUES_CAMERA } from './statues';
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
   meets: { eye: Vec3; at: Vec3; place: string; /** Where it comes from, and what it bends towards on the way, if something tall stands behind it. */ from?: Vec3; by?: Vec3 };
+  /** A flight of its own to show off the place during the invitation, instead of a slow half circle. It has to be there after `seconds`. */
+  invites?(seconds: number): Rig;
+  /** Its own way down to `meets` during the countdown, instead of straight at it from high up. */
+  arrives?(seconds: number): Rig;
   /**
    * The part of the opening that belongs on the main camera now, once the game has begun, or null as soon as it is free.
    * Any later part that everybody should see may be shown in the same way.

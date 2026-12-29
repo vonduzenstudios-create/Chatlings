@@ -20,6 +20,8 @@ export interface ModelInfo {
   h: number;
   /** True for things a camera must not look through, such as houses. */
   solid: boolean;
+  /** For things that a camera sees past in some places, such as arches: only these parts block its view. Each is x0, x1, y0, y1, z0, z1. */
+  boxes?: [number, number, number, number, number, number][];
   /** Useful points on the model, measured from its centre: door, seats, wheels… */
   anchors?: Record<string, Vec3[]>;
 }
