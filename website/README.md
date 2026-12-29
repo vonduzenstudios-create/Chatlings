@@ -16,7 +16,7 @@ npm run build:website-demo   # one HTML file that needs no server, website/dist/
 | `shared/` | What server and page both use, the public addresses in `online.ts`, and the demo town |
 | `../supabase/migrations/` | The database: tables, and who may read and change what |
 
-## The public site: https://vonduzenstudios-create.github.io/TwitchPlaysLife/
+## The public site: https://vonduzenstudios-create.github.io/Chatlings/
 
 ```
 player's browser ── GitHub Pages (the page itself)
