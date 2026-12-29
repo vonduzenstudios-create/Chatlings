@@ -7,17 +7,17 @@ import type { Vec3 } from '../../shared';
  */
 export const CROW_FIELD = {
   name: 'Crow Field',
-  x: -192,
+  x: -196,
   /** Where the starting line is. */
   z: 13,
   /** From there to the post. */
   length: 58,
   /** From the middle to the hedges. */
-  half: 27.5,
+  half: 23.5,
   /** How far behind the line people can stand. */
   back: 20,
   /** How far the ground is level behind the post, and beyond the hedges. */
-  behind: 9, beside: 9,
+  behind: 7, beside: 6.5,
 } as const;
 
 export const POST = { x: CROW_FIELD.x, z: CROW_FIELD.z - CROW_FIELD.length };

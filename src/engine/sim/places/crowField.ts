@@ -27,7 +27,7 @@ export const buildCrowField: BuildPlace = (b, _plot, gate) => {
   const UP = [-back, -9, 6, 20, 34, 48, length + 2];
   const way = (points: [s: number, u: number][]) => points.reduce((last, [s, u]) => { const { x, z } = onField(s, u), n = b.node(x, z); b.link(last, n); return n; }, gate);
   way(UP.slice(1, -1).map((s) => [s, 0]));
-  for (const side of [-1, 1]) for (const off of [-8.5, 8.5]) way(UP.map((s) => [s, side * (half + 0.9 + off)]));
+  for (const side of [-1, 1]) for (const off of [-6.5, 6.5]) way(UP.map((s) => [s, side * (half + 0.9 + off)]));
   // Somewhere to stand and wonder about it.
   for (let i = 0; i < 6; i++) b.spot({ x: CROW_FIELD.x - 5 + i * 2, z: 32.6, node: gate, heading: Math.PI });
 };

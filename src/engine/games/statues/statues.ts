@@ -390,7 +390,7 @@ export class Statues implements Game {
     let to: { x: number; z: number };
     if (r.outAt < Infinity) {
       const side = Math.abs(r.u) < 5 ? r.side : Math.sign(r.u);
-      to = { x: CROW_FIELD.x + side * (HALF + between(random, 2.4, 7.6)), z: clamp(z0 + between(random, -7, 7), POST.z - 3, CROW_FIELD.z + 9) };
+      to = { x: CROW_FIELD.x + side * (HALF + between(random, 2.4, 6)), z: clamp(z0 + between(random, -7, 7), POST.z - 3, CROW_FIELD.z + 9) };
     } else {
       r.lane = clamp(r.lane + between(random, -4, 4), 1 - HALF, HALF - 1);
       to = onField(-between(random, 1, 9), r.lane);
@@ -636,7 +636,7 @@ export class Statues implements Game {
 
 // --- Where people wait --------------------------------------------------------
 
-const APART = { u: 0.95, s: 0.95 };
+const APART = { u: 0.9, s: 0.9 };
 const WIDE = Math.floor((HALF * 2 - 2) / APART.u);
 const ROWS = Math.floor((CROW_FIELD.back - 1.5) / APART.s);
 /** The middle of the front rows first, so that a small group stands together. */
