@@ -44,6 +44,7 @@ const FLATS: Flat[] = [
   onItsOwn(PLOTS.meadow, 24),
   GREEN,
   onItsOwn(PLOTS.cablecar, 16),
+  onItsOwn(PLOTS.cheeselift, 16),
   CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },

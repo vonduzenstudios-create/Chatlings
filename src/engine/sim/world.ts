@@ -5,6 +5,7 @@ import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } 
 import { roundOf } from '../games/paintball/field';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
+import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
@@ -113,7 +114,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -418,7 +419,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toCableCar] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toCableCar, toCheeseLift] = gates;
   // Past the last houses in the east and over the running track to the cable car.
   link(track(streetAt(80.5, -36), [{ x: 86.4, z: -42 }, { x: 89.6, z: -50 }, { x: 92, z: -58 }, { x: 96.4, z: -64.6 }, { x: 101.4, z: -69 }, { x: 105, z: -70.6 }], 0).at(-1)!, toCableCar);
   // Up behind the last houses to the forest.
@@ -428,6 +429,8 @@ export function makeWorld(seed = 7): World {
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
   // Between the last houses in the north-east.
   link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.meadow.gate], 0).at(-1)!, toMeadow);
+  // On the far side of the running track another path turns off, to the cable car to Cheese Mountain.
+  link(track(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [{ x: 42, z: -89.4 }, { x: 34.5, z: -91 }, { x: 28.6, z: -92.6 }, { x: 25.4, z: -96.4 }, { x: 25.2, z: -100.6 }], 0).at(-1)!, toCheeseLift);
 
   // The coast road: along the sand to the trade post, and from both ends of the beach to the lands far away.
   const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
@@ -488,6 +491,12 @@ export function makeWorld(seed = 7): World {
     deck = n;
   }
   link(deck, toIsland);
+  // Home on foot from the cheese roll.
+  const walk = (points: readonly Vec3[]) => points.map(({ x, y, z }) => node(x, z, y)).map((n, i, all) => { if (i) link(all[i - 1], n); return n; });
+  const run = walk(RUN_DOWN), homeward = walk(HOMEWARD);
+  link(run.reduce((a, b) => (Math.hypot(nodes[b].x - HOMEWARD[0].x, nodes[b].z - HOMEWARD[0].z) < Math.hypot(nodes[a].x - HOMEWARD[0].x, nodes[a].z - HOMEWARD[0].z) ? b : a)), homeward[0]);
+  link(homeward.at(-1)!, nodes.find((n) => n && Math.hypot(n.x + 99.5, n.z + 73.5) < 0.6)!.id);
+  tracks.push({ points: [...HOMEWARD], width: 2.6 });
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;

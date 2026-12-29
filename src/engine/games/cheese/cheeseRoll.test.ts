@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { cheeseCamera } from '../../camera/games/cheese';
+import { ON_LIFT } from '../../lift/lift';
 import { HILL, hillAt, onHill } from '../../sim/cheeseHill';
 import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
@@ -89,5 +90,53 @@ describe('the cheese roll', () => {
       expect(leap(h + 4.5)).toBeGreaterThan(1.5);
       expect(leap(h + 14)).toBe(0);
     }
+  });
+});
+
+describe.each([12, 400])('the way to the castle and home for %i viewers', (viewers) => {
+  it('is made by everybody, without dropping anyone from the sky', () => {
+    const sim = new Sim({ residents: 20, seed: 11 });
+    for (const e of sim.schedule.upcoming) e.start += 10_000;
+    const say = (command: 'birth' | 'cheese' | 'mine', from = 0, to = viewers) => {
+      for (let i = from; i < to; i++) sim.hear({ userId: `u${i}`, name: `P${i}`, color: null, command });
+    };
+    say('birth');
+    // Some are up in the mountains when it is announced.
+    say('mine', 0, 3);
+    sim.tick(120);
+    sim.schedule.bringForward('cheese', sim.time + 1);
+    sim.tick(2);
+    say('cheese', 0, viewers - 3);
+    const { start } = sim.schedule.open!;
+    let rode = 0;
+    while (sim.time < start - 30) {
+      sim.tick(0.25);
+      rode = Math.max(rode, sim.characters.filter((c) => c.game?.place === ON_LIFT).length);
+    }
+    expect(rode).toBeGreaterThan(viewers / 12);
+    // Too late for any cabin, and then even for the start.
+    say('cheese', viewers - 3, viewers - 1);
+    sim.tick(start - 0.5 - sim.time);
+    for (const c of sim.characters) if (c.game) {
+      expect(`${c.name} ${c.game.task}`).toBe(`${c.name} waiting`);
+      expect(hillAt(c.x, c.z)!.s).toBeGreaterThan(-HILL.back);
+      expect(c.y).toBeCloseTo(hillAt(c.x, c.z)!.y, 0);
+    }
+    sim.tick(2);
+    say('cheese', viewers - 1);
+    const last = sim.characters.find((c) => c.name === `P${viewers - 1}`)!;
+    for (let t = 0; t < 9; t += 0.5) { sim.tick(0.5); expect(last.y).toBeLessThan(74); }
+    expect(last.game!.task).toBe('playing');
+
+    while (sim.games.stage !== 'closed') sim.tick(0.25);
+    // Home on foot, down the grass and along the path.
+    let before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
+    for (let t = 0; t < 240; t += 0.5) {
+      sim.tick(0.5);
+      sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(6); });
+      before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
+    }
+    const left = sim.characters.filter((c) => hillAt(c.x, c.z) && c.z < -150 && c.x < 40);
+    expect(left.map((c) => `${c.name} ${c.activity} ${c.x.toFixed()} ${c.z.toFixed()}`)).toEqual([]);
   });
 });

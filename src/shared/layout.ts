@@ -25,6 +25,8 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   | 'busstation' | 'green'
   /** The cable car, and the lake in the mountains that it goes to. */
   | 'cablecar' | 'crown'
+  /** The other cable car, and the mountain with the castle that it goes to. */
+  | 'cheeselift' | 'cheese'
   /** The obstacle course on the coast in the west. */
   | 'gauntlet'
   /** Where the bull run ends. */
@@ -44,5 +46,6 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   park: 'Whirligig Pier',
   busstation: 'The bus station', green: 'Gramophone Green',
   cablecar: 'The cable car', crown: 'The Frozen Crown',
+  cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard',
 };

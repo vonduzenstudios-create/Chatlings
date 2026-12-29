@@ -257,6 +257,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: onWay(150, -26, 44), at: onWay(-10, 0, 6) }, to: { eye: onWay(112, -10, 26), at: onWay(-40, 0, 10) } },
     { from: { eye: onWay(-6, 50, 5), at: onWay(-70, -14, 16) }, to: { eye: onWay(6, 38, 3.4), at: onWay(-72, -4, 17) } },
   ],
+  cheeselift: [
+    // Down to the mouse over the way in, then out after a cabin, with the castle far above it.
+    { from: { eye: V(41, 9, -80), at: V(27, 5, -104) }, to: { eye: V(31, 4, -89), at: V(27, 5, -106) } },
+    { from: { eye: V(14, 12, -98), at: V(44, 34, -165) }, to: { eye: V(18, 17, -112), at: V(56, 60, -215) } },
+  ],
+  cheese: [
+    // In from the south to the castle, then all of it from the far side of the bowl.
+    { from: { eye: V(-10, 78, -170), at: V(48, 74, -250) }, to: { eye: V(12, 84, -190), at: V(54, 80, -252) } },
+    { from: { eye: V(-212, 62, -104), at: V(-110, 26, -224) }, to: { eye: V(-184, 56, -110), at: V(-98, 32, -224) } },
+  ],
   dojo: [
     { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },
     { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
@@ -445,7 +455,13 @@ export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2
 
 /** Is this point clear of walls and trees? */
 export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
-  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin);
+  return !blockers.some((b) => {
+    if (!(p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin)) return false;
+    if (!b.askew) return true;
+    // It stands askew, and there is room beside it.
+    const { x, z, sin, cos, w, d } = b.askew, dx = p.x - x, dz = p.z - z;
+    return Math.abs(dx * cos - dz * sin) < w / 2 + margin && Math.abs(dx * sin + dz * cos) < d / 2 + margin;
+  });
 }
 
 /** How many people would stand between the camera and its subject. */

@@ -13,6 +13,7 @@ import { pickWeighted } from '../sim/rng';
 import { FARHAVEN_NAME } from '../sea/charts';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
+import { ON_LIFT } from '../lift/lift';
 import { ON_TRAIN } from '../sim/riders';
 import { trainIn } from '../sim/transit';
 import { groundHeight } from '../view/terrain';
@@ -35,6 +36,9 @@ import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { liftPart, liftShot, type LiftPart } from './liftShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+
+/** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
+const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_LIFT]);
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -257,7 +261,7 @@ export class Director {
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     // The winner of a battle keeps the camera for as long as they are on the island.
     if (age >= shot.seconds) return !(which === MAIN && shot.kind === 'winner' && (this.status.battle?.phase === 'won' || this.status.game?.stage === 'won'));
-    if (shot.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].place === ON_TRAIN)) return true;
+    if (shot.subjects.some((id) => !this.feed.people[id].visible || ON_BOARD.has(this.feed.people[id].place))) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
     // Back on their feet.
@@ -354,7 +358,7 @@ export class Director {
   /** While an event is on, the main camera films only the people in it, and the other camera everyone else. */
   private mayFilm(which: number, p: Person) {
     // On the train they are for the train's own shots, which move along with it.
-    if (!p.visible || p.place === ON_TRAIN) return false;
+    if (!p.visible || ON_BOARD.has(p.place)) return false;
     // The second camera may find another fight, but nobody on their way home from one.
     if ((this.status.battle || this.play) && which === ALT) return p.inEvent || !UP_IN_THE_AIR.has(p.pose);
     return !this.covering || p.inEvent === (which === MAIN);
@@ -798,7 +802,7 @@ export class Director {
     const camera = this.camera, meets = camera?.meets ?? TOWN;
     const latest = () => this.status.game;
     if (part.startsWith('bus-') || part.startsWith('lift-')) {
-      const { rig, place, caption } = part.startsWith('bus-') ? busShot(part as BusPart, this.around, this.status.trip!) : liftShot(part as LiftPart, this.around);
+      const { rig, place, caption } = part.startsWith('bus-') ? busShot(part as BusPart, this.around, this.status.trip!) : liftShot(camera!.lift!, part as LiftPart, this.around);
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'
