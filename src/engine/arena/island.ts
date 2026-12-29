@@ -11,7 +11,7 @@ import type { Circle } from './storm';
  * part of it each time, so the landscape differs. No three.js in here: the battle and the pictures share this plan.
  */
 
-export const ISLAND_NAME = 'Arena island';
+export const ISLAND_NAME = 'The Colosseum';
 /** The middle of the island, and how far it reaches. Room for the sea, the fog and the cameras is made for this size. */
 const MIDDLE = { x: -40, z: 478 }, SIZE = 250;
 /** Things grow on the grass, this share of the way to the shore at most. */

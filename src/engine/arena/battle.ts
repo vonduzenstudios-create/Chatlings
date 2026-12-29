@@ -1101,7 +1101,7 @@ export class Arena {
       case 'coming': return 'on the way to the airship';
       case 'waiting': return 'waiting for the airship';
       case 'rising': return f.walked ? 'on the way up to the airship' : 'catching up with the airship';
-      case 'dropping': return 'gliding down to the island';
+      case 'dropping': return 'gliding down into the Colosseum';
       case 'down': return 'out of the arena';
       case 'leaving': case 'returning': return 'on the way home from the arena';
       case 'fighting': break;
