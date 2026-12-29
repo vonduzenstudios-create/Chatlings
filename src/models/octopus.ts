@@ -54,7 +54,7 @@ function eye(s: Sculpt) {
   // Everything stays inside the lids.
   s.at(0, 0, 0, () => s.ball(0, 0, 0, r + 0.05, 0xffc83a, { seg: 30, from: 0, to: 0.215 }), { rx: Math.PI / 2 });
   s.ball(0, 0, on(1.6) + 0.02, [1.7, 1.08, 0.58], INK, { seg: 22, pow: 3 });
-  s.ball(0.85, 1, on(1.45) + 0.36, [0.42, 0.42, 0.2], WHITE, { seg: 12 });
+  s.ball(0.85, 1, on(1.31) + 0.1, [0.42, 0.42, 0.16], WHITE, { seg: 12 });
 }
 
 /** Half a shell over an eye. It turns about its middle: open as it is, and closed after half a turn to the front. */

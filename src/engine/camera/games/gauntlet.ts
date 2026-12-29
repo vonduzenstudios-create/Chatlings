@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
-import { BELL } from '../../games/gauntlet/gauntlet';
 import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
 import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
 import type { GameStatus } from '../../games/game';
@@ -105,7 +104,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
   invites: (seconds) => fly([[at(74, -72, 13), at(104, 0, 17)], [at(34, -78, 24), at(72, 0, 12)], [at(-6, -66, 30), at(56, 0, 9)]], [44, 50], seconds + 1.5),
   // Down over the beach and in through the gate, over the heads of everybody waiting there.
   arrives: (seconds) => fly([
-    [at(-12, 78, 36), at(58, 6, 10)], [at(-31, 46, 24), at(50, 2, 12)], [at(-35, 12, 8.5), at(30, 0, 11)], [at(-27, 0.6, 4), at(20, 0, 9)], [at(-18.4, 0, 3.8), at(20, 0, 8)], [at(-9.5, 0, 6.8), at(40, 0, 7.5)],
+    [at(-10, 80, 38), at(60, 4, 10)], [at(-27, 34, 31), at(54, 0, 12)], [at(-32.4, 4, 15), at(30, 0, 10)], [at(-30.5, 0, 6), at(20, 0, 9)], [at(-18.4, 0, 3.8), at(20, 0, 8)], [at(-9.5, 0, 6.8), at(40, 0, 7.5)],
   ], [50, 52], seconds),
 
   opening(g, time) {
