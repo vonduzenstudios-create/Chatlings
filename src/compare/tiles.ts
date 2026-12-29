@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+
+/**
+ * The surfaces of the better models: cloth, wood, stone and so on. Each is a small picture that repeats, worked out
+ * when the page opens. Red and green hold the slope of the surface, blue its shade, alpha its roughness.
+ */
+export const TILE = { none: 0, skin: 1, knit: 2, denim: 3, leather: 4, hair: 5, wood: 6, plaster: 7, stone: 8, clay: 9, canvas: 10, metal: 11, bark: 12, leaf: 13, fruit: 14 } as const;
+export type TileId = (typeof TILE)[keyof typeof TILE];
+export const LAYERS = 15;
+/** How many metres one repeat covers. Knitting counts stitches instead: 8 across and 8 up. */
+export const TILE_SIZE = [1, 0.12, 1, 0.045, 0.16, 0.09, 0.9, 1.6, 1.1, 0.6, 0.1, 0.4, 0.5, 0.35, 0.12];
+
+const N = 512;
+
+/** Smooth noise that repeats after `period` steps. */
+function lattice(period: number, seed: number) {
+  const v = new Float32Array(period * period);
+  let a = (seed * 7919 + 17) >>> 0;
+  for (let i = 0; i < v.length; i++) { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; v[i] = ((a ^ (a >>> 13)) >>> 0) / 4294967296; }
+  const s = (t: number) => t * t * (3 - 2 * t);
+  return (x: number, y: number) => {
+    x = (((x % 1) + 1) % 1) * period; y = (((y % 1) + 1) % 1) * period;
+    const i = Math.floor(x), j = Math.floor(y), f = s(x - i), g = s(y - j), i1 = (i + 1) % period, j1 = (j + 1) % period;
+    const p = v[j * period + i], q = v[j * period + i1], r = v[j1 * period + i], t = v[j1 * period + i1];
+    return p + (q - p) * f + (r - p + (p - q - r + t) * f) * g;
+  };
+}
+function fbm(period: number, seed: number, octaves: number) {
+  const l = Array.from({ length: octaves }, (_, i) => lattice(period << i, seed + i * 31));
+  return (x: number, y: number) => { let s = 0, w = 0.5, t = 0; for (const f of l) { s += f(x, y) * w; t += w; w *= 0.5; } return s / t; };
+}
+
+/** Height (in thousandths of the tile's width), shade (0.5 leaves the colour as it is) and roughness. */
+type Surface = (u: number, v: number) => readonly [height: number, shade: number, rough: number];
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const tri = (x: number) => Math.abs((((x % 1) + 1) % 1) - 0.5) * 2;
+
+function surfaces(): Surface[] {
+  const soft = fbm(4, 1, 5), fine = fbm(16, 2, 4), grit = fbm(64, 3, 2), wide = fbm(3, 4, 4), streak = lattice(64, 5), warp = fbm(2, 6, 3), pores = lattice(48, 7);
+  const knots = [[0.23, 0.31, 0.035], [0.71, 0.77, 0.028]] as const;
+  return [
+    () => [0, 0.5, 0.88],
+    // Skin: barely there.
+    (u, v) => { const p = pores(u, v); return [fine(u, v) * 1.6 + p * 1.2, 0.48 + soft(u, v) * 0.04, 0.55 + soft(v, u) * 0.12]; },
+    // Knitting: 8 by 8 stitches, each a V of two plump strands.
+    (u, v) => {
+      const x = u * 8, y = v * 8, h = x - Math.floor(x) - 0.5, side = Math.abs(h) * 2;
+      const row = y + Math.abs(h) * 1.5, r = row - Math.floor(row);
+      const strand = Math.sqrt(Math.max(0, 1 - ((side - 0.52) / 0.5) ** 2)), across = Math.sqrt(Math.max(0, 1 - ((r - 0.5) / 0.56) ** 2));
+      const fibre = streak((u * 2 + v * Math.sign(h) * 1.4), v * 0.5) * 0.12, z = strand * across;
+      return [z * 34 + fibre * 26, 0.26 + z * 0.27 + fibre * 0.25, 0.95];
+    },
+    // Denim: slanted ribs with white threads showing.
+    (u, v) => { const d = tri((u + v) * 14), w = streak(u * 3, v) , t = tri(u * 28) * tri(v * 28); return [d * 12 + t * 6, 0.36 + d * 0.13 + w * 0.12 + t * 0.06, 0.92]; },
+    (u, v) => { const c = 1 - Math.abs(fine(u, v) - 0.5) * 2, w = soft(u, v); return [c * 9 + grit(u, v) * 2, 0.4 + w * 0.2 - smooth(0.93, 1, c) * 0.08, 0.42 + w * 0.22]; },
+    // Hair runs along v.
+    (u, v) => { const a = streak(u, v * 0.05 + warp(u, v) * 0.01), b = lattice2(u * 1, v); return [a * 13 + b * 4, 0.41 + a * 0.15 + b * 0.04, 0.44 + a * 0.16]; },
+    // Wood runs along v, with rings and a knot or two.
+    (u, v) => {
+      let x = u + (warp(u, v) - 0.5) * 0.16, k = 0;
+      for (const [a, b, r] of knots) { const dx = ((u - a + 1.5) % 1) - 0.5, dy = (((v - b + 1.5) % 1) - 0.5) * 0.35, d = Math.hypot(dx, dy); x += Math.exp(-((d / r) ** 2) * 0.6) * 0.05 * Math.sign(dx); k = Math.max(k, 1 - smooth(r * 0.35, r * 0.75, d)); }
+      const ring = tri(x * 9), line = streak(u, v * 0.04) , pore = smooth(0.72, 0.9, streak(u * 2 + 0.3, v * 0.12));
+      return [ring * 3 + line * 5 - pore * 5 - k * 4, 0.38 + ring * 0.09 + line * 0.13 - pore * 0.1 - k * 0.14, 0.62 + ring * 0.1 + pore * 0.2];
+    },
+    // Plaster put on by hand.
+    (u, v) => { const a = wide(u + warp(u, v) * 0.1, v), b = fine(u, v), t = smooth(0.42, 0.6, soft(u, v)); return [a * 14 + t * 3 + b * 2.6 + grit(u, v) * 0.8, 0.44 + a * 0.09 + t * 0.025, 0.85]; },
+    // Stone with a few chips and veins.
+    (u, v) => { const a = soft(u, v), b = fine(u, v), pit = smooth(0.68, 0.84, fine(v + 0.37, u)), vein = smooth(0.94, 1, 1 - Math.abs(wide(u, v) - 0.5) * 6); return [a * 16 + b * 7 - pit * 7 - vein * 4 + grit(u, v) * 1.6, 0.4 + a * 0.13 + b * 0.09 - pit * 0.07 - vein * 0.05, 0.74 + b * 0.16]; },
+    (u, v) => { const a = soft(u, v), b = fine(u, v); return [a * 9 + b * 5 + grit(u, v) * 1.5, 0.36 + a * 0.2 + b * 0.07, 0.72 + a * 0.15]; },
+    (u, v) => { const a = tri(u * 24), b = tri(v * 24), over = (Math.floor(u * 24) + Math.floor(v * 24)) % 2 ? a : b; return [over * 9, 0.42 + over * 0.1 + soft(u, v) * 0.05, 0.93]; },
+    (u, v) => { const a = soft(u, v), b = fine(u, v); return [a * 10 + b * 2.4, 0.42 + a * 0.14, 0.3 + b * 0.26]; },
+    // Bark: deep cracks along v.
+    (u, v) => { const x = u + (warp(u, v) - 0.5) * 0.12, a = tri(x * 7 + (soft(u, v) - 0.5) * 1.6), c = smooth(0.05, 0.5, a), b = fine(u, v); return [c * 34 + b * 12, 0.24 + c * 0.2 + b * 0.14, 0.92]; },
+    // A leaf: a rib down the middle and veins to both sides.
+    (u, v) => { const x = Math.abs(u - 0.5) * 2, vein = smooth(0.7, 1, tri((v - x * 0.35) * 6)), rib = 1 - smooth(0, 0.09, x); return [-vein * 5 - rib * 12, 0.45 + rib * 0.1 + vein * 0.05 + soft(u, v) * 0.05, 0.55]; },
+    (u, v) => { const b = fine(u, v), dots = smooth(0.72, 0.85, pores(u, v)); return [soft(u, v) * 3 + b, 0.44 + soft(u, v * 0.4) * 0.12 + dots * 0.06, 0.38]; },
+  ];
+}
+const lattice2 = lattice(256, 8);
+
+export function makeTiles(): THREE.DataArrayTexture {
+  const data = new Uint8Array(N * N * 4 * LAYERS), h = new Float32Array(N * N);
+  surfaces().forEach((f, layer) => {
+    const at = layer * N * N * 4;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const [a, shade, rough] = f((i + 0.5) / N, (j + 0.5) / N), k = j * N + i;
+      h[k] = a / 1000;
+      data[at + k * 4 + 2] = Math.round(Math.min(1, Math.max(0, shade)) * 255);
+      data[at + k * 4 + 3] = Math.round(Math.min(1, Math.max(0, rough)) * 255);
+    }
+    const slope = (d: number) => Math.round(Math.min(1, Math.max(0, d * N * 0.25 + 0.5)) * 255);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      data[at + k * 4] = slope(h[j * N + ((i + 1) % N)] - h[j * N + ((i + N - 1) % N)]);
+      data[at + k * 4 + 1] = slope(h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i]);
+    }
+  });
+  const t = new THREE.DataArrayTexture(data, N, N, LAYERS);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** The pattern knitted into the sweater, one letter for each stitch: . is its main colour. Repeats sideways. */
+const CHART = [
+  '................', 'w...w...w...w...', '.w.w.w.w.w.w.w.w', '..w...w...w...w.', '................',
+  'wwwwwwwwwwwwwwww', 'wwwrwwwwwwwrwwww', 'wwrrrwwwwwrrrwww', 'wrrorrwwwrrorrww', 'rrooorrwrrooorrw', 'wrrorrwwwrrorrww', 'wwrrrwwwwwrrrwww', 'wwwrwwwwwwwrwwww', 'wwwwwwwwwwwwwwww',
+  '................', '..w...w...w...w.', '.w.w.w.w.w.w.w.w', 'w...w...w...w...', '................', '................', '........w.......', '................', '................', '................',
+  'w...............', '................', '................', '................', '........w.......', '................', '................', '................',
+].reverse();
+export const CHART_ROWS = CHART.length;
+export function makeChart(): THREE.DataTexture {
+  const data = new Uint8Array(16 * CHART_ROWS * 4), of: Record<string, number[]> = { '.': [0, 0, 0, 0], w: [242, 233, 210, 255], r: [203, 74, 58, 255], o: [240, 180, 72, 255] };
+  CHART.forEach((row, j) => [...row].forEach((c, i) => data.set(of[c], (j * 16 + i) * 4)));
+  const t = new THREE.DataTexture(data, 16, CHART_ROWS);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}

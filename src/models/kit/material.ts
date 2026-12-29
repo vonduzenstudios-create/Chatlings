@@ -23,7 +23,7 @@ export interface SharedUniforms {
 
 type Kind = 'world' | 'people';
 
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 attribute float aInst;
 attribute vec4 aColor;
 attribute vec4 aMat;
@@ -41,7 +41,7 @@ mat3 turnY( float a ) { float s = sin( a ), c = cos( a ); return mat3( c, 0., -s
 `;
 
 /** The motion of a moving part. Needs iPlace, TIME (seconds, different for everyone) and TRAVEL (metres rolled). */
-const MOTION = /* glsl */ `
+export const MOTION = /* glsl */ `
 vec3 mPos = position;
 mat3 mTurn = mat3( 1. );
 {
@@ -80,7 +80,7 @@ mat3 mTurn = mat3( 1. );
 `;
 
 /** Works out where a world vertex goes: its own motion, then the instance's place. */
-const WORLD_PLACE = /* glsl */ `
+export const WORLD_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
 vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, how bare of leaves 0-1 (or 10 plus the slope a vehicle is on)
 #define SWAY ( .6 + uWind * 3. )
@@ -107,7 +107,7 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
  * Works out where a person's vertex goes. Every animation is stored as bone positions in a texture;
  * each person points at a row for the current clip and one for the clip they are leaving.
  */
-const PEOPLE_PLACE = /* glsl */ `
+export const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
 vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and either how much tomato is on them (0 to 1) or how they are tilted (4096 and up)
@@ -167,7 +167,7 @@ if ( iBody.w > 2. ) {
 vec3 placed = iTurn * ( ( skin * vec4( fat, 1. ) ) * iClip.w ) + iPlace.xyz;
 `;
 
-const BONES_GLSL = /* glsl */ `
+export const BONES_GLSL = /* glsl */ `
 attribute vec4 aBone;
 uniform highp sampler2D tBones;
 mat4x3 boneRow( int row, int b ) {
@@ -190,7 +190,7 @@ mat4x3 boneAt( float row, int b ) {
 }
 `;
 
-const PAINT = /* glsl */ `
+export const PAINT = /* glsl */ `
 {
   int slot = int( aMat.x + .5 );
   vec3 c = aColor.rgb;
@@ -217,7 +217,7 @@ const PAINT = /* glsl */ `
 }
 `;
 
-const FRAG_HEAD = /* glsl */ `
+export const FRAG_HEAD = /* glsl */ `
 varying vec4 vPaint;
 varying vec3 vLit;
 varying float vFlash;
@@ -254,7 +254,7 @@ if ( vStain.w > .01 ) {
 `;
 
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
-const WEATHER = /* glsl */ `
+export const WEATHER = /* glsl */ `
 vSnow = -1.;
 if ( aMat.y < .5 || abs( aMat.y - ${Glow.flood}. ) < .5 ) {
   float up = objectNormal.y;

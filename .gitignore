@@ -2,3 +2,4 @@ node_modules/
 dist/
 dist-sounds/
 town.env
+dist-compare/
