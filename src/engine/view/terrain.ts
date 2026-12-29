@@ -642,8 +642,10 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 60, wide - 20, 120, 4);
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 120 - (bay - 120) / 2, wide - 20, bay - 120, 20, SEA_LEVEL - 0.12);
   water(lanes.x1 + 199, (north - bay + lanes.z1) / 2, 398, lanes.z1 - north + bay, 20, SEA_LEVEL - 0.12);
-  water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  // Round Last Laugh Island in the west, and north of it.
+  water(-968, north + 360, 1300, 720, 20, SEA_LEVEL - 0.12);
+  water(-998, north - 300, 1240, 600, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
-  water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
+  water(-200, north + 1118, 2836, 800, 20, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms };
 }

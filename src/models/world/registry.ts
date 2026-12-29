@@ -131,6 +131,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   volcano: { build: Col.volcano },
   lava_pool: { build: Col.lavaPool },
   laughing_head: { build: Roy.laughingHead },
+  red_rock: { build: Roy.redRock, variants: 3 },
   rock_arch: { build: Roy.rockArch, variants: 2 },
   cactus: { build: Roy.cactus, variants: 3 },
   shipwreck: { build: Roy.shipwreck },

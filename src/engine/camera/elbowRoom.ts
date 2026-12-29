@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bowlAt, bowlEdge, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Bulk } from '../arena/island';
+import { groundsAt } from '../arena/venues';
 import { groundHeight } from '../view/terrain';
 
 /** Room to leave between the lens and anything large. */
@@ -17,8 +18,11 @@ export class ElbowRoom {
   private offset = new THREE.Vector3();
   private goal = new THREE.Vector3();
 
+  /** How much of the way from what it looks at to where it wants to be the camera may go, before a cliff is in between. */
+  private arm = 1;
+
   /** Moves `eye` clear. False if it is so deep inside something that only another shot will help. */
-  clear(eye: THREE.Vector3, bulky: readonly Bulk[], fresh: boolean, dt: number): boolean {
+  clear(eye: THREE.Vector3, at: THREE.Vector3, bulky: readonly Bulk[], fresh: boolean, dt: number): boolean {
     const { goal, offset } = this;
     goal.set(0, 0, 0);
     let fits = true;
@@ -50,7 +54,26 @@ export class ElbowRoom {
     }
     this.keepOffTheStands(eye);
     eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.5);
-    return fits;
+    return this.inFrontOfCliffs(eye, at, fresh, dt) && fits;
+  }
+
+  /** On land with cliffs: closer to what it looks at, if the ground gets in the way. False if there is hardly any room left. */
+  private inFrontOfCliffs(eye: THREE.Vector3, at: THREE.Vector3, fresh: boolean, dt: number): boolean {
+    const far = eye.distanceTo(at);
+    if (far > 45 || !groundsAt(eye.x, eye.z)?.cliffs) { this.arm = 1; return true; }
+    const steps = Math.ceil(far / 0.9);
+    let free = 1;
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps, x = at.x + (eye.x - at.x) * u, z = at.z + (eye.z - at.z) * u;
+      if (groundHeight(x, z) + 0.25 > at.y + (eye.y - at.y) * u) { free = Math.max(0, (k - 1.4) / steps); break; }
+    }
+    // Quickly in, and slowly out again.
+    this.arm = fresh ? free : this.arm + (free - this.arm) * (1 - Math.exp(-dt / (free < this.arm ? 0.07 : 0.7)));
+    if (this.arm < 0.995) {
+      eye.lerpVectors(at, eye, this.arm);
+      eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.4);
+    }
+    return this.arm * far > 1.9;
   }
 
   /** The colosseum is a ring, so there is an inside and an outside. Low cameras stay in front of the stands. */

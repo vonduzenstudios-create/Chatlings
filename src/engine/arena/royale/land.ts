@@ -24,19 +24,19 @@ export const BIOME_NAMES: Record<Biome, string> = {
 const SECTORS: readonly [Biome, number][] = [['dunes', -0.45], ['tangle', 0.62], ['frost', 1.95], ['ember', 3.02], ['mire', 4.0], ['hamlet', 4.95]];
 const TAU = Math.PI * 2;
 /** The middle of the mountain, from the middle of the island. */
-export const PEAK = { x: 14, z: -10, top: 38 };
+export const PEAK = { x: 14, z: -10 };
 /** The steps of the mountain: how far out each one ends, and how high it is. */
-const STEPS: readonly [r: number, h: number][] = [[17, 38], [37, 27], [58, 15]];
+const STEPS: readonly [r: number, h: number][] = [[18, 53], [42, 37.5], [67, 20.5]];
 /** Three ways up, and how they climb: nearly level where they cross a step, so that people can walk out onto it. */
-const CLIMB: readonly [r: number, h: number][] = [[14, 38], [29, 27.3], [36, 26], [50, 15.6], [57, 14.4], [74, 5]];
+const CLIMB: readonly [r: number, h: number][] = [[14, 53], [33, 37.8], [41, 36.4], [58, 20.9], [66, 19.6], [85, 5]];
 const RAMPS = [0.35, 2.5, 4.55];
 /** The red rocks reach this far from the mountain's middle, and the walls round them are as thick as this. */
-const CANYON = 118;
+const CANYON = 131;
 const OUT = 288;
 
 /** Two mountains that nobody climbs. They are landmarks, seen from everywhere. */
-export const VOLCANO = { x: -58, z: -204, r: 60, h: 54, crater: 11 };
-export const HORN = { x: 76, z: -232, r: 50, h: 60 };
+export const VOLCANO = { x: -58, z: -204, r: 58, h: 46, crater: 11 };
+export const HORN = { x: 76, z: -232, r: 48, h: 52 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -84,7 +84,7 @@ function standing(): Crag[] {
   const far = (x: number, z: number, room: number) => out.every((c) => Math.hypot(c.x - x, c.z - z) > room + (c.long + c.wide) / 2);
   // The red rocks: tables of stone with ways between them, broad enough for a chase.
   for (let i = 0; i < 900; i++) {
-    const a = r() * TAU, d = 74 + r() * 34, wide = between(r, 5.5, 9), long = wide * between(r, 1, 1.9);
+    const a = r() * TAU, d = 90 + r() * 30, wide = between(r, 5.5, 9), long = wide * between(r, 1, 1.9);
     const x = PEAK.x + Math.sin(a) * d, z = PEAK.z + Math.cos(a) * d;
     if (RAMPS.some((b) => apart(a, b) * d < wide + 9) || !far(x, z, (long + wide) / 2 + 9)) continue;
     out.push({ x, z, long, wide, yaw: a + Math.PI / 2 + (r() - 0.5) * 0.9, h: between(r, 9, 17) });
@@ -94,7 +94,7 @@ function standing(): Crag[] {
   for (const [biome, [n, w, stretch, h]] of Object.entries(many) as [Biome, [number, number, number, number]][]) {
     let left = n;
     for (let i = 0; i < 1400 && left; i++) {
-      const a = r() * TAU, d = 146 + r() * 118, x = PEAK.x + Math.sin(a) * d, z = PEAK.z + Math.cos(a) * d, spot = spotAt(x, z);
+      const a = r() * TAU, d = 158 + r() * 108, x = PEAK.x + Math.sin(a) * d, z = PEAK.z + Math.cos(a) * d, spot = spotAt(x, z);
       const wide = w * between(r, 0.75, 1.25), long = wide * stretch * between(r, 0.7, 1.2);
       if (spot.biome !== biome || spot.share < 0.14 || spot.share > 0.86 || spot.d < CANYON + 16 + long || !far(x, z, (long + wide) / 2 + 12) || [VOLCANO, HORN, ICE_LAKE].some((m) => Math.hypot(m.x - x, m.z - z) < m.r * 0.8 + long + 9)) continue;
       out.push({ x, z, long, wide, yaw: biome === 'frost' ? a : r() * Math.PI, h: h * between(r, 0.75, 1.2) });
@@ -157,7 +157,7 @@ function shape(dx: number, dz: number): { y: number; rock: number } {
   y += rock;
 
   // The mountain, step by step, with three ways up that cut through the edges.
-  if (straight < 100) {
+  if (straight < 112) {
     const wavy = straight + 2.4 * Math.sin(a * 5 + 1) + 1.3 * Math.sin(a * 11);
     let h = 5;
     for (const [r, top] of STEPS) h = Math.max(h, mix(5, top, 1 - smooth(r - 1, r + 3.4, wavy)));
@@ -166,9 +166,9 @@ function shape(dx: number, dz: number): { y: number; rock: number } {
     for (let k = 1; k < CLIMB.length; k++) if (straight > CLIMB[k - 1][0]) ramp = mix(CLIMB[k - 1][1], CLIMB[k][1], clamp((straight - CLIMB[k - 1][0]) / (CLIMB[k][0] - CLIMB[k - 1][0])));
     const on = 1 - smooth(6, 9.5, beside);
     h = mix(h, ramp, on * smooth(8, 16, straight));
-    if (straight > 66) h = mix(h, y, (1 - on) * smooth(66, 74, straight));
-    if (straight > 84) h = mix(h, y, smooth(84, 96, straight));
-    rock = straight < 66 && on < 0.5 ? Math.max(0, h - 5) * 0.2 : rock * smooth(66, 74, straight);
+    if (straight > 75) h = mix(h, y, (1 - on) * smooth(75, 83, straight));
+    if (straight > 95) h = mix(h, y, smooth(95, 107, straight));
+    rock = straight < 75 && on < 0.5 ? Math.max(0, h - 5) * 0.2 : rock * smooth(75, 83, straight);
     y = h;
   }
 
@@ -179,7 +179,7 @@ function shape(dx: number, dz: number): { y: number; rock: number } {
     return m.h * (1 - e) ** 1.25 * (1 + ribs * Math.sin(7 * Math.atan2(dx - m.x, dz - m.z) + 1) * Math.min(1, e * 3));
   };
   const v = cone(VOLCANO, 0.1), away = Math.hypot(dx - VOLCANO.x, dz - VOLCANO.z);
-  if (v > 0) { y = Math.max(y, floor + v); y = mix(y, floor + 33, 1 - smooth(VOLCANO.crater - 5, VOLCANO.crater + 1, away)); rock = Math.max(rock, v * smooth(2, 7, v)); }
+  if (v > 0) { y = Math.max(y, floor + v); y = mix(y, floor + 28, 1 - smooth(VOLCANO.crater - 5, VOLCANO.crater + 1, away)); rock = Math.max(rock, v * smooth(2, 7, v)); }
   const horn = cone(HORN, 0.2);
   if (horn > 0) { y = Math.max(y, floor + horn); rock = Math.max(rock, horn * smooth(2, 7, horn)); }
 

@@ -55,6 +55,14 @@ export function rockArch(s: Sculpt, v: number) {
   s.grounded(2);
 }
 
+/** A block of the same stone as the red cliffs, in layers. */
+export function redRock(s: Sculpt, v: number) {
+  const r = rng(v * 11 + 5);
+  for (let j = 0; j < 3; j++) s.at((r() - 0.5) * 0.5, j * 0.82 - 0.25, (r() - 0.5) * 0.4, () => s.box(0, 0, 0, 3.3 - j * 0.6 - r() * 0.3, 0.92, 2.8 - j * 0.5, RED[(j + v) % 4], { bevel: 0.24, taper: 0.93 }), { ry: (r() - 0.5) * 0.5 });
+  s.at(1.5, -0.2, 0.9, () => s.box(0, 0, 0, 1.2, 0.9, 1.1, RED[(v + 2) % 4], { bevel: 0.2, taper: 0.9 }), { ry: 0.6 + v });
+  s.grounded(0.9);
+}
+
 export function cactus(s: Sculpt, v: number) {
   const green = [0x5d9a55, 0x4d8b52, 0x6ca75a][v % 3], h = 3 + v * 0.5;
   s.tube([[0, -0.2, 0], [0, h * 0.5, 0], [0, h, 0]], [0.36, 0.42, 0.3], green, { seg: 9, caps: 'round' });

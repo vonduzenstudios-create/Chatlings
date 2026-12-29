@@ -14,14 +14,14 @@ import { WALK } from './walk';
 interface Spot { x: number; z: number }
 
 /** Things large enough to fill the picture when a camera gets too close. */
-const BULKY = new Set<ModelId>(['laughing_head', 'cactus', 'giant_mushroom', 'mangrove', 'snow_fir', 'burnt_tree', 'boulder', 'rock', 'bush', 'fern', 'ice_spire', 'ember_rock', 'tree_tall_pine', 'tree_forest_oak', 'tree_moonwood', 'tree_yew', 'tree_oak', 'tree_birch', 'tree_palm', 'tree_dead', 'windmill', 'barricade', 'ruin']);
+const BULKY = new Set<ModelId>(['laughing_head', 'cactus', 'giant_mushroom', 'mangrove', 'snow_fir', 'burnt_tree', 'boulder', 'red_rock', 'rock', 'bush', 'fern', 'ice_spire', 'ember_rock', 'tree_tall_pine', 'tree_forest_oak', 'tree_moonwood', 'tree_yew', 'tree_oak', 'tree_birch', 'tree_palm', 'tree_dead', 'windmill', 'barricade', 'ruin']);
 /** What people bump into, in metres from the middle at normal size. */
 const TRUNK: Partial<Record<ModelId, number>> = {
   tree_tall_pine: 0.45, tree_forest_oak: 0.6, tree_moonwood: 0.5, tree_yew: 0.7, tree_oak: 0.35, tree_birch: 0.35, tree_palm: 0.45, tree_dead: 0.35,
-  cactus: 0.6, giant_mushroom: 0.9, mangrove: 1.7, snow_fir: 0.6, burnt_tree: 0.55, boulder: 1.75, ice_spire: 1.5, ember_rock: 1.45, lava_pool: 3.3, barricade: 1.1, windmill: 3.6, well: 1.2, ruin: 2.6,
+  cactus: 0.6, giant_mushroom: 0.9, mangrove: 1.7, snow_fir: 0.6, burnt_tree: 0.55, boulder: 1.75, red_rock: 1.75, ice_spire: 1.5, ember_rock: 1.45, lava_pool: 3.3, barricade: 1.1, windmill: 3.6, well: 1.2, ruin: 2.6,
 };
 /** Room to crouch out of sight next to these. */
-const COVER = new Set<ModelId>(['bush', 'fern', 'boulder', 'ice_spire', 'ember_rock', 'barricade', 'tree_yew', 'giant_mushroom', 'reeds', 'hay']);
+const COVER = new Set<ModelId>(['bush', 'fern', 'boulder', 'red_rock', 'ice_spire', 'ember_rock', 'barricade', 'tree_yew', 'giant_mushroom', 'reeds', 'hay']);
 
 export class RoyalePlan {
   readonly placements: Placement[] = [];
@@ -69,7 +69,7 @@ export class RoyalePlan {
     if (BULKY.has(model)) {
       const half = (Math.max(m.w, m.d) * scale) / 2, top = y + m.h * scale, low = m.h * scale < 1.7;
       // Cameras may fly under the crowns of tall trees, but not into them.
-      const thin = trunk && m.h * scale > 6 ? Math.max(trunk * scale + 0.4, half * 0.55) : half, room = thin + (low ? 0.2 : 0.8);
+      const thin = trunk && m.h * scale > 6 ? Math.max(trunk * scale + 0.4, half * (model === 'snow_fir' ? 0.85 : 0.6)) : half, room = thin + (low ? 0.2 : 0.8);
       this.bulky.push({ x, z, r: thin, top, low });
       this.blockers.push({ x0: x - room, x1: x + room, z0: z - room, z1: z + room, h: top, open: true });
       if (trunk && trunk * scale > 1.2) { const k = trunk * scale; this.blockers.push({ x0: x - k, x1: x + k, z0: z - k, z1: z + k, h: top }); }
@@ -119,7 +119,7 @@ export class RoyalePlan {
       if (i % 2) return;
       // Where the wall is, at this angle, after all its bends: the narrowest open place nearby.
       let best = { x: px, z: pz, score: Infinity };
-      for (let d = 88; d < 146; d += 2) for (let b = a - 0.24; b <= a + 0.24; b += 0.02) {
+      for (let d = 100; d < 160; d += 2) for (let b = a - 0.24; b <= a + 0.24; b += 0.02) {
         const x = px + Math.sin(b) * d, z = pz + Math.cos(b) * d;
         if (!WALK.openAt(x, z)) continue;
         const wall = (side: number) => { for (let k = 2; k < 26; k += 1) if (royaleHeight(x + Math.cos(b) * side * k, z - Math.sin(b) * side * k) > royaleHeight(x, z) + 5) return k; return 40; };
@@ -209,7 +209,7 @@ export class RoyalePlan {
     this.scatter('dunes', 400, 3, (x, z) => this.put('cactus', x, z, 0.8 + r() * 0.7), 95);
     const oasis = POOLS[0];
     for (let i = 0; i < 26; i++) { const a = i * 2.4, d = oasis.r + 2 + r() * 11, x = ROYALE.x + oasis.x + Math.sin(a) * d, z = ROYALE.z + oasis.z + Math.cos(a) * d; if (this.isClear(x, z, 1.4)) this.put(i % 3 ? 'tree_palm' : 'bush', x, z, i % 3 ? 1.1 + r() * 0.6 : 1.3); }
-    this.scatter('dunes', 300, 3, (x, z) => this.put('boulder', x, z, 0.5 + r() * 0.6), 40);
+    this.scatter('dunes', 300, 3, (x, z) => this.put('red_rock', x, z, 0.5 + r() * 0.6), 40);
     this.scatter('dunes', 300, 1, (x, z) => this.put('tree_dead', x, z, 0.9 + r() * 0.7), 24);
 
     this.scatter('ember', 500, 3.2, (x, z) => this.put('ember_rock', x, z, 0.6 + r() * 1.2), 95);
@@ -228,7 +228,7 @@ export class RoyalePlan {
     this.scatter('hamlet', 300, 1.6, (x, z) => { const yaw = r() * 3; for (let k = 0; k < 4; k++) if (r() < 0.8) this.put('fence', x + Math.cos(yaw) * k * 2, z - Math.sin(yaw) * k * 2, 1, yaw); }, 26);
     this.scatter('hamlet', 600, 0.3, (x, z) => this.put(pick(r, ['grass_tuft', 'flowers', 'pumpkin'] as const), x, z, 0.8 + r() * 0.7), 150);
 
-    this.scatter('canyon', 700, 2.6, (x, z) => this.put('boulder', x, z, 0.45 + r() * 0.5), 46);
+    this.scatter('canyon', 700, 2.6, (x, z) => this.put('red_rock', x, z, 0.45 + r() * 0.5), 46);
     this.scatter('canyon', 500, 1.8, (x, z) => this.put('cactus', x, z, 0.7 + r() * 0.5), 34);
     this.scatter('canyon', 500, 1, (x, z) => this.put('bush', x, z, 0.8 + r() * 0.6), 44);
     this.scatter('canyon', 300, 2.4, (x, z) => this.put('barricade', x, z), 14);
@@ -237,11 +237,11 @@ export class RoyalePlan {
     this.scatter('peak', 300, 1, (x, z) => this.put('bush', x, z, 0.9 + r() * 0.5), 20);
 
     // Loose rocks at the foot of the cliffs, which are nothing but large triangles otherwise.
-    for (let c = 0, n = 0; c < SIDE * SIDE && n < 420; c++) {
-      if (WALK.free[c] || r() > 0.16) continue;
-      const i = c % SIDE, j = Math.floor(c / SIDE), { x, z } = WALK.middleOf(c);
-      if (royaleHeight(x, z) < 1.5 || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => WALK.open(i + a, j + b))) continue;
-      this.placements.push({ model: biomeAt(x, z) === 'ember' ? 'ember_rock' : 'boulder', x, y: royaleHeight(x, z) - 0.7, z, yaw: r() * 7, scale: 0.5 + r() * 0.6, seed: n++ });
+    for (let c = 0; c < SIDE * SIDE; c++) {
+      if (!WALK.free[c] || r() > 0.12) continue;
+      const i = c % SIDE, j = Math.floor(c / SIDE), at = WALK.middleOf(c), wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => !WALK.open(i + a, j + b) && royaleHeight(at.x + a * CELL, at.z + b * CELL) > royaleHeight(at.x, at.z) + 2);
+      const x = at.x + (wall?.[0] ?? 0) * 1.1, z = at.z + (wall?.[1] ?? 0) * 1.1, biome = biomeAt(x, z);
+      if (wall && royaleHeight(x, z) > 1 && this.isClear(x, z, 1.1)) this.put(biome === 'ember' ? 'ember_rock' : biome === 'canyon' || biome === 'dunes' ? 'red_rock' : 'boulder', x, z, 0.35 + r() * 0.35);
     }
     // Palms along the beach.
     for (let i = 0; i < 130; i++) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
-import type { Berth } from '../arena/airship';
+import { crossingOf, type Berth } from '../arena/airship';
 import { SHIP } from '../arena/battle';
 import { FLOOR, seatsTop } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
@@ -8,6 +8,7 @@ import type { Circle } from '../arena/storm';
 import { venueOf } from '../arena/venues';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
+import { besideShip, royaleCall } from './royaleShots';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
 
@@ -27,6 +28,8 @@ const SHIP_FROM = 19;
 /** When the picture changes during the lift-off and during the drop. */
 const TAKEN = 3.4;
 const CROSSING = SHIP.arrives;
+/** Where they jump from an airship that flies on, the camera stays with it until the last one that it waits for has jumped. */
+const crossingOver = ({ venue }: BattleStatus) => { const { crossing, takes } = venueOf(venue); return crossing && takes ? takes.drop - crossing.falls : CROSSING; };
 
 /** The part of the opening that belongs on the main camera now, or null when it is free. */
 export function arenaPart(battle: BattleStatus, startsIn: number, time: number): ArenaPart | null {
@@ -34,7 +37,7 @@ export function arenaPart(battle: BattleStatus, startsIn: number, time: number):
   switch (battle.phase) {
     case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : startsIn <= SHIP_FROM ? 'arena-ship' : null;
     case 'lift-off': return age < TAKEN && battle.star !== null ? 'arena-taken' : 'arena-everyone';
-    case 'drop': return age < CROSSING || battle.star === null ? 'arena-crossing' : 'arena-landing';
+    case 'drop': return age < crossingOver(battle) || battle.star === null ? 'arena-crossing' : 'arena-landing';
     default: return null;
   }
 }
@@ -54,7 +57,10 @@ export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: numb
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark }: BattleStatus, ship: () => Berth): Rig {
+export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark, venue }: BattleStatus, ship: () => Berth): Rig {
+  const { crossing, grounds } = venueOf(venue);
+  if (grounds.cliffs && part === 'arena-call') return royaleCall(grounds, CALL + 1);
+  if (crossing && part === 'arena-crossing') return besideShip(ship, field, crossingOf(field, crossing).from.yaw);
   switch (part) {
     // From the feet of the giants at the gate up over the rim, until the whole floor lies open.
     case 'arena-call': return sweep([V(X - 44, 9, Z - 262), V(X - 74, 30, Z - 226), V(X - 58, 92, Z - 188)], [V(X - 20, 32, Z - 158), V(X + 4, 34, Z - 140), V(X + 6, 0, Z - 6)], 52, CALL + 1);
@@ -240,10 +246,10 @@ export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | nul
 }
 
 /** The whole battlefield: circling it, or looking straight down into the storm. */
-export function islandRig(random: () => number, circle: Circle, above: boolean): Rig {
+export function islandRig(random: () => number, circle: Circle, above: boolean, most = 140): Rig {
   const start = random() * Math.PI * 2, turn = (random() < 0.5 ? -1 : 1) * 0.045;
   const ground = Math.max(0, groundHeight(circle.x, circle.z));
-  const r = Math.max(8, Math.min(circle.r, 140));
+  const r = Math.max(8, Math.min(circle.r, above ? 150 : most));
   return {
     move(t, _dt, out) {
       const a = start + turn * t;

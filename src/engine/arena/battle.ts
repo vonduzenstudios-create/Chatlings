@@ -445,7 +445,7 @@ export class Arena {
     this.crossesAt = crossing ? time + crossing.arrives : Infinity;
     this.outAt = time + (crossing ? crossing.arrives + crossing.seconds : JUMPS.first + JUMPS.spread + 0.6);
     const radius = venue.landsWithin(field, n);
-    const roomy = Math.min(venue.wild ? 14 : 4, (radius / Math.sqrt(n)) * (venue.wild ? 0.8 : 1));
+    const roomy = Math.min(venue.wild ? 24 : 4, (radius / Math.sqrt(n)) * (venue.wild ? 0.8 : 1));
     this.round = 0;
     this.storm = nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
     this.flights = [];
@@ -457,13 +457,15 @@ export class Arena {
       this.enterStage(f, 'dropping');
       f.visible = false;
       f.delay = c.id === this.star ? JUMPS.first + 0.5 : JUMPS.first + random() * JUMPS.spread;
-      for (let tries = 0; tries < 12; tries++) {
+      // The one that the camera waits for lands where it can see them coming.
+      const open = venue.wild && c.id === this.star, inTheOpen = (reach: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => this.ground.isClear(c.x + Math.sin(k * 0.785) * reach, c.z + Math.cos(k * 0.785) * reach, 0.6));
+      for (let tries = 0; tries < (open ? 60 : 12); tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
         const to = venue.landing?.(random, field) ?? { x: field.x + Math.sin(a) * d, z: field.z + Math.cos(a) * d };
         c.x = to.x;
         c.z = to.z;
         f.cell = this.ground.cellOf(c.x, c.z);
-        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, roomy)) break;
+        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, open ? 1 : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
       }
       this.cells[f.cell].push(f);
       // From the hatch, or as near to it as they can glide from.

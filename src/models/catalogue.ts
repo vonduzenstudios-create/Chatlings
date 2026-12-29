@@ -125,6 +125,7 @@ export const MODELS = {
   lava_pool: { w: 7, d: 7, h: 1.3, solid: false },
   /** Last Laugh Island, where the battle royale is. The arch has 11 m free between its feet, and 8 m above. */
   laughing_head: { w: 14, d: 13.5, h: 18.7, solid: false },
+  red_rock: { w: 4.4, d: 3.6, h: 2.7, solid: true },
   rock_arch: { w: 22, d: 6.4, h: 12.6, solid: false },
   cactus: { w: 2.6, d: 1, h: 4.4, solid: false },
   shipwreck: { w: 15.4, d: 24, h: 11.5, solid: false },

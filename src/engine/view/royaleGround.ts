@@ -14,7 +14,7 @@ interface Dress {
   lie: readonly [number, number];
 }
 
-const RED = ['#b3502d', '#cc6d3f', '#a14327', '#dd9560', '#bd5c33', '#8c3a25'].map(C);
+const RED = ['#b3502d', '#cc6d3f', '#a14327', '#d98760', '#bd5c33', '#8c3a25'].map(C);
 const GREY = ['#8f8d88', '#a39c90', '#7b7d80', '#99938a'].map(C);
 const DRESS: Record<Biome, Dress> = {
   peak: { ground: three('#7fae58', '#93bd66', '#6c9c4c'), layers: ['#8b8781', '#a59d90', '#78777a', '#b3a998', '#837e78'].map(C), tops: three('#86b05d', '#97bd69', '#79a453'), lie: [0.8, 1.35] },
@@ -48,7 +48,7 @@ export function royaleGround(): THREE.BufferGeometry[] {
     } else shade(rock > 2.5 ? dress.tops : dress.ground, n * 0.7 + slow * 0.5);
     // Snow on the Horn and on the summit, lava round the crater.
     if (biome === 'frost' && y > 20) color.lerp(SNOW, smooth(20, 34, y + n * 5) * (steep > 1.7 ? 0.5 : 0.9));
-    if (biome === 'peak' && y > 33 && !cliff) color.lerp(SNOW, 0.75 * smooth(33, 37, y + n * 3) * smooth(7, 15, Math.hypot(x - TOP.x, z - TOP.z)));
+    if (biome === 'peak' && y > 44 && !cliff) color.lerp(SNOW, 0.75 * smooth(44, 50, y + n * 3) * smooth(7, 15, Math.hypot(x - TOP.x, z - TOP.z)));
     if (crater < VOLCANO.crater + 3) { shade(LAVA, n); grass = holds = 0; }
     else if (biome === 'ember' && !cliff && n > 0.86) color.lerp(LAVA[2], 0.45);
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < ICE_LAKE.r + 1.5 && !cliff) { shade(ICE, n); holds = 0.25; }
