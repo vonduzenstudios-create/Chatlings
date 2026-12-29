@@ -75,6 +75,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.level-badge {
+  flex: none;
+  min-width: 1.4em;
+  padding: 0 0.28em;
+  border-radius: 0.24em;
+  border: 2px solid var(--rule-strong);
+  color: var(--muted);
+  font-size: 26px;
+  line-height: 1.12;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.is-player .level-badge {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--ink);
+}
+.level-badge.rose {
+  animation: level-rose 1.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes level-rose {
+  from {
+    transform: scale(2.2);
+    background: #fff;
+    color: var(--ink);
+  }
+}
+.br-who .level-badge {
+  font-size: 34px;
+}
 .tag-dot {
   flex: none;
   width: 14px;
