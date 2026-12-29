@@ -1,5 +1,6 @@
 import { Sim } from '../../src/engine/sim/sim';
 import type { Character } from '../../src/engine/sim/character';
+import { xpFromSkills } from '../../src/engine/sim/skills';
 import type { CommandName, ItemId, Materials, Skill, TownApi } from '../../src/shared';
 import type { DemoPlayer } from './api';
 
@@ -128,6 +129,7 @@ function history(c: Character, past: Past): void {
   c.banked = past.banked;
   c.temperament = past.temperament;
   c.skills = past.skills;
+  c.xp = xpFromSkills(c);
   c.owned = new Set(past.owned);
   c.materials = { ...past.materials };
 }
