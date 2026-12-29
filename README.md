@@ -470,7 +470,7 @@ Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. T
 
 ## The admin page
 
-A page for testing that works on the running town: http://localhost:8787/admin.html on the town's own computer, or https://vonduzenstudios-create.github.io/Chatlings/admin.html from anywhere, signed in at Twitch as the owner of the channel. How that is kept private is in `website/README.md`. To try things away from the stream, use the "Admin" button of `npm run dev`, or start a second town with `PORT=18080 WEBSITE_PORT=18787 npm run town` and no channel.
+A page for testing that works on the running town: http://localhost:8787/admin.html on the town's own computer. Only that computer can open it: Matthew decided against reaching it from elsewhere (2026-12-29). To try things away from the stream, use the "Admin" button of `npm run dev`, or start a second town with `PORT=18080 WEBSITE_PORT=18787 npm run town` and no channel.
 
 - **Orders** are the `AdminOrder` type in `src/shared/admin.ts`. `Admin` in `src/engine/admin/admin.ts` checks and carries out each one, wherever it came from, and `AdminState` is all that the page shows. A new event, command, item, skill or place shows up by itself.
 - **Test players** are characters with a user id that starts with `test:` (`isTester`). They play like anybody else, but are never saved, never on the player website, and don't add to the town's projects, ships or the forge's shelf. Nobody can take coins from them in a fight. Check `isTester` in anything new that lasts beyond a restart. They still count as rivals in events, so prizes go to real players as usual.

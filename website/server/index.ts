@@ -3,7 +3,6 @@ import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import type { TownApi } from '../../src/shared';
 import { SUPABASE_URL } from '../shared/online';
-import { AdminLink } from './adminLink';
 import { createApp, type AdminDesk } from './app';
 import { playerNamed } from './players';
 import { TownLink } from './townLink';
@@ -39,13 +38,6 @@ export function databaseFrom(env: Env = process.env): { url: string; secretKey: 
 /** Connects the town to the online player website. */
 export function connectOnline(town: TownApi, database: { url: string; secretKey: string }, run: string): TownLink {
   const link = new TownLink({ town, ...database, run });
-  link.start();
-  return link;
-}
-
-/** Connects the town to the online admin page. `owner` is the Twitch id of the only person who may use it, once that is known. */
-export function connectAdmin(admin: AdminDesk, database: { url: string; secretKey: string }, run: string, owner: () => string | null): AdminLink {
-  const link = new AdminLink({ admin, ...database, run, owner });
   link.start();
   return link;
 }

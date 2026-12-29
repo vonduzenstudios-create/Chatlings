@@ -48,13 +48,7 @@ The town program also serves the page at http://localhost:8787, for that compute
 
 ## The admin page
 
-`page/admin.html` runs the town for testing; the README of the repository says what it can do. There are three ways from the page to a town (`Desk` in `page/admin/desk.ts`):
-
-- **On the town's own computer** (`/api/admin`): for that computer only. Orders have to come from the page itself, so other websites that are open there can't send any.
-- **From anywhere:** the page signs in at Twitch through Supabase and calls `admin_look` and `admin_order`. Both answer only the owner of the Twitch channel. Twitch tells the town who that is (`room-id`), and the town tells the database with `town_admin`, so there is no list to keep and no password. The page itself is public, but does nothing for anybody else.
-- **Beside the game:** `page/admin/beside.tsx`, for a town that lives in the stream page.
-
-The town asks the database for orders every 10 seconds, and every 1.5 seconds while the page is open. Orders nobody picked up within half a minute are dropped.
+`page/admin.html` runs the town for testing; the README of the repository says what it can do. It is on the town's own computer only, and not part of the public site. Its orders go to `/api/admin`, which takes them from the page itself and from no other website that is open there. `page/admin/beside.tsx` opens the same page beside the game, for a town that lives in the stream page.
 
 ## Beside the game
 

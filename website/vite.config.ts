@@ -37,8 +37,9 @@ export default defineConfig(({ mode }) => ({
     outDir: here(`./dist/${mode === 'demo' || mode === 'online' ? mode : 'site'}`),
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
-    // The demo is one file, and its town has no admin page.
-    ...(mode === 'demo' ? { assetsInlineLimit: 10_000_000 } : { rollupOptions: { input: [here('./page/index.html'), here('./page/admin.html')] } }),
+    ...(mode === 'demo' ? { assetsInlineLimit: 10_000_000 } : {}),
+    // The admin page is for the town's own computer only, so the public site and the demo do without.
+    ...(mode === 'demo' || mode === 'online' ? {} : { rollupOptions: { input: [here('./page/index.html'), here('./page/admin.html')] } }),
   },
   plugins: mode === 'demo' ? [viteSingleFile()] : mode === 'online' ? [pagePolicy] : [],
 }));

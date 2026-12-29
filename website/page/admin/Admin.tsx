@@ -5,7 +5,7 @@ import { SEASONS, WEATHER_KINDS } from '../../../src/engine/sim/climate';
 import type { Contact, Desk } from './desk';
 
 /** How long to wait for word from the town before saying that there was none. */
-const PATIENCE = 20_000;
+const PATIENCE = 5_000;
 
 type Give = (order: AdminOrder) => void;
 
@@ -37,10 +37,7 @@ export function Admin({ desk, onClose }: { desk: Desk; onClose?: () => void }) {
     <>
       <header class="bar">
         <span class="brand">Chatlings admin</span>
-        <div class="who">
-          {state && desk.signOut && <button class="quiet" onClick={() => void desk.signOut!()}>Sign out</button>}
-          {onClose && <button class="quiet" onClick={onClose}>Close</button>}
-        </div>
+        {onClose && <div class="who"><button class="quiet" onClick={onClose}>Close</button></div>}
       </header>
       {state ? (
         <main class="desk">
@@ -56,28 +53,17 @@ export function Admin({ desk, onClose }: { desk: Desk; onClose?: () => void }) {
           <Camera state={state} give={give} />
           <History state={state} />
         </main>
-      ) : <Door contact={contact} desk={desk} />}
+      ) : <Door contact={contact} />}
       {state && said && <p class={`said ${said.ok ? '' : 'bad'}`} role="status">{said.text}</p>}
     </>
   );
 }
 
 /** What there is to see before the town is. */
-function Door({ contact, desk }: { contact: Contact; desk: Desk }) {
-  const signIn = (label: string) => desk.signIn && <button class="button twitch" onClick={() => void desk.signIn!()}>{label}</button>;
-  switch (contact.is) {
-    case 'signed-out': return <main class="message"><h1>Sign in to run the town</h1><p>Use the Twitch account that owns the channel. No other account gets in.</p>{signIn('Sign in with Twitch')}</main>;
-    case 'not-owner': return (
-      <main class="message">
-        <h1>This account can’t run the town</h1>
-        <p>You are signed in as {contact.name}. Sign out, switch to the channel’s own account on Twitch, and sign in here again. If this is the channel’s account, the town has to be started once first.</p>
-        <button class="button" onClick={() => void desk.signOut!()}>Sign out</button>
-      </main>
-    );
-    case 'closed': return <main class="message"><h1>The town is not running</h1><p>This page opens by itself as soon as it is.</p></main>;
-    case 'lost': return <main class="message"><h1>No connection to the town</h1><p>Still trying.</p></main>;
-    default: return <main class="message"><h1>Looking for the town</h1><p>This can take about ten seconds.</p></main>;
-  }
+function Door({ contact }: { contact: Contact }) {
+  return contact.is === 'lost'
+    ? <main class="message"><h1>No connection to the town</h1><p>Still trying. Is it running on this computer?</p></main>
+    : <main class="message"><h1>Looking for the town</h1></main>;
 }
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

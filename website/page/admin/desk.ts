@@ -5,13 +5,8 @@ import { whileVisible } from '../whileVisible';
 export type Contact =
   | { is: 'waiting' }
   | { is: 'live'; state: AdminState }
-  /** The town isn't running. */
-  | { is: 'closed' }
   /** No connection to it right now. */
-  | { is: 'lost' }
-  | { is: 'signed-out' }
-  /** Signed in as somebody else than the owner of the channel. */
-  | { is: 'not-owner'; name: string };
+  | { is: 'lost' };
 
 /** However the page reaches a town. */
 export interface Desk {
@@ -19,8 +14,6 @@ export interface Desk {
   watch(tell: (contact: Contact) => void): () => void;
   /** Rejects when the order didn't get through, with a reason to show. */
   order(order: AdminOrder): Promise<void>;
-  signIn?(): Promise<void>;
-  signOut?(): Promise<void>;
 }
 
 /** On the computer that runs the town. */
