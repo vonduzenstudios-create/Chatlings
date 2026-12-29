@@ -76,7 +76,7 @@ describe('what goes with the picture', () => {
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
     expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
     expect(groundUnder({ x: 0, y: -0.1, z: 70 }, 'ice')).toBe('iceStep');
-    expect(groundUnder({ x: 0, y: 26, z: 8 }, 'chairs')).toBe('wood');
+    expect(groundUnder({ x: 292, y: 15, z: -38 }, 'chairs')).toBe('wood');
   });
 
   it('knows what a rubber chicken says', () => {

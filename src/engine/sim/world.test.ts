@@ -104,7 +104,7 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
   const field = { add: () => 0, move: () => {} } as unknown as Field;
   const traffic = new Traffic(field);
   for (let i = 0; i < 1200; i++) {
-    traffic.update(0.1, i * 0.1, [], []);
+    traffic.update(0.1, i * 0.1, [], [], null);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
   for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);

@@ -29,6 +29,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/arena/` | The arena battle: a new island for every battle, sized by the number of fighters (`island.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
+| `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
@@ -54,12 +55,13 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 
 ## Games
 
-A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, walking or beaming people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
+A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
 2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
 3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
+5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
@@ -74,6 +76,16 @@ For everybody who takes part, a game has to work with 10 players and with 1,000,
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
 **The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+
+## Buses to events out of town
+
+An event that is too far away to walk to is reached by bus. Those who enter walk to the bus station by the beach and get on, the first ones on the open top deck. The buses drive there, wait, and bring everybody back afterwards. A game only needs `bus: '<stop>'` in its `GameRules`, and `gathers: EVENT_TIMING.busGathers` in its line in `events.ts`, because the ride takes a while.
+
+- `src/engine/coach/roads.ts` has the stops and the lines (`BUS_STOPS`): where the buses stand, the points people pass on foot from there, and which roads belong to it. The land is levelled along these roads and nothing grows on them. To add a stop, add an entry there. `buses.test.ts` then checks that the line runs into nothing.
+- `trips.ts` is the timetable. Where a bus is follows from the trip and the time alone, like the trains. They set off so that they never meet a train at a crossing, and get there about 20 seconds before the start.
+- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
+- Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
+- Cars, runners and people on foot make way for the buses. Their shots are in `src/engine/camera/busShots.ts`.
 
 ## Levels
 
@@ -233,7 +245,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
 - `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself.
-- `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`.
+- `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`. The roads that buses take to some of them are in `src/engine/coach/roads.ts`.
 
 When you change any of it:
 
@@ -330,7 +342,7 @@ When you change any of it:
 
 ## Musical chairs
 
-`!chairs` lifts everybody onto a round stage that floats over the town square. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor and floats back into town under an umbrella, straight back to their own life.
+`!chairs` takes everybody by bus to Gramophone Green, north of Barleywick. A round stage rolls out from under their feet and rises on its mast. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor, floats down to the lawn under an umbrella, and watches the rest from there.
 
 - `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
 - `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.
