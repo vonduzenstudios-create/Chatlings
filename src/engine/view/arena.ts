@@ -5,6 +5,7 @@ import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship'
 import { LANDS, seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { circleAt } from '../arena/storm';
+import { venueOf, type Grounds } from '../arena/venues';
 import type { BattleStatus, Person } from '../feed';
 import type { Audience } from './audience';
 import type { Celebration } from './celebration';
@@ -47,6 +48,8 @@ export class ArenaView {
   private hung = new Map<number, number>();
   private down = new Set<number>();
   private stormShows = 0;
+  /** Where the battle is that goes on, or where the last one was. */
+  private ground: Grounds = ISLAND;
 
   /** The stands, in the order of LANDS, and how each of them feels. */
   private stands: number[];
@@ -85,6 +88,7 @@ export class ArenaView {
   }
 
   update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg) {
+    if (battle) this.ground = venueOf(battle.venue).grounds;
     const ship = airshipAt(airship, time);
     // A gentle rise and fall, and a slow roll of its nose.
     this.field.move(this.airship, { ...ship, y: ship.y + Math.sin(time * 0.7) * 0.25, yaw: ship.yaw + Math.sin(time * 0.31) * 0.02 });
@@ -103,7 +107,7 @@ export class ArenaView {
     storm.visible = this.stormShows > 0;
     if (s) {
       const c = circleAt(s, time);
-      storm.position.set(c.x, ISLAND.heightAt(c.x, c.z), c.z);
+      storm.position.set(c.x, this.ground.heightAt(c.x, c.z), c.z);
       storm.scale.set(Math.max(0.1, c.r), 1, Math.max(0.1, c.r));
       storm.material.uniforms.radius.value = c.r;
       storm.material.uniforms.closing.value = time > s.closesAt ? 1 : 0;
@@ -113,8 +117,10 @@ export class ArenaView {
   }
 
   /** The house fills up while people enter, goes quiet for the storm, and jumps up when somebody goes down in front of it. */
-  private cheer(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[]) {
+  private cheer(dt: number, time: number, any: BattleStatus | null, people: readonly Person[]) {
     const { audience, mood, stands } = this;
+    // They only come for what goes on in here.
+    const battle = this.ground === ISLAND ? any : null;
     const calm = !battle || battle.phase === 'entries' ? 0.12 : battle.phase === 'won' ? 1 : battle.phase === 'fight' ? 0.3 : 0.75;
     const thrill = (x: number, z: number, much: number) => mood.forEach((_, i) => {
       // The middle of that quarter of the ring.
@@ -135,7 +141,7 @@ export class ArenaView {
     for (const s of supplies) {
       gone.delete(s.id);
       const known = this.supplies.get(s.id);
-      const y = ISLAND.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
+      const y = this.ground.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
       if (!known) {
         const at = { x: s.x, y: s.landsAt > time ? y + CRATE_FROM * (1 - u) : y, z: s.z, yaw: s.yaw, seed: s.id };
         this.supplies.set(s.id, { handle: this.field.add(MODEL[s.kind], at), at, landsAt: s.landsAt });

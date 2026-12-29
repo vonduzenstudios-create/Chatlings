@@ -12,16 +12,22 @@ export interface Storm {
   closedAt: number;
 }
 
-const SHRINK = 0.6;
-/** On a large island the first circles shrink faster, or its battles would never end. */
+/** How a storm goes on. */
+export interface Pace {
+  /** How large each circle is compared with the one before. On a large field the first ones shrink faster, or its battles would never end. */
+  shrink: number;
+  shrinkLarge: number;
+  /** Metres per second that its edge may move at most, a little slower than people run. */
+  fastest: number;
+  /** How long it waits before each time it closes in. The last one repeats. */
+  waits: readonly number[];
+  /** Where it ends, or anywhere. Asked every time, and only the last circles get all the way there. */
+  ends?: (random: Rng) => { x: number; z: number };
+}
+export const PACE: Pace = { shrink: 0.6, shrinkLarge: 0.48, fastest: 2.7, waits: [26, 18, 15, 13, 11] };
 const LARGE = 70;
-const SHRINK_LARGE = 0.48;
 const SMALLEST = 4.5;
 const CLOSING_TAKES = 11;
-/** Metres per second that its edge may move at most, a little slower than people run. */
-const FASTEST = 2.7;
-/** How long it waits before each time it closes in. The last one repeats. */
-const WAITS = [26, 18, 15, 13, 11];
 
 export function circleAt(s: Storm, time: number): Circle {
   const k = Math.min(1, Math.max(0, (time - s.closesAt) / (s.closedAt - s.closesAt)));
@@ -29,11 +35,13 @@ export function circleAt(s: Storm, time: number): Circle {
 }
 
 /** The next move, starting from where the storm stands now. In the end there is no safe place left. */
-export function nextStorm(r: Rng, from: Circle, time: number, round: number): Storm {
-  const radius = from.r > SMALLEST ? from.r * (from.r > LARGE ? SHRINK_LARGE : SHRINK) : 0;
-  const a = r() * Math.PI * 2, d = between(r, 0.2, 0.9) * (from.r - radius) * (radius ? 1 : 0);
-  const closesAt = time + WAITS[Math.min(round, WAITS.length - 1)];
-  return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + Math.max(CLOSING_TAKES, (from.r - radius + d) / FASTEST) };
+export function nextStorm(r: Rng, from: Circle, time: number, round: number, pace: Pace = PACE): Storm {
+  const radius = from.r > SMALLEST ? from.r * (from.r > LARGE ? pace.shrinkLarge : pace.shrink) : 0;
+  const end = pace.ends?.(r), room = from.r - radius;
+  const a = end ? Math.atan2(end.x - from.x, end.z - from.z) : r() * Math.PI * 2;
+  const d = end ? Math.min(room, Math.hypot(end.x - from.x, end.z - from.z)) : between(r, 0.2, 0.9) * room * (radius ? 1 : 0);
+  const closesAt = time + pace.waits[Math.min(round, pace.waits.length - 1)];
+  return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + Math.max(CLOSING_TAKES, (from.r - radius + d) / pace.fastest) };
 }
 
 /** Health lost for each second outside, more every round. */

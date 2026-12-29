@@ -5,6 +5,7 @@ import { PIRATE_SHIP, STRANGERS } from './sea/fight';
 import type { SeaStatus } from './sea/sea';
 import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
+import type { VenueId } from './arena/venues';
 import type { Leg } from './arena/airship';
 import { HEALTH, inTown, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
@@ -127,6 +128,10 @@ export interface BrawlStatus extends Omit<BrawlState, 'left'> {
 
 /** What the cameras and the world view need to know about a battle. */
 export interface BattleStatus {
+  /** Where it is, the command to enter, and what reads after "won the". */
+  venue: VenueId;
+  command: string;
+  prize: string;
   phase: Exclude<ArenaPhase, 'closed'>;
   /** Game time that this phase began. */
   phaseAt: number;
@@ -282,7 +287,7 @@ export class LocalFeed implements TownFeed {
       entrants: arena.phase === 'entries' || games.stage === 'gathering' ? (arena.phase === 'entries' ? arena : games).entrants.map(({ id, at }) => ({ name: characters[id].name, player: characters[id].userId !== null, ago: time - at })) : [],
       arena: arenaState(arena, time),
       battle: arena.phase === 'closed' ? null : {
-        phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
+        venue: arena.def.venue, command: arena.def.command, prize: arena.def.prize, phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
         field: arena.field, mark: arena.mark,
         supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
@@ -336,11 +341,11 @@ const barOf = (health: number) => Math.ceil((Math.max(0, health) / HEALTH) * 25)
 
 const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : def.kind === 'game' ? '' : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
 
-function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
+function arenaState({ def, phase, left, entered, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
   if (phase === 'closed' || phase === 'entries') return null;
   const closing = storm !== null && time >= storm.closesAt;
   return {
-    phase, left, entered,
+    name: def.name, phase, left, entered,
     storm: storm && phase === 'fight' ? { closing, seconds: Math.max(0, (closing ? storm.closedAt : storm.closesAt) - time) } : null,
     knockouts: knockouts.map(({ name, player, by }) => ({ name, player, by })),
     winner,

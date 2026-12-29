@@ -22,6 +22,8 @@ export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit'> {
 
 /** Seconds that everyone cheers the winner before they go home. */
 export const WON_FOR = 11;
+/** No round of any game takes this long, by far. One that does is stuck, and would keep all later events from starting. */
+export const LONGEST = 7 * 60;
 /** How fast people go to where the game begins, as a multiple of their walking speed. */
 const HASTE = 1.7;
 /** They set out only if they can be there this many seconds before the start. */
@@ -214,9 +216,15 @@ export class Games {
   }
 
   /** Hands out the honours, and gives the winner their moment. */
-  private won() {
+  private won(result: GameResult) {
     this.setStage('won');
-    this.host.finish(this.open!.def as GameEventDef, this.game!.result!);
+    this.host.finish(this.open!.def as GameEventDef, result);
+  }
+
+  /** Something has gone wrong, and nobody is ever going to win. Everybody gets something for taking part, and life goes on. */
+  private giveUp() {
+    console.error(`${this.name} was stopped after ${LONGEST} seconds, in its part "${this.game!.part}" with ${this.game!.left} left.`);
+    this.won({ places: [[...this.open!.joined].map((id) => this.host.characters[id])], won: 'ran out of time', note: '', lost: true });
   }
 
   private setStage(stage: Games['stage']) {
@@ -273,7 +281,8 @@ export class Games {
     if (this.players.some((p) => p.c.game !== p)) this.players = this.players.filter((p) => p.c.game === p);
     if (stage === 'playing' || stage === 'won') this.game!.step(dt);
     // Nobody can win before the last latecomers are in.
-    if (stage === 'playing' && this.game!.result && !this.forgiving) this.won();
+    if (stage === 'playing' && this.game!.result && !this.forgiving) this.won(this.game!.result);
+    else if (stage === 'playing' && time - this.stageAt > LONGEST) this.giveUp();
     if (stage !== 'won' || time - this.stageAt < WON_FOR) return false;
     this.sendHome();
     this.close();

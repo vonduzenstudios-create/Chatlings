@@ -4,6 +4,7 @@ import { between, makeRng, pick, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
 import { AVENUE, buildColosseum, FLOOR, PLAZA, ROAD, type Land } from './colosseum';
 import type { Circle } from './storm';
+import type { Grounds } from './venues';
 
 /**
  * The arena island, out at sea south of the town. It is always there, and never changes. The colosseum takes up the middle of
@@ -22,12 +23,10 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export const onIsland = (z: number) => z > 180;
-
 /** How far from the middle people land, and so how large the first safe circle is. */
 export const battleRadius = (entered: number) => Math.min(LARGEST, 26 + 3.4 * Math.sqrt(entered));
 /** The storm begins a little outside of that, and still in front of the wall. */
-const LARGEST = FLOOR.r - 7;
+export const LARGEST = FLOOR.r - 7;
 
 /** Something people walk round. */
 export interface Obstacle { x: number; z: number; r: number }
@@ -41,7 +40,8 @@ export interface Bulk { x: number; z: number; r: number; /** Height of its top. 
 
 const BULKY = new Set<ModelId>(['ruin', 'boulder', 'rock', 'bush', 'barricade', 'tree_pine', 'tree_oak', 'tree_palm', 'champion_statue', 'arena_column', 'arena_urn', 'giant_helmet', 'ice_spire', 'ember_rock', 'fire_bowl', 'volcano']);
 
-export class Island {
+export class Island implements Grounds {
+  readonly name = ISLAND_NAME;
   readonly x = MIDDLE.x;
   readonly z = MIDDLE.z;
   readonly grass: number;
@@ -117,6 +117,14 @@ export class Island {
     const length = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.ceil(length / 0.8);
     for (let k = 1; k < steps; k++) if (!this.isClear(a.x + ((b.x - a.x) * k) / steps, a.z + ((b.z - a.z) * k) / steps, -0.1)) return false;
     return true;
+  }
+
+  /** The wall round the floor is solid. */
+  keepIn(at: { x: number; z: number }) {
+    const dx = at.x - this.x, dz = at.z - this.z, d = Math.hypot(dx, dz);
+    if (d <= this.floor) return;
+    at.x = this.x + (dx * this.floor) / d;
+    at.z = this.z + (dz * this.floor) / d;
   }
 
   /** Hiding places within some metres. */
