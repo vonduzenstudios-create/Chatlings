@@ -50,7 +50,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [404, 16]);
+  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
