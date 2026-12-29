@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BRAWL_TIMING } from '../brawl/brawls';
 import type { Ground } from '../brawl/ground';
-import { WIDTH } from '../brawl/site';
+import { acrossOf, MOBS_BETWEEN, WIDTH } from '../brawl/site';
 import type { BrawlStatus } from '../feed';
 import { clearView } from '../sim/world';
 import { groundHeight } from '../view/terrain';
@@ -54,6 +54,28 @@ const LOOKS: Record<BrawlPart, Look[]> = {
   'brawl-over': [[12, -8], [-12, 8], [0, 0]].map(([from, to]) => ({ turn: [from, to], away: [5.4, 4.5], up: [0.9, 1.3], at: 0.9, fov: 40, seconds: BRAWL_TIMING.over })),
 };
 
+/** The same for a mob battle. The mobs are small, so the camera is closer to the ground, and their owners stand at the edges of the picture. */
+const MOB_LOOKS: Record<BrawlPart, Look[]> = {
+  'brawl-intro': [-30, 30, 0].map((turn) => ({ turn: [turn, 0], away: [10, 6.6], up: [5.5, 1.4], at: 0.95, fov: 42, seconds: BRAWL_TIMING.faceOff - 0.6 })),
+  'brawl-side': [
+    { turn: [-6, 6], away: [6.4, 6], up: [1.3, 1.2], at: 0.75, fov: 42, seconds: 9 },
+    { turn: [7, -5], away: [6.1, 6.4], up: [1.2, 1.35], at: 0.75, fov: 42, seconds: 9 },
+  ],
+  'brawl-close': [
+    { turn: [24, 12], away: [4.3, 3.9], up: [0.95, 0.85], at: 0.42, fov: 40, seconds: 7 },
+    { turn: [-24, -12], away: [4.3, 3.9], up: [0.95, 0.85], at: 0.42, fov: 40, seconds: 7 },
+  ],
+  'brawl-low': [
+    { turn: [-16, -4], away: [4.8, 4.4], up: [0.42, 0.4], at: 0.6, fov: 44, seconds: 6 },
+    { turn: [16, 4], away: [4.8, 4.4], up: [0.42, 0.4], at: 0.6, fov: 44, seconds: 6 },
+  ],
+  'brawl-ring': [
+    { turn: [-36, 0], away: [9, 8], up: [4.6, 3.6], at: 0.5, fov: 42, seconds: 7 },
+    { turn: [36, 5], away: [9, 8], up: [4.6, 3.6], at: 0.5, fov: 42, seconds: 7 },
+  ],
+  'brawl-over': [[12, -8], [-12, 8], [0, 0]].map(([from, to]) => ({ turn: [from, to], away: [5.2, 4.4], up: [0.9, 1.15], at: 0.8, fov: 40, seconds: BRAWL_TIMING.over })),
+};
+
 /** The order in which a fight is shown. It keeps coming back to the side view. */
 const RUNNING_ORDER: BrawlPart[] = ['brawl-side', 'brawl-ring', 'brawl-side', 'brawl-close', 'brawl-side', 'brawl-low'];
 
@@ -69,13 +91,15 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 export function brawlRig(part: BrawlPart, s: Surroundings, ground: Ground, b: BrawlStatus): { rig: Rig; seconds: number } {
   const [left, right] = b.ids.map((id) => s.people[id]);
   // Whoever is down lies stretched out behind where they stood, so make room for them on that side.
-  const lean = b.winner === null ? 0 : b.winner ? -FALLEN : FALLEN;
+  // After a mob battle the picture goes to the winning mob and its owner instead.
+  const lean = b.winner === null ? 0 : b.winner === 1 === !b.mobs ? -FALLEN : FALLEN;
   const middle = (out: THREE.Vector3, l: Look) => out.set((left.x + right.x) / 2 + Math.cos(b.front) * lean, b.y + l.at, (left.z + right.z) / 2 - Math.sin(b.front) * lean);
+  const all = b.mobs ? MOB_LOOKS : LOOKS;
   const at = new THREE.Vector3(), goal = new THREE.Vector3();
   const centre = (l: Look) => (part === 'brawl-intro' ? goal.set(b.x, b.y + l.at, b.z) : middle(goal, l));
-  const looks = LOOKS[part].filter((l) => isClear(s, ground, b, l, centre(l)));
+  const looks = all[part].filter((l) => isClear(s, ground, b, l, centre(l)));
   // The site was picked for its view from straight ahead, so the side view always works.
-  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : LOOKS['brawl-side'][0];
+  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : all['brawl-side'][0];
   const home = new THREE.Vector3(b.x, b.y + look.at, b.z);
   middle(at, look);
   return {
@@ -109,7 +133,8 @@ function isClear(s: Surroundings, ground: Ground, b: BrawlStatus, l: Look, at: T
   return [0, 0.5, 1].every((t) => {
     place(b, l, t, at, out);
     // Lamps and benches don't stop a camera elsewhere, but here one would hide half the fight.
-    return [-WIDTH, 0, WIDTH].every((side) => ground.inView({ x: at.x + Math.cos(b.front) * side, z: at.z - Math.sin(b.front) * side }, out.eye))
+    const wide = b.mobs ? MOBS_BETWEEN.wide : WIDTH;
+    return acrossOf(wide).every((side) => ground.inView({ x: at.x + Math.cos(b.front) * side, z: at.z - Math.sin(b.front) * side }, out.eye))
       && openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at);
   });
 }

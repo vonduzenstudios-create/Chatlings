@@ -1,4 +1,4 @@
-import { giftText, GRADES, MOB_BLOWS, MOB_KINDS, MOBS, type MobKind } from '../../../src/shared';
+import { giftText, GRADES, MOB_FIGHTERS, MOB_KINDS, MOBS, type MobKind } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { mobPicture } from '../scene/thumbnails';
 
@@ -12,10 +12,10 @@ export function Mobs({ character: c }: { character: CharacterView }) {
       <div class="wide">
         <div class="heading">
           <h2>Mobs</h2>
-          <span>{mobs.length ? 'They live in orbs, and come out by themselves to help at work and in battles' : ''}</span>
+          <span>{mobs.length ? 'They live in orbs, and come out by themselves to help at work, to fight giant beasts and to battle other mobs' : ''}</span>
         </div>
         {mobs.length === 0 ? (
-          <p>No mobs yet. Type <code>!tame</code> to win over an animal in the meadow. {c.name} then keeps it in an orb, and lets it out to help at work and in battles.</p>
+          <p>No mobs yet. Type <code>!tame</code> to win over an animal in the meadow. {c.name} then keeps it in an orb, and lets it out to help at work, to fight giant beasts and to battle other mobs.</p>
         ) : (
           <ul class="orbs">
             {mobs.map(({ kind, name, look }) => {
@@ -26,7 +26,7 @@ export function Mobs({ character: c }: { character: CharacterView }) {
                   <span class="item-name">{name}</span>
                   <span class={`grade ${grade}`}>{info.grade} {info.name}</span>
                   <span class="effect">{giftText(info)}</span>
-                  <span class="effect">In battle: hits for {MOB_BLOWS[info.grade]} of 100 health</span>
+                  <span class="effect">Best move in a mob battle: {MOB_FIGHTERS[kind].special.name}</span>
                 </li>
               );
             })}

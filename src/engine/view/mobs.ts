@@ -4,7 +4,7 @@ import { ANIMALS } from '../../models/catalogue';
 import { GRADES, MOB_KINDS, MOB_LOOKS, MOBS, type AnimalClip, type Animals, type MobKind } from '../../shared';
 import type { Ground } from '../brawl/ground';
 import type { Person, TownStatus } from '../feed';
-import { ORB, type Summon } from '../taming/summons';
+import { BACK_IN, ORB, type Bout, type Summon } from '../taming/summons';
 import { whereIs, type WildAnimal } from '../taming/taming';
 import type { Celebration } from './celebration';
 import { gradeColor } from './finds';
@@ -20,6 +20,10 @@ const NEAR = 85, MOST = { work: 24, battle: 60 };
 const MOST_ORBS = MOST.work + MOST.battle;
 /** Seconds into the throw that the orb leaves the hand. */
 const LETS_GO = 0.22;
+/** In a mob battle: how close to the other one's middle a mob gets, for each metre that both are tall. */
+const TOUCHING = 0.42;
+/** Things that are in the air at once, at most. */
+const MOST_THROWN = 16;
 /** Enough coats of each kind to have every shape ready before anybody needs it. */
 const READY = 6;
 
@@ -29,7 +33,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 interface Point3 { x: number; y: number; z: number }
 interface Shown extends Point3 { kind: MobKind; key: string; handle: number; yaw: number; clip: AnimalClip; speed: number; seen: boolean; until: number }
 /** A mob out of its orb: when that was thrown, and which of its two flashes have been. */
-interface Out extends Shown { since: number; open: boolean; shut: boolean; /** The ship it is on, as that lay in the last frame. */ ship: Afloat | null }
+interface Out extends Shown { since: number; open: boolean; shut: boolean; /** Blows up to this time have been seen. */ landed: number; /** The ship it is on, as that lay in the last frame. */ ship: Afloat | null }
 interface Afloat { x: number; z: number; yaw: number }
 
 export class Mobs {
@@ -43,13 +47,16 @@ export class Mobs {
   private balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13, 2), new THREE.MeshStandardMaterial({ roughness: 0.15 }), MOST_ORBS);
   /** Two gold hoops, one across the other. */
   private rings = new THREE.InstancedMesh(mergeGeometries([new THREE.TorusGeometry(0.135, 0.018, 6, 20), new THREE.TorusGeometry(0.135, 0.018, 6, 20).rotateY(Math.PI / 2)]), new THREE.MeshStandardMaterial({ color: 0xe9b949, metalness: 0.4, roughness: 0.35 }), MOST_ORBS);
+  /** Eggs, mud and whatever else they throw. */
+  private thrown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshStandardMaterial({ roughness: 0.5 }), MOST_THROWN);
   private ball = new THREE.Object3D();
 
   constructor(private herd: Animals, private celebration: Celebration, private ground: Ground) {
     // One of each, so that their shapes are ready before the first one walks into the picture.
     for (const kind of MOB_KINDS) for (let look = 0; look < READY; look++) this.putAway(keyOf(kind, look), herd.add(kind, look));
     this.balls.setColorAt(0, gradeColor(0));
-    for (const m of [this.balls, this.rings]) {
+    this.thrown.setColorAt(0, gradeColor(0));
+    for (const m of [this.balls, this.rings, this.thrown]) {
       m.count = 0;
       m.frustumCulled = false;
       this.object.add(m);
@@ -106,11 +113,12 @@ export class Mobs {
     }
     near.sort((a, b) => a.d - b.d);
     let work = MOST.work, battle = MOST.battle;
-    return near.filter(({ p }) => (p.summon!.charge || p.summon!.caught ? battle-- : work--) > 0).map(({ p }) => p);
+    return near.filter(({ p }) => (p.summon!.charge || p.summon!.caught || p.summon!.bout ? battle-- : work--) > 0).map(({ p }) => p);
   }
 
   private showMobs(people: readonly Person[], eyes: readonly THREE.Vector3[], time: number, dt: number) {
     let orbs = 0;
+    this.thrown.count = 0;
     for (const p of this.choose(people, eyes)) {
       const ship = shipUnder(p), s = inWorld(p, ship), { kind, look } = s.mob;
       let a = this.out.get(p.id);
@@ -119,9 +127,9 @@ export class Mobs {
         a = undefined;
       }
       if (!a) {
-        const at = s.caught ?? this.landing(p, s, people, ship);
+        const at = s.caught ?? s.bout ?? this.landing(p, s, people, ship);
         // It looks where it is going. At work, it looks at its owner first.
-        a = { ...this.take(kind, look, at.x, at.z, s.charge ? Math.atan2(s.charge.x - p.x, s.charge.z - p.z) : Math.atan2(p.x - at.x, p.z - at.z)), since: s.at, open: time > s.at + ORB.opens + 0.3, shut: false, ship };
+        a = { ...this.take(kind, look, at.x, at.z, s.bout ? Math.atan2(s.bout.foe.x - at.x, s.bout.foe.z - at.z) : s.charge ? Math.atan2(s.charge.x - p.x, s.charge.z - p.z) : Math.atan2(p.x - at.x, p.z - at.z)), since: s.at, open: time > s.at + ORB.opens + 0.3, shut: false, ship, landed: time };
         a.y = this.floor(at.x, at.z, p.y);
         this.out.set(p.id, a);
       }
@@ -144,12 +152,13 @@ export class Mobs {
       this.herd.setSize(a.handle, size < 1 ? size * (1 + Math.sin(size * Math.PI) * 0.35) : 1);
       this.herd.setVisible(a.handle, size > 0);
       if (size === 0) continue;
-      if (s.charge) this.charge(a, p, s.charge, opens, people, time, dt);
+      if (s.bout) this.battle(a, s.bout, time);
+      else if (s.charge) this.charge(a, p, s.charge, opens, time, dt);
       else this.settle(a, p, time, dt);
       if (ship && s.charge) a.y = p.y + (s.charge.y - p.y) * clamp(Math.hypot(a.x - p.x, a.z - p.z) / (Math.hypot(s.charge.x - p.x, s.charge.z - p.z) || 1), 0, 1);
     }
     this.balls.count = this.rings.count = orbs;
-    this.balls.instanceMatrix.needsUpdate = this.balls.instanceColor!.needsUpdate = this.rings.instanceMatrix.needsUpdate = true;
+    this.thrown.instanceMatrix.needsUpdate = this.thrown.instanceColor!.needsUpdate = this.balls.instanceMatrix.needsUpdate = this.balls.instanceColor!.needsUpdate = this.rings.instanceMatrix.needsUpdate = true;
   }
 
   private carry(a: Out, from: Afloat, to: Afloat) {
@@ -205,10 +214,10 @@ export class Mobs {
   }
 
   /** Straight at them, and there on time. Then it trots back a little, looking pleased. */
-  private charge(a: Out, p: Person, { foe, lands, ...at }: NonNullable<Summon['charge']>, opens: number, people: readonly Person[], time: number, dt: number) {
-    const to = foe === null ? at : (people[foe] ?? at), dx = to.x - a.x, dz = to.z - a.z, d = Math.hypot(dx, dz) || 1;
+  private charge(a: Out, p: Person, { lands, ...to }: NonNullable<Summon['charge']>, opens: number, time: number, dt: number) {
+    const dx = to.x - a.x, dz = to.z - a.z, d = Math.hypot(dx, dz) || 1;
     if (time < lands) {
-      const reach = foe === null ? 0 : 0.45, left = Math.max(0, d - reach), by = Math.min(left, (left * dt) / Math.max(dt, lands - time));
+      const by = Math.min(d, (d * dt) / Math.max(dt, lands - time));
       if (time < opens + 0.15) return this.play(a, 'idle');
       a.x += (dx / d) * by;
       a.z += (dz / d) * by;
@@ -223,6 +232,90 @@ export class Mobs {
     }
     a.yaw += clamp(turnBetween(a.yaw, time - lands < 0.6 ? Math.atan2(dx, dz) : Math.atan2(p.x - a.x, p.z - a.z)), -6 * dt, 6 * dt);
     this.play(a, 'play');
+  }
+
+  /** One step of a battle with another mob. It all follows from what the town said and the time, so nobody drifts away. */
+  private battle(a: Out, { x, y, z, foe, foeKind, act }: Bout, time: number) {
+    const dx = foe.x - x, dz = foe.z - z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    /** Metres towards the other one, to the side, and up. */
+    let on = 0, by = 0, up = 0, turn = 0, clip: AnimalClip = 'guard', speed = 1;
+    const age = time - act.at, reach = d - (ANIMALS[a.kind].h + ANIMALS[foeKind].h) * TOUCHING;
+    const comesHome = (left: number) => { on = reach * left * left * (3 - 2 * left); clip = left > 0 ? 'walk' : 'guard'; speed = 1.6; };
+    if (act.kind === 'won' && act.near && age < 0) comesHome(clamp(-age / BACK_IN, 0, 1));
+    else if (age >= 0) switch (act.kind) {
+      case 'strike': {
+        const { lands, style } = act, k = age / (lands - act.at);
+        if (style === 'throw') {
+          // Up on its toes, and off it goes.
+          const flies = clamp((k - 0.5) / 0.5, 0, 1);
+          clip = k < 0.7 ? 'play' : 'guard';
+          up = k > 0.35 && k < 0.7 ? Math.sin(((k - 0.35) / 0.35) * Math.PI) * 0.25 : 0;
+          if (k > 0.5 && k < 1) this.throwAt({ x: x + ux * 0.3, y: a.y + ANIMALS[a.kind].h * 0.7, z: z + uz * 0.3 }, { x: foe.x, y: y + ANIMALS[foeKind].h * 0.5, z: foe.z }, flies, act.hard ? act.color ?? 0xffffff : 0xffffff);
+        } else if (k < 1) {
+          // Back a step first, to get up speed.
+          const weaves = style === 'zigzag', crouch = weaves ? 0.15 : 0.4, go = clamp((k - crouch) / (1 - crouch), 0, 1), fast = weaves ? go : go * go;
+          on = go ? -0.25 + (reach + 0.25) * fast : -0.25 * Math.sin((k / crouch) * (Math.PI / 2));
+          if (go) { clip = 'run'; speed = style === 'leap' ? 0.4 : 1.8; }
+          if (style === 'leap') up = Math.sin(fast * Math.PI) * 1.05;
+          if (weaves && go) {
+            // From one side to the other, looking where it goes.
+            const wide = 1.15, bend = go * Math.PI * 2;
+            by = Math.sin(bend) * wide;
+            turn = -Math.atan2(Math.cos(bend) * wide * Math.PI * 2, reach + 0.25) * Math.min(1, (1 - go) * 8);
+          }
+        } else comesHome(clamp(1 - (time - lands) / BACK_IN, 0, 1));
+        break;
+      }
+      case 'hurt':
+        if (age < 0.6) {
+          on = -0.42 * Math.sin(clamp(age / 0.6, 0, 1) * Math.PI) ** 0.7;
+          up = Math.max(0, Math.sin((age / 0.3) * Math.PI)) * (age < 0.3 ? 0.16 : 0);
+          clip = age < 0.45 ? 'flinch' : 'guard';
+        }
+        break;
+      case 'dodge':
+        if (age < 0.7) {
+          by = Math.sin((age / 0.7) * Math.PI) * 0.75;
+          up = Math.max(0, Math.sin((age / 0.35) * Math.PI)) * (age < 0.35 ? 0.3 : 0);
+          clip = 'run';
+        }
+        break;
+      case 'faint': {
+        const k = clamp(age / 0.55, 0, 1);
+        on = -0.6 * (1 - (1 - k) ** 2);
+        up = Math.sin(k * Math.PI) * 0.45;
+        clip = k < 0.35 ? 'flinch' : 'faint';
+        break;
+      }
+      case 'won':
+        // Three jumps for joy first.
+        clip = age < 2.25 ? 'guard' : 'play';
+        up = age < 2.25 ? Math.max(0, Math.sin(age * 8.4)) * 0.28 : 0;
+    }
+    a.x = x + ux * on - uz * by;
+    a.z = z + uz * on + ux * by;
+    a.y = this.floor(a.x, a.z, y) + up;
+    a.yaw = Math.atan2(ux, uz) + turn;
+    a.speed = clip === 'run' ? ANIMALS[a.kind].run : 0;
+    this.play(a, clip, speed);
+    if (act.kind === 'strike' && act.hits && a.landed < act.lands && time >= act.lands) {
+      a.landed = act.lands;
+      if (time - act.lands < 0.3) this.impact({ x: foe.x - ux * 0.2, y: y + ANIMALS[foeKind].h * 0.55, z: foe.z - uz * 0.2 }, act.hard, act.color, time);
+    }
+  }
+
+  private throwAt(from: Point3, to: Point3, k: number, hex: number) {
+    const { ball, thrown } = this;
+    if (thrown.count >= MOST_THROWN) return;
+    ball.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 0.6, from.z + (to.z - from.z) * k);
+    ball.rotation.set(k * 9, k * 5, 0);
+    ball.updateMatrix();
+    thrown.setMatrixAt(thrown.count, ball.matrix);
+    thrown.setColorAt(thrown.count++, tint.setHex(hex));
+  }
+
+  private impact(at: Point3, hard: boolean, hex: number | null, time: number) {
+    this.celebration.burst(at, time, tint.setHex(hex ?? 0xffd45e).clone(), hard ? 0.16 : 0.1, tint.setHex(hex ?? 0xfff3c4).clone());
   }
 
   /** What it does with itself while its owner works. */
@@ -270,6 +363,7 @@ export class Mobs {
   }
 }
 
+const tint = new THREE.Color();
 const keyOf = (kind: MobKind, look: number) => `${kind} ${look % MOB_LOOKS}`;
 
 /** How the ship lies that somebody stands on, or null on land. */

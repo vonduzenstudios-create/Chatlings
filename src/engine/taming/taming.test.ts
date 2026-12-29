@@ -167,9 +167,9 @@ describe('mobs', () => {
     expect(lessonsWith(c, 'Fishing')).toBe(1);
   });
 
-  it('send their best one into a battle, which hits once', () => {
+  it('send their best one at a giant beast, which hits once', () => {
     const { sim, c } = owner();
-    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z }, null);
+    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z });
     expect(c.summon!.mob.kind).toBe('pig');
     expect(landsCharge(c, sim.time)).toBeNull();
     expect(landsCharge(c, sim.time + ORB.lands)?.harm).toBeGreaterThan(5);
@@ -193,7 +193,7 @@ describe('mobs', () => {
     feed.sync();
     expect(feed.people[c.id].summon).toBeNull();
     const { rev } = feed.people[c.id];
-    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z }, null);
+    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z });
     feed.sync();
     expect(feed.people[c.id].summon?.mob.name).toBe('Truffle');
     expect(feed.people[c.id].rev).toBeGreaterThan(rev);

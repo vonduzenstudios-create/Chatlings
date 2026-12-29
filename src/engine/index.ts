@@ -134,8 +134,8 @@ export class Show implements StreamSource {
 }
 
 /** What the screen shows of a street fight. */
-function brawlState({ id, phase, endsAt, about, fighters, winner, taken }: BrawlStatus, time: number): BrawlState {
-  return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken };
+function brawlState({ id, phase, endsAt, about, fighters, winner, taken, mobs }: BrawlStatus, time: number): BrawlState {
+  return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken, mobs };
 }
 
 /** What the screen shows of a fight at sea: how much is left of the enemy, and under that how the crew is doing. */
