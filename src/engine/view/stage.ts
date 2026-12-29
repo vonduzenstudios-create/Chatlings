@@ -303,10 +303,10 @@ function lookOf(p: Person): FigureLook {
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
   }
-  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack };
+  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack, slung: p.slung };
 }
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
 const onTheBeat = (p: Person, time: number) => (((time + (Math.cos(p.yaw) > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;

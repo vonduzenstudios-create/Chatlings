@@ -145,6 +145,10 @@ Stone comes from the mine: every load of ore brings up a block or two along with
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
 
+## Weapons put away
+
+`gear.held` on a character is what they have chosen. `Person.gear.held` is only what is in their hand right now, and `src/engine/holding.ts` decides that: nothing in everyday life, their own weapon in a fight at sea, whatever a game says (`Player.held`), an umbrella in the rain, a lantern in the dark. One in four of those with a weapon in `SLUNG` (`src/shared/items.ts`) wears it on the hip or the back, drawn by `src/models/people/slung.ts`. A new game or fight in which people use their own weapon has to set `held` itself, as the beast attack does.
+
 ### The cheese roll
 
 `!cheese`: a wheel of cheese goes down Cheese Hill and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.

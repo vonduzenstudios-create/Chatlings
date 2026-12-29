@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GOODS_IDS, noGear, SLOTS, type Clip, type Crowd, type FigureLook, type ItemId, type Slot } from '../../shared';
+import { GOODS_IDS, noGear, SLOTS, SLUNG, type Clip, type Crowd, type FigureLook, type ItemId, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
@@ -10,7 +10,7 @@ import { buildHair } from './hair';
 import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, withFeatures, type HairStyle } from './looks';
 import { motion, type Track } from './motion';
 import { PACKS } from './packs';
-import { HAND_TOOLS, hatRim, PLAIN, SHAPES } from './wardrobe';
+import { HAND_TOOLS, hatRim, PLAIN, PUT_AWAY, SHAPES } from './wardrobe';
 
 /** Distances, through a normal lens, at which people get simpler. */
 const CLOSE = 14, STREET = 44;
@@ -136,6 +136,7 @@ export class PeopleCrowd implements Crowd {
     for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
     for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat'] as const) looks.push({ appearance: plain, gear: none, tool });
     for (const pack of GOODS_IDS) looks.push({ appearance: plain, gear: none, pack });
+    for (const slung of Object.keys(SLUNG) as ItemId[]) looks.push({ appearance: plain, gear: none, slung });
     // Every way that a hat can press on every kind of hair.
     const hats = new Map((Object.keys(SHAPES.hat) as ItemId[]).map((id) => [hatRim(id), id]));
     for (const hat of hats.values()) for (const hair of HAIR_STYLES) looks.push({ appearance: { ...plain, hair }, gear: { ...none, hat } });
@@ -232,6 +233,14 @@ export class PeopleCrowd implements Crowd {
       if (item) parts.push(item);
       else if (plain) parts.push(this.part(`plain_${slot}`, plain));
       if (item && (slot === 'hat' || slot === 'back')) far.push(item);
+    }
+
+    const slung = look.slung && PUT_AWAY[look.slung];
+    // The medic's bag hangs on the same hip.
+    if (slung && !boxed && !(tool === 'medic-bag' && SLUNG[look.slung!] === 'hip')) {
+      const part = this.part(`slung_${look.slung}`, slung);
+      parts.push(part);
+      far.push(part);
     }
 
     const paint = (cell: number, hex: string | number) => { colour.set(hex); this.look.set(i, cell, colour.r, colour.g, colour.b, 0); };

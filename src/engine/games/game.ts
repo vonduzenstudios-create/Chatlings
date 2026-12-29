@@ -40,7 +40,7 @@ export interface Player {
   doing: string;
   /** Where they are: "Town square". Left empty, it is worked out from where they stand. */
   place: string;
-  /** What they hold instead of their own things. Null is nothing, undefined their own. */
+  /** What they have in their hand. Their own weapon is put away, so a game that needs it says so. */
   held?: ItemId | null;
   /** What the game puts on them, such as the shirt of their side. */
   dress?: Dress | null;

@@ -3,14 +3,15 @@ import { withFeatures } from '../models/people/looks';
 import { onShip } from './sea/charts';
 import { PIRATE_SHIP, STRANGERS } from './sea/fight';
 import type { SeaStatus } from './sea/sea';
-import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, ItemId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import type { Leg } from './arena/airship';
-import { HEALTH, inTown, type FighterPose, type Shot, type Supply } from './arena/fighter';
+import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
 import type { Circle, Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Trip } from './coach/trips';
+import { holding, outside } from './holding';
 import type { GameStatus } from './games/game';
 import type { IcePose } from './games/ice/ice';
 import type { TomatoPose } from './games/tomato/tomato';
@@ -95,7 +96,10 @@ export interface Person {
   /** The last thing they shot or threw in the arena. */
   shot: Shot | null;
   appearance: Appearance;
+  /** What they wear, and in `held` only what is in their hand right now. */
   gear: Gear;
+  /** Their weapon, when it hangs on them where it can be seen. See holding.ts. */
+  slung: ItemId | null;
   /** In a paintball team. See Player.paint in games/game.ts. */
   paint: { team: number; by: number | null } | null;
   /** What they are holding up for everyone to see. It floats over their head. */
@@ -202,6 +206,7 @@ export class LocalFeed implements TownFeed {
   sync() {
     const { characters } = this.sim;
     this.syncOthers();
+    const out = outside(this.sim.age);
     for (let i = 0; i < characters.length; i++) {
       const c = characters[i];
       const p = (this.people[i] ??= newPerson(c));
@@ -214,6 +219,7 @@ export class LocalFeed implements TownFeed {
       const g = c.gear;
       const pose = poseOf(c, this.sim);
       const inEvent = this.sim.isTakingPart(c);
+      const { held, slung } = holding(c, pose, this.sim, out);
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
@@ -221,7 +227,7 @@ export class LocalFeed implements TownFeed {
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
-      const key = `${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -229,8 +235,8 @@ export class LocalFeed implements TownFeed {
       p.stain = m?.stain ?? 0;
       p.shot = f?.shot ?? m?.shot ?? null;
       p.paint = m?.paint ?? null;
-      // Fighters hold what they found on the island. Their own things wait at home.
-      p.gear = f && !inTown(f) ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
+      p.gear = { ...g, held };
+      p.slung = slung;
       p.show = c.show;
       p.seat = seatOf(c);
       // Whoever is called away to an event leaves their pack somewhere safe.
@@ -350,7 +356,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -360,7 +366,7 @@ const RUNS = 3;
 function stranger(id: number): Person {
   return {
     id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
