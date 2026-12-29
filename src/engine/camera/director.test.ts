@@ -99,6 +99,7 @@ it('shows who won before anything else that happens in the same second', () => {
       moments.push({ ...winner, kind: 'birth', score: 120, title: undefined, subjects: [other.id] });
     }
     director.update(STEP, moments, feed.status());
+    expect(director.showing('main').kind).not.toBe('birth');
     expect(sim.time).toBeLessThan(over + 5);
   }
   expect(director.showing('main').kind).toBe('winner');
