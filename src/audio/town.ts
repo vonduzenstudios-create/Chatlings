@@ -2,7 +2,7 @@ import type { Scene } from '../engine';
 import { HALF, trackAt } from '../engine/run/track';
 import type { Person } from '../engine/feed';
 import { airshipAt } from '../engine/arena/airship';
-import { ISLAND } from '../engine/arena/island';
+import { groundsAt } from '../engine/arena/venues';
 import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
 import { deckAt } from '../engine/games/triathlon/course';
@@ -249,12 +249,10 @@ export class TownSounds {
   private surroundings(scene: Scene) {
     const { eye, night, status, time, people, climate } = scene;
     const { battle } = status;
-    const island = ISLAND;
-    const toIsland = Math.hypot(eye.x - island.x, eye.z - island.z);
-    const onIsland = toIsland < island.r + 90 && eye.z > 150;
+    const island = groundsAt(eye.x, eye.z, 90), onIsland = island !== null && eye.z > 150;
     const up = Math.max(0, eye.y);
     const toWater = Math.min(Math.max(0, SHORE_Z + 3 - eye.z), 999);
-    const inland = onIsland ? Math.max(0, island.r - toIsland) : toWater;
+    const inland = onIsland ? Math.max(0, island.r - Math.hypot(eye.x - island.x, eye.z - island.z)) : toWater;
     const near = 1 / (1 + (Math.hypot(inland, up * 0.8) / 17) ** 2);
     this.loop('shore', 0.3 * near);
     this.loop('sea', 0.03 + 0.13 / (1 + (Math.hypot(inland, up) / 60) ** 2));

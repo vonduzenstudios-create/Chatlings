@@ -1,4 +1,4 @@
-import { ISLAND } from '../arena/island';
+import { GROUNDS } from '../arena/venues';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { RING } from '../games/bulls/ring';
@@ -76,8 +76,10 @@ function mountains(x: number, z: number): number {
 }
 
 export function groundHeight(x: number, z: number): number {
-  const isle = ISLAND.heightAt(x, z);
-  if (isle > -4) return isle;
+  for (const g of GROUNDS) {
+    const isle = g.heightAt(x, z);
+    if (isle > -4) return isle;
+  }
   const far = farHeight(x, z);
   if (far > -4) return far;
   if (x < EAST_COAST - 20) return mainland(x, z);

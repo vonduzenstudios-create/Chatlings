@@ -4,7 +4,7 @@ import {
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
-import { ISLAND_NAME, onIsland } from '../arena/island';
+import { groundsAt } from '../arena/venues';
 import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
 import { canBattle } from '../brawl/mobBattle';
@@ -28,7 +28,7 @@ import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { aDish, Kitchen } from './cooking';
 import { Crowd } from './crowd';
-import { EVENTS, Schedule, type Contest, type OpenEvent, type GameEventDef } from './events';
+import { EVENTS, Schedule, type Contest, type OpenEvent, type ArenaEvent, type GameEventDef } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { HULLS } from '../../models/ships/hulls';
@@ -201,10 +201,10 @@ export class Sim {
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
-      award: (c, place, entered) => this.award(c, place, bracketsFor(entered), 'arena', LEGENDARY_CHANCE),
+      award: (c, place, entered, event) => this.award(c, place, bracketsFor(entered), event, LEGENDARY_CHANCE),
       arm: (like) => this.forge.arm(like),
       // Whoever made it hears about it, even if they weren't watching.
-      wonWith: (c, { item, maker }) => { const smith = maker && this.byKey(maker.key); if (smith && smith !== c) this.note(smith, `made the ${ITEMS[item].name} that ${c.name} won the arena with`); },
+      wonWith: (c, { item, maker }, event) => { const smith = maker && this.byKey(maker.key); if (smith && smith !== c) this.note(smith, `made the ${ITEMS[item].name} that ${c.name} won the ${event} with`); },
     });
     this.brawls = new Brawls({
       get time() { return sim.time; },
@@ -430,9 +430,9 @@ export class Sim {
       if (!c.abed && this.hasBed(c)) this.goToBed(c, false);
       if (c.abed) return c;
     } else if (c.abed) this.getUp(c);
-    if (m.command === 'arena') this.arena.enter(c);
-    const game = m.command && gameOf(m.command);
-    if (game) this.games.enter(c, game);
+    const event = m.command && eventOf(m.command);
+    if (event && event.kind === 'arena') this.arena.enter(c, event.id);
+    else if (event) this.games.enter(c, event.id);
     const activity = m.command && COMMANDS[m.command].activity;
     if (activity) this.assign(c, activity, true);
     return c;
@@ -1695,7 +1695,7 @@ export class Sim {
     }
     if (started?.def.kind === 'arena') {
       if (!this.arena.liftOff()) {
-        this.announce('Arena', 'is called off, because nobody came to fight');
+        this.announce(started.def.name, 'is called off, because nobody came to fight');
         started.end = this.time;
       }
     } else if (started?.def.kind === 'game') {
@@ -1870,8 +1870,7 @@ export class Sim {
   }
 
   placeOf(c: Character): string {
-    if (c.arena && onIsland(c.z)) return ISLAND_NAME;
-    if (c.arena && !inTown(c.arena)) return 'Up in the air';
+    if (c.arena && !inTown(c.arena)) return groundsAt(c.x, c.z)?.name ?? 'Up in the air';
     if (c.game?.place) return c.game.place;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? ON_TRAIN : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
@@ -2223,7 +2222,8 @@ function makeRoom({ sit, place, z, heading }: Spot): { ahead: number; turn: numb
 const coins = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'coin' : 'coins'}`;
 
 /** The game that a command joins, if it is for one. */
-const gameOf = (command: string) => EVENTS.find((e) => e.kind === 'game' && e.command === `!${command}`)?.id;
+/** The battle or the game that this command enters. Contests are joined by doing what they are about. */
+const eventOf = (command: string) => EVENTS.find((e): e is ArenaEvent | GameEventDef => e.kind !== 'contest' && e.command === `!${command}`);
 
 const activityOf = (e: OpenEvent | null): Activity | null => (e?.def.kind === 'contest' ? e.def.activity : null);
 

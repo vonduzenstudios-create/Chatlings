@@ -5,6 +5,7 @@ import { SHIP } from '../arena/battle';
 import { FLOOR, seatsTop } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import type { Circle } from '../arena/storm';
+import { venueOf } from '../arena/venues';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
 import { clearView } from '../sim/world';
@@ -43,10 +44,10 @@ const fighters = (n: number) => `${n.toLocaleString('en')} fighters`;
 export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: number): { text: string; note: string } | null {
   const left = Math.ceil(startsIn);
   switch (part) {
-    case 'arena-call': return { text: 'The arena is open', note: 'Type !arena to enter' };
-    case 'arena-countdown': return { text: 'The arena', note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
+    case 'arena-call': return { text: `The ${battle.prize} is open`, note: `Type ${battle.command} to enter` };
+    case 'arena-countdown': return { text: `The ${battle.prize}`, note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
     case 'arena-taken': case 'arena-everyone': return { text: `${fighters(battle.entered)} going up`, note: 'Entries are closed' };
-    case 'arena-crossing': return { text: 'Last one standing wins', note: `${fighters(battle.entered)} over the Colosseum` };
+    case 'arena-crossing': return { text: venueOf(battle.venue).rule, note: `${fighters(battle.entered)} over ${venueOf(battle.venue).grounds.name.replace(/^The /, 'the ')}` };
     case 'arena-ship': case 'arena-landing': return null;
   }
 }
@@ -237,6 +238,14 @@ export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | nul
   }
   return null;
 }
+
+/** Starts among the people who have just landed in the middle, and rises while they scatter to the weapons. */
+export function dashRig({ x, z, r }: Circle): Rig {
+  const y = groundHeight(x, z);
+  return sweep([V(x + 2, y + 6, z + 20), V(x + 4, y + r * 0.5 + 6, z + r * 0.5 + 14), V(x + 6, y + r * 0.85 + 10, z + r * 0.9 + 12)], [V(x, y + 2, z), V(x, y, z), V(x, y, z + r * 0.08)], 52, DASH);
+}
+/** Seconds that it takes. */
+export const DASH = 7;
 
 /** The whole battlefield: circling it, or looking straight down into the storm. */
 export function islandRig(random: () => number, circle: Circle, above: boolean): Rig {

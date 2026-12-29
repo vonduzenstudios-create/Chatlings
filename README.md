@@ -26,7 +26,7 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: Arena Island and the part of the floor that a battle is fought on (`island.ts`), the colosseum on it (`colosseum.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights and mob battles: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
@@ -99,9 +99,12 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 
 `!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
 
-- The floor is 200 m across. Two paved roads cut it into four landscapes: the Sands, the Wilds, the Frost and the Ashes (`landAt` in `colosseum.ts`), each with a landmark in the middle. Every battle picks another part of the floor (`fieldFor` in `island.ts`), larger when more people take part. From about 400 fighters on it is all of it. The storm starts around it. Nothing on the island may depend on one battle.
+- The floor is a bare circle of dirt, 200 m across. People land in the middle with empty hands and run for the weapons, which stand all round the outside (`armoury`). About one in five stays in the middle and starts with their fists. Then the storm drives everybody back together. More fighters get a larger circle of weapons, and from about 400 on it reaches the wall.
+- How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, how far from the middle people land, the weapons, the pace of the storm, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
+- `!melee`, the Grand Melee, is the free-for-all that stays in the Colosseum. `!arena` is fought there too until the battle royale island is ready.
+- Nothing on the island may depend on one battle.
 - The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
-- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle. Each quarter wears the colors of the landscape in front of it.
+- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle.
 - `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
 - Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
@@ -131,6 +134,7 @@ Everything a character gets done gives experience, and experience gives them the
 - Every level takes more than the one before, and 99 is the highest. Working without a break, level 10 takes about 14 hours, 20 about 100, 50 about 4,000, and 99 decades. Joining every event halves that.
 - A point in a skill takes 3 minutes at first, an hour from about 160 on, and most of a day near 1,000. So 100 takes about 27 hours of that one thing.
 - Residents never go offline, so they get a tenth of the experience and practice (`PACE.residents`). Without that nobody could keep up with them.
+- `RESIDENTS` in the same file is how many of them live in the town. About two in five take part in an event, so 150 of them make for 50 to 85 in each. Nothing limits the entries, so nobody takes a player's place. A saved town gets the new ones at its next start.
 - `earn` also tells the ticker about each new level of a player, and the cameras about every fifth. For residents it is only every fifth. Don't announce it yourself.
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
