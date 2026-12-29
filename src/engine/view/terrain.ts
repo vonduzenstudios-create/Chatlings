@@ -187,7 +187,7 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
 }
 
 /** The floor of the colosseum: a circle of dirt, trodden darker where people fight most. A little above the island, whose triangles are larger. */
-const ARENA_DIRT = [C('#ab845a'), C('#bd966a'), C('#94704a')], ARENA_TRODDEN = C('#80603e'), ARENA_EDGE = C('#cdab7f');
+const ARENA_DIRT = [C('#b88f64'), C('#c8a176'), C('#a27c55')], ARENA_TRODDEN = C('#8f6c47'), ARENA_EDGE = C('#cdab7f');
 function arenaFloor(): THREE.BufferGeometry {
   const { x: X, z: Z } = ISLAND, positions: number[] = [], colors: number[] = [], lies: number[] = [];
   const color = new THREE.Color(), reach = FLOOR.r + 3.6, rings = 42, step = reach / rings;

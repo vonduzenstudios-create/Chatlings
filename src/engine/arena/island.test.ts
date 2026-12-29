@@ -28,7 +28,7 @@ describe('the island', () => {
       else expect(y).toBeGreaterThan(0.2);
     }
     // Nothing on the dirt but the fires along the wall.
-    for (const o of ISLAND.obstacles) { const d = Math.hypot(o.x - ISLAND.x, o.z - ISLAND.z); expect(d < 90 || (d > FLOOR.r && d < FLOOR.level)).toBe(false); }
+    for (const o of ISLAND.obstacles) { const d = Math.hypot(o.x - ISLAND.x, o.z - ISLAND.z); expect(d < 90 || (d > FLOOR.r && d < 143)).toBe(false); }
     // The town's own shore is far away.
     expect(ISLAND.z - ISLAND.r * 1.09).toBeGreaterThan(150);
     // Nothing flies through a boulder.

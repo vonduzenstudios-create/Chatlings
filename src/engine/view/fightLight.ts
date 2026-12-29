@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { FLOOR } from '../arena/colosseum';
+import { ISLAND } from '../arena/island';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, or the field of the Paint Works. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works or the floor of the Colosseum. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -29,6 +31,8 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
+  // The fires and the lit arches of the Colosseum.
+  { from: new THREE.Vector3(ISLAND.x, 104, ISLAND.z), at: new THREE.Vector3(ISLAND.x, FLOOR.y, ISLAND.z), color: '#ffd2a0', power: 2.1, cone: 0.92, seen: [270, 170], own: 120, night: true, aside: 40 },
 ];
 
 interface Lamp { fight: BrawlStatus; strength: number }
