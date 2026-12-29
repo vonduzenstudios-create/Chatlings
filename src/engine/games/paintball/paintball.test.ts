@@ -81,6 +81,17 @@ describe('the teams', () => {
 });
 
 describe('paintball', () => {
+  it('lets nobody walk against something for ever, on the way out of their cover', () => {
+    const { sim, game } = play(60, 3);
+    while (game.part !== 'fight') sim.tick(0.5);
+    // Inside a block, where nobody can get to.
+    const peek = COVERS[2].blocks[0], alive = game.fighters.filter((f) => f.alive);
+    for (const f of alive) Object.assign(f, { task: 'aim', peek, foe: alive.find((o) => o.team !== f.team), until: 0, shots: 1 });
+    // Some of them come from the far end of the field.
+    sim.tick(40);
+    expect(alive.filter((f) => f.alive && f.task === 'aim' && f.peek === peek)).toHaveLength(0);
+  });
+
   it.each([[3, 1], [23, 2], [60, 3], [200, 4], [1000, 5]])('with %i players has one team left at the end, and everybody ranked', (players, seed) => {
     const { sim, game, began } = play(players, seed, 30);
     let before = Infinity, fought = 0;
