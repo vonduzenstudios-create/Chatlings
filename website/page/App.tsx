@@ -3,6 +3,7 @@ import type { Appearance, Gear } from '../../src/shared';
 import type { ChangeReply, CharacterView, Contact, Session, SignIn } from '../shared/api';
 import type { Backend } from './backend/backend';
 import { Character } from './parts/Character';
+import { Finder, Visit, visited } from './parts/Visit';
 import { ChatPlace, Welcome } from './parts/Welcome';
 import { changed, restyled } from './words';
 
@@ -16,17 +17,28 @@ const REFUSED = {
 
 export function App({ backend, onClose }: { backend: Backend; /** Set when the page is a panel that can be closed. */ onClose?: () => void }) {
   const [session, setSession] = useState<Session | 'loading' | 'failed'>('loading');
-  const [notice, setNotice] = useState(signInFailed);
+  const [notice, setNotice] = useState('');
+
+  const [visiting, setVisiting] = useState(visited);
+  useEffect(() => {
+    const follow = () => {
+      setVisiting(visited());
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', follow);
+    return () => removeEventListener('hashchange', follow);
+  }, []);
 
   const refresh = useCallback(async () => {
     setSession(await backend.session().catch(() => 'failed' as const));
   }, [backend]);
   useEffect(() => void refresh(), [refresh]);
 
-  const signOut = async () => {
-    await backend.signOut().catch(() => {});
-    setNotice('');
+  const signOut = async (everywhere = false) => {
+    const left = await backend.signOut(everywhere).then(() => true, () => false);
+    if (left) setNotice(everywhere ? 'Your character is closed on every page. Open it again with a new code.' : '');
     await refresh();
+    return left;
   };
 
   if (session === 'loading') return <Frame>{null}</Frame>;
@@ -41,15 +53,29 @@ export function App({ backend, onClose }: { backend: Backend; /** Set when the p
       </Frame>
     );
 
+  if (session.signIn.by === 'code' && visiting && visiting.toLowerCase() !== session.name?.toLowerCase())
+    return (
+      <Frame name={session.name ?? undefined} onSignOut={() => void signOut()} home>
+        <Visit
+          key={visiting}
+          backend={backend}
+          session={session}
+          name={visiting}
+          onOpened={async () => {
+            setNotice('');
+            await refresh();
+            scrollTo(0, 0);
+          }}
+        />
+      </Frame>
+    );
+
   if (session.name === null)
     return (
       <Frame>
         <Welcome
           session={session}
           notice={notice}
-          onSignIn={() => {
-            backend.signIn().catch(() => setNotice('Could not reach Twitch. Check your connection and try again.'));
-          }}
           onDemo={async (userId) => {
             await backend.signInAsDemo(userId).catch(() => {});
             await refresh();
@@ -73,50 +99,45 @@ export function App({ backend, onClose }: { backend: Backend; /** Set when the p
     );
 
   return (
-    <Frame name={session.name} by={session.signIn.by} onSignOut={signOut} onClose={onClose}>
+    <Frame name={session.name} by={session.signIn.by} onSignOut={() => void signOut()} onClose={onClose}>
       <Home
         key={session.name}
         backend={backend}
         session={session}
         onSignedOut={() => {
-          setNotice('You were signed out. Sign in again to see your character.');
+          setNotice(session.signIn.by === 'code' ? 'Your character was closed on this page. Open it again with a new code.' : 'You were signed out. Sign in again to see your character.');
           void refresh();
         }}
+        onLeaveEverywhere={session.signIn.by === 'code' ? () => signOut(true) : undefined}
       />
     </Frame>
   );
 }
 
-function signInFailed(): string {
-  const query = new URLSearchParams(location.search);
-  const error = query.get('error');
-  if (!error) return '';
-  history.replaceState(null, '', location.pathname);
-  return error === 'access_denied' ? 'You are not signed in, because you said no on Twitch.' : 'Twitch could not sign you in. Please try again.';
-}
-
 const SIGNED_IN: Record<SignIn['by'], [as: string, leave: string]> = {
-  twitch: ['Signed in as', 'Sign out'],
+  code: ['Signed in as', 'Sign out'],
   demo: ['Trying it as', 'Switch'],
   name: ['Playing as', 'Switch'],
   game: ['Chatting as', ''],
 };
 
-function Frame({ name, by = 'twitch', onSignOut, onClose, children }: {
+function Frame({ name, by = 'code', onSignOut, onClose, home, children }: {
   name?: string;
   by?: SignIn['by'];
   onSignOut?: () => void;
   onClose?: () => void;
+  /** Whether the name of the game leads back to the front page or the player's own character. */
+  home?: boolean;
   children: preact.ComponentChildren;
 }) {
   const [as, leave] = SIGNED_IN[by];
   return (
     <>
       <header class="bar">
-        <span class="brand">Chatlings</span>
+        {home ? <a class="brand" href="#">Chatlings</a> : <span class="brand">Chatlings</span>}
         {name && (
           <span class="who">
-            <span><span class="as">{as} </span><strong>{name}</strong></span>
+            <span><span class="as">{as} </span>{home ? <a href="#"><strong>{name}</strong></a> : <strong>{name}</strong>}</span>
             {onClose
               ? <button type="button" class="quiet" onClick={onClose}>Close</button>
               : <button type="button" class="quiet" onClick={onSignOut}>{leave}</button>}
@@ -128,7 +149,13 @@ function Frame({ name, by = 'twitch', onSignOut, onClose, children }: {
   );
 }
 
-function Home({ backend, session, onSignedOut }: { backend: Backend; session: Session; onSignedOut: () => void }) {
+function Home({ backend, session, onSignedOut, onLeaveEverywhere }: {
+  backend: Backend;
+  session: Session;
+  onSignedOut: () => void;
+  /** Resolves to false when that did not work. */
+  onLeaveEverywhere?: () => Promise<boolean>;
+}) {
   const [character, setCharacter] = useState<CharacterView | null | undefined>(undefined);
   const [contact, setContact] = useState<Contact>('live');
   /** Changes the town has not confirmed yet, shown at once so dressing up feels instant. */
@@ -139,7 +166,7 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   signedOut.current = onSignedOut;
 
   useEffect(
-    () => backend.watch({ onCharacter: setCharacter, onContact: setContact, onSignedOut: () => signedOut.current() }),
+    () => backend.watch({ onCharacter: setCharacter, onPrivate: () => {}, onContact: setContact, onSignedOut: () => signedOut.current() }),
     [backend],
   );
 
@@ -186,12 +213,32 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   };
 
   return (
-    <Character
-      character={{ ...character, gear: { ...character.gear, ...gear }, appearance: { ...character.appearance, ...look } }}
-      contact={contact}
-      note={note}
-      onWear={(slot, item) => void change<Gear>(tryGear, slot, item, changed(character.name, slot, item), backend.equip(slot, item))}
-      onRestyle={(part, value) => void change<Appearance>(tryLook, part, value, restyled(character.name, part, value), backend.restyle(part, value))}
-    />
+    <>
+      <Character
+        character={{ ...character, gear: { ...character.gear, ...gear }, appearance: { ...character.appearance, ...look } }}
+        contact={contact}
+        note={note}
+        onWear={(slot, item) => void change<Gear>(tryGear, slot, item, changed(character.name, slot, item), backend.equip(slot, item))}
+        onRestyle={(part, value) => void change<Appearance>(tryLook, part, value, restyled(character.name, part, value), backend.restyle(part, value))}
+      />
+      {onLeaveEverywhere && <Leave name={character.name} onLeave={onLeaveEverywhere} />}
+    </>
+  );
+}
+
+/** For somebody who typed a code from a page that isn't theirs, or left their character open somewhere. */
+function Leave({ name, onLeave }: { name: string; onLeave: () => Promise<boolean> }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <footer class="leave">
+      <div class="wide">
+        <Finder label="Look at another character" button="Open" />
+        <p>
+          Can {name} be changed on a device you don’t want?{' '}
+          <button type="button" class="quiet" onClick={async () => setFailed(!(await onLeave()))}>Sign out on every device</button>
+        </p>
+        {failed && <p role="alert">That did not work. Check your connection and try again.</p>}
+      </div>
+    </footer>
   );
 }

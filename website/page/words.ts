@@ -44,12 +44,12 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
 /** Gone to bed for the night, by themselves. */
 export const inBed = (c: CharacterView) => c.now.startsWith('is asleep');
 
-export function awakeLine(c: CharacterView): string {
-  if (c.asleep) return 'Any message you type in chat wakes them up.';
-  if (inBed(c)) return 'In bed until the morning, or until you type in chat.';
+export function awakeLine(c: CharacterView, yours: boolean): string {
+  if (c.asleep) return yours ? 'Any message you type in chat wakes them up.' : 'They wake up when their player types in chat.';
+  if (inBed(c)) return `In bed until the morning, or until ${yours ? 'you type' : 'their player types'} in chat.`;
   if (c.sleepsIn === null) return '';
   const left = c.sleepsIn < 60 ? 'less than a minute' : plural(Math.floor(c.sleepsIn / 60), 'more minute');
-  return `Awake for ${left} unless you chat.`;
+  return `Awake for ${left} unless ${yours ? 'you chat' : 'their player chats'}.`;
 }
 
 export const SLOT_WORDS: Record<Slot, { tab: string; one: string; many: string; own: string }> = {

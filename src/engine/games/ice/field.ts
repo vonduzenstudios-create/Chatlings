@@ -1,23 +1,20 @@
 import type { Point } from '../../brawl/ground';
 import { between, makeRng } from '../../sim/rng';
-import { SHORE_Z } from '../../sim/world';
+import { CROWN } from '../../sim/crown';
 
 /**
- * The frozen bay: a round field of floes west of the pier, and the shelf of ice that joins it to the beach
- * until the game begins. The rules and the pictures both make it from the same two numbers.
+ * The ice on the lake of the Frozen Crown. As a game begins, cracks run out from the middle and cut a round field of floes out
+ * of it. A ring of ice still joins that to the rest of the lake, and gives way a little later. The rules and the pictures both
+ * make it from the same two numbers.
  */
 
 /** Height that people stand at on the ice, and how thick it is. */
-export const ICE_TOP = -0.1;
+export const ICE_TOP = CROWN.y;
 export const ICE_DEPTH = 0.62;
 /** From the middle of one floe to the next. */
 const SPACING = 3.4;
-/** The field never comes nearer to the pier than this, which leaves the ducks their corner of the bay. */
-const EAST = 11;
-/** The end of the field nearest the beach. The anglers who wade out stand in front of it. */
-const NEAR = 59.5;
-/** Where the shelf begins. */
-export const SHELF_FROM = SHORE_Z + 0.5;
+/** Width of the ring round the field that gives way first. */
+const SHELF = 5.2;
 const MOST_FLOES = 950;
 
 export interface Floe extends Point {
@@ -40,9 +37,11 @@ export const floesFor = (players: number) => Math.min(MOST_FLOES, Math.round(26 
 const SEAM = 0.05;
 
 export class IceField {
-  readonly x: number;
-  readonly z: number;
+  readonly x = CROWN.x;
+  readonly z = CROWN.z;
   readonly r: number;
+  /** How far from the middle the solid ice begins, once the ring has gone. */
+  readonly hole: number;
   readonly floes: Floe[] = [];
   /** The first ones are the field. The shelf comes after them. */
   readonly count: number;
@@ -52,8 +51,7 @@ export class IceField {
     const random = makeRng(seed);
     const area = SPACING * SPACING * Math.sqrt(0.75);
     this.r = Math.sqrt((floesFor(players) * area) / Math.PI);
-    this.x = EAST - this.r;
-    this.z = NEAR + this.r;
+    this.hole = this.r + SHELF;
     const field: Point[] = [], shelf: Point[] = [];
     const turn = between(random, 0, Math.PI * 2);
     const rows = Math.ceil((this.r + 8) / (SPACING * Math.sqrt(0.75)));
@@ -61,8 +59,8 @@ export class IceField {
       const x = this.x + (i + (j & 1) / 2) * SPACING + between(random, -0.75, 0.75);
       const z = this.z + j * SPACING * Math.sqrt(0.75) + between(random, -0.75, 0.75);
       const a = Math.atan2(x - this.x, z - this.z), d = Math.hypot(x - this.x, z - this.z);
-      if (d < this.r * (1 + 0.05 * Math.sin(3 * a + turn) + 0.03 * Math.sin(7 * a))) field.push({ x, z });
-      else if (z < this.z && z > SHELF_FROM + 1 && Math.abs(x - this.x) < this.r + 1.5) shelf.push({ x, z });
+      if (d < this.r + Math.min(1.3, this.r * 0.05) * Math.sin(3 * a + turn) + Math.min(0.8, this.r * 0.03) * Math.sin(7 * a)) field.push({ x, z });
+      else if (d < this.hole - 0.9) shelf.push({ x, z });
     }
     this.count = field.length;
     const all = [...field, ...shelf];
@@ -86,7 +84,9 @@ export class IceField {
     // Floes at the rim have no neighbour to stop them, so they end in a ragged edge of their own.
     let corners: (Point & { with: number })[] = Array.from({ length: 11 }, (_, k) => {
       const a = (k / 11) * Math.PI * 2, d = between(random, 2, 2.6);
-      return { x: Math.sin(a) * d, z: Math.max(Math.cos(a) * d, SHELF_FROM - z), with: -1 };
+      // Nor do they reach over the ice that stays.
+      const px = x + Math.sin(a) * d - this.x, pz = z + Math.cos(a) * d - this.z, near = Math.min(1, (this.hole + 0.3) / Math.hypot(px, pz));
+      return { x: this.x + px * near - x, z: this.z + pz * near - z, with: -1 };
     });
     for (const o of this.near(x, z)) {
       if (o === i) continue;
@@ -164,17 +164,25 @@ export interface IceFacts {
   health: string;
   /** Floes that give way soon or gave way a moment ago, with the game time that they do. The first cracks show a second earlier. */
   breaks: [floe: number, at: number][];
-  /** Game times that the frost starts to spread from the beach, and that the shelf gives way. */
-  freezesAt: number;
+  /** Game times that the cracks start to spread from the middle, that the ring round the field gives way, and that the lake freezes over again. */
+  cracksAt: number;
   shelfGoesAt: number;
+  closesAt: number;
   /** A crack that runs right across the field from one end to the other. */
   bolt: { at: number; x0: number; z0: number; x1: number; z1: number } | null;
   /** Everybody who is still on the ice is in this circle. */
   hold: { x: number; z: number; r: number };
 }
 
-/** Seconds that the frost takes to cover the bay, and that a floe takes to give way once it starts. */
-export const FREEZES_FOR = 4;
+/** Seconds that the cracks take to cut out the field, that the lake takes to freeze over again, and that a floe takes to give way once it starts. */
+export const CRACKS_FOR = 4;
+export const CLOSES_FOR = 6;
 export const GIVES_WAY = 1.1;
 /** Metres per second that a bolt runs. */
 export const BOLT_SPEED = 34;
+
+/** How far from the middle the solid ice begins at some moment. 0 is when the whole lake is frozen. */
+export function holeAt({ cracksAt, closesAt }: Pick<IceFacts, 'cracksAt' | 'closesAt'>, hole: number, time: number): number {
+  const opens = Math.min(1, Math.max(0, (time - cracksAt) / CRACKS_FOR)), closes = Math.min(1, Math.max(0, (time - closesAt) / CLOSES_FOR));
+  return hole * Math.min(opens, 1 - closes * closes * (3 - 2 * closes));
+}
