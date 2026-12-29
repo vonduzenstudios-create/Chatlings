@@ -1,5 +1,5 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
-import type { PlaceId, Placement, Vec3 } from '../../shared';
+import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
@@ -601,6 +601,14 @@ const steepAt = (x: number, z: number) => Math.hypot(groundHeight(x + 1, z) - gr
 
 function toBlocker(p: Placement): Blocker[] {
   const m = MODELS[p.model as ModelId];
+  const boxes = (m as ModelInfo).boxes;
+  if (boxes) {
+    const c = Math.cos(p.yaw) * p.scale, n = Math.sin(p.yaw) * p.scale;
+    return boxes.map(([x0, x1, y0, y1, z0, z1]) => {
+      const xs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.x + x * c + z * n)), zs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.z - x * n + z * c));
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), h: p.y + y1 * p.scale, ...(y0 > 0 && { from: p.y + y0 * p.scale }) };
+    });
+  }
   const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
   // Miners stand close to all sides of the front, so only its middle counts.
   if (p.model === 'ore_rock') return [ring(0.95, 1.5)];

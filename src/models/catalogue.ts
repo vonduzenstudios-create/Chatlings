@@ -112,6 +112,30 @@ export const MODELS = {
   /** A piece of hedge along x. The next one goes 3 m on. */
   hedge: { w: 3.2, d: 1.1, h: 1.5, solid: false },
   pumpkin: { w: 0.8, d: 0.8, h: 0.7, solid: false },
+  // The Harvest Cathedral, in bays of 9 m along x. `boxes` are what a camera can't look through: x0, x1, y0, y1, z0, z1.
+  cathedral_pier: { w: 2.8, d: 2.8, h: 9, solid: false, boxes: [[-1.1, 1.1, 0, 9, -1.1, 1.1]] },
+  /** Stands on the pillars. A half one has kept its -x end. */
+  cathedral_arch: { w: 9.4, d: 2.4, h: 8.8, solid: false, boxes: [[-4.5, 4.5, 5.2, 8.5, -1, 1], [-4.5, -3, 0, 5.2, -1, 1], [3, 4.5, 0, 5.2, -1, 1]] },
+  cathedral_arch_broken: { w: 9, d: 2.4, h: 8.8, solid: false, boxes: [[-4.5, -1.6, 2.4, 8.4, -1, 1], [-4.5, -3, 0, 2.4, -1, 1]] },
+  /** Stands on the arches. */
+  cathedral_upper: { w: 9, d: 2.2, h: 12.6, solid: false, boxes: [[-4.5, 4.5, 0, 12.6, -1, 1]] },
+  cathedral_upper_broken: { w: 9, d: 2.2, h: 11.3, solid: false, boxes: [[-4.5, -1.5, 0, 11.2, -1, 1], [-1.5, 4.5, 0, 1.8, -1, 1]] },
+  cathedral_rubble: { w: 4, d: 3, h: 1.3, solid: false },
+  /** Outside the aisle. The arches lean over it towards +z. */
+  cathedral_buttress: { w: 2.6, d: 20, h: 22.5, solid: false, boxes: [[-1, 1, 0, 21, -1.8, 1.4], [-0.5, 0.5, 10, 17, 1.4, 5.5], [-0.5, 0.5, 14, 24, 5.5, 9.6]] },
+  cathedral_buttress_broken: { w: 2.6, d: 6, h: 14.2, solid: false, boxes: [[-1, 1, 0, 13.8, -1.8, 1.4]] },
+  cathedral_aisle: { w: 9.2, d: 1.6, h: 9.2, solid: false, boxes: [[-4.5, 4.5, 0, 9, -0.5, 0.5]] },
+  /** Its first row looks towards +z from the origin, and the others are behind that. */
+  cathedral_pews: { w: 8.8, d: 7, h: 3, solid: false, boxes: [[-4.4, 4.4, 0, 0.9, -1.2, 0.5], [-4.4, 4.4, 0, 2, -2.4, -1.2], [-4.4, 4.4, 0, 2.7, -3.7, -2.4]] },
+  /** People walk through the middle of it. */
+  cathedral_front: { w: 47, d: 3.6, h: 41, solid: false, boxes: [[-23.4, -10, 0, 28, -1.4, 1.4], [10, 23.4, 0, 23.5, -1.4, 1.4], [-10, -4.5, 21, 34, -1.4, 1.4], [4.5, 10, 21, 29, -1.4, 1.4], [-4.5, 4.5, 25.5, 40, -1.4, 1.4]] },
+  cathedral_tower: { w: 11.6, d: 11.6, h: 57, solid: false, boxes: [[-5, 5, 0, 27, -5, 5], [-4.4, 4.4, 27, 42, -4.4, 4.4], [-3, 5, 42, 58, -3, 3]] },
+  cathedral_stump: { w: 10.4, d: 10.4, h: 35.5, solid: false, boxes: [[-5, 5, 0, 27, -5, 5], [-4, 4, 27, 35, -4, 4]] },
+  /** The wall behind the scarecrow. Its window is drawn by view/games/statues.ts. */
+  cathedral_rose: { w: 52.4, d: 4.8, h: 50.5, solid: false, boxes: [[-26, 26, 0, 27, -2.2, 2.2], [-18, 17, 27, 35, -1.4, 1.4], [-9, 9, 35, 48, -1.4, 1.4]] },
+  cathedral_altar: { w: 12.4, d: 5.6, h: 3, solid: false, boxes: [[-2.6, 2.6, 0, 2.9, -1, 1]] },
+  jack_lantern: { w: 1.1, d: 1, h: 1.6, solid: false },
+  wheat: { w: 1.6, d: 1.6, h: 1.1, solid: false },
 
   // Town pieces.
   market_stall: { w: 2.8, d: 2.2, h: 2.6, solid: true, anchors: { keeper: [{ x: -0.6, y: 0, z: -1.05 }, { x: 0.6, y: 0, z: -1.05 }], customer: [{ x: -0.7, y: 0, z: 1.4 }, { x: 0, y: 0, z: 1.4 }, { x: 0.7, y: 0, z: 1.4 }] } },
