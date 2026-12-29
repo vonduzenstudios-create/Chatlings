@@ -147,7 +147,7 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena, m = c.game;
-      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
+      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.run && !c.social ? c.run.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -157,7 +157,7 @@ export class LocalFeed implements TownFeed {
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
-      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -260,6 +260,9 @@ function newPerson(c: Character): Person {
   };
 }
 
+/** Metres per second. Anybody faster than this is running. */
+const RUNS = 3;
+
 function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
@@ -268,10 +271,12 @@ function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
   if (c.ride && !c.moving) return c.ride.phase === 'aboard' ? 'sit' : 'stand';
   // People on a bench stay seated for a chat.
   if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
-  if (c.moving) return packs.carries(c) ? 'haul' : 'walk';
+  // Good runners do it everywhere, unless they have to wait behind somebody.
+  if (c.moving) return packs.carries(c) ? 'haul' : c.walkSpeed * c.hurry >= RUNS && c.pace > 0.75 ? 'run' : 'walk';
   if (sleepsRough(c)) return 'sleep';
   // Whoever has just brought something out may cheer. Whoever is still inside had better not.
   if (c.sneak && (time >= c.cheerUntil || c.sneak.speed || c.sneak.task !== 'waiting')) return c.sneak.pose;
+  if (c.run && (time >= c.cheerUntil || c.run.stage !== 'rest')) return c.run.pose;
   if (time < c.cheerUntil) return 'cheer';
   if (c.phase === 'going') return 'stand';
   switch (c.activity) {

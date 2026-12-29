@@ -137,7 +137,7 @@ export class Crowd {
         }
         const along = rx * ux + rz * uz;
         if (along < -0.35 || along > 4.5 || (last && along > d + 0.3)) continue;
-        const speed = o.brawl ? o.brawl.speed : o.game ? o.game.speed : o.moving ? o.walkSpeed * o.pace * o.hurry : 0;
+        const speed = o.brawl ? o.brawl.speed : o.game ? o.game.speed : o.run ? o.run.speed : o.moving ? o.walkSpeed * o.pace * o.hurry : 0;
         const hx = Math.sin(o.heading) * speed, hz = Math.cos(o.heading) * speed;
         const theirs = hx * ux + hz * uz, closing = c.walkSpeed * c.hurry - theirs;
         let until = 0;

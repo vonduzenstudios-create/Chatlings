@@ -67,6 +67,8 @@ export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
 const WINDED = 2.8;
+/** The most that Running does, at 1000: this much faster while fleeing, and while after somebody who flees. */
+const FLEET = 0.08;
 /** Swing lengths, and when in the swing the blow lands. They match the clips in src/models/people/clips.ts. */
 export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5, lands: 0.69 }, kick: { takes: 1.4, lands: 0.65 } } as const;
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
@@ -208,7 +210,7 @@ export class Arena {
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
-      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, knockouts: 0, armed: false, cell: 0, faced: c.heading,
+      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, armed: false, cell: 0, faced: c.heading,
     });
   }
 
@@ -715,6 +717,11 @@ export class Arena {
     const scared = f.mode === 'escape';
     f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : f.mode === 'roam' ? 1.7 : 3.1 + f.form * 0.4;
     f.pose = scared ? 'panic' : f.mode === 'roam' ? 'walk' : 'run';
+    // Good runners get away a little easier, and are a little harder to get away from.
+    if (scared || (f.mode === 'hunt' && foe?.mode === 'escape')) {
+      f.speed *= 1 + FLEET * (this.host.skill(c, 'Running') / MAX_SKILL);
+      f.raced += dt;
+    }
     c.heading = turnTo(c.heading, Math.atan2(f.goal.x - c.x, f.goal.z - c.z), dt * 9);
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
@@ -930,6 +937,7 @@ export class Arena {
     host.gain(f.c, 'Self-defense', minutes);
     host.gain(f.c, 'Toughness', minutes);
     if (f.armed) host.gain(f.c, 'Weapons', minutes);
+    if (f.raced > 0) host.gain(f.c, 'Running', (f.raced / 60) * 3);
     if (f.lurked > 0) host.gain(f.c, 'Stealth', (f.lurked / 60) * 3);
   }
 

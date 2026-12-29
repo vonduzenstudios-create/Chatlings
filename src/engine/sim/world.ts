@@ -6,10 +6,12 @@ import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
+import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
+import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
 import type { TreePlan } from './woodland';
 
@@ -50,6 +52,8 @@ export interface World {
   homes: number[];
   /** The front door of the boarding house at the mine. */
   boardingHouse: number;
+  /** Path nodes beside the running track, at even distances from the start line. */
+  lap: number[];
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
   blockers: Blocker[];
@@ -95,7 +99,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [], track: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -105,8 +109,9 @@ export function makeWorld(seed = 7): World {
     nodes[unused] = { id: unused, x, y, z, road, links: [] };
     return unused++;
   };
-  const link = (a: number, b: number) => {
-    const cost = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z);
+  /** `rough` makes a way seem longer than it is, for one that people should only take when they have to. */
+  const link = (a: number, b: number, rough = 1) => {
+    const cost = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) * rough;
     nodes[a].links.push({ to: b, cost });
     nodes[b].links.push({ to: a, cost });
   };
@@ -344,7 +349,7 @@ export function makeWorld(seed = 7): World {
   // Lying with their feet to the fire, between the path along the sand and the water.
   for (const column of [0, 1, 2]) for (const dz of [0, 1.45, -1.3]) for (const side of [-1, 1])
     campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
-  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 43.6 + r() * 1.6, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
 
   // Waiting for the bus, and goods beside the platform.
   put('bus_stop', 9, 31.2, { yaw: Math.PI });
@@ -436,6 +441,8 @@ export function makeWorld(seed = 7): World {
   for (const a of [0.5, 2.1, 3.9, 5.4]) put('bench', green.x + Math.sin(a) * 4.4, green.z + Math.cos(a) * 4.4, { yaw: a + Math.PI });
   link(track(streetAt(8, -37), [{ x: 14.5, z: -36.4 }, { x: 22, z: -40.4 }, { x: 30, z: -40.6 }, { x: 32.4, z: -33 }, { x: 31.4, z: -25 }], 0, 2).at(-1)!, streetAt(31, -21));
 
+  const lap = buildTrack({ put, node, link, streetAt, nodes, placements, spots: spots.track });
+
   // Everybody has said where they join the streets, so now those can be linked up. Bends get points in between, to follow them closely.
   STREETS.forEach(({ line }, i) => {
     const row = stops[i].sort((a, b) => a.s - b.s);
@@ -455,7 +462,7 @@ export function makeWorld(seed = 7): World {
 
   plantGreenery({ r, put, nodes, homes, tracks });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */
@@ -463,7 +470,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   const taken: { x: number; z: number; room: number }[] = [];
   const paths = [...tracks.map((t) => t.points), ...homes.map((h) => [nodes[h], nodes[nodes[h].links[0].to]])];
   const isFree = (x: number, z: number, room: number) => {
-    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || onPlatform(x, z, 1.5 + room)) return false;
+    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || onPlatform(x, z, 1.5 + room)) return false;
     // The square with the hall behind it, the dojo and its yard, and the bus stop.
     if ((Math.abs(x) < 20.4 && z > -17 && z < 26) || (Math.abs(x - 36) < 9.8 && z > 1 && z < 26) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
     for (const [, model, hx, hz, yaw] of HOUSES) {

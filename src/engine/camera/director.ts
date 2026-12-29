@@ -62,7 +62,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, deliver: 5 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, deliver: 5, run: 3 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -492,6 +492,12 @@ export class Director {
         place: () => p.place, caption,
       };
     }
+    // Under low branches: from where their face can be seen, but wide enough for the find over their head.
+    const angle = bestAngle({ ...this.around, people }, m.subjects, 4.2, 0.2, { face: 1.8, push: 0.1, seconds });
+    if (angle !== null) return {
+      kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
+      rig: orbit(around, m.subjects, { angle, radius: 4.2, height: -0.2, turn: 0, fov: 54, push: 0.1, seconds }), place: () => p.place, caption,
+    };
     // Hemmed in, as between two stalls: any view of them will do.
     const shot = this.personShot(op, m.subjects, caption, 90);
     return shot && { ...shot, kind: 'loot', seconds };

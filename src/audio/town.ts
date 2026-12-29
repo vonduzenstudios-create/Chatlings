@@ -1,4 +1,5 @@
 import type { Scene } from '../engine';
+import { HALF, trackAt } from '../engine/run/track';
 import type { Person } from '../engine/feed';
 import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
@@ -605,6 +606,8 @@ export function groundUnder({ x, y = 0, z }: { x: number; y?: number; z: number 
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
   if (onPlatform(x, z)) return 'wood';
+  const track = trackAt(x, z);
+  if (track && Math.abs(track.u) < HALF) return 'dirt';
   if (z > 41) return 'sand';
   if (onPlot(PLOTS.mine, x, z)) return 'stone';
   if (onPlot(PLOTS.scrapyard, x, z)) return 'dirt';

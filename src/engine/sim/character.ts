@@ -3,6 +3,7 @@ import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
+import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
@@ -76,7 +77,9 @@ export interface Character {
   habit: number;
   /** How far they have stepped aside from their route. */
   offX: number; offZ: number;
+  /** Metres per second. It grows with Running: `Sim.hasten` works it out from the pace they were born with. */
   walkSpeed: number;
+  stroll: number;
   /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
   pace: number;
   /** How many times faster than their normal walk they are going. */
@@ -146,6 +149,10 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
+  /** Set while they train at the running track, which moves them round it. */
+  run: Runner | null;
+  /** Their fastest lap of the running track, in seconds. 0 until they have run one. */
+  bestLap: number;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */

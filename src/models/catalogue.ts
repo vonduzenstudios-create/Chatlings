@@ -115,6 +115,10 @@ export const MODELS = {
   banner: { w: 2.1, d: 0.6, h: 4.4, solid: false },
   /** The finish of the cheese roll: 14 m free between the towers, and 4 m below the cloth. */
   cheese_arch: { w: 17.3, d: 1.8, h: 6, solid: false },
+  /** Three side by side reach across the running track. */
+  hurdle: { w: 1.36, d: 0.65, h: 0.67, solid: false },
+  /** Over its start line: 5.4 m free between the posts, and 2.8 m under the board. */
+  track_arch: { w: 7.4, d: 0.85, h: 5.7, solid: false },
   bunting: { w: 6.1, d: 0.2, h: 3.4, solid: false },
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },

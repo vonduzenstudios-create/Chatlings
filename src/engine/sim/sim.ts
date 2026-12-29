@@ -8,6 +8,8 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Brawls } from '../brawl/brawls';
 import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
+import { paceOf, RunningTrack, strideOf } from '../run/running';
+import { LAP, RAILWAY, trackAt } from '../run/track';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
 import { Games } from '../games/runner';
@@ -39,7 +41,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World 
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'deliver';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'deliver' | 'run';
   score: number;
   subjects: number[];
   caption: string;
@@ -122,6 +124,7 @@ export class Sim {
   readonly games: Games;
   readonly scrapyard: Scrapyard;
   readonly packs: Packs;
+  readonly runningTrack: RunningTrack;
   private diggings: Diggings;
   /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
   private outcome: EventResults & { at: number } = { event: '', medals: [], brackets: [], at: -Infinity };
@@ -209,6 +212,15 @@ export class Sim {
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
       place: (c) => this.placeOf(c),
+    });
+    this.runningTrack = new RunningTrack({
+      get time() { return sim.time; },
+      characters: this.characters,
+      random: this.r,
+      skill: (c, s) => this.skill(c, s),
+      emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
+      moment: (c, caption, score, title) => this.moment({ kind: 'run', score: score + (c.userId ? 6 : 0), subjects: [c.id], caption, title, place: PLACE_NAMES.track }),
+      find: (c, item) => this.find(c, item, 'beside the running track'),
     });
     const { ground } = this.brawls;
     this.standing = new Standing(this.world, ground);
@@ -323,6 +335,8 @@ export class Sim {
     this.brawls.step(dt);
     for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.scrapyard.step(dt);
+    this.runningTrack.closed = this.games.rules?.id === 'race' && this.games.stage !== 'gathering';
+    this.runningTrack.step(dt);
     this.crowd.sort(this.time);
     for (const c of this.characters) if (!isAway(c) && !c.brawl) this.live(c, dt);
     this.meetTimer -= dt;
@@ -380,7 +394,7 @@ export class Sim {
   }
 
   private wantsBed(c: Character): boolean {
-    if (!this.night || this.time < c.turnAt || c.abed || c.asleep || this.bedsLeft <= 0 || this.scrapyard.isBusy(c)) return false;
+    if (!this.night || this.time < c.turnAt || c.abed || c.asleep || this.bedsLeft <= 0 || this.isOccupied(c)) return false;
     // First finish at the bank or their meal, and whatever event they are here for.
     if (isErrand(c.activity) || c.activity === activityOf(this.schedule.open)) return false;
     // Nor does anybody turn back half-way with a pack on.
@@ -426,6 +440,7 @@ export class Sim {
       weight('work', 0.9 * lean(-t.sociable)),
       weight('chop', 0.9 * lean((t.bold - t.sociable) / 2)),
       weight('sneak', 0.6 * lean(-t.kind)),
+      weight('run', 0.7 * lean((t.bold + t.patient) / 2)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
       weight('bank', c.userId ? 0 : Math.min(1, c.coins / 150)),
@@ -502,6 +517,7 @@ export class Sim {
       cook: ['kitchen'],
       eat: ['kitchen tables'],
       sneak: ['scrapyard'],
+      run: ['track'],
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
       hangout: this.r() < 0.8 ? ['square', 'tavern'] : ['tavern', 'square'],
     };
@@ -516,6 +532,19 @@ export class Sim {
     if (c.spot) this.standing.release(c.spot);
     c.spot = null;
     if (c.sneak) this.scrapyard.leave(c);
+    if (c.run) this.leaveTrack(c);
+  }
+
+  /** They stop running wherever they are, and walk on from there. */
+  private leaveTrack(c: Character) {
+    this.runningTrack.leave(c);
+    this.ontoFootway(c);
+  }
+
+  /** From somewhere on the running track, people go on along the footway beside it. */
+  private ontoFootway(c: Character) {
+    const at = trackAt(c.x, c.z);
+    if (at) c.lastNode = this.world.lap[Math.round((at.s / LAP) * this.world.lap.length) % this.world.lap.length];
   }
 
   // --- Walking ------------------------------------------------------------
@@ -614,6 +643,7 @@ export class Sim {
     if (c.brawl) this.brawls.drop(c);
     this.riders.putOff(c);
     if (c.sneak) this.scrapyard.leave(c, true);
+    if (c.run) this.leaveTrack(c);
     if (c.show) this.endShow(c);
   }
 
@@ -666,6 +696,7 @@ export class Sim {
 
   /** Back to what they were doing, or to whatever they have been told to do since, from where they are now. */
   private resumeLife(c: Character) {
+    if (this.games.rules?.id === 'race') this.ontoFootway(c);
     this.findFeet(c);
     [c.hurry, c.moving, c.phase, c.route] = [1, false, 'going', []];
     this.place(Object.assign(c, { baseX: c.x, baseY: c.y, baseZ: c.z, offX: 0, offZ: 0 }));
@@ -706,10 +737,18 @@ export class Sim {
   /** Stop at the level crossing when the train is there or about to be. */
   private trainInTheWay(c: Character): boolean {
     const next = c.route[0];
-    if (!next || Math.abs(next.z - c.baseZ) < 3) return false;
+    if (!next) return false;
+    // Where the running track crosses the rails, at a slant.
+    for (const { x, z, rail } of RAILWAY) {
+      if (Math.abs(c.baseX - x) > 14 || Math.abs(c.baseZ - z) > 14) continue;
+      const here = RAIL.nearest(c.baseX, c.baseZ, 4), there = RAIL.nearest(next.x, next.z, 40);
+      return !!here && !!there && here.d > 3 && (there.side !== here.side || there.d < here.d - 0.5) && trainNear(rail, 5, this.time, 6);
+    }
     const gap = c.baseZ - RAIL_Z;
-    const towards = Math.sign(next.z - c.baseZ) === -Math.sign(gap);
-    if (!towards || Math.abs(gap) < 3 || Math.abs(gap) > 4) return false;
+    if (Math.abs(gap) < 3 || Math.abs(gap) > 4) return false;
+    // The next point of the route may lie just before the rails, or between them.
+    const across = c.route.slice(0, 3).find((p) => Math.abs(p.z - c.baseZ) >= 3);
+    if (!across || Math.sign(across.z - c.baseZ) !== -Math.sign(gap)) return false;
     const crossing = RAIL.nearest(c.baseX, RAIL_Z, 6);
     return !!crossing && trainNear(crossing.s, 4, this.time, 5);
   }
@@ -734,7 +773,7 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], cook: [120, 240], eat: [14, 22], pack: [0, 0] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], cook: [120, 240], eat: [14, 22], pack: [0, 0], run: [150, 330] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
@@ -752,7 +791,7 @@ export class Sim {
   private act(c: Character, dt: number) {
     c.moving = false;
     // Whatever made them look elsewhere is over: back to the sea, the dummy or the stall.
-    if (c.spot) c.heading = turnTo(c.heading, c.spot.heading, dt * 4);
+    if (c.spot && !this.runningTrack.isBusy(c)) c.heading = turnTo(c.heading, c.spot.heading, dt * 4);
     if (c.asleep) return;
     if (c.abed) {
       c.restedUntil = this.time + RESTED_FOR;
@@ -817,6 +856,17 @@ export class Sim {
         if (!c.sneak) this.scrapyard.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading });
         // Nobody walks off with the dog behind them.
         if (this.scrapyard.isBusy(c)) return;
+        break;
+      case 'run':
+        this.drift(c, 'bold', 2 * minutes);
+        this.drift(c, 'patient', 2 * minutes);
+        if (!c.run) {
+          // The arena or a game took them away in the middle of a lap.
+          if (Math.hypot(c.baseX - c.spot!.x, c.baseZ - c.spot!.z) > 12) return this.setOut(c, c.spot!.node, c.spot!);
+          this.runningTrack.join(c, { x: c.baseX, y: c.baseY, z: c.baseZ, heading: c.spot!.heading });
+        }
+        // They finish the lap that they are on.
+        if (this.runningTrack.isBusy(c)) return;
         break;
       case 'hangout':
         this.drift(c, 'sociable', 4 * minutes);
@@ -984,7 +1034,7 @@ export class Sim {
 
   /** Out in the open with their hands free, and not in the way of traffic. */
   private mayShow(c: Character) {
-    if (c.inside || c.asleep || sleepsRough(c) || this.scrapyard.isBusy(c) || this.time < c.finds[0].after) return false;
+    if (c.inside || c.asleep || sleepsRough(c) || this.isOccupied(c) || this.time < c.finds[0].after) return false;
     // On the platform, unless their train is in.
     if (c.ride) return c.ride.phase === 'wait' && !c.ride.at && !c.moving;
     return c.phase === 'doing' || (c.route.length > 0 && !this.world.nodes[c.route[0].node]?.road && !onRoad(c.x, c.z) && Math.abs(c.baseZ - RAIL_Z) > 5);
@@ -1118,8 +1168,12 @@ export class Sim {
       }
     }
     c.skills[s] = level;
+    if (s === 'Running') this.hasten(c);
     c.progress[s] = have;
   }
+
+  /** Runners walk faster, wherever they go. */
+  private hasten(c: Character) { c.walkSpeed = c.stroll * strideOf(this.skill(c, 'Running')); }
 
   private drift(c: Character, trait: keyof Temperament, by: number) {
     c.temperament[trait] = Math.max(-100, Math.min(100, c.temperament[trait] + by));
@@ -1148,8 +1202,11 @@ export class Sim {
     }
   }
 
+  /** In the middle of a turn at the scrapyard or a lap of the track, which nothing small should break off. */
+  private isOccupied(c: Character) { return this.scrapyard.isBusy(c) || this.runningTrack.isBusy(c); }
+
   /** Out and about, awake, and not caught up in anything. */
-  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.ride && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.scrapyard.isBusy(c) && !c.finds.some((f) => f.medal); }
+  private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.show && !c.ride && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.isOccupied(c) && !c.finds.some((f) => f.medal); }
 
   bond(a: Character, b: Character) { return this.bonds[a.id].get(b.id) ?? 0; }
 
@@ -1445,6 +1502,7 @@ export class Sim {
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
+    if (c.run && !c.social) return this.runningTrack.describe(c.run);
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.ride?.phase === 'wait') return `waiting for the train ${c.ride.to === 'mountain' ? 'to the mountains' : 'back to town'}`;
@@ -1479,6 +1537,7 @@ export class Sim {
         return p ? `selling ${aPack(p.goods)} in ${place}` : `counting coins in ${place}`;
       }
       case 'sneak': return 'waiting at the scrapyard';
+      case 'run': return 'warming up by the running track';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
@@ -1527,11 +1586,12 @@ export class Sim {
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, xp: 0, coins: 0, banked: 0, materials: {}, pack: null, packing: null,
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
-      walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
+      walkSpeed: 0, stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, run: null, bestLap: 0, fightsWon: 0, fightsLost: 0, diary: [],
     };
+    this.hasten(c);
     this.characters.push(c);
     this.bonds.push(new Map());
     if (userId) this.byUser.set(userId, c);
@@ -1555,11 +1615,14 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient], ['Running', (t.bold + t.patient) / 2]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
     c.xp = xpFromSkills(c);
+    this.hasten(c);
+    // They have been round the town before.
+    if (c.skills.Running! > 20) c.bestLap = (LAP / paceOf(c.skills.Running!)) * 1.08;
     for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
     // Something to trade, from whatever they did before.
     this.gather(c, 'pine-log', (c.id * 5) % 11);
@@ -1636,6 +1699,7 @@ export class Sim {
     for (const [c, saved] of back) {
       const before = c.home;
       const { activity, ordered } = unpack(c, saved, this.opened);
+      this.hasten(c);
       if (!this.world.homes.includes(c.home)) c.home = before;
       if (c.userId) c.homeless = this.time - c.bornAt <= HOUSE_AFTER;
       this.release(c);
@@ -1668,7 +1732,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5, pack: 0.3 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5, pack: 0.3, run: 0.3 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];
@@ -1689,7 +1753,7 @@ const opens = (s: Skill, level: number) => {
 const isErrand = (a: Activity) => a === 'bank' || a === 'eat';
 
 /** Everyday things, the first to be forgotten in a diary. */
-const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver']);
+const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run']);
 
 /** The two railway stations. */
 const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station' };
