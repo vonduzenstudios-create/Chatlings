@@ -1,5 +1,6 @@
 import { cheeseArch } from './cheese';
 import { hurdle, trackArch } from './track';
+import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
@@ -137,6 +138,23 @@ export const RECIPES: Record<ModelId, Recipe> = {
   bush: { build: N.bushModel, variants: 4, tints: leafy },
   hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }) },
   pumpkin: { build: Crow.pumpkin, variants: 2 },
+  cathedral_pier: { build: Cath.cathedralPier, variants: 3 },
+  cathedral_arch: { build: Cath.cathedralArch, variants: 3 },
+  cathedral_arch_broken: { build: Cath.cathedralArchBroken, variants: 2 },
+  cathedral_upper: { build: Cath.cathedralUpper, variants: 2 },
+  cathedral_upper_broken: { build: Cath.cathedralUpperBroken, variants: 2 },
+  cathedral_rubble: { build: Cath.cathedralRubble, variants: 3 },
+  cathedral_buttress: { build: Cath.cathedralButtress, variants: 2 },
+  cathedral_buttress_broken: { build: Cath.cathedralButtressBroken, variants: 2 },
+  cathedral_aisle: { build: Cath.cathedralAisle, variants: 3 },
+  cathedral_pews: { build: Cath.cathedralPews, variants: 2 },
+  cathedral_front: { build: Cath.cathedralFront },
+  cathedral_tower: { build: Cath.cathedralTower },
+  cathedral_stump: { build: Cath.cathedralStump },
+  cathedral_rose: { build: Cath.cathedralRose },
+  cathedral_altar: { build: Cath.cathedralAltar },
+  jack_lantern: { build: Cath.jackLantern, variants: 3 },
+  wheat: { build: Cath.wheat, variants: 3, shadow: false },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
   ore_rock: { build: N.oreRock, variants: 4 },

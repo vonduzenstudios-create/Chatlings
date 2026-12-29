@@ -114,6 +114,7 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 
 - `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
 - `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+- `audience.freeze(stand, true)` stops a stand dead, for as long as it is true. Statues uses it.
 - `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
 
 ## Levels
@@ -154,9 +155,11 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### Statues
 
-`!statues`: a giant scarecrow stands in Crow Field with its back to everybody, and they creep up on it. When it looks round they freeze. Whoever moves is thrown back to the start, and the second time over the hedge and out. The first to touch it wins.
+`!statues`: a giant scarecrow stands in the Harvest Cathedral with its back to everybody, and they creep up on it. When it looks round they freeze, and so does the audience. Whoever moves is thrown back to the start, and the second time through an arch into the side aisle and out. The first to touch it wins.
 
-- Crow Field (`src/engine/sim/crowField.ts`) is a real place off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places on it are metres from the starting line (`s`) and metres to the right of its middle (`u`).
+- The Harvest Cathedral (`src/engine/sim/crowField.ts`) is a ruin on Crow Field, off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places in it are metres from the starting line (`s`) and metres to the right of its middle (`u`). The field that the game is played on ends at the hedges between the pillars (`half`).
+- It is put together in `src/engine/sim/places/crowField.ts` from bays of 9 m. The two strings in `BAYS` say what is left of each bay on either side: whole, one half, or gone. The pieces are in `src/models/world/cathedral.ts`.
+- `src/engine/view/games/cathedral.ts` has the glass of the round window, the light on the walls at night, and the crows, who take off whenever the scarecrow moves its head.
 - `src/engine/games/statues/statues.ts` has the rules, with the numbers to play with at the top. `CATCHES` is the share of people that each kind of look catches, by lot. The pace of the creeping is worked out before every stretch, so that a round takes about two minutes with any crowd.
 - `gaze.ts` works out where the scarecrow's head is from a few moments that are planned ahead, for the drawing, the cameras and the sound alike.
 - The music is a record, as in musical chairs. It stops at `stopsAt`, and then there is silence (`src/audio/statues.ts`).

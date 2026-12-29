@@ -35,6 +35,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-126, 16, 62), V(-146, 24, 60), V(-190, 29, 56), V(-232, 23, 50)], at: [V(-164, 1, 38), V(-198, 1, 34), V(-236, 2, 28), V(-262, 2, 25)] },
   // Round the Sea Fortress, from behind the octopus to the gate, with the coast behind it.
   { kind: 'aerial-fortress', seconds: 14, fov: 50, eye: [V(-108, 30, 186), V(-104, 24, 150), V(-112, 26, 104), V(-140, 34, 50)], at: [V(-186, 20, 182), V(-186, 17, 166), V(-186, 12, 146), V(-186, 11, 142)] },
+  // Round the towers of the Harvest Cathedral, in through its front and up to the round window.
+  { kind: 'aerial-cathedral', seconds: 14, fov: 54, eye: [V(-112, 36, 38), V(-150, 32, 44), V(-187, 22, 40), V(-195, 13, 14), V(-199, 13, -14)], at: [V(-188, 16, -22), V(-194, 16, -30), V(-196, 16, -50), V(-196, 17, -66), V(-196, 20, -74)] },
   // In from the open sea past the shipyard, over the masts in the harbour.
   { kind: 'aerial-harbour', seconds: 13, fov: 46, eye: [V(204, 15, 122), V(176, 13, 108), V(146, 16, 104), V(104, 26, 100)], at: [V(158, 3, 60), V(142, 4, 62), V(122, 3, 62), V(106, 2, 54)] },
   // Round the pier with the rides on it, from the open sea.

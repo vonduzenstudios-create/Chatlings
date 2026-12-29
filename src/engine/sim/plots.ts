@@ -41,9 +41,9 @@ export const PLOTS = {
   // The paintball field in the hills behind Saltmere. The bus stops in front of its gate.
   splatter: { place: 'splatter', x: PARK.x, z: PARK.z, w: 128, d: 128, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
-  /** The field of the scarecrow, off the coast road in the west, with some level ground round it. */
+  /** The Harvest Cathedral with the scarecrow in it, off the coast road in the west, with some level ground round it. */
   crowfield: {
-    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.back + 2 - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.back + 2, y: 0,
+    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.front - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.front, y: 0,
     gate: { x: CROW_FIELD.x, z: 36 },
   },
   // What the town builds together. What stands on these, and when, is in sites.ts.

@@ -352,10 +352,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
   ],
-  // Over the scarecrow's shoulder down to the sea, and up the field at its back.
+  // Up the avenue to the front, down the nave to the scarecrow with the window behind it, and over its shoulder.
   crowfield: [
-    { from: { eye: V(POST.x + 15, 17, POST.z - 13), at: V(POST.x, 5, POST.z + 14) }, to: { eye: V(POST.x + 8, 12, POST.z - 11), at: V(POST.x - 1, 5, POST.z + 16) } },
-    { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
+    { from: { eye: V(POST.x + 3.6, 3, POST.z + 102), at: V(POST.x, 17, POST.z + 60) }, to: { eye: V(POST.x + 1.5, 4.8, POST.z + 87), at: V(POST.x, 14, POST.z + 30) } },
+    { from: { eye: V(POST.x - 15, 7, POST.z + 52), at: V(POST.x, 13, POST.z) }, to: { eye: V(POST.x - 6, 4, POST.z + 32), at: V(POST.x, 15, POST.z) } },
+    { from: { eye: V(POST.x + 12, 23, POST.z - 10.5), at: V(POST.x, 4, POST.z + 26) }, to: { eye: V(POST.x + 8, 20, POST.z - 9.5), at: V(POST.x - 1, 4, POST.z + 28) } },
   ],
   splatter: [
     { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },

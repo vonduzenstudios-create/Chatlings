@@ -28,6 +28,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
+const CROWS = onItsOwn(PLOTS.crowfield, 22);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -38,7 +39,7 @@ const FLATS: Flat[] = [
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
   onItsOwn(PLOTS.green, 30),
-  onItsOwn(PLOTS.crowfield, 22),
+  CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
 ];
@@ -101,5 +102,7 @@ function mainland(x: number, z: number): number {
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
   // It passes right behind the low stands of the Titans' Pit, on top of a cliff.
   if (rail) h = lerp(GRASS, h, besidePit(x, z));
+  // And close to the cathedral, which has to stay level right up to its corners.
+  if (rail && x < CROWS.x1 + 8) h = lerp(GRASS, h, smooth(0, 5, outside(CROWS, x, z)));
   return h;
 }

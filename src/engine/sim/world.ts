@@ -1,5 +1,5 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
-import type { PlaceId, Placement, Vec3 } from '../../shared';
+import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
@@ -434,7 +434,7 @@ export function makeWorld(seed = 7): World {
   const westwards = coastRoad(sand[0], toSaltmere, COAST_WEST);
   link(westwards[8], toCrowField);
   // Round behind Saltmere to the paintball field.
-  link(track(toSaltmere, [{ x: -225.5, z: 26 }, { x: -229, z: 17 }, { x: -240, z: 7.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
+  link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
   // From Barleywick straight to the boardwalk.
@@ -608,6 +608,14 @@ const steepAt = (x: number, z: number) => Math.hypot(groundHeight(x + 1, z) - gr
 function toBlocker(p: Placement): Blocker[] {
   if (p.model.startsWith('titan_') || p.model.startsWith('pit_stand')) return pitBlockers(p);
   const m = MODELS[p.model as ModelId];
+  const boxes = (m as ModelInfo).boxes;
+  if (boxes) {
+    const c = Math.cos(p.yaw) * p.scale, n = Math.sin(p.yaw) * p.scale;
+    return boxes.map(([x0, x1, y0, y1, z0, z1]) => {
+      const xs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.x + x * c + z * n)), zs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.z - x * n + z * c));
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), h: p.y + y1 * p.scale, ...(y0 > 0 && { from: p.y + y0 * p.scale }) };
+    });
+  }
   const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
   // Miners stand close to all sides of the front, so only its middle counts.
   if (p.model === 'ore_rock') return [ring(0.95, 1.5)];
