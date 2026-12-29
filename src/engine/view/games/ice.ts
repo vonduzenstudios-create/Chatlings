@@ -423,6 +423,8 @@ function ribbon(path: { x: number; z: number }[], long: number): THREE.BufferGeo
   g.setAttribute('at', new THREE.Float32BufferAttribute(at, 2));
   g.setAttribute('there', new THREE.Float32BufferAttribute(new Float32Array(path.length * 2), 1));
   g.setIndex(index);
+  // The same as what it was tried out on, or its shader would be made all over again in the middle of the game.
+  g.computeVertexNormals();
   return g;
 }
 
