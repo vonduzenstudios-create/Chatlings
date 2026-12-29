@@ -1,23 +1,34 @@
-import { PLOTS } from '../../sim/plots';
+import { HALL, LABEL, LIP, LYING, needleAt, PLAYING, RECORD } from './venue';
 
 /**
- * The round stage for musical chairs, and how chairs and people are laid out on it. It lies on the lawn of Gramophone Green
- * like a record, rolls out under everybody's feet as the game begins, and goes up like a lift with all of them on it.
+ * The floor for musical chairs, and how chairs and people are laid out on it. It is the label in the middle of the record on the
+ * Grand Gramophone (venue.ts). As a game begins, the record goes up with everybody on it, and in a large crowd the label spreads out over it.
  * All of it follows from two numbers, so that the rules, the cameras and the view work it out for themselves.
  */
 
-/** The middle of the stage, and the height that the game is played at: high enough for a fall and an umbrella. */
-export const STAGE = { x: PLOTS.green.x, y: 15, z: PLOTS.green.z + 2 };
-/** The lawn, and the stage while it lies on it. */
-export const LAWN = 0;
-const LYING = 0.35;
-/** Radius of the little round platform that always lies there. The stage rolls out over it. */
-export const DAIS = 4, DAIS_TOP = 0.3;
+/** The middle of the floor, and the height that the game is played at. */
+export const STAGE = { x: HALL.x, y: PLAYING, z: HALL.z };
 
-/** How high the stage is, some seconds into a part of the game. */
+/** How high the floor is, some seconds into a part of the game. */
 export function deckAt(part: string, age: number): number {
   const t = part === 'rise' ? Math.min(1, Math.max(0, (age - TIMES.lifts) / TIMES.lifting)) : part ? 1 : 0;
   return LYING + (STAGE.y - LYING) * t * t * (3 - 2 * t);
+}
+
+/** Radius of the label in a round that needs this much room, and what it lies on further out. */
+export const labelFor = (radius: number) => Math.max(LABEL, radius);
+/** How far below the label's floor people stand who are this far from the middle: on the record, or on the case round it. */
+export const below = (r: number, label: number) => (r < label ? 0 : r < RECORD ? LIP : LYING - 6);
+
+/** How far from the middle the needle is in this round. It starts at the edge and gets nearer to the label every time, as on any record. */
+export function needleOn(facts: ChairsFacts, entered: number): number {
+  const rounds = Math.max(1, chairsFor(entered).length - 1), inner = labelFor(facts.radius[1]) + 2.6, edge = RECORD - 1.6;
+  return Math.min(RECORD - 1, Math.max(inner, edge + (inner - edge) * ((Math.max(1, facts.round) - 1) / rounds)));
+}
+/** Where that is, in the world. */
+export function needle(facts: ChairsFacts, entered: number) {
+  const { x, z } = needleAt(needleOn(facts, entered));
+  return { x: STAGE.x + x, y: STAGE.y, z: STAGE.z + z };
 }
 
 export interface Seat {
@@ -100,9 +111,6 @@ function share(count: number, radii: number[]): number[] {
 /** How big the stage is while people gather, before anybody knows how many chairs there will be. */
 export const radiusFor = (people: number) => layoutOf(chairsFor(Math.max(12, people))[0], Math.max(12, people)).radius;
 
-/** Where the gramophone stands: on a little stage of its own behind the big one. */
-export const hornAt = (radius: number) => ({ x: STAGE.x, y: STAGE.y, z: STAGE.z - radius - 1.7 });
-
 /**
  * How many chairs there are in each round. In a small game about a third have to go each time, in a big one half,
  * so that it never takes more than ten rounds. The last ones are always 3, 2 or 2, and 1.
@@ -139,7 +147,6 @@ export interface ChairsFacts {
   hiccup: [number, number] | null;
   /** Two people and one chair. */
   final: boolean;
-  horn: { x: number; y: number; z: number };
   /** Free chairs, while people scramble for them. */
   free: number;
   /** Where the most exciting thing is now, measured from the middle of the stage. */
@@ -148,11 +155,12 @@ export interface ChairsFacts {
 
 /** Seconds. */
 export const TIMES = {
-  /** Rolling out, going up, and time for latecomers to follow under an umbrella. */
+  /** Finding a place, going up, and time for latecomers to follow under an umbrella. */
   rise: 13.4,
   unrolls: 1.5,
-  lifts: 2.8,
-  lifting: 5.6,
+  spreads: 4,
+  lifts: 4.4,
+  lifting: 4.4,
   /** Old chairs sink, people take their places, new chairs pop up. */
   set: 3.4,
   sinks: 0.45,
@@ -163,4 +171,8 @@ export const TIMES = {
   /** Into `out`: the trapdoors open, and those above them notice. */
   opens: 1.15,
   hangs: 0.42,
+  /** From when they begin to fall: out of sight inside the gramophone, out of the horn, umbrella, and in their seat. */
+  gone: 0.62,
+  blown: 1.25,
+  opened: 2.45,
 };

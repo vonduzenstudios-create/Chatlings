@@ -318,9 +318,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(27, 2.2, 28.4), at: V(44, 2, 31.4) }, to: { eye: V(30, 4.4, 27.4), at: V(46, 2.4, 31.4) } },
   ],
   green: [
-    // Over the buses to the gramophone, and round it from the side.
-    { from: { eye: G(-24, 17, 58), at: G(0, 6, 0) }, to: { eye: G(-8, 11, 44), at: G(0, 7, 0) } },
-    { from: { eye: G(42, 6, 26), at: G(0, 7, -2) }, to: { eye: G(34, 9, 34), at: G(0, 7, -2) } },
+    // Up the piano steps between the tuning forks, down past the shell to the record, and from the shore round the side.
+    { from: { eye: G(-5, 7, 72), at: G(0, 20, 0) }, to: { eye: G(-3, 15, 46), at: G(0, 16, 0) } },
+    { from: { eye: G(-44, 38, 52), at: G(0, 10, 0) }, to: { eye: G(-30, 27, 48), at: G(0, 11, 0) } },
+    { from: { eye: G(56, 24, 44), at: G(0, 13, -4) }, to: { eye: G(44, 21, 54), at: G(0, 13, -4) } },
   ],
   scrapyard: [
     // In through the gate, under the sign.

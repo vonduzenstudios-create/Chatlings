@@ -2,22 +2,25 @@ import * as THREE from 'three';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { DAIS, deckAt, layoutOf, STAGE, TIMES, type ChairsFacts, type Layout } from '../../games/chairs/stage';
+import { deckAt, labelFor, layoutOf, STAGE, TIMES, type ChairsFacts, type Layout } from '../../games/chairs/stage';
+import { HORN, inHorn, LABEL, LYING } from '../../games/chairs/venue';
+import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
 import { Props } from './chairsProps';
+import { Gramophone } from './gramophone';
 
 /**
- * The stage for musical chairs: a round floor that rolls out over the lawn and goes up on a mast, chairs that pop up and sink away,
- * trapdoors, and a giant gramophone. With the sound off, the music still shows: the floor swims with coloured
- * light, notes fly out of the horn and the record turns, and all of it stops dead at the same moment.
+ * Musical chairs on the Grand Gramophone (gramophone.ts): the label of the record as a dance floor, chairs that pop up and sink away,
+ * and trapdoors. With the sound off, the music still shows: the floor swims with coloured light, notes fly out of the horn and
+ * the record turns, and all of it stops dead at the same moment.
  */
 
-/** How long the stage takes to come down again and roll itself up. */
+/** How long the record takes to come down again. */
 const LEAVES = 6;
 const MOST_HOLES = 700, HOLE = 0.62;
 const BULBS = 72;
-const NOTES = 48, NOTE_LIVES = 3.4, NOTE_EVERY = 0.13;
+const NOTES = 72, NOTE_LIVES = 5.2, NOTE_EVERY = 0.11;
 /** Chairs that are still free get a beam of light once there are no more than this many. */
 const MOST_BEACONS = 10;
 /** Beats per second, for the horn and the lights. */
@@ -34,8 +37,7 @@ export class ChairsView implements GameView {
   /** Everything that moves up and down with the stage. */
   private stage = new THREE.Group();
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
-  private hull: THREE.Mesh<THREE.LatheGeometry, THREE.MeshStandardMaterial>;
-  private ledge: THREE.Mesh;
+  private edge: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
   private bulbs: THREE.InstancedMesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private holes: THREE.InstancedMesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private rims: THREE.InstancedMesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
@@ -48,32 +50,25 @@ export class ChairsView implements GameView {
   };
   private open = new Map<number, Hole>();
   private radius = 0;
-  private mast: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
-  /** 0 is rolled up on the lawn, 1 in use. */
+  private gramophone: Gramophone;
+  /** 0 while nobody plays, 1 in use. */
   private here = 0;
   private leaving = false;
   private facts: ChairsFacts | null = null;
-  private record = 0;
   private heard = 0;
   private nextNote = 0;
   private noteAt = 0;
   private thrown = -1;
 
-  constructor(_models: Models, private celebration: Celebration) {
+  constructor(models: Models, private celebration: Celebration, audience: Audience) {
+    this.gramophone = new Gramophone(models.field, audience);
     const { stage } = this;
     this.object.name = 'musical chairs';
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), floorMaterial(this.light));
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 128).rotateX(-Math.PI / 2), floorMaterial(this.light));
     this.floor.receiveShadow = true;
-    // A shallow bowl underneath, striped like a circus tent.
-    const profile = [[1, 0], [1.012, -0.06], [1.012, -0.46], [0.985, -0.55], [0.8, -1.15], [0.45, -1.9], [0.12, -2.3], [0, -2.32]].map(([r, y]) => new THREE.Vector2(r, y));
-    this.hull = new THREE.Mesh(new THREE.LatheGeometry(profile.reverse(), 96), hullMaterial(this.light));
-    this.hull.castShadow = true;
-    this.ledge = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.2, 0.5, 32).translate(0, -0.26, 0), new THREE.MeshStandardMaterial({ color: 0xb5523f, roughness: 0.8 }));
-    this.ledge.castShadow = this.ledge.receiveShadow = true;
-    // From the middle of the lawn to the underside of the stage. It grows as the stage goes up.
-    this.mast = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.25, 1, 28).translate(0, 0.5, 0), mastMaterial());
-    this.mast.castShadow = this.mast.receiveShadow = true;
-    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial(), BULBS);
+    this.edge = new THREE.Mesh(new THREE.CylinderGeometry(1.004, 1.004, 0.3, 128, 1, true).translate(0, -0.151, 0), new THREE.MeshStandardMaterial({ color: 0xd9a23c, roughness: 0.4 }));
+    this.edge.receiveShadow = true;
+    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial(), BULBS);
     const flat = (inner: number, color: number, opacity = 1) => ({
       geometry: inner ? new THREE.RingGeometry(inner, 1, 28).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2),
       material: new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -94,11 +89,11 @@ export class ChairsView implements GameView {
       this.notes.material.uniformsNeedUpdate = true;
     };
     for (const m of [this.bulbs, this.holes, this.rims, this.marks, this.beacons, this.notes]) m.frustumCulled = false;
-    stage.add(this.floor, this.hull, this.ledge, this.bulbs, this.holes, this.rims, this.marks, this.beacons);
-    this.object.add(stage, this.mast, this.props.object, this.notes);
+    stage.add(this.floor, this.edge, this.bulbs, this.holes, this.rims, this.marks, this.beacons);
+    this.object.add(stage, this.gramophone.object, this.props.object, this.notes);
   }
 
-  update(dt: number, time: number, game: GameStatus | null, people: readonly Person[]) {
+  update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     const { light } = this;
     if (game && game.stage !== 'gathering') {
       if (this.leaving || this.here === 0) {
@@ -111,24 +106,15 @@ export class ChairsView implements GameView {
       this.leaving = true;
       this.here = Math.max(0, this.here - dt / LEAVES);
     }
-    this.object.visible = this.here > 0;
-    if (!this.object.visible) return;
-
-    const { facts } = this, part = game?.part ?? '', age = game ? time - game.partAt : 99;
-    // Down for the most part of the way out, and then it rolls up.
-    const low = deckAt('', 0) - STAGE.y, lift = this.leaving ? low * ease((1 - this.here) * 1.35) : deckAt(part, age) - STAGE.y;
-    const goal = this.leaving || !facts ? DAIS + (this.facts!.radius[1] - DAIS) * ease(this.here * 4) : part === 'rise' ? DAIS + (facts.radius[1] - DAIS) * ease(age / TIMES.unrolls) : part === 'set' ? facts.radius[0] + (facts.radius[1] - facts.radius[0]) * ease((age - 1.1) / 1.7) : facts.radius[1];
+    const { facts } = this, part = this.here === 1 ? (game?.part ?? '') : '', age = game ? time - game.partAt : 99;
+    const down = LYING - STAGE.y, lift = this.leaving ? down * ease((1 - this.here) * 1.2) : this.here ? deckAt(part, age) - STAGE.y : down;
+    const label = facts ? labelFor(facts.radius[1]) : LABEL;
+    const goal = this.leaving || !facts || !this.here ? LABEL + (label - LABEL) * ease(this.here * 3 - 1) : part === 'rise' ? LABEL + (label - LABEL) * ease(age / TIMES.unrolls) : part === 'set' ? labelFor(facts.radius[0]) + (label - labelFor(facts.radius[0])) * ease((age - 1.1) / 1.7) : label;
     this.radius = !this.radius || this.leaving || part === 'rise' ? goal : this.radius + (goal - this.radius) * Math.min(1, dt * 8);
     const { radius: r } = this;
     this.stage.position.set(STAGE.x, STAGE.y + lift, STAGE.z);
     this.floor.scale.set(r, 1, r);
-    this.hull.scale.set(r, 1, r);
-    this.hull.rotation.y = time * 0.05;
-    const thick = 0.7 + r * 0.045;
-    this.mast.position.set(STAGE.x, 0, STAGE.z);
-    this.mast.scale.set(thick, Math.max(0.01, STAGE.y + lift - 1.9), thick);
-    this.mast.visible = STAGE.y + lift > 2.4;
-    this.ledge.position.set(0, -0.02, -r - 1.7);
+    this.edge.scale.set(r, 1, r);
 
     // --- Music that can be seen
     const stuck = !!facts?.hiccup && time > facts.hiccup[0] && time < facts.hiccup[1];
@@ -143,23 +129,24 @@ export class ChairsView implements GameView {
     light.flash.value = part === 'scramble' ? Math.max(0, 1 - age * 2.2) : 0;
     light.alarm.value = part === 'out' && facts && game!.stage === 'playing' ? Math.min(1, age * 3) * Math.max(0, Math.min(1, (TIMES.opens + 1.4 - age) * 2)) : 0;
     this.shineBulbs(r, time, sounds, part);
-    this.setOut(r, lift, facts, part, age, sounds, dt);
-    this.sing(time, r, lift, sounds);
+    this.setOut(lift, facts, part, age);
+    this.sing(time, sounds);
+    this.gramophone.update(dt, time, { game, facts: this.here ? facts : null, deck: STAGE.y + lift, sounds, beat: (this.heard * BEAT) % 12, stuck, night });
     this.findHoles(dt, people, part, age, lift);
     this.lightChairs(people, facts, part, age);
     if (game?.stage === 'won' && facts && this.thrown !== facts.round) {
       this.thrown = facts.round;
       this.celebration.confetti({ x: STAGE.x, y: STAGE.y + 2, z: STAGE.z }, time, 7, 500, 9);
+      this.celebration.confetti({ x: STAGE.x + HORN.mouth.x, y: HORN.mouth.y - 8, z: STAGE.z + HORN.mouth.z + 12 }, time, 7, 700, 22);
     } else if (!game || game.stage !== 'won') this.thrown = -1;
     this.props.update(time);
   }
 
-  prepare(camera: THREE.PerspectiveCamera, pixels: number) { if (this.object.visible) this.props.prepare(camera, pixels); }
+  prepare(camera: THREE.PerspectiveCamera, pixels: number) { this.props.prepare(camera, pixels); }
 
   // --- Things that stand on the stage ---------------------------------------
 
-  /** Chairs and the gramophone. */
-  private setOut(r: number, lift: number, facts: ChairsFacts | null, part: string, age: number, sounds: boolean, dt: number) {
+  private setOut(lift: number, facts: ChairsFacts | null, part: string, age: number) {
     const { props } = this;
     const y = STAGE.y + lift;
     props.clear();
@@ -170,7 +157,7 @@ export class ChairsView implements GameView {
         if (h > -1.35) props.put(n === 1 ? 'throne' : 'chair', STAGE.x + s.x, y + h, STAGE.z + s.z, s.angle, 1, i * 5 + s.ring * 3 + n);
       });
     };
-    if (facts?.round) {
+    if (facts?.round && this.here) {
       const { before } = facts;
       if (part === 'set') {
         if (before && age < 0.9) put(layoutOf(before.chairs, before.people), (i) => -1.6 * ease((age - (i % 5) * 0.04) / TIMES.sinks));
@@ -178,12 +165,6 @@ export class ChairsView implements GameView {
         put(layoutOf(facts.chairs, facts.people), (i, n) => -1.6 + 1.6 * spring((age - TIMES.placed - (i / n) * (TIMES.popped - TIMES.placed)) / 0.55));
       } else put(layoutOf(facts.chairs, facts.people), () => 0);
     }
-    if (sounds) this.record += dt * 4.6;
-    const z = STAGE.z - r - 1.7, beat = sounds ? Math.max(0, Math.sin(this.heard * BEAT * Math.PI * 2)) : 0;
-    props.put('box', STAGE.x, y, z, 0);
-    props.put('record', STAGE.x, y + 1.34, z + 0.1, this.record);
-    // Swells with every beat, and hangs its head when the music is over.
-    props.put('horn', STAGE.x + 0.05, y + 1.28 - (sounds ? 0 : 0.05), z - 0.72, sounds ? Math.sin(this.heard * BEAT * Math.PI) * 0.1 : 0, 1.15 + beat * 0.09);
   }
 
   private at = new THREE.Matrix4();
@@ -215,13 +196,14 @@ export class ChairsView implements GameView {
   private findHoles(dt: number, people: readonly Person[], part: string, age: number, lift: number) {
     for (const h of this.open.values()) h.on = false;
     let marks = 0;
-    if (lift > -0.5) for (const p of people) {
-      if (!p.inEvent || !p.visible || p.y < STAGE.y - 3.4 || p.y > STAGE.y + 0.05) continue;
+    // While it goes up, people aren't quite level with it.
+    if (lift > -0.5 && part !== 'rise') for (const p of people) {
+      if (!p.inEvent || !p.visible || p.y < STAGE.y - 2.6 || p.y > STAGE.y + 0.05) continue;
       const stands = p.y > STAGE.y - 0.02, x = p.x - STAGE.x, z = p.z - STAGE.z;
       if (Math.hypot(x, z) > this.radius) continue;
       const doomed = part === 'out' && stands && (p.pose === 'panic' || p.pose === 'sob');
       if (doomed && !p.speed && marks < MOST_HOLES) this.place(this.marks, marks++, x, 0.012, z, 0.72 + 0.1 * Math.sin(age * 16));
-      if (stands ? !(doomed && p.speed) : p.y < STAGE.y - 2.6) continue;
+      if (stands ? !(doomed && p.speed) : p.y < STAGE.y - 1.9) continue;
       const h = this.open.get(p.id);
       if (h) Object.assign(h, { on: true, x: h.x, z: h.z });
       else if (this.open.size < MOST_HOLES) this.open.set(p.id, { x, z, open: 0, on: true });
@@ -259,7 +241,7 @@ export class ChairsView implements GameView {
   // --- Notes ----------------------------------------------------------------
 
   /** Notes fly out of the horn. When the music stops they lose heart and drop. */
-  private sing(time: number, r: number, lift: number, sounds: boolean) {
+  private sing(time: number, sounds: boolean) {
     const { geometry: g, material } = this.notes, { uniforms } = material;
     if (sounds) uniforms.stopped.value = 1e9;
     else if (uniforms.stopped.value > time) uniforms.stopped.value = time;
@@ -269,8 +251,9 @@ export class ChairsView implements GameView {
     const i = this.nextNote;
     this.nextNote = (i + 1) % NOTES;
     const swing = Math.sin(time * 2.1) * 0.7 + (Math.random() - 0.5) * 0.9;
-    g.getAttribute('position').setXYZ(i, STAGE.x, STAGE.y + lift + 3.5, STAGE.z - r - 0.7);
-    g.getAttribute('velocity').setXYZ(i, swing * 2.2, 0.9 + Math.random() * 1.1, 2.6 + Math.random() * 1.6 + r * 0.16);
+    const from = inHorn(5);
+    g.getAttribute('position').setXYZ(i, STAGE.x + from.x + (Math.random() - 0.5) * 5, from.y + (Math.random() - 0.5) * 4, STAGE.z + from.z);
+    g.getAttribute('velocity').setXYZ(i, swing * 5.5, 1 + Math.random() * 2.4, 6 + Math.random() * 4);
     g.getAttribute('facts').setXYZ(i, time, i % 2, Math.random());
     for (const name of ['position', 'velocity', 'facts']) g.getAttribute(name).needsUpdate = true;
   }
@@ -298,16 +281,19 @@ const floorMaterial = (light: Light) => painted(light, { roughness: 0.55 }, /* g
   vec2 at = spot.xz * radius;
   float d = length(at), turn = atan(at.x, at.y) / 6.2831853 + .5;
   {
-    // Polished boards in wedges, with a brass line between them, and a red edge.
+    // A record's label: red and cream wedges that fade towards the middle, rings of gold, and boards to dance on.
     float wedges = 24., w = fract(turn * wedges), odd = mod(floor(turn * wedges), 2.);
-    vec3 board = mix(vec3(.80, .60, .36), vec3(.90, .76, .52), odd);
-    float plank = fract(d * 1.6 + odd * .5);
-    board *= .93 + .07 * step(.05, plank);
+    vec3 red = vec3(.71, .17, .12), cream = vec3(.90, .77, .55);
+    vec3 board = mix(red, cream, odd);
+    board *= .94 + .06 * step(.05, fract(d * 1.6 + odd * .5));
     float line = min(w, 1. - w) * d * 6.2831853 / wedges;
-    board = mix(vec3(.62, .42, .16), board, smoothstep(.02, .045, line));
+    board = mix(vec3(.86, .6, .2), board, smoothstep(.02, .05, line));
     float edge = radius - d;
-    board = mix(vec3(.62, .13, .1), board, smoothstep(.42, .46, edge));
-    board = mix(vec3(.93, .66, .2), board, smoothstep(.05, .08, abs(edge - .5)));
+    board = mix(cream, board, smoothstep(1.35, 1.39, edge));
+    board = mix(vec3(.86, .6, .2), board, smoothstep(.06, .1, abs(edge - 1.35)));
+    board = mix(red, board, smoothstep(.42, .46, edge));
+    board = mix(vec3(.86, .6, .2), board, smoothstep(.05, .08, abs(edge - .5)));
+    if (d < 1.9) board = mix(vec3(.13, .16, .2), mix(vec3(.86, .6, .2), cream, step(1.7, d) - step(1.8, d)), step(1.6, d) + step(d, .35));
     diffuseColor.rgb = board;
   }`, /* glsl */ `
   {
@@ -326,29 +312,6 @@ const floorMaterial = (light: Light) => painted(light, { roughness: 0.55 }, /* g
     totalEmissiveRadiance += vec3(1., .95, .8) * (ring * .9 + flash * .5);
     totalEmissiveRadiance += vec3(.5, .03, .02) * alarm * (.55 + .45 * sin(time * 14.)) * .55;
   }`);
-
-/** Striped like a barber's pole. */
-function mastMaterial() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = `varying vec3 spot;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = (modelMatrix * vec4(position, 1.)).xyz;');
-    sh.fragmentShader = `varying vec3 spot;\n${sh.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-      float turn = atan(spot.x - ${STAGE.x.toFixed(2)}, spot.z - ${STAGE.z.toFixed(2)}) / 6.2831853;
-      diffuseColor.rgb = mix(vec3(.93, .86, .72), vec3(.72, .13, .11), step(.5, fract(turn * 3. + spot.y * .22)));`);
-  };
-  return m;
-}
-
-const hullMaterial = (light: Light) => painted(light, { roughness: 0.75, side: THREE.DoubleSide }, /* glsl */ `
-  float side = atan(spot.x, spot.z) / 6.2831853 + .5;
-  {
-    float stripe = smoothstep(.47, .49, abs(fract(side * 32.) - .5) * 2. * .98);
-    diffuseColor.rgb = mix(vec3(.93, .86, .72), vec3(.72, .13, .11), stripe);
-    if (spot.y > -.5 && spot.y < -.02) diffuseColor.rgb = vec3(.45, .1, .1);
-    if (abs(spot.y + .5) < .035) diffuseColor.rgb = vec3(.93, .66, .2);
-  }`, /* glsl */ `
-  // It holds itself up with a warm glow in the middle.
-  totalEmissiveRadiance += vec3(1., .72, .35) * smoothstep(.55, 0., length(spot.xz)) * (.5 + .12 * sin(time * 1.7)) + diffuseColor.rgb * .12;`);
 
 function beaconMaterial(time: { value: number }) {
   return new THREE.ShaderMaterial({
@@ -373,7 +336,7 @@ function noteMaterial(time: { value: number }) {
         fade = smoothstep(0., .15, sung) * (1. - smoothstep(.75, 1., k)) * (1. - smoothstep(.5, 1.1, after));
         vec4 seen = viewMatrix * vec4(p, 1.);
         gl_Position = facts.x < -1e5 || k > 1. || fade <= 0. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
-        gl_PointSize = .95 * zoom / max(.1, -seen.z);
+        gl_PointSize = (2.6 + 1.4 * facts.z) * zoom / max(.1, -seen.z);
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 tint; varying float kind, fade, lean;

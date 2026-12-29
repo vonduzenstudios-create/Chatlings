@@ -28,7 +28,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
-const CROWS = onItsOwn(PLOTS.crowfield, 22);
+const CROWS = onItsOwn(PLOTS.crowfield, 22), GREEN = onItsOwn(PLOTS.green, 24);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -38,7 +38,7 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
-  onItsOwn(PLOTS.green, 30),
+  GREEN,
   CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
@@ -75,7 +75,9 @@ export function groundHeight(x: number, z: number): number {
   if (x < EAST_COAST - 20) return mainland(x, z);
   // Low land stays a beach right up to the line where the waves break, as in the south.
   const beach = lerp(-0.3, -4, Math.max(smooth(SHORE_Z - 1.2, SHORE_Z + 22, z), smooth(EAST_COAST - 1.2, EAST_COAST + 22, x)));
-  return Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
+  const h = Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
+  // The stalls of the Grand Gramophone reach as far as the beach, and stand on level ground.
+  return lerp(PLOTS.green.y + GRASS, h, smooth(0, 7, outside(GREEN, x, z)));
 }
 
 function mainland(x: number, z: number): number {

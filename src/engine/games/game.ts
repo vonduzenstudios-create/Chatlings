@@ -169,7 +169,7 @@ export interface GameRules {
    */
   bus?: BusStopId;
   /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
-  way?(x: number, z: number): { x: number; z: number }[];
+  way?(x: number, z: number): { x: number; z: number; /** 0, the level of the lawn, unless it says otherwise. */ y?: number }[];
 }
 
 /** What the cameras, the view and the sound need to know about a game. */

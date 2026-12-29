@@ -32,6 +32,8 @@ export const Glow = {
   pulse: 4,
   /** A wall with floodlights at its foot: at night it is lit from below, less the higher it gets. Takes snow like any wall. */
   flood: 5,
+  /** No light of its own, but neither snow nor rain stays on it, for example because it turns. */
+  bare: 9,
 } as const;
 export type GlowId = (typeof Glow)[keyof typeof Glow];
 

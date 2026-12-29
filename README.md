@@ -85,9 +85,9 @@ A game that the whole town wins or loses together sets `together` in its result,
 An event that is too far away to walk to is reached by bus. Those who enter walk to the bus station by the beach and get on, the first ones on the open top deck. The buses drive there, wait, and bring everybody back afterwards. A game only needs `bus: '<stop>'` in its `GameRules`, and `gathers: EVENT_TIMING.busGathers` in its line in `events.ts`, because the ride takes a while.
 
 - `src/engine/coach/roads.ts` has the stops and the lines (`BUS_STOPS`): where the buses stand, the points people pass on foot from there, and which roads belong to it. The land is levelled along these roads and nothing grows on them. To add a stop, add an entry there. `buses.test.ts` then checks that the line runs into nothing.
-- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions.
+- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions, with a height where they aren't on the ground.
 - `trips.ts` is the timetable. Where a bus is follows from the trip and the time alone, like the trains. They set off so that they never meet a train at a crossing, and get there about 20 seconds before the start.
-- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
+- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Those who are short of time run faster. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
 - Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
 - Cars, runners and people on foot make way for the buses. Their shots are in `src/engine/camera/busShots.ts`.
 
@@ -418,8 +418,12 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 
 ## Musical chairs
 
-`!chairs` takes everybody by bus to Gramophone Green, north of Barleywick. A round stage rolls out from under their feet and rises on its mast. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor, floats down to the lawn under an umbrella, and watches the rest from there.
+`!chairs` takes everybody by bus to the Grand Gramophone on Gramophone Green, north of Barleywick: a record player 76 metres long, with a horn 43 metres high. It stands there all the time. People go up the piano steps and gather on the record, and dance round the chairs for as long as it plays. When it stops, the tone arm lifts off. Whoever has no chair drops through a trapdoor into the works, is blown out of the horn, and floats down under an umbrella to a seat in the stalls, where they watch the rest.
 
+- `src/engine/games/chairs/venue.ts` has all the measurements of the building, for the rules, the cameras, the models (`src/models/world/gramophone.ts`) and the pictures. It also has the seats for those who are out (`STALLS`) and the way there (`wayTo`).
+- `src/engine/view/games/gramophone.ts` moves the record, the arm, the horn and the crank, and fills the stands. The rows that the players will need stay empty.
+- The floor is the label of the record. In a crowd it spreads out over the record, which is large enough for about 2,000 people. Above that it covers the edge as well.
+- The arm swings along the right-hand side (`needle` in `stage.ts`), so cameras low down stay at the front or behind the needle.
 - `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
 - `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.
 - The moment that the music stops is `facts().stopsAt`, known from the first second of the music, so that the sound can stop exactly then. Nothing on screen may give it away.
