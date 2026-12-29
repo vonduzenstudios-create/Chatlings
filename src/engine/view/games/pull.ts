@@ -122,7 +122,7 @@ export class PullView implements GameView {
       const excited = !game || game.stage === 'gathering' ? 0.16 : wins ? 1 : lost === side ? 0.08 : part === 'pull' ? 0.5 + 0.45 * mine : part === 'ready' ? 0.55 : 0.34;
       this.audience.cheer(this.stands[side], excited);
       const idle = EMBERS[0] + (EMBERS[1] - EMBERS[0]) * night;
-      this.eyes[side].update(dt, time, !game ? idle : wins ? 1.5 : lost === side ? 0 : part === 'pull' ? Math.max(0.06, 0.45 + 0.9 * mine) : 0.45);
+      this.eyes[side].update(dt, time, !game ? idle : wins ? 1.5 : lost === side ? 0 : part === 'pull' ? Math.max(0.06, 0.45 + 0.9 * mine) : Math.max(idle, 0.45));
     }
     // The one that has won shakes the dust of ages off its shoulders.
     if (lost !== null && part === 'drag' && this.won !== game!.partAt) {

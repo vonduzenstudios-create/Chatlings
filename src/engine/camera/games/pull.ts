@@ -47,7 +47,8 @@ function endOn(g: GameStatus, side: SideId): Rig {
   const { front, deep, lanes } = planOf(g), back = front + deep;
   return {
     move(t, _dt, o) {
-      set(o.eye, at(out(side) * (back + 5 + lanes * 0.45 - t * 0.35), 3.6 + lanes * 0.55, 1.6 + t * 0.1));
+      // A little to the west, or the rope overhead would hide the titan's face.
+      set(o.eye, at(out(side) * (back + 5 + lanes * 0.45 - t * 0.35), 3.6 + lanes * 0.55, 7 + lanes * 0.2 - t * 0.1));
       const k = ease((t - 0.6) / 3.4), far = mix(front * 0.6, PIT.titan, k);
       set(o.at, at(-out(side) * far, mix(0, o.eye.y + (far + back) * 0.075, k), 0));
       o.fov = mix(48, 52, k);
@@ -79,15 +80,15 @@ function fromTheStands(g: GameStatus, side: number): Rig {
   };
 }
 
-/** Over the shoulder of a titan, as it sees the people far below. */
+/** From beside the cheek of a titan, as it sees the people far below. */
 function overTheShoulder(g: GameStatus, side: SideId): Rig {
-  const { lanes } = planOf(g), way = out(side);
+  const way = out(side), { lanes } = planOf(g);
   return {
     move(t, _dt, o) {
       const k = ease(t / 7);
-      set(o.eye, at(way * (PIT.titan + mix(31, 27, k)), mix(47, 44.5, k), way * mix(-9.5, -7.5, k)));
-      set(o.at, at(way * mix(26, 6, k), 4, 0));
-      o.fov = mix(46, 34 + Math.min(8, lanes), k);
+      set(o.eye, at(way * mix(75, 71, k), mix(45, 42, k), -6.5));
+      set(o.at, at(way * mix(6, 2, k), 2, mix(2, 1, k)));
+      o.fov = mix(46, Math.min(30, 19 + lanes), k);
     },
   };
 }
@@ -105,17 +106,28 @@ function proudTitan(g: GameStatus, side: SideId): Rig {
   };
 }
 
+const curve = (...points: Vec3[]) => new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p.x, p.y, p.z)), false, 'centripetal');
+
 /** The invitation: in along the coast to the titan in the south, through between its legs, and up into the pit. */
 function throughTheLegs(seconds: number): Rig {
-  const curve = (...points: Vec3[]) => new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p.x, p.y, p.z)), false, 'centripetal');
   const eye = curve(at(98, 27, 66), at(84, 16, 32), at(72, 8, 7), at(58, 6, 0), at(42, 7, 0), at(24, 13, 9));
   const aim = curve(at(4, 22, 0), at(34, 20, 0), at(30, 12, 0), at(-10, 10, 0), at(-46, 18, 0), at(-54, 20, 0));
+  return fly(eye, aim, seconds, 54, 54);
+}
+
+/** The countdown: past the titan in the south with all of the pit in the picture, and down over the low stands to where people are waiting. */
+function pastTheTitan(seconds: number): Rig {
+  const eye = curve(at(84, 44, 66), at(52, 27, 48), at(20, 12, 30), at(-3, 4.4, 15)), aim = curve(at(0, 14, 0), at(-2, 9, 0), at(0, 0.6, -2));
+  return fly(eye, aim, seconds, 54, 44);
+}
+
+function fly(eye: THREE.Curve<THREE.Vector3>, aim: THREE.Curve<THREE.Vector3>, seconds: number, from: number, to: number): Rig {
   return {
     move(t, _dt, o) {
       const k = Math.min(1, t / seconds), e = 0.35 * k + 0.65 * ease(k);
       eye.getPoint(e, o.eye);
       aim.getPoint(e, o.at);
-      o.fov = 54;
+      o.fov = mix(from, to, e);
     },
   };
 }
@@ -145,6 +157,7 @@ export const PULL_CAMERA: GameCamera = {
   meets: { eye: at(-3, 4.4, 15), at: at(0, 0.6, -2), place: FIELD.name },
 
   invites: throughTheLegs,
+  arrives: pastTheTitan,
 
   opening(g, time) {
     if (g.stage !== 'playing') return null;

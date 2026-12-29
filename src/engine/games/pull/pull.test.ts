@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
-import { FIELD, lineup, out } from './field';
+import { inWorld, lineup, onField, out } from './field';
 import type { TugOfWar } from './pull';
 
 /** Everybody types !pull, and it begins. */
@@ -32,7 +32,10 @@ describe('the line-up', () => {
     expect(plan.mud.wide).toBeLessThan(19.5);
   });
   it('lies on level grass', () => {
-    for (let a = -42; a <= 42; a += 4) for (let b = -18; b <= 18; b += 4) expect(Math.abs(groundHeight(FIELD.x + a, FIELD.z + b) + 0.05), `${a} ${b}`).toBeLessThan(0.35);
+    for (let a = -42; a <= 42; a += 4) for (let b = -18; b <= 18; b += 4) {
+      const { x, z } = inWorld(a, b);
+      expect(Math.abs(groundHeight(x, z) + 0.05), `${a} ${b}`).toBeLessThan(0.35);
+    }
   });
 });
 
@@ -48,7 +51,10 @@ describe('the tug of war', () => {
       sim.tick(0.1);
       parts.add(`${game.part} ${game.round}`);
       for (const { kind } of game.spots) kinds.add(kind);
-      if (game.part === 'ready') for (const m of game.all) expect(Math.hypot(m.c.x - FIELD.x - out(m.side) * m.along, m.c.z - FIELD.z - m.across), `${m.mode} ${m.p.task}`).toBeLessThan(0.3);
+      if (game.part === 'ready') for (const m of game.all) {
+        const at = onField(m.c.x, m.c.z);
+        expect(Math.hypot(at.along - out(m.side) * m.along, at.across - m.across), `${m.mode} ${m.p.task}`).toBeLessThan(0.3);
+      }
       expect(sim.time - began).toBeLessThan(230);
     }
     expect(sim.time - began).toBeGreaterThan(75);
@@ -67,6 +73,6 @@ describe('the tug of war', () => {
     sim.tick(WON_FOR + 4);
     expect(sim.characters.every((c) => c.game === null && c.y > -0.6)).toBe(true);
     sim.tick(150);
-    expect(sim.characters.filter((c) => Math.abs(c.x - FIELD.x) < 43 && Math.abs(c.z - FIELD.z) < 15).map((c) => c.brawl).every(Boolean)).toBe(true);
+    expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15; }).map((c) => c.brawl).every(Boolean)).toBe(true);
   }, 60_000);
 });

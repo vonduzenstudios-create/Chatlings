@@ -176,11 +176,15 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The tug of war
 
-`!pull`: the town splits into two sides on one enormous rope, over a mud pit that is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
+`!pull`: the town splits into two sides on one enormous rope, in the Titans’ Pit, which is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
 
 - `src/engine/games/pull/field.ts` works out how many lines of people there are and how wide the mud is, from the size of the larger side. The simulation, the cameras and the drawing all use it.
 - `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends, and whoever lost the last round gets a little help. Late entries go to the smaller side.
 - The two sides heave by turns, once every `BEAT`. The animations, the rope, the shouting and the tune keep the same time.
+- The Titans’ Pit is in `src/engine/sim/titansPit.ts`: a floor sunk into the hills, stands on both long sides, and a stone titan at either end with the great rope between them. Everything there is given as `along`, metres to the south of the middle, and `across`, metres to the west. The land, the stands, the seats, the cameras and what they may not go through all come from the numbers in it. The models are in `src/models/world/titans.ts`.
+- The titans follow the game: the eyes of the side that is ahead light up, and the mark on the great rope moves with the one on the field (`src/engine/view/games/pull.ts`). The stands in the west are low, so film from there.
+
+A game camera can show off its place with a flight of its own: `invites` for the invitation, and `arrives` for the countdown (`src/engine/camera/games/index.ts`). A place that needs more light after dark than its lamps give goes in `ROOMS` in `src/engine/view/fightLight.ts`, because a second light would slow down everything on screen.
 
 Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
 
