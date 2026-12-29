@@ -8,7 +8,7 @@ import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
 /** What the runner needs from the town, on top of what it passes on to the game. */
-export interface RunnerHost extends Omit<GameHost, 'letGo'> {
+export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit'> {
   readonly characters: readonly Character[];
   /** Break off a chat, a row or a street fight, and leave the house or the bed. */
   freeUp(c: Character): void;
@@ -54,7 +54,7 @@ export class Games {
   private lent: GameHost;
 
   constructor(private host: RunnerHost) {
-    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) } }) as GameHost;
+    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() } }) as GameHost;
   }
 
   // --- Entering -----------------------------------------------------------
@@ -92,6 +92,14 @@ export class Games {
     this.fetch(p, 0);
     this.game!.add(p);
     this.entered++;
+  }
+
+  /** One more resident for a game that can't do without. */
+  private recruit(): boolean {
+    const spare = this.host.characters.filter((c) => !c.userId && !this.open!.joined.has(c.id) && !c.arena && !c.game);
+    if (!spare.length) return false;
+    this.joinLate(spare[Math.floor(this.host.random() * spare.length)]);
+    return true;
   }
 
   /** From here on the game decides where they are. */
@@ -183,6 +191,7 @@ export class Games {
       p.health = null;
       p.held = undefined;
       p.shot = null;
+      p.paint = null;
       if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';

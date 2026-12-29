@@ -5,7 +5,7 @@ export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs'
-  | 'run' | 'race' | 'tame';
+  | 'run' | 'race' | 'tame' | 'paintball';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -44,6 +44,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
   run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
   race: { ready: true, activity: null, help: 'Run in the next town race' },
+  paintball: { ready: true, activity: null, help: 'Join a team for the next paintball. One hit and you are out' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

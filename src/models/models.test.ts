@@ -171,7 +171,7 @@ it('has every shape of a crowd ready after its rehearsal, so that none is made i
   const any = <T,>(list: readonly T[]) => list[Math.floor(r() * list.length)];
   for (let i = 0; i < 400; i++) {
     const gear = Object.fromEntries(SLOTS.map((slot) => [slot, r() < 0.3 ? null : any(items.filter(([, i]) => i.slot === slot))[0]])) as Gear;
-    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box', 'medic-bag'] as const) });
+    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat'] as const) });
     crowd.setTransform(p, (i % 20) * 2 - 20, 0, -3 - Math.floor(i / 20) * 5, 0);
     crowd.play(p, any(Object.keys(CLIPS) as AnyClip[]));
   }

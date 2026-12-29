@@ -112,6 +112,11 @@ export type Clip =
    * poles of a stretcher at the hips, 0.27 m to either side. `limp` is out cold like `out-cold`, but lies as narrow as a stretcher.
    */
   | 'tend' | 'bear' | 'bear-run' | 'limp'
+  /**
+   * Paintball, with the paint gun tool. `aim` stands with the gun at the shoulder, `fire` (once, 0.34 s) is its kick and begins and
+   * ends as `aim`. `hands-up` walks off the field with both arms up, 2.3 m/s at speed 1.
+   */
+  | 'aim' | 'fire' | 'hands-up'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 
@@ -121,7 +126,9 @@ export interface FigureLook {
   /** The trade pack on their back, over whatever they wear there. */
   pack?: GoodsId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | null;
+  /** The colour of the paint on them, for `paint-splat`. */
+  paint?: string;
 }
 
 /** Draws all the people, from a handful to thousands. */

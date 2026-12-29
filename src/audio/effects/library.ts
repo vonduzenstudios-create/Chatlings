@@ -2,6 +2,7 @@ import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape,
 import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
 import { ICE_SOUNDS } from './ice';
+import { PAINT_SOUNDS } from './paintball';
 import { SEA_SOUNDS, underWay } from './sea';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
@@ -347,6 +348,7 @@ export const ONE_SHOTS = {
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
   ...SEA_SOUNDS,
+  ...PAINT_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 

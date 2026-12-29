@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
@@ -314,6 +315,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  splatter: [
+    { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },
+    { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

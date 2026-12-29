@@ -8,7 +8,7 @@ import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { PLANS } from '../sim/projects';
 import { BUILT_SHOT } from './projectShots';
 import { Sim } from '../sim/sim';
-import { makeWorld } from '../sim/world';
+import { clearView, makeWorld } from '../sim/world';
 import { Director } from './director';
 
 const STEP = 0.1;
@@ -99,6 +99,34 @@ it('films the town race from the start line to the winner, and always sees whom 
   }
   for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
   for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'game-sprint']) expect(kinds).toContain(kind);
+});
+
+it('films paintball from the paint can to the winner, who can be seen when their name is up', () => {
+  const { sim, feed, director } = film(3);
+  sim.schedule.bringForward('paintball', sim.time);
+  const kinds = new Set<string>(), titles: string[] = [];
+  let won = 0, seen = 0;
+  while (sim.time < 60 || sim.games.stage !== 'closed') {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status();
+    director.update(STEP, feed.takeMoments(), status);
+    const { kind, subjects } = director.showing('main'), title = director.title();
+    if (title && titles.at(-1) !== title.text) titles.push(title.text);
+    if (kind === 'winner') {
+      const p = feed.people[subjects[0]];
+      won++;
+      if (clearView(world.blockers, director.mainCamera.position, { x: p.x, y: p.y + 1.5, z: p.z })) seen++;
+    }
+    if (status.game?.stage !== 'playing') continue;
+    kinds.add(kind);
+    expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
+  }
+  expect(titles).toContain('One hit and you are out');
+  expect(titles.some((t) => /^(Two|Three|Four|Five) teams of \d+$/.test(t))).toBe(true);
+  for (const kind of ['game-land', 'game-teams', 'game-spread', 'game-ready', 'game-wide', 'game-duel']) expect(kinds).toContain(kind);
+  expect(won).toBeGreaterThan(20);
+  expect(seen / won).toBeGreaterThan(0.9);
 });
 
 it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {

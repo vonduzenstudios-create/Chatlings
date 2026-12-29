@@ -13,10 +13,10 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. */
-export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'aim' | 'fire' | 'hands-up';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
@@ -39,6 +39,8 @@ export interface Player {
   held?: ItemId | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
+  /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
+  paint?: { team: number; by: number | null } | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
@@ -90,6 +92,8 @@ export interface GameHost {
   put(p: Player, x: number, y: number, z: number, heading?: number): void;
   /** Gives somebody back to the town before the game is over, from where they are standing now. */
   letGo(p: Player): void;
+  /** Has one more resident come and join in, if there is one to spare. They get there on a beam of light, and `add` is called for them. */
+  recruit?(): boolean;
   /** The path node that is easiest to reach from here. */
   nodeBy(x: number, z: number): number;
 }

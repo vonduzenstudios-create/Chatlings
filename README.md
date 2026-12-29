@@ -115,6 +115,15 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
 
+### Paintball
+
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at Splatter Park, a field in the hills past Saltmere that is there all year.
+
+- `src/engine/games/paintball/field.ts` has the park: everything to hide behind, the teams, the bases, and how far out people play. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
+- `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
+- The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
+- The park has a plot in `plots.ts` and is built by `places/splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
+
 ## Prizes
 
 `src/engine/sim/prizes.ts` says what an event pays, with the numbers at the top. Every event uses it, so a new contest in `events.ts` needs nothing here.
