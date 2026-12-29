@@ -1,4 +1,4 @@
-import { amountOf, material, MATERIALS, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
+import { amountOf, material, MATERIALS, PACE, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
 import type { Character } from './character';
 import { Schedule, type OpenEvent } from './events';
 import { article, rollLoot } from './loot';
@@ -15,6 +15,8 @@ export interface Diggings {
   /** How much faster than with bare hands and a borrowed pickaxe: 1 for no faster. */
   pace(c: Character): number;
   gather(c: Character, id: MaterialId, n: number): number;
+  /** Hands someone their part of what they dug up, and says how much that is. */
+  keep(c: Character, id: MaterialId, n: number): number;
   find(c: Character, item: Item, where: string): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
   moment(m: Moment): void;
@@ -46,16 +48,17 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
     return;
   }
 
-  const gem = r() < GEM;
+  // Someone who digs up a gem keeps it, so there are fewer of them instead.
+  const gem = r() < GEM * PACE.gathering;
   const vein = !gem && r() < RICH_VEIN;
   const id = pickWeighted<MaterialId>(r, within(gem ? GEMS : ORES));
-  const n = gem ? 1 : vein ? 6 + Math.floor(r() * 7) : 1 + Math.floor(r() * 2);
+  const dug = gem ? 1 : vein ? 6 + Math.floor(r() * 7) : 1 + Math.floor(r() * 2);
   const isNew = c.materials[id] === undefined && MATERIALS[id].level > 0;
-  town.gather(c, id, n);
-  c.coins += n * MATERIALS[id].value;
+  const n = gem ? town.gather(c, id, 1) : town.keep(c, id, dug);
+  c.coins += dug * MATERIALS[id].value;
   // Building stone comes loose along with it. It is no news, and doesn't count in the gold rush.
-  town.gather(c, 'stone', 1 + Math.floor(r() * 2));
-  if (rush && score(town, c, rush, n)) return;
+  const stones = town.keep(c, 'stone', 1 + Math.floor(r() * 2));
+  if (rush && score(town, c, rush, dug)) return;
 
   const strike = (text: string, points: number) => {
     // Residents make this news only when it is a rare stone.
@@ -67,9 +70,9 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
   if (gem && id !== 'quartz') {
     const stone = material(id).one!;
     strike(`dug up ${article(stone)} ${stone}`, 54 + GEMS.findIndex(([g]) => g === id) * 4);
-  } else if (isNew) strike(`struck ${id}`, 58);
+  } else if (isNew && n) strike(`struck ${id}`, 58);
   else if (vein) strike(`hit a rich vein: ${amountOf(id, n)}`, 56);
-  else if (c.userId) town.emit(PRIORITY.progress, 'dig', [c], `dug up ${amountOf(id, n)}`);
+  else if (c.userId && (n || stones)) town.emit(PRIORITY.progress, 'dig', [c], `dug up ${n ? amountOf(id, n) : amountOf('stone', stones)}`);
 }
 
 /** Counts a load towards the gold rush. True if that put them in the lead, which is news enough. */

@@ -130,6 +130,12 @@ export function toolLines({ tools }: CharacterView): { name: string; does: strin
   });
 }
 
+/** "About 40 minutes", "About 3 hours". */
+export function timeLeft(minutes: number): string {
+  if (minutes < 1) return 'Under a minute';
+  return `About ${minutes < 90 ? plural(Math.ceil(minutes), 'minute') : plural(Math.round(minutes / 60), 'hour')}`;
+}
+
 export function commandFor(skill: Skill): string | null {
   for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
     if (info.ready && info.activity && TEACHES[info.activity].some((t) => t.skill === skill)) return `!${name}`;

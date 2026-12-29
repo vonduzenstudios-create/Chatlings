@@ -24,11 +24,12 @@ describe('mining', () => {
     const { sim, c } = miner(0, 40);
     expect(sim.describe(c)).toBe('mining up in the mountains');
     expect(Object.keys(c.materials).length).toBeGreaterThan(2);
-    // One or two blocks with every load, and a load every half minute or so.
-    expect(c.materials.stone).toBeGreaterThan(60);
+    // One or two blocks with every load, a load every half minute or so, and half of it theirs to keep.
+    expect(c.materials.stone).toBeGreaterThan(30);
+    expect(c.materials.stone).toBeLessThan(90);
     expect(c.coins).toBeGreaterThan(40);
-    expect(c.skills.Mining).toBeGreaterThan(20);
-    expect(c.skills.Toughness).toBeGreaterThan(3);
+    expect(c.skills.Mining).toBeGreaterThan(5);
+    expect(c.skills.Toughness).toBeGreaterThan(0);
     expect(c.skills.Toughness!).toBeLessThan(c.skills.Mining!);
   });
 

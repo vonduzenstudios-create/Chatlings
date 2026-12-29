@@ -162,7 +162,8 @@ describe('mobs', () => {
     say(sim, 'Ana', 'home');
     sim.tick(ORB.back + 0.2);
     expect(c.summon).toBeNull();
-    for (let i = 0; i < 200; i++) { sim.tick(1); expect(c.summon).toBeNull(); }
+    // Until she thinks of something to do by herself.
+    for (let i = 0; i < 200 && c.activity === 'home'; i++) { sim.tick(1); if (c.activity === 'home') expect(c.summon).toBeNull(); }
     expect(lessonsWith(c, 'Fishing')).toBe(1);
   });
 

@@ -29,7 +29,7 @@ describe('cooking', () => {
     until(sim, () => fish() === before - 5);
     expect(sim.placeOf(dan)).toBe('The kitchen');
     expect(dan.coins).toBeGreaterThan(0);
-    expect(dan.skills.Cooking).toBeGreaterThan(0);
+    expect(dan.progress.Cooking).toBeGreaterThan(0);
     expect(heard.some((h) => /^Dan cooked an? fried (perch|trout|eel)$/.test(h))).toBe(true);
     expect(sim.kitchen.counter.length).toBeGreaterThan(0);
   });

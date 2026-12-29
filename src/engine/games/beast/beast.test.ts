@@ -92,8 +92,8 @@ describe('the beast attack', () => {
     expect(game.result!.note).toContain(resident.p.c.name);
     expect(game.facts().champion).toBe(resident.p.c.id);
     sim.tick(WON_FOR + 6);
-    // Nobody is left standing in the air once the beast has gone, on its head or anywhere else.
-    expect(sim.characters.every((c) => c.game === null && c.y < 1.5)).toBe(true);
+    // Nobody is left standing in the air once the beast has gone, on its head or anywhere else. The mine is up in the mountains.
+    expect(sim.characters.every((c) => c.game === null && (c.y < 1.5 || sim.placeOf(c) === 'The mountain mine'))).toBe(true);
   }, 30_000);
 
   it('gets through when nobody can hurt it, and has no winner then', () => {

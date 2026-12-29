@@ -14,7 +14,7 @@ export interface MaterialInfo {
   one?: string;
   /** The level it first turns up at, in the skill that gathers it. */
   level: number;
-  /** What the work pays for each one, in coins. People keep the material as well. */
+  /** What the work pays for each one, in coins. People keep a part of the material as well, see `PACE.gathering`. */
   value: number;
   /** As many as one person can hold. Without it there is no limit. */
   most?: number;

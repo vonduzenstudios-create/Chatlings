@@ -2,7 +2,7 @@ import { GOODS, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, S
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 import type { SavedProjects } from './projects';
-import { xpFromSkills } from './skills';
+import { fromOldPace } from './skills';
 import { gearAfter } from './loot';
 import type { SavedForge } from './smithing';
 
@@ -37,6 +37,8 @@ export interface SavedCharacter {
   awakeUntil: number;
   asleep: boolean;
   diary: { at: number; text: string; minor: boolean }[];
+  /** `NEW_PACE`, or missing from before skills and levels took longer. */
+  pace?: number;
   /** How they feel about others, by the key of the other's save. */
   bonds: Record<string, number>;
 }
@@ -59,6 +61,9 @@ const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'best
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
 const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, run: true, heal: true, smith: true, shop: true, build: true };
+
+/** Marks saves from since skills and levels take much longer. Whoever was saved before that is moved over to it. */
+const NEW_PACE = 2;
 
 /** Residents have no account, but there is only one of each name. */
 export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
@@ -88,7 +93,7 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,
     awakeUntil: c.userId ? round(c.awakeUntil - opened) : 0, asleep: c.asleep,
     diary: c.diary.map((d) => ({ at: round(d.at - opened), text: whole(d.text), minor: d.minor })),
-    bonds,
+    pace: NEW_PACE, bonds,
   };
 }
 
@@ -118,9 +123,8 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
     c.skills[s] = Math.floor(number(saved.skills?.[s], 0, 0, MAX_SKILL));
     c.progress[s] = number(saved.progress?.[s], 0, 0);
   }
-  // From before there were levels: what their skills would have earned them.
-  c.xp = xpFromSkills(c);
-  for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
+  for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], k === 'xp' ? 0 : c[k]);
+  if (saved.pace !== NEW_PACE) fromOldPace(c, saved.numbers?.xp);
   c.materials = {};
   for (const id of Object.keys(MATERIALS) as MaterialId[]) {
     const n = Math.floor(number(saved.materials?.[id], 0, 0));

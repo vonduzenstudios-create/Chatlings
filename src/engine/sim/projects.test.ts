@@ -29,7 +29,7 @@ describe('building together', () => {
     expect(c.phase).toBe('doing');
     expect(sim.placeOf(c)).toBe('The guest house');
     expect(sim.describe(c)).toBe('building the guest house');
-    expect(sim.skill(c, 'Building')).toBeGreaterThan(0);
+    expect(c.progress.Building).toBeGreaterThan(0);
     expect(sim.projects.share).toBeGreaterThan(0);
     expect(c.materials['pine-log']! + c.materials.stone!).toBeLessThan(400);
   });
@@ -85,8 +85,8 @@ describe('building together', () => {
     expect(sim.projects.plaques.guesthouse).toEqual({ names: ['Ada', 'Bram'], builders: 2 });
     expect(news.find((e) => e.kind === 'built')?.text).toBe('and 1 other finished building the guest house');
     expect(ada.finds.length).toBe(1);
-    expect(ada.coins + ada.xp).toBeGreaterThan(before[0] + 25);
-    expect(bram.coins + bram.xp).toBeGreaterThan(before[1] + 25);
+    expect(ada.coins + ada.xp).toBeGreaterThan(before[0] + 20);
+    expect(bram.coins + bram.xp).toBeGreaterThan(before[1] + 20);
     expect(idle.coins + idle.xp).toBeLessThan(before[2] + 1);
     expect(sim.takeMoments().find((m) => m.kind === 'built')).toMatchObject({ built: { id: 'guesthouse', floor: 0 }, title: { text: 'The guest house is finished', note: 'Built by 2 people' } });
     expect(sim.projects.plan.id).toBe('footbridge');

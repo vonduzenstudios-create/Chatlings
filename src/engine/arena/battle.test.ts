@@ -72,11 +72,13 @@ describe('the arena', () => {
     say(sim, 'Dan', 'fish');
     say(sim, 'Dan', 'arena');
     sim.tick(EVENT_TIMING.first - 1);
-    const before = { skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
+    // Two or three minutes' worth, which may not be a whole point yet.
+    const practised = () => (c.skills.Toughness ?? 0) * 1000 + (c.progress.Toughness ?? 0);
+    const before = { practised: practised(), skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
     battle(sim);
     sim.tick(6);
     for (const [skill, n] of Object.entries(before.skills)) expect(c.skills[skill as keyof typeof c.skills]).toBeGreaterThanOrEqual(n);
-    expect(c.skills.Toughness).toBeGreaterThan(before.skills.Toughness ?? 0);
+    expect(practised()).toBeGreaterThan(before.practised);
     expect([...before.owned].every((id) => c.owned.has(id))).toBe(true);
     expect(c.coins).toBeGreaterThanOrEqual(before.coins);
     // Back to what they were told to do.

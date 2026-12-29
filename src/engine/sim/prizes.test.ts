@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRADES, ITEMS, type CommandName, type GameEvent } from '../../shared';
+import { GRADES, ITEMS, PACE, type CommandName, type GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
 import { bracketAt, bracketsFor, ordinal, poolOf } from './prizes';
@@ -72,7 +72,7 @@ describe('a contest', () => {
     expect(results.medals.map((m) => m.medal)).toEqual(['gold', 'silver', 'bronze']);
     expect(results.medals.length + results.brackets.reduce((sum, b) => sum + b.people, 0)).toBe(there.size);
     for (const id of there) expect(sim.characters[id].coins).toBeGreaterThanOrEqual(before[id].coins + 10);
-    for (const id of there) expect(sim.characters[id].xp).toBeGreaterThanOrEqual(before[id].xp + 50);
+    for (const id of there) expect(sim.characters[id].xp).toBeGreaterThanOrEqual(before[id].xp + 50 * PACE.experience * (sim.characters[id].userId ? 1 : PACE.residents) - 0.01);
     results.medals.forEach(({ medal, name, coins }, i) => {
       const c = sim.characters.find((x) => x.name === name)!;
       expect(c.medals[medal]).toBe(before[c.id].medals[medal] + 1);

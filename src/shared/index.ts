@@ -3,6 +3,7 @@ export * from './items';
 export * from './materials';
 export * from './packs';
 export * from './people';
+export * from './pace';
 export * from './mobs';
 export * from './levels';
 export * from './chat';

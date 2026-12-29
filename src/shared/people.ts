@@ -9,10 +9,6 @@ export const SKILLS = [
   'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Running', 'Taming',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
-export const MAX_SKILL = 1000;
-
-/** Active minutes needed to go from one level to the next: one minute, plus a little more each time. */
-export const minutesForNext = (level: number) => 1 + level / 25;
 
 /** For the first three places in an event, best first. */
 export const MEDALS = ['gold', 'silver', 'bronze'] as const;
