@@ -205,6 +205,17 @@ When you change any of it:
 - A tree falls towards its `yaw`, away from the people at it. `src/engine/view/woodland.ts` draws that with `tilt`, which any model in the field can use, and `src/engine/camera/timberShots.ts` finds a spot to film it from.
 - `status.felled` says which trees are down or about to be: `at` is when it topples, `CREAKS` before that it starts to creak, and `TOPPLES` after that it hits the ground.
 
+## Trade packs
+
+`!pack` sends someone to the trade post on the shore to tie up what they have gathered and carry it to a far-off land, where it sells for much more. `src/shared/packs.ts` has every pack (`GOODS`: what goes in, the level of Hauling it takes, what it is worth) and every land (`LANDS`: how far, how dangerous). `src/engine/sim/packs.ts` does the tying up, the selling and the prices, and `Sim.trade` sends people round.
+
+- People pick for themselves: the pack and land that pay best for what they have. Of each kind they use what they have most of. With nothing to sell, they carry a sack of mail and are paid for the way.
+- A pack is on `character.pack` from the moment it is tied up until it is sold. It is saved, and it stays with them through sleep and other commands: next time they are sent to `!pack`, they go on with it.
+- Someone with a pack walks slower, less so with a high Hauling skill. Nobody can rob them on the coast road.
+- A land pays less for a kind of pack when it gets too many of them, and more for the others. That wears off by half every 20 minutes and isn't saved.
+- To add a pack: a row in `GOODS` and a model in `src/models/people/packs.ts`. To add a land by road: a row in `LANDS` and a place, as in `places/villages.ts`.
+- For lands overseas, a ship does the carrying: `best(c, true)` and `start` and `finish` at the trade post, then `deliver` over there, or `lose` if the pack goes down with the ship.
+
 ## The scrapyard
 
 `!sneak` sends someone to the scrapyard, to tiptoe past a giant sleeping dog, take something from the heap behind it, and bring it out through the gate. That teaches Stealth and pays in coins, now and then with loot.
