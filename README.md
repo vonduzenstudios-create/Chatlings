@@ -90,6 +90,13 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 
 **The gauntlet** (`!gauntlet`) is an obstacle course in the sea at Wallop Bay, on the coast road between town and Saltmere. It stands there all the time, and people walk there: giant mallets, slapping fish, bridges that turn over, giant bouncers, and a slope full of butter with a bell at the top. `src/engine/games/gauntlet/course.ts` has the measurements and works out from the time alone where every moving part is, so the simulation, the camera and the drawing agree on what hits whom. Three, five or seven of its lanes are open, depending on the crowd. `gauntlet.ts` has the rules, with the numbers at the top. How long a round takes goes mostly by the butter: it wears off as people slide down (`BUTTERY`, `WIPED` and `WIPES_OFF`), so sooner or later somebody gets up there.
 
+## Full stands
+
+`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
+
+- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
+- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+
 ## Levels
 
 Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for.
