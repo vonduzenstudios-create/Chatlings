@@ -23,6 +23,8 @@ export interface Sight extends Vec3 {
 
 /** Smaller plots are part of the town, which has a shot of its own. */
 const SMALLEST = 17;
+/** Of a larger place, only the middle is the subject. From so far away that all of it fits in, the haze would hide it. */
+const LARGEST = 170;
 export const TOWN = 'The town';
 
 export function sightsOf(blockers: readonly Blocker[]): Sight[] {
@@ -32,7 +34,7 @@ export function sightsOf(blockers: readonly Blocker[]): Sight[] {
   return [
     { name: TOWN, x: 4, y: 0, z: 2, reach: 78, top: highest(blockers, 0, 0, 0, 60, 60) },
     ...plots.filter((p) => Math.hypot(p.w, p.d) / 2 >= SMALLEST).map(({ place, x, y, z, w, d }) => ({ name: PLACE_NAMES[place], x, y, z, reach: Math.hypot(w, d) / 2, top: highest(blockers, x, y, z, w, d) })),
-    ...GROUNDS.map((g) => ({ name: g.name, x: g.x, y: 0, z: g.z, reach: g.r * 0.7, top: highest(g.blockers, g.x, 0, g.z, g.r, g.r) })),
+    ...GROUNDS.map((g) => ({ name: g.name, x: g.x, y: 0, z: g.z, reach: Math.min(LARGEST, g.r * 0.7), top: highest(g.blockers, g.x, 0, g.z, g.r, g.r) })),
     { name: FARHAVEN_NAME, x: FARHAVEN.x, y: 0, z: FARHAVEN.z, reach: FARHAVEN.r, top: 9 },
   ];
 }

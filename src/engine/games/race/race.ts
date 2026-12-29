@@ -146,10 +146,11 @@ export class Race implements Game {
     const third = this.order[Math.min(this.order.length - 1, 2)].s;
     for (const r of this.runners) if (r.p.task === 'playing') this.steer(r, third, dt);
     this.pack.step(this.runners, dt);
-    for (const r of this.runners) if (r.p.task === 'playing') {
-      if (r.place === null && r.s >= LAP) this.arrive(r);
-      this.show(r);
-    }
+    // Several can cross the line in the same step. Then the one who is furthest past it was first.
+    const over = this.runners.filter((r) => r.p.task === 'playing' && r.place === null && r.s >= LAP).sort((a, b) => b.s - a.s);
+    for (const r of over) this.arrive(r);
+    if (over.length) this.sortOut();
+    for (const r of this.runners) if (r.p.task === 'playing') this.show(r);
     if (time >= this.nextLook) {
       this.nextLook = time + 0.4;
       this.look();
