@@ -80,6 +80,25 @@ it('stays with hide and seek from the counting to the winner', () => {
   expect(kinds.size).toBeGreaterThan(5);
 });
 
+it('films the town race from the start line to the winner, and always sees whom it is about', () => {
+  const { sim, feed, director } = film(6);
+  sim.schedule.bringForward('race', sim.time);
+  const kinds = new Set<string>(), titles: string[] = [];
+  while (sim.time < 60 || sim.games.stage !== 'closed') {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status();
+    director.update(STEP, feed.takeMoments(), status);
+    const { kind, subjects } = director.showing('main'), title = director.title();
+    if (title && titles.at(-1) !== title.text) titles.push(title.text);
+    if (status.game?.stage !== 'playing') continue;
+    kinds.add(kind);
+    expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
+  }
+  for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
+  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'game-sprint']) expect(kinds).toContain(kind);
+});
+
 it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
   const { sim, feed, director } = film(seed);
   // A street fight would keep the camera.

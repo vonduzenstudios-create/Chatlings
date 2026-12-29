@@ -492,6 +492,12 @@ export class Director {
         place: () => p.place, caption,
       };
     }
+    // Under low branches: from where their face can be seen, but wide enough for the find over their head.
+    const angle = bestAngle({ ...this.around, people }, m.subjects, 4.2, 0.2, { face: 1.8, push: 0.1, seconds });
+    if (angle !== null) return {
+      kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
+      rig: orbit(around, m.subjects, { angle, radius: 4.2, height: -0.2, turn: 0, fov: 54, push: 0.1, seconds }), place: () => p.place, caption,
+    };
     // Hemmed in, as between two stalls: any view of them will do.
     const shot = this.personShot(op, m.subjects, caption, 90);
     return shot && { ...shot, kind: 'loot', seconds };

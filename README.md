@@ -30,6 +30,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
+| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -101,6 +102,10 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
+
+### The town race
+
+`!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
 
 ## Prizes
 
@@ -187,6 +192,15 @@ When you change any of it:
 - Gardens, lamps and meadow trees (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
 - `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+
+## Running
+
+`!run` sends someone to the start by the beach, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
+
+- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
+- Practice makes people walk faster everywhere: `strideOf` turns the skill into a stride, up to six tenths longer, and `Sim.hasten` applies it. In the arena it gives a small edge to whoever flees or gives chase (`FLEET` in `battle.ts`).
+- Where the track crosses the railway, `pack.ts` stops people in time. Nobody may ever fall or dawdle on the rails.
+- While the town race is on, whoever trains steps onto the grass and cheers.
 
 ## Mining
 
