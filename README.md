@@ -205,6 +205,16 @@ A game camera can show off its place with a flight of its own: `invites` for the
 
 Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
 
+### The big shred
+
+The Deep End is a skatepark in a giant drained seaside pool, south of Saltmere (`!shred` enters the event, `!skate` sends somebody there at any other time). Everybody drops in at once. Whoever falls, or is bowled over by somebody who does, slides down the plughole and is spat out of a pipe into a bath of foam. Half way the giant tap opens and those who are left have to keep going round on the wall above the water. After that the tiles are wet. The last four ride down the diving tower for one jump each, and three rubber ducks decide.
+
+- `src/engine/skate/pool.ts` has every measurement: the bowl, the water, the tower and its ramp, the tap, the pipe. The rules, the cameras, the models and the sounds all take them from there. `profile(q)` gives a place on the tiles, `q` metres from the plughole along the surface, and `round(a, r, y)` a place round the middle.
+- `src/engine/skate/skater.ts` moves one skater. The event (`src/engine/games/skate/skate.ts`, numbers at the top) and everyday skating (`src/engine/skate/park.ts`) share it.
+- A round takes about 165 seconds with 16 or with 1,000 people, because the number still rolling follows a curve and only who falls next is left to chance. With Running, Toughness and Luck at 1,000 somebody wins about 1.4 times a fair share. `TILT` sets that.
+- Everything at the pool belongs to its view (`src/engine/view/games/skate.ts`), and stands there all the time. A street camera inside the bowl would end up under the tiles, so the director uses `skaterRig` for anybody in there.
+- Try it: `?event=skate&crowd=200`, or `!skate` in the pretend chat.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.

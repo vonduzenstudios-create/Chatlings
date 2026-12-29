@@ -35,7 +35,8 @@ const ROOMS: readonly Room[] = [
   // The fires and the lit arches of the Colosseum.
   { from: new THREE.Vector3(ISLAND.x, 104, ISLAND.z), at: new THREE.Vector3(ISLAND.x, FLOOR.y, ISLAND.z), color: '#ffd2a0', power: 2.1, cone: 0.92, seen: [270, 170], own: 120, night: true, aside: 40 },
   // The lamps under the water line of the Deep End, and those round its rim.
-  { from: new THREE.Vector3(POOL.x, 74, POOL.z), at: new THREE.Vector3(POOL.x, 4, POOL.z), color: '#dff4ff', power: 1.9, cone: 0.8, seen: [170, 115], own: 60, night: true, aside: 26 },
+  // It hangs low, so that people high up in the air have some of it on them.
+  { from: new THREE.Vector3(POOL.x, 46, POOL.z), at: new THREE.Vector3(POOL.x, 16, POOL.z), color: '#e6f1ff', power: 3.2, cone: 1.25, seen: [170, 115], own: 60, night: true, aside: 34 },
 ];
 
 interface Lamp { fight: BrawlStatus; strength: number }

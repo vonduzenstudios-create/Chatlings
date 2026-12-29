@@ -3,7 +3,7 @@ import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { STEPS, type SkateFacts, READY } from '../../games/skate/skate';
-import { angleOf, clamp, ease, FLAT, FOAM, HOME_A, LIFT, liftY, outOf, POOL, profile, rideAt, round, TOWER, turnBetween } from '../../skate/pool';
+import { angleOf, clamp, ease, FLAT, floorY, FOAM, HOME_A, LIFT, liftY, outOf, POOL, profile, rideAt, round, TOWER, turnBetween } from '../../skate/pool';
 import type { Rig, Surroundings } from '../rigs';
 import type { GameCamera, GamePart } from './index';
 
@@ -82,6 +82,9 @@ function fromAbove(s: Surroundings): Rig {
   };
 }
 
+/** How high the tiles are this far out. */
+const tilesY = (r: number) => (r <= FLAT ? floorY(r) : floorY(FLAT) + POOL.bend * (1 - Math.sqrt(Math.max(0, 1 - ((r - FLAT) / POOL.bend) ** 2))));
+
 /** Somebody in the bowl, filmed from its middle. `ahead` is metres round the pool in front of them, `inside` how much nearer to the middle. */
 function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: number; inside: number; up: number; fov: number; look?: number }): Rig {
   const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), eye = new THREE.Vector3();
@@ -89,7 +92,7 @@ function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: nu
   return {
     move(t, dt, out) {
       goal.set(p.x, p.y + 0.9, p.z);
-      at.lerp(goal, at.distanceTo(goal) > 12 ? 1 : softly(dt, 0.14));
+      at.lerp(goal, at.distanceTo(goal) > 12 ? 1 : softly(dt, 0.07));
       const a = angleOf(at.x, at.z), r = outOf(at.x, at.z), turn = turnBetween(before, a);
       before = a;
       // On the side that they are going to.
@@ -101,6 +104,10 @@ function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: nu
       goal.y = Math.max(profile(Math.min(far, FLAT)).y + (far > FLAT ? 3 : 0.7), at.y * 0.75 + o.up, over() ? 7.4 : 0);
       if (first || eye.distanceTo(goal) > 14) eye.copy(goal); else eye.lerp(goal, softly(dt, 0.4));
       first = false;
+      // Whoever lands right in front of the camera would fill the picture, or be out of it.
+      const close = eye.distanceTo(at);
+      if (close < 5) eye.sub(at).multiplyScalar(5 / Math.max(close, 0.1)).add(at);
+      eye.y = Math.max(eye.y, tilesY(outOf(eye.x, eye.z)) + 0.6);
       out.eye.copy(eye);
       out.at.copy(at);
       out.at.y += o.look ?? 0;
