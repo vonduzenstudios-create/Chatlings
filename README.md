@@ -407,7 +407,7 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 
 ## Musical chairs
 
-`!chairs` takes everybody by bus to the Grand Gramophone on Gramophone Green, north of Barleywick: a record player 60 metres long, with a horn 43 metres high. It stands there all the time. People go up the piano steps and gather on the record, and dance round the chairs for as long as it plays. When it stops, the tone arm lifts off. Whoever has no chair drops through a trapdoor into the works, is blown out of the horn, and floats down under an umbrella to a seat in the stalls, where they watch the rest.
+`!chairs` takes everybody by bus to the Grand Gramophone on Gramophone Green, north of Barleywick: a record player 76 metres long, with a horn 43 metres high. It stands there all the time. People go up the piano steps and gather on the record, and dance round the chairs for as long as it plays. When it stops, the tone arm lifts off. Whoever has no chair drops through a trapdoor into the works, is blown out of the horn, and floats down under an umbrella to a seat in the stalls, where they watch the rest.
 
 - `src/engine/games/chairs/venue.ts` has all the measurements of the building, for the rules, the cameras, the models (`src/models/world/gramophone.ts`) and the pictures. It also has the seats for those who are out (`STALLS`) and the way there (`wayTo`).
 - `src/engine/view/games/gramophone.ts` moves the record, the arm, the horn and the crank, and fills the stands. The rows that the players will need stay empty.
