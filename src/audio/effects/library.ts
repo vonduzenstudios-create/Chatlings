@@ -332,6 +332,8 @@ export const ONE_SHOTS = {
   /** The cheese meets somebody. */
   wheelHit: { versions: 4, make: (r) => layer(0.6, [tone(0.35, (t) => (330 + r() * 5) * (1 - t * 0.7), (t) => decay(t, 0.05)), 0, 1], [knock(r, 0.2, 560, 0.03, 5), 0, 2.2], [filter(shape(noise(0.25, r), (t) => swell(t, 0, 0.2)), 'band', (t) => mix(500, 1900, t / 0.2), 3), 0.03, 0.8], [thump(150, 60, 0.05), 0, 0.8]) },
   /** Like a coin on a table, if the coin were two metres across. */
+  /** The giant mousetrap: a spring lets go, a bar as long as a bus whips over, and wood takes it. */
+  trapSnap: { versions: 1, make: (r) => layer(2.2, [whoosh(r, 0.2, 700, 3200), 0, 0.8], [thump(150, 34, 0.2, 1.4), 0.17, 1.4], [knock(r, 0.4, 300, 0.05, 4), 0.17, 4], [metal(410, 0.42, [1, 1.52, 2.41, 3.3]), 0.17, 0.5], [knock(r, 0.2, 420, 0.03, 4), 0.4, 1.6], [knock(r, 0.2, 460, 0.03, 4), 0.58, 0.7]) },
   wheelTopples: { versions: 1, make: wheelTopples },
   /** The scarecrow turns its head, or the stuff that its neck is made of runs out. */
   neck: { versions: 3, make: neck },

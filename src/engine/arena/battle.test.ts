@@ -55,11 +55,11 @@ describe('the arena', () => {
     }
   });
 
-  it('has no mobs in it', () => {
+  it('leaves mobs in their orbs, because they don’t fight people', () => {
     const sim = new Sim({ seed: 3, residents: 20 });
     for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
     for (const c of sim.characters) c.mobs = [{ kind: 'bear', name: 'Gus', look: 0 }];
-    battle(sim, () => { for (const c of sim.characters) if (c.arena?.stage === 'fighting') expect(c.summon?.charge ?? null).toBeNull(); });
+    battle(sim, () => { for (const c of sim.characters) if (c.arena) expect(c.summon).toBeNull(); });
   });
 
   it('costs a loser nothing', () => {

@@ -1,4 +1,5 @@
 import type { TickerLine } from './gameEvents';
+import type { Grade } from './items';
 import type { Medal } from './people';
 
 /** What the engine tells the stream screen. Everything is ready to show; the screen does no game logic. */
@@ -78,6 +79,21 @@ export interface BrawlFighter {
   lost: number;
 }
 
+/** One side of a mob battle. Whoever owns the mobs is the fighter on the same side, whose `health` is that of the mob that is out. */
+export interface MobTeam {
+  /** The one that is out: "Kevin", "goat". */
+  name: string;
+  kind: string;
+  grade: Grade;
+  /** Health of each, from 0 to 1, in the order that they come out. */
+  team: number[];
+  /** Which of them is out. */
+  now: number;
+  taming: number;
+  /** Mob battles won before this one. */
+  won: number;
+}
+
 /** The street fight that the main camera is on. */
 export interface BrawlState {
   /** Different for every fight. */
@@ -93,6 +109,12 @@ export interface BrawlState {
   winner: 0 | 1 | null;
   /** Coins that the winner took. Usually 0. */
   taken: number;
+  /** When their mobs settle it instead of their fists. */
+  mobs: {
+    teams: [MobTeam, MobTeam];
+    /** What one of them is doing, or has just done. `id` is different for each move, and `missed` is false until it does. */
+    move: { id: number; side: 0 | 1; name: string; missed: boolean } | null;
+  } | null;
 }
 
 /** Who won what in the event that has just ended. */
