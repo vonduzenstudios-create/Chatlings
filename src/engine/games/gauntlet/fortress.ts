@@ -1,5 +1,5 @@
 import { rowSeats, type Seat } from '../../sim/seats';
-import { DECK, inWorld, SEA, type Clock } from './course';
+import { inWorld, SEA, type Clock } from './course';
 
 /**
  * The Sea Fortress, which stands round the obstacle course at Wallop Bay: where its towers, stands and boats are, for the

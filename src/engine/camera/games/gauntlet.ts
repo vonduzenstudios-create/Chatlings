@@ -157,8 +157,8 @@ export const GAUNTLET_CAMERA: GameCamera = {
       // Later on nearly everybody is at the slope: from over the bouncers, up to the bell.
       ? fly([[at(63, side * 13, 15), at(90, 0, 3)], [at(68, side * 7, 12), at(93, 0, 4.5)]], [48, 46], seconds + 2)
       : kind < 0.4
-      // All of it, from out over the sea.
-      ? fly([[at(28, side * 70, 31), at(56, side * 2, 3)], [at(48, side * 66, 26), at(60, 0, 4)]], [46, 46], seconds + 2)
+      // All of it, from out over the sea, with the octopus at the far end.
+      ? fly([[at(6, side * 72, 34), at(60, side * 2, 6)], [at(22, side * 66, 30), at(66, 0, 8)]], [46, 46], seconds + 2)
       : kind < 0.7
         // From over the wall on the beach, out along the course to the octopus.
         ? fly([[at(-24, side * 19, 16), at(48, 0, 4)], [at(-7, side * 14, 14), at(62, 0, 6)]], [50, 46], seconds + 2)
