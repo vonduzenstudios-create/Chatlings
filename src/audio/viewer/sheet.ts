@@ -26,7 +26,7 @@ const SOUNDS: Record<OneShot, string> = {
   wallop: 'A giant mallet hits somebody', boing: 'A giant bouncer', machines: 'The gauntlet wakes up', summitBell: 'The bell at the top of the gauntlet',
   iceStep: 'Step on ice', iceCreak: 'Ice about to give way', iceBreak: 'A floe breaks', iceShelf: 'The shelf breaks up', bolt: 'A crack across the bay', frost: 'The bay freezes', plunge: 'Falling in', dip: 'Catching the edge', chatter: 'Teeth',
   beastStep: 'The beast takes a step', beastStomp: 'It stomps', beastSwipe: 'It swipes', beastRoar: 'It roars', beastHurt: 'It is hurt', beastFalls: 'It falls', beastRises: 'It comes out of the sea',
-  wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
+  wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over', trapSnap: 'The giant mousetrap goes off',
   splat: 'A tomato lands', pour: 'A load of tomatoes', giantSplat: 'The giant tomato bursts', skid: 'A lorry skids', backsUp: 'A lorry reverses', geyser: 'The fountain washes the square',
   paintGun: 'A paint gun', paintHit: 'Paint on somebody', paintMiss: 'Paint on a wall', paintPop: 'A team gets its color', airHorn: 'The horn at the start of paintball', heave: 'One end of the rope pulls', squelch: 'Somebody goes into the mud', mudSplash: 'A whole side goes into the mud',
   boardLands: 'A skateboard lands', boardClatter: 'A skateboard on its own', tapCreak: 'Somebody turns the giant tap', gurgle: 'The pool runs out', pipePop: 'Out of the overflow', foamPlop: 'Into the foam', verdict: 'A duck gives its mark',

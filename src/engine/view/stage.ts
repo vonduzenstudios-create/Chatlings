@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
 import type { Clip, FigureLook, Models } from '../../shared';
-import { ISLAND } from '../arena/island';
 import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
@@ -159,7 +158,7 @@ export class Stage {
     this.climate = climateAt(this.age ?? age, age, opened, this.free);
     this.age = age;
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0), this.climate);
-    dressGround(this.terrain, this.climate);
+    dressGround(this.terrain, this.climate, this.sky.night);
     this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
@@ -274,7 +273,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera, ISLAND);
+      this.sky.follow(camera);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.games.prepare(camera, r.height * ratio);

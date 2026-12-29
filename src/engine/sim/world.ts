@@ -18,6 +18,7 @@ import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
+import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
 import type { TreePlan } from './woodland';
@@ -517,6 +518,7 @@ export function makeWorld(seed = 7): World {
   pastDoors.slice(1).forEach((n, i) => link(pastDoors[i], n));
 
   plantGreenery({ r, put, nodes, homes, tracks });
+  buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
   return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
@@ -611,6 +613,16 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
 
 const steepAt = (x: number, z: number) => Math.hypot(groundHeight(x + 1, z) - groundHeight(x - 1, z), groundHeight(x, z + 1) - groundHeight(x, z - 1)) / 2;
 
+/** What is solid of the models that have a way through them, or of which the model's own box would hide too much. */
+const HOLLOW: Partial<Record<ModelId, { x: number; z: number; w: number; d: number; h: number; from?: number }[]>> = {
+  cheese_gate: [...[-18, 18].map((x) => ({ x, z: 0, w: 9, d: 9, h: 30 })), { x: 0, z: 0, w: 30, d: 6, h: 18, from: 8 }],
+  cheese_span: [...[-18.6, 18.6].map((x) => ({ x, z: 0, w: 6, d: 6.4, h: 15 })), { x: 0, z: 0, w: 38, d: 6.4, h: 20.5, from: 11 }],
+  // The rows in front, and the high rind behind them.
+  cheese_stand: [{ x: 0, z: -4, w: 5, d: 7, h: 4.6 }, { x: 0, z: -10.5, w: 7, d: 7, h: 9 }],
+  cheese_benches: [{ x: 0, z: -2.4, w: 8, d: 6, h: 4.4 }],
+  mousetrap: [{ x: 0, z: -2.5, w: 17.4, d: 6, h: 12 }, { x: 0, z: -8, w: 17.4, d: 7, h: 25.5, from: 9 }],
+};
+
 function toBlocker(p: Placement): Blocker[] {
   if (p.model.startsWith('titan_') || p.model.startsWith('pit_stand')) return pitBlockers(p);
   const m = MODELS[p.model as ModelId];
@@ -664,6 +676,15 @@ function toBlocker(p: Placement): Blocker[] {
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];
+  }
+  // Cheese Mountain has things to walk under and stands to sit in. Each part is given from the middle of the model: to its side, to its front, and how large it is.
+  const hollow = HOLLOW[p.model as ModelId];
+  if (hollow) {
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+    return hollow.map(({ x: px, z: pz, w, d, h, from }) => {
+      const x = p.x + px * cos + pz * sin, z = p.z - px * sin + pz * cos, rx = (Math.abs(w * cos) + Math.abs(d * sin)) / 2, rz = (Math.abs(w * sin) + Math.abs(d * cos)) / 2;
+      return { x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, h: p.y + h, ...(from !== undefined && { from: p.y + from }), askew: { x, z, sin, cos, w, d } };
+    });
   }
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];

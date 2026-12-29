@@ -56,7 +56,7 @@ export class ElbowRoom {
   /** The colosseum is a ring, so there is an inside and an outside. Low cameras stay in front of the stands. */
   private keepOffTheStands(eye: THREE.Vector3) {
     const dx = eye.x - ISLAND.x, dz = eye.z - ISLAND.z, d = Math.hypot(dx, dz), up = eye.y - FLOOR.y;
-    if (bowlAt(d) + 0.6 <= up) return;
+    if (d > OUTSIDE + 4 || bowlAt(d) + 0.6 <= up) return;
     const to = d > OUTSIDE ? OUTSIDE + 4 : bowlEdge(up - 0.6) - 0.7;
     if (d <= to && d <= OUTSIDE) return;
     eye.x = ISLAND.x + (dx * to) / d;

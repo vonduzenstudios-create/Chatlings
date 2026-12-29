@@ -195,6 +195,58 @@ export function fourLegClips({ k, top, walk, run, feline, fun, wags = 1, calm }:
     // Four-legged animals don't fly. Swimming is a walk with the body low.
     fly: { seconds: 1, pose: () => {} },
     glide: { seconds: 1, pose: () => {} },
+    guard: {
+      seconds: 0.9,
+      pose(p, u) {
+        // Low at the front and bouncing on its toes.
+        const b = sin(u, 2);
+        p.t[Q.body].x = 0.1;
+        p.t[Q.body].dy = -top * 0.1 + 0.014 * k * b;
+        p.t[Q.body].y = 0.05 * sin(u);
+        p.t[Q.chest].x = 0.08;
+        p.t[Q.neck].x = 0.16;
+        p.t[Q.head].set(-0.3, 0, 0.06 * sin(u));
+        for (const e of [Q.earL, Q.earR]) p.t[e].x = -0.25;
+        p.feet[0] = { x: 0.025 * k, y: 0, z: 0.05 * k };
+        p.feet[1] = { x: 0.025 * k, y: 0, z: 0.02 * k };
+        p.feet[2] = p.feet[3] = { x: 0.02 * k, y: 0, z: -0.03 * k };
+        p.t[Q.tail].x = feline ? 0.7 : 0;
+        wag(p, u, 1, 0.25);
+      },
+    },
+    flinch: {
+      seconds: 0.5,
+      pose(p, u) {
+        p.t[Q.body].dz = -0.06 * k;
+        p.t[Q.body].dy = -top * 0.12;
+        p.t[Q.body].x = -0.1;
+        p.t[Q.body].z = 0.08 * sin(u, 2);
+        p.t[Q.neck].x = -0.3;
+        p.t[Q.head].set(-0.1, 0.45 + 0.1 * sin(u, 2), 0.3);
+        for (const e of [Q.earL, Q.earR]) p.t[e].x = -0.6;
+        p.t[Q.eyes].sy = 0.1;
+        p.feet[0] = p.feet[1] = { x: 0.03 * k, y: 0, z: 0.07 * k };
+        if (!calm) p.t[Q.jaw].x = 0.35;
+        p.t[Q.tail].x = -0.4;
+      },
+    },
+    faint: {
+      seconds: 1.6,
+      pose(p, u) {
+        // Flat on its side, legs out, with a last little kick.
+        p.t[Q.body].z = -Math.PI / 2;
+        p.t[Q.body].dy = -top + 0.13 * k;
+        p.t[Q.body].sx = 1 + 0.02 * sin(u);
+        p.t[Q.neck].set(0.2, 0, -0.12);
+        p.t[Q.head].set(-0.15, 0, -0.1);
+        p.t[Q.eyes].sy = 0.1;
+        if (!calm) p.t[Q.jaw].x = 0.3;
+        p.feet = p.feet.map(() => null);
+        const kick = Math.max(0, sin(u, 1)) * sin(u, 5);
+        Q.legs.forEach((bone, i) => { p.t[bone].x = (i < 2 ? -0.25 : 0.25) + 0.12 * kick * (i % 2 ? 1 : -1); });
+        p.t[Q.tail].x = -0.3;
+      },
+    },
     swim: { seconds: 1, pose(p, u) { p.t[Q.body].dy = -top * 0.7; [0, 0.5, 0.5, 0].forEach((at, i) => (p.feet[i] = step(u + at, reach, 0.05 * k, 0.5))); p.t[Q.neck].x = -0.3; } },
   };
 }
@@ -344,6 +396,47 @@ export function birdClips({ k, hip, walk, run, peck, beats, web, sit }: Feathers
         p.t[F.neck].x = -0.1 * up;
         p.t[F.head].set(0.45 * up, 0, 0.15 * sin(u, 6) * up);
         p.t[F.tail].y = 0.4 * sin(u, 8);
+      },
+    },
+    guard: {
+      seconds: 0.9,
+      pose(p, u) {
+        // Neck out and wings half open, to look twice the size.
+        spread(p, true);
+        for (const b of [F.wingL, F.tipL, F.wingR, F.tipR]) p.t[b].size(0.8);
+        flap(p, 0.5 + 0.18 * sin(u, 2), 0.25);
+        p.t[F.body].x = 0.2;
+        p.t[F.body].dy = 0.012 * k * sin(u, 2);
+        p.t[F.body].y = 0.08 * sin(u);
+        p.t[F.neck].x = 0.35;
+        p.t[F.head].x = -0.5;
+        p.t[F.tail].x = 0.3;
+      },
+    },
+    flinch: {
+      seconds: 0.5,
+      pose(p, u) {
+        spread(p, true);
+        flap(p, 0.9 + 0.4 * sin(u, 3), 0.3 * sin(u, 3, -0.15));
+        p.t[F.body].x = -0.45;
+        p.t[F.body].dy = -hip * 0.2;
+        p.t[F.neck].x = -0.35;
+        p.t[F.head].set(-0.1, 0.4, 0.3);
+        p.t[F.eyes].sy = 0.1;
+      },
+    },
+    faint: {
+      seconds: 1.6,
+      pose(p, u) {
+        // On its back, feet in the air.
+        spread(p, true);
+        flap(p, -0.1, 0.1);
+        p.t[F.body].x = -Math.PI / 2 - 0.9;
+        p.t[F.body].dy = -hip + 0.05 * k;
+        p.t[F.neck].x = -0.3;
+        p.t[F.eyes].sy = 0.1;
+        p.feet = p.feet.map(() => null);
+        F.legs.forEach((bone, i) => { p.t[bone].x = 0.15 * (i ? 1 : -1) + 0.1 * Math.max(0, sin(u, 1)) * sin(u, 5); });
       },
     },
     fly: {

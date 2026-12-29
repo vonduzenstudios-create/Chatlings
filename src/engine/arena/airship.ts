@@ -2,6 +2,7 @@ import type { Vec3 } from '../../shared';
 import { FOUNTAIN, SQUARE } from '../sim/world';
 import type { Circle } from './storm';
 import { ISLAND } from './island';
+import type { Grounds } from './venues';
 
 /**
  * The airship that takes fighters to the arena. It is moored at the island, where people can see it from the beach. Before a
@@ -26,7 +27,7 @@ export const OVER_SQUARE: Berth = { x: FOUNTAIN.x, y: SQUARE.y + 40, z: FOUNTAIN
 export const JUMP = 64;
 /** How much higher it goes on the way than a straight line would. */
 const CLIMB = 21;
-export const overField = ({ x, z }: Circle): Berth => ({ x, y: ISLAND.heightAt(x, z) + JUMP, z, yaw: 0 });
+export const overField = ({ x, z }: Circle, ground: Pick<Grounds, 'heightAt'>): Berth => ({ x, y: ground.heightAt(x, z) + JUMP, z, yaw: 0 });
 
 export const AT_REST: Leg = { from: MOORED, to: MOORED, at: 0, until: 0 };
 

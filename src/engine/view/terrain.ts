@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AVENUE, FLOOR, landAt, PLAZA, ROAD as ARENA_ROAD, type Land } from '../arena/colosseum';
+import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
-import { HILL, hillAt } from '../sim/cheeseHill';
+import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
@@ -32,9 +32,11 @@ const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
 const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62, '#c4684a': 0.5, '#f1e6d2': 0.45 };
+/** The mown run of the cheese roll, with some room for its edges. */
+const VERGE = HILL.half + 4;
 const HILLSIDE = C('#5f9358');
-/** Cheese Hill, in bands. */
-const MOWN = [C('#93cc67'), C('#74b04f')];
+/** Cheese Mountain, in bands. */
+const MOWN = [C('#93cc67'), C('#74b04f'), C('#84be5b')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
@@ -58,10 +60,20 @@ function ground(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
+  const cheeses: number[] = [], slopes: number[] = [];
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
-  let rock = 0;
+  let rock = 0, cheese = 0;
+  /**
+   * Where on the run of the cheese roll a point is: metres down it, how far inside a strip of twice `VERGE` metres, and how the ground
+   * slopes there. The shader needs it for a smooth lawn with straight stripes.
+   */
+  const onRun = (x: number, z: number): [number, number, number, number] => {
+    const hill = z > -150 ? null : hillAt(x, z), inside = hill && hill.s > -HILL.back - 12 && hill.s < HILL.end + 12 ? VERGE - Math.abs(hill.u) : 0;
+    if (!hill || inside <= 0) return [hill?.s ?? 0, 0, 0, 0];
+    return [hill.s, inside, (groundHeight(x + 0.7, z) - groundHeight(x - 0.7, z)) / 1.4, (groundHeight(x, z + 0.7) - groundHeight(x, z - 0.7)) / 1.4];
+  };
   const { forest, mine } = PLOTS;
   /** Colours the ground at one point, `steep` being how much it rises over a metre. */
   const paint = (x: number, z: number, steep: number) => {
@@ -87,7 +99,10 @@ function ground(): THREE.BufferGeometry {
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
     rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
     color.lerp(this_.copy(ROCKS[0]).lerp(n > 0 ? ROCKS[1] : ROCKS[2], Math.abs(noise(x * 7, z * 7))), rock);
-    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
+    // Cheese instead of rock. The shader paints it, with its layers and holes.
+    const made = z > -140 ? 0 : cheesiness(x, z);
+    cheese = made * Math.max(rock, smooth(0.5, 0.75, steep));
+    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5) * (1 - made));
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
     // The coast in the east.
@@ -95,10 +110,11 @@ function ground(): THREE.BufferGeometry {
     color.lerp(WET_SAND, smooth(EAST_COAST - 6, EAST_COAST - 2, x));
     const hill = hillAt(x, z);
     if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
-    // Cheese Hill is mown in bands, light and dark.
+    // Cheese Mountain is mown in bands, light and dark.
     const mown = 1 - smooth(HILL.half - 0.5, HILL.half + 3, hill.d + n * 1.5);
-    color.lerp(MOWN[Math.floor(hill.s / 8) & 1], mown);
+    color.lerp(MOWN[2], mown);
     rock *= 1 - mown;
+    cheese *= 1 - mown;
   };
   const this_ = new THREE.Color();
   const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
@@ -108,6 +124,9 @@ function ground(): THREE.BufferGeometry {
     for (const [x, y, z] of corners) {
       positions.push(x, y, z);
       colors.push(color.r, color.g, color.b);
+      const [down, inside, east, south] = onRun(x, z);
+      cheeses.push(cheese, down, inside);
+      slopes.push(east, south);
       const [grass, holds] = lieAt(x, z);
       lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
     }
@@ -118,9 +137,9 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Hill, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
+  // People run down Cheese Mountain, the cliffs round it are steep, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (!!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {
@@ -139,6 +158,8 @@ function ground(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+  g.setAttribute('cheese', new THREE.Float32BufferAttribute(cheeses, 3));
+  g.setAttribute('slope', new THREE.Float32BufferAttribute(slopes, 2));
   g.computeVertexNormals();
   return g;
 }
@@ -186,43 +207,38 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   return g;
 }
 
-/** What the four landscapes on the colosseum's floor are made of, and how much of it is grass and holds snow. */
-const FLOORS: Record<Land, { colors: THREE.Color[]; lie: readonly [number, number] }> = {
-  sands: { colors: [C('#ecc879'), C('#f5d88f'), C('#dfb465')], lie: [0, 0.8] },
-  wilds: { colors: [C('#6ba64c'), C('#83bb57'), C('#4f8d42')], lie: [1, 1.35] },
-  frost: { colors: [C('#dcecf5'), C('#f2f8fb'), C('#bcdcec')], lie: [0, 1] },
-  ashes: { colors: [C('#675c5d'), C('#776a68'), C('#524a4f')], lie: [0, 0.24] },
-};
-const FLAGSTONES = [C('#d9c69c'), C('#cbb68a'), C('#e4d4ae')], KERBSTONE = C('#a8926a');
-
-/** The floor of the colosseum: four landscapes, two roads and a paved circle. A little above the island, whose triangles are larger. */
+/** The floor of the colosseum: a circle of dirt, trodden darker where people fight most. A little above the island, whose triangles are larger. */
+const ARENA_DIRT = [C('#b88f64'), C('#c8a176'), C('#a27c55')], ARENA_TRODDEN = C('#8f6c47'), ARENA_EDGE = C('#cdab7f');
 function arenaFloor(): THREE.BufferGeometry {
   const { x: X, z: Z } = ISLAND, positions: number[] = [], colors: number[] = [], lies: number[] = [];
-  const color = new THREE.Color(), edge = ARENA_ROAD + 0.55, reach = FLOOR.r + 3.6;
-  // Lines fall on the edges of the roads, so those are straight.
-  const half = [0, ARENA_ROAD / 2, ARENA_ROAD, edge];
-  for (let v = edge + 2; v < reach; v += 2.35) half.push(v);
-  half.push(reach);
-  const lines = [...half.slice(1).reverse().map((v) => -v), ...half];
+  const color = new THREE.Color(), reach = FLOOR.r + 3.6, rings = 42, step = reach / rings;
+  const corner = (ring: number, part: number, parts: number) => { const a = (part / parts) * Math.PI * 2, d = ring * step; return [Math.sin(a) * d, Math.cos(a) * d] as const; };
   const triangle = (...corners: (readonly [number, number])[]) => {
     const dx = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, dz = (corners[0][1] + corners[1][1] + corners[2][1]) / 3, d = Math.hypot(dx, dz);
-    if (d > reach) return;
-    const way = Math.min(Math.abs(dx), Math.abs(dz)), n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), land = FLOORS[landAt(dx, dz)];
-    const paved = way < ARENA_ROAD || d < PLAZA, set = paved ? FLAGSTONES : land.colors;
-    color.copy(set[0]).lerp(n > 0 ? set[1] : set[2], Math.min(1, Math.abs(n) * 1.3));
-    if (!paved && way < edge) color.copy(KERBSTONE);
-    // Trodden sand along the wall, all the way round.
-    if (!paved && way >= edge) color.lerp(FLOORS.sands.colors[0], smooth(93, 97, d + n * 2.5) * 0.9);
+    const n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), patch = noise(dx * 0.09 + 7, dz * 0.08 - dx * 0.03);
+    color.copy(ARENA_DIRT[0]).lerp(n > 0 ? ARENA_DIRT[1] : ARENA_DIRT[2], Math.min(1, Math.abs(n) * 0.9));
+    color.lerp(ARENA_TRODDEN, 0.55 * Math.max(0, 1 - d / 46) + 0.6 * Math.max(0, patch));
+    // Lighter along the wall, where nobody stays for long.
+    color.lerp(ARENA_EDGE, smooth(86, 97, d + n * 3) * 0.75);
     for (const [cx, cz] of corners) {
       positions.push(X + cx, ISLAND.heightAt(X + cx, Z + cz) + 0.03, Z + cz);
       colors.push(color.r, color.g, color.b);
-      lies.push(...(paved ? [0, 0.6] : land.lie));
+      // Dirt soaks the rain up, so no puddles.
+      lies.push(0, 0.24);
     }
   };
-  for (let i = 1; i < lines.length; i++) for (let j = 1; j < lines.length; j++) {
-    const [x0, x1, z0, z1] = [lines[i - 1], lines[i], lines[j - 1], lines[j]];
-    if ((i + j) % 2) { triangle([x0, z0], [x0, z1], [x1, z0]); triangle([x1, z0], [x0, z1], [x1, z1]); }
-    else { triangle([x0, z0], [x0, z1], [x1, z1]); triangle([x0, z0], [x1, z1], [x1, z0]); }
+  // Rings of triangles, with twice as many in a ring wherever they would get too long.
+  let parts = 8;
+  for (let i = 0; i < parts; i++) triangle([0, 0], corner(1, i, parts), corner(1, i + 1, parts));
+  for (let ring = 1; ring < rings; ring++) {
+    const split = (Math.PI * 2 * ring * step) / parts > step * 1.5;
+    for (let i = 0; i < parts; i++) {
+      const [a, b] = [corner(ring, i, parts), corner(ring, i + 1, parts)], [c, e] = [corner(ring + 1, i, parts), corner(ring + 1, i + 1, parts)];
+      if (split) { const m = corner(ring + 1, i * 2 + 1, parts * 2); triangle(a, c, m); triangle(a, m, b); triangle(b, m, e); }
+      else if ((i + ring) % 2) { triangle(a, c, e); triangle(a, e, b); }
+      else { triangle(a, c, b); triangle(b, c, e); }
+    }
+    if (split) parts *= 2;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -504,6 +520,8 @@ export interface GroundUniforms {
   grass: { value: THREE.Color };
   /** What puddles mirror. */
   mirror: { value: THREE.Color };
+  /** 1 in the dark. The mice of Cheese Mountain have their lights on then. */
+  night: { value: number };
 }
 
 export interface Terrain {
@@ -518,7 +536,8 @@ const GRASS_YEAR: [year: number, color: THREE.Color][] = ([
   [0, [1.3, 1.02, 0.8]], [0.3, [1.02, 1.08, 0.85]], [1, [1, 1, 1]], [2.1, [1, 1, 1]], [2.6, [1.42, 1.02, 0.6]], [3, [1.4, 1, 0.72]], [4, [1.3, 1.02, 0.8]],
 ] as [number, [number, number, number]][]).map(([year, rgb]) => [year, new THREE.Color(...rgb)]);
 
-export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness }: Climate) {
+export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness }: Climate, night: number) {
+  ground.night.value = night;
   const next = Math.max(1, GRASS_YEAR.findIndex(([at]) => at >= year));
   const [from, a] = GRASS_YEAR[next - 1], [to, b] = GRASS_YEAR[next];
   ground.grass.value.copy(a).lerp(b, (year - from) / (to - from));
@@ -528,29 +547,74 @@ export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness
   ground.mirror.value.copy(sea.uniforms.sky.value);
 }
 
+/** The holes in the cheese are balls cut out of it, one in every cube of `size` metres. Gives where in its hole a point is, and how deep it is there from 0 to 1. `lit` is whether a mouse lives in it. */
+const CHEESE_HOLES = /* glsl */ `
+      vec4 holeAt(vec3 p, float size, float most, out float lit) {
+        lit = 0.;
+        p /= size;
+        vec3 cell = floor(p - .5);
+        vec4 found = vec4(0.);
+        for (int i = 0; i < 8; i++) {
+          vec3 c = cell + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+          vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+          float r = most * (.45 + .55 * fract(h.x * 7.3 + h.y * 3.1));
+          vec3 off = (p - c - .3 - h * .4) / r;
+          float deep = 1. - dot(off, off);
+          if (deep > found.w) { found = vec4(off, deep); lit = step(.62, fract(h.z * 5.7 + h.x * 2.3)); }
+        }
+        return found;
+      }`;
+
 /** Ordinary matt ground that takes snow, puddles and leaves. `lie` says how much of it is grass, and how well snow stays. */
 /** `layer` 1 and up are drawn over flat ground of a lower layer at the same height. */
 function groundMaterial(uniforms: GroundUniforms, layer = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, polygonOffset: layer > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -layer * 3 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = `attribute vec2 lie;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvSpot = position;');
+    sh.vertexShader = `attribute vec2 lie;\nattribute vec3 cheese;\nattribute vec2 slope;\nvarying vec3 vCheese;\nvarying vec2 vSlope;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvCheese = cheese;\nvSlope = slope;\nvSpot = position;');
     sh.fragmentShader = /* glsl */ `
-      uniform float snow, wet, litter;
+      uniform float snow, wet, litter, night;
       uniform vec3 grass, mirror;
       varying vec2 vLie;
+      varying vec3 vCheese;
+      varying vec2 vSlope;
       varying vec3 vSpot;
       float dice(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float cloudy(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y);
       }
+      ${CHEESE_HOLES}
       ${sh.fragmentShader}`
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 place = vSpot.xz + 500.;
         float rough = cloudy(place * .55) * .65 + cloudy(place * 2.1) * .35;
         diffuseColor.rgb *= mix(vec3(1.), grass, vLie.x);
+        // Stripes across the run, eight metres each, with their edges just a little uneven.
+        if (vCheese.z > 1.) {
+          float along = vCheese.y / 16. + (rough - .5) * .012, soft = fwidth(vCheese.y) / 16. + .002;
+          float stripe = smoothstep(.25 - soft, .25 + soft, abs(fract(along) - .5));
+          float mown = smoothstep(${(HILL.half + 0.35).toFixed(2)}, ${(HILL.half - 0.05).toFixed(2)}, ${VERGE.toFixed(1)} - vCheese.z + (rough - .5) * .5) * smoothstep(${(-HILL.back - 4).toFixed(1)}, ${(-HILL.back).toFixed(1)}, vCheese.y) * smoothstep(${(HILL.end + 4).toFixed(1)}, ${HILL.end.toFixed(1)}, vCheese.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${MOWN[0].toArray().map((v) => v.toFixed(4)).join()}), vec3(${MOWN[1].toArray().map((v) => v.toFixed(4)).join()}), stripe) * grass * (.94 + rough * .12), mown);
+        }
+        // Cheese Mountain, where the grass has slipped off. Its layers lie almost level.
+        vec4 hole = vec4(0.);
+        float lamp = 0.;
+        float bare = vCheese.x > 0. ? smoothstep(.36, .5, vCheese.x + (rough - .5) * .5) : 0.;
+        if (bare > 0.) {
+          float layer = vSpot.y * .3 + sin(vSpot.x * .09 + vSpot.z * .06) * .7 + (cloudy(place * .12) - .5) * 1.4;
+          float band = dice(vec2(floor(layer), 3.)), seam = smoothstep(.0, .07, fract(layer)) * smoothstep(1., .93, fract(layer));
+          vec3 paste = mix(vec3(.84, .52, .12), vec3(.98, .77, .34), band) * mix(.86, 1., seam) * (.94 + rough * .12);
+          float lit, litToo;
+          hole = holeAt(vSpot, 10.5, .33, lit);
+          vec4 small = holeAt(vSpot + 31., 4.6, .3, litToo);
+          if (small.w > hole.w) { hole = small; lit = litToo; }
+          lamp = lit * smoothstep(.05, .75, hole.w) * bare * night;
+          paste *= 1. - smoothstep(0., .5, hole.w) * .34;
+          diffuseColor.rgb = mix(diffuseColor.rgb, paste, bare);
+          hole *= bare;
+        }
         if (litter > 0.) {
           // One leaf at most in every square of 40 cm. From afar they would only flicker, so they blend into the ground.
           vec2 cell = floor(place * 2.5), in_ = fract(place * 2.5) - .5;
@@ -564,6 +628,9 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
+      // Holes are hollow, so they catch the light on their lower half.
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vCheese.z > 0.) normal = normalize(mix(normal, normalize((viewMatrix * vec4(-vSlope.x, 1., -vSlope.y, 0.)).xyz), smoothstep(0., 2.5, vCheese.z)));\nif (hole.w > 0.) normal = normalize(normal * (.25 + hole.w) - (viewMatrix * vec4(hole.xyz, 0.)).xyz * 1.5);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .44, .09) * lamp * 1.35;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet * .7 * (1. - white));')
       .replace('#include <opaque_fragment>', /* glsl */ `
         float graze = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
@@ -596,7 +663,7 @@ function railway(): THREE.BufferGeometry {
 
 export function makeTerrain(tracks: readonly Track[]): Terrain {
   const object = new THREE.Group();
-  const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() } };
+  const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() }, night: { value: 0 } };
   const matte = groundMaterial(uniforms);
   const lay = (g: THREE.BufferGeometry, layer = 0) => {
     const m = new THREE.Mesh(g, layer ? groundMaterial(uniforms, layer) : matte);
