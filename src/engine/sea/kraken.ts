@@ -1,6 +1,7 @@
 import { halfAt, HULLS } from '../../models/ships/hulls';
 import { between, pick } from '../sim/rng';
 import { type ArmStatus, armTip, RISING, TAKES } from './arms';
+import { callBack } from '../taming/summons';
 import { Fight, type FightHost, type FightStatus, type Hand, type News, type Stranger } from './fight';
 import type { Ship } from './sailor';
 
@@ -131,6 +132,7 @@ export class KrakenFight extends Fight {
         if (Math.hypot(h.body.x - arm.to.x, h.body.z - arm.to.z) > 1.6) { arm.caught = null; return this.rest(arm); }
         h.until = Infinity;
         h.lands = 0;
+        if (h.s) callBack(h.s.c, time);
         this.flights.push({ h, arm, part: 'caught', since: time, from: { ...h.body }, to: { ...h.body } });
         this.do(arm, 'lift');
         return;
@@ -214,6 +216,7 @@ export class KrakenFight extends Fight {
     const arm = alive.find((a) => a.id === this.choice.get(h))!, hull = HULLS[this.ship.type];
     if (arm.act === 'rise') return void (h.body.pose = 'guard');
     const x = arm.side * (halfAt(hull, arm.z) - 0.55), dx = x - h.body.x, dz = arm.z - h.body.z;
+    if (this.letOut(h, { x, y: hull.deck, z: arm.z }, dt)) return;
     // Several of them have room round each.
     if (Math.abs(dx) < 1.5 && Math.abs(dz) < 1.6) return this.strike(h, Math.atan2(arm.side * (hull.beam / 2 + 1) - h.body.x, dz));
     this.go(h, x, arm.z, dt, this.crew);
@@ -223,8 +226,17 @@ export class KrakenFight extends Fight {
   protected land(h: Hand) {
     h.lands = 0;
     const arm = this.arms[this.choice.get(h) ?? -1];
-    if (!arm || arm.act === 'sink' || this.phase !== 'fight') return;
-    const harm = this.harm(h) * (arm.act === 'slam' ? 1.5 : 1);
+    if (arm) this.wound(arm, this.harm(h) * (arm.act === 'slam' ? 1.5 : 1), h);
+  }
+
+  /** A mob bites the arm that is nearest. */
+  protected pounce(h: Hand, at: { z: number; x: number }, harm: number) {
+    const near = this.alive.filter((a) => a.side * at.x > 0).sort((a, b) => Math.abs(a.z - at.z) - Math.abs(b.z - at.z))[0];
+    if (near) this.wound(near, harm, h);
+  }
+
+  private wound(arm: Arm, harm: number, h: Hand) {
+    if (arm.act === 'sink' || this.phase !== 'fight') return;
     h.deeds += Math.min(harm, arm.left);
     arm.left -= harm;
     arm.health = Math.max(0, arm.left / arm.most);

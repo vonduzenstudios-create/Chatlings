@@ -25,6 +25,7 @@ import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
+import { isTaming, tameRig, type TameShot } from './tameShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -68,7 +69,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -407,7 +408,8 @@ export class Director {
 
   private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
 
-  private worth(m: Moment) { return m.score + 20 * Math.max(0, ...m.subjects.map((id) => this.unseen(id))); }
+  /** Winners have only just been seen, which must not cost them the picture of their medal's prize. */
+  private worth(m: Moment) { return m.score + 20 * (m.medal ? 1 : Math.max(0, ...m.subjects.map((id) => this.unseen(id)))); }
 
   private bestMoment(which: number): Waiting | null {
     const taken = this.busyElsewhere(which);
@@ -869,8 +871,11 @@ export class Director {
 
     const side = random() < 0.5 ? 1 : -1;
     const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
+    const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id)];
     const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
       ? [withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      : ids.length === 1 && isTaming(p)
+      ? [withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(8, 5, 38, { push: 0.2 })]]
       : this.isPacked(f)
       ? [['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
       : ids.length > 1

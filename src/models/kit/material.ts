@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BONE_CELLS, BONE_ROWS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
 import { Motion, SHED_STEPS } from './sculpt';
@@ -7,7 +8,6 @@ import { Motion, SHED_STEPS } from './sculpt';
 export const LOOK_CELLS = 8;
 export const WORLD_MOVE_CELLS = 3;
 export const PEOPLE_MOVE_CELLS = 3;
-export const BONE_CELLS = 24 * 3;
 
 export interface SharedUniforms {
   uTime: { value: number };
@@ -165,9 +165,10 @@ const BONES_GLSL = /* glsl */ `
 attribute vec4 aBone;
 uniform highp sampler2D tBones;
 mat4x3 boneRow( int row, int b ) {
-  vec4 r0 = texelFetch( tBones, ivec2( b * 3, row ), 0 );
-  vec4 r1 = texelFetch( tBones, ivec2( b * 3 + 1, row ), 0 );
-  vec4 r2 = texelFetch( tBones, ivec2( b * 3 + 2, row ), 0 );
+  ivec2 at = ivec2( b * 3 + ( row / ${BONE_ROWS} ) * ${BONE_CELLS}, row % ${BONE_ROWS} );
+  vec4 r0 = texelFetch( tBones, at, 0 );
+  vec4 r1 = texelFetch( tBones, at + ivec2( 1, 0 ), 0 );
+  vec4 r2 = texelFetch( tBones, at + ivec2( 2, 0 ), 0 );
   return mat4x3( r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w );
 }
 mat4x3 boneAt( float row, int b ) {

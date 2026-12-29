@@ -81,6 +81,8 @@ export type Clip =
   | 'sneak'
   /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
   | 'shuffle'
+  /** Down on one knee with an arm held out, for the `carrot` tool. */
+  | 'offer'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */
@@ -119,7 +121,7 @@ export interface FigureLook {
   /** The trade pack on their back, over whatever they wear there. */
   pack?: GoodsId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'medic-bag' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */
@@ -153,8 +155,9 @@ export interface Models {
   item(id: ItemId): Object3D;
 }
 
-export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull';
-/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. */
+export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull'
+  | 'rabbit' | 'sheep' | 'goat' | 'pig' | 'fox' | 'bear' | 'unicorn';
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. Goats, sheep, pigs and bears butt whoever is in front of them, a rabbit and a fox beg, and a unicorn rears. */
 export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
 
 /** Draws the town's animals. */
@@ -163,6 +166,10 @@ export interface Animals {
   /** The seed picks the coat. */
   add(kind: AnimalKind, seed: number): number;
   setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** 1 is its own size, 0 nothing at all. */
+  setSize(i: number, size: number): void;
+  /** One that is out of sight costs nothing, and can come back later. */
+  setVisible(i: number, visible: boolean): void;
   /** For walk and run, speed 1 matches the speeds in ANIMALS in src/models/catalogue.ts. */
   play(i: number, clip: AnimalClip, options?: { fade?: number; speed?: number }): void;
   setNight(night: number): void;

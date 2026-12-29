@@ -3,7 +3,7 @@ import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
-import { PLOTS } from './plots';
+import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
@@ -24,7 +24,9 @@ export const noise = (x: number, z: number) =>
 
 interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height people walk on. */ y: number; /** How far it takes to meet the land around it. */ edge: number }
 
-/** Level ground: the town, the forest and the shelf in the mountains with the station and the mine. */
+const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
+
+/** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
@@ -32,6 +34,7 @@ const FLATS: Flat[] = [
   ...[PLOTS.saltmere, PLOTS.barleywick].map((p) => ({ x0: p.x - p.w / 2 - 6, x1: p.x + p.w / 2 + 6, z0: p.z - p.d / 2 - 6, z1: 42, y: 0, edge: 40 })),
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
+  onItsOwn(PLOTS.meadow, 24),
 ];
 
 /** Peaks: where, how high, and how far they reach. */

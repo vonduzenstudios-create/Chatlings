@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, type Grade, type ItemId, type Models, type Slot } from '../../shared';
+import { GRADES, ITEMS, type Grade, type ItemId, type Models, type Slot } from '../../shared';
 import type { Person } from '../feed';
 import type { ShowOff } from '../sim/character';
 import type { Celebration } from './celebration';
@@ -10,6 +10,8 @@ const GLOW: Record<Grade, THREE.Color> = {
   Common: new THREE.Color('#fff0c4'), Uncommon: new THREE.Color('#6fe07a'), Rare: new THREE.Color('#58b4ff'),
   Epic: new THREE.Color('#c77dff'), Legendary: new THREE.Color('#ffb52e'),
 };
+/** 0 for Common up to 4 for Legendary. */
+export const gradeColor = (grade: number) => GLOW[GRADES[grade]];
 const WHITE = new THREE.Color('#ffffff');
 /** How far the rays reach, in metres, and how clearly they show. */
 const RAYS: Record<Grade, [reach: number, strength: number]> = { Common: [0.85, 0.5], Uncommon: [0.95, 0.65], Rare: [1.1, 0.8], Epic: [1.3, 0.92], Legendary: [1.55, 1] };

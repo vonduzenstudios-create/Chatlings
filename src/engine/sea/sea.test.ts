@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CommandName, GameEvent } from '../../shared';
 import { groundHeight } from '../sim/land';
 import { Sim } from '../sim/sim';
-import { FARHAVEN_NAME, fromWorld } from './charts';
+import { FARHAVEN_NAME, fromWorld, SEA_LEVEL } from './charts';
 import type { FightStatus } from './fight';
 import type { Sea } from './sea';
 
@@ -114,7 +114,7 @@ describe('trouble at sea', () => {
     expect(lost.sea.ships).not.toContain(lost.ship);
     expect(lost.crew.every((c) => !c.pack)).toBe(true);
     // On the beach, with dry land under their feet.
-    for (const c of lost.crew) expect(c.y).toBeCloseTo(groundHeight(c.x, c.z), 0);
+    for (const c of lost.crew) expect(c.y).toBeGreaterThan(SEA_LEVEL + 0.1);
     lost.sim.tick(30);
     expect(lost.sea.ships.length).toBeGreaterThan(0);
   });

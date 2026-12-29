@@ -5,7 +5,7 @@ export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs'
-  | 'run' | 'race';
+  | 'run' | 'race' | 'tame';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -31,6 +31,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   heal: { ready: true, activity: 'heal', help: 'Be a medic: run out with a stretcher when somebody is knocked out' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
+  tame: { ready: true, activity: 'tame', help: 'Win over animals in the meadow. Some let you keep them in an orb, to help at work and in battles' },
   smith: { ready: true, activity: 'smith', help: 'Forge ore and logs into weapons, armor and tools' },
   shop: { ready: true, activity: 'shop', help: 'Buy a better tool or armor at the forge, then carry on' },
   build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },

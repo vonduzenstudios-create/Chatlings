@@ -6,6 +6,7 @@ import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import { rollLoot } from '../sim/loot';
 import { between, type Rng } from '../sim/rng';
+import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
 import type { ArmStatus } from './arms';
 import { type Attitude, onShip } from './charts';
 import type { Sailor, Ship } from './sailor';
@@ -146,6 +147,8 @@ export interface Hand {
   deeds: number;
   /** Everybody is a little different. */
   pace: number;
+  /** Whether they have let a mob out of its orb already. Once in a fight is enough. */
+  charged: boolean;
 }
 
 const RUN = 3.1;
@@ -154,6 +157,8 @@ const REACH = 1.15, LANDS = 0.42, BLOW: [number, number] = [0.95, 1.5];
 const HURTS: [number, number] = [11, 21];
 const MISSES = 0.2;
 const RISES = 1.1;
+/** How likely somebody with a mob is to let it out, every second that there is room for it, and how far off its target may be, in metres. */
+const LETS_OUT = 0.5, CHARGES: [number, number] = [1.5, 8];
 /** After it is over: until the crew gets up, and until everybody goes back to their places. */
 const UP_AFTER = 3.5;
 export const OVER = 9;
@@ -206,7 +211,7 @@ export abstract class Fight {
   private enlist(s: Sailor): Hand {
     const { c } = s, most = HEALTH * (1 + 0.5 * this.skill(c, 'Toughness'));
     // Skill helps, but nobody is useless.
-    return { body: s, s, health: most, most, power: powerOf(c.gear.held ?? null) * (1 + 0.35 * this.skill(c, 'Weapons') + 0.35 * this.skill(c, 'Self-defense')), until: 0, lands: 0, target: null, looks: 0, down: false, deeds: 0, pace: between(this.r, 0.9, 1.12) };
+    return { body: s, s, health: most, most, power: powerOf(c.gear.held ?? null) * (1 + 0.35 * this.skill(c, 'Weapons') + 0.35 * this.skill(c, 'Self-defense')), until: 0, lands: 0, target: null, looks: 0, down: false, deeds: 0, pace: between(this.r, 0.9, 1.12), charged: false };
   }
 
   has(s: Sailor) { return !this.released && !this.done && this.crew.some((h) => h.s === s); }
@@ -244,6 +249,8 @@ export abstract class Fight {
       const { body } = h;
       if (this.phase === 'over') { this.windDown(h, dt); continue; }
       if (h.lands && time >= h.lands) this.land(h);
+      const charge = h.s && landsCharge(h.s.c, time);
+      if (charge && this.phase === 'fight') this.pounce(h, h.s!.c.summon!.charge!, charge.harm * between(this.r, 0.7, 1.3));
       if (time < h.until || h.down) continue;
       body.speed = 0;
       this.aim(h, dt);
@@ -273,6 +280,20 @@ export abstract class Fight {
     h.until = this.time + RISES * 0.7;
     this.crew.push(h);
   }
+
+  /** Throws an orb at somewhere on deck, if there is a mob in it. */
+  protected letOut(h: Hand, to: Vec3, dt: number): boolean {
+    const { body, s } = h, dx = to.x - body.x, dz = to.z - body.z, d = Math.hypot(dx, dz);
+    if (!s?.c.mobs.length || h.charged || d < CHARGES[0] || d > CHARGES[1] || this.r() > dt * LETS_OUT) return false;
+    h.charged = true;
+    summonToCharge(s.c, this.time, to, null);
+    Object.assign(body, { yaw: Math.atan2(dx, dz), speed: 0, pose: 'throw' });
+    h.until = this.time + THROW_TAKES;
+    return true;
+  }
+
+  /** A mob gets to where it was sent. */
+  protected abstract pounce(h: Hand, at: Vec3, harm: number): void;
 
   /** Hits with whatever they hold. */
   protected strike(h: Hand, yaw: number) {
@@ -314,6 +335,7 @@ export abstract class Fight {
     h.lands = 0;
     h.body.pose = 'floored';
     h.body.speed = 0;
+    if (h.s) callBack(h.s.c, this.time);
   }
 
   /** Somebody's nearest standing foe. They stick with the one they have for a while. */
