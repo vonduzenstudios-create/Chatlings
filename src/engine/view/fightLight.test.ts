@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import type { BrawlStatus } from '../feed';
+import { PIT } from '../sim/titansPit';
 import { FightLight } from './fightLight';
 
 const fight = (id: number, x: number) => ({ id, x, y: 0, z: 0, front: 0 }) as BrawlStatus;
@@ -23,4 +24,22 @@ it('lights the fight nearest to each camera after dark, and fades away after it'
   expect(at(0)).toBeLessThan(full);
   lamp.update(5, [], 1);
   expect(at(0)).toBe(0);
+});
+
+it('shines on the titans after dark, unless there is a fight right in front of the camera', () => {
+  const lamp = new FightLight();
+  const light = lamp.object.children[0] as THREE.SpotLight;
+  const at = (x: number) => { lamp.follow(new THREE.Vector3(x, 9, PIT.z)); return light.intensity; };
+  lamp.update(5, [], 0);
+  expect(at(PIT.x - 40)).toBe(0);
+  lamp.update(5, [], 1);
+  const full = at(PIT.x - 40);
+  expect(full).toBeGreaterThan(1);
+  expect(at(PIT.x - 160)).toBeLessThan(full);
+  expect(at(PIT.x + 230)).toBe(0);
+  lamp.update(5, [fight(1, PIT.x - 140)], 1);
+  expect(at(PIT.x - 40)).toBe(full);
+  expect(light.target.position.z).toBe(PIT.z);
+  at(PIT.x - 141);
+  expect(light.target.position.x).toBe(PIT.x - 140);
 });

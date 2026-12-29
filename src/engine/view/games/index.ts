@@ -36,7 +36,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   cheese: (models) => new CheeseView(models),
   tomato: () => new TomatoView(),
   statues: () => new StatuesView(),
-  pull: () => new PullView(),
+  pull: (_models, _celebration, audience) => new PullView(audience),
 };
 
 /** Has a view for every game, and keeps it up to date. */

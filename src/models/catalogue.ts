@@ -216,6 +216,16 @@ export const MODELS = {
   bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
   splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
   splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  // The Titans' Pit. What a camera has to stay out of there is in engine/sim/titansPit.ts.
+  titan_orange: { w: 30, d: 34, h: 47, solid: false },
+  titan_blue: { w: 30, d: 34, h: 47, solid: false },
+  titan_rope: { w: 2.4, d: 100, h: 29.5, solid: false },
+  pit_stand_high: { w: 8.6, d: 17, h: 17.4, solid: false },
+  pit_stand_high_bend: { w: 9, d: 18, h: 17.4, solid: false },
+  pit_stand_low: { w: 8.6, d: 10, h: 7.2, solid: false },
+  pit_stand_low_bend: { w: 7.6, d: 10.6, h: 7.2, solid: false },
+  pit_crag: { w: 8.6, d: 8.6, h: 14, solid: true },
+  pit_brazier: { w: 3, d: 3, h: 6.4, solid: false },
   paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
 
   // The harbours and the shipyard. All of them have the water towards +z.

@@ -22,6 +22,7 @@ import * as P from './props';
 import * as Y from './scrapyard';
 import * as Splat from './splatter';
 import * as S from './square';
+import * as Titans from './titans';
 import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
@@ -195,6 +196,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
   splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
   splat_gate: { build: Splat.splatGate },
   paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
+  titan_orange: { build: Titans.titanOrange },
+  titan_blue: { build: Titans.titanBlue },
+  titan_rope: { build: Titans.titanRope },
+  pit_stand_high: { build: Titans.standHigh, variants: 2 },
+  pit_stand_high_bend: { build: Titans.standHighBend },
+  pit_stand_low: { build: Titans.standLow, variants: 2 },
+  pit_stand_low_bend: { build: Titans.standLowBend },
+  pit_crag: { build: Titans.crag, variants: 4 },
+  pit_brazier: { build: Titans.brazier },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
   wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
   scrap_fence: { build: Y.scrapFence, variants: 4 },

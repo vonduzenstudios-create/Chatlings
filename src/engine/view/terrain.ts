@@ -14,6 +14,7 @@ import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
+import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
@@ -72,6 +73,11 @@ function ground(): THREE.BufferGeometry {
     // Many feet keep the paintball field bare, most of all in the middle.
     const field = Math.hypot(x - PARK.x, z - PARK.z);
     if (field < PARK.fence + 6) color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.85 * (1 - smooth(PARK.r - 8, PARK.fence + 3, field + n * 7)) * (n > 0.1 ? 1 : 0.55 + 0.45 * (1 - field / PARK.fence)));
+    // Hundreds of heels have worn the floor of the Titans' Pit down to sand.
+    if (nearPit(x, z)) {
+      const { along, across } = worldToPit(x, z), worn = Math.max(1 - smooth(13, 21, outOfPit(along, across) + n * 5), 1 - smooth(4, 7, Math.hypot(across, Math.max(0, Math.abs(along) - 68)) + n * 2));
+      color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.9 * worn);
+    }
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
@@ -108,9 +114,9 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Hill, so its squares are cut up into smaller ones.
+  // People run down Cheese Hill, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && !!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (!!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {

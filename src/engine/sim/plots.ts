@@ -7,6 +7,7 @@ import { CROW_FIELD } from './crowField';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
+import { PIT } from './titansPit';
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
 export interface Plot {
@@ -19,6 +20,8 @@ export interface Plot {
   gate: { x: number; z: number };
   /** It stands on posts, above whatever is under it. */
   raised?: true;
+  /** Only this much round the middle of it is level, along x and z. The rest goes up the hills. */
+  floor?: { w: number; d: number };
 }
 
 export const PLOTS = {
@@ -57,8 +60,8 @@ export const PLOTS = {
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
-  /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
-  pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
+  /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
+  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */
