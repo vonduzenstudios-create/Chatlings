@@ -95,7 +95,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], meadow: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -393,11 +393,13 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toMeadow] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
+  // Between the last houses in the north-east.
+  link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.meadow.gate], 0).at(-1)!, toMeadow);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;

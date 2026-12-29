@@ -1,9 +1,11 @@
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
+import type { Pet, PetKind } from './pets';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
   'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck',
+  'Taming',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
@@ -18,7 +20,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -33,6 +35,7 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   cook: [{ skill: 'Cooking', pace: 1 }],
   eat: [],
   sneak: [{ skill: 'Stealth', pace: 1 }],
+  tame: [{ skill: 'Taming', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
@@ -68,6 +71,10 @@ export interface CharacterProfile {
   banked: number;
   /** What they have gathered and not used up. Nobody can take it from them. */
   materials: Materials;
+  /** The animals they have won over, in the order that they did. */
+  pets: Pet[];
+  /** Which of them goes along, or null when none does. */
+  follower: PetKind | null;
   temperament: Temperament;
   /** Every skill, in the order of SKILLS. `progress` is 0 to 1 towards the next level. */
   skills: { skill: Skill; level: number; progress: number }[];
@@ -89,6 +96,7 @@ export interface CharacterProfile {
 }
 
 export type EquipResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'not-owned' | 'wrong-slot' };
+export type FollowResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'no-such-pet' };
 export type RestyleResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'no-such-look' };
 
 /** What the website may ask of the running town. */
@@ -100,6 +108,8 @@ export interface TownApi {
   equip(id: number, slot: Slot, item: ItemId | null): EquipResult;
   /** Change one part of someone's look. Free, and open to everyone. The character changes in the world at once. */
   restyle(id: number, part: keyof Appearance, value: string): RestyleResult;
+  /** Choose which pet goes along with someone, or null for none. */
+  follow(id: number, pet: PetKind | null): FollowResult;
   /** Ids of the characters each camera is showing now. */
   onScreen(): { main: number[]; alt: number[] };
 }

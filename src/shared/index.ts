@@ -2,6 +2,7 @@ export * from './layout';
 export * from './items';
 export * from './materials';
 export * from './people';
+export * from './pets';
 export * from './chat';
 export * from './gameEvents';
 export * from './stream';

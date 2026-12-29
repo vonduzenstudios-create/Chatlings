@@ -4,7 +4,8 @@ import type { Activity } from './people';
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat'
   | 'mine' | 'chop' | 'build' | 'explore' | 'arena' | 'defend'
-  | 'hide' | 'cheese' | 'ice' | 'chairs';
+  | 'hide' | 'cheese' | 'ice' | 'chairs'
+  | 'tame';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -26,6 +27,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   eat: { ready: true, activity: 'eat', help: 'Have a meal to learn faster, then carry on' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
+  tame: { ready: true, activity: 'tame', help: 'Win over animals in the meadow. They follow you and help' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },

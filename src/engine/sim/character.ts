@@ -1,9 +1,10 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pet, PetKind, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
+import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
@@ -140,6 +141,12 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
+  /** Set while they are at the meadow for its animals, which moves them about. */
+  taming: Tamer | null;
+  /** The animals they have won over, oldest first. */
+  pets: Pet[];
+  /** The one their player wants along, or 'none'. Null leaves it to them. `petOf` says who goes along. */
+  follower: PetKind | 'none' | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */

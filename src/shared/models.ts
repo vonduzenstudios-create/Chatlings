@@ -103,7 +103,7 @@ export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */
@@ -137,8 +137,9 @@ export interface Models {
   item(id: ItemId): Object3D;
 }
 
-export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull';
-/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. */
+export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull'
+  | 'rabbit' | 'sheep' | 'goat' | 'pig' | 'fox' | 'bear' | 'unicorn';
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. Goats, sheep, pigs and bears butt whoever is in front of them, a rabbit and a fox beg, and a unicorn rears. */
 export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
 
 /** Draws the town's animals. */
@@ -147,6 +148,8 @@ export interface Animals {
   /** The seed picks the coat. */
   add(kind: AnimalKind, seed: number): number;
   setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** One that is out of sight costs nothing, and can come back later. */
+  setVisible(i: number, visible: boolean): void;
   /** For walk and run, speed 1 matches the speeds in ANIMALS in src/models/catalogue.ts. */
   play(i: number, clip: AnimalClip, options?: { fade?: number; speed?: number }): void;
   setNight(night: number): void;
