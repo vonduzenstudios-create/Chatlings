@@ -1,4 +1,5 @@
 import type { PlaceId, Vec3 } from '../../shared';
+import { QUAY, SLIP } from '../sea/charts';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
@@ -22,6 +23,8 @@ export const PLOTS = {
   meadow: { place: 'meadow', x: 64, z: -110, w: 46, d: 36, y: 0, gate: { x: 50, z: -92 } },
   clinic: { place: 'clinic', x: -34, z: 13.5, w: 12, d: 16, y: 0, gate: { x: -28, z: 13.5 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
+  harbour: { place: 'harbour', x: 118, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: 118, z: 48.3 }, raised: true },
+  shipyard: { place: 'shipyard', x: SLIP.x, z: 54.5, w: 38, d: 14, y: -0.3, gate: { x: SLIP.x, z: 47.6 }, raised: true },
   /** The trade post is a quay at the water's edge. */
   depot: { place: 'depot', x: 77, z: 53.2, w: 22, d: 11, y: 0, gate: { x: 77, z: 47.7 }, raised: true },
   // Far-off lands, at either end of the coast road.

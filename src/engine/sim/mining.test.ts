@@ -78,6 +78,8 @@ describe('mining', () => {
     expect(now()).toBe("is asleep in the miners' bunkhouse");
     for (let t = 0; t < 600 && c.inside; t++) { sim.tick(1); c.awakeUntil = sim.time + 90; }
     sim.tick(60);
+    // They may have found something to show off.
+    for (let t = 0; t < 30 && c.show; t++) sim.tick(1);
     expect(now()).toBe('is mining up in the mountains');
   });
 

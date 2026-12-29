@@ -3,6 +3,7 @@ import { ITEMS, noGear, type AnimalClip, type AnimalKind, GuardDogClip, type Cli
 import { Herd } from '../animals';
 import { Beast } from '../beast';
 import { GuardDog } from '../guardDog';
+import { createKraken, HULLS, makeClock, ShipModel, STAGES, type ShipType } from '../ships';
 import { createCheese } from '../solo';
 import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
@@ -317,4 +318,33 @@ function measure() {
   });
 }
 
-Object.assign(window, { sheet: { world, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+/** Ships, one per cell: "brig", or "brig 2" for one that is still being built. "kraken" works too. */
+function ships(ids: string[], o: SheetOptions & { sails?: number } = {}) {
+  const cell = o.cell ?? 480, cols = o.cols ?? Math.min(4, ids.length), rows = Math.ceil(ids.length / cols);
+  const { renderer, scene } = stage, clock = makeClock(), all = new THREE.Group();
+  clock.uNight.value = o.night ?? 0;
+  stage.night(o.night ?? 0);
+  scene.add(all);
+  renderer.setSize(cell * cols, cell * rows, false);
+  renderer.setScissorTest(true);
+  const cam = new THREE.PerspectiveCamera(o.fov ?? 25, 1, 0.1, 5000);
+  ids.forEach((id, i) => {
+    const [type, built] = id.split(' ') as [ShipType, string?];
+    const thing = id === 'kraken' ? createKraken(clock) : new ShipModel(type, built ? Number(built) : STAGES - 1, clock);
+    if (thing instanceof ShipModel) thing.setSails(o.sails ?? 1);
+    const object = thing instanceof ShipModel ? thing.object : thing;
+    object.position.x = i * 200;
+    all.add(object);
+    const { length, masts } = HULLS[type] ?? { length: 12, masts: [{ h: 9 }] }, h = Math.max(...masts.map((m) => m.h));
+    const at = new THREE.Vector3(i * 200, h * 0.42, 0), size = Math.hypot(length, h) * 0.56 / (o.zoom ?? 1);
+    stage.lightAt(at, size);
+    stage.frame(cam, at, size, o.turn ?? 0.9, o.tilt ?? 0.25);
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    renderer.setViewport(x, y, cell, cell);
+    renderer.setScissor(x, y, cell, cell);
+    renderer.render(scene, cam);
+  });
+  scene.remove(all);
+}
+
+Object.assign(window, { sheet: { world, ships, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });

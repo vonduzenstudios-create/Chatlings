@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { AnimalClip, AnimalKind, Animals, CommandName } from '../../shared';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
+import { HULLS } from '../../models/ships/hulls';
+import { fromWorld } from '../sea/charts';
 import { summonToCharge } from '../taming/summons';
 import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
@@ -53,6 +55,36 @@ describe('mobs on the page', () => {
     feed.sync();
     mobs.update(FRAME, start + 5, feed.people, { herd: [], won: [] }, [new Vector3(0, 2, 20)]);
     expect(herd.shown.filter(Boolean)).toHaveLength(0);
+  });
+
+  it.each(['pirates', 'kraken'] as const)('stay on the deck of a ship that sails on, in a fight with %s', (kind) => {
+    const sim = new Sim({ residents: 0, seed: 4 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld())), { sea } = sim;
+    sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+    sea.expects = kind;
+    const crew = Array.from({ length: 8 }, (_, i) => say(sim, `P${i}`, 'birth'));
+    for (const c of crew) { c.mobs = [{ kind: 'goat', name: 'Kevin', look: 1 }]; say(sim, c.name, 'sail'); }
+    while (sea.fight?.phase !== 'fight' && sim.time < 700) sim.tick(0.1);
+    const { ship } = sea.fight!, hull = HULLS[ship.type], thrown = new Map<number, Set<number>>();
+    let seen = 0;
+    while (sea.fight?.phase === 'fight') {
+      sim.tick(0.1);
+      feed.sync();
+      const at = sea.attitude(ship);
+      mobs.update(0.1, sim.time, feed.people, { herd: [], won: [] }, [new Vector3(at.x, 5, at.z)]);
+      for (const c of crew) if (c.summon) thrown.set(c.id, (thrown.get(c.id) ?? new Set()).add(c.summon.at));
+      for (const a of mobs.all) {
+        const on = fromWorld(at, a);
+        seen++;
+        expect(Math.abs(on.x), `${on.x} ${on.z}`).toBeLessThan(hull.half + 0.5);
+        expect(on.z).toBeGreaterThan(hull.aft - 1);
+        expect(on.z).toBeLessThan(hull.fore + 1);
+        expect(Math.abs(on.y - hull.deck)).toBeLessThan(0.8);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+    expect(thrown.size).toBeGreaterThan(2);
+    // Once in a fight each.
+    expect([...thrown.values()].every((s) => s.size === 1)).toBe(true);
   });
 
   it('are only there near a camera, and never in a crowd', () => {

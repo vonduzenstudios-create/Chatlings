@@ -1,5 +1,6 @@
 import { GOODS, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Mob, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
+import type { SavedFleet } from '../sea/sea';
 import type { Character } from './character';
 import type { SavedProjects } from './projects';
 import { fromOldPace } from './skills';
@@ -50,6 +51,8 @@ export interface SavedCharacter {
 export interface SavedTown {
   /** Seconds that the town has been open, over all its runs. */
   age: number;
+  /** The ships in the harbour, and the one that is being built. */
+  fleet?: SavedFleet;
   /** What smiths made that nobody has bought or fought with yet. */
   forge?: SavedForge;
   /** What the town has built together, and how far it is with the next thing. */
@@ -60,7 +63,7 @@ export interface SavedTown {
 const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'bestLap', 'laid', 'laidFor'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, run: true, heal: true, smith: true, shop: true, build: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true };
 
 /** Marks saves from since skills and levels take much longer. Whoever was saved before that is moved over to it. */
 const NEW_PACE = 2;

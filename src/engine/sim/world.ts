@@ -102,7 +102,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -402,7 +402,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -424,7 +424,10 @@ export function makeWorld(seed = 7): World {
     return made;
   };
   const westwards = coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
-  coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+  // On the way it passes the harbour and the shipyard.
+  const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+  link(east[4], toHarbour);
+  link(east[7], toShipyard);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
@@ -530,7 +533,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     }
   }
   // Landmarks at the edges of the map, to see from afar.
-  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 97, 47.5, -2.4]] as const) {
+  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 193, 49.5, -2.4]] as const) {
     put(model, x, z, { y: z > 40 ? -0.2 : groundHeight(x, z) + 0.05, yaw });
     taken.push({ x, z, room: 6 });
   }

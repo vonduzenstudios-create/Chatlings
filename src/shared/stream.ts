@@ -117,6 +117,8 @@ export interface StreamState {
   /** Null while people are still gathering for a game. */
   board: GameBoard | null;
   brawl: BrawlState | null;
+  /** What a ship's crew is fighting on the main camera. Shown like the bar of a game. */
+  foe: GameBoard['bar'] | null;
   /** The event going on now, best score first. For the arena and for games `endsIn` is 0, because nobody knows. */
   live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */

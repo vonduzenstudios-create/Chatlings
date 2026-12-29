@@ -2,6 +2,7 @@ import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape,
 import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
 import { ICE_SOUNDS } from './ice';
+import { SEA_SOUNDS, underWay } from './sea';
 import { cheering, gasping, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -345,6 +346,7 @@ export const ONE_SHOTS = {
   ...ANIMAL_SOUNDS,
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
+  ...SEA_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -380,6 +382,7 @@ export const LOOPS = {
   growl: (r) => finish(growl(r), 0.8, 0),
   /** A pot on the boil and something in a pan. */
   stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
+  underWay,
   campfire: (r) => crackling(r),
   /** Bellows breathing into coals. */
   hearth: (r) => { const s = 9; return loop(add(shape(filter(noise(s, r), 'band', 330, 0.5), (t) => 0.3 + 0.5 * Math.max(0, Math.sin((t * TAU * 3) / s)) ** 2), crackling(r), 0, 0.5), 1, 0.8); },

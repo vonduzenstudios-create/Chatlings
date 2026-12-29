@@ -2,7 +2,8 @@ import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamU
 import { Director } from './camera/director';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
-import { LocalFeed, type BrawlStatus, type TownFeed } from './feed';
+import { LocalFeed, type BrawlStatus, type TownFeed, type TownStatus } from './feed';
+import type { FightStatus } from './sea/fight';
 import type { Moment } from './sim/sim';
 import type { Scene } from './scene';
 export { RemoteFeed } from './remoteFeed';
@@ -57,7 +58,7 @@ export class Show implements StreamSource {
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
-    this.latest = { time: 0, dayTime: 0, season: '', weather: '', main: NOTHING, alt: NOTHING, title: null, brawl: null, ...feed.status() };
+    this.latest = { time: 0, dayTime: 0, season: '', weather: '', main: NOTHING, alt: NOTHING, title: null, brawl: null, foe: null, ...feed.status() };
   }
 
   /** Move the cameras on by some real seconds, after the town has moved. `townDt` is game time. */
@@ -91,13 +92,13 @@ export class Show implements StreamSource {
       stage.celebration.confetti(centre, feed.time, 5, 600, 14);
     }
     this.shot = shot;
-    stage.update(townDt, feed.time, feed.people, status, [director.mainCamera.position, director.altCamera.position]);
+    stage.update(townDt, feed.time, feed.people, feed.others, status, [director.mainCamera.position, director.altCamera.position]);
     const age = feed.time - status.opened;
     this.latest = {
       time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(stage.cleared ? 'clear' : weatherKindAt(age)).name,
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
-      upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), population: status.population, project: status.project,
+      upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), foe: director.seaBattle && foeOf(director.seaBattle, status), population: status.population, project: status.project,
     };
   }
 
@@ -135,6 +136,14 @@ export class Show implements StreamSource {
 /** What the screen shows of a street fight. */
 function brawlState({ id, phase, endsAt, about, fighters, winner, taken }: BrawlStatus, time: number): BrawlState {
   return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken };
+}
+
+/** What the screen shows of a fight at sea: how much is left of the enemy, and under that how the crew is doing. */
+function foeOf({ kind, name, strength, foes, crew, hull, packs, ship, result }: FightStatus, { sea }: TownStatus): NonNullable<StreamState['foe']> {
+  const ours = sea.ships.find((s) => s.id === ship)?.name ?? 'The crew', what = kind === 'pirates' ? ['pirate', 'pirates'] : ['arm', 'arms'];
+  const text = result === 'won' ? 'Beaten' : result === 'lost' ? 'Too strong' : `${foes.left} ${what[Number(foes.left !== 1)]} left`;
+  const stake = packs ? `, ${packs} ${packs === 1 ? 'pack' : 'packs'} at stake` : '';
+  return { name: capital(name), value: strength, text, way: { value: Math.min(hull ?? 1, crew.total ? crew.left / crew.total : 0), text: `${ours}: ${crew.left} of ${crew.total} standing${stake}` } };
 }
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);

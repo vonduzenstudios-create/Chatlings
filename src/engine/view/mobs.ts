@@ -29,7 +29,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 interface Point3 { x: number; y: number; z: number }
 interface Shown extends Point3 { kind: MobKind; key: string; handle: number; yaw: number; clip: AnimalClip; speed: number; seen: boolean; until: number }
 /** A mob out of its orb: when that was thrown, and which of its two flashes have been. */
-interface Out extends Shown { since: number; open: boolean; shut: boolean }
+interface Out extends Shown { since: number; open: boolean; shut: boolean; /** The ship it is on, as that lay in the last frame. */ ship: Afloat | null }
+interface Afloat { x: number; z: number; yaw: number }
 
 export class Mobs {
   /** The orbs. */
@@ -111,20 +112,23 @@ export class Mobs {
   private showMobs(people: readonly Person[], eyes: readonly THREE.Vector3[], time: number, dt: number) {
     let orbs = 0;
     for (const p of this.choose(people, eyes)) {
-      const s = p.summon!, { kind, look } = s.mob;
+      const ship = shipUnder(p), s = inWorld(p, ship), { kind, look } = s.mob;
       let a = this.out.get(p.id);
       if (a && a.since !== s.at) {
         this.putAway(a.key, a.handle);
         a = undefined;
       }
       if (!a) {
-        const at = s.caught ?? this.landing(p, s, people);
+        const at = s.caught ?? this.landing(p, s, people, ship);
         // It looks where it is going. At work, it looks at its owner first.
-        a = { ...this.take(kind, look, at.x, at.z, s.charge ? Math.atan2(s.charge.x - p.x, s.charge.z - p.z) : Math.atan2(p.x - at.x, p.z - at.z)), since: s.at, open: time > s.at + ORB.opens + 0.3, shut: false };
+        a = { ...this.take(kind, look, at.x, at.z, s.charge ? Math.atan2(s.charge.x - p.x, s.charge.z - p.z) : Math.atan2(p.x - at.x, p.z - at.z)), since: s.at, open: time > s.at + ORB.opens + 0.3, shut: false, ship };
         a.y = this.floor(at.x, at.z, p.y);
         this.out.set(p.id, a);
       }
       a.seen = true;
+      // A ship takes everything along that stands on it.
+      if (ship && a.ship) this.carry(a, a.ship, ship);
+      a.ship = ship;
       const opens = s.at + ORB.opens, closes = s.until - ORB.back;
       // The orb, on its way out and on its way home.
       const leaves = s.caught ? closes - ORB.opens : s.at + LETS_GO, there = s.caught ? closes : opens;
@@ -142,9 +146,17 @@ export class Mobs {
       if (size === 0) continue;
       if (s.charge) this.charge(a, p, s.charge, opens, people, time, dt);
       else this.settle(a, p, time, dt);
+      if (ship && s.charge) a.y = p.y + (s.charge.y - p.y) * clamp(Math.hypot(a.x - p.x, a.z - p.z) / (Math.hypot(s.charge.x - p.x, s.charge.z - p.z) || 1), 0, 1);
     }
     this.balls.count = this.rings.count = orbs;
     this.balls.instanceMatrix.needsUpdate = this.balls.instanceColor!.needsUpdate = this.rings.instanceMatrix.needsUpdate = true;
+  }
+
+  private carry(a: Out, from: Afloat, to: Afloat) {
+    const turn = to.yaw - from.yaw, x = a.x - from.x, z = a.z - from.z;
+    a.x = to.x + x * Math.cos(turn) + z * Math.sin(turn);
+    a.z = to.z - x * Math.sin(turn) + z * Math.cos(turn);
+    a.yaw += turn;
   }
 
   private flash(at: Shown, kind: MobKind, time: number) {
@@ -163,12 +175,18 @@ export class Mobs {
   }
 
   /** Where the orb opens: right in front of somebody who fights, and out of the way of somebody who works. */
-  private landing(p: Person, { mob, charge }: Summon, people: readonly Person[]): { x: number; z: number } {
+  private landing(p: Person, { mob, charge }: Summon, people: readonly Person[], ship: Afloat | null): { x: number; z: number } {
     const gap = 0.95 + ANIMALS[mob.kind].h * 0.35;
     if (charge) {
       const dx = charge.x - p.x, dz = charge.z - p.z, d = Math.hypot(dx, dz) || 1, by = Math.min(1.3, d * 0.4), side = p.id % 2 ? 1 : -1;
       // Toe to toe there is no room between the two, so it comes in from the side.
-      if (d < 2.4) return { x: p.x + (dx * by - dz * 1.3 * side) / d, z: p.z + (dz * by + dx * 1.3 * side) / d };
+      if (d < 2.4) {
+        const from = (s: number) => ({ x: p.x + (dx * by - dz * 1.3 * s) / d, z: p.z + (dz * by + dx * 1.3 * s) / d });
+        if (!ship) return from(side);
+        // On a ship, from the side where there is the most deck.
+        const off = ({ x, z }: { x: number; z: number }) => Math.abs((x - ship.x) * Math.cos(ship.yaw) - (z - ship.z) * Math.sin(ship.yaw));
+        return [from(1), from(-1)].reduce((a, b) => (off(b) < off(a) ? b : a));
+      }
       return { x: p.x + (dx / d) * by, z: p.z + (dz / d) * by };
     }
     const others = people.filter((o) => o.visible && o !== p && Math.abs(o.x - p.x) < 4 && Math.abs(o.z - p.z) < 4), side = p.id % 2 ? 1 : -1;
@@ -253,3 +271,18 @@ export class Mobs {
 }
 
 const keyOf = (kind: MobKind, look: number) => `${kind} ${look % MOB_LOOKS}`;
+
+/** How the ship lies that somebody stands on, or null on land. */
+function shipUnder({ x, z, yaw, deck }: Person): Afloat | null {
+  if (!deck) return null;
+  const way = yaw - deck.yaw, sin = Math.sin(way), cos = Math.cos(way);
+  return { x: x - deck.x * cos - deck.z * sin, z: z + deck.x * sin - deck.z * cos, yaw: way };
+}
+
+/** On board, the spot that a mob charges at is in the ship's own terms. */
+function inWorld({ summon, y, deck }: Person, ship: Afloat | null): Summon {
+  const { charge } = summon!;
+  if (!ship || !charge) return summon!;
+  const sin = Math.sin(ship.yaw), cos = Math.cos(ship.yaw);
+  return { ...summon!, charge: { ...charge, x: ship.x + charge.x * cos + charge.z * sin, y: y + charge.y - deck!.y, z: ship.z - charge.x * sin + charge.z * cos } };
+}

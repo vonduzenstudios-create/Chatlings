@@ -291,6 +291,40 @@ it('names someone only when the main camera has them in view, also after flying 
   expect(flights).toBeGreaterThan(0);
 });
 
+it('takes a fight at sea to the main camera when players are in it, from the first sight to the end', () => {
+  const { sim, feed, director } = film(3);
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  sim.sea.expects = 'pirates';
+  const say = (command: 'birth' | 'sail') => Array.from({ length: 6 }, (_, i) => sim.hear({ userId: `${i}`, name: `Dan${i}`, color: null, command })!);
+  const crew = say('birth');
+  say('sail');
+  while (!crew.some((c) => c.voyage && sim.sea.fight?.ship === c.voyage.ship) && sim.time < 700) sim.tick(STEP);
+  feed.sync();
+  feed.takeMoments();
+  const { id } = sim.sea.fight!, kinds = new Set<string>(), titles = new Set<string>();
+  while (sim.sea.fight?.id === id && !sim.sea.fight.done) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const { kind, subjects } = director.showing('main'), eye = director.mainCamera.position;
+    if (kind.startsWith('sea-')) {
+      kinds.add(kind);
+      expect(director.seaBattle?.id).toBe(id);
+      // Always above the water, and never far from the ship.
+      const at = sim.sea.attitude(sim.sea.fight.ship);
+      expect(eye.y).toBeGreaterThan(-0.4);
+      expect(Math.hypot(eye.x - at.x, eye.z - at.z)).toBeLessThan(130);
+      for (const s of subjects) expect(feed.people[s].aboard).not.toBeNull();
+      expect(director.showing('alt').kind.startsWith('sea-')).toBe(false);
+    }
+    const title = director.title();
+    if (title) titles.add(title.text);
+  }
+  expect(kinds.size).toBeGreaterThan(4);
+  expect([...kinds].at(-1)).toMatch(/^sea-(over|lost)$/);
+  expect([...titles].some((t) => /Pirates beaten|overpowered/.test(t))).toBe(true);
+});
+
 it('turns to what the town has just finished building, and stays until everybody could read the plaque', () => {
   for (const id of ['guesthouse', 'footbridge', 'watchtower', 'library', 'skytower'] as const) {
     const { sim, feed, director } = film(5);

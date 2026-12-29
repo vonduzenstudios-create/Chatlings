@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { onIsland, type Island } from '../arena/island';
+import { SEA_LEVEL } from '../sea/charts';
 import type { BattleStatus } from '../feed';
 import type { Climate } from '../scene';
 import { groundHeight } from '../sim/land';
@@ -111,7 +112,8 @@ export class Sky {
   follow(camera: THREE.Camera, island: Island) {
     const eye = camera.position, { target } = this.sun;
     const look = camera.getWorldDirection(this.look);
-    if (onIsland(eye.z)) {
+    // Ships sail past it, and want their own shadows.
+    if (onIsland(eye.z) && Math.hypot(eye.x - island.x, eye.z - island.z) < island.r + 70) {
       target.position.set(island.x, 0, island.z);
       if (island.r > SHADOW_REACH) {
         // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
@@ -121,9 +123,9 @@ export class Sky {
       }
     } else {
       // The middle of what it looks at.
-      const ahead = Math.min(SHADOW_REACH * 0.7, look.y < 0 ? (eye.y - groundHeight(eye.x, eye.z)) / -look.y : Infinity);
+      const ahead = Math.min(SHADOW_REACH * 0.7, look.y < 0 ? (eye.y - ground(eye.x, eye.z)) / -look.y : Infinity);
       target.position.copy(eye).addScaledVector(look, ahead);
-      target.position.y = groundHeight(target.position.x, target.position.z);
+      target.position.y = ground(target.position.x, target.position.z);
       // In whole pixels of the shadow map, or their edges would crawl.
       const turn = this.turn.setFromRotationMatrix(this.light.lookAt(this.sunDirection, NOWHERE, UP));
       const p = target.position.applyQuaternion(this.back.copy(turn).invert());
@@ -131,7 +133,8 @@ export class Sky {
       p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
-    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130));
+    // Out at sea and overseas it has to come along.
+    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130));
     this.dome.position.set(eye.x * k, 0, eye.z * k);
     // Clearer air over a large island, or the far side of it would never be seen.
     const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;
@@ -200,3 +203,6 @@ export class Sky {
     s.sunDirection.value.copy(this.sunDirection);
   }
 }
+
+/** The ground, or the water over it. */
+const ground = (x: number, z: number) => Math.max(SEA_LEVEL, groundHeight(x, z));

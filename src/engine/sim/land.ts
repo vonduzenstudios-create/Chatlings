@@ -1,4 +1,5 @@
 import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
@@ -67,6 +68,12 @@ export const placeIsland = (next: Island) => { island = next; };
 export function groundHeight(x: number, z: number): number {
   const isle = island.heightAt(x, z);
   if (isle > -4) return isle;
+  const far = farHeight(x, z);
+  if (far > -4) return far;
+  return x < EAST_COAST - 20 ? mainland(x, z) : lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x));
+}
+
+function mainland(x: number, z: number): number {
   const gulls = isleAt(x, z);
   if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));

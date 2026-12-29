@@ -6,7 +6,7 @@ import type { Tools } from './tools';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Running', 'Taming',
+  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Sailing', 'Running', 'Taming',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 
@@ -17,7 +17,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'run' | 'heal' | 'smith' | 'shop' | 'build';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -35,6 +35,9 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   tame: [{ skill: 'Taming', pace: 1 }],
   /** Also on the road, for as long as they have a pack on their back. */
   pack: [{ skill: 'Hauling', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
+  /** Also at sea. In the harbour they pick things up from the old hands. */
+  sail: [{ skill: 'Sailing', pace: 1 }],
+  ship: [{ skill: 'Building', pace: 1 }],
   run: [{ skill: 'Running', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
   heal: [{ skill: 'Healing', pace: 1 }],
   smith: [{ skill: 'Smithing', pace: 1 }],

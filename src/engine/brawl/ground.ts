@@ -1,3 +1,4 @@
+import { QUAY } from '../sea/charts';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
 import { fromLine } from '../sim/curve';
@@ -13,7 +14,7 @@ import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type
 export type Point = { x: number; z: number };
 
 const CELL = 0.5;
-const X0 = -130, Z0 = -204, X1 = 130, Z1 = 118;
+const X0 = -130, Z0 = -204, X1 = 182, Z1 = 118;
 const COLUMNS = Math.ceil((X1 - X0) / CELL), ROWS = Math.ceil((Z1 - Z0) / CELL);
 /** Half the width of a person. */
 const BODY = 0.35;
@@ -23,7 +24,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'hurdle', 'track_arch', 'bridge_span', 'bridge_ramp']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'track_arch', 'bridge_span', 'bridge_ramp']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -158,6 +159,7 @@ function height(x: number, z: number): number | null {
   }
   // The level middle of town, where nearly everybody is.
   if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
+  if (x > QUAY.x0 - BODY && x < QUAY.x1 + BODY && z > QUAY.z0 - BODY) return x > QUAY.x0 + BODY && x < QUAY.x1 - BODY && z < QUAY.z1 - BODY ? QUAY.y : null;
   // The deck of the trade post. Only its north side is low enough to step onto.
   if (onQuay(x, z, BODY) && z > PLOTS.depot.gate.z) return onQuay(x, Math.max(z, PLOTS.depot.z), -BODY) ? PLOTS.depot.y : null;
   if (z > SHORE_Z + 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;

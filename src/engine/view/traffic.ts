@@ -13,6 +13,8 @@ const LANE = 1.25;
 /** How much of the way before and after a corner goes into turning. */
 const CORNER = 4.5;
 const PATIENCE = 14;
+/** How far boats go along the coast. */
+const WEST = -250, EAST = 50;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
@@ -144,10 +146,12 @@ export class Traffic {
       });
     });
     this.boats.forEach((b, i) => {
-      // Out of sight on one side, back in on the other.
-      const x = b.speed ? ((((b.x + b.speed * time + 260) % 520) + 520) % 520) - 260 : b.x;
+      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east.
+      const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;
+      const x = b.speed ? (back ? 2 * EAST - WEST - far : WEST + far) : b.x, turned = b.speed ? Math.min(1, (back ? far - (EAST - WEST) : far) / 14) : 1;
+      const yaw = b.yaw + (back ? Math.PI * turned : -Math.PI * (1 - turned)) * Number(b.speed > 0);
       const y = SEA_LEVEL + Math.sin(time * 0.9 + i * 2) * 0.07;
-      this.field.move(b.handle, { x, y, z: b.z, yaw: b.yaw + Math.sin(time * 0.3 + i) * 0.03 });
+      this.field.move(b.handle, { x, y, z: b.z, yaw: yaw + Math.sin(time * 0.3 + i) * 0.03 });
     });
     const round = (time * TRAWLS.speed) / TRAWLS.along;
     this.field.move(this.trawler, {

@@ -26,10 +26,10 @@ describe('at night', () => {
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);
-    // The last of them come all the way from the forest, or the scrapyard.
+    // Some are still on their way, from as far as the villages along the coast.
     until(sim, 3.5);
     const beds = sim.characters.filter(inBed);
-    expect(beds.length).toBeGreaterThan(30);
+    expect(beds.length).toBeGreaterThan(26);
     expect(beds.length).toBeLessThan(47);
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);

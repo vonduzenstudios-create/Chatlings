@@ -145,6 +145,14 @@ export const MODELS = {
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
 
+  // The harbours and the shipyard. All of them have the water towards +z.
+  /** Its boards are 0.5 m up, like those of the jetty. */
+  harbour_quay: { w: 48, d: 13.6, h: 1, solid: false },
+  jetty: { w: 4.2, d: 29, h: 3, solid: false },
+  slipway: { w: 34, d: 18, h: 6.1, solid: false },
+  timber_stack: { w: 2.1, d: 4, h: 1.2, solid: false },
+  harbour_crane: { w: 2.4, d: 6.4, h: 6.4, solid: false },
+  harbour_office: { w: 6.2, d: 5.4, h: 11, solid: true, anchors: { door: [{ x: 0.1, y: 0.14, z: 2.6 }] } },
   // Trade. People walk on top of the quay. `stand` at a table is where two of them tie up their packs, facing -z.
   quay: { w: 22, d: 11, h: 2.2, solid: false },
   trade_shed: { w: 8.8, d: 4.2, h: 4.6, solid: true },

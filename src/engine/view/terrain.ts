@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { HILL, hillAt } from '../sim/cheeseHill';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
@@ -17,7 +18,7 @@ export { groundHeight, placeIsland };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
-export const SEA_LEVEL = -0.5;
+export { SEA_LEVEL };
 export const KERB = 0.012;
 export const ROAD = 0.02;
 
@@ -71,6 +72,9 @@ function ground(): THREE.BufferGeometry {
     color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+    // The coast in the east.
+    color.lerp(SAND, smooth(EAST_COAST - 16, EAST_COAST - 9, x + n * 3));
+    color.lerp(WET_SAND, smooth(EAST_COAST - 6, EAST_COAST - 2, x));
     const hill = hillAt(x, z);
     if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
     // Cheese Hill is mown in bands, light and dark.
@@ -336,7 +340,7 @@ const SEA_VERTEX = /* glsl */ `
   }
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.);
-    float calm = smoothstep(${SHORE_Z.toFixed(1)} - 1., ${SHORE_Z.toFixed(1)} + 9., world.z);
+    float calm = smoothstep(${SHORE_Z.toFixed(1)} - 1., ${SHORE_Z.toFixed(1)} + 9., max(world.z, world.x - ${(EAST_COAST - SHORE_Z).toFixed(1)}));
     lift = wave(world.xz) * mix(.35, 1. + swell * .8, calm);
     world.y += lift;
     spot = world.xyz;
@@ -363,7 +367,13 @@ const SEA_FRAGMENT = /* glsl */ `
     vec2 off = spot.xz - isle.xy;
     float way = atan(off.x, off.y);
     // The same outline as shoreAt in src/engine/arena/island.ts.
+    // The coast east of the mountains, and open sea beyond it.
+    out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
     out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    // And farShoreAt in src/engine/sea/charts.ts.
+    out_ = min(out_, length(off) - ${FARHAVEN.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
     out_ = min(out_, distance(spot.xz, vec2(${ISLE.x.toFixed(1)}, ${ISLE.z.toFixed(1)})) - ${ISLE.r.toFixed(1)});
     vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.));
     color = mix(color, vec3(dot(color, vec3(.3, .5, .2))) * vec3(.82, .95, 1.), grey * .6) * light;
@@ -508,6 +518,9 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   const isle = new THREE.Mesh(new THREE.BufferGeometry(), matte);
   isle.receiveShadow = true;
   object.add(isle);
+  const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
+  farhaven.receiveShadow = true;
+  object.add(farhaven);
   const settle = (next: Island) => {
     placeIsland(next);
     isle.geometry.dispose();
@@ -523,7 +536,14 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     object.add(m);
   };
   water(0, north + 360, 640, 720, 4);
-  for (const side of [-1, 1]) water(side * 768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  // The ships' lanes to the east, all the way round the island overseas, and the bay north of them.
+  const lanes = { x0: 320, x1: 820, z1: 220 }, wide = lanes.x1 - lanes.x0, bay = 400;
+  water((lanes.x0 + lanes.x1) / 2, (north + lanes.z1) / 2, wide, lanes.z1 - north, 4);
+  water((lanes.x0 + lanes.x1) / 2 + 10, north - 60, wide - 20, 120, 4);
+  water((lanes.x0 + lanes.x1) / 2 + 10, north - 120 - (bay - 120) / 2, wide - 20, bay - 120, 20, SEA_LEVEL - 0.12);
+  water(lanes.x1 + 199, (north - bay + lanes.z1) / 2, 398, lanes.z1 - north + bay, 20, SEA_LEVEL - 0.12);
+  water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
   water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms, settle };
 }

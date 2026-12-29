@@ -31,7 +31,7 @@ export interface Summon {
   /** When the orb was thrown, and when it is all over. */
   at: number;
   until: number;
-  /** In a battle: who it goes for, or just where, and when it hits. */
+  /** In a battle: who it goes for, or just where, and when it hits. On board a ship that is in the ship's own terms, so that it comes along. */
   charge: { foe: number | null; x: number; y: number; z: number; lands: number; done: boolean } | null;
   /** Just won over, right here, and about to see its orb for the first time. */
   caught: Point | null;
@@ -40,7 +40,7 @@ export interface Summon {
 export const gradeOf = ({ kind }: Pick<Mob, 'kind'>) => GRADES.indexOf(MOBS[kind].grade);
 
 /** Work that a mob can come along to. The rest is too short, too quiet, or has animals enough. */
-const WORK = new Set<Activity>(['fish', 'train', 'mine', 'chop', 'cook', 'work', 'smith', 'build']);
+const WORK = new Set<Activity>(['fish', 'train', 'mine', 'chop', 'cook', 'work', 'smith', 'build', 'ship']);
 
 const isUseful = (mob: Mob, activity: Activity) => {
   const { gift } = MOBS[mob.kind];

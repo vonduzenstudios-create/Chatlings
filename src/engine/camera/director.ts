@@ -6,6 +6,8 @@ import type { Spot } from '../arena/report';
 import { circleAt } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
+import { FARHAVEN_NAME } from '../sea/charts';
+import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_TRAIN } from '../sim/riders';
 import { trainIn } from '../sim/transit';
@@ -20,6 +22,7 @@ import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
+import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
@@ -31,7 +34,7 @@ import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto,
  * The other camera shows whatever the main one doesn't, and only ever cuts.
  * While an event is on, the main camera films nothing else, from its opening to its winner,
  * and the other camera keeps an eye on the rest of the town. In an arena battle it also finds other fighters.
- * Between events, a street fight takes the main camera and keeps it until the winner has had their cheer.
+ * Between events, a fight at sea takes the main camera from the first sight of the enemy until it is won or lost, and a street fight takes the main camera and keeps it until the winner has had their cheer.
  */
 
 interface Shot {
@@ -51,6 +54,8 @@ interface Shot {
   opening?: string;
   /** The street fight that this is about. */
   brawl?: number;
+  /** The fight at sea that this is about. */
+  sea?: number;
   /** What was going on in the arena when this began. */
   story?: string;
   title?: { text: string; note: string };
@@ -64,7 +69,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, run: 3, rescue: 5, forge: 6, built: 25 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -81,6 +86,10 @@ const TITLE_ROOM = 0.1;
 const UNSEEN_MATTERS = 300;
 /** Leave a fighter for a scene that is this much better. */
 const BETTER = 26;
+/** Seconds between two fights at sea on the main camera, unless there are players in one. */
+const SEA_RESTS = 420;
+/** How often a ship under way gets a wide shot. */
+const SAILS = 0.35;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
 
@@ -140,6 +149,10 @@ export class Director {
   private told = { of: -1, titles: new Set<string>() };
   /** The street fight on each camera, and how many shots of it there have been. */
   private following: ({ id: number; shown: number } | null)[] = [null, null];
+  /** The same for a fight at sea, and when the last one was on the main camera. */
+  private afloat: ({ id: number; shown: number } | null)[] = [null, null];
+  private lastAfloat = -SEA_RESTS;
+  private chart = () => ({ sea: this.status.sea, time: this.feed.time });
   private status: TownStatus;
   private trees: readonly TreePlan[];
 
@@ -204,6 +217,7 @@ export class Director {
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
+    if (shot.sea !== undefined) return this.seaMovedOn(op, which);
     // The main camera has just taken over whoever this one was on.
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     // The winner of a battle keeps the camera for as long as they are on the island.
@@ -232,7 +246,7 @@ export class Director {
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !(this.status.battle || this.status.game) || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
     // A newborn, a winner and a find get to finish.
-    if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && this.brawlToFilm(which)) return true;
+    if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && (this.seaFight(which) || this.brawlToFilm(which))) return true;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
@@ -319,7 +333,12 @@ export class Director {
       const shot = this.playShot(op, which);
       if (shot) return shot;
     }
-    const brawl = ['winner', 'built'].includes(this.bestMoment(which)?.moment.kind ?? '') ? null : this.brawlToFilm(which);
+    const next = this.bestMoment(which)?.moment, winner = next?.kind === 'winner' || next?.kind === 'built';
+    // A fight at sea takes long enough to join it after somebody's medal.
+    const sea = winner || (next?.medal && !this.afloat[which]) ? null : this.seaFight(which);
+    if (sea) return this.seaShot(which, sea);
+    this.afloat[which] = null;
+    const brawl = winner ? null : this.brawlToFilm(which);
     if (brawl) return this.brawlShot(which, brawl);
     this.following[which] = null;
     const falling = this.fallsOn(op);
@@ -399,8 +418,10 @@ export class Director {
     for (const w of this.waiting) {
       const { subjects, kind, medal } = w.moment;
       // Winners belong on the main camera, even though the event is over by the time they are named. So do the other medals.
-      if ((kind === 'winner' || kind === 'built' || medal) && which === ALT) continue;
-      if (subjects.some((id) => (taken.includes(id) && !medal) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
+      // Neither waits for the other camera to be done with the same person, or the winner would still be on when their prize comes.
+      const first = kind === 'winner' || medal;
+      if ((first || kind === 'built') && which === ALT) continue;
+      if (subjects.some((id) => (taken.includes(id) && !first) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
     return best;
@@ -429,6 +450,7 @@ export class Director {
     if (m.kind === 'built') return this.builtShot(m);
     if (m.kind === 'timber') return this.timberShot(m) ?? this.personShot(op, m.subjects.slice(0, 2), () => m.caption, m.score);
     if (m.kind === 'loot') return this.lootShot(op, m);
+    if (m.kind === 'ship') return this.shipShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
     const ids = [...m.subjects], first = people[ids[0]], { pose } = first;
     const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length ? m.caption : sentence(first)), m.score);
     if (shot && ids.length > 1) {
@@ -562,6 +584,76 @@ export class Director {
 
   /** The street fight on the main camera. */
   get brawl(): BrawlStatus | null { return this.status.brawls.find((b) => b.id === this.ops[MAIN].shot?.brawl) ?? null; }
+
+  // --- At sea -------------------------------------------------------------
+
+  /** The fight at sea, if it belongs on this camera now. The rules are those for street fights. */
+  private seaFight(which: number): FightStatus | null {
+    const { fight, ships } = this.status.sea;
+    if (!fight || (which === MAIN && this.covering)) return null;
+    if (this.ops[1 - which].shot?.sea === fight.id || (which === ALT && !this.covering)) return null;
+    const age = this.feed.time - fight.phaseAt;
+    if (fight.phase === 'over' && age > SEA_FIGHT_OVER) return null;
+    if (this.afloat[which]?.id === fight.id) return fight;
+    // Nobody leaves a street fight for it, and it is too late to join one that is over.
+    if (fight.phase === 'over' || (this.ops[which].shot?.brawl !== undefined && this.brawlToFilm(which)) || !ships.some((s) => s.id === fight.ship)) return null;
+    return this.now - this.lastAfloat > SEA_RESTS || this.feed.people.some((p) => p.aboard === fight.ship && p.player) ? fight : null;
+  }
+
+  private seaMovedOn({ shot, age }: Operator, which: number): boolean {
+    const f = this.seaFight(which);
+    if (!f || f.id !== shot!.sea) return true;
+    if (f.phase === 'over' && shot!.kind !== 'sea-over' && shot!.kind !== 'sea-lost') return this.feed.time - f.phaseAt > LAST_BROADSIDE;
+    if (f.phase === 'fight' && shot!.story === 'sighted') return true;
+    // Whoever we followed was knocked out or thrown overboard.
+    if (f.phase === 'fight' && age > 2.5 && shot!.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].pose === 'floored')) return true;
+    return age >= shot!.seconds;
+  }
+
+  private seaShot(which: number, f: FightStatus): Shot {
+    const before = this.afloat[which], shown = before?.id === f.id ? before.shown : 0;
+    this.afloat[which] = { id: f.id, shown: shown + (f.phase === 'fight' ? 1 : 0) };
+    if (which === MAIN) this.lastAfloat = this.now;
+    const kind = fightPart(f, shown, this.feed.time), { rig, seconds, subjects } = fightRig(kind, this.around, this.chart, f, this.feed.others);
+    // The news of it has done its job, and what it says at the end goes over the picture.
+    const news = this.waiting.filter(({ moment: m }) => m.kind === 'ship' && m.ship!.id === f.ship);
+    this.waiting = this.waiting.filter((w) => !news.includes(w));
+    const ship = this.status.sea.ships.find((s) => s.id === f.ship)?.name ?? 'the ship';
+    return {
+      kind, sea: f.id, subjects, rig, seconds, weight: 95, wide: false, tagRange: 26, story: f.phase, title: news.map((w) => w.moment.title).filter(Boolean).at(-1),
+      place: () => 'At sea',
+      caption: () => {
+        const now = this.status.sea.fight, them = f.kind === 'kraken' ? 'The kraken' : f.name;
+        if (now?.id !== f.id || now.result) return (now?.result ?? f.result) === 'lost' ? `${them} was too strong for ${ship}` : `The crew of ${ship} has won`;
+        const p = this.feed.people[subjects[0]];
+        return now.phase === 'sighted' ? (f.kind === 'kraken' ? `Something stirs beneath ${ship}` : `${them} is after ${ship}`) : p ? sentence(p) : `${them} against ${now.crew.total === 1 ? 'a lone sailor' : `a crew of ${now.crew.total}`}`;
+      },
+    };
+  }
+
+  /** The fight at sea on the main camera. */
+  get seaBattle(): FightStatus | null {
+    const { fight } = this.status.sea;
+    return fight && this.ops[MAIN].shot?.sea === fight.id ? fight : null;
+  }
+
+  /** A launch, a departure or an arrival. */
+  private shipShot(m: Moment): Shot | null {
+    const { id, what } = m.ship!, scene = sceneRig(this.chart, id, what);
+    return scene && { kind: `ship-${what}`, subjects: [], ...scene, weight: m.score, wide: false, tagRange: 40, title: m.title, place: () => m.place, caption: () => m.caption };
+  }
+
+  /** A ship on the open sea with people on it. */
+  private sailShot(op: Operator): Shot | null {
+    if (this.ops.some((o) => o.shot?.kind.startsWith('sail-'))) return null;
+    const { random } = this.around, { sea } = this.status;
+    const ships = sea.ships.filter((s) => s.crew && s.id !== sea.fight?.ship && (s.stage === 'crossing' || s.stage === 'returning')).map((s) => ({ s, key: random() * (3 + s.crew) })).sort((a, b) => b.key - a.key);
+    const ship = ships[0]?.s, view = ship && sailRig(this.around, this.chart, ship.id, op.shot?.kind);
+    return view ? {
+      ...view, subjects: [], weight: 20, wide: true, tagRange: 40, place: () => 'At sea',
+      caption: () => `${ship.name} is ${ship.stage === 'crossing' ? `on its way to ${FARHAVEN_NAME}` : 'sailing home'} with ${ship.crew} aboard`,
+    } : null;
+  }
 
   // --- The arena ----------------------------------------------------------
 
@@ -754,6 +846,10 @@ export class Director {
     const { random } = s;
     const p = this.feed.people[ids[0]];
     const seconds = 8 + random() * 5;
+    if (p.aboard !== null) {
+      const rig = deckRig(s, this.chart, p.id, this.feed.others, { seconds });
+      return rig && { kind: 'deck', subjects: ids.slice(0, 1), rig, seconds, weight, place: () => p.place, caption, tagRange: 20, wide: false };
+    }
     const turn = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.07);
     const f = focusOf(s, ids, new THREE.Vector3());
 
@@ -811,6 +907,10 @@ export class Director {
     const { random } = this.around;
     const covering = this.covering && which === MAIN;
     if (covering && this.status.battle) return this.islandShot(op);
+    if (!covering && random() < SAILS) {
+      const sail = this.sailShot(op);
+      if (sail) return sail;
+    }
     if (covering && this.play) return this.playShot(op, which);
     // Between events the main camera mostly takes to the air.
     if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();

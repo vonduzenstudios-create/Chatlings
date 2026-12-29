@@ -2,7 +2,7 @@ import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
-  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'heal'
+  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs'
   | 'run' | 'race' | 'tame';
@@ -26,6 +26,8 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cook: { ready: true, activity: 'cook', help: 'Cook what you caught' },
   eat: { ready: true, activity: 'eat', help: 'Have a meal to learn faster, then carry on' },
   pack: { ready: true, activity: 'pack', help: 'Pack up what you gathered, sell it in a far-off land' },
+  sail: { ready: true, activity: 'sail', help: 'Join a crew, take a pack overseas and fight off whatever comes' },
+  ship: { ready: true, activity: 'ship', help: 'Help build the next ship at the shipyard' },
   heal: { ready: true, activity: 'heal', help: 'Be a medic: run out with a stretcher when somebody is knocked out' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },

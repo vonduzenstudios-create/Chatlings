@@ -1,4 +1,8 @@
-import { levelAt } from '../shared';
+import { levelAt, noGear } from '../shared';
+import { withFeatures } from '../models/people/looks';
+import { onShip } from './sea/charts';
+import { PIRATE_SHIP, STRANGERS } from './sea/fight';
+import type { SeaStatus } from './sea/sea';
 import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
@@ -27,6 +31,8 @@ export type Pose =
   | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat'
   /** Walking with a trade pack on the back, and tying one up. */
   | 'haul' | 'pack'
+  /** At the shipyard. */
+  | 'hammer'
   /** At the forge. `quench` is a glowing blade going into the water, at the end of every piece. */
   | 'smith' | 'quench' | 'build'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
@@ -58,6 +64,9 @@ export interface Person {
   level: number;
   x: number; y: number; z: number;
   yaw: number;
+  /** The ship they are on, and where on it, in the ship's own terms. Null on land and in the water. */
+  aboard: number | null;
+  deck: { x: number; y: number; z: number; yaw: number } | null;
   /** Metres per second right now. */
   speed: number;
   pose: Pose;
@@ -122,6 +131,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   project: ProjectStatus | null;
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
+  /** Every ship, the one at the shipyard, and the fight at sea if there is one. */
+  sea: SeaStatus;
   /** The guard dog at the scrapyard. */
   dog: Dog;
   /** The animals in the meadow, and those that were won over a moment ago. */
@@ -146,6 +157,8 @@ export interface TownFeed {
   readonly time: number;
   /** Indexed by id. */
   readonly people: readonly Person[];
+  /** People who don't live here, such as pirates. Their ids start at STRANGERS, and they are in the order of those. */
+  readonly others: readonly Person[];
   status(): TownStatus;
   takeMoments(): Moment[];
   nextTickerLine(): TickerLine | null;
@@ -153,7 +166,9 @@ export interface TownFeed {
 
 export class LocalFeed implements TownFeed {
   readonly people: Person[] = [];
+  readonly others: Person[] = [];
   private keys: string[] = [];
+  private otherKeys: string[] = [];
 
   constructor(private sim: Sim) { this.sync(); }
 
@@ -162,12 +177,15 @@ export class LocalFeed implements TownFeed {
   /** Copy the simulation's latest state. Call after every tick. */
   sync() {
     const { characters } = this.sim;
+    this.syncOthers();
     for (let i = 0; i < characters.length; i++) {
       const c = characters[i];
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
-      const f = c.arena, m = c.game;
-      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.care ? c.care.speed : c.sneak && !c.social ? c.sneak.speed : c.run && !c.social ? c.run.speed : c.taming && !c.social && !c.show ? c.taming.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
+      const f = c.arena, m = c.game, v = f || m ? null : c.voyage;
+      p.aboard = v?.aboard ? v.ship.id : null;
+      p.deck = v?.aboard ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw } : null;
+      p.speed = f ? f.speed : m ? m.speed : v ? v.speed : c.brawl ? c.brawl.speed : c.care ? c.care.speed : c.sneak && !c.social ? c.sneak.speed : c.run && !c.social ? c.run.speed : c.taming && !c.social && !c.show ? c.taming.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -177,21 +195,41 @@ export class LocalFeed implements TownFeed {
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
-      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
+      const key = `${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
-      p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : null;
+      p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
+      p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
       p.shot = f?.shot ?? m?.shot ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
       // Whoever is called away to an event leaves their pack somewhere safe.
-      p.pack = c.pack && !f && !m && !b && !c.care && this.sim.packs.carries(c) ? c.pack.goods : null;
+      p.pack = c.pack && !f && !m && !b && (v ? v.task !== 'aboard' || this.sim.sea.fight?.ship !== v.ship : !c.care && this.sim.packs.carries(c)) ? c.pack.goods : null;
       p.appearance = { ...c.appearance };
       p.summon = c.summon;
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
+      p.rev++;
+    }
+  }
+
+  private syncOthers() {
+    const { fight } = this.sim.sea, strangers = fight?.strangers ?? [];
+    const own = fight && this.sim.sea.attitude(fight.ship), theirs = strangers.length ? this.sim.sea.pirateAttitude() : null;
+    for (let i = 0; i < Math.max(strangers.length, this.others.length); i++) {
+      const s = strangers[i], p = (this.others[i] ??= stranger(STRANGERS + i));
+      const key = s ? `${fight!.id}|${s.aboard}|${s.pose}|${s.visible}|${s.health}|${s.name}|${s.gear.held}|${s.appearance.topColor}` : '';
+      if (s) {
+        const a = s.aboard === PIRATE_SHIP ? theirs! : own!, at = onShip(a, s);
+        [p.x, p.y, p.z, p.yaw, p.speed] = [at.x, at.y, at.z, s.yaw + a.yaw, s.speed];
+        p.deck = { x: s.x, y: s.y, z: s.z, yaw: s.yaw };
+      }
+      if (key === this.otherKeys[i]) continue;
+      this.otherKeys[i] = key;
+      if (s) Object.assign(p, { name: s.name, aboard: s.aboard, pose: s.pose, visible: s.visible, health: s.health, appearance: s.appearance, gear: s.gear });
+      else p.visible = false;
       p.rev++;
     }
   }
@@ -223,6 +261,7 @@ export class LocalFeed implements TownFeed {
       board: games.board(),
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
+      sea: this.sim.sea.status(),
       project: this.sim.projects.status(),
       dog: { ...this.sim.scrapyard.dog },
       meadow: { herd: this.sim.meadow.herd.map(({ id, kind, look, from, to, at, speed, clip, face }) => ({ id, kind, look, from, to, at, speed, clip, face })), won: this.sim.meadow.won },
@@ -254,7 +293,7 @@ export class LocalFeed implements TownFeed {
   /** Changes with whatever has to be on screen at once: a blow and the health it costs, a dog that barks, or the next part of a game. */
   urgentKey(): string {
     const { game } = this.sim.games;
-    return `${game?.part}${game?.partAt}` + this.sim.scrapyard.dog.mood + this.sim.meadow.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
+    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.meadow.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }
@@ -279,7 +318,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 
 function newPerson(c: Character): Person {
   return {
-    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
+    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, speed: 0,
     pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
@@ -287,9 +326,17 @@ function newPerson(c: Character): Person {
 /** Metres per second. Anybody faster than this is running. */
 const RUNS = 3;
 
-function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
+function stranger(id: number): Person {
+  return {
+    id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, speed: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+  };
+}
+
+function poseOf(c: Character, { time, woodland, packs, sea }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
+  if (c.voyage) return c.voyage.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.care) return c.care.pose;
   if (c.show) return time < c.show.until ? 'show-off' : 'cheer';
@@ -315,6 +362,9 @@ function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     case 'cook': return 'cook';
+    // Until there is a ship on the slip again, there is nothing to hammer on.
+    case 'ship': return sea.yard.busy ? 'hammer' : 'stand';
+    case 'sail': return c.spot?.place === 'depot' ? 'pack' : 'stand';
     case 'pack': return c.spot?.place === 'depot' ? 'pack' : c.pack ? 'sell' : 'stand';
     case 'heal': return c.spot?.bench ? 'cook' : 'tend';
     // Whoever has no anvil waits for one. The last thing they do to every piece is to drop it into the water.

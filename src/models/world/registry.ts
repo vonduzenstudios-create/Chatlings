@@ -6,6 +6,7 @@ import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
 import * as M from './clinic';
 import * as F from './forest';
+import * as Q from './harbour';
 import * as H from './houses';
 import * as Forge from './forge';
 import * as K from './kitchen';
@@ -154,6 +155,12 @@ export const RECIPES: Record<ModelId, Recipe> = {
   yard_gate: { build: Y.yardGate },
   dog_house: { build: Y.dogHouse },
 
+  harbour_quay: { build: Q.quay },
+  jetty: { build: Q.jetty },
+  slipway: { build: Q.slipway },
+  timber_stack: { build: Q.timberStack },
+  harbour_crane: { build: Q.harbourCrane },
+  harbour_office: { build: Q.harbourOffice, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f6f73 }) },
   quay: { build: Trade.quay },
   trade_shed: { build: Trade.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
   pack_table: { build: Trade.packTable },

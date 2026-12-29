@@ -1,5 +1,7 @@
 import type { TickerLine } from '../shared';
 import type { Person, TownFeed, TownStatus } from './feed';
+import { type Attitude, onShip } from './sea/charts';
+import { attitudeById, STRANGERS } from './sea/fight';
 import type { Moment } from './sim/sim';
 import { unpackPlaces, type PageMessage, type Place, type TownMessage } from './wire';
 
@@ -13,12 +15,14 @@ const LINES_AHEAD = 2;
 export class RemoteFeed implements TownFeed {
   time = 0;
   readonly people: Person[] = [];
+  readonly others: Person[] = [];
   onStatus?: (connected: boolean) => void;
   private rate = 1;
   private townTime = 0;
   private run: string | null = null;
-  private glides: { from: Place; to: Place; t: number }[] = [];
-  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, game: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, meadow: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
+  /** By id. */
+  private glides = new Map<number, { from: Place; to: Place; t: number }>();
+  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, game: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, meadow: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
   private moments: Moment[] = [];
   private lines: TickerLine[] = [];
   private asked = 0;
@@ -51,11 +55,14 @@ export class RemoteFeed implements TownFeed {
         break;
       case 'people':
         for (const p of m.people) {
-          const known = this.people[p.id];
-          if (known) {
-            const { x, y, z, yaw, speed } = known;
-            Object.assign(known, p, { x, y, z, yaw, speed });
-          } else this.people[p.id] = p;
+          const [list, i] = this.listOf(p.id), known = list[i];
+          if (!known) list[i] = p;
+          else {
+            const { x, y, z, yaw, speed, deck, aboard } = known;
+            // Stepping onto a ship or off it changes what their place is measured from.
+            if (aboard !== p.aboard) this.glides.delete(p.id);
+            Object.assign(known, p, { x, y, z, yaw, speed }, aboard === p.aboard ? { deck } : {});
+          }
         }
         this.ready();
         break;
@@ -68,15 +75,20 @@ export class RemoteFeed implements TownFeed {
     }
   }
 
+  /** Strangers are kept apart from the people of the town. */
+  private listOf(id: number): [Person[], number] { return id >= STRANGERS ? [this.others, id - STRANGERS] : [this.people, id]; }
+
   private shift(data: ArrayBuffer) {
     const { time, places } = unpackPlaces(data);
     this.townTime = time;
     for (const to of places) {
-      const p = this.people[to.id];
+      const [list, i] = this.listOf(to.id), p = list[i];
       if (!p) continue;
       p.speed = to.speed;
-      if (Math.hypot(to.x - p.x, to.z - p.z) > TELEPORT) Object.assign(p, to);
-      this.glides[to.id] = { from: { id: p.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: p.speed }, to, t: 0 };
+      // On a ship, their place is measured from the ship.
+      const at = p.deck ?? p;
+      if (Math.hypot(to.x - at.x, to.z - at.z) > TELEPORT) [at.x, at.y, at.z, at.yaw] = [to.x, to.y, to.z, to.yaw];
+      this.glides.set(to.id, { from: { id: p.id, x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: p.speed }, to, t: 0 });
     }
   }
 
@@ -87,16 +99,31 @@ export class RemoteFeed implements TownFeed {
     const next = this.time + dt * this.rate;
     // Drift back into step with the town, unless we are far behind it.
     this.time = Math.abs(this.townTime - next) > 1 ? this.townTime : next + (this.townTime - next) * 0.05;
-    for (const [id, g] of this.glides.entries()) {
-      if (!g || g.t >= 1) continue;
+    for (const [id, g] of this.glides) {
+      if (g.t >= 1) continue;
       g.t = Math.min(1, g.t + dt / GLIDE);
-      const p = this.people[id];
+      const [list, i] = this.listOf(id), p = list[i].deck ?? list[i];
       p.x = g.from.x + (g.to.x - g.from.x) * g.t;
       p.y = g.from.y + (g.to.y - g.from.y) * g.t;
       p.z = g.from.z + (g.to.z - g.from.z) * g.t;
       p.yaw = g.from.yaw + Math.atan2(Math.sin(g.to.yaw - g.from.yaw), Math.cos(g.to.yaw - g.from.yaw)) * g.t;
     }
+    this.carry();
     return Math.max(0, this.time - before);
+  }
+
+  /** Ships take everybody along who is aboard. */
+  private carry() {
+    const { sea } = this.latest, where = new Map<number, Attitude | null>();
+    if (!sea.ships.length) return;
+    for (const list of [this.people, this.others]) for (const p of list) {
+      if (!p?.deck || p.aboard === null) continue;
+      let a = where.get(p.aboard);
+      if (a === undefined) where.set(p.aboard, (a = attitudeById(p.aboard, sea, this.time)));
+      if (!a) continue;
+      Object.assign(p, onShip(a, p.deck));
+      p.yaw = a.yaw + p.deck.yaw;
+    }
   }
 
   tellOnScreen(shown: { main: number[]; alt: number[] }) { this.send({ type: 'on-screen', ...shown }); }
