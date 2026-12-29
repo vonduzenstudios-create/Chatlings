@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { Field, Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { DECK, inHeap, rackAt, RACK_ROOM, STAND, TAIL, tailAt, WHALE, type TriathlonFacts } from '../../games/triathlon/course';
+import { DECK, FROM, inHeap, rackAt, RACK_ROOM, STAND, TAIL, tailAt, WHALE, type TriathlonFacts } from '../../games/triathlon/course';
 import { rowSeats } from '../../sim/seats';
 import type { Audience } from '../audience';
+import { hostInStadium, type StadiumEvent } from '../stadium';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
 
@@ -34,6 +35,19 @@ interface Bike {
 
 const turnBy = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
+/** The stadium follows the race on its board, and gets to its feet once the first of them come round the town. */
+function atTheFinish(time: number, game: GameStatus, people: readonly Person[]): StadiumEvent {
+  const facts = game.facts as TriathlonFacts | null | undefined;
+  if (!facts || time < facts.goAt) return { mood: 0.18, lines: ['TRIATHLON', `${game.entered.toLocaleString('en')} at Whale Bay`] };
+  const { lead, wonAt, front } = facts, left = FROM.finish - lead;
+  if (left > FROM.finish - FROM.track) return { mood: 0.2, lines: ['TRIATHLON', lead < FROM.fetch ? 'In the water' : lead < FROM.ride ? 'At the bikes' : 'On the road'] };
+  return {
+    mood: wonAt !== null ? (time < wonAt + 14 ? 1 : 0.5) : Math.max(0.25, left < 130 ? 1 - left / 260 : 0),
+    lines: [wonAt !== null ? 'FINISH' : `${Math.ceil(left / 10) * 10} m`, ...front.map((id, i) => `${i + 1}  ${people[id]?.name ?? ''}`)],
+    racing: true,
+  };
+}
+
 export class TriathlonView implements GameView {
   readonly object = new THREE.Group();
   private puffs = new Puffs();
@@ -60,6 +74,7 @@ export class TriathlonView implements GameView {
     let mood = game ? 0.2 : 0.04;
     if (facts) mood = time < facts.goAt ? 0.4 : facts.blow && time - facts.blow.at < 3 ? 1 : Math.max(0.2, 0.9 - (time - facts.goAt) / 60);
     this.audience.cheer(this.stand, mood);
+    hostInStadium(game && atTheFinish(time, game, people));
     if (!game) {
       for (const b of this.bikes.values()) this.field.remove(b.handle);
       this.bikes.clear();

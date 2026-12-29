@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { RING } from '../games/bulls/ring';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
@@ -7,7 +8,7 @@ import { PIT } from '../sim/titansPit';
 /** Between the start and the far side of the whale. */
 const BAY = { x: -62, z: 92 };
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works, or Whale Bay. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works, the home straight, the sand of the Bullring, or Whale Bay. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -34,6 +35,9 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
   // The lamps along the deck of Whale Bay, on the swimmers and the whale.
   { from: new THREE.Vector3(BAY.x, 58, BAY.z), at: new THREE.Vector3(BAY.x, 0, BAY.z), color: '#dcebff', power: 1.7, cone: 0.85, seen: [100, 70], own: 45, night: true, aside: 30 },
+  // The floodlights of the Town Stadium, and all the lamps in the arches of the Bullring.
+  { from: new THREE.Vector3(112, 62, -26), at: new THREE.Vector3(114, 4, -30), color: '#fff0d8', power: 1.7, cone: 0.72, seen: [112, 80], own: 30, night: true, aside: 24 },
+  { from: new THREE.Vector3(RING.x, 52, RING.z), at: new THREE.Vector3(RING.x, 3, RING.z), color: '#ffc98a', power: 2, cone: 0.7, seen: [130, 80], own: 34, night: true, aside: 20 },
 ];
 
 interface Lamp { fight: BrawlStatus; strength: number }

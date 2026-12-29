@@ -30,9 +30,9 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
 const CROWS = onItsOwn(PLOTS.crowfield, 22), GREEN = onItsOwn(PLOTS.green, 24);
-/** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 /** The way into the stadium, the track through it and the foot of its tower. */
 const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
+/** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
@@ -109,7 +109,9 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
-  // It passes close to the stadium, which has to stay level right up to its corners.
+  // Where it climbs beside the running track, that stays level all the same.
+  if (rail && track) h = lerp(GRASS, h, smooth(VERGE, 10, track.d));
+  // It passes close to the stadium, which has to stay level right up to its corner.
   if (rail && x > 85 && x < 127) h = lerp(GRASS, h, smooth(0, 5, outside(STADIUM, x, z)));
   // It passes right behind the low stands of the Titans' Pit, on top of a cliff.
   if (rail) h = lerp(GRASS, h, besidePit(x, z));

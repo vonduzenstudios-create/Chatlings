@@ -3,8 +3,8 @@ import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import { GO, type RaceFacts } from '../../games/race/race';
 import { ahead, HURDLES, LAP, onTrack, RAILWAY, trackAt } from '../../run/track';
-import { aboveGround, type Rig, type Surroundings } from '../rigs';
-import type { GameCamera } from './index';
+import { aboveGround, glide, type Rig, type Surroundings } from '../rigs';
+import { comeDown, type GameCamera } from './index';
 
 /**
  * How the town race is filmed: mostly from the track itself, just in front of whoever leads, because nothing stands in the way there.
@@ -158,10 +158,14 @@ function helicopter(g: GameStatus, s: Surroundings, behind: boolean): Rig {
 const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'runner' : 'runners'}`;
 const place = PLACE_NAMES.track;
 const LINE_UP = GO - 3.6;
+const MEETS = { eye: at(12.5, 2.6, 3), at: at(-4, 0, 2.6), place };
 
 export const RACE_CAMERA: GameCamera = {
-  // Over the hills behind the stadium, over the gate, and down to the people under the arch.
-  meets: { eye: at(12.5, 2.6, 3), at: at(-4, 0, 2.6), place, from: { x: 72, y: 64, z: -142 }, by: { x: 107.5, y: 31, z: -73 } },
+  meets: MEETS,
+  // Past the flame, with the whole stadium behind it.
+  invites: (seconds) => glide({ eye: { x: 154, y: 34, z: 56 }, at: { x: 121, y: 24, z: 2 } }, { eye: { x: 66, y: 34, z: 46 }, at: { x: 113, y: 14, z: -20 } }, 50, seconds + 1),
+  // Out of the hills behind the stadium, in through the gate, and to the people under the arch.
+  arrives: (seconds) => comeDown(MEETS, seconds, { from: { x: 70, y: 60, z: -150 }, by: { x: 99, y: 8, z: -86 } }),
 
   opening: ({ part }) => (part === 'race' ? null : part),
 

@@ -250,7 +250,7 @@ export const MODELS = {
   stadium_gate: { w: 21, d: 3.4, h: 20.4, solid: false },
   /** 10.4 m free between its posts, and 5.3 m under the board. */
   finish_arch: { w: 14, d: 1.6, h: 14.2, solid: false },
-  /** The shoe on top points at +z. The flame itself is drawn by engine/view/games/race.ts. */
+  /** The shoe on top points at +z. The flame itself is drawn by engine/view/stadium.ts. */
   flame_tower: { w: 11, d: 13, h: 39, solid: false },
 
   // The Bullring, placed by engine/games/bulls/ring.ts. A slice has the sand at -z, and the bull looks at +z.

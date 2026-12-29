@@ -9,7 +9,7 @@ import type { TownSounds } from './town';
 
 /** How far the herd can be heard, in metres. */
 const REACH = 34;
-/** How much faster the band plays by the time they reach the sea. */
+/** How much faster the band plays by the time they reach the ring. */
 const HURRY = 0.2;
 
 export class BullSounds {

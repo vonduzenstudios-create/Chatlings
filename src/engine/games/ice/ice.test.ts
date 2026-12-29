@@ -66,8 +66,8 @@ describe('thin ice', () => {
     expect(JSON.stringify(game.facts()).length).toBeLessThan(4000);
     sim.tick(WON_FOR + 4);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
-    // Nobody was left in the water.
-    expect(sim.characters.every((c) => c.voyage || c.z < SHORE_Z + 25 && c.y > -1.4)).toBe(true);
+    // Nobody was left in the water. The rides on the pier stand in the sea.
+    expect(sim.characters.every((c) => c.voyage || c.activity === 'ride' || c.z < SHORE_Z + 25 && c.y > -1.4)).toBe(true);
   });
 
   it('is all over the ice before the way back breaks up', () => {
