@@ -67,6 +67,12 @@ export interface ChatInput {
   command: CommandName | null;
 }
 
+/** A code from the player website that somebody typed in chat, to show that a character there is theirs. */
+export interface TypedCode {
+  code: string;
+  userId: string;
+}
+
 /** Anywhere chat can come from: Twitch, or the pretend chat used for testing. */
 export interface ChatSource {
   start(): void | Promise<void>;

@@ -16,12 +16,15 @@ const CONTACT = {
   closed: 'The town is closed right now. This is how it was at closing time.',
 };
 
-export function Character({ character: c, contact, note, onWear, onRestyle }: {
+export function Character({ character: c, contact, note, onWear, onRestyle, children }: {
   character: CharacterView;
   contact: Contact;
-  note: string;
-  onWear: (slot: Slot, item: ItemId | null) => void;
-  onRestyle: (part: keyof Appearance, value: string) => void;
+  note?: string;
+  /** Left out when this is not the player's own character, and with it everything that changes one. */
+  onWear?: (slot: Slot, item: ItemId | null) => void;
+  onRestyle?: (part: keyof Appearance, value: string) => void;
+  /** Goes under the clothes. */
+  children?: preact.ComponentChildren;
 }) {
   const [slot, setSlot] = useState<Slot>(USED_SLOTS[0]);
   /** Which shelf of looks is open. Null while choosing clothes. */
@@ -61,27 +64,32 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
                 <span><strong>{number(c.banked)}</strong> in the bank</span>
               </p>
               <Medals medals={c.medals} />
-              {c.coins > 0 && <p>Carried coins can be lost in a street fight. Type <code>!bank</code> to put them away.</p>}
+              {onWear && c.coins > 0 && <p>Carried coins can be lost in a street fight. Type <code>!bank</code> to put them away.</p>}
             </div>
             <div class="now">
               <div>
                 <p class="now-title">{doing(c)}</p>
-                <p>{contact === 'live' ? awakeLine(c) : CONTACT[contact]}</p>
+                <p>{contact === 'live' ? awakeLine(c, !!onWear) : CONTACT[contact]}</p>
               </div>
               {contact === 'live' && c.camera && <span class="on-air">On the {c.camera === 'main' ? 'main' : 'side'} camera now</span>}
             </div>
           </div>
-          <section class="wardrobe" aria-label="Clothes and looks">
-            <div class="modes" role="group" aria-label="Clothes or looks">
-              <button type="button" aria-pressed={!looks} onClick={() => setLookTab(null)}>Clothes</button>
-              <button type="button" aria-pressed={!!looks} onClick={() => setLookTab((tab) => tab ?? 0)}>Looks</button>
-            </div>
-            {looks
+          <section class="wardrobe" aria-label={onRestyle ? 'Clothes and looks' : 'Clothes'}>
+            {onRestyle && (
+              <div class="modes" role="group" aria-label="Clothes or looks">
+                <button type="button" aria-pressed={!looks} onClick={() => setLookTab(null)}>Clothes</button>
+                <button type="button" aria-pressed={!!looks} onClick={() => setLookTab((tab) => tab ?? 0)}>Looks</button>
+              </div>
+            )}
+            {looks && onRestyle
               ? <Looks character={c} tab={lookTab!} onTab={setLookTab} onRestyle={onRestyle} />
               : <Wardrobe character={c} slot={slot} onSlot={setSlot} onWear={onWear} />}
-            <p class="note" role="status">{note || (looks
-              ? `${c.name} can look any way you like, and change as often as you like.`
-              : `Whatever you pick, ${c.name} wears it in the town too.`)}</p>
+            {onWear && (
+              <p class="note" role="status">{note || (looks
+                ? `${c.name} can look any way you like, and change as often as you like.`
+                : `Whatever you pick, ${c.name} wears it in the town too.`)}</p>
+            )}
+            {children}
           </section>
         </div>
       </section>
