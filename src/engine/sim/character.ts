@@ -106,6 +106,9 @@ export interface Character {
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
+  /** The value of what they have put into the town's project, and which project that was. See Projects.built. */
+  laid: number;
+  laidFor: number;
   /** Part of a log cut so far, in work that no tree falls at the end of. */
   split: number;
   spot: Spot | null;

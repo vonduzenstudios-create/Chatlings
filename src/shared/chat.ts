@@ -31,7 +31,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
   smith: { ready: true, activity: 'smith', help: 'Forge ore and logs into weapons, armor and tools' },
   shop: { ready: true, activity: 'shop', help: 'Buy a better tool or armor at the forge, then carry on' },
-  build: { ready: false, activity: null, help: 'Help build the town' },
+  build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   defend: { ready: true, activity: null, help: 'Fight the beast when it attacks the town' },

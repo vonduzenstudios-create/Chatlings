@@ -1,4 +1,5 @@
 import type { PlaceId, Vec3 } from '../../shared';
+import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
@@ -26,6 +27,13 @@ export const PLOTS = {
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
+  // What the town builds together. What stands on these, and when, is in sites.ts.
+  guesthouse: { place: 'guesthouse', x: -75.5, z: 26.4, w: 17, d: 12.2, y: 0, gate: { x: -72.5, z: 19.6 } },
+  bridge: { place: 'bridge', x: -108, z: 48.4, w: 14, d: 5.6, y: -0.3, gate: { x: -108, z: 46.8 } },
+  island: { place: 'island', x: ISLE.x, z: ISLE.z, w: 7, d: 7, y: ISLE.top, gate: { x: ISLE.x, z: ISLE.z - 8.6 } },
+  watchtower: { place: 'watchtower', x: 91.3, z: 24.2, w: 8.6, d: 12.2, y: -0.1, gate: { x: 88.4, z: 19.2 } },
+  library: { place: 'library', x: 45.5, z: -8.1, w: 17, d: 6, y: 0, gate: { x: 45.5, z: -4.4 } },
+  skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

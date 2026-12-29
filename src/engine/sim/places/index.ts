@@ -5,6 +5,7 @@ import { buildClinic } from './clinic';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMine } from './mine';
+import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildScrapyard } from './scrapyard';
 import { buildTradePost } from './tradePost';
 import { buildBarleywick, buildSaltmere } from './villages';
@@ -20,4 +21,10 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.barleywick, build: buildBarleywick },
   { plot: PLOTS.clinic, build: buildClinic },
   { plot: PLOTS.forge, build: buildForge },
+  { plot: PLOTS.guesthouse, build: buildGuestHouse },
+  { plot: PLOTS.bridge, build: buildBridge },
+  { plot: PLOTS.island, build: buildIsland },
+  { plot: PLOTS.watchtower, build: buildWatchtower },
+  { plot: PLOTS.library, build: buildLibrary },
+  { plot: PLOTS.skytower, build: buildSkyTower },
 ];

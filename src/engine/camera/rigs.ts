@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { PLOTS } from '../sim/plots';
+import { ISLE } from '../sim/isle';
+import type { ProjectId } from '../sim/projects';
+import { BRIDGE, SITES } from '../sim/sites';
 import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
@@ -202,6 +205,13 @@ const T = (x: number, y: number, z: number): Vec3 => V(PLOTS.depot.x + x, PLOTS.
 const S = (x: number, y: number, z: number): Vec3 => V(PLOTS.saltmere.x + x, PLOTS.saltmere.y + y, PLOTS.saltmere.z + z);
 const W = (x: number, y: number, z: number): Vec3 => V(PLOTS.barleywick.x + x, PLOTS.barleywick.y + y, PLOTS.barleywick.z + z);
 
+/** Past the front of something that the town builds, closer and lower as it goes. */
+const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } } => {
+  const { x, y, z, yaw, h, r } = SITES[id];
+  const end = (turn: number, away: number, up: number) => ({ eye: V(x + Math.sin(yaw + turn) * away, y + up, z + Math.cos(yaw + turn) * away), at: V(x, y + h * 0.4, z) });
+  return { from: end(from, (r * 2 + 8) * out, h + 3), to: end(to, (r * 1.7 + 5) * out, h * 0.6 + 1.5) };
+};
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   pier: [
@@ -286,6 +296,19 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  guesthouse: [site('guesthouse', 0.7, 0.1)],
+  library: [site('library', -0.6, 0.1)],
+  watchtower: [site('watchtower', 0.6, -0.1)],
+  skytower: [site('skytower', -0.7, 0), site('skytower', 0.8, 0.2)],
+  // From over the sea, with the island beyond, and then along the deck from the sand.
+  bridge: [
+    { from: { eye: V(BRIDGE.x + 22, 9, 58), at: V(BRIDGE.x, 0.5, 72) }, to: { eye: V(BRIDGE.x + 15, 4.5, 64), at: V(BRIDGE.x, 1, 78) } },
+    { from: { eye: V(BRIDGE.x + 6, 6, 42), at: V(BRIDGE.x, 1, 60) }, to: { eye: V(BRIDGE.x + 2.5, 3.6, 47), at: V(BRIDGE.x, 1, 66) } },
+  ],
+  island: [
+    { from: { eye: V(ISLE.x + 27, 11, ISLE.z + 16), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x + 14, 6, ISLE.z + 15), at: V(ISLE.x, 1.4, ISLE.z) } },
+    { from: { eye: V(ISLE.x - 22, 7, ISLE.z - 14), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x - 9, 4.4, ISLE.z - 17), at: V(ISLE.x, 1.2, ISLE.z) } },
   ],
 };
 

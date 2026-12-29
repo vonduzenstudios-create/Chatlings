@@ -3,7 +3,7 @@ import type { Placement } from '../../../shared';
 import { FOOTWAY, HURDLES, LAP, onTrack } from '../../run/track';
 import { groundHeight } from '../land';
 import { ROAD_END_Z } from '../streets';
-import type { PathNode, Spot } from '../world';
+import type { PathNode, Spot, Track } from '../world';
 
 /** The running track: hurdles, the start by the beach, and a footway along the outside for whoever leaves in the middle of a lap. */
 
@@ -14,6 +14,8 @@ interface Tools {
   streetAt(x: number, z: number): number;
   nodes: PathNode[];
   placements: Placement[];
+  /** The lanes to it join these. */
+  tracks: Track[];
   spots: Spot[];
 }
 
@@ -26,7 +28,7 @@ const WAYS_OUT = [76, 236, 337, 425];
 /** How much room there is to be between such a lane and any house. */
 const ELBOW_ROOM = 0.5;
 
-export function buildTrack({ put, node, link, streetAt, nodes, placements, spots }: Tools): number[] {
+export function buildTrack({ put, node, link, streetAt, nodes, placements, tracks, spots }: Tools): number[] {
   const model = (id: ModelId, s: number, u: number, turn = 0) => {
     const p = onTrack(s, u);
     put(id, p.x, p.z, { y: 0, yaw: p.heading + turn });
@@ -52,6 +54,7 @@ export function buildTrack({ put, node, link, streetAt, nodes, placements, spots
     const ways = from.flatMap((a) => around.map((b) => ({ a, b, long: Math.hypot(a.x - b.x, a.z - b.z) }))).sort((v, w) => v.long - w.long);
     const way = ways.find(({ a, b }) => !houses.some((h) => isInTheWay(h, a, b)))!;
     link(way.a.id, way.b.id);
+    if (way.long > 6) tracks.push({ points: [way.a, way.b].map(({ x, y, z }) => ({ x, y, z })), width: 1.6 });
   }
 
   // People warm up on the grass by the line, with the sea behind them, and look at whoever comes past.

@@ -11,10 +11,11 @@ import * as Forge from './forge';
 import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
+import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
 import * as S from './square';
-import * as T from './trade';
+import * as Trade from './trade';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -153,9 +154,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
   yard_gate: { build: Y.yardGate },
   dog_house: { build: Y.dogHouse },
 
-  quay: { build: T.quay },
-  trade_shed: { build: T.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
-  pack_table: { build: T.packTable },
+  quay: { build: Trade.quay },
+  trade_shed: { build: Trade.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
+  pack_table: { build: Trade.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },
@@ -168,4 +169,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },
   ferry: { build: V.ferry, tints: () => ({ primary: 0x2c4470, secondary: 0xc8452f }) },
   handcart: { build: V.handcart },
+  library: { build: T.library, tints: () => ({ primary: 0xf0e2c2, secondary: 0x3f7f86, accent: 0xfaf5e8 }) },
+  bridge_span: { build: T.bridgeSpan },
+  bridge_ramp: { build: T.bridgeRamp },
+  sky_tower_base: { build: T.skyTowerBase, tints: urban },
+  sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely },
+  sky_tower_top: { build: T.skyTowerTop },
+  scaffold: { build: T.scaffold },
+  trestle: { build: T.trestle },
+  stone_blocks: { build: T.stoneBlocks },
+  plaque: { build: T.plaque },
 };

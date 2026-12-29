@@ -6,8 +6,9 @@ import { BLUEPRINTS, crackChance, signed, type Good } from './smithing';
 
 const say = (sim: Sim, name: string, command: CommandName | null = null) => sim.hear({ userId: `id-${name}`, name, color: null, command })!;
 /** A town with nobody else in it and no events. */
-const quiet = (...names: string[]) => {
-  const sim = new Sim({ residents: 0 });
+const quiet = (...names: string[]) => quietAs(undefined, ...names);
+const quietAs = (seed: number | undefined, ...names: string[]) => {
+  const sim = new Sim({ residents: 0, seed });
   for (const e of sim.schedule.upcoming) e.start += 1e6;
   const heard: string[] = [];
   sim.onEvent((e) => heard.push(`${e.who.map((w) => w.name).join()} ${e.text}`));
@@ -68,17 +69,18 @@ describe('smithing', () => {
 describe('tools', () => {
   it('make the work go faster by as much as they say, apart from the time it takes to get to the next tree', () => {
     for (const [command, kind] of [['chop', 'axe'], ['mine', 'pick'], ['fish', 'rod']] as const) {
-      const [without, ...rest] = [false, true].map((has) => {
-        const { sim, people: [dan] } = quiet('Dan');
+      // Over a few towns, because luck decides how much each strike brings.
+      const [without, ...rest] = [false, true].map((has) => [1, 2, 3, 4].reduce((sum, seed) => {
+        const { sim, people: [dan] } = quietAs(seed, 'Dan');
         if (has) dan.tools[kind] = tool(kind, 'starmetal');
         say(sim, 'Dan', command);
         until(sim, () => dan.phase === 'doing');
         let got = 0;
         const gather = sim.gather.bind(sim);
         sim.gather = (c, id, n = 1) => { got += n; return gather(c, id, n); };
-        for (let i = 0; i < 50; i++) { sim.tick(60); say(sim, 'Dan'); }
-        return got;
-      });
+        for (let i = 0; i < 30; i++) { sim.tick(60); say(sim, 'Dan'); }
+        return sum + got;
+      }, 0));
       expect(rest[0] / without).toBeGreaterThan(1.1);
       expect(rest[0] / without).toBeLessThan(1.5);
     }

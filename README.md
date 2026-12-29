@@ -89,7 +89,7 @@ Everything a character gets done gives experience, and experience gives them the
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
 
-Stone comes from the mine: every load of ore brings up a block or two along with it.
+Stone comes from the mine: every load of ore brings up a block or two along with it. Logs and stone go into whatever the town is building, see "What the town builds".
 
 ## Finds
 
@@ -197,7 +197,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `abed` means in bed for the night. `asleep` is something else: a player who has said nothing for half an hour.
 - A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
-- Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
+- Players on their first day and a few residents have no home. They sleep in the guest house once the town has built it. Until then they sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
 
 ## The town plan
 
@@ -250,6 +250,18 @@ When you change any of it:
 - A land pays less for a kind of pack when it gets too many of them, and more for the others. That wears off by half every 20 minutes and isn't saved.
 - To add a pack: a row in `GOODS` and a model in `src/models/people/packs.ts`. To add a land by road: a row in `LANDS` and a place, as in `places/villages.ts`.
 - For lands overseas, a ship does the carrying: `best(c, true)` and `start` and `finish` at the trade post, then `deliver` over there, or `lose` if the pack goes down with the ship.
+
+## What the town builds
+
+`!build` sends someone to the town's present project, where everybody's logs and stone go into one building. It rises piece by piece, and once it is finished it stays for good, with the names of its builders on a plaque.
+
+- `src/engine/sim/projects.ts` has the list (`PLANS`), what each one is good for, what a piece pays and how much a project takes. That grows with the number of players in town, so ten and a thousand of them both need about an hour. After the last one comes the sky tower, one floor after another, without an end.
+- Whoever has no logs or stone still helps, but at a quarter of the speed.
+- A finished project waits until no event is on, so that the main camera can come to see it (`src/engine/camera/projectShots.ts`).
+- `src/engine/sim/sites.ts` says where everything of a project stands and between which shares of the work each part rises. The world plan, the pictures and the cameras all read it. The land is kept free from the start, so nobody is ever in the way.
+- `src/engine/view/projects.ts` draws it. `field.grow` shows any model as far as it has been built (`src/models/world/growing.ts`): walls rise, and windows and beams appear once the building is high enough.
+- How far the town has got, and the plaques, are saved in `SavedTown`. Only the number of finished projects is kept, so add new ones after the last of `PLANS`. A town that is already on the sky tower would then take one of its floors for the new project, so think that through first.
+- What they do: people without a home sleep in the guest house, fishers go over the footbridge to Gull Island for bigger fish, the watchtower wears down the beast, the library makes everybody learn faster, and after every project the whole town learns faster for a while.
 
 ## The scrapyard
 

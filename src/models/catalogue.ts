@@ -163,6 +163,20 @@ export const MODELS = {
   fishing_boat: { w: 2.9, d: 8, h: 5.1, solid: false, anchors: { stand: [{ x: -0.6, y: 0.43, z: 1.2 }, { x: 0.6, y: 0.43, z: 2.2 }] } },
   ferry: { w: 6.2, d: 18.6, h: 6.2, solid: false },
   handcart: { w: 1.4, d: 3.1, h: 1.1, solid: false },
+
+  // What the town builds together, and what stands around while it does.
+  library: { w: 11, d: 5.4, h: 8.6, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 2.9 }] } },
+  /** Its deck is at height 0, and people walk along z. */
+  bridge_span: { w: 2.9, d: 5.5, h: 1.2, solid: false },
+  /** Climbs one metre towards +z, up to height 0. */
+  bridge_ramp: { w: 3.7, d: 3.4, h: 3.7, solid: false },
+  sky_tower_base: { w: 10, d: 10, h: 5, solid: true },
+  sky_tower_floor: { w: 8.6, d: 8.6, h: 3.4, solid: true },
+  sky_tower_top: { w: 7.6, d: 7.6, h: 5, solid: false },
+  scaffold: { w: 2.4, d: 0.9, h: 2, solid: false },
+  trestle: { w: 1.7, d: 0.6, h: 0.9, solid: false },
+  stone_blocks: { w: 1.8, d: 1.5, h: 0.9, solid: false },
+  plaque: { w: 2.7, d: 0.8, h: 2.2, solid: false },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;

@@ -6,6 +6,7 @@ import { altText } from './panels/altLabel';
 import { callFor } from './panels/brawl';
 import { blocks, headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
+import { projectNote } from './panels/project';
 
 describe('times', () => {
   it('reads as on the mockup', () => {
@@ -37,6 +38,16 @@ describe('name tags', () => {
     expect(findLift(box, [])).toBe(0);
     expect(findLift(box, [{ ...box, x: 50 }])).toBe(44);
     expect(findLift(box, [0, 44, 88, 132, 176].map((d) => ({ ...box, y: 200 - d })))).toBeNull();
+  });
+});
+
+describe('what the town is building', () => {
+  it('says what is missing, or how many are at work', () => {
+    const note = (wood: number, stone: number, builders = 0) => projectNote({ title: 'Library', wood, stone, share: 0.5, builders });
+    expect(note(0.6, 0.3, 9)).toBe('Needs stone');
+    expect(note(0.3, 0.6, 9)).toBe('Needs logs');
+    expect(note(0.5, 0.5, 1200)).toBe('1,200 at work');
+    expect(note(0.5, 0.5)).toBe('Needs builders');
   });
 });
 

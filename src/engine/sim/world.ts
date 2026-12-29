@@ -8,6 +8,7 @@ import type { Builder } from './places/kit';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
+import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
@@ -54,6 +55,8 @@ export interface World {
   boardingHouse: number;
   /** Path nodes beside the running track, at even distances from the start line. */
   lap: number[];
+  /** The front door of the guest house, whether the town has built it yet or not. */
+  guestHouse: number;
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
   blockers: Blocker[];
@@ -99,7 +102,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -399,7 +402,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toDepot, toSaltmere, toBarleywick, toClinic, toForge] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -416,11 +419,29 @@ export function makeWorld(seed = 7): World {
     // The last stretch, over the village green to the trader, is the way people walk there anyway.
     const green = nodes[to].links.map((l) => l.to).find((n) => n !== made.at(-1))!, counter = nodes[green].links.map((l) => l.to).find((n) => n !== to)!;
     tracks.push({ points: [from, ...made, to, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+    return made;
   };
-  coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
+  const westwards = coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
   coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
+
+  // What the town builds together. The footbridge will start beside the coast road in the west.
+  link(streetAt(-69, 16), toGuestHouse);
+  const bedroom = MODELS.boarding_house.anchors.door[0];
+  const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
+  link(toGuestHouse, guestHouse);
+  link(streetAt(84, 19.2), toWatchtower);
+  link(streetAt(45.5, -1), toLibrary);
+  link(track(streetAt(-57, -28), [{ x: -57, z: -41 }, { x: -63, z: -51 }, { x: -73, z: -59.5 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
+  for (const n of westwards) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
+  let deck = toBridge;
+  for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
+    const n = node(BRIDGE.x, z, z < BRIDGE.z0 - 1 ? -0.3 : BRIDGE.y);
+    link(deck, n);
+    deck = n;
+  }
+  link(deck, toIsland);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
@@ -444,7 +465,7 @@ export function makeWorld(seed = 7): World {
   for (const a of [0.5, 2.1, 3.9, 5.4]) put('bench', green.x + Math.sin(a) * 4.4, green.z + Math.cos(a) * 4.4, { yaw: a + Math.PI });
   link(track(streetAt(8, -37), [{ x: 14.5, z: -36.4 }, { x: 22, z: -40.4 }, { x: 30, z: -40.6 }, { x: 32.4, z: -33 }, { x: 31.4, z: -25 }], 0, 2).at(-1)!, streetAt(31, -21));
 
-  const lap = buildTrack({ put, node, link, streetAt, nodes, placements, spots: spots.track });
+  const lap = buildTrack({ put, node, link, streetAt, nodes, placements, tracks, spots: spots.track });
 
   // Everybody has said where they join the streets, so now those can be linked up. Bends get points in between, to follow them closely.
   STREETS.forEach(({ line }, i) => {
@@ -465,7 +486,7 @@ export function makeWorld(seed = 7): World {
 
   plantGreenery({ r, put, nodes, homes, tracks });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */

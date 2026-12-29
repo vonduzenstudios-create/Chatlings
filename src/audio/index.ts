@@ -242,13 +242,13 @@ export class Sound {
   /** Good news gets a few notes, but only when the main camera is on the person it is about. */
   private moments({ moments, shot }: Scene) {
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
-    this.waiting = this.waiting.filter((w) => this.now - w.since < (w.moment.kind === 'winner' ? 20 : FRESH));
+    this.waiting = this.waiting.filter((w) => this.now - w.since < (w.moment.kind === 'winner' || w.moment.kind === 'built' ? 27 : FRESH));
     const fresh = shot.number !== this.shot;
     this.shot = shot.number;
     this.waiting = this.waiting.filter(({ moment, since }) => {
       if (!moment.subjects.every((id) => shot.subjects.includes(id))) return true;
-      // The winner's fanfare comes with the winner's title, and a birth is told from the first frame.
-      if ((moment.kind === 'winner' || moment.kind === 'birth') && shot.kind !== moment.kind) return true;
+      // The winner's fanfare comes with the winner's title, what the town has built has one too, and a birth is told from the first frame.
+      if ((moment.kind === 'winner' || moment.kind === 'birth' || moment.kind === 'built') && shot.kind !== moment.kind) return true;
       if (!fresh && moment.kind === 'winner') return true;
       this.tell(moment, this.now - since);
       return false;
@@ -261,6 +261,7 @@ export class Sound {
     const good = (id: StingerId, level: number, wait: number) => { if (this.rested('good news', 6)) sting(id, level, wait); };
     switch (m.kind) {
       case 'winner':
+      case 'built':
         this.desk.duck(0, this.jukebox.sting('winner'));
         // Nothing else over this one. They show off their prize later, and that has a fanfare of its own.
         this.rests.set('good news', this.now + 8);
