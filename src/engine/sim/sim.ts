@@ -746,7 +746,8 @@ export class Sim {
     c.spot = null;
     if (c.sneak) this.scrapyard.leave(c);
     if (c.taming) this.meadow.leave(c);
-    callBack(c, this.time);
+    // A mob in the middle of a battle stays out until that is over, whatever its owner is told to do meanwhile.
+    if (!c.summon?.bout) callBack(c, this.time);
     if (c.run) this.leaveTrack(c);
     // Nobody gets off half-way.
     if (c.fun && !isAboard(c)) this.fair.leave(c);
