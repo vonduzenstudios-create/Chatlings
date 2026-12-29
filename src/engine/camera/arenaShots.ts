@@ -5,6 +5,7 @@ import { SHIP } from '../arena/battle';
 import { FLOOR, seatsTop } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import type { Circle } from '../arena/storm';
+import { venueOf } from '../arena/venues';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
 import { clearView } from '../sim/world';
@@ -43,10 +44,10 @@ const fighters = (n: number) => `${n.toLocaleString('en')} fighters`;
 export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: number): { text: string; note: string } | null {
   const left = Math.ceil(startsIn);
   switch (part) {
-    case 'arena-call': return { text: 'The arena is open', note: 'Type !arena to enter' };
-    case 'arena-countdown': return { text: 'The arena', note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
+    case 'arena-call': return { text: `The ${battle.prize} is open`, note: `Type ${battle.command} to enter` };
+    case 'arena-countdown': return { text: `The ${battle.prize}`, note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
     case 'arena-taken': case 'arena-everyone': return { text: `${fighters(battle.entered)} going up`, note: 'Entries are closed' };
-    case 'arena-crossing': return { text: 'Last one standing wins', note: `${fighters(battle.entered)} over the Colosseum` };
+    case 'arena-crossing': return { text: venueOf(battle.venue).rule, note: `${fighters(battle.entered)} over ${venueOf(battle.venue).grounds.name.replace(/^The /, 'the ')}` };
     case 'arena-ship': case 'arena-landing': return null;
   }
 }
