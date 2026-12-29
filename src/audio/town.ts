@@ -4,6 +4,7 @@ import type { Person } from '../engine/feed';
 import { airshipAt } from '../engine/arena/airship';
 import { ISLAND } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
+import { DECK } from '../engine/fair/rides';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
@@ -649,7 +650,7 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
-  if (onPlatform(x, z)) return 'wood';
+  if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';
   const track = trackAt(x, z);
   if (track && Math.abs(track.u) < HALF) return 'dirt';
   if (z > 41) return 'sand';

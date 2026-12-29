@@ -7,6 +7,8 @@ import type { Spot } from '../arena/report';
 import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
+import { unitOf, type Seat } from '../fair/rides';
+import { pickWeighted } from '../sim/rng';
 import { FARHAVEN_NAME } from '../sea/charts';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
@@ -26,6 +28,7 @@ import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
+import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
@@ -71,7 +74,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -92,12 +95,14 @@ const BETTER = 26;
 const SEA_RESTS = 420;
 /** How often a ship under way gets a wide shot. */
 const SAILS = 0.35;
+/** How often a train on the rollercoaster does. */
+const THRILLS = 0.4;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
 
 class Operator {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 900);
-  readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40 };
+  readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40, up: new THREE.Vector3(0, 1, 0) };
   shot: Shot | null = null;
   number = 0;
   age = 0;
@@ -121,11 +126,13 @@ class Operator {
     const fresh = this.age === 0;
     this.age += dt;
     this.room = Math.min(1, Math.max(0, this.room + (titled ? dt : -dt) / 0.6));
+    this.pose.up!.set(0, 1, 0);
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
     if (onIsland(pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
+    camera.up.copy(pose.up!);
     camera.lookAt(pose.at);
     camera.setViewOffset(1, 1, 0, TITLE_ROOM * this.room * this.room * (3 - 2 * this.room), 1, 1);
     camera.updateMatrixWorld();
@@ -232,6 +239,8 @@ export class Director {
     if (shot.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].place === ON_TRAIN)) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
+    // Back on their feet.
+    if (shot.kind.startsWith('ride-') && shot.subjects.some((id) => !this.feed.people[id].seat)) return true;
     if (this.fight && this.fightMovedOn(op, which)) return true;
     if (shot.kind === 'timber' || shot.kind === 'built') return false;
     if (age > 1.5 && this.fallsOn(op)) return true;
@@ -862,6 +871,7 @@ export class Director {
       const rig = deckRig(s, this.chart, p.id, this.feed.others, { seconds });
       return rig && { kind: 'deck', subjects: ids.slice(0, 1), rig, seconds, weight, place: () => p.place, caption, tagRange: 20, wide: false };
     }
+    if (p.seat) return this.rideShot(op, p, p.seat, caption, weight);
     const turn = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.07);
     const f = focusOf(s, ids, new THREE.Vector3());
 
@@ -915,6 +925,21 @@ export class Director {
     return null;
   }
 
+  /** With somebody who is on a ride at Whirligig Pier. */
+  private rideShot(op: Operator, p: Person, seat: Seat, caption: () => string, weight: number): Shot | null {
+    const s = this.around, seconds = rideSeconds(seat, this.feed.time, s.random);
+    const kind = pickWeighted(s.random, rideShots(seat).map(([k, chance]) => [k, k === op.shot?.kind ? chance * 0.2 : chance] as const)), rig = rideRig(kind, s, p);
+    return rig && { kind, subjects: [p.id], rig, seconds, weight, place: () => p.place, caption, tagRange: 24, wide: false };
+  }
+
+  /** The rollercoaster, whoever is on it. */
+  private coasterShot(op: Operator): Shot | null {
+    const train = op.shot?.kind === 'coaster' ? null : thrill(this.feed.people, this.feed.time);
+    if (train === null) return null;
+    const riders = this.feed.people.filter((p) => p.seat?.ride === 'coaster' && unitOf(p.seat) === train).length;
+    return { kind: 'coaster', subjects: [], seconds: 10, weight: 20, wide: true, tagRange: 30, rig: this.around.random() < 0.65 ? chase(this.around, train) : facingRiders(this.around, train), place: () => PLACE_NAMES.park, caption: () => `${riders} ${riders === 1 ? 'person is' : 'people are'} on the Sea Serpent` };
+  }
+
   private wideShot(op: Operator, which: number): Shot | null {
     const { random } = this.around;
     const covering = this.covering && which === MAIN;
@@ -924,6 +949,10 @@ export class Director {
       if (sail) return sail;
     }
     if (covering && this.play) return this.playShot(op, which);
+    if (!covering && random() < THRILLS) {
+      const coaster = this.coasterShot(op);
+      if (coaster) return coaster;
+    }
     // Between events the main camera mostly takes to the air.
     if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();
     if (!covering) {

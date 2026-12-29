@@ -23,6 +23,8 @@ import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
+import { seatAt } from '../fair/rides';
+import { FairView } from './fair';
 import { GuardDogView } from './guardDog';
 import { Mobs } from './mobs';
 import { Stretchers } from './stretchers';
@@ -55,6 +57,7 @@ export class Stage {
   private free = 1;
   private age: number | null = null;
   private traffic: Traffic;
+  private fair: FairView;
   readonly wildlife: Wildlife;
   /** Everybody in the stands of the event venues. Views add their own when they are made. */
   readonly audience = new Audience();
@@ -86,6 +89,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object, this.audience.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.fair = new FairView(models.field);
     this.stretchers = new Stretchers(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.projects = new ProjectsView(models.field, this.celebration);
@@ -160,6 +164,7 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls' || game?.id === 'tomato');
+    this.fair.update(time);
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others, airship);
@@ -208,7 +213,10 @@ export class Stage {
     }
     if (!p.visible) return;
     const lift = this.liftOf(p.id, time);
-    crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    if (p.seat) {
+      const s = seatAt(p.seat, time);
+      crowd.setTransform(f.index, s.x, s.y, s.z, s.yaw, s.tilt, s.tips);
+    } else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
     // Nobody can hold still in deep water.
     const rate = clip === 'statue' ? 0 : clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
@@ -332,6 +340,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'heave': case 'heave-left': case 'skid': case 'skid-left':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
+    case 'whee': case 'grip': case 'astride':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
     case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;

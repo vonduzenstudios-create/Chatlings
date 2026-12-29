@@ -177,8 +177,10 @@ export function courseOf(leg: Leg, type: ShipType, berth: number): Course {
     case 'slide': course = new Course(slide(type)); break;
     case 'maiden': {
       const { x, z } = slide(type).at(-1)!, lane = laneOf(berth);
-      // On to the east, and round by the south into the harbour.
-      course = new Course(intoBerth(new Pen(x, z, HALF_TURN).straight(16).bend(-Math.PI, (lane - z) / 2), type, berth).points);
+      // On to the east, and round by the south into the harbour. A wider turn would end up in the rollercoaster.
+      const wide = Math.min(30, (lane - z) / 2);
+      const pen = new Pen(x, z, HALF_TURN).straight(16).bend(-HALF_TURN, wide).straight(Math.max(0.1, lane - z - 2 * wide)).bend(-HALF_TURN, wide);
+      course = new Course(intoBerth(pen, type, berth).points);
       break;
     }
     case 'leave-home': course = new Course(leaveHome(type, berth).points); break;
