@@ -96,6 +96,7 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 
 - `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
 - `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+- `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
 
 ## Levels
 
