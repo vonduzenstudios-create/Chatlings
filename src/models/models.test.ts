@@ -152,6 +152,20 @@ describe('people', () => {
     crowd.prepare();
     expect(body.geometry.instanceCount).toBe(2999);
   });
+  it('keeps the tomato on people who move about, and has none on a ride', () => {
+    const crowd = new PeopleCrowd(), i = crowd.add({ appearance: someone, gear: noGear() });
+    // Stains and tilts share the last number of the third cell.
+    const { place } = crowd as unknown as { place: { data: Float32Array; offset(i: number, cell: number): number } };
+    const shared = () => place.data[place.offset(i, 2) + 3];
+    crowd.setStain(i, 0.6);
+    crowd.setTransform(i, 1, 0, 0, 0);
+    expect(shared()).toBeCloseTo(0.6);
+    crowd.setTransform(i, 1, 9, 0, 0, Math.PI / 2, 1);
+    crowd.setStain(i, 0.3);
+    expect(shared()).toBeGreaterThan(4096);
+    crowd.setTransform(i, 1, 0, 0, 0);
+    expect(shared()).toBe(0);
+  });
 });
 
 describe('beast', () => {

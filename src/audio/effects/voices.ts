@@ -163,6 +163,20 @@ export function heaving(people: number, r: Rng): Sound {
   return finish(filter(out, 'low', 3600), 0.85);
 }
 
+/** People who have just gone over an edge together. It is mostly fun. */
+export function screaming(seconds: number, people: number, r: Rng): Sound {
+  const out = silence(seconds);
+  for (let i = 0; i < people; i++) {
+    const v = voiceOf(Math.floor(r() * 900)), at = r() ** 1.4 * seconds * 0.22, length = Math.min(seconds - at - 0.05, seconds * (0.45 + r() * 0.4)), up = 2.5 + r() * 0.9, vowel = pickOne([VOWELS[0], VOWELS[1], VOWELS[2]], r);
+    const s = speak(length, [
+      { at: 0, length: length * 0.4, from: VOWELS[6], to: vowel, pitch: v.pitch * up * 0.75, start: 'open', level: 0.9 },
+      { at: length * 0.22, length: length * 0.78, from: vowel, to: VOWELS[0], pitch: v.pitch * up, start: 'open', level: 1 },
+    ], v, r);
+    add(out, finish(s, 0.35 + r() * 0.5), at);
+  }
+  return out;
+}
+
 /** A crowd that is pleased: `people` voices going up and coming down again, and clapping. */
 export function cheering(seconds: number, people: number, r: Rng): Sound {
   const out = silence(seconds);

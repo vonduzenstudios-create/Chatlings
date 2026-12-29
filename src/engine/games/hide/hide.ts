@@ -1,8 +1,9 @@
 import { PRIORITY, type GameBoard, type Vec3 } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
+import { IN_FRONT, roundTheMonument } from '../../sim/monument';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
-import { lineFor, type Exit, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, type Exit, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { onRoad } from '../../brawl/ground';
 import { findPlaces, type HidingPlace } from './places';
 
@@ -78,29 +79,16 @@ export interface HideFacts {
   marks: { id: number; kind: 'found' | 'sneeze' | 'close'; at: number }[];
 }
 
-let known: { world: GameHost['world']; places: HidingPlace[]; meets: Meeting[]; tried: number } | null = null;
+let known: { world: GameHost['world']; places: HidingPlace[] } | null = null;
 function townOf(host: GameHost) {
-  if (known?.world !== host.world) known = { world: host.world, places: findPlaces(host.world, host.ground), meets: [], tried: 0 };
+  if (known?.world !== host.world) known = { world: host.world, places: findPlaces(host.world, host.ground) };
   return known;
 }
 
 /** Where the counting is done: right in front of the monument, on the side of the sea. */
-export const COUNTS_AT = { x: FOUNTAIN.x, y: SQUARE.y, z: FOUNTAIN.z + FOUNTAIN.r + 0.9 };
+export const COUNTS_AT = IN_FRONT;
 
-/** Rings round the monument, as many as it takes. */
-function meet(i: number, host: GameHost): Meeting {
-  const town = townOf(host), { meets } = town;
-  while (meets.length <= i && town.tried < 9000) {
-    // A sunflower's spiral, starting from the edge of the fountain.
-    const k = town.tried++, a = k * 2.39996, r = Math.sqrt((FOUNTAIN.r + 1.6) ** 2 + k * 0.62);
-    const x = FOUNTAIN.x + Math.sin(a) * r, z = FOUNTAIN.z + Math.cos(a) * r, y = host.ground.at(x, z);
-    if (y === null || onRoad(x, z) || Math.hypot(x - COUNTS_AT.x, z - COUNTS_AT.z) < 1.8) continue;
-    meets.push({ x, y, z, node: host.nodeBy(x, z), heading: Math.atan2(FOUNTAIN.x - x, FOUNTAIN.z - z) });
-  }
-  return meets[i % meets.length];
-}
-
-export const HIDE: GameRules = { id: 'hide', fewest: 16, meet, home: 'walk', start: (host, players) => new Hide(host, players) };
+export const HIDE: GameRules = { id: 'hide', fewest: 16, meet: roundTheMonument, home: 'walk', start: (host, players) => new Hide(host, players) };
 
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
