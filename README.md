@@ -75,19 +75,25 @@ A game that the whole town wins or loses together sets `together` in its result,
 
 ## Levels
 
-Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for. `src/shared/levels.ts` has the numbers.
+Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for.
+
+`src/shared/pace.ts` has every number that decides how fast people get on: `PACE` for experience, gathering and the residents, the curve of the levels (`xpForNext`) and the curve of the skills (`minutesForNext`). Tune it there and nowhere else. `src/shared/levels.ts` works out the rest.
 
 - **Practice gives it by itself.** `gain` adds experience along with the skill, so an activity in `TEACHES`, an event or a fight that calls `gain` needs nothing more. A minute at pace 1 gives 10 (`XP_PER_MINUTE`). Good food and rest count here too.
 - **Work that teaches no skill** gets a row in `WORK_PACE`, such as `work: 1`.
 - **Something finished**, such as a delivery or a building, calls `sim.earn(c, xp)` once, on top of the above. Think in minutes of ordinary work: ten of them are 100. If the way there teaches no skill, pay for those minutes as well. Code that gets a host instead of the `Sim` needs `earn: (c, xp) => this.earn(c, xp)` in it.
 - **Prizes** give experience by place, 50 for taking part up to 300 for gold, in `prizes.ts`. A new event needs nothing.
-- `earn` also tells the ticker and the cameras about a new level: every tenth, and the first few for a player. Don't announce it yourself.
-- Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen.
-- The first level takes 3 minutes of work and each one after it a minute more: level 10 takes about an hour, level 50 about 22 hours, level 100 about 86. There is no highest level.
+- `gain` and `earn` apply `PACE` themselves, so write all amounts as if it were 1. At the moment people get half of them.
+- Every level takes more than the one before, and 99 is the highest. Working without a break, level 10 takes about 14 hours, 20 about 100, 50 about 4,000, and 99 decades. Joining every event halves that.
+- A point in a skill takes 3 minutes at first, an hour from about 160 on, and most of a day near 1,000. So 100 takes about 27 hours of that one thing.
+- Residents never go offline, so they get a tenth of the experience and practice (`PACE.residents`). Without that nobody could keep up with them.
+- `earn` also tells the ticker about each new level of a player, and the cameras about every fifth. For residents it is only every fifth. Don't announce it yourself.
+- Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
+- A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
 
 ## Materials
 
-Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
+Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `keep` adds what somebody gets out of their work, `gather` adds an exact number, and `spend` uses some up. People are paid for everything they gather, but keep only the part in `PACE.gathering` (half), so use `keep` for a new kind of gathering. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
 
 Stone comes from the mine: every load of ore brings up a block or two along with it. Logs and stone go into whatever the town is building, see "What the town builds".
 
@@ -125,6 +131,7 @@ With a real channel and the database key in `town.env`, the town saves everybody
 - After a crash or a power cut, up to half a minute is lost, and the next start waits up to 25 seconds to be sure the old town is gone.
 - Only the town that started last may save. A version from before saving can't connect to the database any more once there are saves. To go back to one, or to start with an empty town, delete everything in `private.saves` first.
 - Pretend chat is never saved.
+- `pace` in a save says that it is from after skills and levels were slowed down. `fromOldPace` in `skills.ts` moves anybody without it over, once: players keep their skills and half their experience, up to level 10, and residents get the skills that the same practice gives now.
 
 ## Seasons and weather
 

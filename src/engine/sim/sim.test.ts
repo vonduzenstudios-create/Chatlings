@@ -31,7 +31,7 @@ describe('viewers', () => {
     sim.tick(20 * 60);
     expect(c.phase).toBe('doing');
     expect(c.activity).toBe(command);
-    expect(c.skills[skill]).toBeGreaterThan(10);
+    expect(c.skills[skill]).toBeGreaterThan(2);
   });
 
   it('!work earns coins', () => {

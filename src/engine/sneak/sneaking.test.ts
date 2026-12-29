@@ -72,7 +72,7 @@ describe('sneaking', () => {
     keepAwake(people);
     sim.tick(20 * 60);
     for (const c of people) {
-      expect(c.skills.Stealth).toBeGreaterThan(10);
+      expect(c.skills.Stealth).toBeGreaterThan(3);
       expect(c.coins).toBeGreaterThan(10);
     }
     expect(count(events, /sneaked .* past/)).toBeGreaterThan(10);

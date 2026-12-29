@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatInput, COMMANDS } from '../../shared';
+import { levelAt, minutesForNext, PACE, type ChatInput, type COMMANDS } from '../../shared';
 import { gearAfter } from './loot';
 import { Sim } from './sim';
-import { xpFromSkills } from './skills';
 import type { SavedCharacter } from './save';
 
 const says = (userId: string, name: string, command: keyof typeof COMMANDS | null = null) => ({ userId, name, color: '#ff8800', command, text: '', at: 0 }) as unknown as ChatInput;
@@ -60,9 +59,9 @@ describe('a town that opens again', () => {
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
-    expect(next.profileOfUser('11')!.level).toBeGreaterThan(14);
+    expect(next.byUser.get('11')!.xp).toBeGreaterThan(1234 * PACE.experience);
     expect(next.profileOfUser('11')!.materials).toEqual({ ...sim.profileOfUser('11')!.materials, 'oak-log': 7 });
-    expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(3);
+    expect(next.profileOfUser('11')!.skills.find((s) => s.skill === 'Fishing')!.level).toBeGreaterThan(2);
   });
 
   it('finds people where they were busy, without a second birth', () => {
@@ -116,14 +115,31 @@ describe('a town that opens again', () => {
     next.tick(120);
   });
 
-  it('gives everybody from before there were levels the one their skills are worth, without any news of it', () => {
-    const sim = busyTown();
-    const next = reopen(sim, (saves) => new Map([...saves].map(([key, s]) => [key, { ...s, numbers: { ...s.numbers, xp: undefined } }])));
-    for (const c of sim.characters) {
-      const now = next.characters.find((d) => d.name === c.name)!;
-      expect(Math.abs(now.xp - xpFromSkills(c))).toBeLessThanOrEqual(1);
+  /** As it was saved while everything still grew faster. */
+  const older = (xp?: number) => (saves: Map<string, Partial<SavedCharacter>>) => new Map([...saves].map(([key, s]) => [key, { ...s, pace: undefined, skills: { Fishing: 100 }, progress: { Fishing: 2.5 }, numbers: { ...s.numbers, xp } }]));
+
+  it('moves everybody over to the slower pace once, and leaves nobody above level 10', () => {
+    const next = reopen(busyTown(), older(800));
+    const quibble = next.byUser.get('11')!;
+    // Half the experience, the same skill, and as far on the way to the next point.
+    expect(quibble.xp).toBe(400);
+    expect(quibble.skills).toEqual({ Fishing: 100 });
+    expect(quibble.progress.Fishing).toBeCloseTo(minutesForNext(100) / 2);
+    for (const c of next.characters.filter((d) => !d.userId)) {
+      expect(c.skills.Fishing).toBeGreaterThan(20);
+      expect(c.skills.Fishing).toBeLessThan(60);
+      expect(levelAt(c.xp)).toBeLessThanOrEqual(10);
     }
-    expect(next.profileOfUser('11')!.level).toBeGreaterThan(2);
+    const again = reopen(next).byUser.get('11')!;
+    expect(again.xp).toBe(400);
+    expect(again.skills).toEqual({ Fishing: 100 });
+    expect(levelAt(reopen(busyTown(), older(1e6)).byUser.get('11')!.xp)).toBe(10);
+  });
+
+  it('gives everybody from before there were levels the one their skills are worth, without any news of it', () => {
+    const next = reopen(busyTown(), older());
+    // 100 points took 298 minutes then, and they were half way to the next.
+    expect(next.byUser.get('11')!.xp).toBeCloseTo((298 + 2.5) * 10 * PACE.experience, 0);
     expect(next.takeMoments()).toEqual([]);
   });
 

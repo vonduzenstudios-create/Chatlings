@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
 import { later } from './backend/online';
-import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, packLine, packShown, pastime, portrait, toolLines } from './words';
+import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, timeLeft, names, packLine, packShown, pastime, portrait, toolLines } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -42,10 +42,14 @@ describe('words on the page', () => {
     expect([10, 60, 7300, 86_400 * 19].map(born)).toEqual(['Born just now', 'Born 1 minute ago', 'Born 2 hours ago', 'Born 19 days ago']);
   });
 
+  it('says how long that is, in hours once it is long', () => {
+    expect([0.4, 40, 180].map(timeLeft)).toEqual(['Under a minute', 'About 40 minutes', 'About 3 hours']);
+  });
+
   it('works out the time to the next point from the skill curve', () => {
     const c = { ...jorm, asleep: false, activity: 'train' as const, fed: null };
-    expect(minutesLeft(c, 'Self-defense', 100, 0.5)).toBe(2.5);
-    expect(minutesLeft(c, 'Toughness', 100, 0.5)).toBe(5);
+    expect(minutesLeft(c, 'Self-defense', 100, 0.5)).toBe(16.5);
+    expect(minutesLeft(c, 'Toughness', 100, 0.5)).toBe(33);
     expect(minutesLeft(c, 'Fishing', 100, 0.5)).toBeNull();
     expect(minutesLeft({ ...c, asleep: true }, 'Toughness', 100, 0.5)).toBeNull();
   });

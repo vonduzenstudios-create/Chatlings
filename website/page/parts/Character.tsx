@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
+import { ITEMS, MAX_LEVEL, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
 import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
@@ -51,8 +51,8 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
               <p class="lead">{born(c.age)}</p>
               {known && (
                 <div class="xp">
-                  <div class="xp-track"><div style={{ width: `${(c.xp.have / c.xp.need) * 100}%` }} /></div>
-                  <span>{number(c.xp.have)} of {number(c.xp.need)} experience to level {number(c.level + 1)}</span>
+                  <div class="xp-track"><div style={{ width: `${c.level < MAX_LEVEL ? (c.xp.have / c.xp.need) * 100 : 100}%` }} /></div>
+                  <span>{c.level < MAX_LEVEL ? `${number(c.xp.have)} of ${number(c.xp.need)} experience to level ${c.level + 1}` : 'The highest level there is'}</span>
                 </div>
               )}
               <p class="purse">

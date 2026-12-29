@@ -1,5 +1,5 @@
 import {
-  amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
+  amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
   type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -31,7 +31,7 @@ import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
 import { dig, type Diggings } from './mining';
-import { minutesForNext, xpFromSkills } from './skills';
+import { minutesForNext, residentXp } from './skills';
 import { ON_TRAIN, Riders } from './riders';
 import { Forge } from './smithing';
 import { BRIDGE } from './sites';
@@ -318,6 +318,7 @@ export class Sim {
       skill: (c) => this.skill(c, 'Mining'),
       pace: (c) => 1 + toolBoost(c.tools.pick),
       gather: (c, id, n) => this.gather(c, id, n),
+      keep: (c, id, n) => this.keep(c, id, n),
       find: (c, item, where) => this.find(c, item, where),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
@@ -1039,7 +1040,7 @@ export class Sim {
     const kind = pick(this.r, FISH.filter((f) => f.level <= level));
     const weight = Math.max(0.3, kind.max * this.r() ** 2.2 * (farOut && !derby ? ISLAND_WEIGHT : 1));
     c.coins += Math.max(1, Math.round(weight));
-    this.gather(c, kind.name);
+    this.keep(c, kind.name, 1);
     if (derby && weight > (derby.scores.get(c.id) ?? 0)) {
       const leader = Schedule.ranking(derby)[0]?.[1] ?? 0;
       derby.scores.set(c.id, weight);
@@ -1110,10 +1111,11 @@ export class Sim {
     return true;
   }
 
-  private takeLogs(c: Character, wood: WoodId, n: number) {
+  /** Pays for the logs they cut, and says how many of those they keep. */
+  private takeLogs(c: Character, wood: WoodId, n: number): number {
     const id = logOf(wood);
-    this.gather(c, id, n);
     c.coins += n * material(id).value;
+    return this.keep(c, id, n);
   }
 
   /** On to another tree, without forgetting how long they meant to be out here. */
@@ -1131,8 +1133,8 @@ export class Sim {
       const n = giant ? 0 : Math.floor(logs + this.r());
       if (c.spot?.tree === tree && c.phase === 'doing') c.cheerUntil = this.time + between(this.r, 2, 3.5);
       if (n) {
-        this.takeLogs(c, wood, n);
-        if (c.userId) this.emit(PRIORITY.progress, 'timber', [c], `cut ${amountOf(logOf(wood), n)}`);
+        const kept = this.takeLogs(c, wood, n);
+        if (c.userId && kept) this.emit(PRIORITY.progress, 'timber', [c], `cut ${amountOf(logOf(wood), kept)}`);
       }
       // About as often as somebody with a fishing rod: once in nine minutes of work.
       const minutes = (logs * WOODS[wood].perLog) / strength(this.skill(c, 'Woodcutting')) / 60;
@@ -1221,6 +1223,9 @@ export class Sim {
     return took;
   }
 
+  /** The part of what they cut, dug up or caught that is theirs to keep. A part of one is a chance of one. */
+  private keep(c: Character, id: MaterialId, n: number): number { return this.gather(c, id, Math.floor(n * PACE.gathering + this.r())); }
+
   /** Uses some of a material up. Without enough of it nothing happens, and the answer is false. */
   spend(c: Character, id: MaterialId, n = 1): boolean {
     const left = (c.materials[id] ?? 0) - n;
@@ -1261,17 +1266,17 @@ export class Sim {
   /**
    * Gives someone experience, and with it their level. `gain` does this for every minute of practice,
    * so it is only for what comes on top or teaches no skill: a prize, a delivery, a finished building.
+   * How much of it they get is up to `PACE`.
    */
   earn(c: Character, xp: number) {
     if (!(xp > 0)) return;
     const before = levelAt(c.xp);
-    c.xp += xp;
+    c.xp = Math.min(xpAt(MAX_LEVEL), c.xp + xp * PACE.experience * (c.userId ? 1 : PACE.residents));
     const level = levelAt(c.xp);
     if (level === before) return;
-    // As with skills, only a new character hears about every level.
-    const passed = (step: number) => Math.floor(level / step) > Math.floor(before / step);
-    const big = passed(10);
-    if (!big && !(c.userId && (level <= 3 || passed(5)))) return;
+    // A new level is rare enough for a player to hear about every one.
+    const big = Math.floor(level / 5) > Math.floor(before / 5);
+    if (!big && !c.userId) return;
     this.emit(big && c.userId ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached level ${level}`, { group: `level ${level}`, level });
     if (big && c.userId) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached level ${level}`, place: this.placeOf(c) });
   }
@@ -1282,15 +1287,14 @@ export class Sim {
     this.earn(c, learned * XP_PER_MINUTE);
     let level = this.skill(c, s);
     if (level >= MAX_SKILL) return;
-    let have = (c.progress[s] ?? 0) + learned;
+    let have = (c.progress[s] ?? 0) + learned * (c.userId ? 1 : PACE.residents);
     while (level < MAX_SKILL && have >= minutesForNext(level)) {
       have -= minutesForNext(level);
       level++;
-      // New characters hear about their first few levels; after that, every tenth.
-      const early = c.userId && [1, 3, 5].includes(level);
-      if (level % 10 === 0 || early) {
-        this.emit(level % 50 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}${opens(s, level)}`, { group: `${s} ${level}`, skill: s, level });
-        if (level % 50 === 0) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached ${s} ${level}`, place: this.placeOf(c) });
+      // New characters hear about their first few points; after that, players hear about every fifth.
+      if (level % 10 === 0 || (c.userId && (level === 1 || level === 3 || level % 5 === 0))) {
+        this.emit(level % 25 === 0 ? PRIORITY.milestone : PRIORITY.progress, 'level', [c], `reached ${s} ${level}${opens(s, level)}`, { group: `${s} ${level}`, skill: s, level });
+        if (level % 25 === 0) this.moment({ kind: 'level', score: 56, subjects: [c.id], caption: `${c.name} reached ${s} ${level}`, place: this.placeOf(c) });
       }
     }
     c.skills[s] = level;
@@ -1766,13 +1770,13 @@ export class Sim {
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
     for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient], ['Running', (t.bold + t.patient) / 2], ['Healing', t.kind], ['Smithing', (t.bold + t.patient) / 2]] as const) {
-      c.skills[s] = Math.floor(r() ** 2 * (120 + lean));
+      c.skills[s] = Math.floor(r() ** 2 * (50 + lean * 0.4));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
-    c.xp = xpFromSkills(c);
+    c.xp = residentXp(c);
     this.hasten(c);
     // They have been round the town before.
-    if (c.skills.Running! > 20) c.bestLap = (LAP / paceOf(c.skills.Running!)) * 1.08;
+    if (c.skills.Running! > 8) c.bestLap = (LAP / paceOf(c.skills.Running!)) * 1.08;
     for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
     // Something to trade, from whatever they did before.
     this.gather(c, 'pine-log', (c.id * 5) % 11);

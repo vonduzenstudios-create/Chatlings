@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { minutesForNext } from '../../shared';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../sim/transit';
 import { RAIL } from '../sim/rail';
@@ -60,6 +61,11 @@ describe('running', () => {
     for (const e of sim.schedule.upcoming) e.start += 10_000;
     const c = say(sim, 'Ada', 'birth');
     const slow = c.walkSpeed;
+    // The record is out of reach for a beginner.
+    sim.characters.find((d) => !d.userId)!.bestLap = 100;
+    // A few seconds short of the point that makes them quicker.
+    c.skills.Running = 5;
+    c.progress.Running = minutesForNext(5) - 0.1;
     sim.tick(1);
     say(sim, 'Ada', 'run');
     const heard: string[] = [];
