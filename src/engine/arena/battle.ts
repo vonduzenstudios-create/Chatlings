@@ -875,6 +875,8 @@ export class Arena {
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
     c.z += Math.cos(c.heading) * go;
+    // They turn in a curve, and that can take them into the wall.
+    this.ground.keepIn(c);
     c.y = this.ground.heightAt(c.x, c.z);
   }
 
