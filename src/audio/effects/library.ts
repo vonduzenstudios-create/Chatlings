@@ -1,6 +1,7 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
+import { GAUNTLET_SOUNDS } from './gauntlet';
 import { ICE_SOUNDS } from './ice';
 import { SEA_SOUNDS, underWay } from './sea';
 import { cheering, gasping, murmur, rowdy } from './voices';
@@ -344,6 +345,7 @@ export const ONE_SHOTS = {
   hiss: { versions: 1, make: (r) => shape(filter(noise(1.8, r), 'high', 2400), (t) => decay(t, 0.35, 0.05)) },
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
   ...ANIMAL_SOUNDS,
+  ...GAUNTLET_SOUNDS,
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
   ...SEA_SOUNDS,

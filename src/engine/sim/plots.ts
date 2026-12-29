@@ -1,4 +1,5 @@
 import type { PlaceId, Vec3 } from '../../shared';
+import { HALF, inWorld } from '../games/gauntlet/course';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { ISLE } from './isle';
@@ -42,6 +43,8 @@ export const PLOTS = {
   // Events. The lane where the buses stand, and the green north of Barleywick where musical chairs is played.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
+  /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
+  gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

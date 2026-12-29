@@ -5,6 +5,7 @@ import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { BULLS_CAMERA } from './bulls';
 import { CHAIRS_CAMERA } from './chairs';
+import { GAUNTLET_CAMERA } from './gauntlet';
 import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
 import { RACE_CAMERA } from './race';
@@ -47,6 +48,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   beast: BEAST_CAMERA,
   bulls: BULLS_CAMERA,
   chairs: CHAIRS_CAMERA,
+  gauntlet: GAUNTLET_CAMERA,
   hide: HIDE_CAMERA,
   ice: ICE_CAMERA,
   race: RACE_CAMERA,

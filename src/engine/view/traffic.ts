@@ -16,7 +16,7 @@ const LANE = 1.25;
 const CORNER = 4.5;
 const PATIENCE = 14;
 /** How far boats go along the coast. */
-const WEST = -250, EAST = 50;
+const WEST = -125, EAST = 50;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
@@ -171,7 +171,7 @@ export class Traffic {
       });
     });
     this.boats.forEach((b, i) => {
-      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east.
+      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east, and Wallop Bay further west.
       const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;
       const x = b.speed ? (back ? 2 * EAST - WEST - far : WEST + far) : b.x, turned = b.speed ? Math.min(1, (back ? far - (EAST - WEST) : far) / 14) : 1;
       const yaw = b.yaw + (back ? Math.PI * turned : -Math.PI * (1 - turned)) * Number(b.speed > 0);

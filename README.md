@@ -87,6 +87,8 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 - Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
 - Cars, runners and people on foot make way for the buses. Their shots are in `src/engine/camera/busShots.ts`.
 
+**The gauntlet** (`!gauntlet`) is an obstacle course in the sea at Wallop Bay, on the coast road between town and Saltmere. It stands there all the time, and people walk there: giant mallets, slapping fish, bridges that turn over, giant bouncers, and a slope full of butter with a bell at the top. `src/engine/games/gauntlet/course.ts` has the measurements and works out from the time alone where every moving part is, so the simulation, the camera and the drawing agree on what hits whom. Three, five or seven of its lanes are open, depending on the crowd. `gauntlet.ts` has the rules, with the numbers at the top. How long a round takes goes mostly by the butter: it wears off as people slide down (`BUTTERY`, `WIPED` and `WIPES_OFF`), so sooner or later somebody gets up there.
+
 ## Levels
 
 Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for.
