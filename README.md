@@ -111,6 +111,15 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
+### The bull run
+
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and down to the beach. People get tossed, trip, dive into bushes and climb lamp posts, and the last one still running wins.
+
+- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall for just long enough that no train is on the crossing when they get there.
+- `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
+- `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
+- Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
+
 ### The tug of war
 
 `!pull`: the town splits into two sides on one enormous rope, over a mud pit that is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.

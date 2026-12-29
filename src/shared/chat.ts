@@ -5,7 +5,7 @@ export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs'
-  | 'run' | 'race' | 'tame'
+  | 'run' | 'race' | 'tame' | 'bulls'
   | 'pull';
 
 export interface CommandInfo {
@@ -45,6 +45,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
   run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
   race: { ready: true, activity: null, help: 'Run in the next town race' },
+  bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
 };
 

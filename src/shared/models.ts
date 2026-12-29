@@ -161,8 +161,8 @@ export interface Models {
 }
 
 export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull'
-  | 'rabbit' | 'sheep' | 'goat' | 'pig' | 'fox' | 'bear' | 'unicorn';
-/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. Goats, sheep, pigs and bears butt whoever is in front of them, a rabbit and a fox beg, and a unicorn rears. */
+  | 'rabbit' | 'sheep' | 'goat' | 'pig' | 'fox' | 'bear' | 'unicorn' | 'bull';
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. Goats, sheep, pigs, bears and bulls butt whoever is in front of them, a rabbit and a fox beg, and a unicorn rears. */
 export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim';
 
 /** Draws the town's animals. */
