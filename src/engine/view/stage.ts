@@ -95,7 +95,7 @@ export class Stage {
     this.projects = new ProjectsView(models.field, this.celebration);
     this.wildlife = new Wildlife(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
-    this.arena = new ArenaView(models.field, this.celebration);
+    this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
     this.scene.add(this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);

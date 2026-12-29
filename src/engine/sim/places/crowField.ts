@@ -43,7 +43,10 @@ export const buildCrowField: BuildPlace = (b, _plot, gate) => {
     });
     for (let i = 0; i <= BAY.count; i++) {
       put('cathedral_pier', bayAt(i), side * AISLE.pillars);
-      if (i && i < BAY.count) put(stands(BAYS[side][i - 1], 'north') || stands(BAYS[side][i], 'south') ? 'cathedral_buttress' : 'cathedral_buttress_broken', bayAt(i), side * (AISLE.wall + 0.6), { yaw: inwards });
+      if (i && i < BAY.count) {
+        const whole = stands(BAYS[side][i - 1], 'north') || stands(BAYS[side][i], 'south');
+        put(whole ? 'cathedral_buttress' : 'cathedral_buttress_broken', bayAt(i), side * (AISLE.wall + (whole ? -3.4 : 0.6)), { yaw: inwards });
+      }
       if (i > 1 && i < BAY.count) {
         put('jack_lantern', bayAt(i), side * (AISLE.pillars - 1.95), { yaw: inwards + side * 0.5 });
         put(r() < 0.6 ? 'pumpkin' : 'hay', bayAt(i) - 1.5, side * (AISLE.pillars - 2), { yaw: r() * 6, scale: between(r, 0.8, 1.4) });
@@ -65,7 +68,7 @@ export const buildCrowField: BuildPlace = (b, _plot, gate) => {
     b.put('banner', x + side * 7.4, 33.6, { yaw: 0 });
     for (const [bx, bz] of [[9.2, 24.4], [9.2, 29.4]]) b.put('bench', x + side * bx, bz, { yaw: (-side * Math.PI) / 2 });
     b.put('street_lamp', x + side * 9.2, 26.9, { yaw: (-side * Math.PI) / 2 });
-    for (let i = 0; i < 46; i++) b.put(r() < 0.9 ? 'wheat' : r() < 0.6 ? 'pumpkin' : 'hay', x + side * between(r, 11.5, 31), between(r, 26.2, 32), { yaw: r() * 6, scale: between(r, 1, 1.4) });
+    for (let i = 0; i < 46; i++) b.put(r() < 0.9 ? 'wheat' : r() < 0.6 ? 'pumpkin' : 'hay', x + side * between(r, 11.5, side < 0 ? 26 : 31), between(r, 26.2, 32), { yaw: r() * 6, scale: between(r, 1, 1.4) });
   }
 
   // Ways for people who end up anywhere in the building. They go to whichever point is nearest, so the points on both sides of a hedge

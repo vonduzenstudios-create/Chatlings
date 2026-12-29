@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import type { Field, PlaceOptions, Vec3 } from '../../shared';
 import { CRATE_FALLS_FOR } from '../arena/battle';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
+import { LANDS, seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { circleAt } from '../arena/storm';
 import type { BattleStatus, Person } from '../feed';
+import type { Audience } from './audience';
 import type { Celebration } from './celebration';
 import { HealthBars } from './healthBars';
 import { Missiles } from './missiles';
 import { groundHeight } from './terrain';
 
-/** The arena on screen: the island's scenery, the weapons on it, the airship and whatever carries people, and the storm. */
+/** The arena on screen: the colosseum and its audience, the weapons on the floor, the airship and whatever carries people, and the storm. */
 
 const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', crate: 'supply_crate' } as const;
 const MOST_BEAMS = 260;
@@ -23,6 +25,8 @@ const MOST_ROPES = 1500;
 const ROPE_TAKES = 0.35;
 const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
 const STORM_HEIGHT = 34;
+/** Each quarter of the stands supports the landscape in front of it. */
+const COLORS = { sands: ['#e8a33d', '#d9483b', '#f1d15c'], wilds: ['#5fa35a', '#9bc85a', '#2f7a4a'], frost: ['#e9f3f8', '#7cc4e0', '#3f77c4'], ashes: ['#b8322f', '#ff7a3c', '#3a3436'] } as const;
 
 interface Beam { x: number; y: number; z: number; strength: number; phase: number; on: boolean }
 
@@ -44,7 +48,13 @@ export class ArenaView {
   private down = new Set<number>();
   private stormShows = 0;
 
-  constructor(private field: Field, private celebration: Celebration) {
+  /** The stands, in the order of LANDS, and how each of them feels. */
+  private stands: number[];
+  private mood = LANDS.map(() => 0);
+  private lastKnock = -1;
+
+  constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
+    this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS[LANDS[i]], seed: i + 40 }));
     for (const p of ISLAND.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
@@ -84,6 +94,7 @@ export class ArenaView {
     this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
+    this.cheer(dt, time, battle, people);
     this.knock(time, people);
 
     const { storm } = this;
@@ -99,6 +110,24 @@ export class ArenaView {
     }
     storm.material.uniforms.time.value = time;
     storm.material.uniforms.strength.value = this.stormShows;
+  }
+
+  /** The house fills up while people enter, goes quiet for the storm, and jumps up when somebody goes down in front of it. */
+  private cheer(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[]) {
+    const { audience, mood, stands } = this;
+    const calm = !battle || battle.phase === 'entries' ? 0.12 : battle.phase === 'won' ? 1 : battle.phase === 'fight' ? 0.3 : 0.75;
+    const thrill = (x: number, z: number, much: number) => mood.forEach((_, i) => {
+      // The middle of that quarter of the ring.
+      const a = (i + 0.5) * (Math.PI / 2), d = Math.hypot(ISLAND.x + Math.sin(a) * 110 - x, ISLAND.z + Math.cos(a) * 110 - z);
+      mood[i] = Math.min(1, mood[i] + much * Math.max(0.25, 1.5 - d / 110));
+    });
+    if (battle?.phase === 'fight' && time !== this.lastKnock) for (const p of people) if (p.pose === 'down' && !this.down.has(p.id) && p.z > 200) thrill(p.x, p.z, battle.left < 6 ? 0.8 : 0.35);
+    this.lastKnock = time;
+    stands.forEach((stand, i) => {
+      mood[i] = Math.max(calm, mood[i] - dt * 0.16);
+      audience.cheer(stand, mood[i]);
+      audience.fill(stand, battle ? 1 : 0);
+    });
   }
 
   private layOut(time: number, supplies: BattleStatus['supplies']) {

@@ -175,8 +175,11 @@ export function cathedralUpperBroken(s: Sculpt, v: number) {
   ivy(s, 61 + v, 16, (r) => [-4.3 + r() * (r() < 0.5 ? 8 : 2), 0.5 + r() * 1.4, (r() < 0.5 ? -1 : 1) * 0.75], 0.42);
 }
 
-/** A pier outside the aisle and the arch that leans from it against the upper wall, 9.6 m away towards +z. */
-export function cathedralButtress(s: Sculpt, v: number, broken = false) {
+/** A pier outside the aisle, 4 m behind the origin, and the arch that leans from it against the upper wall in front. */
+export const cathedralButtress = (s: Sculpt, v: number) => s.at(0, 0, -4, () => buttress(s, v));
+export const cathedralButtressBroken = (s: Sculpt, v: number) => buttress(s, v, true);
+
+function buttress(s: Sculpt, v: number, broken = false) {
   s.box(0, 0, -0.2, 1.7, 5, 3, STONE, { bevel: 0.06, shade: [0.72, 1] });
   s.box(0, 5, -0.2, 1.9, 0.3, 3.2, PALE, { bevel: 0.05 });
   s.box(0, 5.3, 0, 1.5, 8.2, 2.3, STONE, { bevel: 0.06 });
@@ -196,8 +199,6 @@ export function cathedralButtress(s: Sculpt, v: number, broken = false) {
   }, { ry: -Math.PI / 2 });
   if (v === 1) ivy(s, 71, 16, (r) => [(r() < 0.5 ? -1 : 1) * 0.9, r() * 7, (r() - 0.6) * 2.4]);
 }
-
-export const cathedralButtressBroken = (s: Sculpt, v: number) => cathedralButtress(s, v, true);
 
 /** One bay of the outer wall of the aisle. It never had much of a roof. Its inside faces +z. */
 export function cathedralAisle(s: Sculpt, v: number) {
