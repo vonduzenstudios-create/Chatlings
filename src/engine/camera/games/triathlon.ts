@@ -3,7 +3,7 @@ import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import type { RaceFacts } from '../../games/race/race';
 import { HOME_STRAIGHT } from '../../run/track';
-import { APRON, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, TAIL, TRACK, type TriathlonFacts } from '../../games/triathlon/course';
+import { APRON, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, STAND, TAIL, TRACK, type TriathlonFacts } from '../../games/triathlon/course';
 import { GO } from '../../games/triathlon/triathlon';
 import { fly } from '../aerials';
 import { aboveGround, type Rig, type Surroundings } from '../rigs';
@@ -44,7 +44,8 @@ function chase(s: Surroundings, id: number, o: { far: number; side: number; up: 
       aboveGround(out.eye, 0.5);
       out.eye.y = Math.max(out.eye.y, 0.25);
       if (out.eye.z > DECK.z0 && out.eye.z < DECK.z1 && out.eye.x > DECK.x0 && out.eye.x < DECK.x1) out.eye.y = Math.max(out.eye.y, DECK.y + 0.8);
-      // Swimmers stay below it anyway.
+      // In front of the stand, never under its floor.
+      if (Math.abs(out.eye.z - STAND.z) < STAND.wide / 2 + 3 && out.eye.x < STAND.x + 12) out.eye.x = Math.min(out.eye.x, STAND.x - 3.2);
       if (o.clear) rise(out.eye, t < 0.05 ? 0 : dt);
       out.at.set(at.x + sin * look, at.y, at.z + cos * look);
       out.fov = o.fov;
