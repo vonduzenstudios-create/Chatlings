@@ -110,7 +110,7 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), how much tomato is on them
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and either how much tomato is on them (0 to 1) or how they are tilted (4096 and up)
 mat4x3 skin;
 {
   #ifdef FAR
@@ -159,6 +159,11 @@ vec3 fat = mPos;
   if ( b == 20 ) fat.z -= g * .14;
 }
 mat3 iTurn = turnY( iPlace.w );
+if ( iBody.w > 2. ) {
+  // Two numbers in one, as Crowd.setTransform packs them: how far over, and which way from their front.
+  float over = floor( iBody.w / 4096. ), a = over * ${Math.PI} / 4095., way = ( iBody.w - over * 4096. ) * ${2 * Math.PI} / 4096.;
+  iTurn = turnY( iPlace.w + way ) * mat3( 1., 0., 0., 0., cos( a ), sin( a ), 0., -sin( a ), cos( a ) ) * turnY( -way );
+}
 vec3 placed = iTurn * ( ( skin * vec4( fat, 1. ) ) * iClip.w ) + iPlace.xyz;
 `;
 
@@ -217,7 +222,7 @@ uniform float uNight;
 
 /** Splats stay where they are on the body, however it moves, and are different for everybody. Eyes and mouths stay clear. */
 const STAINED = /* glsl */ `
-{ int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), b >= 16 && b <= 18 ? 0. : iBody.w ); }`;
+{ int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), ( b >= 16 && b <= 18 ) || iBody.w > 2. ? 0. : iBody.w ); }`;
 
 /** Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1. */
 const SPLATS = /* glsl */ `

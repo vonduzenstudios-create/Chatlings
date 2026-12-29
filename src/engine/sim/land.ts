@@ -1,4 +1,4 @@
-import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { ISLAND } from '../arena/island';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
@@ -67,13 +67,8 @@ function mountains(x: number, z: number): number {
   return top + rest * 0.3;
 }
 
-/** The arena island that is out there now. There is one world to a page, so everything that asks for the ground gets the same one. */
-let island = islandOf(FIRST_ISLAND);
-export const islandNow = () => island;
-export const placeIsland = (next: Island) => { island = next; };
-
 export function groundHeight(x: number, z: number): number {
-  const isle = island.heightAt(x, z);
+  const isle = ISLAND.heightAt(x, z);
   if (isle > -4) return isle;
   const far = farHeight(x, z);
   if (far > -4) return far;

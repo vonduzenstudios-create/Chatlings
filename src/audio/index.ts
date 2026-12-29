@@ -1,3 +1,4 @@
+import { SHIP } from '../engine/arena/battle';
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
 import { ITEMS } from '../shared';
@@ -12,6 +13,7 @@ import { StatuesSounds } from './statues';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { PullSounds } from './pull';
+import { FairSounds } from './fair';
 import { SeaSounds } from './sea';
 import { PaintballSounds } from './paintball';
 import { BullSounds } from './bulls';
@@ -52,6 +54,7 @@ export class Sound {
   private cheese: CheeseSounds;
   private statues: StatuesSounds;
   private sea: SeaSounds;
+  private fair: FairSounds;
   private race: RaceSounds;
   private paintball: PaintballSounds;
   private bulls: BullSounds;
@@ -83,6 +86,7 @@ export class Sound {
     this.cheese = new CheeseSounds(this.jukebox, this.town);
     this.statues = new StatuesSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
+    this.fair = new FairSounds(this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
     this.paintball = new PaintballSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
@@ -144,6 +148,7 @@ export class Sound {
     this.cheese.update(scene);
     this.statues.update(scene);
     this.sea.update(scene);
+    this.fair.update(scene);
     this.race.update(scene);
     this.paintball.update(scene);
     this.bulls.update(scene);
@@ -200,8 +205,11 @@ export class Sound {
         this.desk.duck(0.12, this.jukebox.sting('arenaCall') + 0.5);
         this.town.announce('thunder', 0.4);
       }
-      if (phase === 'lift-off') this.town.announce('beamUp', 0.22, 2.2);
-      if (phase === 'drop') this.town.announce('rush', 0.35, 0.2);
+      if (phase === 'lift-off') this.town.announce('rush', 0.22, 0.8);
+      if (phase === 'drop') {
+        this.town.announce('rush', 0.35, 0.2);
+        this.town.announce('flutter', 0.3, SHIP.arrives + 0.4);
+      }
       if (phase === 'fight') this.jukebox.drum('crash', 0.4);
     }
     this.phase = phase;

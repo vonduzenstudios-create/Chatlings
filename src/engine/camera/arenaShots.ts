@@ -1,31 +1,34 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
+import type { Berth } from '../arena/airship';
+import { SHIP } from '../arena/battle';
 import type { Circle } from '../arena/storm';
-import type { Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
 
 /**
- * How the arena is filmed. The call to fight and the countdown happen over the town. Then one fighter
- * is followed up a beam, everyone goes up at once, and the camera crosses the sea to watch them land.
+ * How the arena is filmed. The call to fight and the countdown happen over the town, and in between the airship comes in from
+ * the sea. Then one fighter is followed up a rope, everyone goes up at once, and the camera waits at the island to watch them land.
  */
 
-export type ArenaPart = 'arena-call' | 'arena-countdown' | 'arena-taken' | 'arena-everyone' | 'arena-crossing' | 'arena-landing';
+export type ArenaPart = 'arena-call' | 'arena-ship' | 'arena-countdown' | 'arena-taken' | 'arena-everyone' | 'arena-crossing' | 'arena-landing';
 
 /** Seconds that the call to fight stays up, and that the countdown starts before entries close. */
 const CALL = 7;
 export const COUNTDOWN = 8;
+/** The airship is filmed from this long before the start until the countdown. */
+const SHIP_FROM = 19;
 /** When the picture changes during the lift-off and during the drop. */
 const TAKEN = 3.4;
-const CROSSING = 3.4;
+const CROSSING = SHIP.arrives;
 
 /** The part of the opening that belongs on the main camera now, or null when it is free. */
 export function arenaPart(battle: BattleStatus, startsIn: number, time: number): ArenaPart | null {
   const age = time - battle.phaseAt;
   switch (battle.phase) {
-    case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : null;
+    case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : startsIn <= SHIP_FROM ? 'arena-ship' : null;
     case 'lift-off': return age < TAKEN && battle.star !== null ? 'arena-taken' : 'arena-everyone';
     case 'drop': return age < CROSSING || battle.star === null ? 'arena-crossing' : 'arena-landing';
     default: return null;
@@ -41,25 +44,27 @@ export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: numb
     case 'arena-countdown': return { text: 'The arena', note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
     case 'arena-taken': case 'arena-everyone': return { text: `${fighters(battle.entered)} going up`, note: 'Entries are closed' };
     case 'arena-crossing': return { text: 'Last one standing wins', note: `${fighters(battle.entered)}, one island` };
-    case 'arena-landing': return null;
+    case 'arena-ship': case 'arena-landing': return null;
   }
 }
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-export function arenaRig(part: ArenaPart, s: Surroundings, star: number | null, island: Island): Rig {
+export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark }: BattleStatus, ship: () => Berth): Rig {
   switch (part) {
     // The sky goes dark over the town.
     case 'arena-call': return glide({ eye: V(40, 8, 96), at: V(8, 13, 10) }, { eye: V(30, 17, 108), at: V(4, 15, 8) }, 50, CALL + 1);
-    case 'arena-countdown': return dive([V(100, 58, 132), V(52, 18, 78), V(7, 7.5, 33)], [V(4, 0, 10), V(0, 7.5, 6)], COUNTDOWN);
-    case 'arena-taken': return lookUp(s, star!, 5.4, false);
-    case 'arena-everyone': return glide({ eye: V(52, 17, 84), at: V(8, 15, 8) }, { eye: V(66, 34, 112), at: V(4, 22, 0) }, 54, 6.5);
+    case 'arena-countdown': return dive([V(100, 58, 132), V(56, 24, 86), V(29, 8, 66)], [V(4, 6, 10), V(1, 27, 9)], COUNTDOWN);
+    // It comes in from the sea and passes right over the beach.
+    case 'arena-ship': return watchShip(ship, V(27, 3.4, 58));
+    case 'arena-taken': return lookUp(s, star!, 5.4);
+    case 'arena-everyone': return glide({ eye: V(40, 11, 66), at: V(3, 23, 9) }, { eye: V(58, 30, 88), at: V(1, 30, 9) }, 54, 8);
     case 'arena-crossing': {
-      // The larger the island, the higher the camera, so that all of it opens up.
-      const { x, z, r } = island, more = r / 72 - 1;
-      return glide({ eye: V(x + 78 + more * 20, 13 + more * 14, z - r - 70), at: V(x, 20, z) }, { eye: V(x + 46 + more * 14, 25 + more * 24, z - r - 12), at: V(x, 11, z) }, 52, CROSSING + 0.6);
+      // The airship comes in over the camera. The larger the field, the higher that is, so that all of it opens up.
+      const { x, z, r } = field, more = Math.max(0, r / 50 - 1), y = Math.max(0, groundHeight(x, z));
+      return glide({ eye: V(x + 74 + more * 20, y + 26 + more * 14, z - r - 74), at: V(x, y + 46, z) }, { eye: V(x + 50 + more * 14, y + 34 + more * 22, z - r - 30), at: V(x, y + 45, z) }, 60, CROSSING + 0.6);
     }
-    case 'arena-landing': return lookUp(s, star!, 6.2, true);
+    case 'arena-landing': return lookUp(s, star!, 6.2, mark);
   }
 }
 
@@ -80,12 +85,24 @@ function dive(eye: [Vec3, Vec3, Vec3], at: [Vec3, Vec3], seconds: number): Rig {
   };
 }
 
-/** From the ground beside someone who is on their way up or down a beam. */
-function lookUp(s: Surroundings, id: number, radius: number, landing: boolean): Rig {
-  const star = s.people[id];
-  const ground = landing ? groundHeight(star.x, star.z) : star.y;
+/** Follows the airship with the eyes, from one place. */
+function watchShip(ship: () => Berth, from: Vec3): Rig {
+  return {
+    move(_t, _dt, out) {
+      const { x, y, z } = ship();
+      out.eye.set(from.x, Math.max(from.y, groundHeight(from.x, from.z) + 2.4), from.z);
+      out.at.set(x, y + 7, z);
+      out.fov = 50;
+    },
+  };
+}
+
+/** From the ground beside someone who is on their way up, or down to the place where they land. */
+function lookUp(s: Surroundings, id: number, radius: number, mark: { x: number; z: number } | null = null): Rig {
+  const star = mark ? { ...s.people[id], ...mark } : { ...s.people[id] };
+  const ground = mark ? groundHeight(star.x, star.z) : star.y;
   // Look for a clear view of where they stand, not of where they are in the air.
-  const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, y: ground, speed: 0 } : p)) };
+  const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, x: star.x, z: star.z, y: ground, speed: 0 } : p)) };
   const angle = bestAngle(standing, [id], radius, -0.5, { face: 1.6 }) ?? bestAngle(standing, [id], radius, 1.5, { face: 1.6 }) ?? star.yaw;
   const goal = new THREE.Vector3();
   return {

@@ -1,4 +1,4 @@
-import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill } from '../../shared';
+import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type OpenEvent } from '../sim/events';
 import { ordinal } from '../sim/prizes';
@@ -8,21 +8,25 @@ import type { Moment } from '../sim/sim';
 import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
 import { turnTo } from '../sim/turn';
-import { gap, HEALTH, type Fighter, type Stage, type Supply } from './fighter';
-import { battleRadius, FIRST_ISLAND, ISLAND_NAME, islandOf, islandSize, type Island } from './island';
+import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, type Berth, type Leg } from './airship';
+import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
+import { fieldFor, ISLAND, ISLAND_NAME } from './island';
 import { describeFighter, findSpots, type Spot } from './report';
 import { circleAt, nextStorm, stormHurts, type Circle, type Storm } from './storm';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
 
 /**
- * The arena: beams lift everyone who entered out of the town, drop them on an island scattered with
- * weapons, and the last one standing wins. Nobody steers a fighter. Their skills tilt the odds, their
- * temperament picks their tactics, and losing costs nothing: everyone is beamed back to what they were doing.
+ * The arena: whoever enters goes to the town square, where an airship pulls everybody up. It carries them to an island
+ * scattered with weapons, they jump, and the last one standing wins. Nobody steers a fighter. Their skills tilt the odds,
+ * their temperament picks their tactics, and losing costs nothing: everyone floats back to what they were doing.
  */
 
 export type ArenaPhase = 'closed' | 'entries' | 'lift-off' | 'drop' | 'fight' | 'won';
 /** Seconds that each fixed part lasts. The fight lasts until one is left. */
-export const ARENA_TIMING = { lift: 9, drop: 7, won: 11 };
+export const ARENA_TIMING = { lift: 12, drop: 13, won: 11 };
+/** The airship leaves this long after the first ropes go up, and is over the island this long after the drop begins. Then people jump. */
+export const SHIP = { leaves: 8.8, arrives: 5.4 };
+const JUMPS = { first: 5, spread: 2.9 };
 /** Residents make up the numbers when few people enter. */
 const FEWEST = 16;
 
@@ -35,6 +39,15 @@ export interface Host {
   gain(c: Character, s: Skill, minutes: number): void;
   /** Break off a chat, a row or a street fight. */
   freeUp(c: Character): void;
+  /** Places round the monument, for as many people as there are. */
+  meet(i: number): Vec3 & { node: number; heading: number };
+  /** Metres along the streets. */
+  wayTo(c: Character, node: number): number;
+  send(c: Character, node: number, way: Vec3[], hurry: number): void;
+  /** Moves someone on along their way. True once they are there. */
+  stride(c: Character, dt: number): boolean;
+  /** Their own life goes on from where they are. */
+  resume(c: Character): void;
   /** Put someone back where they belong in the town. */
   settle(c: Character): void;
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
@@ -60,14 +73,20 @@ const BREATHER = 25;
 const REST = 3;
 /** How well people get by hiding. */
 const RESTED = 62;
+/** How fast people walk to the square, as a multiple of their usual speed, and how many seconds before the start they want to be there. */
+const HASTE = 1.7, EARLY = 5;
 const RISE_WAIT = 0.9;
+/** Metres per second that a rope goes up at. */
+const HOIST = 9;
+/** Balloons are out of sight at this height. */
 const RISE_LIMIT = 62;
-const FALL_FROM = 48;
-const FALL_TAKES = 3.4;
+const FALL_TAKES = 4.8;
+/** People jump out within this many metres of the middle of the airship. Where the field is larger than that, they glide this far at most. */
+const HATCH = 12, GLIDES = 48;
 const DOWN_FOR = 2.6;
-const LEAVE_TAKES = 2;
-const RETURN_FROM = 24;
-const RETURN_TAKES = 2.4;
+const LEAVE_TAKES = 3;
+const RETURN_FROM = 30;
+const RETURN_TAKES = 5;
 const SPOTS_EVERY = 0.5;
 export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
@@ -101,6 +120,11 @@ export class Arena {
   spots: Spot[] = [];
   /** Whoever the opening follows from the street to the island. */
   star: number | null = null;
+  /** Where the airship is on its way to, or has been since its last trip. */
+  ship: Leg = AT_REST;
+  private shipCalled = false;
+  /** Where the star comes down. */
+  mark: { x: number; z: number } | null = null;
   /** Everyone still in the battle. */
   private fighting: Fighter[] = [];
   /** Everyone who is not in the town right now, winners and losers included. */
@@ -111,9 +135,9 @@ export class Arena {
   /** Players who typed !arena while it was closed. They enter as soon as it opens. */
   private early = new Set<number>();
   private volunteers: { id: number; at: number }[] = [];
-  /** Where they fight. The next battle gets another one. */
-  island: Island = islandOf(FIRST_ISLAND);
-  private cells: Fighter[][] = [];
+  /** The part of the island that they fight on. The next battle gets another one. */
+  field: Circle = { x: ISLAND.x, z: ISLAND.z, r: 40 };
+  private cells: Fighter[][] = Array.from({ length: ISLAND.side ** 2 }, () => []);
   /** Everything in the air. */
   private flights: Flight[] = [];
   private round = 0;
@@ -137,9 +161,30 @@ export class Arena {
     joined.add(c.id);
     this.entrants.unshift({ id: c.id, at: this.host.time });
     this.entrants.length = Math.min(this.entrants.length, 6);
+    if (this.phase === 'entries') this.summon(c, joined.size - 1);
   }
 
-  /** Straight into a beam, behind the others. */
+  /** Off to the square. Whoever can't be there in time carries on until the start, and then goes up from where they are. */
+  private summon(c: Character, i: number) {
+    const { host } = this;
+    if (c.arena || c.game || c.voyage || c.y > 2 || (c.ride && c.ride.phase !== 'wait')) return;
+    const place = host.meet(i);
+    if (host.wayTo(c, place.node) / (c.walkSpeed * HASTE) > this.open!.start - host.time - EARLY) return;
+    const f = this.call(c);
+    f.stage = 'coming';
+    f.walked = true;
+    f.faced = place.heading;
+    this.away.push(f);
+    host.send(c, place.node, [place], HASTE);
+  }
+
+  /** The airship sets off, now or a little later. */
+  private fly(to: Berth, seconds: number, wait = 0) {
+    const at = this.host.time + wait;
+    this.ship = { from: airshipAt(this.ship, at), to, at, until: at + seconds };
+  }
+
+  /** Straight up, behind the others. */
   private joinLate(c: Character) {
     if (this.open!.joined.has(c.id)) return;
     this.join(c);
@@ -158,6 +203,7 @@ export class Arena {
     this.knockouts = [];
     this.winner = null;
     this.spots = [];
+    this.shipCalled = false;
     const seconds = event.start - host.time;
     this.volunteers = host.characters
       .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.bold / 300)
@@ -167,7 +213,7 @@ export class Arena {
     this.early.clear();
   }
 
-  /** The countdown is over and the beams come down. False when there is nobody to fight. */
+  /** The countdown is over and the ropes go up. False when there is nobody to fight. */
   liftOff(): boolean {
     const { host } = this;
     const { joined } = this.open!;
@@ -175,32 +221,36 @@ export class Arena {
     while (joined.size < FEWEST && spare.length) this.join(spare.splice(Math.floor(host.random() * spare.length), 1)[0]);
     this.volunteers = [];
     if (joined.size < 2) {
+      for (const f of this.away) if (inTown(f)) this.release(f);
+      this.away = this.away.filter((f) => f.c.arena);
+      this.fly(MOORED, 40);
       this.setPhase('closed');
       return false;
     }
     const chosen = [...joined].map((id) => host.characters[id]);
     this.star = this.pickStar(chosen).id;
-    this.fighting = chosen.map((c) => this.call(c));
-    this.away.push(...this.fighting);
+    this.fighting = chosen.map((c) => (c.arena && inTown(c.arena) ? this.board(c.arena) : this.call(c)));
+    this.away = [...new Set([...this.away, ...this.fighting])];
     this.entered = this.left = chosen.length;
     this.setPhase('lift-off');
     this.forgiving = true;
     return true;
   }
 
-  /** From here on nobody gets in, so the island can be made to fit. */
+  /** From here on nobody gets in, so there is a part of the island that fits. */
   private closeEntries() {
     const { host, entered } = this;
     this.forgiving = false;
-    this.island = islandOf({ r: islandSize(entered), seed: Math.floor(host.random() * 1e6) });
-    this.cells = Array.from({ length: this.island.side ** 2 }, () => []);
+    this.field = fieldFor(host.random, entered);
+    const gone = host.time - this.phaseAt;
+    this.fly(overField(this.field), ARENA_TIMING.lift + SHIP.arrives - SHIP.leaves, SHIP.leaves - gone);
     host.announce('Arena', `has closed its entries. ${entered.toLocaleString('en')} are going up`, 'event-start');
   }
 
   /** Someone out in the open, and a player if there is one. */
   private pickStar(chosen: Character[]): Character {
     const { random } = this.host;
-    const worth = (c: Character) => (c.userId ? 4 : 0) + (c.inside ? 0 : 6) + (c.moving ? 0 : 1) + random();
+    const worth = (c: Character) => (c.userId ? 4 : 0) + (c.arena?.stage === 'waiting' ? 8 : 0) + (c.inside ? 0 : 6) + (c.moving ? 0 : 1) + random();
     return chosen.map((c) => ({ c, worth: worth(c) })).reduce((a, b) => (b.worth > a.worth ? b : a)).c;
   }
 
@@ -212,7 +262,8 @@ export class Arena {
     const sneaky = Math.min(20, Math.max(0, this.host.skill(c, 'Stealth') - this.host.skill(c, 'Self-defense')) / 25);
     c.moving = false;
     return (c.arena = {
-      c, stage: 'rising', since: time, delay: c.id === this.star ? 0.2 : random() * 2.4, visible: true, pose: 'float', speed: 0,
+      c, stage: 'rising', since: time, delay: c.id === this.star ? 0.2 : random() * 2.4, visible: true, pose: 'balloon', speed: 0,
+      from: { x: c.x, y: c.y, z: c.z }, to: { x: c.x, z: c.z }, walked: false,
       health: HEALTH, weapon: null, maker: null, form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
       nerve: random() < 0.78 - bold / 260 ? between(random, 22, 46) : 0,
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
@@ -220,6 +271,22 @@ export class Arena {
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
       surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
     });
+  }
+
+  /** From the square onto a rope. */
+  private board(f: Fighter): Fighter {
+    const { c } = f, { random, time } = this.host;
+    c.moving = false;
+    return Object.assign(f, { stage: 'rising', since: time, delay: c.id === this.star ? 0.2 : random() * 2.4, speed: 0, pose: 'stand', from: { x: c.x, y: c.y, z: c.z } });
+  }
+
+  /** Back to their own life. */
+  private release(f: Fighter) {
+    const { c } = f;
+    c.arena = null;
+    this.host.settle(c);
+    if (f.walked) this.host.resume(c);
+    else c.heading = f.faced;
   }
 
   // --- Time ---------------------------------------------------------------
@@ -235,8 +302,14 @@ export class Arena {
     const lasted = (seconds: number) => time - this.phaseAt >= seconds;
     let over = false;
     if (this.phase === 'entries') while (this.volunteers.length && this.volunteers[0].at <= time) this.join(this.host.characters[this.volunteers.shift()!.id]);
+    if (this.phase === 'entries' && !this.shipCalled && time >= this.open!.start - COMES.before) {
+      this.shipCalled = true;
+      this.fly(OVER_SQUARE, COMES.takes);
+    }
     if (this.forgiving && lasted(Math.min(EVENT_TIMING.forgives, ARENA_TIMING.lift))) this.closeEntries();
     if (this.phase === 'lift-off' && lasted(ARENA_TIMING.lift)) this.drop();
+    // Everybody is out, and it would only be in the way.
+    if (this.phase === 'drop' && this.ship.to !== MOORED && lasted(JUMPS.first + JUMPS.spread + 0.6)) this.fly(MOORED, 28);
     if (this.phase === 'drop' && lasted(ARENA_TIMING.drop)) this.begin();
     // Leftover weapons are cleared away before the cameras close in on the winner.
     if (this.phase === 'won' && this.supplies.length && lasted(1.3)) this.supplies = [];
@@ -245,7 +318,7 @@ export class Arena {
       for (const f of this.fighting) this.enterStage(f, 'leaving');
       this.fighting = [];
       this.storm = null;
-      this.star = null;
+      this.star = this.mark = null;
       over = true;
     }
     if (this.phase === 'fight') {
@@ -268,7 +341,7 @@ export class Arena {
     f.since = this.host.time;
     f.speed = 0;
     f.delay = 0;
-    f.pose = stage === 'down' ? 'down' : stage === 'fighting' ? 'stand' : 'float';
+    f.pose = stage === 'down' ? 'down' : stage === 'fighting' ? 'stand' : stage === 'leaving' ? 'balloon' : 'glide';
     if (stage !== 'fighting' && f.foe) this.forget(f);
   }
 
@@ -276,18 +349,39 @@ export class Arena {
     const { c } = f;
     const age = time - f.since;
     switch (f.stage) {
+      case 'coming':
+        if (this.host.stride(c, dt)) {
+          f.stage = 'waiting';
+          c.heading = f.faced;
+          c.moving = false;
+        }
+        f.speed = c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
+        f.pose = f.speed > 2.8 ? 'run' : f.speed > 0 ? 'walk' : 'stand';
+        break;
+      case 'waiting': f.pose = 'stand'; break;
       case 'rising': {
         const t = Math.max(0, age - f.delay - RISE_WAIT);
-        c.y = c.baseY + 1.2 * t * t;
-        f.pose = age > f.delay ? 'float' : 'stand';
-        f.visible = c.y - c.baseY < RISE_LIMIT;
+        if (!f.walked) {
+          c.y = f.from.y + 1.2 * t * t;
+          f.pose = age > f.delay ? 'balloon' : 'stand';
+          f.visible = c.y - f.from.y < RISE_LIMIT;
+          break;
+        }
+        const up = t < 1 ? (HOIST / 2) * t * t : HOIST * (t - 0.5), share = up / (OVER_SQUARE.y - f.from.y);
+        f.pose = age > f.delay + RISE_WAIT * 0.6 ? 'hoist' : 'stand';
+        f.visible = share < 0.97;
+        if (!f.visible) break;
+        Object.assign(c, onRope(OVER_SQUARE, f.from, share));
         break;
       }
       case 'dropping': {
-        const u = Math.min(1, (age - f.delay) / FALL_TAKES);
+        const u = Math.min(1, (age - f.delay) / FALL_TAKES), k = Math.max(0, u);
         f.visible = u > 0;
-        c.y = this.island.heightAt(c.x, c.z) + FALL_FROM * (1 - Math.max(0, u)) ** 1.6;
-        f.pose = u < 1 ? 'float' : 'stand';
+        c.x = f.from.x + (f.to.x - f.from.x) * k;
+        c.z = f.from.z + (f.to.z - f.from.z) * k;
+        const land = ISLAND.heightAt(f.to.x, f.to.z);
+        c.y = Math.max(ISLAND.heightAt(c.x, c.z), land + (f.from.y - land) * (1 - k) ** 1.25);
+        f.pose = u < 1 ? 'glide' : 'stand';
         break;
       }
       case 'fighting':
@@ -298,20 +392,19 @@ export class Arena {
         if (age > DOWN_FOR) this.enterStage(f, 'leaving');
         break;
       case 'leaving':
-        c.y = this.island.heightAt(c.x, c.z) + 9 * Math.max(0, age - 0.4) ** 2;
+        c.y = ISLAND.heightAt(c.x, c.z) + 9 * Math.max(0, age - 0.4) ** 2;
         if (age <= LEAVE_TAKES) break;
         this.enterStage(f, 'returning');
         this.host.settle(c);
+        c.y = c.baseY + RETURN_FROM;
         break;
       case 'returning': {
         const u = Math.min(1, age / RETURN_TAKES);
         f.visible = !c.inside;
         this.host.settle(c);
-        c.y = c.baseY + RETURN_FROM * (1 - u) ** 1.7;
+        c.y = c.baseY + RETURN_FROM * (1 - u) ** 1.25;
         if (u < 1 && f.visible) break;
-        c.arena = null;
-        c.heading = f.faced;
-        this.host.settle(c);
+        this.release(f);
       }
     }
   }
@@ -322,11 +415,10 @@ export class Arena {
     const { random, time } = this.host;
     this.setPhase('drop');
     const n = this.fighting.length;
-    const { island } = this;
-    const radius = battleRadius(n);
+    const { field } = this, radius = field.r;
     const roomy = Math.min(4, radius / Math.sqrt(n));
     this.round = 0;
-    this.storm = nextStorm(random, { x: island.x, z: island.z, r: radius + 5 }, time + ARENA_TIMING.drop, 0);
+    this.storm = nextStorm(random, { ...field, r: radius + 5 }, time + ARENA_TIMING.drop, 0);
     this.flights = [];
     this.layOutSupplies(radius, n);
     for (const list of this.cells) list.length = 0;
@@ -334,16 +426,21 @@ export class Arena {
       const { c } = f;
       this.enterStage(f, 'dropping');
       f.visible = false;
-      f.delay = c.id === this.star ? 2.4 : random() * 3.2;
+      f.delay = c.id === this.star ? JUMPS.first + 0.5 : JUMPS.first + random() * JUMPS.spread;
       for (let tries = 0; tries < 12; tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
-        c.x = island.x + Math.sin(a) * d;
-        c.z = island.z + Math.cos(a) * d;
-        f.cell = island.cellOf(c.x, c.z);
-        if (island.isClear(c.x, c.z, 0.7) && !this.near(c, roomy)) break;
+        c.x = field.x + Math.sin(a) * d;
+        c.z = field.z + Math.cos(a) * d;
+        f.cell = ISLAND.cellOf(c.x, c.z);
+        if (ISLAND.isClear(c.x, c.z, 0.7) && !this.near(c, roomy)) break;
       }
       this.cells[f.cell].push(f);
-      c.heading = Math.atan2(island.x - c.x, island.z - c.z);
+      // From the hatch, or as near to it as they can glide from.
+      const out = gap(c, field), k = Math.min(1, Math.max(Math.min(0.3, HATCH / (out || 1)), 1 - GLIDES / (out || 1)));
+      f.to = { x: c.x, z: c.z };
+      f.from = { x: field.x + (c.x - field.x) * k, y: ISLAND.heightAt(field.x, field.z) + JUMP, z: field.z + (c.z - field.z) * k };
+      c.heading = Math.atan2(field.x - c.x, field.z - c.z);
+      if (c.id === this.star) this.mark = f.to;
     }
   }
 
@@ -354,14 +451,14 @@ export class Arena {
   }
 
   private layOutSupplies(radius: number, n: number) {
-    const { island, host: { random } } = this;
+    const { field, host: { random } } = this;
     this.supplies = [];
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      this.supply('rack', island.x + Math.sin(a) * 4, island.z + Math.cos(a) * 4, a, 0);
+      this.supply('rack', field.x + Math.sin(a) * 4, field.z + Math.cos(a) * 4, a, 0);
     }
     const piles = Math.min(320, Math.max(12, Math.ceil(n * 0.42)));
-    for (let k = 0; k < piles; k++) this.supply('pile', ...this.clearing(island, 8, radius), random() * 7, 0);
+    for (let k = 0; k < piles; k++) this.supply('pile', ...this.clearing(field, 8, radius), random() * 7, 0);
   }
 
   private supply(kind: SupplyKind, x: number, z: number, yaw: number, landsAt: number) {
@@ -376,7 +473,7 @@ export class Arena {
       const a = random() * Math.PI * 2, d = Math.sqrt(between(random, (from / to) ** 2, 1)) * to;
       x = at.x + Math.sin(a) * d;
       z = at.z + Math.cos(a) * d;
-      if (this.island.isClear(x, z, 1)) break;
+      if (ISLAND.isClear(x, z, 1)) break;
     }
     return [x, z];
   }
@@ -415,13 +512,13 @@ export class Arena {
 
   private sortIntoCells() {
     for (const list of this.cells) list.length = 0;
-    for (const f of this.fighting) this.cells[(f.cell = this.island.cellOf(f.c.x, f.c.z))].push(f);
+    for (const f of this.fighting) this.cells[(f.cell = ISLAND.cellOf(f.c.x, f.c.z))].push(f);
   }
 
   /** Everyone still fighting within some metres. */
   private around(at: { x: number; z: number }, reach: number, visit: (f: Fighter, distance: number) => void) {
-    const { side, cell } = this.island;
-    const span = Math.ceil(reach / cell), home = this.island.cellOf(at.x, at.z);
+    const { side, cell } = ISLAND;
+    const span = Math.ceil(reach / cell), home = ISLAND.cellOf(at.x, at.z);
     const i0 = home % side, j0 = Math.floor(home / side);
     for (let j = Math.max(0, j0 - span); j <= Math.min(side - 1, j0 + span); j++)
       for (let i = Math.max(0, i0 - span); i <= Math.min(side - 1, i0 + span); i++)
@@ -534,7 +631,7 @@ export class Arena {
   }
 
   private sees(f: Fighter, foe: Fighter, aim: Aim) {
-    return (f.clear = gap(f.c, foe.c) < aim.range && this.island.clearLine(f.c, foe.c));
+    return (f.clear = gap(f.c, foe.c) < aim.range && ISLAND.clearLine(f.c, foe.c));
   }
 
   private hide(f: Fighter, safe: Circle, reach: number): boolean {
@@ -586,7 +683,7 @@ export class Arena {
     const side = this.host.random() < 0.5 ? 1 : -1;
     for (const reach of [13, 6]) for (const turn of [0.2, -0.4, 0.8, -0.9, 1.3, -1.4, 1.8, -1.9]) {
       const a = away + turn * side, x = c.x + Math.sin(a) * reach, z = c.z + Math.cos(a) * reach;
-      if (gap(safe, { x, z }) < safe.r - 2 && this.island.isClear(x, z, 0.6)) return { x, z };
+      if (gap(safe, { x, z }) < safe.r - 2 && ISLAND.isClear(x, z, 0.6)) return { x, z };
     }
     return { x: safe.x, z: safe.z };
   }
@@ -657,9 +754,9 @@ export class Arena {
 
   private hidingPlace(c: Character, safe: Circle, reach: number) {
     let best: { x: number; z: number } | null = null, bestD = reach;
-    for (const h of this.island.hidesNear(c, reach)) {
+    for (const h of ISLAND.hidesNear(c, reach)) {
       const d = gap(h, c);
-      if (d < bestD && gap(h, safe) < safe.r - 2 && !this.cells[this.island.cellOf(h.x, h.z)].some((o) => o.c !== c && gap(o.c, h) < 1)) { best = h; bestD = d; }
+      if (d < bestD && gap(h, safe) < safe.r - 2 && !this.cells[ISLAND.cellOf(h.x, h.z)].some((o) => o.c !== c && gap(o.c, h) < 1)) { best = h; bestD = d; }
     }
     return best;
   }
@@ -684,7 +781,7 @@ export class Arena {
     if (time < f.slideUntil) {
       c.x += f.slideX * dt;
       c.z += f.slideZ * dt;
-      c.y = this.island.heightAt(c.x, c.z);
+      c.y = ISLAND.heightAt(c.x, c.z);
     }
     this.keepApart(f);
     if (f.pose === 'floored' && time > f.upAt - GET_UP) f.pose = 'get-up';
@@ -736,7 +833,7 @@ export class Arena {
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
     c.z += Math.cos(c.heading) * go;
-    c.y = this.island.heightAt(c.x, c.z);
+    c.y = ISLAND.heightAt(c.x, c.z);
   }
 
   /** People and boulders are solid. */
@@ -750,7 +847,7 @@ export class Arena {
       c.x += Math.sin(a) * push;
       c.z += Math.cos(a) * push;
     }
-    for (const o of this.island.near(c.x, c.z)) {
+    for (const o of ISLAND.near(c.x, c.z)) {
       const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), room = o.r + 0.35;
       if (d >= room) continue;
       // Out of it, and a little to one side, so that nobody gets stuck running straight at a tree.
@@ -910,7 +1007,7 @@ export class Arena {
       z += Math.cos(a) * far - Math.sin(a) * wide;
     }
     c.heading = Math.atan2(x - c.x, z - c.z);
-    f.shot = { missile: aim.missile, at: time, lands, x, z, y: this.island.heightAt(x, z), hits: hit ? o.c.id : null };
+    f.shot = { missile: aim.missile, at: time, lands, x, z, y: ISLAND.heightAt(x, z), hits: hit ? o.c.id : null };
     this.flights.push({ by: f, to: o, aim, lands, hit, x, z });
     if (aim.missile === 'spear') f.weapon = f.maker = null;
   }
@@ -996,8 +1093,10 @@ export class Arena {
   /** Reads on from "Rook is…". */
   describe(f: Fighter): string {
     switch (f.stage) {
-      case 'rising': return 'on the way up to the arena';
-      case 'dropping': return 'falling towards the island';
+      case 'coming': return 'on the way to the airship';
+      case 'waiting': return 'waiting for the airship';
+      case 'rising': return f.walked ? 'on the way up to the airship' : 'catching up with the airship';
+      case 'dropping': return 'gliding down to the island';
       case 'down': return 'out of the arena';
       case 'leaving': case 'returning': return 'on the way home from the arena';
       case 'fighting': break;
