@@ -72,6 +72,18 @@ A game that the whole town wins or loses together sets `together` in its result,
 
 **The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
 
+## Levels
+
+Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for. `src/shared/levels.ts` has the numbers.
+
+- **Practice gives it by itself.** `gain` adds experience along with the skill, so an activity in `TEACHES`, an event or a fight that calls `gain` needs nothing more. A minute at pace 1 gives 10 (`XP_PER_MINUTE`). Good food and rest count here too.
+- **Work that teaches no skill** gets a row in `WORK_PACE`, such as `work: 1`.
+- **Something finished**, such as a delivery or a building, calls `sim.earn(c, xp)` once, on top of the above. Think in minutes of ordinary work: ten of them are 100. If the way there teaches no skill, pay for those minutes as well. Code that gets a host instead of the `Sim` needs `earn: (c, xp) => this.earn(c, xp)` in it.
+- **Prizes** give experience by place, 50 for taking part up to 300 for gold, in `prizes.ts`. A new event needs nothing.
+- `earn` also tells the ticker and the cameras about a new level: every tenth, and the first few for a player. Don't announce it yourself.
+- Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen.
+- The first level takes 3 minutes of work and each one after it a minute more: level 10 takes about an hour, level 50 about 22 hours, level 100 about 86. There is no highest level.
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
