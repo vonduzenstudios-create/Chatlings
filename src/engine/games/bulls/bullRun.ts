@@ -588,7 +588,7 @@ export class BullRun implements Game {
       for (const c of this.charges) {
         const r = alive.find((o) => o.c.id === c.id);
         if (!r || c.stays || time > c.at + c.takes) continue;
-        const title = this.part === 'ring' && n <= 3 ? { text: 'Round and round', note: `${n} people are left in the ring` }
+        const title = this.part === 'ring' && n <= 3 ? { text: 'Round and round', note: 'The last one still running wins' }
           : c === first && time > this.goesOn - 1 && time < this.goesOn + 3 ? { text: 'They are not happy', note: 'Run!' } : undefined;
         add('charge', [r], 84 + known(r) / 2 + (n < 6 ? 8 : 0), `${BULLS[c.bull]} is after ${r.c.name}`, title);
       }

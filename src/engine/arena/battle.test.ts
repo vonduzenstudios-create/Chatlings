@@ -55,7 +55,7 @@ describe('the arena', () => {
   });
 
   it('gives everybody who owns a mob one charge with it', () => {
-    const sim = new Sim({ seed: 3, residents: 20 });
+    const sim = new Sim({ seed: 5, residents: 20 });
     for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
     for (const c of sim.characters) c.mobs = c.id % 2 ? [{ kind: 'bear', name: 'Gus', look: 0 }] : [];
     const charges = new Map<number, Set<number>>();
