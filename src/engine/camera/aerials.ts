@@ -39,6 +39,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-pier', seconds: 14, fov: 46, eye: [V(338, 24, 122), V(306, 19, 134), V(262, 16, 132), V(214, 24, 122)], at: [V(294, 11, 86), V(284, 9, 82), V(264, 9, 76), V(250, 8, 70)] },
   // Over the bulls' field, with the town behind it.
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
+  // Between the giants on Arena Island, and over the gate into the colosseum.
+  { kind: 'aerial-colosseum', seconds: 14, fov: 50, eye: [V(-104, 14, 222), V(-116, 40, 262), V(-92, 74, 318), V(-62, 70, 376)], at: [V(-40, 26, 320), V(-40, 32, 330), V(-40, 10, 420), V(-36, 0, 500)] },
   // Along the railway to the mine, high up, with the town far below at the end.
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
   // Up beside the cable car, over the gate, and round the lake to the palace.

@@ -135,7 +135,7 @@ export class Arena {
   /** Players who typed !arena while it was closed. They enter as soon as it opens. */
   private early = new Set<number>();
   private volunteers: { id: number; at: number }[] = [];
-  /** The part of the island that they fight on. The next battle gets another one. */
+  /** The part of the arena's floor that they fight on. The next battle gets another one. */
   field: Circle = { x: ISLAND.x, z: ISLAND.z, r: 40 };
   private cells: Fighter[][] = Array.from({ length: ISLAND.side ** 2 }, () => []);
   /** Everything in the air. */
@@ -836,9 +836,14 @@ export class Arena {
     c.y = ISLAND.heightAt(c.x, c.z);
   }
 
-  /** People and boulders are solid. */
+  /** People and boulders are solid, and so is the wall round the floor. */
   private keepApart(f: Fighter) {
     const { c } = f;
+    const out = Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z);
+    if (out > ISLAND.floor) {
+      c.x = ISLAND.x + ((c.x - ISLAND.x) * ISLAND.floor) / out;
+      c.z = ISLAND.z + ((c.z - ISLAND.z) * ISLAND.floor) / out;
+    }
     for (const o of this.cells[f.cell]) {
       if (o === f) continue;
       const dx = c.x - o.c.x, dz = c.z - o.c.z, d = Math.hypot(dx, dz);
@@ -1096,7 +1101,7 @@ export class Arena {
       case 'coming': return 'on the way to the airship';
       case 'waiting': return 'waiting for the airship';
       case 'rising': return f.walked ? 'on the way up to the airship' : 'catching up with the airship';
-      case 'dropping': return 'gliding down to the island';
+      case 'dropping': return 'gliding down into the Colosseum';
       case 'down': return 'out of the arena';
       case 'leaving': case 'returning': return 'on the way home from the arena';
       case 'fighting': break;
