@@ -208,8 +208,8 @@ export const RACE_CAMERA: GameCamera = {
   wide(g, s) {
     const { lead, front } = factsOf(g);
     return {
-      // Nobody should see the finish from behind. On the way in there is the stand to look down from.
-      rig: lead > LAP - 24 ? atTheLine(s, front[0]) : lead > LAP - 78 ? fromTheStand(s, front[0]) : lead < 26 ? fromTheStand(s, front[0]) : helicopter(g, s, s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
+      // Nobody should see the finish from behind. On the way in there is the stand to look down from, and on the way out they have the stadium behind them, and a gate that the higher shot would run into.
+      rig: lead > LAP - 24 ? atTheLine(s, front[0]) : lead > LAP - 78 ? fromTheStand(s, front[0]) : helicopter(g, s, lead > 45 && s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
       caption: (now) => {
         const { front: [first], lead, wonAt } = factsOf(now), { name } = s.people[first], left = Math.round(LAP - lead);
         return wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;

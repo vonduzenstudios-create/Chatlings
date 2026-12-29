@@ -84,7 +84,7 @@ export function routeAt(x: number, z: number, within = 14, about = LOOP): { s: n
 // --- The herd ---------------------------------------------------------------
 
 /** Metres per second through the streets, and just after they have been at the flowers. */
-export const PACE = 5.3;
+export const PACE = 5.48;
 const ANGRY = 7.4;
 /** Round and round in the ring. */
 const CIRCLING = 4.4;
