@@ -77,10 +77,23 @@ export const MODELS = {
   monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.6, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.6 })) } },
   /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
   string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
-  /** On Gramophone Green, scaled up to four times this. */
-  gramophone: { w: 3.4, d: 3, h: 5.4, solid: true },
+  /** The Grand Gramophone. Its parts are measured from the middle of the record, and most of them move: see view/games/gramophone.ts. */
+  gramophone_case: { w: 63.4, d: 83.4, h: 6.4, solid: true },
+  gramophone_record: { w: 54, d: 54, h: 0.1, solid: false },
+  gramophone_horn: { w: 32, d: 34, h: 41, solid: true },
+  gramophone_shell: { w: 98, d: 128, h: 49, solid: true },
+  gramophone_tower: { w: 6.6, d: 6.6, h: 6, solid: false },
+  gramophone_arm: { w: 3.2, d: 76, h: 3, solid: false },
+  gramophone_rest: { w: 2.2, d: 2, h: 4, solid: false },
+  gramophone_crank: { w: 13, d: 3, h: 4, solid: false },
+  /** One bay of the seats round it. */
+  gramophone_tiers: { w: 8.4, d: 15, h: 14.7, solid: true },
+  gramophone_tiers_end: { w: 2.3, d: 15.5, h: 16.4, solid: true },
   /** People walk over it. */
-  record_stage: { w: 8.2, d: 8.2, h: 0.35, solid: false },
+  gramophone_forecourt: { w: 46, d: 18.4, h: 0.1, solid: false },
+  piano_steps: { w: 21.8, d: 11.6, h: 7.4, solid: false },
+  tuning_fork: { w: 3.8, d: 3.8, h: 15.1, solid: true },
+  note_lamp: { w: 1.7, d: 0.8, h: 5.1, solid: false },
 
   // The arena and the town's defence.
   /** Arms for the taking under a banner, large enough to be seen from the other side of the colosseum. */
@@ -155,6 +168,30 @@ export const MODELS = {
   /** A piece of hedge along x. The next one goes 3 m on. */
   hedge: { w: 3.2, d: 1.1, h: 1.5, solid: false },
   pumpkin: { w: 0.8, d: 0.8, h: 0.7, solid: false },
+  // The Harvest Cathedral, in bays of 9 m along x. `boxes` are what a camera can't look through: x0, x1, y0, y1, z0, z1.
+  cathedral_pier: { w: 2.8, d: 2.8, h: 9, solid: false, boxes: [[-1.1, 1.1, 0, 9, -1.1, 1.1]] },
+  /** Stands on the pillars. A half one has kept its -x end. */
+  cathedral_arch: { w: 9.4, d: 2.4, h: 8.8, solid: false, boxes: [[-4.5, 4.5, 5.2, 8.5, -1, 1], [-4.5, -3, 0, 5.2, -1, 1], [3, 4.5, 0, 5.2, -1, 1]] },
+  cathedral_arch_broken: { w: 9, d: 2.4, h: 8.8, solid: false, boxes: [[-4.5, -1.6, 2.4, 8.4, -1, 1], [-4.5, -3, 0, 2.4, -1, 1]] },
+  /** Stands on the arches. */
+  cathedral_upper: { w: 9, d: 2.2, h: 12.6, solid: false, boxes: [[-4.5, 4.5, 0, 12.6, -1, 1]] },
+  cathedral_upper_broken: { w: 9, d: 2.2, h: 11.3, solid: false, boxes: [[-4.5, -1.5, 0, 11.2, -1, 1], [-1.5, 4.5, 0, 1.8, -1, 1]] },
+  cathedral_rubble: { w: 4, d: 3, h: 1.3, solid: false },
+  /** Over the aisle, with its foot outside it, 4 m behind the origin. */
+  cathedral_buttress: { w: 2.6, d: 11.6, h: 23, solid: false, boxes: [[-1, 1, 0, 21, -5.8, -2.6], [-0.5, 0.5, 10, 17, -2.6, 1.5], [-0.5, 0.5, 14, 24, 1.5, 5.6]] },
+  cathedral_buttress_broken: { w: 2.6, d: 6, h: 14.2, solid: false, boxes: [[-1, 1, 0, 13.8, -1.8, 1.4]] },
+  cathedral_aisle: { w: 9.2, d: 1.6, h: 9.2, solid: false, boxes: [[-4.5, 4.5, 0, 9, -0.5, 0.5]] },
+  /** Its first row looks towards +z from the origin, and the others are behind that. */
+  cathedral_pews: { w: 8.8, d: 7, h: 3, solid: false, boxes: [[-4.4, 4.4, 0, 0.9, -1.2, 0.5], [-4.4, 4.4, 0, 2, -2.4, -1.2], [-4.4, 4.4, 0, 2.7, -3.7, -2.4]] },
+  /** People walk through the middle of it. */
+  cathedral_front: { w: 47, d: 3.6, h: 41, solid: false, boxes: [[-23.4, -10, 0, 28, -1.4, 1.4], [10, 23.4, 0, 23.5, -1.4, 1.4], [-10, -4.5, 21, 34, -1.4, 1.4], [4.5, 10, 21, 29, -1.4, 1.4], [-4.5, 4.5, 25.5, 40, -1.4, 1.4]] },
+  cathedral_tower: { w: 11.6, d: 11.6, h: 57, solid: false, boxes: [[-5, 5, 0, 27, -5, 5], [-4.4, 4.4, 27, 42, -4.4, 4.4], [-3, 5, 42, 58, -3, 3]] },
+  cathedral_stump: { w: 10.4, d: 10.4, h: 35.5, solid: false, boxes: [[-5, 5, 0, 27, -5, 5], [-4, 4, 27, 35, -4, 4]] },
+  /** The wall behind the scarecrow. Its window is drawn by view/games/statues.ts. */
+  cathedral_rose: { w: 52.4, d: 4.8, h: 50.5, solid: false, boxes: [[-26, 26, 0, 27, -2.2, 2.2], [-18, 17, 27, 35, -1.4, 1.4], [-9, 9, 35, 48, -1.4, 1.4]] },
+  cathedral_altar: { w: 12.4, d: 5.6, h: 3, solid: false, boxes: [[-2.6, 2.6, 0, 2.9, -1, 1]] },
+  jack_lantern: { w: 1.1, d: 1, h: 1.6, solid: false },
+  wheat: { w: 1.6, d: 1.6, h: 1.1, solid: false },
 
   // Town pieces.
   market_stall: { w: 2.8, d: 2.2, h: 2.6, solid: true, anchors: { keeper: [{ x: -0.6, y: 0, z: -1.05 }, { x: 0.6, y: 0, z: -1.05 }], customer: [{ x: -0.7, y: 0, z: 1.4 }, { x: 0, y: 0, z: 1.4 }, { x: 0.7, y: 0, z: 1.4 }] } },
@@ -189,6 +226,17 @@ export const MODELS = {
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
 
+  // The Sea Fortress round the gauntlet. All of it stands in the sea and counts from the water.
+  /** Two towers, 11 m free between them, and 6 m under the arch. */
+  sea_gate: { w: 26.5, d: 11.2, h: 23.8, solid: false },
+  sea_turret: { w: 9.6, d: 9.6, h: 21.2, solid: true },
+  sea_tower: { w: 16, d: 16, h: 42.2, solid: true },
+  sea_engine: { w: 21, d: 9.6, h: 15.7, solid: true },
+  sea_wall: { w: 9.6, d: 4.7, h: 4.9, solid: false },
+  sea_keep: { w: 55, d: 8, h: 14.6, solid: true },
+  sea_stand: { w: 9.2, d: 7.2, h: 8.2, solid: false },
+  duck_boat: { w: 2.2, d: 4.1, h: 2.7, solid: false },
+
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
   yard_ground: { w: 26, d: 30, h: 0.46, solid: false },
   scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },
@@ -198,15 +246,41 @@ export const MODELS = {
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
 
-  // Splatter Park, out past Saltmere. The gate has 8.4 m free between its posts. The net stands along x.
+  // The Paint Works, out past Saltmere. On the field: what people hide behind, and the forts of the teams.
   paint_can: { w: 4.6, d: 4.6, h: 4.2, solid: true },
   splat_bus: { w: 2.8, d: 7, h: 2.8, solid: true },
-  bunker_can: { w: 1.5, d: 1.5, h: 2, solid: true },
-  bunker_wedge: { w: 2, d: 2, h: 2.1, solid: true },
-  bunker_brick: { w: 2.1, d: 1, h: 1.3, solid: false },
-  bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
-  splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
-  splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  paint_silo: { w: 2.8, d: 2.8, h: 6.5, solid: true },
+  paint_vat: { w: 3.4, d: 3.4, h: 2.9, solid: true },
+  forklift: { w: 1.5, d: 3.1, h: 2.2, solid: true },
+  big_pipe: { w: 7.3, d: 2.3, h: 2.2, solid: true },
+  brick_corner: { w: 4.1, d: 1.4, h: 2.7, solid: true },
+  drum_stack: { w: 1.7, d: 1.7, h: 1.9, solid: true },
+  tin_pile: { w: 2.4, d: 1.3, h: 1.3, solid: false },
+  conveyor: { w: 5.8, d: 1.1, h: 1.35, solid: false },
+  /** Its mast is much higher than what hides anybody behind it. */
+  fort: { w: 4.7, d: 1.6, h: 6.5, solid: true },
+  // The factory round the field, which is at +z of each of these. The gate faces the road, and has 9.8 m free.
+  works_walk: { w: 9.5, d: 7.4, h: 9.2, solid: true },
+  works_hall: { w: 22, d: 19.5, h: 16, solid: true },
+  works_gate: { w: 33, d: 7.4, h: 25.5, solid: true },
+  works_tin: { w: 32, d: 46, h: 43, solid: true },
+  works_chimney: { w: 7.6, d: 7.6, h: 44.2, solid: true },
+  works_tower: { w: 12.4, d: 12.4, h: 33, solid: true },
+  works_tins: { w: 15, d: 8.6, h: 14.9, solid: true },
+  works_tank: { w: 4.5, d: 4.9, h: 14.8, solid: true },
+  works_lid: { w: 18.8, d: 7, h: 18, solid: true },
+  works_brush: { w: 8.5, d: 9, h: 25, solid: true },
+  splat_net: { w: 4.2, d: 0.3, h: 5.7, solid: false },
+  // The Titans' Pit. What a camera has to stay out of there is in engine/sim/titansPit.ts.
+  titan_orange: { w: 30, d: 34, h: 47, solid: false },
+  titan_blue: { w: 30, d: 34, h: 47, solid: false },
+  titan_rope: { w: 2.4, d: 100, h: 29.5, solid: false },
+  pit_stand_high: { w: 8.6, d: 17, h: 17.4, solid: false },
+  pit_stand_high_bend: { w: 9, d: 18, h: 17.4, solid: false },
+  pit_stand_low: { w: 8.6, d: 10, h: 7.2, solid: false },
+  pit_stand_low_bend: { w: 7.6, d: 10.6, h: 7.2, solid: false },
+  pit_crag: { w: 8.6, d: 8.6, h: 14, solid: true },
+  pit_brazier: { w: 3, d: 3, h: 6.4, solid: false },
   paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
 
   // The harbours and the shipyard. All of them have the water towards +z.

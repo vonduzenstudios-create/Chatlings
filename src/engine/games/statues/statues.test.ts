@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROW_FIELD, POST } from '../../sim/crowField';
+import { AISLE, bayAt, CROW_FIELD, middleOfBay, POST, STOREY } from '../../sim/crowField';
 import { Sim } from '../../sim/sim';
 import { headAt, SEES, turnAt, type StatuesFacts } from './gaze';
 import type { Statues } from './statues';
@@ -51,7 +51,7 @@ describe('statues', () => {
     expect(sent).toBeGreaterThan(everybody * 0.3);
     expect(out).toBeLessThan(everybody * 0.75);
     for (const kind of ['lead', 'wobble', 'flung', 'dash']) expect(kinds, kind).toContain(kind);
-    // Nobody leaves the field through a hedge.
+    // Nobody leaves the field through a hedge. In the first bay, by the front, there is none.
     let crossed = 0;
     const inside = (x: number, z: number) => Math.abs(x - CROW_FIELD.x) < CROW_FIELD.half + 0.9 && z < CROW_FIELD.z + CROW_FIELD.back - 2 && z > POST.z - 7;
     sim.tick(16);
@@ -59,10 +59,29 @@ describe('statues', () => {
     for (let i = 0; i < 500; i++) {
       sim.tick(0.1);
       const is = sim.characters.map((c) => inside(c.x, c.z));
-      is.forEach((v, k) => { if (v !== was[k] && sim.characters[k].z < CROW_FIELD.z + CROW_FIELD.back - 4) crossed++; });
+      is.forEach((v, k) => { if (v !== was[k] && sim.characters[k].z < CROW_FIELD.z - bayAt(1) - 0.5) crossed++; });
       was = is;
     }
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     expect(crossed).toBe(0);
   }, 60_000);
+
+  it('throws people out of the building through its arches, not through its pillars', () => {
+    const { sim, game } = play(120, 5), before = new Map<number, number>();
+    let through = 0;
+    while (!game.result) {
+      sim.tick(0.05);
+      for (const { c, p, outAt } of game.all) {
+        const u = Math.abs(c.x - CROW_FIELD.x), was = before.get(c.id) ?? 0;
+        before.set(c.id, u);
+        if (outAt === Infinity || p.pose !== 'tumble' || was >= AISLE.pillars || u < AISLE.pillars) continue;
+        const s = CROW_FIELD.z - c.z;
+        expect(Math.abs(s - middleOfBay(s)), `at ${s.toFixed(1)}`).toBeLessThan(3.2);
+        // Higher up the arch closes.
+        expect(c.y).toBeLessThan(STOREY.springs + 2);
+        through++;
+      }
+    }
+    expect(through).toBeGreaterThan(15);
+  });
 });

@@ -28,6 +28,8 @@ export interface BusRide {
 export const BUS_TIMING = { early: 21, alights: 5, waits: 16 };
 /** How fast people walk to the station, as a multiple of their usual speed, and how fast they run from the bus in metres per second. */
 const HASTE = 1.7, RUN = 5.2;
+/** Whoever is short of time sprints, but no faster than this. */
+const SPRINT = 7.6;
 const SEATS = MODELS.tour_bus.anchors.seat;
 const DOOR = MODELS.tour_bus.anchors.door[0];
 export const ON_BUS = 'On the bus';
@@ -45,6 +47,7 @@ export class Buses {
   private booked = 0;
   private aboard: number[] = [];
   private spread = 0;
+  private start = 0;
   private inside: NonNullable<GameRules['way']> = () => [];
 
   constructor(private host: Pick<GameHost, 'time' | 'random' | 'send' | 'stride' | 'put' | 'wayTo' | 'world'>) {}
@@ -52,6 +55,7 @@ export class Buses {
   /** Buses that get people to this stop in time for an event that starts at `start`. */
   open(stop: BusStopId, start: number, inside: GameRules['way'] = () => []) {
     this.inside = inside;
+    this.start = start;
     this.trip = planTrip(stop, start - BUS_TIMING.early);
     this.seats = Array.from({ length: FLEET }, () => SEATS.map(() => null));
     this.aboard = Array.from({ length: FLEET }, () => 0);
@@ -108,10 +112,18 @@ export class Buses {
     p.place = '';
     p.visible = true;
     if (this.host.time < trip!.there) this.board(p, false);
-    else this.host.send(p, null, [...[...BUS_STOPS[trip!.stop].way, ...this.past(p.c.x, p.c.z)].reverse(), this.doorOf(p.bus!.bus)], RUN / p.c.walkSpeed);
+    else this.run(p, [...[...BUS_STOPS[trip!.stop].way, ...this.past(p.c.x, p.c.z)].reverse(), this.doorOf(p.bus!.bus)], trip!.leaves! - this.host.time);
   }
 
-  private past(x: number, z: number): Vec3[] { return this.inside(x, z).map((at) => ({ ...at, y: 0 })); }
+  /** Runs there, as fast as it takes to be there in so many seconds. */
+  private run(p: Player, way: Vec3[], within: number) {
+    let long = 0, at: { x: number; z: number } = p.c;
+    for (const to of way) { long += Math.hypot(to.x - at.x, to.z - at.z); at = to; }
+    const pace = RUN * (0.92 + this.host.random() * 0.16);
+    this.host.send(p, null, way, Math.min(SPRINT, Math.max(pace, long / Math.max(1, within - 1.5))) / p.c.walkSpeed);
+  }
+
+  private past(x: number, z: number): Vec3[] { return this.inside(x, z).map((at) => ({ y: 0, ...at })); }
 
   private board(p: Player, upstairs: boolean) {
     const b = p.bus!, row = this.seats[b.bus];
@@ -158,7 +170,7 @@ export class Buses {
         b.phase = 'off';
         if (b.home) return true;
         const { x, y, z } = p.meet, way = BUS_STOPS[trip.stop].way.map((w) => ({ ...w, x: w.x + (host.random() - 0.5) * 3 }));
-        host.send(p, null, [...way, ...this.past(x, z), { x, y, z }], (RUN / p.c.walkSpeed) * (0.92 + host.random() * 0.16));
+        this.run(p, [...way, ...this.past(x, z), { x, y, z }], this.start - time);
         return false;
       }
       case 'off': {

@@ -72,7 +72,8 @@ export class Sky {
           top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Color() },
           sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 }, cover: { value: 0 }, haze: { value: 0 }, rainbow: { value: 0 },
         },
-        vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        // Always just within the farthest the camera draws, or a large dome would have a black hole where it goes beyond that.
+        vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }`,
         fragmentShader: /* glsl */ `
           uniform vec3 top, low, sun, sunDirection; uniform float night, time, cover, haze, rainbow; varying vec3 way;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -134,8 +135,8 @@ export class Sky {
       p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
-    // Out at sea and overseas it has to come along.
-    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130));
+    // Out at sea, overseas and in the far west it has to come along, or its other side would be too far away to be drawn.
+    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130));
     this.dome.position.set(eye.x * k, 0, eye.z * k);
     // Clearer air out there, or the far side of an island would never be seen.
     const clear = 1 + k;

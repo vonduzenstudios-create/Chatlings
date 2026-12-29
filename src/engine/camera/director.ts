@@ -768,9 +768,9 @@ export class Director {
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'
-      ? { rig: lookRound(meets, CALL), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Type ${command} to join in` }) }
+      ? { rig: camera?.invites?.(CALL) ?? lookRound(meets, CALL), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Type ${command} to join in` }) }
       : part === 'game-countdown'
-        ? { rig: comeDown(meets, COUNTDOWN), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Starts in ${Math.max(1, Math.ceil(startsAt - this.feed.time))}` }) }
+        ? { rig: camera?.arrives?.(COUNTDOWN) ?? comeDown(meets, COUNTDOWN), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Starts in ${Math.max(1, Math.ceil(startsAt - this.feed.time))}` }) }
         : camera!.part(part, latest()!, this.around);
     const subjects = own.subjects ?? [];
     return {

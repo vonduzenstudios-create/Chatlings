@@ -1,5 +1,6 @@
 import { cheeseArch } from './cheese';
 import { hurdle, trackArch } from './track';
+import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
@@ -9,6 +10,7 @@ import * as Col from './colosseum';
 import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
+import * as Sea from './fortress';
 import * as Q from './harbour';
 import * as G from './gramophone';
 import * as H from './houses';
@@ -19,8 +21,10 @@ import * as N from './nature';
 import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
+import * as Works from './paintWorks';
 import * as Splat from './splatter';
 import * as S from './square';
+import * as Titans from './titans';
 import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
@@ -46,7 +50,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
-const inflated = (r: Rng) => ({ primary: r.pick(Splat.INFLATED) });
+const poured = (r: Rng) => ({ primary: r.pick(Splat.PAINTS) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
 
 /** How to build and colour each model in the catalogue. */
@@ -88,8 +92,20 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   monument: { build: S.monument },
   string_lights: { build: S.stringLights },
-  gramophone: { build: G.gramophone },
-  record_stage: { build: G.recordStage },
+  gramophone_case: { build: G.gramophoneCase },
+  gramophone_record: { build: G.gramophoneRecord },
+  gramophone_horn: { build: G.gramophoneHorn },
+  gramophone_shell: { build: G.gramophoneShell },
+  gramophone_tower: { build: G.armTower },
+  gramophone_arm: { build: G.toneArm },
+  gramophone_rest: { build: G.armRest },
+  gramophone_crank: { build: G.gramophoneCrank },
+  gramophone_tiers: { build: G.tierBay, variants: 2 },
+  gramophone_tiers_end: { build: G.tierEnd },
+  gramophone_forecourt: { build: G.gramophoneForecourt, shadow: false },
+  piano_steps: { build: G.pianoSteps },
+  tuning_fork: { build: G.tuningFork },
+  note_lamp: { build: G.noteLamp },
 
   armoury: { build: A.armoury, variants: 4 },
   weapon_rack: { build: A.weaponRack },
@@ -136,6 +152,23 @@ export const RECIPES: Record<ModelId, Recipe> = {
   bush: { build: N.bushModel, variants: 4, tints: leafy },
   hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }) },
   pumpkin: { build: Crow.pumpkin, variants: 2 },
+  cathedral_pier: { build: Cath.cathedralPier, variants: 3 },
+  cathedral_arch: { build: Cath.cathedralArch, variants: 3 },
+  cathedral_arch_broken: { build: Cath.cathedralArchBroken, variants: 2 },
+  cathedral_upper: { build: Cath.cathedralUpper, variants: 2 },
+  cathedral_upper_broken: { build: Cath.cathedralUpperBroken, variants: 2 },
+  cathedral_rubble: { build: Cath.cathedralRubble, variants: 3 },
+  cathedral_buttress: { build: Cath.cathedralButtress, variants: 2 },
+  cathedral_buttress_broken: { build: Cath.cathedralButtressBroken, variants: 2 },
+  cathedral_aisle: { build: Cath.cathedralAisle, variants: 3 },
+  cathedral_pews: { build: Cath.cathedralPews, variants: 2 },
+  cathedral_front: { build: Cath.cathedralFront },
+  cathedral_tower: { build: Cath.cathedralTower },
+  cathedral_stump: { build: Cath.cathedralStump },
+  cathedral_rose: { build: Cath.cathedralRose },
+  cathedral_altar: { build: Cath.cathedralAltar },
+  jack_lantern: { build: Cath.jackLantern, variants: 3 },
+  wheat: { build: Cath.wheat, variants: 3, shadow: false },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
   ore_rock: { build: N.oreRock, variants: 4 },
@@ -170,6 +203,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   anvil: { build: P.anvil },
   banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
   cheese_arch: { build: cheeseArch },
+  sea_gate: { build: Sea.fortressGate },
+  sea_turret: { build: Sea.turret },
+  sea_tower: { build: Sea.keepTower },
+  sea_engine: { build: Sea.engineTower },
+  sea_wall: { build: Sea.seaWall },
+  sea_keep: { build: Sea.keepWall },
+  sea_stand: { build: Sea.seaStand, variants: 2 },
+  duck_boat: { build: Sea.duckBoat },
   hurdle: { build: hurdle },
   track_arch: { build: trackArch },
   bunting: { build: P.bunting },
@@ -180,13 +221,36 @@ export const RECIPES: Record<ModelId, Recipe> = {
   scrap_heap: { build: Y.scrapHeap },
   paint_can: { build: Splat.paintCan },
   splat_bus: { build: Splat.splatBus, variants: 2, tints: (r) => ({ primary: r.pick([0xf0b63a, 0xe9e2cf]) }) },
-  bunker_can: { build: Splat.bunkerCan, variants: 4, tints: inflated },
-  bunker_wedge: { build: Splat.bunkerWedge, variants: 4, tints: inflated },
-  bunker_brick: { build: Splat.bunkerBrick, variants: 4, tints: inflated },
-  bunker_snake: { build: Splat.bunkerSnake, variants: 3, tints: inflated },
-  splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
-  splat_gate: { build: Splat.splatGate },
+  paint_silo: { build: Splat.paintSilo, variants: 2, tints: poured },
+  paint_vat: { build: Splat.paintVat, variants: 2, tints: poured },
+  forklift: { build: Splat.forklift, variants: 2 },
+  big_pipe: { build: Splat.bigPipe, variants: 2, tints: poured },
+  brick_corner: { build: Splat.brickCorner, variants: 3 },
+  drum_stack: { build: Splat.drumStack, variants: 3, tints: poured },
+  tin_pile: { build: Splat.tinPile, variants: 3 },
+  conveyor: { build: Splat.conveyor, variants: 2 },
+  fort: { build: Splat.fort, variants: 3 },
+  works_walk: { build: Works.worksWalk, variants: 4, tints: poured },
+  works_hall: { build: Works.worksHall, variants: 3 },
+  works_gate: { build: Works.worksGate },
+  works_tin: { build: Works.worksTin },
+  works_chimney: { build: Works.worksChimney, tints: poured },
+  works_tower: { build: Works.worksTower },
+  works_tins: { build: Works.worksTins },
+  works_tank: { build: Works.worksTank, variants: 2, tints: poured },
+  works_lid: { build: Works.worksLid },
+  works_brush: { build: Works.worksBrush },
+  splat_net: { build: Works.splatNet, variants: 5, shadow: false },
   paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
+  titan_orange: { build: Titans.titanOrange },
+  titan_blue: { build: Titans.titanBlue },
+  titan_rope: { build: Titans.titanRope },
+  pit_stand_high: { build: Titans.standHigh, variants: 2 },
+  pit_stand_high_bend: { build: Titans.standHighBend },
+  pit_stand_low: { build: Titans.standLow, variants: 2 },
+  pit_stand_low_bend: { build: Titans.standLowBend },
+  pit_crag: { build: Titans.crag, variants: 4 },
+  pit_brazier: { build: Titans.brazier },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
   wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
   scrap_fence: { build: Y.scrapFence, variants: 4 },
