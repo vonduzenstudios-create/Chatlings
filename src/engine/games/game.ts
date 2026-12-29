@@ -3,6 +3,7 @@ import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
+import type { LiftRide } from '../lift/lift';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
@@ -40,7 +41,7 @@ export interface Player {
   doing: string;
   /** Where they are: "Town square". Left empty, it is worked out from where they stand. */
   place: string;
-  /** What they hold instead of their own things. Null is nothing, undefined their own. */
+  /** What they have in their hand. Their own weapon is put away, so a game that needs it says so. */
   held?: ItemId | null;
   /** What the game puts on them, such as the shirt of their side. */
   dress?: Dress | null;
@@ -56,12 +57,14 @@ export interface Player {
   health: number | null;
   /** On their way by bus, to a game out of town or back. */
   bus?: BusRide | null;
+  /** The same by cable car. */
+  lift?: LiftRide | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
 
-/** Other colours for somebody's looks, and whatever has to come off for them to show. */
-export interface Dress { look: Partial<Appearance>; off: Slot[] }
+/** Other colours for somebody's looks, whatever has to come off for them to show, and whether they are wrapped in a blanket. */
+export interface Dress { look: Partial<Appearance>; off: Slot[]; blanket?: boolean }
 
 /** A place to stand, and the path node to come from. */
 export interface Meeting extends Vec3 { node: number; heading: number }
@@ -170,6 +173,8 @@ export interface GameRules {
    * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
    */
   bus?: BusStopId;
+  /** The same for a game at the Frozen Crown: people go up by cable car, and down again. `bus` stays empty. */
+  lift?: boolean;
   /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
   way?(x: number, z: number): { x: number; z: number; /** 0, the level of the lawn, unless it says otherwise. */ y?: number }[];
 }

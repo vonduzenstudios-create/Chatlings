@@ -1,56 +1,70 @@
 import * as THREE from 'three';
-import { FREEZES_FOR, ICE_TOP, iceField, type IceFacts } from '../../games/ice/field';
+import { CRACKS_FOR, ICE_TOP, iceField, type IceFacts } from '../../games/ice/field';
 import { DIVE_Y, PLACE } from '../../games/ice/ice';
 import type { GameSpot, GameStatus } from '../../games/game';
+import { CROWN, onWay, round as onRound } from '../../sim/crown';
 import { duelRig } from '../arenaShots';
 import { bestAngle, glide, orbit, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera, GamePart, GameWide } from '.';
 
-/** How thin ice is filmed: the frost racing out to sea, everybody running after it, and then whoever is about to fall in. */
+/** How thin ice is filmed: cracks racing out over the lake, everybody running after them, and then whoever is about to fall in. */
 
-const OPENING = new Set(['freeze', 'run', 'shelf', 'bolt']);
-const V = (x: number, y: number, z: number) => ({ x, y, z });
+const OPENING = new Set(['crack', 'run', 'shelf', 'bolt']);
 const factsOf = (g: GameStatus) => g.facts as IceFacts;
 const fieldOf = (g: GameStatus) => { const { seed, players } = factsOf(g); return iceField(seed, players); };
 const people = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
 export const ICE_CAMERA: GameCamera = {
-  meets: { eye: V(3, 4.2, 65), at: V(-1, 0.9, 50), place: 'The beach' },
+  // In from over the gate, with the palace behind the ones who wait.
+  meets: { eye: onWay(25, -7, 6.5), at: onWay(-9, 1, 5.5), place: PLACE },
+  lift: true,
+  // Up over the station and the gate, until the whole lake lies there with the palace at the end of it.
+  invites: (seconds) => glide({ eye: onWay(131, -4, 26), at: onWay(60, 0, 12) }, { eye: onWay(92, 0, 36), at: onWay(-14, 0, 8) }, 52, seconds + 1),
 
   opening: (g) => (g.stage === 'playing' && OPENING.has(g.part) ? g.part : null),
 
   part(part, g): GamePart {
-    const { x, z, r } = fieldOf(g), own = { place: PLACE };
+    const { r, hole } = fieldOf(g), { x, z } = CROWN, own = { place: PLACE };
     switch (part) {
-      // From the waterline, out to sea behind the frost. The beams that bring the last few come down behind the camera.
-      case 'freeze': return {
-        ...own, caption: () => 'The bay is freezing over', title: () => ({ text: 'Thin ice', note: 'The bay is freezing over' }),
-        rig: glide({ eye: V(3, 2.4, 51.5), at: V(1, 0, 60) }, { eye: V(x * 0.5 + 3, 9 + r * 0.42, 54), at: V(x, 0, z - r * 0.1) }, 52, FREEZES_FOR + 1.6),
+      // From among them, up and back over the cracks as they run out from under their feet.
+      case 'crack': return {
+        ...own, caption: () => 'The ice is cracking', title: () => ({ text: 'Thin ice', note: 'The lake is breaking up' }),
+        rig: glide({ eye: onWay(9, 6, 3), at: onWay(0, 0, 0.8) }, { eye: onWay(Math.min(58, hole * 0.95 + 7), 10, 9 + r * 0.45), at: onWay(-r * 0.12, 0, 0) }, 50, CRACKS_FOR + 1.6),
       };
-      // Low over the ice, backing away from everybody who comes running.
+      // Low over the ice with the waterfall behind them, as they come running at the camera.
       case 'run': return {
-        ...own, caption: (n) => `${people(n.entered)} are running out onto the ice`, title: (n) => ({ text: `${people(n.entered)}, one frozen bay`, note: 'The last one dry wins' }),
-        rig: glide({ eye: V(x * 0.3 + 2, 1.9, 64), at: V(x * 0.2, 0.9, 50) }, { eye: V(x + r * 0.35, 5 + r * 0.42, z + r * 1.02 + 5), at: V(x, 0, z - r * 0.35) }, 48, 8 + r / 14),
+        ...own, caption: (n) => `${people(n.entered)} are spreading out over the ice`, title: (n) => ({ text: `${people(n.entered)}, one frozen lake`, note: 'The last one dry wins' }),
+        rig: glide({ eye: onRound(CROWN.falls + Math.PI + 0.12, r * 0.55 + 7, 2.2), at: onRound(CROWN.falls, 4, 2.4) }, { eye: onRound(CROWN.falls + Math.PI - 0.12, Math.min(60, hole + 6), 5 + r * 0.24), at: onRound(CROWN.falls, r * 0.3, 1.5) }, 50, 8 + r / 14),
       };
+      // Along the edge of the hole, with the palace over the end of it.
       case 'shelf': return {
-        ...own, caption: () => 'The way back to the beach has gone', title: () => ({ text: 'No way back', note: 'The ice to the beach is breaking up' }),
-        rig: glide({ eye: V(x + r + 9, 4 + r * 0.12, 62), at: V(x + r * 0.25, 0, 58) }, { eye: V(x + r + 6, 6.5 + r * 0.16, 65), at: V(x + r * 0.1, 0, 59) }, 46, 4),
+        ...own, caption: () => 'The way back has gone', title: () => ({ text: 'No way back', note: 'The ice round them is breaking up' }),
+        rig: glide({ eye: onRound(CROWN.palace + 1.15, hole + 2.5, 3.4), at: onRound(CROWN.palace + 0.5, hole - 2, 1.5) }, { eye: onRound(CROWN.palace + 1.05, hole + 3, 5.4), at: onRound(CROWN.palace + 0.45, hole - 3, 2) }, 52, 4),
       };
       default: return { ...own, caption: () => 'The ice is splitting in two', title: () => ({ text: 'The ice is splitting', note: `${g.left.toLocaleString('en')} are still on it` }), rig: along(factsOf(g).bolt, x, z, r) };
     }
   },
 
   wide(g, s): GameWide {
-    const { hold } = factsOf(g), above = s.random() < 0.35;
+    const { hold } = factsOf(g), luck = s.random(), above = luck < 0.22, sight = luck > 0.55;
     const start = s.random() * Math.PI * 2, turn = (s.random() < 0.5 ? -1 : 1) * 0.05, reach = Math.max(7, hold.r);
+    // Now and then across from the palace, the waterfall or the gate, with all of it in the picture.
+    const behind = [CROWN.palace, CROWN.palace, CROWN.falls, CROWN.gate][Math.floor(s.random() * 4)] + (s.random() - 0.5) * 0.5;
     return {
       seconds: 6 + s.random() * 2, place: PLACE, tagRange: 110,
       caption: (now) => `${now.left.toLocaleString('en')} of ${now.entered.toLocaleString('en')} are still dry`,
       rig: {
         move(t, _dt, out) {
+          if (sight) {
+            const a = behind + Math.PI + turn * 0.8 * (t - 3), away = reach * 1.1 + 9;
+            out.eye.set(hold.x + Math.sin(a) * away, ICE_TOP + reach * 0.24 + 4.6 + t * 0.12, hold.z + Math.cos(a) * away);
+            out.at.set(hold.x + Math.sin(behind) * 12, ICE_TOP + 4.5, hold.z + Math.cos(behind) * 12);
+            out.fov = 52;
+            return;
+          }
           const a = start + turn * t, away = above ? reach * 0.5 : reach * 1.15 + 8;
-          out.eye.set(hold.x + Math.sin(a) * away, (above ? reach * 1.9 + 8 : reach * 0.6 + 5) - t * 0.2, hold.z + Math.cos(a) * away);
-          out.at.set(hold.x, 0, hold.z);
+          out.eye.set(hold.x + Math.sin(a) * away, ICE_TOP + (above ? reach * 1.9 + 8 : reach * 0.6 + 5) - t * 0.2, hold.z + Math.cos(a) * away);
+          out.at.set(hold.x, ICE_TOP, hold.z);
           out.fov = 44;
         },
       },
@@ -69,6 +83,19 @@ export const ICE_CAMERA: GameCamera = {
       case 'bowled': return round(s, spot.subjects, 5.6, 1.8, 0.1);
       default: return null;
     }
+  },
+
+  // On one little floe in the middle of it all, and then back over the water until the palace stands behind them.
+  winner(id, s) {
+    const p = s.people[id], dx = Math.sin(CROWN.gate), dz = Math.cos(CROWN.gate);
+    return {
+      move(t, _dt, out) {
+        const k = Math.min(1, t / 7) ** 1.4, away = 5 + 6.5 * k;
+        out.eye.set(p.x + dx * away, ICE_TOP + 1.2 + 0.9 * k, p.z + dz * away);
+        out.at.set(p.x, ICE_TOP + 0.5 + 0.5 * k, p.z); // Above the title.
+        out.fov = 42;
+      },
+    };
   },
 };
 
@@ -110,8 +137,8 @@ function along(bolt: IceFacts['bolt'], x: number, z: number, r: number): Rig {
   return {
     move(t, _dt, out) {
       const back = 5 + long * 0.1 - t * 0.9;
-      out.eye.set(b.x0 - dx * back - dz * 3, 5.5 + long * 0.26 - t * 0.3, b.z0 - dz * back + dx * 3);
-      out.at.copy(at.set(b.x0 + dx * long * 0.42, 0, b.z0 + dz * long * 0.42));
+      out.eye.set(b.x0 - dx * back - dz * 3, ICE_TOP + 5.5 + long * 0.26 - t * 0.3, b.z0 - dz * back + dx * 3);
+      out.at.copy(at.set(b.x0 + dx * long * 0.42, ICE_TOP, b.z0 + dz * long * 0.42));
       out.fov = 48;
     },
   };

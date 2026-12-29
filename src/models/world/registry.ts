@@ -9,6 +9,7 @@ import * as A from './arena';
 import * as Air from './airship';
 import * as Col from './colosseum';
 import * as Crow from './crowField';
+import * as Ice from './crown';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Sea from './fortress';
@@ -328,4 +329,22 @@ export const RECIPES: Record<ModelId, Recipe> = {
   carousel_horse: { build: W.carouselHorse, tints: (r) => ({ primary: r.pick([0xf7f4ea, 0xf7f4ea, 0x8a5a3c, 0x3f3a44, 0xe9b5c0, 0xa9cdd2, 0xd9b27c]), secondary: r.pick([0xf2bd3e, 0xff7a59, 0x2f8f93, 0x7d55b8, 0x5a3b2a]) }) },
   prize_stall: { build: W.prizeStall },
   popcorn_cart: { build: W.popcornCart },
+
+  crown_spire: { build: Ice.iceSpire, variants: 3 },
+  ice_shards: { build: Ice.iceShards, variants: 3 },
+  ice_palace: { build: Ice.icePalace },
+  frozen_falls: { build: Ice.frozenFalls },
+  ice_gate: { build: Ice.iceGate },
+  ice_lamp: { build: Ice.iceLamp },
+  ice_steps: { build: Ice.iceSteps },
+  ice_terrace: { build: Ice.iceTerrace },
+  ice_stand: { build: Ice.iceStand, variants: 4 },
+  ice_stand_end: { build: Ice.iceStandEnd },
+  ice_statue: { build: Ice.iceStatue, variants: 3 },
+  igloo: { build: Ice.igloo },
+  blanket_hut: { build: Ice.blanketHut },
+  snowman: { build: Ice.snowman, variants: 3 },
+  cable_station: { build: Ice.cableStation },
+  cable_cabin: { build: Ice.cableCabin, tints: (r) => ({ primary: r.pick(Ice.CABIN_COLORS) }) },
+  cable_mast: { build: Ice.cableMast },
 };

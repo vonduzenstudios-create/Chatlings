@@ -25,6 +25,8 @@ import { STATUES_CAMERA } from './statues';
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
   meets: { eye: Vec3; at: Vec3; place: string };
+  /** People go there by cable car, which is filmed as well. */
+  lift?: boolean;
   /** A flight of its own to show off the place during the invitation, instead of a slow half circle. It has to be there after `seconds`. */
   invites?(seconds: number): Rig;
   /** Its own way down to `meets` during the countdown, instead of straight at it from high up. */
@@ -40,8 +42,8 @@ export interface GameCamera {
   wide(g: GameStatus, s: Surroundings): GameWide;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
   spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
-  /** The winner's moment, if the venue has a better place to film it from than close by in front of them. */
-  winner?(id: number, s: Surroundings): Rig;
+  /** The shot of the winner, under the large title with their name. Null, or leaving this out, films them face to face. */
+  winner?(id: number, s: Surroundings): Rig | null;
 }
 
 export interface GamePart {

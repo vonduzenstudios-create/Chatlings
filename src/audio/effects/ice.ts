@@ -1,6 +1,6 @@
 import { add, decay, filter, layer, make, mix, noise, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 
-/** A frozen bay, and what it says when people walk on it. */
+/** A frozen lake, and what it says when people walk on it. */
 
 const TAU = Math.PI * 2;
 const snap = (r: Rng, hz: number, half = 0.004) => filter(shape(noise(half * 14, r), (t) => decay(t, half, 0.0004)), 'band', hz, 2);

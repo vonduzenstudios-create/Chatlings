@@ -5,6 +5,7 @@ import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
 import { FORECOURT, POOL, STAIRS } from '../skate/pool';
+import { CROWN, onWay } from './crown';
 import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
@@ -59,6 +60,9 @@ export const PLOTS = {
   park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: 240, z: 49.6 }, raised: true },
   // Events. The lane where the buses stand, and the green north of Barleywick with the Grand Gramophone.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
+  /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
+  cablecar: { place: 'cablecar', x: 114.6, z: -77.4, w: 22, d: 22, y: 0, gate: { x: 108.6, z: -70.4 } },
+  crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },

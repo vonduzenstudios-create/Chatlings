@@ -146,7 +146,9 @@ export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
   /** The trade pack on their back, over whatever they wear there. */
-  pack?: GoodsId | null;
+  pack?: GoodsId | 'blanket' | null;
+  /** A weapon that is put away where it can be seen, on the hip or the back. See SLUNG in items.ts. */
+  slung?: ItemId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
   tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | 'skateboard' | null;
   /** The colour of the paint on them, for `paint-splat`, and of a skateboard. */

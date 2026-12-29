@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ITEMS, noGear, SLOTS, type Gear, type ItemId } from '../shared';
+import { ITEMS, noGear, SLOTS, SLUNG, type Gear, type ItemId } from '../shared';
 import { BeastPose, BEAST_BONES, solve } from './beast/rig';
 import { poseOf } from './beast/clips';
 import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
@@ -13,7 +13,7 @@ import { CLIPS, type AnyClip } from './people/clips';
 import { motion } from './people/motion';
 import { B, BONES, Pose, Solver } from './people/rig';
 import { BEARD_STYLES, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, LOOKS, withFeatures } from './people/looks';
-import { SHAPES } from './people/wardrobe';
+import { PUT_AWAY, SHAPES } from './people/wardrobe';
 import { PLANS } from '../engine/sim/projects';
 import { SITES, towerFloor } from '../engine/sim/sites';
 import { buildModel, WorldField } from './world/field';
@@ -40,6 +40,21 @@ describe('loot', () => {
       expect(triangles(street), id).toBeLessThan(2600);
       expect(triangles(far), id).toBeLessThan(720);
     }
+  });
+  it('has every weapon that can be worn on the hip or the back', () => {
+    expect(Object.keys(PUT_AWAY).sort()).toEqual(Object.keys(SLUNG).sort());
+    for (const [id, build] of Object.entries(PUT_AWAY)) {
+      const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => buildPart(build, lod));
+      expect(sound(close) && sound(street) && sound(far), id).toBe(true);
+      expect(triangles(far), id).toBeLessThan(900);
+      // Clear of the ground.
+      expect(close.boundingBox!.min.y, id).toBeGreaterThan(0);
+    }
+    const crowd = new PeopleCrowd(), i = crowd.add({ appearance: someone, gear: noGear(), slung: 'katana' });
+    const shown = () => { crowd.update(0.016); crowd.prepare(); return crowd.object.children.filter((c) => c.visible && /_0_seen$/.test(c.name)).map((c) => c.name); };
+    expect(shown()).toContain('slung_katana_0_seen');
+    crowd.setLook(i, { appearance: someone, gear: noGear(), tool: 'medic-bag', slung: 'katana' });
+    expect(shown()).not.toContain('slung_katana_0_seen');
   });
   it('can stand by itself for a picture', () => {
     for (const [id, i] of items) {

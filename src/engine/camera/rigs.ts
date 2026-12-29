@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POST } from '../sim/crowField';
 import { POOL } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
+import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
 import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
@@ -246,6 +247,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(221, 4.2, 57.5), at: V(246, 3, 62) }, to: { eye: V(236, 3, 57.4), at: V(262, 6, 68) } },
     // Below the loop.
     { from: { eye: V(304, 5, 104), at: V(288, 7, 90) }, to: { eye: V(296, 3, 107), at: V(286, 8.5, 90) } },
+  ],
+  cablecar: [
+    // Along the hall with the cabins coming in, then up after one of them to the mountain.
+    { from: { eye: V(96, 4.2, -62), at: V(114, 4, -77) }, to: { eye: V(102.5, 3, -65), at: V(118, 5, -82) } },
+    { from: { eye: V(100, 15, -84), at: V(134, 14, -101) }, to: { eye: V(112, 19, -98), at: V(150, 27, -122) } },
+  ],
+  crown: [
+    // In over the gate, with the lake and the palace behind it, then low along the ice.
+    { from: { eye: onWay(150, -26, 44), at: onWay(-10, 0, 6) }, to: { eye: onWay(112, -10, 26), at: onWay(-40, 0, 10) } },
+    { from: { eye: onWay(-6, 50, 5), at: onWay(-70, -14, 16) }, to: { eye: onWay(6, 38, 3.4), at: onWay(-72, -4, 17) } },
   ],
   dojo: [
     { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },
