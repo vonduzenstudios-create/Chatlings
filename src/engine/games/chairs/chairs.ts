@@ -5,7 +5,7 @@ import { between } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { Scramble } from './scramble';
 import { below, chairsFor, deckAt, labelFor, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
-import { inHorn, LABEL, LYING, STALLS, STEPS_END, wayTo, type Stall } from './venue';
+import { CASE, inHorn, LABEL, LYING, STALLS, STEPS_END, wayTo, type Stall } from './venue';
 
 /**
  * Musical chairs, on the record of the Grand Gramophone. People circle rings of chairs for as long as it plays. When it stops,
@@ -68,6 +68,8 @@ class MusicalChairs implements Game {
   private plan: number[] = [];
   private round = 0;
   private entered = 0;
+  /** How many had come when it began. */
+  private expected = 0;
   private chairs = 0;
   /** How many people this round began with. */
   private people = 0;
@@ -91,6 +93,7 @@ class MusicalChairs implements Game {
     const r = radiusFor(players.length);
     this.radius = [r, r];
     this.layout = layoutOf(1, 2);
+    this.expected = players.length;
     for (const p of players) this.add(p);
   }
 
@@ -99,7 +102,7 @@ class MusicalChairs implements Game {
   add(p: Player) {
     const { host } = this;
     // Like the seeds of a sunflower, from the middle outwards. There is room for a few more than have come.
-    const i = this.entered++, r = Math.min(this.radius[1] - 0.9, (this.radius[1] - 0.8) * Math.sqrt((i + 0.6) / (this.entered + 8)) + (this.entered > 30 ? 0 : 0.4)), a = i * 2.39996;
+    const i = this.entered++, all = Math.max(this.entered, this.expected), r = Math.min(this.radius[1] - 0.9, (this.radius[1] - 0.8) * Math.sqrt((i + 0.6) / (all + 8)) + (all > 30 ? 0 : 0.4)), a = i * 2.39996;
     const d: Dancer = { p, r, a, ring: 0, from: null, fooled: null, lastSeat: false, closeCalls: 0, story: '' };
     this.dancers.push(d);
     p.place = PLACE;
@@ -108,7 +111,11 @@ class MusicalChairs implements Game {
     p.doing = 'getting on the stage for musical chairs';
     // Whoever is late runs no further than the foot of the steps, and goes up from there.
     if (p.task === 'dropping') p.meet = { ...p.meet, x: PLOTS.green.gate.x + between(host.random, -9, 9), y: 0, z: PLOTS.green.gate.z - between(host.random, 2, 5), heading: Math.PI };
-    else d.from = { x: p.c.x, y: p.c.y, z: p.c.z, at: host.time + host.random() * 0.5 };
+    else {
+      d.from = { x: p.c.x, y: p.c.y, z: p.c.z, at: host.time + host.random() * 0.5 };
+      // Still on the lawn or on the steps, so the umbrella takes them the rest of the way.
+      d.late = p.c.y < CASE.top - 0.1;
+    }
   }
 
   private spotOf(d: Dancer) { return { x: STAGE.x + Math.sin(d.a) * d.r, z: STAGE.z + Math.cos(d.a) * d.r, a: d.a }; }
@@ -476,6 +483,8 @@ class MusicalChairs implements Game {
     if (this.part === 'out') return this.losers.slice(0, 4).map((d) => ({ kind: 'out', subjects: [d.p.c.id], score: 62, caption: `${name(d)} has nowhere to sit` }));
     if (this.part !== 'music' && this.part !== 'set') return [];
     const spots: GameSpot[] = [];
+    // Those who have just sat down in the stalls, as long as somebody watches for them.
+    for (const { p } of this.watching.slice(-12)) if (this.part === 'music' && p.c.userId) spots.push({ kind: 'stalls', subjects: [p.c.id], score: 44, caption: `${p.c.name} watches the rest from the stalls`, seconds: 5 });
     for (const d of dancers) if (d.story === 'fell for it') spots.push({ kind: 'fooled', subjects: [d.p.c.id], score: 72, caption: `${name(d)} sat down much too soon` });
     const some = [...dancers].sort((a, b) => b.closeCalls - a.closeCalls || Number(!!b.p.c.userId) - Number(!!a.p.c.userId)).slice(0, 24);
     // Nobody walks between them and the camera.

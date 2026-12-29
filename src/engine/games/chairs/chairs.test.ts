@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Sim } from '../../sim/sim';
 import type { Part } from './chairs';
 import { chairsFor, layoutOf, STAGE, type ChairsFacts } from './stage';
+import { CASE, HALL, RECORD, STALLS, STEPS_END, TIERS, TIERS_END, wayTo } from './venue';
 
 describe('the chairs', () => {
   it.each([2, 3, 4, 5, 12, 24, 60, 61, 200, 1000, 10_000])('go from %i people to one chair, a few fewer each round', (people) => {
@@ -22,6 +23,40 @@ describe('the chairs', () => {
       for (const b of seats.slice(i + 1)) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z));
     });
     expect(nearest).toBeGreaterThan(0.75);
+  });
+});
+
+describe('the stalls', () => {
+  it('have a seat of their own for everybody who is out, all of them in the stands', () => {
+    expect(STALLS.length).toBeGreaterThan(1000);
+    expect(new Set(STALLS.map(({ x, y, z }) => `${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`)).size).toBe(STALLS.length);
+    for (const { x, z } of STALLS) {
+      const r = Math.hypot(x - HALL.x, z - HALL.z);
+      expect(r).toBeGreaterThan(TIERS.r - 0.7);
+      expect(r).toBeLessThan(TIERS_END);
+    }
+  });
+
+  it('are reached up the steps and along the front, never through the case or the record', () => {
+    for (const s of STALLS.filter((_, i) => i % 40 === 0)) {
+      const way = wayTo(s.x, s.z);
+      expect(way[0].y).toBe(0);
+      expect(way[0].z - HALL.z).toBeGreaterThan(STEPS_END);
+      for (const p of way) expect(Math.hypot(p.x - HALL.x, p.z - HALL.z)).toBeGreaterThan(CASE.half);
+    }
+    // Those who dance go straight on from the top of the steps, and nobody needs a way who is on the lawn already.
+    expect(wayTo(HALL.x, HALL.z)).toHaveLength(2);
+    expect(wayTo(HALL.x, HALL.z + STEPS_END + 3)).toHaveLength(0);
+  });
+
+  it('are where everybody ends up but the winner', () => {
+    const { sim } = play(200, 5);
+    // The last one out is still in the air.
+    sim.tick(8);
+    const winner = sim.characters.filter((c) => c.game && Math.hypot(c.x - STAGE.x, c.z - STAGE.z) < RECORD);
+    expect(winner).toHaveLength(1);
+    const sat = sim.characters.filter((c) => c.game && c.id !== winner[0].id && Math.hypot(c.x - STAGE.x, c.z - STAGE.z) > TIERS.r - 1 && c.y >= TIERS.y - 0.01);
+    expect(sat).toHaveLength(sim.games.entered - 1);
   });
 });
 
@@ -82,7 +117,7 @@ describe.each([[3, 1], [40, 2], [300, 3]])('a game with %i players', (players, s
     sim.tick(75);
     expect(sim.games.stage).toBe('closed');
     // Whoever is out there now has gone to the pier or has a pack to deliver.
-    expect(sim.characters.filter((c) => c.x > 200 && !c.voyage && !c.pack && c.activity !== 'ride')).toHaveLength(0);
+    expect(sim.characters.filter((c) => c.x > 200 && c.z < 16 && !c.voyage && !c.pack && c.activity !== 'ride')).toHaveLength(0);
     expect(sim.characters.filter((c) => c.game)).toHaveLength(0);
     expect(sim.characters.filter((c) => c.y > 12 && Math.hypot(c.x, c.z - STAGE.z) < 30)).toHaveLength(0);
   });

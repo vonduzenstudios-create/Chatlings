@@ -92,18 +92,19 @@ export function pianoSteps(s: Sculpt) {
 
 /** The record on its turntable. Origin in the middle of its upper side. It turns, so nothing about it is quite the same all the way round. */
 export function gramophoneRecord(s: Sculpt) {
-  const VINYL = 0x1a1b21, down = PLAYING - LIP - CASE.top;
-  s.lathe(0, 0, 0, [[RECORD - 0.7, -0.32], [RECORD - 0.05, -0.3], [RECORD, -0.16], [RECORD - 0.25, 0], [0, 0]], { c: VINYL, shine: 0.35 }, { seg: 120 });
+  // It turns too often for snow to stay on it.
+  const bare = (c: number, shine = 0) => ({ c, shine, glow: Glow.bare }), VINYL = 0x1a1b21, down = PLAYING - LIP - CASE.top;
+  s.lathe(0, 0, 0, [[RECORD - 0.7, -0.32], [RECORD - 0.05, -0.3], [RECORD, -0.16], [RECORD - 0.25, 0], [0, 0]], bare(VINYL, 0.35), { seg: 120 });
   // The turntable underneath, with dots along its side for telling the speed by.
   s.lathe(0, 0, 0, [[RECORD - 0.35, -down - 0.4], [RECORD - 0.35, -0.34]], metal(C.steel, 0.5), { seg: 120 });
   const dots = s.mid ? 80 : 40;
   for (let i = 0; i < dots; i++) for (const row of s.mid ? [0, 1] : [0]) { const a = ((i + row / 2) / dots) * TURN; s.at(Math.sin(a) * (RECORD - 0.35), -0.75 - row * 0.62, Math.cos(a) * (RECORD - 0.35), () => s.box(0, 0, 0, 0.62, 0.36, 0.14, row ? C.ink : lit(0xffb45c, Glow.always), { centre: true, bevel: 0.02 }), { ry: a }); }
   // Wide grooves between the tunes, and fine ones in them.
-  for (const r of [25.6, 21.8, 18.1, 14.3, 11.2]) s.lathe(0, 0.012, 0, [[r + 0.16, 0], [r - 0.16, 0.001]], 0x44464f, { seg: 120 });
-  if (s.mid) for (let r = 10.2; r < RECORD - 0.8; r += 0.62) s.lathe(0, 0.008, 0, [[r + 0.055, 0], [r - 0.055, 0.001]], 0x2b2d35, { seg: 96 });
+  for (const r of [25.6, 21.8, 18.1, 14.3, 11.2]) s.lathe(0, 0.012, 0, [[r + 0.16, 0], [r - 0.16, 0.001]], bare(0x44464f), { seg: 120 });
+  if (s.mid) for (let r = 10.2; r < RECORD - 0.8; r += 0.62) s.lathe(0, 0.008, 0, [[r + 0.055, 0], [r - 0.055, 0.001]], bare(0x2b2d35), { seg: 96 });
   // Light catches it in a few beams, wide on the outside.
   for (const [a, w, c] of [[0.3, 0.17, 0x3b3e49], [0.3 + Math.PI, 0.17, 0x3b3e49], [1.5, 0.07, 0x31343d], [1.5 + Math.PI, 0.07, 0x31343d], [2.35, 0.04, 0x565a68]] as const)
-    s.lathe(0, 0.016, 0, [[RECORD - 0.9, 0], [9.6, 0.001]], { c, shine: 0.55 }, { seg: 24, from: a - w / 2, arc: w });
+    s.lathe(0, 0.016, 0, [[RECORD - 0.9, 0], [9.6, 0.001]], bare(c, 0.55), { seg: 24, from: a - w / 2, arc: w });
 }
 
 /** The tone arm, as long as a bridge, along +z. Origin where it turns, high up on its tower. */
@@ -168,8 +169,9 @@ export function gramophoneHorn(s: Sculpt) {
   s.at(...throat, () => {
     // The seams between the petals run all the way down.
     s.cloth(petals * 10, 22, (u, v) => flower(v, u * TURN, 0), GOLD, { closed: true });
-    // Glowing red deep inside, and dark at the very end.
-    for (const [v0, v1, paint] of [[0, 0.3, metal(0xb8402c, 0.4)], [0.3, 0.46, metal(CORAL, 0.5)], [0.46, 0.56, metal(0xf08a3e, 0.6)]] as const) s.cloth(petals * 6, 5, (u, v) => flower(v0 + (v1 - v0) * v, u * TURN, 0.09), paint, { closed: true });
+    // Red deep inside, where it glows at night, and dark at the very end.
+    const glows = (c: number, shine: number) => ({ c, shine, glow: Glow.lamp });
+    for (const [v0, v1, paint] of [[0, 0.3, glows(0xb8402c, 0.4)], [0.3, 0.46, glows(CORAL, 0.5)], [0.46, 0.56, metal(0xf08a3e, 0.6)]] as const) s.cloth(petals * 6, 5, (u, v) => flower(v0 + (v1 - v0) * v, u * TURN, 0.09), paint, { closed: true });
     s.at(0, 0, 0.4, () => s.cyl(0, 0, 0, 2.2, 2.2, 0.3, 0x2a0d12, { seg: 20, bevel: 0 }), { rx: Math.PI / 2 });
     for (let i = 0; i < petals; i++) {
       const a = ((i + 0.5) / petals) * TURN, line = Array.from({ length: s.mid ? 9 : 5 }, (_, k, n = s.mid ? 8 : 4): V3 => flower(0.1 + (k / n) * 0.9, a, 0.03));

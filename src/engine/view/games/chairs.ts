@@ -196,7 +196,8 @@ export class ChairsView implements GameView {
   private findHoles(dt: number, people: readonly Person[], part: string, age: number, lift: number) {
     for (const h of this.open.values()) h.on = false;
     let marks = 0;
-    if (lift > -0.5) for (const p of people) {
+    // While it goes up, people aren't quite level with it.
+    if (lift > -0.5 && part !== 'rise') for (const p of people) {
       if (!p.inEvent || !p.visible || p.y < STAGE.y - 2.6 || p.y > STAGE.y + 0.05) continue;
       const stands = p.y > STAGE.y - 0.02, x = p.x - STAGE.x, z = p.z - STAGE.z;
       if (Math.hypot(x, z) > this.radius) continue;

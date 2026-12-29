@@ -30,6 +30,8 @@ export const Glow = {
   always: 3,
   /** Lit all the time with a slow pulse. Used by Epic and Legendary gear. */
   pulse: 4,
+  /** No light of its own, but neither snow nor rain stays on it, for example because it turns. */
+  bare: 9,
 } as const;
 export type GlowId = (typeof Glow)[keyof typeof Glow];
 

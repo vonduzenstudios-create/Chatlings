@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Field, PlaceOptions } from '../../../shared';
 import type { GameStatus } from '../../games/game';
-import { chairsFor, labelFor, TIMES, type ChairsFacts } from '../../games/chairs/stage';
-import { ARM, ARM_RESTS, armYaw, CASE, CRANK, GROUPS, HALL, HORN, LIP, makesRoom, RECORD, rowsOf, SHELL, shellAt } from '../../games/chairs/venue';
+import { needleOn, TIMES, type ChairsFacts } from '../../games/chairs/stage';
+import { ARM, ARM_RESTS, armYaw, CASE, CRANK, GROUPS, HALL, HORN, LIP, makesRoom, rowsOf, SHELL, shellAt } from '../../games/chairs/venue';
 import type { Audience } from '../audience';
 
 /**
@@ -80,12 +80,7 @@ export class Gramophone {
     this.wound = (this.wound + winds * dt) % (Math.PI * 2);
     put(this.crank, CRANK.x, CRANK.y, CRANK.z, { tilt: this.wound });
 
-    // The needle starts at the edge and gets nearer to the label with every round, as on any record.
-    let swing = ARM_RESTS;
-    if (on && facts && game.stage === 'playing') {
-      const rounds = Math.max(1, chairsFor(game.entered).length - 1), inner = labelFor(facts.radius[1]) + 2.6;
-      swing = armYaw(Math.min(RECORD - 1, Math.max(inner, RECORD - 1.6 + (inner - RECORD + 1.6) * ((Math.max(1, facts.round) - 1) / rounds))));
-    }
+    const swing = on && facts && game.stage === 'playing' ? armYaw(needleOn(facts, game.entered)) : ARM_RESTS;
     const lies = Math.abs(this.swing - ARM_RESTS) < 0.02 && swing === ARM_RESTS;
     const down = Math.asin(Math.min(0.2, (ARM.y - ARM.hangs - (deck - LIP)) / ARM.long));
     // It comes down just before the music starts, so that the two begin together.

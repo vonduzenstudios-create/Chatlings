@@ -1,4 +1,4 @@
-import { HALL, LABEL, LIP, LYING, PLAYING, RECORD } from './venue';
+import { HALL, LABEL, LIP, LYING, needleAt, PLAYING, RECORD } from './venue';
 
 /**
  * The floor for musical chairs, and how chairs and people are laid out on it. It is the label in the middle of the record on the
@@ -19,6 +19,17 @@ export function deckAt(part: string, age: number): number {
 export const labelFor = (radius: number) => Math.max(LABEL, radius);
 /** How far below the label's floor people stand who are this far from the middle: on the record, or on the case round it. */
 export const below = (r: number, label: number) => (r < label ? 0 : r < RECORD ? LIP : LYING - 6);
+
+/** How far from the middle the needle is in this round. It starts at the edge and gets nearer to the label every time, as on any record. */
+export function needleOn(facts: ChairsFacts, entered: number): number {
+  const rounds = Math.max(1, chairsFor(entered).length - 1), inner = labelFor(facts.radius[1]) + 2.6, edge = RECORD - 1.6;
+  return Math.min(RECORD - 1, Math.max(inner, edge + (inner - edge) * ((Math.max(1, facts.round) - 1) / rounds)));
+}
+/** Where that is, in the world. */
+export function needle(facts: ChairsFacts, entered: number) {
+  const { x, z } = needleAt(needleOn(facts, entered));
+  return { x: STAGE.x + x, y: STAGE.y, z: STAGE.z + z };
+}
 
 export interface Seat {
   /** Measured from the middle of the stage. */

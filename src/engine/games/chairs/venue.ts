@@ -47,6 +47,11 @@ export function armYaw(r: number): number {
   const away = Math.hypot(ARM.x, ARM.z), cos = (away ** 2 + ARM.long ** 2 - r ** 2) / (2 * away * ARM.long);
   return Math.atan2(-ARM.x, -ARM.z) + Math.acos(Math.min(1, Math.max(-1, cos)));
 }
+/** The needle itself, this far from the middle. */
+export function needleAt(r: number) {
+  const yaw = armYaw(r);
+  return { x: ARM.x + Math.sin(yaw) * ARM.long, z: ARM.z + Math.cos(yaw) * ARM.long };
+}
 /** Beside the record, on its rest. */
 export const ARM_RESTS = 0.11;
 
