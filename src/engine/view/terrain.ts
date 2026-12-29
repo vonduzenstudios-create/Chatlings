@@ -11,7 +11,6 @@ import { STATION_LANE } from '../coach/roads';
 import { CROW_FIELD } from '../sim/crowField';
 import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
-import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
@@ -410,15 +409,6 @@ function places(): THREE.BufferGeometry {
   flat(new THREE.CircleGeometry(FLAME.half + 3, 28), FLAME.x, 0.012, FLAME.z, '#d9ccb0');
   flat(new THREE.RingGeometry(FLAME.half + 2.3, FLAME.half + 2.6, 28), FLAME.x, 0.018, FLAME.z, '#c4684a');
   p.slab(97.8, 3.6, 9, 9.6, 0.012, '#d9ccb0');
-  // The sand of the Bullring, raked in circles, with chalk lines and a daisy in the middle.
-  flat(new THREE.CircleGeometry(RING.front + 0.2, 48), RING.x, 0.03, RING.z, '#e2bd7c');
-  flat(new THREE.RingGeometry(RING.fence + 0.1, RING.front + 0.2, 48), RING.x, 0.036, RING.z, '#d0a563');
-  // It is strewn through the gate as well, and a little way out into the lane.
-  p.ribbon([-GATEHOUSE.to - 5, -GATEHOUSE.to, -GATEHOUSE.from, -RING.fence].map((ahead) => ({ ...inRing(ahead, 0), y: 0 })), (i) => (i === 3 ? 10 : i ? 7.1 : 5.6), 0.032, '#e2bd7c', 0.1);
-  for (const r of [4.6, 10.6]) flat(new THREE.RingGeometry(r - 0.09, r + 0.09, 48), RING.x, 0.038, RING.z, '#f6efdb');
-  for (const r of [6.3, 7.6, 9, 12, 13.2]) flat(new THREE.RingGeometry(r - 0.05, r + 0.05, 40), RING.x, 0.035, RING.z, '#cfa765');
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; flat(new THREE.CircleGeometry(0.62, 10).scale(0.75, 1.5, 1).translate(0, 1.6, 0).rotateZ(a), RING.x, 0.04, RING.z, '#fbf7ea'); }
-  flat(new THREE.CircleGeometry(0.95, 18), RING.x, 0.044, RING.z, '#f2bb3f');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);

@@ -165,7 +165,7 @@ export function stadiumGate(s: Sculpt) {
   }, { ry });
 }
 
-/** The arch over the start and the finish: 10.4 m free between its posts, and a board on both sides that view/games/race.ts writes on. */
+/** The arch over the start and the finish: 10.4 m free between its posts, and a board on both sides that engine/view/stadium.ts writes on. */
 export function finishArch(s: Sculpt) {
   const X = FINISH.post, top = FINISH.under, { w, h } = FINISH.board;
   s.both(() => {

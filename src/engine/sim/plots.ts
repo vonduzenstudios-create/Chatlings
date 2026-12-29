@@ -1,7 +1,6 @@
 import type { PlaceId, Vec3 } from '../../shared';
 import { HALF, inWorld } from '../games/gauntlet/course';
 import { DECK } from '../fair/rides';
-import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
@@ -9,7 +8,6 @@ import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
-const GATE = inRing(-GATEHOUSE.to - 1.6, 0);
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
 export interface Plot {
@@ -64,7 +62,6 @@ export const PLOTS = {
   pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
   stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
-  bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

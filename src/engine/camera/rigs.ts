@@ -292,11 +292,6 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
-  bullring: [
-    // Up the lane to the giant on the gate, and over the sand from the seats.
-    { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
-    { from: { eye: V(-98, 9, -113), at: V(-78, 3, -98) }, to: { eye: V(-92, 8, -119), at: V(-76, 4, -94) } },
-  ],
   gauntlet: [
     // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
     { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },

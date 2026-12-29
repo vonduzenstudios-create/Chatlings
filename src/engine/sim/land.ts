@@ -1,7 +1,6 @@
 import { ISLAND } from '../arena/island';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
-import { RING } from '../games/bulls/ring';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
@@ -46,7 +45,6 @@ const FLATS: Flat[] = [
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
   PIT,
   { x0: 90, x1: 146, z0: -66, z1: 14, y: 0, edge: 26 },
-  { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: -60, y: 0, edge: 30 },
 ];
 
 /** Peaks: where, how high, and how far they reach. */

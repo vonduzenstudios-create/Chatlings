@@ -23,8 +23,6 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-coast', seconds: 13, fov: 44, eye: [V(-68, 13, 84), V(-30, 11, 80), V(8, 11, 82), V(40, 14, 92)], at: [V(-26, 2, 40), V(-2, 2, 34), V(22, 2, 36), V(26, 2, 36)] },
   // In over the harbour, past the golden shoe with the flame in it, and round over the roof of the stadium.
   { kind: 'aerial-stadium', seconds: 14, fov: 50, eye: [V(154, 30, 58), V(148, 40, 30), V(146, 42, -14), V(120, 42, -84)], at: [V(122, 26, 8), V(119, 24, 0), V(110, 8, -30), V(108, 3, -32)] },
-  // Up the lane to the bull on its gate, over its horns, and back down on the ring.
-  { kind: 'aerial-bullring', seconds: 13, fov: 50, eye: [V(-44, 16, -28), V(-47, 20, -56), V(-46, 32, -92), V(-62, 38, -128)], at: [V(-71, 15, -80), V(-72, 16, -82), V(-77, 7, -96), V(-79, 2, -102)] },
   // Low over the roofs from the end of town, and round the front of the square.
   { kind: 'aerial-roofs', seconds: 13, fov: 50, eye: [V(-74, 24, -8), V(-44, 20, 0), V(-14, 21, 22), V(20, 25, 28)], at: [V(-36, 3, -6), V(-4, 5, 0), V(0, 6, 4), V(4, 4, -2)] },
   // Out of the hills behind the town, until the sea comes into view.
