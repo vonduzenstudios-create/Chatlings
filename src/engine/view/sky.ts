@@ -37,6 +37,13 @@ const NOWHERE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
 /** How far one can see, in metres: where the haze begins and where it hides everything. */
 const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
+/** The same in this weather. */
+export const viewIn = ({ rain, snow, fog }: { rain: number; snow: number; fog: number }): [near: number, far: number] => {
+  const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
+  return [reach(0), reach(1)];
+};
+/** Higher up the air is clearer, so that the whole world can be seen from above it: up to twice as far, from 40 m to 150 m. */
+export const highAir = (height: number) => 1 + Math.min(1, Math.max(0, (height - 40) / 110));
 
 export class Sky {
   private light = new THREE.Matrix4();
@@ -141,7 +148,8 @@ export class Sky {
     // Clearer air out there, or the far side of an island would never be seen.
     const clear = 1 + k;
     this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2));
-    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
+    const seen = Math.max(clear, highAir(eye.y));
+    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * seen, far: this.reach[1] * seen });
   }
 
   update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null, climate: Climate) {
@@ -191,8 +199,7 @@ export class Sky {
     u.time.value = time;
     const haze = this.scene.fog as THREE.Fog;
     haze.color.copy(u.low.value);
-    const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
-    this.reach = [reach(0), reach(1)];
+    this.reach = viewIn(climate);
     this.air.copy(this.fill.color).lerp(this.a.set('#ffffff'), 0.5).multiplyScalar(0.92 - this.night * 0.5 + flash * 0.4);
 
     const s = terrain.sea.uniforms;

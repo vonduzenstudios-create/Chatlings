@@ -705,5 +705,9 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
   water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
+  // Behind the mountains, west of the land and far out in the east, for whoever looks down on all of it from high above.
+  water(0, north - bay - 400, 3600, 802, 40, SEA_LEVEL - 0.12);
+  water(-1180, north - bay / 2, 1240, bay, 40, SEA_LEVEL - 0.12);
+  water(1508, north + 160, 582, 1120, 40, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms };
 }

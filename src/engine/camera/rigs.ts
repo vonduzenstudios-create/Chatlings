@@ -420,7 +420,7 @@ export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
 }
 
 /** How many people would stand between the camera and its subject. */
-function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
+export function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
   const dx = Math.sin(angle), dz = Math.cos(angle);
   let count = 0;
   for (const o of others) {

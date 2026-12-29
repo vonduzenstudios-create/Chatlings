@@ -433,3 +433,41 @@ it('turns to what the town has just finished building, and stays until everybody
     expect(director.showing('alt').kind).not.toBe('built');
   }
 });
+
+it('shows the world about as often as its people between events, and never leaves it for long', () => {
+  const { sim, feed, director } = film(12);
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  for (let i = 0; i < 25; i++) sim.hear({ userId: `${i}`, name: `Dan${i}`, color: null, command: 'birth' });
+  sim.tick(120);
+  feed.sync();
+  feed.takeMoments();
+  let wide = 0, all = 0, since = 0, longest = 0;
+  for (let t = 0; t < 900; t += STEP) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const { kind } = director.showing('main');
+    // A fight on land or at sea is told to its end.
+    if (/^(brawl|sea)-/.test(kind)) { since = 0; continue; }
+    all++;
+    if (/^(aerial|place|train|coaster|sail)/.test(kind)) { wide++; since = 0; }
+    else longest = Math.max(longest, since += STEP);
+  }
+  expect(wide / all).toBeGreaterThan(0.4);
+  expect(longest).toBeLessThan(75);
+});
+
+it.each(CONTESTS)('films contest %i in its own way', (n) => {
+  const { sim, feed, director } = film(20 + n);
+  const start = EVENT_TIMING.first + n * EVENT_TIMING.every, own = { derby: /^derby-/, dojo: /^dojo-/, market: /^rush-/ }[EVENTS[n].id]!;
+  sim.tick(start);
+  const kinds = new Set<string>();
+  while (sim.time < start + EVENT_TIMING.lasts - 2) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    kinds.add(director.showing('main').kind);
+  }
+  expect([...kinds].some((k) => own.test(k)), [...kinds].join()).toBe(true);
+  expect([...kinds].some((k) => k.startsWith('contest-'))).toBe(true);
+});

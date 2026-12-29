@@ -15,10 +15,14 @@ import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_TRAIN } from '../sim/riders';
 import { trainIn } from '../sim/transit';
+import { weatherAt } from '../sim/climate';
+import { viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
+import { Vistas } from './vistas';
+import { CONTEST_CAMERAS, contestWide } from './contests';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
@@ -36,7 +40,7 @@ import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto,
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
- * The main camera tells stories: a flight over the town, then a few people, then the town again.
+ * The main camera tells stories: a wide shot of the world, then a person or two, then the world again.
  * The other camera shows whatever the main one doesn't, and only ever cuts.
  * While an event is on, the main camera films nothing else, from its opening to its winner,
  * and the other camera keeps an eye on the rest of the town. In an arena battle it also finds other fighters.
@@ -94,10 +98,22 @@ const UNSEEN_MATTERS = 300;
 const BETTER = 26;
 /** Seconds between two fights at sea on the main camera, unless there are players in one. */
 const SEA_RESTS = 420;
-/** How often a ship under way gets a wide shot. */
-const SAILS = 0.35;
-/** How often a train on the rollercoaster does. */
-const THRILLS = 0.4;
+/** Real seconds between two wide shots on the main camera while no event is on: it is time for one after so many, and after so many more it can't wait for anything but a birth, a medal or a fight. */
+const WIDE_AFTER = [2, 11], WIDE_OVERDUE = 30;
+/** How long a wide shot stays on, at least, whatever happens elsewhere. */
+const TAKE_IT_IN = 6.5;
+/** Those come before any view. */
+const CANT_WAIT = new Set<Moment['kind']>(['winner', 'built', 'birth']);
+/** How often a wide shot is of a ship under way, if there is one. */
+const SAILS = 0.2;
+/** How often it is of a train on the rollercoaster. */
+const THRILLS = 0.2;
+/** How often the main camera shows the world rather than one place from close by. */
+const TO_THE_AIR = 0.86;
+/** How often a wide shot of a contest is one of those made for it. The others go past faces, or show its second place. */
+const CONTEST_OWN = 0.7;
+/** How many of the last flights not to repeat. */
+const REMEMBERS = 10;
 /** Then it makes way for the people who run. */
 const DASH_TITLE_FOR = 2.8;
 /** After the last blow, stay on it for a moment before going to the winner. */
@@ -150,9 +166,15 @@ export class Director {
   private waiting: Waiting[] = [];
   private lastSeen: number[] = [];
   private now = 0;
+  /** How many shots ago the main camera had a wide one, when that ended, and how long to wait for the next. */
   private sinceWide = 99;
+  private wideAt = 0;
+  private wideAfter = 0;
   /** The last few flights over the town, so they keep changing. */
   private flown: string[] = [];
+  private vistas: Vistas;
+  /** The last wide shot of a contest. */
+  private contestShot = -1;
   private around: Surroundings;
   private scenery: Blocker[] = [];
   private trunks: readonly Bulk[] = [];
@@ -178,6 +200,7 @@ export class Director {
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
+    this.vistas = new Vistas(blockers);
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
@@ -267,6 +290,8 @@ export class Director {
     const urgent = this.bestMoment(which);
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !(this.status.battle || this.status.game) || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
+    // The world gets to be looked at.
+    if (shot.wide && !this.covering && age < TAKE_IT_IN && !(urgent && (CANT_WAIT.has(urgent.moment.kind) || urgent.moment.medal))) return false;
     // A newborn, a winner and a find get to finish.
     if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && (this.seaFight(which) || this.brawlToFilm(which))) return true;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
@@ -281,9 +306,13 @@ export class Director {
   // --- What to show -------------------------------------------------------
 
   private cut(op: Operator, which: number) {
-    const shot = this.choose(op, which);
-    const { random } = this.around;
     const before = op.shot;
+    const { random } = this.around;
+    if (which === MAIN && before?.wide) {
+      this.wideAt = this.now;
+      this.wideAfter = WIDE_AFTER[0] + random() * (WIDE_AFTER[1] - WIDE_AFTER[0]);
+    }
+    const shot = this.choose(op, which);
     const to = this.feed.people[shot.subjects[0]];
     // From high above the town, fly down to the next subject instead of cutting. Not all the way to the mountains, through the hills.
     const near = to && Math.hypot(to.x - op.pose.eye.x, to.z - op.pose.eye.z) < FLY_WITHIN;
@@ -331,6 +360,12 @@ export class Director {
     return game?.stage === 'playing' ? game : null;
   }
 
+  /** How the contest that is on wants to be filmed. */
+  private get contest() {
+    const { event, game, battle } = this.status;
+    return this.covering && !game && !battle ? CONTEST_CAMERAS[event!.places[0]] : undefined;
+  }
+
   private get camera() { return this.status.game && GAME_CAMERAS[this.status.game.id]; }
 
   private isVenue(place: string) { return this.status.game ? true : this.status.battle ? place === this.grounds.name : !!this.status.event?.places.some((id) => PLACE_NAMES[id] === place); }
@@ -374,8 +409,12 @@ export class Director {
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
     const urgent = best && best.moment.score >= INTERRUPTS;
 
-    const wideDue = which === MAIN ? this.sinceWide >= 2 + Math.floor(random() * 2) : random() < 0.4;
-    if (wideDue && !urgent) {
+    const waited = this.now - this.wideAt;
+    const wideDue = which === ALT ? random() < 0.4 : this.covering ? this.sinceWide >= 2 + Math.floor(random() * 2) : waited > this.wideAfter;
+    // After a while the world comes before all but the rarest moments, and it always comes before those of residents.
+    const canWait = !(best && (CANT_WAIT.has(best.moment.kind) || best.moment.medal));
+    const overdue = which === MAIN && !this.covering && canWait && (waited > WIDE_OVERDUE || !best?.moment.subjects.some((id) => this.feed.people[id].player));
+    if (wideDue && (!urgent || overdue)) {
       const wide = this.wideShot(op, which);
       if (wide) return wide;
     }
@@ -880,7 +919,9 @@ export class Director {
     const s = this.around;
     const { random } = s;
     const p = this.feed.people[ids[0]];
-    const seconds = 8 + random() * 5;
+    // Between events the main camera likes to show where in the world somebody is, and gets close only now and then.
+    const roomy = op === this.ops[MAIN] && !this.covering;
+    const seconds = 8 + random() * (roomy ? 2.5 : 5);
     if (p.aboard !== null) {
       const rig = deckRig(s, this.chart, p.id, this.feed.others, { seconds });
       return rig && { kind: 'deck', subjects: ids.slice(0, 1), rig, seconds, weight, place: () => p.place, caption, tagRange: 20, wide: false };
@@ -908,20 +949,30 @@ export class Director {
       return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 2.3);
     };
 
+    const fromAfar: [string, number, () => Rig | null][] = roomy ? [
+      ['afar', 2.6, circling(19, 12, 40, { push: 0.15, turn: turn * 0.5 })],
+      ['descend', 1.8, circling(34, 24, 42, { push: 0.68, rise: -18, turn: turn * 0.5 })],
+      ['leave', 1.8, circling(7, 2, 42, { push: -4, rise: 22, turn: turn * 0.5 })],
+    ] : [];
+    const near = roomy ? 0.45 : 1;
     const side = random() < 0.5 ? 1 : -1;
     const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
     const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id)];
     const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
-      ? [withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
       : ids.length === 1 && isTaming(p)
-      ? [withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(8, 5, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(8, 5, 38, { push: 0.2 })]]
       : this.isPacked(f)
-      ? [['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
+      ? [...fromAfar, ['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
       : ids.length > 1
-      ? [['two-shot', 3, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2, circling(6, 1.6, 40, { turn: turn * 2 })]]
+      ? [...fromAfar, ['two-shot', 3 * near, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2 * near, circling(6, 1.6, 40, { turn: turn * 2 })]]
       : p.speed > 0
-        ? [['follow', 2, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5, planted]]
-        : [['close', 2, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', 1, planted]];
+        ? [...fromAfar, ['follow', 2 * near, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2 * near, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5 * near, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5 * near, planted]]
+        : [...fromAfar, ['close', 2 * near, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2 * near, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', near, planted]];
+
+    // A contest has shots of its own, and they come up more often than all the others together.
+    const { contest } = this;
+    if (contest && op === this.ops[MAIN] && ids.length === 1) options.push(...contest.person(s, p.id).map(([kind, chance, make]): (typeof options)[number] => [kind, chance * 4, make]));
 
     // Try them in a random order that favours the likelier ones and avoids repeating the last move.
     const order = options
@@ -968,10 +1019,16 @@ export class Director {
       if (coaster) return coaster;
     }
     // Between events the main camera mostly takes to the air.
-    if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();
+    if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < TO_THE_AIR) return this.aerialShot();
     if (!covering) {
       const train = this.trainShot(op);
       if (train) return train;
+    }
+    const { contest } = this;
+    if (which === MAIN && contest && random() < CONTEST_OWN) {
+      const { rig, number } = contestWide(contest, this.around, this.contestShot);
+      this.contestShot = number;
+      return { ...this.placeShot(this.status.event!.places[0], false), kind: `contest-${number}`, rig, seconds: 7.5 + random() * 1.5, tagRange: 60 };
     }
     const other = this.ops[1 - which].shot?.place();
     const crowd = new Map<string, number>();
@@ -1008,11 +1065,11 @@ export class Director {
   }
 
   private aerialShot(): Shot {
-    const flight = pickAerial(this.around, this.flown);
-    this.flown = [flight.kind, ...this.flown].slice(0, 4);
+    const { kind, rig, seconds, place, seen } = pickAerial(this.around, this.flown, this.vistas, viewIn(weatherAt(this.feed.time - this.status.opened))[1]);
+    this.flown = [seen, ...this.flown].slice(0, REMEMBERS);
     return {
-      ...flight, subjects: [], weight: 10, wide: true, tagRange: 170,
-      place: () => 'The town',
+      kind, rig, seconds, subjects: [], weight: 10, wide: true, tagRange: 170,
+      place: () => place,
       caption: () => {
         const { residents, players, asleep } = this.status.population;
         const { abed } = this.status;
