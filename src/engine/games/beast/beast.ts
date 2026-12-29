@@ -5,6 +5,7 @@ import { SHOTS } from '../../arena/weapons';
 import { between, pick, pickWeighted } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
+import { WATCHTOWER_HURTS } from '../../sim/projects';
 import { RAIL } from '../../sim/rail';
 import { inSquare, PIER, PLATFORM, RAIL_Z, sandHeight, SHORE_Z } from '../../sim/world';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
@@ -108,7 +109,7 @@ export class BeastAttack implements Game {
   constructor(private host: GameHost, players: readonly Player[], private each = expected) {
     const { time, random } = host;
     this.partAt = time;
-    this.toughness = between(random, ...TOUGH);
+    this.toughness = between(random, ...TOUGH) * (host.watchtower ? 1 - WATCHTOWER_HURTS : 1);
     this.charges = between(random, 0.35, 0.65);
     this.nextLeap = time + OPENING + between(random, 8, 14);
     const stand = { x: 0, z: START_Z, yaw: NORTH };

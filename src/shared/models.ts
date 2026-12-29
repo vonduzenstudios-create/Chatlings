@@ -48,6 +48,8 @@ export interface Field {
   add(model: string, at: PlaceOptions): number;
   move(handle: number, at: PlaceOptions): void;
   remove(handle: number): void;
+  /** Shows a building as far as it has been built, from 0 to 1. Only for a few at a time, because each needs a shape of its own until it is finished. */
+  grow(handle: number, share: number): void;
   /** 0 is full day, 1 is full night. Lights up windows and lamps. */
   setNight(night: number): void;
   /** Snow on roofs, leaves in their colours, branches in the wind. */

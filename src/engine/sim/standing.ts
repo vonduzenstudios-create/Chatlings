@@ -187,5 +187,12 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
     const near = standing.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
     add(tables, near, x, z, (x * 7 + z * 3) % (Math.PI * 2));
   });
-  return { pier, beach, dojo, square, market, station, kitchen, 'kitchen tables': tables };
+  // Where the town builds: anywhere around, facing the work.
+  const site = (place: 'guesthouse' | 'library' | 'bridge') => {
+    const out: Spot[] = [];
+    fill(spots[place], (x, z, near) => add(out, near, x, z, near.heading));
+    return out;
+  };
+  const [guesthouse, library, bridge] = [site('guesthouse'), site('library'), site('bridge')];
+  return { guesthouse, library, bridge, pier, beach, dojo, square, market, station, kitchen, 'kitchen tables': tables };
 }

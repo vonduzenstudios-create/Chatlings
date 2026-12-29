@@ -7,6 +7,7 @@ import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { BOARDING_HOUSE, onPlot, PLOTS } from './plots';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
+import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
@@ -50,6 +51,8 @@ export interface World {
   homes: number[];
   /** The front door of the boarding house at the mine. */
   boardingHouse: number;
+  /** The front door of the guest house, whether the town has built it yet or not. */
+  guestHouse: number;
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
   blockers: Blocker[];
@@ -95,7 +98,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -393,11 +396,34 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
+
+  // What the town builds together. The sand gets longer in the west, to where the footbridge will start.
+  link(track(streetAt(-69, 16), [PLOTS.guesthouse.gate], 0).at(-1)!, toGuestHouse);
+  const bedroom = MODELS.boarding_house.anchors.door[0];
+  const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
+  link(toGuestHouse, guestHouse);
+  link(streetAt(84, 19.2), toWatchtower);
+  link(streetAt(45.5, -1), toLibrary);
+  link(track(streetAt(-57, -28), [{ x: -57, z: -41 }, { x: -63, z: -51 }, { x: -73, z: -59.5 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
+  let west = sand[0];
+  for (let x = -68; x > BRIDGE.x; x -= 4) {
+    const n = node(x, 46.8, -0.3);
+    link(west, n);
+    west = n;
+  }
+  link(west, toBridge);
+  let deck = toBridge;
+  for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
+    const n = node(BRIDGE.x, z, z < BRIDGE.z0 - 1 ? -0.3 : BRIDGE.y);
+    link(deck, n);
+    deck = n;
+  }
+  link(deck, toIsland);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
@@ -440,7 +466,7 @@ export function makeWorld(seed = 7): World {
 
   plantGreenery({ r, put, nodes, homes, tracks });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */

@@ -70,6 +70,8 @@ export interface GameHost {
   random: Rng;
   readonly world: World;
   readonly ground: Ground;
+  /** Has the town built its watchtower? */
+  readonly watchtower?: boolean;
   skill(c: Character, s: Skill): number;
   /** Minutes of practice. */
   gain(c: Character, s: Skill, minutes: number): void;

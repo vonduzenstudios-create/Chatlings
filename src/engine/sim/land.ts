@@ -1,5 +1,6 @@
 import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
 import { hillAt, hillShare } from './cheeseHill';
+import { isleAt } from './isle';
 import { PLOTS } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
@@ -25,6 +26,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
+  { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
 ];
 
@@ -59,6 +61,8 @@ export const placeIsland = (next: Island) => { island = next; };
 export function groundHeight(x: number, z: number): number {
   const isle = island.heightAt(x, z);
   if (isle > -4) return isle;
+  const gulls = isleAt(x, z);
+  if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
   let h = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
   if (z > 41.5) return h;

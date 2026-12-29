@@ -8,6 +8,7 @@ import * as H from './houses';
 import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
+import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
 import * as S from './square';
@@ -153,4 +154,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },
   ferry: { build: V.ferry, tints: () => ({ primary: 0x2c4470, secondary: 0xc8452f }) },
   handcart: { build: V.handcart },
+  library: { build: T.library, tints: () => ({ primary: 0xf0e2c2, secondary: 0x3f7f86, accent: 0xfaf5e8 }) },
+  bridge_span: { build: T.bridgeSpan },
+  bridge_ramp: { build: T.bridgeRamp },
+  sky_tower_base: { build: T.skyTowerBase, tints: urban },
+  sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely },
+  sky_tower_top: { build: T.skyTowerTop },
+  scaffold: { build: T.scaffold },
+  trestle: { build: T.trestle },
+  stone_blocks: { build: T.stoneBlocks },
+  plaque: { build: T.plaque },
 };

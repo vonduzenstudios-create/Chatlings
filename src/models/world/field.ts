@@ -7,6 +7,7 @@ import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type Sha
 import { Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
+import { Growing } from './growing';
 import { bareness, leafColor } from './foliage';
 import { RECIPES } from './registry';
 
@@ -40,6 +41,39 @@ class Shape {
   /** How far away each level of detail holds up, bigger things for longer. */
   lodAt(distance: number): Lod {
     return distance < 14 + this.radii * 5 ? 0 : distance < 50 + this.radii * 14 ? 1 : 2;
+  }
+}
+
+/** A shape that is still being built, for one instance only. */
+class Unfinished extends Shape {
+  private grown: (Growing | undefined)[] = [];
+  private made: (Batch | undefined)[] = [];
+  share = 0;
+
+  constructor(id: ModelId, variant: number, private within: WorldField) { super(id, variant, within); }
+
+  override batch(lod: Lod): Batch {
+    let b = this.made[lod];
+    if (!b) {
+      const shape = buildModel(this.id, this.variant, lod), { min, max } = shape.boundingBox!;
+      const g = (this.grown[lod] = new Growing(shape, min.y, max.y));
+      b = this.made[lod] = new Batch(g.geometry, this.within.materials, 'both', 1);
+      b.introduce(NOBODY);
+      this.within.object.add(b.mesh);
+      this.within.live.push(b);
+    }
+    const grown = this.grown[lod]!;
+    grown.set(this.share);
+    b.mesh.geometry.setDrawRange(0, grown.geometry.drawRange.count);
+    return b;
+  }
+
+  dispose() {
+    for (const b of this.made) if (b) {
+      this.within.object.remove(b.mesh);
+      this.within.live.splice(this.within.live.indexOf(b), 1);
+      b.mesh.geometry.dispose();
+    }
   }
 }
 
@@ -155,8 +189,25 @@ export class WorldField implements Field {
     this.write(handle, { ...at, scale: at.scale ?? d[o + 4] });
   }
 
+  grow(handle: number, share: number) {
+    const shape = this.items[handle];
+    if (!shape) return;
+    if (share >= 1) {
+      if (!(shape instanceof Unfinished)) return;
+      shape.dispose();
+      const whole = (this.items[handle] = this.shape(shape.id, shape.variant));
+      whole.uses++;
+      return;
+    }
+    const unfinished = shape instanceof Unfinished ? shape : new Unfinished(shape.id, shape.variant, this);
+    unfinished.share = share;
+    this.items[handle] = unfinished;
+  }
+
   remove(handle: number) {
-    if (!this.items[handle]) return;
+    const shape = this.items[handle];
+    if (shape instanceof Unfinished) shape.dispose();
+    if (!shape) return;
     this.items[handle] = null;
     this.plants.delete(handle);
     this.free.push(handle);
