@@ -10,21 +10,28 @@ import { solo } from './solo';
  */
 
 const SKIN = 0x9b51b8, PALE = 0xe3b4ea, SPOT = 0xc98ae0, CORAL = 0xf0604d, WHITE = 0xfdfaf2, TIMBER = 0xb77b46, INK = 0x2a2034, GOLD = 0xf3b52a;
+// Lit from the castle below it at night.
+const HIDE = { c: SKIN, glow: Glow.flood };
 /** Where the eyes are on the body, and how large. */
 export const OCTOPUS_EYE = { x: 6.3, y: 25, z: 9.8, r: 3.5 };
 
 function body(s: Sculpt) {
   // The skirt, where the arms begin, then the face, and a head like a balloon that hangs back a little.
-  s.lathe(0, 0, 0, [[13, -3.4], [12.6, 1], [11.4, 6], [10.2, 11], [9.6, 16]], SKIN, { seg: 34, smooth: true, shade: [0.62, 0.94] });
-  s.ball(0, 19, 1.6, [10.6, 9.4, 9.4], SKIN, { seg: 34 });
-  s.ball(0, 32, -3, [12.8, 15, 12.4], SKIN, { seg: 40, pow: 2.25, shade: [0.86, 1.12], bend: (x, y, z) => [x * (1 - Math.max(0, -y) * 0.012), y, z - ((y + 15) / 30) ** 2 * 4.5] });
+  s.lathe(0, 0, 0, [[13, -3.4], [12.6, 1], [11.4, 6], [10.2, 11], [9.6, 16]], HIDE, { seg: 34, smooth: true, shade: [0.62, 0.94] });
+  // Where the arms begin: thick roots that spread out into the water. In front the castle hides them.
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI / 2 + ((i + 0.5) / 9) * Math.PI, x = Math.sin(a), z = Math.cos(a), k = i % 2 ? 1 : 0.86;
+    s.tube([[x * 8.4, 13.5, z * 8.4], [x * 11.6, 7.5, z * 11.6], [x * 14.4 * k, 2.4, z * 14.4 * k], [x * 19 * k, -1.6, z * 19 * k]], [1.2, 2.9, 3.1, 2.2], HIDE, { seg: 12, smooth: 12 });
+  }
+  s.ball(0, 19, 1.6, [10.6, 9.4, 9.4], HIDE, { seg: 34 });
+  s.ball(0, 32, -3, [12.8, 15, 12.4], HIDE, { seg: 40, pow: 2.25, shade: [0.86, 1.12], bend: (x, y, z) => [x * (1 - Math.max(0, -y) * 0.012), y, z - ((y + 15) / 30) ** 2 * 4.5] });
   for (const k of [-1, 1]) {
-    s.ball(k * OCTOPUS_EYE.x, OCTOPUS_EYE.y - 0.2, OCTOPUS_EYE.z - 2.3, [4.5, 4.6, 4], SKIN, { seg: 22 });
+    s.ball(k * OCTOPUS_EYE.x, OCTOPUS_EYE.y - 0.2, OCTOPUS_EYE.z - 2.3, [4.5, 4.6, 4], HIDE, { seg: 22 });
     // Brows, one a little higher than the other.
     s.tube([[k * 9.6, 28.9 + k * 0.4, 9.2], [k * 6.4, 30.3 + k * 0.9, 10.2], [k * 3.2, 29.6 + k * 0.5, 9.8]], [0.5, 0.85, 0.5], darker(SKIN, 0.35), { seg: 10, smooth: 10 });
     s.ball(k * 9, 19.4, 6.7, [1.9, 1.3, 1.1], 0xf08fb0, { seg: 14 });
     // The pipe that it blows water from, on one side only.
-    if (k > 0) { s.tube([[10, 16, 3], [12.6, 16.6, 5], [14.2, 18.2, 6.2]], [2.1, 1.6, 1.25], SKIN, { seg: 16, smooth: 8, caps: 'flat' }); s.lathe(14.2, 18.2, 6.2, [[1.05, 0.14], [0, 0.16]], INK, { seg: 14 }); s.ball(14.3, 18.3, 6.3, [1.1, 0.6, 1.1], INK, { seg: 12 }); }
+    if (k > 0) { s.tube([[10, 16, 3], [12.6, 16.6, 5], [14.2, 18.2, 6.2]], [2.1, 1.6, 1.25], HIDE, { seg: 16, smooth: 8, caps: 'flat' }); s.lathe(14.2, 18.2, 6.2, [[1.05, 0.14], [0, 0.16]], INK, { seg: 14 }); s.ball(14.3, 18.3, 6.3, [1.1, 0.6, 1.1], INK, { seg: 12 }); }
   }
   // A grin, with one tooth.
   s.tube([[-4.3, 19.6, 9.9], [-2.4, 18.2, 10.9], [0, 17.7, 11.2], [2.4, 18.2, 10.9], [4.6, 20, 9.7]], [0.22, 0.42, 0.5, 0.42, 0.22], INK, { seg: 10, smooth: 18 });
@@ -111,7 +118,7 @@ export class OctopusArms {
           .replace('#include <begin_vertex>', 'vec3 transformed = here.xyz + frame * position * here.w;')
           // The points are where they are, whatever the instance says.
           .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;');
-        sh.fragmentShader = `uniform float uNight; varying float shines;\n${sh.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.3, .45, uNight) * (.03 + shines * 1.5);');
+        sh.fragmentShader = `uniform float uNight; varying float shines;\n${sh.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.3, .45, uNight) * (.12 + shines * 1.5);');
       };
       return m;
     };

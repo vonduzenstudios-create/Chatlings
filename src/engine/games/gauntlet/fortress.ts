@@ -65,11 +65,9 @@ export const SOLIDS: Solid[] = [
   { s: GATE.s, u: 0, r: GATE.apart, long: 1.8, top: 17 },
   { s: KEEP.s, u: 0, r: KEEP.half, long: KEEP.deep / 2 + 0.3, top: KEEP.high + 1 },
   { s: OCTOPUS.s, u: 0, r: 14, top: OCTOPUS.high },
+  { s: OCTOPUS.s, u: 0, r: 20, top: 9 },
   ...STANDS.map(({ side, from, to }): Solid => ({ s: (from + to) / 2, u: side * STAND.u, r: STAND.deep / 2, long: (to - from) / 2, top: 7 })),
 ];
 
 /** Is this place free, with `room` metres round it? In metres on the course. */
 export const isFree = (s: number, u: number, y: number, room = 1) => !SOLIDS.some((b) => y < b.top + room * 0.6 && (b.long === undefined ? Math.hypot(s - b.s, u - b.u) < b.r + room : Math.abs(u - b.u) < b.r + room && Math.abs(s - b.s) < b.long + room));
-
-/** How high the course itself reaches, for shots that go over it. */
-export const OVER_ALL = DECK + 12;

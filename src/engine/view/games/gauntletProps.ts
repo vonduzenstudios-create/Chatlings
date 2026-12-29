@@ -71,8 +71,8 @@ export function courseShape(): THREE.BufferGeometry {
       arrow(s, x, 1.6, SUN);
       arrow(s, x, 6.6, SUN);
       arrow(s, x, 12.1, SUN);
-      // The fish: a narrow walk, and round pads for them to spin on.
-      s.box(x, DECK - 0.45, (fish.from + fish.to) / 2, 2.8, 0.45, fish.to - fish.from + 0.6, WHITE, { bevel: 0.05 });
+      // The fish: a narrow walk, and round pads for them to spin on, a little higher so that the two never flicker.
+      s.box(x, DECK - 0.5, (fish.from + fish.to) / 2, 2.8, 0.46, fish.to - fish.from + 0.6, WHITE, { bevel: 0.05 });
       FISH.floats.forEach((z, i) => {
         s.lathe(x, DECK - 0.62, z, [[0, 0], [FISH.round + 0.1, 0], [FISH.round + 0.32, 0.3], [FISH.round, 0.62], [0, 0.62]], i ? SKY : TEAL, { seg: 30 });
         s.lathe(x, DECK - 0.01, z, [[FISH.round - 0.5, 0], [FISH.round - 0.5, 0.025], [FISH.round - 0.8, 0.025], [FISH.round - 0.8, 0]], WHITE, { seg: 30 });

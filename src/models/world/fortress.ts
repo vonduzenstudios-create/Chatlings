@@ -13,6 +13,9 @@ const TAU = Math.PI * 2;
 /** How far below the water everything goes on. */
 const DEEP = 3.6;
 
+// Its walls are floodlit at night.
+const flood = (c: number): Paint => ({ c, glow: Glow.flood });
+const WALL = flood(CREAM), BLOCK = flood(STONE), PALE = flood(lighter(CREAM, 0.3));
 const bulb = (s: Sculpt, x: number, y: number, z: number, r = 0.2) => s.ball(x, y, z, r, lit(0xffd98c, Glow.lamp), { seg: 7 });
 /** Does something all the way round, with +z pointing out. */
 const round = (s: Sculpt, n: number, r: number, y: number, fn: (i: number) => void, from = 0) => { for (let i = 0; i < n; i++) { const a = from + (i / n) * TAU; s.at(Math.sin(a) * r, y, Math.cos(a) * r, () => fn(i), { ry: a }); } };
@@ -34,7 +37,7 @@ function blocks(s: Sculpt, n: number, y0: number, y1: number, at: (y: number) =>
   const r = rng(seed);
   for (let i = 0; i < (s.fine ? n : n / 3); i++) {
     const y = y0 + r() * (y1 - y0), a = r() * TAU, far = at(y) - 0.12, w = 0.75 + r() * 0.6;
-    s.at(Math.sin(a) * far, y, Math.cos(a) * far, () => s.box(0, 0, 0, w, 0.42 + r() * 0.12, 0.3, r() > 0.5 ? STONE : lighter(CREAM, 0.3), { bevel: 0.07 }), { ry: a });
+    s.at(Math.sin(a) * far, y, Math.cos(a) * far, () => s.box(0, 0, 0, w, 0.42 + r() * 0.12, 0.3, r() > 0.5 ? BLOCK : PALE, { bevel: 0.07 }), { ry: a });
   }
 }
 
@@ -47,9 +50,9 @@ function reef(s: Sculpt, n: number, r: number, size: number, seed: number) {
 
 /** The crown of a tower: a ledge, teeth all round, and lamps under them. */
 function crown(s: Sculpt, y: number, r: number, teeth: number, paint: number) {
-  s.lathe(0, y - 1.5, 0, [[r * 0.98, 0], [r + 0.72, 1.1], [r + 0.72, 1.7], [r + 0.2, 1.7], [r + 0.2, 1.2], [0, 1.2]], CREAM, { seg: 26, shade: [0.8, 1.05] });
+  s.lathe(0, y - 1.5, 0, [[r * 0.98, 0], [r + 0.72, 1.1], [r + 0.72, 1.7], [r + 0.2, 1.7], [r + 0.2, 1.2], [0, 1.2]], WALL, { seg: 26, shade: [0.8, 1.05] });
   roll(s, y - 0.45, r + 0.66, 0.36, paint);
-  round(s, teeth, r + 0.42, y + 0.1, () => s.box(0, 0, 0, ((r * TAU) / teeth) * 0.6, 1.25, 0.72, CREAM, { bevel: 0.14 }));
+  round(s, teeth, r + 0.42, y + 0.1, () => s.box(0, 0, 0, ((r * TAU) / teeth) * 0.6, 1.25, 0.72, WALL, { bevel: 0.14 }));
   if (s.mid) round(s, teeth, r + 0.95, y - 1.15, () => bulb(s, 0, 0, 0, 0.17), Math.PI / teeth);
 }
 
@@ -73,13 +76,13 @@ function pennant(s: Sculpt, x: number, y: number, z: number, paint: number, k: n
 export function turret(s: Sculpt) {
   const r = 3, top = 10.6, at = (y: number) => r - (y / top) * 0.35;
   reef(s, 9, r + 0.7, 1.15, 11);
-  s.lathe(0, 0, 0, [[r + 0.5, -0.4], [r + 0.4, 0.5], [r, 0.9], [at(top), top]], CREAM, { seg: 26, shade: [0.78, 1.05] });
+  s.lathe(0, 0, 0, [[r + 0.5, -0.4], [r + 0.4, 0.5], [r, 0.9], [at(top), top]], WALL, { seg: 26, shade: [0.78, 1.05] });
   const turns = 2.1, n = s.fine ? 46 : s.mid ? 30 : 18;
   s.tube(Array.from({ length: n + 1 }, (_, i): V3 => { const k = i / n, y = 1.2 + k * (top - 3), a = k * turns * TAU; return [Math.sin(a) * at(y), y, Math.cos(a) * at(y)]; }), 0.5, CORAL, { seg: 8 });
   blocks(s, 26, 1.4, top - 2, at, 4);
   for (let i = 0; i < 4; i++) { const a = i * (Math.PI / 2) + 0.35, y = i % 2 ? 7.4 : 4.3; s.at(Math.sin(a) * at(y), y, Math.cos(a) * at(y), () => window(s, 0.95, 1.8, TEAL), { ry: a }); }
   crown(s, top, r, 9, TEAL);
-  s.cyl(0, top, 0, 2.05, 2, 2.1, CREAM, { seg: 18, shade: [0.85, 1.02] });
+  s.cyl(0, top, 0, 2.05, 2, 2.1, WALL, { seg: 18, shade: [0.85, 1.02] });
   if (s.mid) round(s, 4, 2, top + 0.5, () => window(s, 0.7, 1.15, CORAL), 0.4);
   hat(s, top + 2.1, 2.75, 5, TEAL, SUN);
 }
@@ -88,13 +91,13 @@ export function turret(s: Sculpt) {
 export function keepTower(s: Sculpt) {
   const r = 5, top = 29, at = (y: number) => r + 0.35 - (y / top) * 0.75;
   reef(s, 13, r + 1.1, 1.8, 23);
-  s.lathe(0, 0, 0, [[r + 1.1, -0.4], [r + 0.95, 0.9], [at(1.6), 1.7], [at(top), top]], CREAM, { seg: 34, shade: [0.74, 1.06] });
+  s.lathe(0, 0, 0, [[r + 1.1, -0.4], [r + 0.95, 0.9], [at(1.6), 1.7], [at(top), top]], WALL, { seg: 34, shade: [0.74, 1.06] });
   roll(s, 1.5, r + 0.5, 0.75, CORAL, 34);
   roll(s, 27, at(27), 0.4, SUN, 34);
   blocks(s, 90, 2.6, top - 2.6, at, 8);
   for (const [y, n, off] of [[4.4, 4, 0.5], [15.8, 3, 0.1], [22.6, 5, 0.3]] as const) round(s, n, at(y), y, () => window(s, 1.5, 2.9, CORAL), off);
   crown(s, top, at(top), 13, CORAL);
-  s.cyl(0, top, 0, 3.3, 3.2, 2.6, CREAM, { seg: 22, shade: [0.85, 1.02] });
+  s.cyl(0, top, 0, 3.3, 3.2, 2.6, WALL, { seg: 22, shade: [0.85, 1.02] });
   if (s.mid) round(s, 7, 3.25, top + 0.7, () => window(s, 0.9, 1.45, TEAL));
   hat(s, top + 2.6, 4.4, 7.4, CORAL, SUN);
 }
@@ -103,12 +106,12 @@ export function keepTower(s: Sculpt) {
 export function engineTower(s: Sculpt) {
   const w = 15, d = 6, top = 11.6;
   for (const [i, x] of [-5.6, -1.9, 1.9, 5.6].entries()) s.at(x, 0, 0, () => reef(s, 6, 3, 1.1, 31 + i));
-  s.box(0, -0.6, 0, w + 0.5, 1.6, d + 0.5, STONE, { bevel: 0.25 });
-  s.box(0, 0.8, 0, w, top - 0.8, d, CREAM, { bevel: 0.3, shade: [0.8, 1.05] });
+  s.box(0, -0.6, 0, w + 0.5, 1.6, d + 0.5, BLOCK, { bevel: 0.25 });
+  s.box(0, 0.8, 0, w, top - 0.8, d, WALL, { bevel: 0.3, shade: [0.8, 1.05] });
   if (s.mid) {
     const luck = rng(3);
-    for (let i = 0; i < (s.fine ? 52 : 18); i++) { const x = (luck() - 0.5) * (w - 1.6), y = 1.6 + luck() * (top - 3.4), side = i % 3 ? 1 : -1; s.box(x, y, side * d / 2, 0.8 + luck() * 0.6, 0.5, 0.18, luck() > 0.5 ? STONE : lighter(CREAM, 0.3), { bevel: 0.05 }); }
-    for (let i = 0; i < 14; i++) s.box((i % 2 ? 1 : -1) * (w / 2), 1.6 + luck() * (top - 3.4), (luck() - 0.5) * (d - 1.4), 0.18, 0.5, 1, STONE, { bevel: 0.05 });
+    for (let i = 0; i < (s.fine ? 52 : 18); i++) { const x = (luck() - 0.5) * (w - 1.6), y = 1.6 + luck() * (top - 3.4), side = i % 3 ? 1 : -1; s.box(x, y, side * d / 2, 0.8 + luck() * 0.6, 0.5, 0.18, luck() > 0.5 ? BLOCK : PALE, { bevel: 0.05 }); }
+    for (let i = 0; i < 14; i++) s.box((i % 2 ? 1 : -1) * (w / 2), 1.6 + luck() * (top - 3.4), (luck() - 0.5) * (d - 1.4), 0.18, 0.5, 1, BLOCK, { bevel: 0.05 });
   }
   // Slots with a fat frame, and grease running out of them.
   for (const x of [-5.5, 0, 5.5]) {
@@ -121,11 +124,11 @@ export function engineTower(s: Sculpt) {
   // A smile between the slots, since the mallets don't give anybody one.
   for (const side of [-1, 1]) s.at((side * w) / 2, 4.2, 0, () => window(s, 1.5, 3, CORAL), { ry: (side * Math.PI) / 2 });
   // Rolls round the top, and teeth.
-  s.box(0, top, 0, w + 1.1, 0.75, d + 1.1, CREAM, { bevel: 0.2 });
+  s.box(0, top, 0, w + 1.1, 0.75, d + 1.1, WALL, { bevel: 0.2 });
   s.tube([[-w / 2 - 0.5, top + 0.1, -d / 2 - 0.5], [w / 2 + 0.5, top + 0.1, -d / 2 - 0.5], [w / 2 + 0.5, top + 0.1, d / 2 + 0.5], [-w / 2 - 0.5, top + 0.1, d / 2 + 0.5]], 0.42, CORAL, { seg: 9, closed: true });
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 8; i++) s.box(-w / 2 + (i + 0.5) * (w / 8), top + 0.7, side * (d / 2 + 0.25), 1.05, 1.15, 0.65, CREAM, { bevel: 0.14 });
-    for (const z of [-1.1, 1.1]) s.box(side * (w / 2 + 0.25), top + 0.7, z, 0.65, 1.15, 1.05, CREAM, { bevel: 0.14 });
+    for (let i = 0; i < 8; i++) s.box(-w / 2 + (i + 0.5) * (w / 8), top + 0.7, side * (d / 2 + 0.25), 1.05, 1.15, 0.65, WALL, { bevel: 0.14 });
+    for (const z of [-1.1, 1.1]) s.box(side * (w / 2 + 0.25), top + 0.7, z, 0.65, 1.15, 1.05, WALL, { bevel: 0.14 });
     pennant(s, side * (w / 2 - 0.5), top + 0.7, -d / 2 + 0.6, side > 0 ? SKY : SUN, 0.95);
     if (s.mid) for (let i = 0; i < 7; i++) bulb(s, -w / 2 + (i + 0.5) * (w / 7), top - 0.45, side * (d / 2 + 0.3), 0.16);
   }
@@ -138,11 +141,11 @@ export function seaWall(s: Sculpt) {
   const w = 9;
   s.box(0, -DEEP, 0, w, DEEP + 0.4, 2.9, darker(ROCK, 0.15), { bevel: 0.1 });
   for (let i = 0; i < 5; i++) for (const side of [-1, 1]) s.blob(-3.7 + i * 1.85, -0.2, side * 1.6, [1.05, 0.7, 0.75], i % 2 ? ROCK : darker(ROCK, 0.12), { seed: i * 3 + side, detail: 1, facet: true });
-  s.box(0, 0.2, 0, w + 0.02, 3.5, 2.1, CREAM, { bevel: 0.05, shade: [0.8, 1.04] });
-  s.box(0, 3.5, 0, w + 0.02, 0.45, 2.6, STONE, { bevel: 0.08 });
+  s.box(0, 0.2, 0, w + 0.02, 3.5, 2.1, WALL, { bevel: 0.05, shade: [0.8, 1.04] });
+  s.box(0, 3.5, 0, w + 0.02, 0.45, 2.6, BLOCK, { bevel: 0.08 });
   for (const side of [-1, 1]) {
     s.tube([[-w / 2, 3.45, side * 1.3], [w / 2, 3.45, side * 1.3]], 0.26, SKY, { seg: 8, caps: 'flat' });
-    for (let i = 0; i < 5; i++) s.box(-3.6 + i * 1.8, 3.9, side * 1, 1.05, 0.95, 0.5, CREAM, { bevel: 0.12 });
+    for (let i = 0; i < 5; i++) s.box(-3.6 + i * 1.8, 3.9, side * 1, 1.05, 0.95, 0.5, WALL, { bevel: 0.12 });
     if (s.mid) for (let i = 0; i < 3; i++) {
       s.at(-3 + i * 3, 1.3, side * 1.05, () => window(s, 0.8, 1.4, i % 2 ? CORAL : TEAL), { ry: side > 0 ? 0 : Math.PI });
       bulb(s, -1.5 + i * 3 - 1.5 * Number(i === 2) * 2, 3, side * 1.25, 0.15);
@@ -155,22 +158,22 @@ export function fortressGate(s: Sculpt) {
   const X = 8.8, r = 3.2, top = 12.4, at = (y: number) => r - (y / top) * 0.3;
   for (const side of [-1, 1]) s.at(side * X, 0, 0, () => {
     reef(s, 9, r + 0.5, 1.05, 50 + side);
-    s.lathe(0, 0, 0, [[r + 0.45, -0.4], [r + 0.35, 0.7], [r, 1.1], [at(top), top]], CREAM, { seg: 28, shade: [0.78, 1.05] });
+    s.lathe(0, 0, 0, [[r + 0.45, -0.4], [r + 0.35, 0.7], [r, 1.1], [at(top), top]], WALL, { seg: 28, shade: [0.78, 1.05] });
     for (const y of [3.2, 6.1, 9]) roll(s, y, at(y) - 0.02, 0.34, y === 6.1 ? SUN : CORAL);
     blocks(s, 26, 1.4, top - 2, at, 60 + side);
     for (const a of [0, Math.PI]) for (const y of [4, 7]) s.at(Math.sin(a) * at(y), y, Math.cos(a) * at(y), () => window(s, 0.9, 1.6, TEAL), { ry: a });
     crown(s, top, r, 9, CORAL);
-    s.cyl(0, top, 0, 2.1, 2, 1.8, CREAM, { seg: 18 });
+    s.cyl(0, top, 0, 2.1, 2, 1.8, WALL, { seg: 18 });
     hat(s, top + 1.8, 2.9, 5.2, side > 0 ? TEAL : PLUM, side > 0 ? CORAL : SKY);
   });
   // The arch: 11 m wide and 6.6 m high in the middle.
   const half = X - r + 0.3, spring = 3.6, high = 3.2, n = s.mid ? 14 : 8;
   const curve = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI - (i / n) * Math.PI; return [Math.cos(a) * half, spring + Math.sin(a) * high] as [number, number]; });
-  for (let i = 0; i < n; i++) s.slab(0, 0, 0, [curve[i], curve[i + 1], [curve[i + 1][0], 10.4], [curve[i][0], 10.4]], 2.6, CREAM, { bevel: 0 });
+  for (let i = 0; i < n; i++) s.slab(0, 0, 0, [curve[i], curve[i + 1], [curve[i + 1][0], 10.4], [curve[i][0], 10.4]], 2.6, WALL, { bevel: 0 });
   for (const z of [-1.35, 1.35]) s.tube([[-half, 0.2, z], ...curve.map(([x, y]): V3 => [x, y, z]), [half, 0.2, z]], 0.42, TEAL, { seg: 9 });
-  s.box(0, 10.3, 0, half * 2, 0.5, 3.3, STONE, { bevel: 0.1 });
+  s.box(0, 10.3, 0, half * 2, 0.5, 3.3, BLOCK, { bevel: 0.1 });
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++) s.box(-half + (i + 0.5) * (half / 3), 10.8, side * 1.35, 1.1, 1.05, 0.55, CREAM, { bevel: 0.12 });
+    for (let i = 0; i < 6; i++) s.box(-half + (i + 0.5) * (half / 3), 10.8, side * 1.35, 1.1, 1.05, 0.55, WALL, { bevel: 0.12 });
     if (s.mid) for (let i = 0; i < 9; i++) { const [x, y] = curve[Math.round(((i + 0.5) / 9) * n)]; bulb(s, x * 0.94, y - 0.35, side * 1.4, 0.16); }
   }
   // The teeth of the gate that is pulled up inside, and the chains of the bridge on the side of the beach.
@@ -203,10 +206,10 @@ export function keepWall(s: Sculpt) {
   const w = 54, d = 5, top = 13;
   s.box(0, -DEEP, 0, w, DEEP + 0.8, d + 1.4, darker(ROCK, 0.15), { bevel: 0.15 });
   for (let i = 0; i < 20; i++) s.blob(-25.5 + i * 2.7, 0, -d / 2 - 0.8, [1.7, 1, 1.1], i % 3 ? ROCK : darker(ROCK, 0.12), { seed: i, detail: 1, facet: true });
-  s.box(0, 0.5, 0, w, top - 0.5, d, CREAM, { bevel: 0.1, shade: [0.78, 1.05] });
+  s.box(0, 0.5, 0, w, top - 0.5, d, WALL, { bevel: 0.1, shade: [0.78, 1.05] });
   if (s.mid) {
     const luck = rng(17);
-    for (let i = 0; i < (s.fine ? 130 : 44); i++) { const side = i % 2 ? 1 : -1; s.box((luck() - 0.5) * (w - 2), 1.4 + luck() * (top - 3), side * d / 2, 0.8 + luck() * 0.7, 0.5, 0.2, luck() > 0.5 ? STONE : lighter(CREAM, 0.3), { bevel: 0.06 }); }
+    for (let i = 0; i < (s.fine ? 130 : 44); i++) { const side = i % 2 ? 1 : -1; s.box((luck() - 0.5) * (w - 2), 1.4 + luck() * (top - 3), side * d / 2, 0.8 + luck() * 0.7, 0.5, 0.2, luck() > 0.5 ? BLOCK : PALE, { bevel: 0.06 }); }
   }
   for (const side of [-1, 1]) {
     s.at(0, 0, 0, () => {
@@ -220,9 +223,9 @@ export function keepWall(s: Sculpt) {
         if (s.mid) bulb(s, x + 1.95, 12.2, d / 2 + 0.3, 0.17);
       }
     }, { ry: side > 0 ? 0 : Math.PI });
-    for (let i = 0; i < 20; i++) s.box((i - 9.5) * 2.7, top + 0.3, side * (d / 2 - 0.25), 1.6, 1.3, 0.75, CREAM, { bevel: 0.16 });
+    for (let i = 0; i < 20; i++) s.box((i - 9.5) * 2.7, top + 0.3, side * (d / 2 - 0.25), 1.6, 1.3, 0.75, WALL, { bevel: 0.16 });
   }
-  s.box(0, top - 0.1, 0, w, 0.45, d + 0.6, STONE, { bevel: 0.08 });
+  s.box(0, top - 0.1, 0, w, 0.45, d + 0.6, BLOCK, { bevel: 0.08 });
 }
 
 function banner(s: Sculpt, x: number, y: number, z: number, paint: number, sign: number) {
