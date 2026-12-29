@@ -295,6 +295,8 @@ export class Paintball implements Game {
       case 'aim': {
         if (!f.foe?.alive || this.winner !== null) return this.duck(f);
         const out = this.walk(f, f.peek, 2.6, dt);
+        // Something is in between, and they would walk against it for ever.
+        if (!out && f.stuck > 1.2) return this.advance(f);
         if (out) this.stop(f);
         this.turn(f, f.foe.x, f.foe.z, dt * 2);
         if (!out || time < f.until) return;
