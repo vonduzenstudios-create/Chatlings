@@ -29,6 +29,7 @@ const SOUNDS: Record<OneShot, string> = {
   wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
   splat: 'A tomato lands', pour: 'A load of tomatoes', giantSplat: 'The giant tomato bursts', skid: 'A lorry skids', backsUp: 'A lorry reverses', geyser: 'The fountain washes the square',
   paintGun: 'A paint gun', paintHit: 'Paint on somebody', paintMiss: 'Paint on a wall', paintPop: 'A team gets its color', airHorn: 'The horn at the start of paintball', heave: 'One end of the rope pulls', squelch: 'Somebody goes into the mud', mudSplash: 'A whole side goes into the mud',
+  boardLands: 'A skateboard lands', boardClatter: 'A skateboard on its own', tapCreak: 'Somebody turns the giant tap', gurgle: 'The pool runs out', pipePop: 'Out of the overflow', foamPlop: 'Into the foam', verdict: 'A duck gives its mark',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
   neck: 'The scarecrow turns its head', caw: 'Crow',
   screams: 'A whole train screams', scream: 'One or two scream', bars: 'Safety bars', airBrakes: 'Rollercoaster brakes',
@@ -37,7 +38,7 @@ const SOUNDS: Record<OneShot, string> = {
   bark: 'Dog', meow: 'Cat', cluck: 'Chicken', quack: 'Duck', peep: 'Chicks and ducklings', coo: 'Pigeon', baa: 'Sheep', bleat: 'Goat', oink: 'Pig', yip: 'Fox', cub: 'Bear cub', whinny: 'Unicorn foal', rabbit: 'Rabbit', moo: 'Bull', snort: 'An angry bull',
   bird: 'Bird', gull: 'Seagull', owl: 'Owl', frog: 'Frog', trainWhistle: 'Train whistle', shipHorn: 'Ferry horn', hiss: 'Train brakes', thunder: 'Thunder',
 };
-const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', rain: 'Light rain', downpour: 'Pouring rain', howl: 'Strong wind', campfire: 'Campfire', hearth: 'The forge', stove: 'Stove', growl: 'Guard dog growls', vinyl: 'Dust on a record', wheel: 'The rolling cheese', beastBreath: 'The beast breathes', leaves: 'Wind in the leaves', underWay: 'On board a ship', liftChain: 'Rollercoaster going up', coasterRush: 'Rollercoaster going down', carouselOrgan: 'Carousel organ', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', airship: 'Airship', bus: 'Bus', car: 'Car', beam: 'Beams of light' };
+const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', rain: 'Light rain', downpour: 'Pouring rain', howl: 'Strong wind', campfire: 'Campfire', hearth: 'The forge', stove: 'Stove', growl: 'Guard dog growls', vinyl: 'Dust on a record', wheel: 'The rolling cheese', beastBreath: 'The beast breathes', leaves: 'Wind in the leaves', underWay: 'On board a ship', liftChain: 'Rollercoaster going up', coasterRush: 'Rollercoaster going down', carouselOrgan: 'Carousel organ', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', airship: 'Airship', bus: 'Bus', car: 'Car', beam: 'Beams of light', wheels: 'Skateboards on tiles', torrent: 'The giant tap is on' };
 const PEOPLE: Record<string, () => Float32Array<ArrayBuffer>> = {
   'Chatting': () => babble(voiceOf(Math.floor(random() * 200)), 'calm', random, 9),
   'Selling something': () => babble(voiceOf(Math.floor(random() * 200)), 'happy', random),
@@ -177,7 +178,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, statues, the tug of war, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'statues', 'pull', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, statues, the tug of war, the big shred, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'statues', 'pull', 'skate', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));

@@ -6,6 +6,7 @@ import { ICE_SOUNDS } from './ice';
 import { PAINT_SOUNDS } from './paintball';
 import { carouselOrgan, coasterRush, FAIR_SOUNDS, liftChain } from './fair';
 import { SEA_SOUNDS, underWay } from './sea';
+import { SKATE_LOOPS, SKATE_SOUNDS } from './skate';
 import { TOMATO_SOUNDS } from './tomato';
 import { cheering, gasping, heaving, murmur, rowdy } from './voices';
 
@@ -384,6 +385,7 @@ export const ONE_SHOTS = {
   ...TOMATO_SOUNDS,
   ...PAINT_SOUNDS,
   ...FAIR_SOUNDS,
+  ...SKATE_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -433,6 +435,7 @@ export const LOOPS = {
   airship: (r) => motor(r, 31),
   car: (r) => motor(r, 61),
   beam: () => beamHum(),
+  ...SKATE_LOOPS,
 } satisfies Record<string, (r: Rng) => Sound>;
 export type LoopName = keyof typeof LOOPS;
 

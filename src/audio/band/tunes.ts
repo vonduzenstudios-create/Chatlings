@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'statues' | 'pull';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'statues' | 'pull' | 'skate';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -387,6 +387,17 @@ export const TUNES: Tune[] = [
     leads: ['clarinet', 'mutedTrumpet', 'fiddle'], bass: { by: 'tuba', style: 'two' },
     backing: [{ by: 'accordion', style: 'offbeat' }, { by: 'trombone', style: 'stabs' }], counter: ['horns', 'trombone'],
     beat1: { taikoLow: '7.......', bassDrum: '4...3...' }, beat2: { taikoLow: '7...4...', taiko: '......45', bassDrum: '5...5...', snare: '..3...3.', tambourine: '3.2.3.2.' },
+  },
+  {
+    // Surf music, for people who have let the sea out.
+    id: 'skate', title: 'Somebody Has the Plug', when: 'skate', bpm: 168, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: { chords: 'Am | Am | G | Am | Am | F | E7 | Am', melody: 'A4 A4 C5 E5:2 D5 C5:2 | A4 A4 C5 E5:2 G5 E5:2 | D5 D5 B4 G4:2 B4 D5:2 | C5 B4 A4:4 r:2 | A4 A4 C5 E5:2 D5 C5:2 | F5 F5 A5 C6:2 A5 F5:2 | E5 F5 E5 D5 B4 G#4 B4:2 | A4:4 r:4' },
+      B: { chords: 'Dm | Am | Dm | Am | F | C | B7 | E7', melody: 'F5:3 E5 D5:2 A4:2 | E5:3 D5 C5:2 A4:2 | F5:2 A5:2 F5:2 D5:2 | E5:2 C5:2 A4:4 | A5:3 G5 F5:2 C5:2 | G5:3 F5 E5:2 C5:2 | F#5 F#5 D#5 B4:2 D#5 F#5:2 | E5:4 G#5:4' },
+    },
+    leads: ['guitar', 'mutedTrumpet', 'epiano'], bass: { by: 'bass', style: 'walk' },
+    backing: [{ by: 'guitar', style: 'chug' }, { by: 'epiano', style: 'stabs' }], counter: ['horns', 'strings'], answers: ['epiano'],
+    beat1: { kick: '5...5.4.', tambourine: '3.4.3.4.' }, beat2: { kick: '6...6.4.', snare: '..6..56.', tambourine: '4.5.4.5.', blockHigh: '...3...3' },
   },
   {
     id: 'chairs', title: 'Nobody Sit Down', when: 'chairs', bpm: 144, beat: 2, bar: 8, swing: 0.2, form: 'AABA',
