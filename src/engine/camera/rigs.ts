@@ -249,6 +249,15 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: yard(10.5, 9.5, -14), at: yard(0, 0.4, 0) }, to: { eye: yard(6.5, 7.6, -10.5), at: yard(-0.5, 0.8, 1.5) } },
     { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
   ],
+  harbour: [
+    // In from the sea past the ships, then along the quay.
+    { from: { eye: V(172, 13, 118), at: V(118, 2, 66) }, to: { eye: V(150, 7, 100), at: V(118, 2.5, 66) } },
+    { from: { eye: V(90, 7, 44), at: V(116, 2, 62) }, to: { eye: V(101, 4.2, 46.4), at: V(120, 1.8, 60) } },
+  ],
+  shipyard: [
+    { from: { eye: V(186, 9, 40), at: V(162, 2, 52) }, to: { eye: V(177, 5, 41.5), at: V(160, 2, 52) } },
+    { from: { eye: V(140, 8, 76), at: V(162, 2, 53) }, to: { eye: V(147, 5, 72), at: V(162, 2.4, 53) } },
+  ],
 };
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */

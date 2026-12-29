@@ -1,3 +1,4 @@
+import { QUAY } from '../sea/charts';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
 import { fromLine } from '../sim/curve';
@@ -10,7 +11,7 @@ import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type
 export type Point = { x: number; z: number };
 
 const CELL = 0.5;
-const X0 = -130, Z0 = -204, X1 = 130, Z1 = 72;
+const X0 = -130, Z0 = -204, X1 = 182, Z1 = 72;
 const COLUMNS = Math.ceil((X1 - X0) / CELL), ROWS = Math.ceil((Z1 - Z0) / CELL);
 /** Half the width of a person. */
 const BODY = 0.35;
@@ -20,7 +21,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'jetty', 'slipway']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -148,6 +149,7 @@ function height(x: number, z: number): number | null {
   if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
   // The level middle of town, where nearly everybody is.
   if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
+  if (x > QUAY.x0 - BODY && x < QUAY.x1 + BODY && z > QUAY.z0 - BODY) return x > QUAY.x0 + BODY && x < QUAY.x1 - BODY && z < QUAY.z1 - BODY ? QUAY.y : null;
   if (z > SHORE_Z + 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;
   // The edge of a platform is too high to step on or off.
   if (onPlatform(x, z, BODY)) return onPlatform(x, z, -BODY)?.y ?? null;

@@ -4,6 +4,7 @@ import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
 import * as F from './forest';
+import * as Q from './harbour';
 import * as H from './houses';
 import * as K from './kitchen';
 import * as L from './landmarks';
@@ -141,6 +142,13 @@ export const RECIPES: Record<ModelId, Recipe> = {
   scrap_fence: { build: Y.scrapFence, variants: 4 },
   yard_gate: { build: Y.yardGate },
   dog_house: { build: Y.dogHouse },
+
+  quay: { build: Q.quay },
+  jetty: { build: Q.jetty },
+  slipway: { build: Q.slipway },
+  timber_stack: { build: Q.timberStack },
+  harbour_crane: { build: Q.harbourCrane },
+  harbour_office: { build: Q.harbourOffice, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f6f73 }) },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },

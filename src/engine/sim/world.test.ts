@@ -107,7 +107,7 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], []);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && !onPlot(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {

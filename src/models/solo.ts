@@ -5,8 +5,8 @@ import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from './kit/material';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { cheeseWheel } from './world/cheese';
 
-/** One model as an object of its own, for things that turn in ways a Field can't, such as a wheel that falls over. */
-function solo(name: string, build: (s: Sculpt) => void, lod: Lod = 0): THREE.Object3D {
+/** One model as an object of its own, for things that turn in ways a Field can't, such as a wheel that falls over. Give it a clock for its flags and lamps. */
+export function solo(name: string, build: (s: Sculpt) => void, lod: Lod = 0, clock = { uTime: { value: 0 }, uNight: { value: 0 } }): THREE.Object3D {
   const place = new DataTable(WORLD_MOVE_CELLS, 1), look = new DataTable(LOOK_CELLS, 1);
   place.set(0, 0, 0, 0, 0, 0);
   place.set(0, 1, 1, 0, 0, 0);
@@ -14,7 +14,7 @@ function solo(name: string, build: (s: Sculpt) => void, lod: Lod = 0): THREE.Obj
   look.flush();
   const s = new Sculpt(lod);
   build(s);
-  const batch = new Batch(s.build(), makeMaterials('world', { uTime: { value: 0 }, uNight: { value: 0 }, tMove: place.uniform, tLook: look.uniform }));
+  const batch = new Batch(s.build(), makeMaterials('world', { ...clock, tMove: place.uniform, tLook: look.uniform }));
   batch.push(0);
   batch.done();
   const object = new THREE.Group().add(batch.mesh);

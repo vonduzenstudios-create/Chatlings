@@ -95,7 +95,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -393,11 +393,19 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
+  // On along the sand to the harbour and the shipyard.
+  let beach = sand[sand.length - 1];
+  for (let x = nodes[beach].x + 4; x <= PLOTS.shipyard.gate.x; x += 4) {
+    const next = node(x, 46.8, -0.3);
+    link(beach, next);
+    beach = next;
+    for (const gate of [toHarbour, toShipyard]) if (Math.abs(nodes[gate].x - x) <= 2) link(next, gate);
+  }
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
@@ -482,7 +490,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     }
   }
   // Landmarks at the edges of the map, to see from afar.
-  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 97, 47.5, -2.4]] as const) {
+  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 193, 49.5, -2.4]] as const) {
     put(model, x, z, { y: z > 40 ? -0.2 : groundHeight(x, z) + 0.05, yaw });
     taken.push({ x, z, room: 6 });
   }
