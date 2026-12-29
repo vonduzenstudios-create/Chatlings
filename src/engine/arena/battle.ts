@@ -881,7 +881,6 @@ export class Arena {
   /** People and boulders are solid, and so is the wall round the floor. */
   private keepApart(f: Fighter) {
     const { c } = f;
-    this.ground.keepIn(c);
     for (const o of this.cells[f.cell]) {
       if (o === f) continue;
       const dx = c.x - o.c.x, dz = c.z - o.c.z, d = Math.hypot(dx, dz);
@@ -898,6 +897,8 @@ export class Arena {
       c.x = o.x + Math.sin(a) * room;
       c.z = o.z + Math.cos(a) * room;
     }
+    // Last, or a crowd could push somebody into the wall.
+    this.ground.keepIn(c);
   }
 
   private pickUp(f: Fighter, time: number) {
