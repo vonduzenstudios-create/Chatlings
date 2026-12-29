@@ -42,7 +42,7 @@ export const buildSaltmere: BuildPlace = (b, plot, gate) => {
   const put = (model: ModelId, x: number, z: number, yaw = 0, y = plot.y) => b.put(model, plot.x + x, plot.z + z, { yaw, y });
   for (const [model, x, z, yaw] of [['house_4', -12, -8.5, 0.25], ['house_1', -2, -10, -0.05], ['house_6', 9, -9, -0.3], ['house_3', -17, 1, Math.PI / 2 - 0.2], ['house_2', 17.5, -5, -0.9]] as const) put(model, x, z, yaw);
   put('well', -9, front - plot.z + 1);
-  for (const x of [-12, -7, 12]) put('street_lamp', x, 8);
+  for (const [x, z] of [[-16, 7], [7.5, -2], [11, 2.8]]) put('street_lamp', x, z);
   // Boats on the beach and one at sea, off the village.
   for (const [x, yaw] of [[-13, 2.9], [-8.5, 3.4], [7, 3.1]] as const) b.put('rowboat', plot.x + x, SHORE_Z - 3.2, { y: -0.3, yaw });
   b.put('fishing_boat', plot.x + 2, SHORE_Z + 13, { y: -1.35, yaw: 1.9 });
@@ -62,7 +62,7 @@ export const buildBarleywick: BuildPlace = (b, plot, gate) => {
   for (let i = 0; i < 9; i++) put('hay', 8 + (i % 3) * 2 + r() * 0.5, 7.5 + Math.floor(i / 3) * 1.8 + r() * 0.4, r() * 3);
   for (let x = 7; x < 15; x += 2.05) put('fence', x + 0.5, 6.2);
   for (const z of [7.3, 9.35, 11.4]) put('fence', 14.8, z, Math.PI / 2);
-  for (const x of [-11, 6]) put('street_lamp', x, 4.4);
+  for (const [x, z] of [[-11, 4.4], [7.5, -2.6]]) put('street_lamp', x, z);
   for (const [model, x, z] of [['handcart', -6.6, 0.4], ['crate', 5.4, 0.6], ['barrel', 6.1, -0.4], ['log_pile', 6.5, -8.4], ['flowers', -8, -4.6], ['flowers', -7, -5.4], ['flowers', 3, -7.6], ['bush', -19, -7], ['bush', 20, -4], ['tree_oak', -20, -10], ['tree_oak', 4, -12.4]] as const) put(model, x, z, r() * 6);
   roadside(b, 160, 232, ['tree_oak', 'tree_oak', 'tree_pine']);
 };

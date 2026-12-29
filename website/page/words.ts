@@ -1,7 +1,7 @@
 /** Turns what the town knows into the words on the page. */
 import {
-  amountOf, COMMANDS, ITEMS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, SLOTS, TEACHES,
-  type Appearance, type Clip, type CommandName, type FigureLook, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament,
+  amountOf, aPack, COMMANDS, ITEMS, LANDS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, payFor, SLOTS, TEACHES,
+  type Appearance, type Clip, type CommandName, type FigureLook, type GoodsId, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../src/models/people/looks';
 import type { CharacterView } from '../shared/api';
@@ -117,6 +117,15 @@ export function commandFor(skill: Skill): string | null {
   for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
     if (info.ready && info.activity && TEACHES[info.activity].some((t) => t.skill === skill)) return `!${name}`;
   return null;
+}
+
+/** The trade pack on their back, while they are on the way with it. */
+export const packShown = (c: CharacterView): GoodsId | null => (c.pack && !c.asleep && /^is (carrying|selling)/.test(c.now) ? c.pack.goods : null);
+
+/** Where the pack they made is going, and what it fetches there on an ordinary day. */
+export function packLine({ pack }: CharacterView): string | null {
+  if (!pack) return null;
+  return `${capital(aPack(pack.goods))} for ${LANDS[pack.to].name}, worth about ${plural(payFor(pack, pack.to), 'coin')} there.`;
 }
 
 /** What a meal does for them. */

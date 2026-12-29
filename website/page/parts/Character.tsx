@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, inBed, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
@@ -40,7 +40,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
       <section class={asleep ? 'sky night' : 'sky'}>
         <div class="wide hero">
           <Portrait
-            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep, away: !looks && slot === 'back', close: looks?.close ?? false, ...pose }}
+            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep, away: !looks && slot === 'back', close: looks?.close ?? false, pack: looks || slot === 'back' ? null : packShown(c), ...pose }}
             label={`${c.name}, wearing ${wearing.length ? wearing.join(', ') : 'their own clothes'}`}
           />
           <div class="intro">

@@ -256,7 +256,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   depot: [
     // From the beach over the tables, with the sea behind, and from the water along the faces.
-    { from: { eye: T(-13, 7, -13), at: T(0, 0.8, 0) }, to: { eye: T(-6, 4.4, -10.5), at: T(1, 1, 0) } },
+    { from: { eye: T(9, 7.5, -14), at: T(0, 0.8, 0) }, to: { eye: T(1.5, 4.4, -10.6), at: T(-1, 1, 0) } },
     { from: { eye: T(9, 2.7, -5.4), at: T(4.5, 1.2, 1.4) }, to: { eye: T(1.6, 2.3, -5.2), at: T(-3, 1.2, 1.2) } },
     { from: { eye: T(18, 8, 14), at: T(0, 0.6, -1) }, to: { eye: T(11.5, 5.6, 13), at: T(-1, 0.8, -1) } },
   ],

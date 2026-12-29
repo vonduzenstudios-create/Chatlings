@@ -407,7 +407,9 @@ export function makeWorld(seed = 7): World {
   const coastRoad = (from: number, to: number, through: [x: number, z: number][]) => {
     const made = through.map(([x, z]) => node(x, z, groundHeight(x, z) + 0.05));
     [...made, to].forEach((n, i) => link(i ? made[i - 1] : from, n));
-    tracks.push({ points: [from, ...made, to].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+    // The last stretch, over the village green to the trader, is the way people walk there anyway.
+    const green = nodes[to].links.map((l) => l.to).find((n) => n !== made.at(-1))!, counter = nodes[green].links.map((l) => l.to).find((n) => n !== to)!;
+    tracks.push({ points: [from, ...made, to, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
   };
   coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
   coastRoad(beforeDepot, toBarleywick, [[86, 45.8], [95, 43.9], [107, 43.4], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
