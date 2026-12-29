@@ -358,7 +358,7 @@ export const MODELS = {
   bike_rack: { w: 6, d: 1, h: 1, solid: false },
   bicycle: { w: 0.6, d: 1.7, h: 1.05, solid: false },
   kicker: { w: 3.6, d: 4.4, h: 2.2, solid: false },
-  penny_farthing: { w: 5, d: 30, h: 24.5, solid: false },
+  penny_farthing: { w: 6, d: 30, h: 24.5, solid: false },
   bike_sign: { w: 2.4, d: 0.4, h: 2.6, solid: false },
   bridge_ramp: { w: 3.7, d: 3.4, h: 3.7, solid: false },
   sky_tower_base: { w: 10, d: 10, h: 5, solid: true },
