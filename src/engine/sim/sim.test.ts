@@ -101,7 +101,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'barleywick', 'beach', 'clinic', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track']);
+    expect([...arrived].sort()).toEqual(['bank', 'barleywick', 'beach', 'clinic', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track']);
   });
 
   it('runs the scheduled events and names a winner', () => {

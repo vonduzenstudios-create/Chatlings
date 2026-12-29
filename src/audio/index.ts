@@ -12,6 +12,7 @@ import { StatuesSounds } from './statues';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { PullSounds } from './pull';
+import { FairSounds } from './fair';
 import { SeaSounds } from './sea';
 import { PaintballSounds } from './paintball';
 import { BullSounds } from './bulls';
@@ -52,6 +53,7 @@ export class Sound {
   private cheese: CheeseSounds;
   private statues: StatuesSounds;
   private sea: SeaSounds;
+  private fair: FairSounds;
   private race: RaceSounds;
   private paintball: PaintballSounds;
   private bulls: BullSounds;
@@ -83,6 +85,7 @@ export class Sound {
     this.cheese = new CheeseSounds(this.jukebox, this.town);
     this.statues = new StatuesSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
+    this.fair = new FairSounds(this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
     this.paintball = new PaintballSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
@@ -144,6 +147,7 @@ export class Sound {
     this.cheese.update(scene);
     this.statues.update(scene);
     this.sea.update(scene);
+    this.fair.update(scene);
     this.race.update(scene);
     this.paintball.update(scene);
     this.bulls.update(scene);

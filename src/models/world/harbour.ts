@@ -7,7 +7,7 @@ import { gableRoof, lantern, walls, window } from './parts';
 
 const PLANKS = [C.wood, 0xb27c48, 0x9f6b3c, 0xb98452];
 /** Boards side by side along x, each reaching from the front to the back. Their tops are at `top`. */
-function boards(s: Sculpt, w: number, d: number, top: number, wide = 0.42) {
+export function boards(s: Sculpt, w: number, d: number, top: number, wide = 0.42) {
   if (!s.mid) { s.box(0, top - 0.14, 0, w, 0.14, d, C.wood); return; }
   const n = Math.round(w / (s.fine ? wide : wide * 2.5)), pw = w / n;
   for (let i = 0; i < n; i++) s.box(-w / 2 + pw * (i + 0.5), top - 0.14, 0, pw * 0.93, 0.14, d - ((i * 7) % 5) * 0.03, PLANKS[(i * 5) % 4], { bevel: 0.02 });
