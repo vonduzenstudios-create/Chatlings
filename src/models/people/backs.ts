@@ -14,7 +14,7 @@ export function straps(s: Sculpt, paint: Paint, low = 0.7) {
   s.bone(trunk, () => s.both(() => s.tube([[0.08, 1.0, -0.15], [0.112, 1.055, -0.05], [0.118, 1.045, 0.05], onChest(0.118, 0.94, 0.012), onChest(0.128, 0.82, 0.014), [0.168, low, 0.03], [0.13, low, -0.12]], 0.0165, paint, { seg: 6, smooth: 16, flat: 0.6 })));
 }
 /** One strap from the left shoulder to the right hip. */
-function sash(s: Sculpt, paint: Paint, w = 0.017, low = 0.63) {
+export function sash(s: Sculpt, paint: Paint, w = 0.017, low = 0.63) {
   s.bone(trunk, () => s.tube([[0.1, 1.05, -0.06], [0.115, 1.052, 0.03], onChest(0.09, 0.95, 0.014), onChest(0, 0.82, 0.016), onChest(-0.1, 0.7, 0.016), [-0.186 - (0.63 - low) * 0.4, low, 0.02], [-0.12, 0.68, -0.135], [0, 0.84, -0.155], [0.08, 0.98, -0.155]], w, paint, { seg: 6, smooth: 26, flat: 0.6, closed: true }));
 }
 
