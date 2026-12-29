@@ -56,6 +56,8 @@ export class TwitchChat implements ChatSource {
   onStatus?: (status: ChatStatus, detail?: string) => void;
 
   readonly channel: string;
+  /** The Twitch user id of whoever owns the channel, once it has been joined. */
+  ownerId: string | null = null;
   private readonly auth: TwitchChatOptions['auth'];
   private readonly connect: (url: string) => SocketLike;
   private readonly inbox = new ChatInbox();
@@ -130,6 +132,7 @@ export class TwitchChat implements ChatSource {
         this.socket?.send(`PONG :${line.params[0] ?? ''}`);
         break;
       case 'ROOMSTATE': // Sent once the channel has been joined.
+        this.ownerId = line.tags['room-id'] || this.ownerId;
         if (this.status !== 'live') {
           this.failures = 0;
           this.setStatus('live');

@@ -18,7 +18,7 @@ import type { TomatoPose } from './games/tomato/tomato';
 import type { PullPose } from './games/pull/pull';
 import type { CarePose, StretcherStatus } from './heal/clinic';
 import type { Dog, SneakPose } from './sneak/sneaking';
-import type { Character, ShowOff } from './sim/character';
+import { isTester, type Character, type ShowOff } from './sim/character';
 import { MOB_TIMING, type MobBattle } from './brawl/mobBattle';
 import { THROW_TAKES, type Summon } from './taming/summons';
 import type { TamePose, WildAnimal } from './taming/taming';
@@ -27,7 +27,7 @@ import { Schedule, type OpenEvent } from './sim/events';
 import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
-import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import { isSeated, sleepsRough, type Moment, type Sim, type Watch } from './sim/sim';
 import { seatOf } from './fair/fair';
 import type { Seat } from './fair/rides';
 import { QUENCH } from './sim/smithing';
@@ -177,6 +177,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   liveLeaders: number[];
   /** When the town first opened, in game time: 0 or before. The hour, the season and the weather follow from it. */
   opened: number;
+  /** Somebody or somewhere that the main camera has to stay with, for the admin page. */
+  watch: Watch | null;
 };
 
 /**
@@ -272,9 +274,9 @@ export class LocalFeed implements TownFeed {
   status(): TownStatus {
     const { time, schedule, characters, arena, brawls, games } = this.sim;
     const { live, open } = schedule;
-    let players = 0, asleep = 0, abed = 0;
+    let players = 0, residents = 0, asleep = 0, abed = 0;
     for (const c of characters) if (c.abed && c.phase === 'doing') abed++;
-    for (const c of characters) if (c.userId) { players++; if (c.asleep) asleep++; }
+    for (const c of characters) if (c.userId && !(c.asleep && isTester(c))) { players++; if (c.asleep) asleep++; } else if (!c.userId) residents++;
     const ranking = live ? Schedule.ranking(live) : [];
     return {
       upcoming: schedule.upcoming.map((e) => ({ name: e.def.name, command: e.def.command, startsIn: Math.max(0, e.start - time), joined: open && !live && open.start === e.start ? open.joined.size : null })),
@@ -306,7 +308,8 @@ export class LocalFeed implements TownFeed {
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
       felled: this.sim.woodland.felled,
-      population: { residents: characters.length - players, players, asleep },
+      population: { residents, players, asleep },
+      watch: this.sim.watch,
       opened: time - this.sim.age,
     };
   }

@@ -1,4 +1,5 @@
 import type { SavedCharacter, SavedTown } from '../src/engine/sim/save';
+import { isTester } from '../src/engine/sim/character';
 import type { Sim } from '../src/engine/sim/sim';
 
 const SAVE_EVERY_MS = 30_000;
@@ -98,6 +99,7 @@ export class TownSaves {
         const changed: { id: number; text: string }[] = [];
         const saves: Record<string, unknown> = {};
         for (let id = from; id < Math.min(from + PAGE, sim.characters.length); id++) {
+          if (isTester(sim.characters[id])) continue;
           const { key, data } = sim.save(id);
           const text = JSON.stringify(data);
           if (text === this.saved[id]) continue;

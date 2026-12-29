@@ -1,5 +1,5 @@
 import { material, MATERIALS, PRIORITY, type GameEvent, type MaterialId, type PlaceId } from '../../shared';
-import type { Character } from './character';
+import { isTester, type Character } from './character';
 import { between, type Rng } from './rng';
 
 /**
@@ -135,7 +135,7 @@ export class Projects {
   /** The value of everything that goes into the present project. Every floor of the tower takes more than the one below. */
   private get size() {
     let helpers = 0;
-    for (const c of this.host.characters) helpers += c.userId ? (c.asleep ? 0 : 1) : RESIDENT_HELPS;
+    for (const c of this.host.characters) if (!isTester(c)) helpers += c.userId ? (c.asleep ? 0 : 1) : RESIDENT_HELPS;
     return this.plan.size * (1 + Math.max(0, this.floor - 1) / 8) * Math.max(1, helpers / SMALL_TOWN);
   }
 
@@ -147,8 +147,8 @@ export class Projects {
   /** A piece is in place. They give whichever is needed most of what they have, and get paid for it. */
   lay(c: Character) {
     this.start(c);
-    // The next project is still being drawn up, or this one is only waiting for its party.
-    if (this.isComplete || this.host.time < this.nextAt) return;
+    // The next project is still being drawn up, or this one is only waiting for its party. And test players only go through the motions.
+    if (isTester(c) || this.isComplete || this.host.time < this.nextAt) return;
     const lacking = (['wood', 'stone'] as const).filter((k) => this[k] < ENOUGH).sort((a, b) => this[a] - this[b]);
     let kind = lacking[0], worth = SCRAPS, pay = 1;
     for (const k of lacking) {

@@ -197,3 +197,7 @@ export const isAway = (c: Character) => c.arena !== null || c.game !== null || c
 export const isAboard = ({ fun }: Character) => !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');
 /** Not out on the streets of the town, so nobody has to step aside for them. */
 export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || isAboard(c) || (c.game !== null && !(c.game.inTown && c.game.visible));
+
+/** What the user ids of test players begin with. They come from the admin page, are never saved, and leave nothing behind in what the town keeps. */
+export const TESTER = 'test:';
+export const isTester = (c: Pick<Character, 'userId'>) => c.userId !== null && c.userId.startsWith(TESTER);

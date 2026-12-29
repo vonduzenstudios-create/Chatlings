@@ -1,6 +1,6 @@
 import {
   amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
+  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -23,9 +23,9 @@ import { Games } from '../games/runner';
 import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
 import { inTown } from '../arena/fighter';
 import { roundTheMonument } from './monument';
-import { isAboard, isAway, type Character, type Find, type Social } from './character';
+import { isAboard, isAway, isTester, type Character, type Find, type Social } from './character';
 import type { Exit, GameResult } from '../games/game';
-import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
+import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { aDish, Kitchen } from './cooking';
 import { Crowd } from './crowd';
 import { EVENTS, Schedule, type Contest, type OpenEvent, type ArenaEvent, type GameEventDef } from './events';
@@ -77,6 +77,9 @@ export interface Moment {
 }
 
 const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'dish', 'forge', 'level', 'winner']);
+
+/** Somebody, or somewhere, that the main camera has to stay with. */
+export type Watch = { person: number } | { place: PlaceId };
 
 export const AWAKE_FOR = 30 * 60;
 /** Metres per second that people step aside, at most. */
@@ -137,6 +140,10 @@ export class Sim {
   time = 0;
   /** When the town first opened, on this clock. Earlier runs of the town put it before 0. */
   private opened = 0;
+  /** Seconds that the calendar is ahead of the town's real age, after `visit`. Never saved. */
+  private ahead = 0;
+  /** What the admin page wants on the main camera. */
+  watch: Watch | null = null;
   season: Season;
   weather: WeatherKind;
   readonly world: World;
@@ -430,12 +437,16 @@ export class Sim {
       if (!c.abed && this.hasBed(c)) this.goToBed(c, false);
       if (c.abed) return c;
     } else if (c.abed) this.getUp(c);
-    const event = m.command && eventOf(m.command);
+    if (m.command) this.obey(c, m.command);
+    return c;
+  }
+
+  private obey(c: Character, command: CommandName) {
+    const event = eventOf(command);
     if (event && event.kind === 'arena') this.arena.enter(c, event.id);
     else if (event) this.games.enter(c, event.id);
-    const activity = m.command && COMMANDS[m.command].activity;
+    const { activity } = COMMANDS[command];
     if (activity) this.assign(c, activity, true);
-    return c;
   }
 
   /** Finds a resident for a ship that is short of hands: somebody with nothing better to do, who can be there within so many seconds. */
@@ -1375,7 +1386,7 @@ export class Sim {
   }
 
   /** An item of their own, with a line on the ticker. They show it off as soon as they can. */
-  private reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
+  reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
     this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], /^(forged|bought)/.test(story) ? story : `${story.startsWith('won') ? 'won' : 'found'} ${oneOf(item, item.grade)}`, { item: item.id });
     c.owned.add(item.id);
@@ -1625,6 +1636,12 @@ export class Sim {
     return (mobs && this.brawls.start(a, b, about, true)) || this.brawls.start(a, b, about);
   }
 
+  /** For testing: a street fight right now, between somebody and whoever is nearest. */
+  stageFight(c: Character): boolean {
+    const far = (o: Character) => Math.hypot(o.x - c.x, o.z - c.z);
+    return this.isFree(c) && this.characters.filter((o) => o !== c && this.isFree(o)).sort((a, b) => far(a) - far(b)).slice(0, 6).some((o) => this.brawls.start(c, o, rowOver(this.r)));
+  }
+
   /** For testing: a mob battle right now, between somebody and whoever is nearest. Whoever has no mobs is given some. */
   stageMobBattle(c: Character, foe?: Character): boolean {
     const far = (o: Character) => Math.hypot(o.x - c.x, o.z - c.z);
@@ -1814,6 +1831,44 @@ export class Sim {
     return !!open && !isAway(c) && !c.brawl && !c.care && c.activity === open.def.activity && c.phase === 'doing' && !c.asleep;
   }
 
+  // --- For the admin page -------------------------------------------------
+
+  /** Gives anybody something to do, as if they had been told to in chat. */
+  command(c: Character, command: CommandName) {
+    if (c.userId) this.hear({ userId: c.userId, name: c.name, color: c.color, command });
+    else this.obey(c, command);
+  }
+
+  /** Ends the event that is open. One that is under way still hands out its prizes, with everybody where they are by now. */
+  callOff() {
+    const { open, live } = this.schedule;
+    if (!open) return;
+    if (open.def.kind === 'arena') this.arena.cutShort();
+    else if (open.def.kind === 'game') this.games.cutShort();
+    else if (live) live.end = this.time;
+    if (live) return;
+    this.schedule.drop();
+    this.announce(open.def.name, 'is called off');
+  }
+
+  /** Takes a test player out of the town, until they are heard from again. False while an event, a fight or a ship still needs them. */
+  sendAway(c: Character): boolean {
+    if (isAway(c) || c.brawl) return false;
+    this.freeUp(c);
+    // Whoever rests by the fire has to get up first.
+    this.release(c);
+    [c.finds, c.pack, c.homeless, c.activity] = [[], null, false, 'hangout'];
+    this.assign(c, 'home', false);
+    this.skipWalk(c);
+    [c.asleep, c.resume, c.awakeUntil] = [true, null, this.time];
+    return true;
+  }
+
+  setSkill(c: Character, s: Skill, level: number) {
+    [c.skills[s], c.progress[s]] = [level, 0];
+    this.hasten(c);
+  }
+
   // --- Reporting ----------------------------------------------------------
 
   /** Be told about everything that happens. */
@@ -1971,7 +2026,7 @@ export class Sim {
     const level = levelAt(c.xp);
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
-      id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
+      id: c.id, userId: isTester(c) ? null : c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials }, pack: c.pack && { ...c.pack }, tools: { ...c.tools }, makers: { ...c.makers },
       fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
       temperament: { ...c.temperament }, mobs: c.mobs.map((p) => ({ ...p })),
@@ -2075,20 +2130,29 @@ export class Sim {
   /** Changes how long the town has existed, and with it the hour, the season and the weather. */
   skipTo(age: number) {
     this.opened = this.time - age;
+    this.ahead = 0;
     this.season = seasonAt(age);
     this.weather = weatherKindAt(age);
   }
 
+  /** For the admin page: shows the town in another season, weather or hour. The people don't notice, and it isn't saved. Null goes back. */
+  visit(want: Parameters<typeof findAge>[0] | null) {
+    const real = this.age - this.ahead, age = want ? findAge(want, this.age) : real;
+    this.skipTo(age);
+    this.ahead = age - real;
+  }
+  get isVisiting() { return this.ahead !== 0; }
+
   /** What to keep of someone, and the name to keep it under. */
   save(id: number): { key: string; data: SavedCharacter } {
     const c = this.characters[id];
-    const bonds = Object.fromEntries([...this.bonds[id]].filter(([, bond]) => bond).map(([other, bond]) => [keyOf(this.characters[other]), bond]));
-    return { key: keyOf(c), data: pack(c, this.opened, this.time, bonds) };
+    const bonds = Object.fromEntries([...this.bonds[id]].filter(([other, bond]) => bond && !isTester(this.characters[other])).map(([other, bond]) => [keyOf(this.characters[other]), bond]));
+    return { key: keyOf(c), data: pack(c, this.opened + this.ahead, this.time, bonds) };
   }
 
   /** What to keep of the town itself. */
   saveTown(): SavedTown {
-    return { age: Math.round(this.age), fleet: this.sea.save(), forge: { shelf: [...this.forge.shelf], rack: [...this.forge.rack] }, projects: this.projects.save() };
+    return { age: Math.round(this.age - this.ahead), fleet: this.sea.save(), forge: { shelf: [...this.forge.shelf], rack: [...this.forge.rack] }, projects: this.projects.save() };
   }
 
   /** Puts the town back as it was. Call this before `restore`, so that people find everything where they left it. */

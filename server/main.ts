@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { PretendChat, TwitchChat } from '../src/chat';
 import { serveFile } from '../website/server/files';
-import { connectOnline, databaseFrom, startWebsite } from '../website/server';
+import { connectAdmin, connectOnline, databaseFrom, startWebsite } from '../website/server';
 import { TownSaves } from './saves';
 import './settings';
 import { Town } from './town';
@@ -29,7 +29,7 @@ const channel = env.TWITCH_CHANNEL?.trim();
 const chat = channel ? new TwitchChat({ channel }) : new PretendChat({ crowd: Number(env.CROWD) || 0 });
 if (chat instanceof TwitchChat) chat.onStatus = (status, detail) => console.log(`Twitch chat #${channel}: ${status}${detail ? ` (${detail})` : ''}`);
 
-const town = new Town(chat, Number(env.SPEED) || 1);
+const town = new Town(chat, Number(env.SPEED) || 1, !!channel);
 const port = Number(env.PORT) || 8080;
 
 const server = createServer((req, res) => {
@@ -59,10 +59,11 @@ town.listenOn(server);
 town.start();
 void chat.start();
 console.log(`Stream page: http://localhost:${port}/`);
-startWebsite(town.api);
+startWebsite(town.api, town.admin);
 
 if (saves) {
   const link = connectOnline(town.api, database, town.run);
+  const desk = connectAdmin(town.admin, database, town.run, () => (chat instanceof TwitchChat ? chat.ownerId : null));
   saves.start(() => {
     console.error('Another computer runs this town now, so this one stops. Its latest changes are not saved.');
     process.exit(1);
@@ -74,7 +75,7 @@ if (saves) {
     console.log('Saving everybody...');
     town.stop();
     // A visit that arrives after the last save would tell the database that this town still runs.
-    await Promise.race([link.stop(), new Promise((done) => setTimeout(done, 2_000))]);
+    await Promise.race([Promise.all([link.stop(), desk.stop()]), new Promise((done) => setTimeout(done, 2_000))]);
     console.log((await saves.close()) ? 'Everybody is saved.' : 'The database could not be reached. Changes since the last save are lost.');
     process.exit(0);
   };

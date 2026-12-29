@@ -1,6 +1,6 @@
 import { MOBS, PRIORITY, type GameEvent, type Skill } from '../../shared';
 import { BLOWS } from '../arena/battle';
-import type { Character } from '../sim/character';
+import { isTester, type Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
 import { winChance } from '../sim/skills';
 import { callBack } from '../taming/summons';
@@ -441,7 +441,7 @@ export class Brawls {
   /** Now and then the winner goes home with some of the loser's coins. */
   private payUp(b: Brawl, w: Character, l: Character) {
     const { random } = this.host;
-    if (random() >= PURSE.chance) return;
+    if (random() >= PURSE.chance || isTester(w) || isTester(l)) return;
     b.taken = Math.floor(l.coins * between(random, PURSE.least, PURSE.most));
     l.coins -= b.taken;
     w.coins += b.taken;

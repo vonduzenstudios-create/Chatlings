@@ -1,4 +1,5 @@
 import { RESIDENTS, type BrawlState, type ChatSource, type Models, type StreamSource, type StreamState, type StreamUi, type TickerLine } from '../shared';
+import { Admin } from './admin/admin';
 import { Director } from './camera/director';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
@@ -20,6 +21,7 @@ export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/cli
 export class LocalTown {
   readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
   readonly feed = new LocalFeed(this.sim);
+  readonly admin = new Admin(this.sim);
 
   constructor(private chat: ChatSource) {}
 
@@ -30,6 +32,7 @@ export class LocalTown {
   tick(dt: number) {
     for (const m of this.chat.drain()) this.sim.hear(m);
     this.sim.tick(dt);
+    this.admin.step(dt);
     this.feed.sync();
   }
 }

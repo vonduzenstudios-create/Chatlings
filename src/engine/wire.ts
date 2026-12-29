@@ -8,6 +8,10 @@ import type { Moment } from './sim/sim';
 export type TownMessage =
   /** First thing sent. `run` differs every time the town program starts. `rate` is game seconds per real second. */
   | { type: 'hello'; run: string; rate: number; time: number }
+  /** The town goes faster or slower from now on. */
+  | { type: 'rate'; rate: number }
+  /** Somebody wants the stream page to load again. */
+  | { type: 'reload' }
   /** Everyone who is new or has changed in some way other than moving. */
   | { type: 'people'; people: Person[] }
   | { type: 'status'; status: TownStatus }

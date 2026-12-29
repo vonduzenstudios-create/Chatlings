@@ -104,6 +104,10 @@ export class Schedule {
   private count = 0;
   /** Seconds that everything has been put off by. */
   private late = 0;
+  /** While this is true, no event begins by itself: they are all put off. One that was brought forward still does. */
+  held = false;
+  private forced: ScheduledEvent | null = null;
+  private now = 0;
 
   constructor() { this.fill(); }
 
@@ -121,7 +125,8 @@ export class Schedule {
   bringForward(id: string, now: number): boolean {
     const def = EVENTS.find((e) => e.id === id);
     if (!def || this.open) return false;
-    this.upcoming.unshift({ def, start: now + def.gathers });
+    this.forced = { def, start: now + def.gathers };
+    this.upcoming.unshift(this.forced);
     const [first, second] = this.upcoming;
     // Leave time for it to finish.
     const wait = first.start + EVENT_TIMING.every - second.start;
@@ -134,13 +139,15 @@ export class Schedule {
 
   /** Advance to `now`. Returns what changed, if anything did. */
   update(now: number): { gathering?: OpenEvent; started?: OpenEvent; ended?: OpenEvent } {
+    if (this.held) this.putOff(now - this.now);
+    this.now = now;
     if (this.live && now >= this.live.end) {
       const ended = this.live;
       this.open = null;
       this.started = false;
       return { ended };
     }
-    if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
+    if (!this.open && (!this.held || this.upcoming[0] === this.forced) && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
       this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map() };
       return { gathering: this.open };
@@ -152,6 +159,21 @@ export class Schedule {
       return { started: this.open };
     }
     return {};
+  }
+
+  /** Later, by some seconds. Not the event that people are gathering for, nor one that was brought forward. */
+  private putOff(seconds: number) {
+    const gathering = this.open && !this.started ? this.upcoming[0] : null;
+    for (const e of this.upcoming) if (e !== gathering && e !== this.forced) e.start += seconds;
+    this.late += seconds;
+  }
+
+  /** Forgets the event that people are gathering for. */
+  drop() {
+    if (!this.open || this.started) return;
+    this.upcoming.shift();
+    this.fill();
+    this.open = null;
   }
 
   /** Best scores first. */

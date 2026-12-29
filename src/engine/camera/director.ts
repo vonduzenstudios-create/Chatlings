@@ -64,6 +64,8 @@ interface Shot {
   sea?: number;
   /** What was going on in the arena when this began. */
   story?: string;
+  /** Asked for on the admin page. */
+  watch?: string;
   title?: { text: string; note: string };
   /** For a title that changes while the shot goes on. */
   titled?: () => { text: string; note: string } | null;
@@ -233,6 +235,9 @@ export class Director {
 
   private isOver(op: Operator, which: number): boolean {
     const { shot, age } = op;
+    const watch = which === MAIN ? this.watched : null;
+    if (!shot || shot.watch !== (watch ?? undefined)) return true;
+    if (watch) return age >= shot.seconds || (age > 2 && op.blocked > 1.2);
     const opening = which === MAIN ? this.opening : null;
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
@@ -344,8 +349,27 @@ export class Director {
     return !this.covering || p.inEvent === (which === MAIN);
   }
 
+  /** What the admin page wants to see, as long as there is anything to see of it. */
+  private get watched(): string | null {
+    const { watch } = this.status;
+    if (!watch) return null;
+    if ('place' in watch) return watch.place;
+    const p = this.feed.people[watch.person];
+    return p?.visible && p.place !== ON_TRAIN ? `${watch.person}` : null;
+  }
+
+  private watchShot(op: Operator): Shot {
+    const watch = this.status.watch!;
+    if ('place' in watch) return this.placeShot(watch.place, false);
+    const p = this.feed.people[watch.person];
+    // With no clear view of them, look from above until there is one.
+    return this.personShot(op, [p.id], () => sentence(p), 100) ?? { ...this.aerialShot(), seconds: 4 };
+  }
+
   private choose(op: Operator, which: number): Shot {
     const { random } = this.around;
+    const watch = which === MAIN && this.watched;
+    if (watch) return { ...this.watchShot(op), watch };
     if (which === MAIN && this.opening) return this.openingShot(this.opening);
     if (this.fight && (which === MAIN || random() < 0.7)) {
       const shot = this.fightShot(op, which);
