@@ -34,6 +34,15 @@ export interface SavedCharacter {
   bonds: Record<string, number>;
 }
 
+/**
+ * What is kept of the town itself, next to its people. Everything but the age may be missing, because the town was saved before
+ * there was such a thing. Give each new part a key of its own, and fill it in `Sim.saveTown` and `Sim.restoreTown`.
+ */
+export interface SavedTown {
+  /** Seconds that the town has been open, over all its runs. */
+  age: number;
+}
+
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
 const PLAIN_NUMBERS = ['coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];

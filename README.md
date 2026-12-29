@@ -76,6 +76,8 @@ A game that the whole town wins or loses together sets `together` in its result,
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
 
+Stone comes from the mine: every load of ore brings up a block or two along with it.
+
 ## Finds
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
@@ -100,7 +102,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ## Saved characters
 
-With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
+With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. What belongs to the town rather than to a person goes in `SavedTown` in the same file, by way of `Sim.saveTown` and `Sim.restoreTown`. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
 
 - The town doesn't open until it has the characters, so it needs the internet to start. Losing the connection later is harmless: changes wait for the next save.
 - After a crash or a power cut, up to half a minute is lost, and the next start waits up to 25 seconds to be sure the old town is gone.
