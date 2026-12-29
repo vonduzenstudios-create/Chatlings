@@ -1,6 +1,7 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AdminState } from '../../src/shared';
 import { DemoTown } from '../shared/demoTown';
 import { createApp, type AppOptions } from './app';
 import { seal } from './cookies';
@@ -134,5 +135,49 @@ describe('opening a character by chat name', () => {
   it('refuses another website', async () => {
     const get = await start(byName());
     expect((await get('/auth/name', post({ name: 'Jorm' }, '', 'https://elsewhere.example'))).status).toBe(403);
+  });
+});
+
+describe('the admin page', () => {
+  const desk = () => {
+    const orders: unknown[] = [];
+    return { orders, order: (order: unknown) => void orders.push(order), state: () => ({ speed: 1 }) as AdminState };
+  };
+  /** `fetch` won't send another host, as a browser does after a domain name was pointed at this computer. */
+  const ask = (path: string, init: { method?: string; headers: Record<string, string>; body?: string }) =>
+    new Promise<number>((done, fail) => {
+      const { body, ...rest } = init;
+      request({ port: (server.address() as AddressInfo).port, path, ...rest }, (res) => { res.resume(); done(res.statusCode!); }).on('error', fail).end(body);
+    });
+  const host = new URL(SITE).host;
+
+  it('passes orders on and shows the town', async () => {
+    const admin = desk();
+    await start({ admin });
+    expect(await ask('/api/admin', { headers: { host } })).toBe(200);
+    expect(await ask('/api/admin', { method: 'POST', headers: { host, origin: SITE }, body: '{"do":"skip"}' })).toBe(200);
+    expect(admin.orders).toEqual([{ do: 'skip' }]);
+  });
+
+  it.each([
+    ['another website', { host, origin: 'https://elsewhere.example' }],
+    ['a page that does not say where it is from', { host }],
+    ['a domain name that points here', { host: 'elsewhere.example', origin: 'https://elsewhere.example' }],
+  ])('takes no orders from %s', async (_, headers) => {
+    const admin = desk();
+    await start({ admin });
+    expect(await ask('/api/admin', { method: 'POST', headers: headers as Record<string, string>, body: '{"do":"skip"}' })).toBe(403);
+    expect(admin.orders).toEqual([]);
+  });
+
+  it('shows the town to no other host', async () => {
+    await start({ admin: desk() });
+    expect(await ask('/api/admin', { headers: { host: 'elsewhere.example' } })).toBe(403);
+  });
+
+  it('is not there on a site without one', async () => {
+    await start();
+    expect(await ask('/api/admin', { headers: { host } })).toBe(404);
+    expect(await ask('/api/admin', { method: 'POST', headers: { host, origin: SITE }, body: '{}' })).toBe(404);
   });
 });

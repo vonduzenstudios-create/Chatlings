@@ -5,14 +5,14 @@
 }
 .desk .whole { grid-column: 1 / -1; }
 .desk h2 { font-size: 24px; }
-.desk .note, .desk .label { color: var(--ink-soft); font-size: 15px; line-height: 1.4; }
+.desk .hint, .desk .label { color: var(--ink-soft); font-size: 15px; line-height: 1.4; }
 .desk .label { margin-bottom: -8px; }
 
 .notice { grid-column: 1 / -1; padding: 10px 14px; border-radius: 8px; background: #fbeecb; font-weight: 600; font-size: 16px; }
 .notice.bad { background: #f9d9d0; }
 
-.now { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: end; justify-content: space-between; padding: clamp(16px, 2.5cqw, 28px); border-radius: 12px; background: var(--sky); }
-.now h1 { font-size: clamp(34px, 5cqw, 54px); }
+.status { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: end; justify-content: space-between; padding: clamp(16px, 2.5cqw, 28px); border-radius: 12px; background: var(--sky); }
+.status h1 { font-size: clamp(34px, 5cqw, 54px); }
 .headline { display: grid; gap: 10px; min-width: min(100%, 300px); font-size: 18px; }
 .headline p { font-variant-numeric: tabular-nums; min-height: 1.5em; }
 .facts { display: flex; flex-wrap: wrap; gap: 12px 28px; }
@@ -39,7 +39,8 @@
 .choice.slim { min-height: 44px; min-width: 54px; text-align: center; }
 
 .field { display: grid; gap: 3px; flex: 1 1 130px; min-width: 0; font-size: 15px; color: var(--ink-soft); }
-.field.small { flex: 0 1 84px; }
+.field.narrow { flex: 0 1 84px; }
+.stack { display: grid; gap: 16px; }
 .thirds .field { flex-basis: 84px; }
 .field input, .field select {
   width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--meadow-line); border-radius: 8px;

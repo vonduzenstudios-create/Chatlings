@@ -46,6 +46,16 @@ The town only connects when it reads a real Twitch channel, since nobody could s
 
 The town program also serves the page at http://localhost:8787, for that computer only. There, typing a chat name opens that player's character. `WEBSITE_PORT` changes the port. It needs `npm run build:website` first, which `npm start` does.
 
+## The admin page
+
+`page/admin.html` runs the town for testing; the README of the repository says what it can do. There are three ways from the page to a town (`Desk` in `page/admin/desk.ts`):
+
+- **On the town's own computer** (`/api/admin`): for that computer only. Orders have to come from the page itself, so other websites that are open there can't send any.
+- **From anywhere:** the page signs in at Twitch through Supabase and calls `admin_look` and `admin_order`. Both answer only the owner of the Twitch channel. Twitch tells the town who that is (`room-id`), and the town tells the database with `town_admin`, so there is no list to keep and no password. The page itself is public, but does nothing for anybody else.
+- **Beside the game:** `page/admin/beside.tsx`, for a town that lives in the stream page.
+
+The town asks the database for orders every 10 seconds, and every 1.5 seconds while the page is open. Orders nobody picked up within half a minute are dropped.
+
 ## Beside the game
 
 `page/beside.tsx` opens the same page as a panel in the stream page, when the town lives in that page (`npm run dev` and the playable link). The panel is narrow while the window is wide, so `styles.css` sizes things by the `.page` element: use `cqw` and `@container`, not `vw` and `@media (max-width)`.

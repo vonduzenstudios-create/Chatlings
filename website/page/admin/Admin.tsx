@@ -48,10 +48,12 @@ export function Admin({ desk, onClose }: { desk: Desk; onClose?: () => void }) {
           {state.live && <p class="notice">This is the real town. Everyone watching the stream sees what you do here.</p>}
           <Now state={state} give={give} />
           <Events state={state} give={give} />
-          <Testers state={state} give={give} />
+          <div class="stack">
+            <Testers state={state} give={give} />
+            <World state={state} give={give} />
+          </div>
           <Someone state={state} give={give} />
           <Camera state={state} give={give} />
-          <World state={state} give={give} />
           <History state={state} />
         </main>
       ) : <Door contact={contact} desk={desk} />}
@@ -83,25 +85,25 @@ const many = (n: number) => n.toLocaleString('en');
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 function Part({ title, note, wide, children }: { title: string; note?: ComponentChildren; wide?: boolean; children: ComponentChildren }) {
-  return <section class={`part ${wide ? 'whole' : ''}`}><h2>{title}</h2>{note && <p class="note">{note}</p>}{children}</section>;
+  return <section class={`part ${wide ? 'whole' : ''}`}><h2>{title}</h2>{note && <p class="hint">{note}</p>}{children}</section>;
 }
 
 function Now({ state, give }: { state: AdminState; give: Give }) {
   const { event, people, testers, upcoming, hour, racing } = state;
   const next = upcoming[0];
   return (
-    <section class="now whole">
+    <section class="status whole">
       <div class="headline">
         <h1>{event ? event.name : 'No event on'}</h1>
         <p>
-          {!event ? (state.next ? `${state.next} is about to open.` : state.held ? 'Events wait until you start them.' : next && `${next.name} opens for entries soon, and starts in ${clock(next.seconds)}.`)
+          {!event ? (state.next ? `${state.next} is about to open.` : state.held ? 'Events wait until you start them.' : next && `${next.name} is next, and starts in ${clock(next.seconds)}.`)
             : event.stage === 'gathering' ? `Starts in ${clock(event.seconds ?? 0)}. ${many(event.joined)} joined.`
             : event.stage === 'won' ? 'It is over. The winner is on camera.'
             : `${many(event.joined)} joined.${event.seconds === null ? '' : ` Ends in ${clock(event.seconds)}.`}`}
           {event && state.next && ` ${state.next} comes next.`}
         </p>
         <div class="row">
-          <button class="button" disabled={event?.stage !== 'gathering' || !!racing} onClick={() => give({ do: 'skip' })}>{racing === 'start' ? 'Skipping…' : 'Skip countdown'}</button>
+          <button class="button" disabled={event?.stage !== 'gathering' || (event.seconds ?? 0) < 8 || !!racing} onClick={() => give({ do: 'skip' })}>{racing === 'start' ? 'Skipping…' : 'Skip countdown'}</button>
           <button class="button" disabled={!event || event.stage === 'won' || racing === 'end'} onClick={() => give({ do: 'stop' })}>{racing === 'end' ? 'Ending…' : 'End event'}</button>
         </div>
       </div>
@@ -142,7 +144,7 @@ function Testers({ state: { testers }, give }: { state: AdminState; give: Give }
         <button class="button" disabled={!fine}>Add</button>
         <button class="button plain" type="button" disabled={!testers.here && !testers.coming} onClick={() => give({ do: 'remove-testers' })}>Remove all</button>
       </form>
-      {testers.leaving > 0 && <p class="note">{many(testers.leaving)} still leaving.</p>}
+      {testers.leaving > 0 && <p class="hint">{many(testers.leaving)} still leaving.</p>}
       <Switch on={testers.join} onChange={(on) => give({ do: 'testers-join', on })}>They enter every event</Switch>
       <div class="row">
         <Field label="Send them all to"><CommandSelect value={command} onChange={setCommand} /></Field>
@@ -186,7 +188,7 @@ function Someone({ state, give }: { state: AdminState; give: Give }) {
         <input list="names" value={who} autoComplete="off" spellcheck={false} onInput={(e) => { setWho(e.currentTarget.value); setAsked(null); }} />
       </Field>
       <datalist id="names">{state.names.map((x) => <option key={x.name} value={x.name} />)}</datalist>
-      {found && <p class="note">Level {found.level}, {found.doing}.</p>}
+      {found && <p class="hint">Level {found.level}, {found.doing}.</p>}
       <div class="row"><Field label="Send them to"><CommandSelect value={command} onChange={setCommand} /></Field>{act('command', 'Send', { do: 'command', who, command }, false)}</div>
       <div class="row">
         <Field label="Give an item">
@@ -200,7 +202,7 @@ function Someone({ state, give }: { state: AdminState; give: Give }) {
       <div class="row"><Field label="Set level"><input type="number" min={1} max={MAX_LEVEL} value={level} onInput={(e) => setLevel(e.currentTarget.value)} /></Field>{act('level', 'Set', l !== null && { do: 'level', who, level: l })}</div>
       <div class="row">
         <Field label="Set skill"><select value={skill} onChange={(e) => setSkill(e.currentTarget.value as Skill)}>{SKILLS.map((s) => <option key={s}>{s}</option>)}</select></Field>
-        <Field label="Points" small><input type="number" min={0} max={MAX_SKILL} value={points} onInput={(e) => setPoints(e.currentTarget.value)} /></Field>
+        <Field label="Points" narrow><input type="number" min={0} max={MAX_SKILL} value={points} onInput={(e) => setPoints(e.currentTarget.value)} /></Field>
         {act('skill', 'Set', p !== null && { do: 'skill', who, skill, level: p })}
       </div>
       <div class="row">
@@ -270,15 +272,15 @@ function World({ state, give }: { state: AdminState; give: Give }) {
 function History({ state: { log } }: { state: AdminState }) {
   return (
     <Part title="Latest orders" wide>
-      {log.length ? <ol class="log">{log.map(({ n, ok, text }) => <li key={n} class={ok ? '' : 'bad'}>{text}</li>)}</ol> : <p class="note">What came of each button shows up here.</p>}
+      {log.length ? <ol class="log">{log.map(({ n, ok, text }) => <li key={n} class={ok ? '' : 'bad'}>{text}</li>)}</ol> : <p class="hint">What came of each button shows up here.</p>}
     </Part>
   );
 }
 
 // --- Small parts ------------------------------------------------------------
 
-function Field({ label, small, children }: { label: string; small?: boolean; children: ComponentChildren }) {
-  return <label class={`field ${small ? 'small' : ''}`}><span>{label}</span>{children}</label>;
+function Field({ label, narrow, children }: { label: string; narrow?: boolean; children: ComponentChildren }) {
+  return <label class={`field ${narrow ? 'narrow' : ''}`}><span>{label}</span>{children}</label>;
 }
 
 function Switch({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ComponentChildren }) {

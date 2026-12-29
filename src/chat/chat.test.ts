@@ -125,6 +125,7 @@ describe('TwitchChat', () => {
     expect(latest().sent[1]).toMatch(/^NICK justinfan\d+$/);
     expect(latest().sent.at(-1)).toEqual('JOIN #life');
     expect(chat.status).toEqual('live');
+    expect(chat.ownerId).toEqual('99');
     latest().receive(privmsg('!fish'), 'PING :abc', privmsg('hi'));
     expect(chat.drain()).toEqual([{ userId: '42', name: 'Dana', color: '#1E90FF', command: 'fish' }]);
     expect(latest().sent.at(-1)).toEqual('PONG :abc');
