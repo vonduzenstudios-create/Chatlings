@@ -529,7 +529,7 @@ export class BeastAttack implements Game {
         if (off > LIMB_R + 0.75) this.go(d, limb.x, limb.z, d.legs, dt, LIMB_R + 0.6);
         if (far(c, limb) <= LIMB_R + 0.95) {
           p.speed = 0;
-          const how = p.held === null || (p.held === undefined && !c.gear.held) ? nextMove(fistsOf(c), random) : 'swing';
+          const how = !p.held ? nextMove(fistsOf(c), random) : 'swing';
           this.set(d, 'strike', time + (how === 'swing' ? SWING : MOVES[how]).takes);
           d.landsAt = time + (how === 'swing' ? SWING.lands : MOVES[how].lands.at(-1)!);
           p.pose = how;
@@ -663,8 +663,7 @@ export class BeastAttack implements Game {
           this.land(d, BLOW * RIDER);
         }
         if (time < d.until) break;
-        const armed = p.held === undefined ? c.gear.held : p.held;
-        p.pose = p.pose === 'cheer' || random() < 0.7 ? (armed ? 'swing' : 'punch') : 'cheer';
+        p.pose = p.pose === 'cheer' || random() < 0.7 ? (p.held ? 'swing' : 'punch') : 'cheer';
         const { takes, lands } = p.pose === 'cheer' ? { takes: 1.2, lands: 0 } : p.pose === 'swing' ? SWING : { takes: MOVES.punch.takes, lands: MOVES.punch.lands[1] };
         // A new swing starts only when the pose changes, so they catch their breath in between.
         d.until = time + takes;

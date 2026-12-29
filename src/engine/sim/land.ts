@@ -2,6 +2,7 @@ import { GROUNDS } from '../arena/venues';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { cheeseMountain } from './cheeseHill';
+import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
@@ -39,6 +40,7 @@ const FLATS: Flat[] = [
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
   GREEN,
+  onItsOwn(PLOTS.cablecar, 16),
   CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
@@ -46,8 +48,8 @@ const FLATS: Flat[] = [
 
 /** Peaks: where, how high, and how far they reach. */
 const PEAKS: [x: number, z: number, h: number, r: number][] = [
-  [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [186, -214, 70, 78], [-52, -262, 48, 80],
-  [206, -146, 52, 66], [-124, -236, 34, 84], [214, -78, 19, 62], [-204, -152, 26, 78], [250, -262, 60, 90], [-226, -58, 20, 70],
+  [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [-52, -262, 48, 80],
+  [-124, -236, 34, 84], [214, -78, 19, 62], [-204, -152, 26, 78], [-226, -58, 20, 70],
   // Behind the paint works.
   [-478, -120, 66, 100], [-420, -262, 50, 96], [-330, -300, 38, 84],
 ];
@@ -93,6 +95,9 @@ function mainland(x: number, z: number): number {
   // Out of town the land rolls, and rises towards the hills. It stays low by the sea.
   const wild = 1 - smooth(-18, 26, z);
   h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
+  // The Frozen Crown is a mountain by itself. Everything around it is level all the same.
+  const crown = crownAt(x, z);
+  if (crown) h = lerp(h, crown.y, crown.share);
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   h = cheeseMountain(x, z, h - GRASS) + GRASS;
   h = pitGround(x, z, h, GRASS);

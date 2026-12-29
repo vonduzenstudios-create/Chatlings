@@ -73,8 +73,8 @@ const ARMS = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 
 const CLOSE = ARMS.filter((id) => !RANGED[id]), FAR = ARMS.filter((id) => RANGED[id]);
 
 /** People bring their own weapon, or else whatever was lying around. The rest throw rocks. */
-export function armFor(r: Rng, own: ItemId | null, far: boolean): { held: ItemId | null | undefined; aim: Aim | null } {
-  if (own && (far ? RANGED[own] : !RANGED[own])) return { held: undefined, aim: far ? RANGED[own]! : null };
+export function armFor(r: Rng, own: ItemId | null, far: boolean): { held: ItemId | null; aim: Aim | null } {
+  if (own && (far ? RANGED[own] : !RANGED[own])) return { held: own, aim: far ? RANGED[own]! : null };
   if (!far) return { held: pick(r, CLOSE), aim: null };
   if (r() < 0.45) return { held: null, aim: ROCK };
   const held = r() < 0.75 ? 'bow' : pick(r, FAR);
