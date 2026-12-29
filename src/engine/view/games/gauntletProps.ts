@@ -3,6 +3,7 @@ import { Sculpt, type V3 } from '../../../models/kit/sculpt';
 import {
   BALL, BOUNCERS, BRIDGE, bridgeY, DECK, FISH, GAP, gapAt, HALF, LANE, laneAt, LANES, MALLETS, SEA, SLOPE, START, STEEP, STRETCHES, TOP,
 } from '../../games/gauntlet/course';
+import { ENGINE, WHEEL } from '../../games/gauntlet/fortress';
 import { BELL } from '../../games/gauntlet/gauntlet';
 
 /** What the gauntlet is made of. East is x, the way out to sea is z, and the start line is at 0. Everything is in metres, where it stands. */
@@ -61,7 +62,6 @@ export function courseShape(): THREE.BufferGeometry {
     // The ramp up from the sand, with a railing of rope.
     s.at(0, -0.36, START.from - 1.6, () => s.box(0, -0.12, 0, 9, 0.2, 4.4, TIMBER), { rx: -0.19 });
     for (let i = 0; i < 6; i++) s.at(0, -0.36, START.from - 1.6, () => s.box(0, 0.05, -1.8 + i * 0.72, 8.8, 0.07, 0.12, DARK, { bevel: 0 }), { rx: -0.19 });
-    crossedMallets(s);
     for (let lane = 0; lane < LANES; lane++) {
       const x = laneAt(lane);
       // The mallets: a plain float, with a red and white band wherever one comes past.
@@ -71,8 +71,8 @@ export function courseShape(): THREE.BufferGeometry {
       arrow(s, x, 1.6, SUN);
       arrow(s, x, 6.6, SUN);
       arrow(s, x, 12.1, SUN);
-      // The fish: a narrow walk, and round pads for them to spin on.
-      s.box(x, DECK - 0.45, (fish.from + fish.to) / 2, 2.8, 0.45, fish.to - fish.from + 0.6, WHITE, { bevel: 0.05 });
+      // The fish: a narrow walk, and round pads for them to spin on, a little higher so that the two never flicker.
+      s.box(x, DECK - 0.5, (fish.from + fish.to) / 2, 2.8, 0.46, fish.to - fish.from + 0.6, WHITE, { bevel: 0.05 });
       FISH.floats.forEach((z, i) => {
         s.lathe(x, DECK - 0.62, z, [[0, 0], [FISH.round + 0.1, 0], [FISH.round + 0.32, 0.3], [FISH.round, 0.62], [0, 0.62]], i ? SKY : TEAL, { seg: 30 });
         s.lathe(x, DECK - 0.01, z, [[FISH.round - 0.5, 0], [FISH.round - 0.5, 0.025], [FISH.round - 0.8, 0.025], [FISH.round - 0.8, 0]], WHITE, { seg: 30 });
@@ -93,10 +93,10 @@ export function courseShape(): THREE.BufferGeometry {
     }
     // The gantries that the mallets hang from.
     for (const z of MALLETS.rows) {
-      const wide = HALF - 0.4;
-      s.box(0, MALLETS.pivot + 0.12, z, wide * 2, 0.32, 0.36, TEAL);
-      for (const gap of [0, 2, 5, 7]) {
-        const x = gapAt(gap) + (gap ? GAP / 2 - 0.24 : 0);
+      // From one tower of the fortress to the other.
+      s.box(0, MALLETS.pivot + 0.12, z, ENGINE.u * 2 - ENGINE.deep + 0.4, 0.32, 0.36, TEAL);
+      for (const gap of [2, 5]) {
+        const x = gapAt(gap) + GAP / 2 - 0.24;
         post(s, x, z, MALLETS.pivot + 0.2, TEAL, 0.14);
         s.ball(x, MALLETS.pivot + 0.6, z, 0.24, SUN, { seg: 10 });
       }
@@ -105,17 +105,6 @@ export function courseShape(): THREE.BufferGeometry {
     hillside(s);
     summit(s);
   });
-}
-
-/** Two giant mallets over the way in, so that everybody knows what this is about. */
-function crossedMallets(s: Sculpt) {
-  for (const side of [-1, 1] as const) s.at(side * 4.9, -0.3, START.from - 0.4 + side * 0.24, () => {
-    s.cyl(0, 0, 0, 0.24, 0.2, 9.6, side > 0 ? TIMBER : ROPE, { seg: 10 });
-    s.at(0, 9.6, 0, () => {
-      s.cyl(0, -1.5, 0, 1.02, 1.02, 3, side > 0 ? CORAL : TEAL, { seg: 18 });
-      for (const y of [-1.5, 1.14]) s.cyl(0, y, 0, 1.1, 1.1, 0.36, WHITE, { seg: 18 });
-    }, { rz: Math.PI / 2 });
-  }, { rz: side * 0.56 });
 }
 
 /** What the butter lies on: broad steps of colour, on a scaffold. */
@@ -242,6 +231,28 @@ export const bellShape = () => shape((s) => {
 export const barrierShape = () => shape((s) => {
   for (const side of [-1, 1]) s.cyl(side * 1.8, 0, 0, 0.12, 0.1, 1.15, WHITE, { seg: 8 });
   for (const y of [0.45, 0.88]) for (let k = 0; k < 8; k++) s.box(-1.75 + k * 0.5, y, 0, 0.5, 0.24, 0.1, k % 2 ? CORAL : WHITE, { bevel: 0.02 });
+});
+
+/** Stands at 0 across a lane, until the start. Then it goes down into the water. */
+export const gateShape = () => shape((s) => {
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * 0.64;
+    for (let k = 0; k < 3; k++) s.cyl(x, k * 0.45, 0, 0.1, 0.1, 0.45, k % 2 ? WHITE : CORAL, { seg: 8, bevel: 0 });
+    s.cyl(x, 1.35, 0, 0.13, 0.01, 0.34, SUN, { seg: 8 });
+  }
+  for (const y of [0.32, 1.02]) s.box(0, y, 0, 4.1, 0.13, 0.09, TIMBER, { bevel: 0.03 });
+});
+
+/** The big wheel on an engine tower, with its axle along z and the crank that the octopus holds. */
+export const wheelShape = () => shape((s) => {
+  const { round, crank } = WHEEL;
+  s.at(0, 0, 0, () => {
+    s.lathe(0, -0.22, 0, [[round - 0.55, 0], [round, 0], [round, 0.44], [round - 0.55, 0.44], [round - 0.55, 0]], SUN, { seg: 28 });
+    s.cyl(0, -0.35, 0, 0.55, 0.55, 0.75, CORAL, { seg: 14 });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; s.at(Math.sin(a) * (round + 0.16), 0, Math.cos(a) * (round + 0.16), () => s.box(0, -0.2, 0, 0.52, 0.4, 0.55, SUN, { bevel: 0.08, taper: 0.9 }), { ry: a }); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; s.at(0, 0, 0, () => s.box(0, -0.12, round * 0.42, 0.34, 0.26, round * 0.84, GOLD, { bevel: 0.05 }), { ry: a }); }
+  }, { rx: Math.PI / 2 });
+  s.at(0, crank, 0, () => { s.cyl(0, 0, 0, 0.2, 0.2, 1.3, STEEL, { seg: 10 }); s.ball(0, 1.35, 0, 0.32, CORAL, { seg: 10 }); }, { rx: Math.PI / 2 });
 });
 
 /** A pennant on its pole. It turns round the pole. */

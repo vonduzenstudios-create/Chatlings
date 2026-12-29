@@ -46,7 +46,7 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
- * The gold rush needs time for a train ride, a game out of town for one by bus, and Crow Field for a walk along the coast.
+ * The gold rush needs time for a train ride, a game out of town for one by bus, and the cathedral in Crow Field for a walk along the coast.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
