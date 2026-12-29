@@ -1,6 +1,6 @@
 import { C, darker, lighter, metal, primary, type Paint } from '../kit/paint';
 import { rng } from '../kit/rng';
-import type { Sculpt } from '../kit/sculpt';
+import { Motion, type Sculpt } from '../kit/sculpt';
 import { bus } from './vehicles';
 
 /** What people hide behind on the field at the Paint Works, and a great deal of paint. The factory round it is in paintWorks.ts. */
@@ -102,6 +102,8 @@ export function fort(s: Sculpt, v: number) {
   s.box(0, 2.78, 0.32, 2.1, 0.16, 0.12, C.woodDark, { bevel: 0.01 });
   s.cyl(1.6, 2.9, -0.1, 0.06, 0.045, 3.5, C.white, { seg: 8 });
   s.ball(1.6, 6.45, -0.1, 0.1, C.gold, { seg: 8 });
+  // Nobody's yet. A team puts up its own.
+  s.moving(Motion.flag, [1.6, 6.05, -0.1], () => s.slab(1.6, 6.05, -0.1, [[0, -0.26], [0, 0.26], [0.95, 0]], 0.02, C.cream, { bevel: 0.004 }));
   for (let i = 0; i < (s.mid ? 6 : 2); i++) { const k = i % 2 ? 1 : -1, a = (r() - 0.5) * 1.8; splat(s, k * 1.6 + Math.sin(a) * 0.75, 0.6 + r() * 1.8, Math.cos(a) * 0.75, a, 0.13 + r() * 0.12, PAINTS[(i + v) % 5], v * 9 + i); }
   s.grounded(0.6);
 }

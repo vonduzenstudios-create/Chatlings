@@ -8,7 +8,7 @@ import { drip, PAINTS, splat, tin } from './splatter';
  * came out has dried on the way down. Where all of it stands is worked out in engine/sim/places/splatter.ts.
  */
 
-const BRICK = 0xa85844, OLD = darker(BRICK, 0.22), IRON = 0x5a6670, ROOF = 0x4f6a73, GLASS = 0x5f7f8a;
+const BRICK = 0xb5664e, OLD = darker(BRICK, 0.22), IRON = 0x5a6670, ROOF = 0x4f6a73, GLASS = 0x5f7f8a;
 /** Paint that still shines after dark. */
 const bright = (c: number): Paint => ({ c, glow: Glow.lamp, shine: 0.45 });
 const wet = (c: number): Paint => ({ c, shine: 0.45 });
@@ -67,6 +67,17 @@ export function worksWalk(s: Sculpt, v: number) {
   // The walkway in steps, open underneath.
   for (let i = 0; i < rows; i++) s.box(0, Y + 0.12 + i * rise - 0.3, first - i * deep, half * 2, 0.3, deep, i % 2 ? C.wood : darker(C.wood, 0.12), { bevel: 0.02 });
   s.box(0, 0, first - rows * deep + 0.3, half * 2, Y + rows * rise + 1.1, 0.3, OLD, { bevel: 0.02, shade: [0.7, 1] });
+  // The outside: piers, bricked-up arches, and in places the paint has come over the top.
+  s.at(0, 0, first - rows * deep + 0.14, () => {
+    const H = Y + rows * rise + 1.1;
+    for (const x of [-half + 0.35, half - 0.35]) s.box(x, 0, 0, 0.8, H + 0.15, 0.6, BRICK, { bevel: 0.03, shade: [0.72, 1.05] });
+    s.box(0, H - 0.1, 0, half * 2, 0.3, 0.7, C.stoneLight, { bevel: 0.03 });
+    s.slab(0, 0, 0.02, [[-1.9, 0], [1.9, 0], [1.9, 2.8], [1.35, 3.8], [0, 4.25], [-1.35, 3.8], [-1.9, 2.8]], 0.12, BRICK, { bevel: 0.01 });
+    if (v === 1) overflow(s, 0.2, H + 0.1, 0.3, 3.4, 4.2, [{ ...primary(), shine: 0.45 }], v + 8);
+    else if (v === 3) pane(s, 0, 1.1, 0.1, 2.2, 2.7, true);
+    else splat(s, 0.1, 2.2, 0.12, 0, 0.95, primary(), v + 70);
+    bricks(s, 0, 0.3, 0.01, half * 2 - 1.6, H - 0.9, 16, v + 9);
+  }, { ry: Math.PI });
   // A rail to lean on, and the net that keeps the paint off everybody.
   s.box(0, Y + 1, front - 0.12, half * 2, 0.09, 0.09, C.yellow, { bevel: 0.01 });
   if (s.mid) for (let i = 0; i < 5; i++) s.box(-half + 0.8 + i * 1.6, Y + 0.1, front - 0.12, 0.06, 0.9, 0.06, C.yellow, { bevel: 0 });
@@ -168,7 +179,7 @@ function write(s: Sculpt, words: string, x: number, y: number, z: number, high: 
     const letter = LETTERS[l];
     if (letter) {
       const c = bright(PAINTS[n++ % 5]);
-      for (const stroke of letter.strokes) s.tube(stroke.map(([u, v]): V3 => [at + u * high, y + v * high, z]), high * 0.085, c, { seg: 6 });
+      for (const stroke of letter.strokes) for (let i = 1; i < stroke.length; i++) s.tube([stroke[i - 1], stroke[i]].map(([u, v]): V3 => [at + u * high, y + v * high, z]), high * 0.085, c, { seg: 6 });
       // Each has run a little.
       const [foot] = letter.strokes.at(-1)!.filter(([, v]) => v < 0.1);
       if (s.mid && foot) drip(s, at + foot[0] * high, y, z, high * (0.15 + (n % 3) * 0.14), high * 0.06, c);
@@ -191,8 +202,8 @@ export function worksGate(s: Sculpt) {
     const r = rng(side + 9);
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283 + r() * 0.2, x = Math.sin(a), z = Math.cos(a), long = 1.4 + r() * 3.6; s.tube([[8.1 + x * 2.7, 10.95, z * 2.7], [8.1 + x * 3.15, 11.08, z * 3.15], [8.1 + x * 3.3, 10.6, z * 3.3], [8.1 + x * 3.24, 11 - long, z * 3.24]], [0.4, 0.42, 0.4, 0.34], wet(c), { seg: 7 }); }
     // The brick that carries the sign.
-    s.slab(0, 0, 0, [[0, 7.7], [2.6, 7.4], [4.2, 6.6], [4.9, 5.2], [4.9, 0], [5.3, 0], [5.3, 10.2], [0, 10.2]], 2.4, BRICK, { bevel: 0.03 });
-    if (s.mid) for (let i = 0; i < 6; i++) { const a = 0.12 + i * 0.25; s.at(Math.sin(a) * 4.9, 3 + Math.cos(a) * 4.7, 0, () => s.box(0, 0, 0, 0.62, 0.75, 2.6, C.stoneLight, { bevel: 0.04, centre: true }), { rz: -a }); }
+    s.slab(0, 0, 0, [...Array.from({ length: 9 }, (_, i): V2 => [Math.sin((i / 8) * 1.571) * 4.9, 2.8 + Math.cos((i / 8) * 1.571) * 4.9]), [4.9, 0], [5.3, 0], [5.3, 10.2], [0, 10.2]], 2.4, BRICK, { bevel: 0.03 });
+    if (s.mid) for (let i = 0; i < 8; i++) { const a = 0.1 + i * 0.196; s.at(Math.sin(a) * 5.15, 2.8 + Math.cos(a) * 5.15, 0, () => s.box(0, 0, 0, 0.92, 0.8, i % 2 ? 2.75 : 2.6, i % 2 ? C.stoneLight : C.stone, { bevel: 0.04, centre: true }), { rz: -a }); }
     for (const z of [-1.5, 1.5]) s.at(4.4, 4.4, z, () => { s.cyl(0, 0, 0, 0.12, 0.2, 0.3, C.ink, { seg: 8 }); s.ball(0, -0.12, 0, 0.24, lit(C.lampLight), { seg: 10 }); });
     s.moving(Motion.flag, [14.4, 9.6, 0], () => { s.cyl(14.4, 5.9, 0, 0.09, 0.06, 4.4, C.white, { seg: 6 }); s.slab(14.4, 9.1, 0, [[0, -0.9], [0, 0.9], [2.4, 0.2], [2.4, -0.2]], 0.04, PAINTS[side > 0 ? 2 : 4], { bevel: 0.005 }); });
   });
@@ -200,7 +211,8 @@ export function worksGate(s: Sculpt) {
   // The sign stands on an iron frame, and can be read from both sides.
   for (const y of [11.6, 14.5]) s.box(0, y, 0, 20.6, 0.16, 0.16, IRON, { bevel: 0.02 });
   for (let i = 0; i < 7; i++) s.box(-9.9 + i * 3.3, 10.5, 0, 0.16, 4.1, 0.16, IRON, { bevel: 0.02 });
-  for (const back of [0, Math.PI]) s.at(0, 0, 0, () => write(s, 'PAINT WORKS', 0, 11.85, 0.4, 2.5), { ry: back });
+  for (let i = 0; i < 5; i++) s.box(0, 11.42 + i * 0.66, 0, 20.9, 0.62, 0.12, i % 2 ? 0x2c3a44 : 0x27333c, { bevel: 0.02 });
+  for (const back of [0, Math.PI]) s.at(0, 0, 0, () => write(s, 'PAINT WORKS', 0, 11.85, 0.32, 2.45), { ry: back });
   // The roller lies across the top of it.
   s.at(0.6, 17, 0, () => {
     s.at(0, 0, 0, () => { s.cyl(0, -4.6, 0, 1.25, 1.25, 9.2, wet(PAINTS[3]), { seg: 22, bevel: 0.25 }); s.cyl(0, -4.9, 0, 0.5, 0.5, 9.8, C.steel, { seg: 12 }); }, { rz: Math.PI / 2 });
@@ -241,6 +253,8 @@ export function worksTin(s: Sculpt) {
     for (const at of [-H + 3.4, H - 4.2]) s.cyl(0, at, 0, R + 0.12, R + 0.12, 0.6, C.ink, { seg: 48, open: true });
     // A splat of every colour on the label, as large as a bus.
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 + 0.2; splat(s, Math.sin(a) * (R + 0.1), 0.4, Math.cos(a) * (R + 0.1), a, 2.4, PAINTS[i % 5], i + 7); }
+    // Its floor and its lower side have never been clean.
+    for (let i = 0; i < 7; i++) s.at((i % 3 - 1) * 4.2 + (i > 2 ? 1.4 : 0), -H + 1.24, (Math.floor(i / 3) - 1) * 3.9, () => splat(s, 0, 0, 0, 0, 2.1, PAINTS[(i * 2) % 5], i + 30), { rx: -Math.PI / 2 });
     for (const x of [-R - 0.3, R + 0.3]) s.ball(x, H - 5, 0, 0.8, metal(C.steelDark, 0.6), { seg: 12 });
     // The wire handle has swung over the top.
     s.tube([[-R - 0.4, H - 5, 0], [-R - 0.2, H - 9, -7], [-5, H - 12.5, -11.4], [0, H - 13.4, -12.4], [5, H - 12.5, -11.4], [R + 0.2, H - 9, -7], [R + 0.4, H - 5, 0]], 0.3, metal(C.steelDark, 0.6), { seg: 8, smooth: 26 });
@@ -252,7 +266,7 @@ export function worksTin(s: Sculpt) {
     const x = (i - 2) * 2.75, up = R - Math.sqrt(R * R - x * x), c = bright(PAINTS[i]);
     const ly = lip.y + up * Math.cos(by), lz = lip.z + up * Math.sin(by), sway = Math.sin(i * 2.3) * 0.5;
     s.tube([
-      [x * 0.75, ly + 6.3, lz - 13], [x, ly + 1.1, lz - 2], [x, ly + 0.7, lz + 0.6], [x + sway * 0.4, ly - 2.4, lz + 2.5], [x * 1.05 + sway, ly * 0.62, lz + 3.9],
+      [x * 0.96, ly + 6.6, lz - 12.4], [x, ly + 1.1, lz - 2], [x, ly + 0.7, lz + 0.6], [x + sway * 0.4, ly - 2.4, lz + 2.5], [x * 1.05 + sway, ly * 0.62, lz + 3.9],
       [x * 1.12 + sway, ly * 0.3, lz + 5], [x * 1.2, 1.6, lz + 6.2], [x * 1.3, 0.2, lz + 8.4],
     ], [1.5, 1.62, 1.6, 1.5, 1.55, 1.65, 1.8, 2], c, { seg: 12, smooth: 26, flat: 0.34 });
     // Strands that came down beside it, and some that never got that far.
