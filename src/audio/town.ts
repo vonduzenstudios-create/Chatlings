@@ -44,6 +44,8 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   shoot: { every: 1.7, at: [[1.05, 'loose']] },
   cast: { every: 1.5, at: [[0.72, 'cast']] },
   throw: { every: 1.2, at: [[0.5, 'throw']] },
+  lob: { every: 0.95, at: [[0.4, 'throw']] },
+  scrub: { every: 1.2, at: [[0.1, 'paddle'], [0.7, 'paddle']] },
   panic: { every: 0.5, at: [[0, 'step'], [0.25, 'step']] },
   fish: { every: 8, at: [[4.9, 'nibble']] },
   talk: { every: 4, at: [[0.15, 'talk']] },
@@ -267,7 +269,9 @@ export class TownSounds {
 
     let crowd = 0;
     if (!onIsland) for (const p of people) if (p.visible) crowd += 1 / (1 + (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) / 11) ** 3);
-    this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
+    // While the scarecrow looks, nobody makes a sound.
+    const hush = scene.status.game?.id === 'statues' && scene.status.game.part === 'look';
+    this.loop('murmur', hush ? 0 : 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
 
     this.loop('campfire', night > 0.3 ? 0.3 * this.heard(scene, CAMPFIRE, 6).level : 0);
 
@@ -444,7 +448,8 @@ export class TownSounds {
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
       // Nobody near: it came through the air.
       const sound = !by && p.pose === 'hit' ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch';
-      this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
+      // The splat of a tomato is heard anyway: see tomato.ts.
+      if (by || !p.stain) this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }
     if (clip === 'knocked-down') {
@@ -637,6 +642,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (game === 'chairs' && y > 0.2) return 'wood';
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
+  // The course at Wallop Bay.
+  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
   if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';

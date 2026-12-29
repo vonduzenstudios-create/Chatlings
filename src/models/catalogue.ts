@@ -1,5 +1,8 @@
 import type { AnimalKind, ModelInfo } from '../shared';
 
+/** How many silly positions the clip `statue` has. */
+export const STATUES = 10;
+
 /**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
  * The town plan depends on the sizes, so keep houses within 7 x 6.2 m. Steps and awnings may stick out a little more.
@@ -112,6 +115,9 @@ export const MODELS = {
   cook_pot: { w: 1.4, d: 1.4, h: 0.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.9 }, { x: 0.9, y: 0, z: 0 }, { x: 0, y: 0, z: -0.9 }, { x: -0.9, y: 0, z: 0 }] } },
   shell: { w: 0.3, d: 0.3, h: 0.2, solid: false },
   hay: { w: 1.2, d: 1.2, h: 1.2, solid: false },
+  /** A piece of hedge along x. The next one goes 3 m on. */
+  hedge: { w: 3.2, d: 1.1, h: 1.5, solid: false },
+  pumpkin: { w: 0.8, d: 0.8, h: 0.7, solid: false },
 
   // Town pieces.
   market_stall: { w: 2.8, d: 2.2, h: 2.6, solid: true, anchors: { keeper: [{ x: -0.6, y: 0, z: -1.05 }, { x: 0.6, y: 0, z: -1.05 }], customer: [{ x: -0.7, y: 0, z: 1.4 }, { x: 0, y: 0, z: 1.4 }, { x: 0.7, y: 0, z: 1.4 }] } },
@@ -154,6 +160,17 @@ export const MODELS = {
   scrap_fence: { w: 2, d: 0.25, h: 2, solid: true },
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
+
+  // Splatter Park, out past Saltmere. The gate has 8.4 m free between its posts. The net stands along x.
+  paint_can: { w: 4.6, d: 4.6, h: 4.2, solid: true },
+  splat_bus: { w: 2.8, d: 7, h: 2.8, solid: true },
+  bunker_can: { w: 1.5, d: 1.5, h: 2, solid: true },
+  bunker_wedge: { w: 2, d: 2, h: 2.1, solid: true },
+  bunker_brick: { w: 2.1, d: 1, h: 1.3, solid: false },
+  bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
+  splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
+  splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
 
   // The harbours and the shipyard. All of them have the water towards +z.
   /** Its boards are 0.5 m up, like those of the jetty. */

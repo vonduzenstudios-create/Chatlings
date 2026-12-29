@@ -31,6 +31,8 @@ export interface ArenaState {
   winner: string | null;
 }
 
+export interface DuelSide { name: string; color: string; people: number; wins: number }
+
 /** The game that is being played, such as hide and seek. Shown at the top of the events panel, in place of the countdown. */
 export interface GameBoard {
   name: string;
@@ -48,6 +50,14 @@ export interface GameBoard {
     text: string;
     /** A thin line under it for how far something has come, from 0 to 1. */
     way?: { value: number; text: string };
+  };
+  /** Two sides against each other, across the top of the main camera. */
+  duel?: {
+    sides: [DuelSide, DuelSide];
+    /** Who is ahead, from -1, where the left side wins, to 1. */
+    at: number;
+    /** Rounds that it takes to win. */
+    wins: number;
   };
 }
 

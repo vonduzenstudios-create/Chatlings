@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { POST } from '../sim/crowField';
+import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
@@ -215,6 +217,9 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
 /** Measured from the middle of Gramophone Green. */
 const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.green.y + y, PLOTS.green.z + z);
 
+/** Measured from the middle of the mud pit. */
+const U = (x: number, y: number, z: number): Vec3 => V(PLOTS.pit.x + x, PLOTS.pit.y + y, PLOTS.pit.z + z);
+
 /** Measured from the middle of the meadow. */
 const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
 
@@ -275,6 +280,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
+  gauntlet: [
+    // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
+    { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },
+    { from: { eye: V(-152, 7, 60), at: V(-186, 2, 88) }, to: { eye: V(-158, 5, 72), at: V(-188, 2.5, 96) } },
+  ],
   meadow: [
     // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
     { from: { eye: H(-8, 9, 27), at: H(0, 0, -4) }, to: { eye: H(2, 5.5, 19), at: H(2, 0.4, -6) } },
@@ -327,6 +337,19 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  // Over the scarecrow's shoulder down to the sea, and up the field at its back.
+  crowfield: [
+    { from: { eye: V(POST.x + 15, 17, POST.z - 13), at: V(POST.x, 5, POST.z + 14) }, to: { eye: V(POST.x + 8, 12, POST.z - 11), at: V(POST.x - 1, 5, POST.z + 16) } },
+    { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
+  ],
+  splatter: [
+    { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },
+    { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
+  ],
+  pit: [
+    { from: { eye: U(-26, 11, 27), at: U(0, 0, 0) }, to: { eye: U(-12, 5, 15), at: U(0, 0, -1) } },
+    { from: { eye: U(20, 8, 20), at: U(0, 0, 0) }, to: { eye: U(10, 3.5, 11), at: U(-1, 0, -2) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

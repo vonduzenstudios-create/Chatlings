@@ -3,7 +3,7 @@ import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { groundHeight, SHORE_Z } from '../land';
 import { RAIL } from '../rail';
 import type { BuildPlace, Builder } from './kit';
-import type { Plot } from '../plots';
+import { onPlot, type Plot } from '../plots';
 
 /** The far-off lands at the two ends of the coast road, where people sell their packs. */
 
@@ -31,7 +31,7 @@ function roadside(b: Builder, x0: number, x1: number, trees: readonly ModelId[])
   const { r } = b;
   for (let i = 0; i < 70; i++) {
     const x = x0 + (x1 - x0) * r(), z = -6 + r() * 40, big = r() < 0.6;
-    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8)) continue;
+    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || onPlot(x, z, 2)) continue;
     b.put(big ? trees[Math.floor(r() * trees.length)] : (['bush', 'grass_tuft', 'flowers', 'rock'] as const)[Math.floor(r() * 4)], x, z, { y: groundHeight(x, z) + 0.05, yaw: r() * 6.3, scale: big ? 0.9 + r() * 0.7 : 0.8 + r() * 0.5 });
   }
 }

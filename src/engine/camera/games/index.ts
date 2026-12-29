@@ -5,10 +5,15 @@ import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { BULLS_CAMERA } from './bulls';
 import { CHAIRS_CAMERA } from './chairs';
+import { GAUNTLET_CAMERA } from './gauntlet';
 import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
+import { PAINTBALL_CAMERA } from './paintball';
+import { PULL_CAMERA } from './pull';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
+import { TOMATO_CAMERA } from './tomato';
+import { STATUES_CAMERA } from './statues';
 
 /**
  * How games are filmed. The director does the cutting: it goes from one spot that the game reports to the next,
@@ -47,10 +52,15 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   beast: BEAST_CAMERA,
   bulls: BULLS_CAMERA,
   chairs: CHAIRS_CAMERA,
+  gauntlet: GAUNTLET_CAMERA,
   hide: HIDE_CAMERA,
   ice: ICE_CAMERA,
+  pull: PULL_CAMERA,
   race: RACE_CAMERA,
+  paintball: PAINTBALL_CAMERA,
   cheese: cheeseCamera,
+  tomato: TOMATO_CAMERA,
+  statues: STATUES_CAMERA,
 };
 
 /** Seconds that the invitation stays up when a game opens, and that its countdown takes. */

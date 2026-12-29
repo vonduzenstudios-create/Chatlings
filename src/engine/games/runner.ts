@@ -9,7 +9,7 @@ import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
 /** What the runner needs from the town, on top of what it passes on to the game. */
-export interface RunnerHost extends Omit<GameHost, 'letGo'> {
+export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit'> {
   readonly characters: readonly Character[];
   /** Break off a chat, a row or a street fight, and leave the house or the bed. */
   freeUp(c: Character): void;
@@ -56,7 +56,7 @@ export class Games {
   readonly buses: Buses;
 
   constructor(private host: RunnerHost) {
-    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) } }) as GameHost;
+    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() } }) as GameHost;
     this.buses = new Buses(host);
   }
 
@@ -122,6 +122,14 @@ export class Games {
     this.entered++;
   }
 
+  /** One more resident for a game that can't do without. */
+  private recruit(): boolean {
+    const spare = this.host.characters.filter((c) => !c.userId && !this.open!.joined.has(c.id) && !c.arena && !c.game);
+    if (!spare.length) return false;
+    this.joinLate(spare[Math.floor(this.host.random() * spare.length)]);
+    return true;
+  }
+
   /** From here on the game decides where they are. */
   private take(c: Character, meet: Meeting): Player {
     this.host.freeUp(c);
@@ -162,7 +170,7 @@ export class Games {
     for (const p of this.players) this.letGo(p);
     this.players = [];
     this.came = false;
-    if (this.rules.bus) this.buses.open(this.rules.bus, event.start);
+    if (this.rules.bus) this.buses.open(this.rules.bus, event.start, this.rules.way);
     const seconds = event.start - host.time;
     this.volunteers = host.characters
       .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.sociable / 300)
@@ -223,6 +231,7 @@ export class Games {
       p.health = null;
       p.held = undefined;
       p.shot = null;
+      p.paint = null;
       if (bus) {
         p.task = 'leaving';
         this.buses.home(p);

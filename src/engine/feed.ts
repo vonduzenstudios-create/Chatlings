@@ -13,6 +13,8 @@ import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Trip } from './coach/trips';
 import type { GameStatus } from './games/game';
 import type { IcePose } from './games/ice/ice';
+import type { TomatoPose } from './games/tomato/tomato';
+import type { PullPose } from './games/pull/pull';
 import type { CarePose, StretcherStatus } from './heal/clinic';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
@@ -51,10 +53,14 @@ export type Pose =
   | 'strut' | 'plop' | 'bumped'
   /** On thin ice, and in the water under it. */
   | IcePose
+  /** In the tomato fight. */
+  | TomatoPose
   /** In games. */
   | GamePose
   /** In the cheese roll: head over heels, and on the belly. */
-  | 'tumble' | 'slide';
+  | 'tumble' | 'slide'
+  /** On the rope in the tug of war. */
+  | PullPose;
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -78,10 +84,14 @@ export interface Person {
   visible: boolean;
   /** 0 to 1, for anyone whose health should show in a small bar over their head. */
   health: number | null;
+  /** 0 to 1: how much of them is covered in tomato. */
+  stain: number;
   /** The last thing they shot or threw in the arena. */
   shot: Shot | null;
   appearance: Appearance;
   gear: Gear;
+  /** In a paintball team. See Player.paint in games/game.ts. */
+  paint: { team: number; by: number | null } | null;
   /** What they are holding up for everyone to see. It floats over their head. */
   show: ShowOff | null;
   /** Their mob, while it is out of its orb. */
@@ -201,21 +211,25 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.dress?.look.topColor}`;
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
-      const key = `${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
+      const key = `${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
+      p.stain = m?.stain ?? 0;
       p.shot = f?.shot ?? m?.shot ?? null;
+      p.paint = m?.paint ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f && !inTown(f) ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
       // Whoever is called away to an event leaves their pack somewhere safe.
       p.pack = c.pack && !f && !m && !b && (v ? v.task !== 'aboard' || this.sim.sea.fight?.ship !== v.ship : !c.care && this.sim.packs.carries(c)) ? c.pack.goods : null;
-      p.appearance = { ...c.appearance };
+      p.appearance = { ...c.appearance, ...dress?.look };
+      for (const slot of dress?.off ?? []) p.gear[slot] = null;
       p.summon = c.summon;
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
@@ -329,7 +343,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -339,7 +353,7 @@ const RUNS = 3;
 function stranger(id: number): Person {
   return {
     id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 

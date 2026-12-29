@@ -4,6 +4,7 @@ import { DataTable } from './kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from './kit/material';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { cheeseWheel } from './world/cheese';
+import { scarecrowBody, scarecrowHat, scarecrowHead } from './world/crowField';
 
 /** One model as an object of its own, for things that turn in ways a Field can't, such as a wheel that falls over. Give it a clock for its flags and lamps. */
 export function solo(name: string, build: (s: Sculpt) => void, lod: Lod = 0, clock = { uTime: { value: 0 }, uNight: { value: 0 } }): THREE.Object3D {
@@ -24,3 +25,6 @@ export function solo(name: string, build: (s: Sculpt) => void, lod: Lod = 0, clo
 
 /** The wheel of cheese: its origin is in its middle, its axle lies along x, and it is 2.2 m across and 1 m wide. */
 export const createCheese = () => solo('cheese', cheeseWheel);
+
+/** The giant scarecrow: its body stands on the ground facing +z, its head turns about its own middle, and the hat sits on that. */
+export const createScarecrow = () => ({ body: solo('scarecrow', scarecrowBody), head: solo('scarecrow head', scarecrowHead), hat: solo('scarecrow hat', scarecrowHat) });

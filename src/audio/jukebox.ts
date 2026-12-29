@@ -17,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!bulls': 'cheese', '!ice': 'ice', '!chairs': 'chairs' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!bulls': 'cheese', '!gauntlet': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese', '!statues': 'statues', '!pull': 'pull' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
@@ -27,7 +27,7 @@ const WOUND = 2 ** (2 / 12);
 /** By measurement: as loud as any other event's tune. */
 const RECORD = 0.86;
 /** Games in which people drop out one by one. For the last two, only the pulse is left. */
-const THINS = new Set(['hide', 'ice']);
+const THINS = new Set(['hide', 'ice', 'tomato']);
 /** Tunes don't come back until this many others have been played. */
 const REST = 6;
 
@@ -53,14 +53,15 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
     if (battle.phase === 'fight') return { kind: 'event', tune: 'arena', part: battle.left <= 2 ? 'last-two' : 'whole' };
     if (battle.phase !== 'entries') return { kind: 'hush' };
   }
-  // Musical chairs has a record player of its own, and a winner has a fanfare.
-  if (game && (game.stage === 'won' || (game.stage === 'playing' && game.id === 'chairs'))) return { kind: 'hush' };
+  // Musical chairs and statues stop and start a record of their own, and a winner has a fanfare.
+  if (game && (game.stage === 'won' || (game.stage === 'playing' && (game.id === 'chairs' || game.id === 'statues')))) return { kind: 'hush' };
   const startsIn = event.startsAt - time;
   if (startsIn > HUSH) return townMood(scene);
   // The fanfare that opens the event needs its moment too.
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
   // The band may start, but the tune waits for the cheese.
   if (game?.id === 'cheese' && (game.part === 'land' || game.part === 'ready')) return { kind: 'event', tune: 'cheese', part: 'waiting' };
+  if (game?.id === 'pull' && (game.part === 'line-up' || game.part === 'ready')) return { kind: 'event', tune: 'pull', part: 'waiting' };
   if (game?.id === 'hide' && game.part === 'count') return { kind: 'event', tune: 'hide', part: 'waiting' };
   const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };
@@ -84,7 +85,7 @@ export class Jukebox {
   private ready = new Map<StingerId, Performance>();
   private pace = 1;
 
-  /** The record in musical chairs, and where in it the needle was lifted. */
+  /** The record in musical chairs or statues, and where in it the needle was lifted. */
   private record: { performance: Performance; playing: Playing | null; from: number; wound: boolean } | null = null;
   private gramophone: Orchestra;
 

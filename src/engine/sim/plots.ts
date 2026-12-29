@@ -1,6 +1,9 @@
 import type { PlaceId, Vec3 } from '../../shared';
+import { HALF, inWorld } from '../games/gauntlet/course';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
+import { CROW_FIELD } from './crowField';
+import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
@@ -31,7 +34,14 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
+  // The paintball field in the hills behind Saltmere. The bus stops in front of its gate.
+  splatter: { place: 'splatter', x: PARK.x, z: PARK.z, w: 128, d: 128, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
+  /** The field of the scarecrow, off the coast road in the west, with some level ground round it. */
+  crowfield: {
+    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.back + 2 - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.back + 2, y: 0,
+    gate: { x: CROW_FIELD.x, z: 36 },
+  },
   // What the town builds together. What stands on these, and when, is in sites.ts.
   guesthouse: { place: 'guesthouse', x: -75.5, z: 26.4, w: 17, d: 12.2, y: 0, gate: { x: -72.5, z: 19.6 } },
   bridge: { place: 'bridge', x: -108, z: 48.4, w: 14, d: 5.6, y: -0.3, gate: { x: -108, z: 46.8 } },
@@ -42,6 +52,10 @@ export const PLOTS = {
   // Events. The lane where the buses stand, and the green north of Barleywick where musical chairs is played.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
+  /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
+  gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
+  pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */
