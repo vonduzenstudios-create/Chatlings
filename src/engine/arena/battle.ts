@@ -3,16 +3,16 @@ import type { Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
 import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
-import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
+import { callBack } from '../taming/summons';
 import type { Moment } from '../sim/sim';
 import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
 import { turnTo } from '../sim/turn';
-import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, type Berth, type Leg } from './airship';
+import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
 import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
 import { describeFighter, findSpots, type Spot } from './report';
-import { circleAt, nextStorm, stormHurts, type Circle, type Storm } from './storm';
-import { clearing, venueOf, type Venue } from './venues';
+import { circleAt, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
+import { clearing, venueOf, type Venue, type Wild } from './venues';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
 
 /**
@@ -99,8 +99,6 @@ export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5,
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
 const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
-/** Everybody who owns a mob lets it out once in a battle, at somebody this near. How often in a second, and once they are hurt. */
-const CHARGE = { from: 2, to: 11, calm: 0.16, hurt: 0.7 };
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
 
@@ -123,6 +121,8 @@ export class Arena {
   /** Where the airship is on its way to, or has been since its last trip. */
   ship: Leg = AT_REST;
   private shipCalled = false;
+  /** When it sets off over the field, if it doesn't just hang there. */
+  private crossesAt = Infinity;
   /** Where the star comes down. */
   mark: { x: number; z: number } | null = null;
   /** Everyone still in the battle. */
@@ -144,6 +144,8 @@ export class Arena {
   private spotsAt = 0;
   private dashFor = 0;
   private nextSupply = 0;
+  /** When the last of them has jumped. */
+  private outAt = 0;
 
   constructor(private host: Host) {}
 
@@ -187,9 +189,9 @@ export class Arena {
   }
 
   /** The airship sets off, now or a little later. */
-  private fly(to: Berth, seconds: number, wait = 0) {
+  private fly(to: Berth, seconds: number, wait = 0, more: Pick<Leg, 'begins' | 'ends' | 'level'> = {}) {
     const at = this.host.time + wait;
-    this.ship = { from: airshipAt(this.ship, at), to, at, until: at + seconds };
+    this.ship = { from: airshipAt(this.ship, at), to, at, until: at + seconds, ...more };
   }
 
   /** Straight up, behind the others. */
@@ -253,7 +255,12 @@ export class Arena {
     this.forgiving = false;
     this.field = this.venue.field(host.random, entered);
     const gone = host.time - this.phaseAt;
-    this.fly(overField(this.field, this.ground), this.takes.lift + SHIP.arrives - SHIP.leaves, SHIP.leaves - gone);
+    const { crossing } = this.venue, there = this.takes.lift + (crossing?.arrives ?? SHIP.arrives);
+    if (crossing) {
+      // It doesn't slow down for them.
+      const { from, speed } = crossingOf(this.field, crossing);
+      this.fly(from, there - SHIP.leaves, SHIP.leaves - gone, { ends: speed });
+    } else this.fly(overField(this.field, this.ground), there - SHIP.leaves, SHIP.leaves - gone);
     host.announce(this.def.name, `has closed its entries. ${entered.toLocaleString('en')} are going up`, 'event-start');
   }
 
@@ -267,6 +274,8 @@ export class Arena {
   private call(c: Character): Fighter {
     const { random, time } = this.host;
     this.host.freeUp(c);
+    // Mobs stay out of it.
+    callBack(c, time);
     const { bold, patient } = c.temperament;
     // Whoever is better at sneaking than at fighting is a little likelier to hide.
     const sneaky = Math.min(20, Math.max(0, this.host.skill(c, 'Stealth') - this.host.skill(c, 'Self-defense')) / 25);
@@ -279,7 +288,7 @@ export class Arena {
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
-      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
+      surpriseUntil: 0, triedAt: 0, triedX: 0, triedZ: 0, aside: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, armed: false, cell: 0, faced: c.heading,
     });
   }
 
@@ -318,8 +327,13 @@ export class Arena {
     }
     if (this.forgiving && lasted(Math.min(EVENT_TIMING.forgives, this.takes.lift))) this.closeEntries();
     if (this.phase === 'lift-off' && lasted(this.takes.lift)) this.drop();
+    if (time >= this.crossesAt) {
+      const crossing = this.venue.crossing!, { to, speed } = crossingOf(this.field, crossing);
+      this.crossesAt = Infinity;
+      this.fly(to, crossing.seconds, 0, { begins: speed, ends: speed, level: true });
+    }
     // Everybody is out, and it would only be in the way.
-    if (this.phase === 'drop' && this.ship.to !== MOORED && lasted(JUMPS.first + JUMPS.spread + 0.6)) this.fly(MOORED, 28);
+    if ((this.phase === 'drop' || this.phase === 'fight') && this.ship.to !== MOORED && this.crossesAt === Infinity && time >= this.outAt) this.fly(MOORED, 28, 0, { begins: this.ship.ends });
     if (this.phase === 'drop' && lasted(this.takes.drop)) this.begin();
     // Leftover weapons are cleared away before the cameras close in on the winner.
     if (this.phase === 'won' && this.supplies.length && lasted(1.3)) this.supplies = [];
@@ -341,7 +355,7 @@ export class Arena {
     if (this.away.some((f) => !f.c.arena)) this.away = this.away.filter((f) => f.c.arena);
     if (this.phase === 'fight' && time >= this.spotsAt) {
       this.spotsAt = time + SPOTS_EVERY;
-      this.spots = findSpots(this.fighting, (f, reach, visit) => this.around(f.c, reach, visit));
+      this.spots = findSpots(this.fighting, (f, reach, visit) => this.around(f.c, reach, visit), this.venue.wild);
     }
     return over;
   }
@@ -385,13 +399,15 @@ export class Arena {
         break;
       }
       case 'dropping': {
-        const u = Math.min(1, (age - f.delay) / FALL_TAKES), k = Math.max(0, u);
+        const u = Math.min(1, (age - f.delay) / (this.venue.crossing?.falls ?? FALL_TAKES)), k = Math.max(0, u);
         f.visible = u > 0;
         c.x = f.from.x + (f.to.x - f.from.x) * k;
         c.z = f.from.z + (f.to.z - f.from.z) * k;
         const land = this.ground.heightAt(f.to.x, f.to.z);
         c.y = Math.max(this.ground.heightAt(c.x, c.z), land + (f.from.y - land) * (1 - k) ** 1.25);
         f.pose = u < 1 ? 'glide' : 'stand';
+        // Where they come down one by one, the last are still in the air when the first already fight.
+        if (u >= 1 && this.phase === 'fight') this.enterStage(f, 'fighting');
         break;
       }
       case 'fighting':
@@ -425,8 +441,11 @@ export class Arena {
     const { random, time } = this.host;
     this.setPhase('drop');
     const n = this.fighting.length;
-    const { field, venue } = this, radius = venue.landsWithin(field, n);
-    const roomy = Math.min(4, radius / Math.sqrt(n));
+    const { field, venue } = this, { crossing } = venue, line = crossing && crossingOf(field, crossing);
+    this.crossesAt = crossing ? time + crossing.arrives : Infinity;
+    this.outAt = time + (crossing ? crossing.arrives + crossing.seconds : JUMPS.first + JUMPS.spread + 0.6);
+    const radius = venue.landsWithin(field, n);
+    const roomy = Math.min(venue.wild ? 14 : 4, (radius / Math.sqrt(n)) * (venue.wild ? 0.8 : 1));
     this.round = 0;
     this.storm = nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
     this.flights = [];
@@ -440,8 +459,9 @@ export class Arena {
       f.delay = c.id === this.star ? JUMPS.first + 0.5 : JUMPS.first + random() * JUMPS.spread;
       for (let tries = 0; tries < 12; tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
-        c.x = field.x + Math.sin(a) * d;
-        c.z = field.z + Math.cos(a) * d;
+        const to = venue.landing?.(random, field) ?? { x: field.x + Math.sin(a) * d, z: field.z + Math.cos(a) * d };
+        c.x = to.x;
+        c.z = to.z;
         f.cell = this.ground.cellOf(c.x, c.z);
         if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, roomy)) break;
       }
@@ -449,9 +469,18 @@ export class Arena {
       // From the hatch, or as near to it as they can glide from.
       const out = gap(c, field), k = Math.min(1, Math.max(Math.min(0.3, HATCH / (out || 1)), 1 - GLIDES / (out || 1)));
       f.to = { x: c.x, z: c.z };
+      if (c.id === this.star) this.mark = f.to;
+      if (crossing && line) {
+        // They jump where they are nearest to it. The one that the camera waits for lands as the battle begins.
+        const last = this.takes.drop - crossing.falls, share = c.id === this.star ? (last - crossing.arrives) / crossing.seconds : line.share(c);
+        f.delay = crossing.arrives + share * crossing.seconds;
+        const ship = line.at(share), far = gap(ship, c), back = Math.min(1, crossing.glides / (far || 1));
+        f.from = { x: c.x + (ship.x - c.x) * back, y: ship.y, z: c.z + (ship.z - c.z) * back };
+        c.heading = Math.atan2(c.x - f.from.x, c.z - f.from.z);
+        continue;
+      }
       f.from = { x: field.x + (c.x - field.x) * k, y: this.ground.heightAt(field.x, field.z) + JUMP, z: field.z + (c.z - field.z) * k };
       c.heading = Math.atan2(field.x - c.x, field.z - c.z);
-      if (c.id === this.star) this.mark = f.to;
     }
   }
 
@@ -472,6 +501,7 @@ export class Arena {
     this.dashFor = this.venue.dash(this.field);
     this.spotsAt = 0;
     for (const f of this.fighting) {
+      if (f.pose === 'glide' || !f.visible) continue;
       this.enterStage(f, 'fighting');
       f.thinkAt = this.host.time + this.host.random() * 0.8;
     }
@@ -520,17 +550,19 @@ export class Arena {
 
   /** The nearest person to go for. Hidden people are hard to spot, and nobody piles on to a fight that has enough in it. */
   private nearestFoe(f: Fighter, sight: number): Fighter | null {
-    const { host: { time }, venue } = this;
+    const { host: { time }, venue: { wild } } = this, afar = !!f.weapon && !!RANGED[f.weapon];
+    // On a large island even the last few have to look for each other, until the storm has brought them together.
+    const lost = wild && this.storm!.from.r > 34;
     let best: Fighter | null = null, bestScore = Infinity;
     const consider = (o: Fighter, d: number) => {
       if (o === f || o.stage !== 'fighting' || (o.pose === 'hide' && this.left > 6 && d > 4 * (1 - 0.25 * this.stealth(o)))) return;
       if (this.left > 2 && (o.upAt > time || (o === f.bored && time < f.boredUntil))) return;
-      if (venue.sees && !venue.sees(f.c, o.c)) return;
+      if (wild && (lost || this.left > 4) && !wild.sees(f.c, o.c, afar)) return;
       if (o.attackers >= 2 && o.foe !== f && this.left > 4) return;
       const score = d + o.attackers * 5;
       if (score < bestScore) { best = o; bestScore = score; }
     };
-    if (this.left <= 12) for (const o of this.fighting) consider(o, gap(o.c, f.c));
+    if (this.left <= 12 && !lost) for (const o of this.fighting) consider(o, gap(o.c, f.c));
     else this.around(f.c, sight, consider);
     return best;
   }
@@ -575,11 +607,16 @@ export class Arena {
     if (f.pose === 'hide' && f.mode === 'hide' && this.near(c, 10, f)) f.lurked += 0.52;
     const s = this.storm!;
     // Careful people leave for the next circle early, bold ones at the last moment.
-    const way = gap(s.to, c) - s.to.r;
-    const safe = way > 0 && time > s.closesAt - (f.shy ? 9 : 4) - way * 0.15 ? s.to : s.from;
+    const { wild } = this.venue, crow = gap(s.to, c) - s.to.r;
+    const way = wild && crow > 0 ? Math.max(crow, wild.metres(c, s.to) - s.to.r * 0.9) : crow;
+    // On a large island they stay for as long as they can, or everybody would be on the road all the time.
+    const leaves = wild ? reachesAt(s, c) - (f.shy ? 20 : 9) - Math.max(0, way - crow * 0.9) * 0.16 : s.closesAt - (f.shy ? 9 : 4) - way * 0.15;
+    const safe = way > 0 && time > leaves ? s.to : s.from;
     const outside = gap(safe, c) > Math.max(0.5, safe.r - 1);
     if (outside && safe.r > 1) {
-      if (f.mode !== 'flee') {
+      // Through the valleys they all head for the middle, and stop as soon as they are safe.
+      if (wild) { wild.metres(c, safe); f.goal = { x: safe.x, z: safe.z }; }
+      else if (f.mode !== 'flee') {
         const a = random() * Math.PI * 2, d = random() * safe.r * 0.6;
         f.goal = { x: safe.x + Math.sin(a) * d, z: safe.z + Math.cos(a) * d };
       }
@@ -615,11 +652,38 @@ export class Arena {
       if (this.hide(f, safe, 24)) return;
     }
     if (foe) { this.target(f, foe, aim ? aim.range + 3 : undefined); this.keepAtIt(f, time, aim); return; }
-    if (f.mode !== 'roam' || gap(f.goal, c) < 1.5 || gap(f.goal, safe) > safe.r) {
+    if (f.mode !== 'roam' || gap(f.goal, c) < (wild ? 4 : 1.5) || gap(f.goal, safe) > safe.r) {
       f.mode = 'roam';
+      if (wild) { f.goal = this.lookAround(f, safe, wild); return; }
       const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * 0.8));
       f.goal = { x, z };
     }
+  }
+
+  /** Nobody in sight: off to where something might be going on. */
+  private lookAround(f: Fighter, safe: Circle, wild: Wild): { x: number; z: number } {
+    const { random } = this.host, { c } = f;
+    // Noise from a fight nearby draws the curious.
+    if (random() < 0.25 + c.temperament.bold / 180) {
+      let noise: Fighter | null = null, nearest = 42;
+      this.around(c, nearest, (o, d) => { if (o !== f && o.foe && d < nearest && gap(o.foe.c, o.c) < 5 && wild.reaches(c, o.c)) { noise = o; nearest = d; } });
+      if (noise) return { x: (noise as Fighter).c.x, z: (noise as Fighter).c.z };
+    }
+    // Whoever has nothing in their hands looks for a camp first.
+    const there = (list: readonly { x: number; z: number }[], reach: number) => list.filter((h) => { const d = gap(h, c); return d > 9 && d < reach && gap(h, safe) < safe.r - 3; });
+    let list = !f.weapon && random() < 0.6 ? there(wild.camps, 110) : [];
+    if (!list.length) list = there(wild.haunts, 85);
+    if (!list.length) list = there(wild.haunts, Infinity);
+    if (list.length && safe.r > 24) {
+      // Mostly onwards, rather than back to where they have just been.
+      const ahead = (h: { x: number; z: number }) => Math.cos(Math.atan2(h.x - c.x, h.z - c.z) - c.heading) * 22 - gap(h, c) * 0.4 + random() * 40;
+      return list.map((h) => ({ h, worth: ahead(h) })).reduce((a, b) => (b.worth > a.worth ? b : a)).h;
+    }
+    for (let tries = 0; tries < 6; tries++) {
+      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * 0.8));
+      if (gap(c, { x, z }) < 34 && wild.reaches(c, { x, z })) return { x, z };
+    }
+    return { x: safe.x, z: safe.z };
   }
 
   /** At the start of some battles nearly everybody runs for a weapon first. The boldest start with their fists. */
@@ -744,22 +808,24 @@ export class Arena {
   private bestSupply(f: Fighter, safe: { x: number; z: number; r: number }, time: number, reach = 28): Supply | null {
     const have = powerOf(f.weapon);
     if (have >= powerOf('trident')) return null;
+    const { wild } = this.venue;
     let best: Supply | null = null, bestWorth = 0;
     for (const s of this.supplies) {
       if (!s.weapons.length || (f.weapon && s.kind !== 'crate') || s.landsAt > time + 5) continue;
       const d = gap(s, f.c);
       if (d > Math.max(reach, s.kind === 'crate' ? 40 : 0) || gap(s, safe) > safe.r) continue;
       const worth = (s.kind === 'crate' ? 1.6 : s.kind === 'rack' ? 1.2 : 1) / (d + 4);
-      if (worth > bestWorth) { best = s; bestWorth = worth; }
+      if (worth > bestWorth && (!wild || wild.reaches(f.c, s))) { best = s; bestWorth = worth; }
     }
     return best;
   }
 
   private hidingPlace(c: Character, safe: Circle, reach: number) {
+    const { wild } = this.venue;
     let best: { x: number; z: number } | null = null, bestD = reach;
     for (const h of this.ground.hidesNear(c, reach)) {
       const d = gap(h, c);
-      if (d < bestD && gap(h, safe) < safe.r - 2 && !this.cells[this.ground.cellOf(h.x, h.z)].some((o) => o.c !== c && gap(o.c, h) < 1)) { best = h; bestD = d; }
+      if (d < bestD && gap(h, safe) < safe.r - 2 && !this.cells[this.ground.cellOf(h.x, h.z)].some((o) => o.c !== c && gap(o.c, h) < 1) && (!wild || wild.reaches(c, h))) { best = h; bestD = d; }
     }
     return best;
   }
@@ -770,12 +836,11 @@ export class Arena {
     const { c } = f;
     const now = circleAt(this.storm!, time);
     if (gap(now, c) > now.r) {
-      f.health -= stormHurts(this.round) * dt;
+      f.health -= stormHurts(this.round, this.venue.storm) * dt;
       if (f.health <= 0) { this.knockOut(f, null); return; }
     }
     if (f.landsAt && time >= f.landsAt) this.connect(f, time);
     if (f.leavesAt && time >= f.leavesAt) this.loose(f, time);
-    this.mobLands(f, time);
     if (this.phase !== 'fight') return;
     if (f.foe && f.foe.stage !== 'fighting') {
       this.forget(f);
@@ -795,7 +860,6 @@ export class Arena {
     const { foe } = f;
     if (foe && f.mode !== 'arm' && f.mode !== 'escape') {
       const d = gap(foe.c, c);
-      if (!f.charged && this.letOut(f, foe, d, time, dt)) return;
       const aim = f.weapon ? RANGED[f.weapon] : undefined;
       const lying = foe.upAt > time;
       if (d < REACH || (lying && d < 2.4) || (aim && f.clear && f.mode === 'hunt')) {
@@ -825,15 +889,24 @@ export class Arena {
       return;
     }
     const scared = f.mode === 'escape';
-    f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : f.mode === 'roam' ? 1.7 : 3.1 + f.form * 0.4;
-    f.pose = scared ? 'panic' : f.mode === 'roam' ? 'walk' : 'run';
+    const { wild } = this.venue, strolls = f.mode === 'roam' && (!wild || left < 26);
+    f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : strolls ? 1.7 : f.mode === 'roam' ? 3 : 3.1 + f.form * 0.4;
+    f.pose = scared ? 'panic' : strolls ? 'walk' : 'run';
     // Good runners get away a little easier, and are a little harder to get away from.
     if (scared || (f.mode === 'hunt' && foe?.mode === 'escape')) {
       f.speed *= 1 + FLEET * (this.host.skill(c, 'Running') / MAX_SKILL);
       f.raced += dt;
     }
-    const to = this.venue.wayTo?.(c, f.goal) ?? f.goal;
-    c.heading = turnTo(c.heading, Math.atan2(to.x - c.x, to.z - c.z), dt * 9);
+    const to = wild?.next(c, f.goal) ?? f.goal;
+    if (wild && time >= f.triedAt + 1) {
+      // Not getting anywhere, for example along the wall of a house: some steps to one side.
+      if (time < f.triedAt + 1.5 && Math.hypot(c.x - f.triedX, c.z - f.triedZ) < 0.6) f.aside = f.aside ? -f.aside : 1.5;
+      else f.aside = 0;
+      f.triedAt = time;
+      f.triedX = c.x;
+      f.triedZ = c.z;
+    }
+    c.heading = turnTo(c.heading, Math.atan2(to.x - c.x, to.z - c.z) + (wild ? f.aside : 0), dt * 9);
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
     c.z += Math.cos(c.heading) * go;
@@ -909,23 +982,6 @@ export class Arena {
     }
     const bow = f.weapon !== null && RANGED[f.weapon] !== undefined;
     this.hurt(o, f, between(random, 9, 23) * (bow ? FISTS : powerOf(f.weapon)) * (surprise ? 1.6 * (1 + 0.15 * this.stealth(f)) : 1), surprise ? 0.6 : f.pose === 'kick' ? 0.16 : floors(f.weapon), time);
-  }
-
-  /** Throws an orb at the feet of somebody. What comes out of it does the rest. */
-  private letOut(f: Fighter, foe: Fighter, d: number, time: number, dt: number): boolean {
-    if (d < CHARGE.from || d > CHARGE.to || foe.upAt > time || this.host.random() > dt * (f.health < 60 ? CHARGE.hurt : CHARGE.calm)) return false;
-    f.charged = true;
-    summonToCharge(f.c, time, foe.c, foe.c.id);
-    f.c.heading = Math.atan2(foe.c.x - f.c.x, foe.c.z - f.c.z);
-    f.speed = 0;
-    f.pose = 'throw';
-    f.busyUntil = time + THROW_TAKES;
-    return true;
-  }
-
-  private mobLands(f: Fighter, time: number) {
-    const hit = landsCharge(f.c, time), foe = hit && this.host.characters[f.c.summon!.charge!.foe!].arena;
-    if (foe && foe.stage === 'fighting' && foe.upAt <= time) this.hurt(foe, f, hit.harm * between(this.host.random, 0.7, 1.3), 0.4, time);
   }
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
@@ -1038,7 +1094,6 @@ export class Arena {
     const place = this.left--;
     this.fighting = this.fighting.filter((x) => x !== f);
     this.enterStage(f, 'down');
-    callBack(c, host.time);
     if (by) c.heading = Math.atan2(by.c.x - c.x, by.c.z - c.z);
     this.knockouts.unshift({ name: c.name, player: c.userId !== null, by: by?.c.name ?? null, at: host.time });
     this.knockouts.length = Math.min(this.knockouts.length, 8);
@@ -1108,7 +1163,7 @@ export class Arena {
       case 'fighting': break;
     }
     if (this.phase === 'won') return 'the last one standing';
-    return describeFighter(f);
+    return describeFighter(f, this.venue.wild);
   }
 
   /** In the battle, or cheering at the end of it. */

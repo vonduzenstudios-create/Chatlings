@@ -34,6 +34,10 @@ const RAMPS = [0.35, 2.5, 4.55];
 const CANYON = 118;
 const OUT = 288;
 
+/** Two mountains that nobody climbs. They are landmarks, seen from everywhere. */
+export const VOLCANO = { x: -58, z: -204, r: 60, h: 54, crater: 11 };
+export const HORN = { x: 76, z: -232, r: 50, h: 60 };
+
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -50,11 +54,15 @@ interface Spot { d: number; a: number; biome: Biome; /** How far into the landsc
 function spotAt(dx: number, dz: number): Spot {
   const x = dx - PEAK.x + 13 * Math.sin(dz * 0.031 + 0.6) + 6 * Math.sin(dz * 0.083 + dx * 0.02), z = dz - PEAK.z + 13 * Math.sin(dx * 0.028 + 2.1) + 6 * Math.sin(dx * 0.079 - dz * 0.03);
   const straight = Math.hypot(dx - PEAK.x, dz - PEAK.z), d = mix(straight, Math.hypot(x, z), smooth(50, 100, straight));
-  const a = ((Math.atan2(x, z) + 0.45 + TAU) % TAU) - 0.45;
+  // The further out, the more the borders wander, each in its own way, so that nobody could cut this island like a cake.
+  const way = Math.atan2(x, z), bend = smooth(CANYON - 8, CANYON + 60, d) * (0.3 * Math.sin(d * 0.026 + way * 2 + 0.4) + 0.12 * Math.sin(d * 0.061 - way * 3));
+  const a = ((way + bend + 0.45 + TAU * 2) % TAU) - 0.45;
   let i = SECTORS.length - 1;
   while (i > 0 && a < SECTORS[i][1]) i--;
   const end = i + 1 < SECTORS.length ? SECTORS[i + 1][1] : SECTORS[0][1] + TAU;
-  return { d, a, biome: straight < STEPS[2][0] + 8 ? 'peak' : d < CANYON ? 'canyon' : SECTORS[i][0], share: (a - SECTORS[i][1]) / (end - SECTORS[i][1]) };
+  // The two mountains belong to one landscape each, whole.
+  const on = (m: { x: number; z: number; r: number }) => Math.hypot(dx - m.x, dz - m.z) < m.r + 4, whose = on(VOLCANO) ? 'ember' : on(HORN) ? 'frost' : SECTORS[i][0];
+  return { d, a, biome: straight < STEPS[2][0] + 8 ? 'peak' : d < CANYON ? 'canyon' : whose, share: (a - SECTORS[i][1]) / (end - SECTORS[i][1]) };
 }
 
 export function biomeAt(x: number, z: number): Biome { return spotAt(x - ROYALE.x, z - ROYALE.z).biome; }
@@ -63,9 +71,6 @@ export function biomeAt(x: number, z: number): Biome { return spotAt(x - ROYALE.
 export const GATES = SECTORS.flatMap(([, from], i) => { const to = i + 1 < SECTORS.length ? SECTORS[i + 1][1] : SECTORS[0][1] + TAU; return [0.27, 0.74].map((k) => mix(from, to, k)); });
 const PASSES = [[168, 236], [160, 222], [174, 240], [158, 228], [170, 232], [164, 238]];
 
-/** Two mountains that nobody climbs. They are landmarks, seen from everywhere. */
-export const VOLCANO = { x: -58, z: -204, r: 60, h: 54, crater: 11 };
-export const HORN = { x: 76, z: -232, r: 50, h: 60 };
 const LAKES = [
   // The lake in the snow is ice, and people walk on it.
   { x: 92, z: -158, r: 25 },

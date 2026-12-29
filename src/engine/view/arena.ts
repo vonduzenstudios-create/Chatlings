@@ -5,7 +5,7 @@ import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship'
 import { LANDS, seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { circleAt } from '../arena/storm';
-import { venueOf, type Grounds } from '../arena/venues';
+import { GROUNDS, venueOf, type Grounds } from '../arena/venues';
 import type { BattleStatus, Person } from '../feed';
 import type { Audience } from './audience';
 import type { Celebration } from './celebration';
@@ -58,7 +58,7 @@ export class ArenaView {
 
   constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
     this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS[LANDS[i]], seed: i + 40 }));
-    for (const p of ISLAND.placements) field.add(p.model, p);
+    for (const g of GROUNDS) for (const p of g.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
     this.ropes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xd8c08a }), MOST_ROPES);

@@ -85,6 +85,8 @@ export interface Fighter {
   boredUntil: number;
   /** Jumped out of a hiding place: until then their next blow comes as a surprise. */
   surpriseUntil: number;
+  /** Where they were a moment ago, and which way they turn aside because they are still there. */
+  triedAt: number; triedX: number; triedZ: number; aside: number;
   /** Lying on the ground, where nobody hits them, until then. */
   upAt: number;
   /** Still rolling or being thrown: metres per second, until `slideUntil`. */
@@ -95,8 +97,6 @@ export interface Fighter {
   /** Seconds spent running away, or after somebody who does. Good practice as well. */
   raced: number;
   knockouts: number;
-  /** Their mob has had its turn, or they have none. */
-  charged: boolean;
   armed: boolean;
   cell: number;
   /** Which way they faced in the town. */

@@ -31,6 +31,8 @@ export class RoyalePlan {
   readonly bulky: Bulk[] = [];
   /** Where people head for: camps with racks of weapons. Fights break out here first. */
   readonly camps: Spot[] = [];
+  /** Things that a way leads round rather than through. */
+  readonly large: Obstacle[] = [];
   private bumpy: Obstacle[][] = Array.from({ length: SIDE * SIDE }, () => []);
   private quiet: Spot[][] = Array.from({ length: SIDE * SIDE }, () => []);
   private r = makeRng(47);
@@ -40,6 +42,7 @@ export class RoyalePlan {
     this.grow();
     for (const h of this.hides) this.quiet[WALK.cellOf(h.x, h.z)].push(h);
     this.cliffs();
+    this.large.push(...this.obstacles.filter((o) => o.r > 1.2));
   }
 
   /** What someone standing here could bump into. */
@@ -153,6 +156,7 @@ export class RoyalePlan {
     this.scatter('hamlet', 900, 6.5, (x, z) => {
       const yaw = Math.round(r() * 4) * (Math.PI / 2) + 0.3 + (r() - 0.5) * 0.4;
       this.put('hollow_house', x, z, 1.15, yaw);
+      this.large.push({ x, z, r: 4.2 });
       const w = 3.5 * 1.15, d = 3.2 * 1.15;
       row(x, z, yaw, [-w, -d], [w, -d], 0.45); row(x, z, yaw, [-w, -d], [-w, d], 0.45); row(x, z, yaw, [-w, d], [-1.6, d], 0.45); row(x, z, yaw, [1.6, d], [w, d], 0.45); row(x, z, yaw, [w, -d], [w, -0.5], 0.45);
       const y = royaleHeight(x, z);

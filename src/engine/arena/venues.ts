@@ -1,6 +1,7 @@
 import type { Placement } from '../../shared';
 import { between, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
+import { openness, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
 import { battleRadius, fieldFor, ISLAND, LARGEST, type Bulk, type Obstacle } from './island';
 import { PACE, type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
@@ -37,6 +38,35 @@ export interface Grounds {
   hidesNear(at: Spot, reach: number): readonly Spot[];
   /** Moves somebody back who has left the part that people may fight on. */
   keepIn(at: Spot): void;
+  /** Its cliffs are high enough to get in the way of a camera. */
+  readonly cliffs?: boolean;
+}
+
+/** Country where people can't go straight everywhere and don't see everything around them, so they have to look for each other. */
+export interface Wild {
+  /** Places worth a look, for people with nobody to fight, and those among them that have good weapons. */
+  readonly haunts: readonly Spot[];
+  readonly camps: readonly Spot[];
+  /** Could one of them notice the other, and get there? Whoever shoots from afar only has to see. */
+  sees(a: Spot, b: Spot, afar: boolean): boolean;
+  /** Is it no long way round from one to the other? */
+  reaches(a: Spot, b: Spot): boolean;
+  /** The next point on the way somewhere. */
+  next(from: Spot, to: Spot): Spot;
+  /** How far it is on foot. Only for the middle of a storm, because each place takes a few milliseconds the first time. */
+  metres(from: Spot, to: Spot): number;
+  /** Reads after "in" or "searching". */
+  nameOf(at: Spot): string;
+}
+
+/** How people come down from an airship that flies on over the field while they jump. All in seconds and metres. */
+export interface Crossing {
+  /** From the start of the drop until it is over the edge of the field, and from there to the other side. */
+  arrives: number; seconds: number;
+  /** Height above the sea. */
+  height: number;
+  /** How long they are in the air, and how far they glide at most. */
+  falls: number; glides: number;
 }
 
 export interface Lying { kind: SupplyKind; x: number; z: number; yaw: number }
@@ -56,10 +86,11 @@ export interface Venue {
   takes?: { lift: number; drop: number };
   /** Seconds at the start in which nearly everybody runs for a weapon, however far away it is. */
   dash(field: Circle): number;
-  /** Could one of them notice the other? Left out, only distance counts. */
-  sees?(a: Spot, b: Spot): boolean;
-  /** The next point on the way somewhere, where people can't go straight. */
-  wayTo?(from: Spot, to: Spot): Spot;
+  crossing?: Crossing;
+  /** Where somebody comes down. Left out, anywhere within `landsWithin`. */
+  landing?(random: Rng, field: Circle): Spot;
+  /** Left out where only distance counts. */
+  wild?: Wild;
 }
 
 /** A random open point around somewhere. */
@@ -103,6 +134,12 @@ function allRound(ground: Grounds, random: Rng, field: Circle, entered: number):
 }
 
 export const VENUES = {
+  /** Battle royale on an island of its own, with a mountain, valleys and seven landscapes. */
+  royale: {
+    grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, weapons: royaleWeapons,
+    storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [36, 16, 12, 10, 9], suits: openness, hurts: [2, 3] },
+    crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 12, drop: 17 }, dash: () => 0,
+  },
   /** Last one standing on a part of the colosseum's floor, dropped all over it. */
   colosseum: {
     grounds: ISLAND, rule: 'Last one standing wins', field: fieldFor, landsWithin: (field) => field.r, weapons: (...all) => scattered(ISLAND, ...all), storm: PACE, dash: () => 0,

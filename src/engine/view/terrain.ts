@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUE, FLOOR, landAt, PLAZA, ROAD as ARENA_ROAD, type Land } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
+import { ROYALE } from '../arena/royale/land';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { royaleGround } from './royaleGround';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { HILL, hillAt } from '../sim/cheeseHill';
@@ -447,6 +449,11 @@ const SEA_FRAGMENT = /* glsl */ `
     // The coast east of the mountains, and open sea beyond it.
     out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
     out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    off = spot.xz - vec2(${ROYALE.x.toFixed(1)}, ${ROYALE.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
+    float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
+    out_ = min(out_, inland < -25. ? 5. : inland);
     off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
     way = atan(off.x, off.y);
     // And farShoreAt in src/engine/sea/charts.ts.
@@ -591,7 +598,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
