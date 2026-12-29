@@ -900,7 +900,7 @@ export class Director {
     const v = this.point.set(p.x, p.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), p.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
     if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible) return null;
-    return { id: p.id, name: p.name, player: p.player, color: p.color, x, y };
+    return { id: p.id, name: p.name, player: p.player, color: p.color, level: p.level, x, y };
   }
 
   private chooseTags(op: Operator, which: number): number[] {

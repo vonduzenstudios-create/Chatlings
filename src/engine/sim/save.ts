@@ -1,6 +1,7 @@
 import { ITEMS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
+import { xpFromSkills } from './skills';
 import { gearAfter } from './loot';
 
 /**
@@ -44,7 +45,7 @@ export interface SavedTown {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
 const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true };
@@ -104,6 +105,8 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
     c.skills[s] = Math.floor(number(saved.skills?.[s], 0, 0, MAX_SKILL));
     c.progress[s] = number(saved.progress?.[s], 0, 0);
   }
+  // From before there were levels: what their skills would have earned them.
+  c.xp = xpFromSkills(c);
   for (const k of PLAIN_NUMBERS) c[k] = number(saved.numbers?.[k], c[k]);
   c.materials = {};
   for (const id of Object.keys(MATERIALS) as MaterialId[]) {

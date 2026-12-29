@@ -57,6 +57,8 @@ export interface Character {
   skills: Partial<Record<Skill, number>>;
   /** Active minutes put towards the next level of each skill. */
   progress: Partial<Record<Skill, number>>;
+  /** All the experience they ever earned. `levelAt` says what level that is. Use `Sim.earn`. */
+  xp: number;
   /** Carried on them. A street fight can cost them some of these. */
   coins: number;
   /** In the bank, where nobody can take them. */
