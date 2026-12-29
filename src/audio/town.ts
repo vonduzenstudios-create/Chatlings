@@ -270,7 +270,9 @@ export class TownSounds {
 
     let crowd = 0;
     if (!onIsland) for (const p of people) if (p.visible) crowd += 1 / (1 + (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) / 11) ** 3);
-    this.loop('murmur', 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
+    // While the scarecrow looks, nobody makes a sound.
+    const hush = scene.status.game?.id === 'statues' && scene.status.game.part === 'look';
+    this.loop('murmur', hush ? 0 : 0.3 * Math.min(1, Math.sqrt(crowd / 14)));
 
     this.loop('campfire', night > 0.3 ? 0.3 * this.heard(scene, CAMPFIRE, 6).level : 0);
 

@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'statues';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -392,6 +392,23 @@ export const TUNES: Tune[] = [
     leads: ['piano', 'clarinet', 'mutedTrumpet'], bass: { by: 'tuba', style: 'two' },
     backing: [{ by: 'banjo', style: 'offbeat' }, { by: 'trombone', style: 'stabs' }], counter: ['clarinet', 'trombone'],
     beat1: { kick: '4...4...', blockHigh: '..3...3.' }, beat2: { kick: '5...5...', snare: '..3...3.', blockHigh: '3.3323.2', pedal: '..3...3.' },
+  },
+  {
+    id: 'statues', title: 'Nothing to See Here', when: 'statues', bpm: 122, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: {
+        chords: 'Am | Am | E7 | Am | Am | F | Dm E7 | Am',
+        melody: 'A4 r C5 r E5 r C5 r | A4 C5 E5 A5 C6:2 r:2 | B4 r D5 r G#4 r B4 r | C5 B4 A4:2 r:4 | A4 r C5 r E5 r C5 r | F5 E5 F5 A5 C6:2 r:2 | D5 F5 A5 F5 G#4 B4 E5:2 | A4:2 r:2 A4 r:3',
+      },
+      B: {
+        chords: 'Dm | Am | E7 | Am | Dm | Am | B7 | E7',
+        melody: 'F5:2 r D5 A4:2 r:2 | E5:2 r C5 A4:2 r:2 | G#4 B4 D5 G#5 E5:2 D5:2 | C5:2 E5:2 A5:4 | F5:2 r D5 A5:2 r:2 | E5:2 r C5 A5:2 r:2 | D#5 F#5 A5 F#5 B5:2 A5 F#5 | G#5:2 E5:2 r:4',
+      },
+    },
+    leads: ['pizzicato', 'clarinet', 'xylophone'], bass: { by: 'tuba', style: 'two' },
+    backing: [{ by: 'pizzicato', style: 'offbeat' }, { by: 'banjo', style: 'offbeat' }], counter: ['clarinet', 'bassoon'], answers: ['bassoon'],
+    // On tiptoe, with one shoe that squeaks.
+    beat1: { blockLow: '4...4...', triangle: '......3.' }, beat2: { kick: '4...4...', blockHigh: '..3...3.', blockLow: '4..34...', brush: '..4...4.' },
   },
   {
     id: 'gold-rush', title: 'Mostly Gravel', when: 'gold-rush', bpm: 134, beat: 2, bar: 8, form: 'AABA',

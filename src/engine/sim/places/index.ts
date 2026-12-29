@@ -5,6 +5,7 @@ import { buildForest } from './forest';
 import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
 import { buildClinic } from './clinic';
+import { buildCrowField } from './crowField';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMeadow } from './meadow';
@@ -38,4 +39,5 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.busstation, build: buildBusStation },
   { plot: PLOTS.green, build: buildGreen },
   { plot: PLOTS.gauntlet, build: buildGauntlet },
+  { plot: PLOTS.crowfield, build: buildCrowField },
 ];

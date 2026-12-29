@@ -6,6 +6,7 @@ import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
+import { CROW_FIELD } from '../sim/crowField';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
@@ -322,6 +323,10 @@ function townSquare(p: Paint) {
 function places(): THREE.BufferGeometry {
   const p = new Paint();
   townSquare(p);
+  // Crow Field, ploughed towards the scarecrow, with the starting line across it.
+  const { x: fx, z: fz, half: fh, back: fb, length: fl } = CROW_FIELD, furrows = 22, fw = (fh * 2) / furrows;
+  for (let i = 0; i < furrows; i++) p.slab(fx - fh + (i + 0.5) * fw, fz + (fb - fl - 6) / 2, fw, fb + fl + 6, 0.004 - (i % 2) * 0.002, i % 2 ? '#cfa851' : '#dcb964');
+  for (let i = 0; i < 27; i++) p.slab(fx - fh + 1.5 + i * 2.04, fz, 1.3, 0.28, 0.012, '#f6efdb');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);

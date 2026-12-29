@@ -1,5 +1,5 @@
 import type { Clip } from '../../shared';
-import { SNEAK } from '../catalogue';
+import { SNEAK, STATUES } from '../catalogue';
 import type { Mood } from './body';
 import { BOWL, ROD_TILT } from './held';
 import { B, BONES, HIP_Y, Pose, Solver } from './rig';
@@ -649,6 +649,98 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handL = { x: 0.25 - up * 0.17 - down * 0.31, y: 0.61 + up * 0.62 + down * 0.06, z: 0.02 + up * 0.08 + down * 0.35, bend: [1, -0.2 + up * 0.3, -0.3] };
       p.brows.dy = 0.014 * up - 0.006 * down;
       p.back.set(-0.25 * up + 0.1 * down);
+    },
+  },
+  statue: {
+    seconds: STATUES, mood: 'gasp', empty: true,
+    pose(p, _u, t) {
+      p.hips.dy = -0.03;
+      p.stand(0.12);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.08;
+      /** One foot off the ground: how far forward the thigh goes, and how much the knee bends. */
+      const lift = (side: 'L' | 'R', forward: number, bend: number) => {
+        p[side === 'L' ? 'footL' : 'footR'] = null;
+        p[side === 'L' ? 'flatL' : 'flatR'] = null;
+        p.leg(side, forward, 0.08, bend, 0.3);
+      };
+      switch (Math.floor(t) % STATUES) {
+        case 0: // A flamingo.
+          lift('L', 1.35, 2);
+          p.hips.dx = -0.09;
+          p.arm('L', 0, 1.45, 0.15);
+          p.arm('R', 0, 1.6, 0.15);
+          p.head.set(0, 0.2, 0.1);
+          break;
+        case 1: // Saturday night.
+          p.stand(0.2, { z: 0.06 }, { z: -0.04 });
+          p.hips.set(0, 0, 0.16);
+          p.chest.set(0, 0.2, -0.24);
+          p.arm('R', 2.5, 0.75, 0.05);
+          p.arm('L', -0.5, 0.75, 1.7);
+          p.head.set(-0.3, -0.45, 0.1);
+          break;
+        case 2: // A teapot.
+          p.chest.set(0, 0, 0.22);
+          p.hips.set(0, 0, 0.06);
+          p.arm('L', -0.45, 0.8, 1.75);
+          p.arm('R', 0.5, 1.4, 1.1, 0.6);
+          p.head.set(0, 0, 0.15);
+          break;
+        case 3: // Both hands to the cheeks.
+          p.hips.dy = -0.12;
+          p.stand(0.15);
+          p.handL = { x: 0.17, y: 1.2, z: 0.2, bend: [1, -0.6, 0.1] };
+          p.handR = { x: -0.17, y: 1.2, z: 0.2, bend: [-1, -0.6, 0.1] };
+          p.mouth.sy = 1.7;
+          break;
+        case 4: // In the middle of a very large step.
+          p.root.x = 0.2;
+          lift('L', 1.25, 0.9);
+          p.footR = { x: -0.08, y: 0.13, z: -0.22 };
+          p.flatR = 0.5;
+          p.arm('L', -1.1, 0.25, 1.2);
+          p.arm('R', 1.35, 0.25, 1.2);
+          break;
+        case 5: // Halfway through a yawn.
+          p.chest.set(-0.24, 0, 0.08);
+          p.head.set(-0.32, 0, 0.1);
+          p.arm('L', 2.55, 0.45, 0.35);
+          p.arm('R', 2.3, 0.5, 1.5);
+          p.eyes.sy = 0.3;
+          p.mouth.sy = 1.9;
+          break;
+        case 6: // Tying a shoe, and looking up from it.
+          p.hips.dy = -0.2;
+          p.hips.x = 0.95;
+          p.stand(0.13, { z: 0.16 }, { z: -0.1 });
+          p.chest.set(0.35);
+          p.head.set(-1.15);
+          p.handL = { x: 0.18, y: 0.22, z: 0.3, bend: [1, 0, -0.2] };
+          p.handR = { x: 0.04, y: 0.22, z: 0.32, bend: [-1, 0, -0.2] };
+          break;
+        case 7: // Just another scarecrow.
+          p.arm('L', 0, 1.55, 0);
+          p.arm('R', 0, 1.55, 0);
+          p.t[B.foreL].z = -1.1;
+          p.t[B.foreR].z = 1.1;
+          p.head.set(0.05, 0, 0.34);
+          break;
+        case 8: // On tiptoe, with both arms out in front.
+          p.root.x = 0.12;
+          p.footL = { x: 0.09, y: 0.14, z: 0.12 };
+          p.footR = { x: -0.09, y: 0.14, z: -0.14 };
+          p.flatL = p.flatR = 0.55;
+          p.arm('L', 1.5, 0.12, 0.2);
+          p.arm('R', 1.35, 0.12, 0.35);
+          break;
+        default: // Scratching the back of the head, on one leg.
+          lift('R', 0.3, 1.5);
+          p.hips.dx = 0.08;
+          p.handR = { x: -0.14, y: 1.42, z: -0.2, bend: [-1, 0.3, 0] };
+          p.arm('L', 0.3, 1, 0.5);
+          p.head.set(0.1, 0.25, -0.2);
+      }
     },
   },
   tumble: {

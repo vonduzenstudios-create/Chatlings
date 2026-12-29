@@ -29,6 +29,7 @@ const SOUNDS: Record<OneShot, string> = {
   wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
   splat: 'A tomato lands', pour: 'A load of tomatoes', giantSplat: 'The giant tomato bursts', skid: 'A lorry skids', backsUp: 'A lorry reverses', geyser: 'The fountain washes the square',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
+  neck: 'The scarecrow turns its head', caw: 'Crow',
   scratch: 'Record scratch', skip: 'The record sticks', needle: 'Needle down', chair: 'A chair pops up', sit: 'Sitting down', trapdoor: 'Trapdoor', umbrella: 'Umbrella opens',
   dogSnore: 'Guard dog snores', dogGrunt: 'Guard dog stirs', dogBark: 'Guard dog barks', chain: 'Its chain', tin: 'Treading on a tin', scrap: 'Going through scrap', box: 'Moving in a cardboard box',
   bark: 'Dog', meow: 'Cat', cluck: 'Chicken', quack: 'Duck', peep: 'Chicks and ducklings', coo: 'Pigeon', baa: 'Sheep', bleat: 'Goat', oink: 'Pig', yip: 'Fox', cub: 'Bear cub', whinny: 'Unicorn foal', rabbit: 'Rabbit', moo: 'Bull', snort: 'An angry bull',
@@ -174,7 +175,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, statues, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'statues', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));

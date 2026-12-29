@@ -37,6 +37,7 @@ const FLATS: Flat[] = [
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
   onItsOwn(PLOTS.green, 30),
+  onItsOwn(PLOTS.crowfield, 22),
 ];
 
 /** Peaks: where, how high, and how far they reach. */

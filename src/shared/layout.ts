@@ -13,7 +13,7 @@ export interface Placement extends Vec3 {
 }
 
 export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
-  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'meadow' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge'
+  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'meadow' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge' | 'crowfield'
   /** Where the town builds together, and the island at the end of the bridge. */
   | 'guesthouse' | 'bridge' | 'island' | 'watchtower' | 'library' | 'skytower'
   /** Where the buses to events out of town leave, and the green with the giant gramophone. */
@@ -28,7 +28,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   harbour: 'The harbour', shipyard: 'The shipyard', meadow: 'The meadow',
   depot: 'The trade post', saltmere: 'Saltmere', barleywick: 'Barleywick',
   track: 'The running track', clinic: 'The clinic',
-  forge: 'The forge',
+  forge: 'The forge', crowfield: 'Crow Field',
   guesthouse: 'The guest house', bridge: 'The footbridge', island: 'Gull Island', watchtower: 'The watchtower', library: 'The library', skytower: 'The sky tower',
   busstation: 'The bus station', green: 'Gramophone Green',
   gauntlet: 'Wallop Bay',

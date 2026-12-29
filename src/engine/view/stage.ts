@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STATUES } from '../../models/catalogue';
 import type { Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
@@ -203,7 +204,7 @@ export class Stage {
     crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
     // Nobody can hold still in deep water.
-    const rate = clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
+    const rate = clip === 'statue' ? 0 : clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
     // The same clip again, when it stops or goes on.
     const key = rate ? clip : `${clip}, held`;
     if (key !== f.clip) {
@@ -216,7 +217,7 @@ export class Stage {
         fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
         // Blows have to land when the battle says they do.
-        from: blow || joined || clip === 'quench' ? 0 : undefined,
+        from: blow || joined || clip === 'quench' ? 0 : clip === 'statue' ? ((p.id * 7 + Math.floor(time) * 3) % STATUES) + 0.5 : undefined,
       });
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
@@ -328,7 +329,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'medic-walk': return 'walk';
     case 'medic-run': return 'run';
     case 'tend': case 'bear': case 'bear-run': case 'limp': return pose;
-    case 'count': case 'sneeze': case 'found': case 'net': return pose;
+    case 'count': case 'sneeze': case 'found': case 'net': case 'statue': return pose;
     case 'box-sneeze': return 'sneeze';
     case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';

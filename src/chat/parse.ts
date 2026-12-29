@@ -28,6 +28,7 @@ const ALIASES: Record<string, CommandName> = {
   gauntlets: 'gauntlet', gantlet: 'gauntlet', guantlet: 'gauntlet', obstacle: 'gauntlet', obstacles: 'gauntlet', wallop: 'gauntlet',
   tomatoes: 'tomato', tomatina: 'tomato', splat: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
+  statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 
 const LOOKUP = new Map<string, CommandName>([

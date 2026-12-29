@@ -97,6 +97,8 @@ export type Clip =
    * goes off at 1 s. `found` (once, 1.2 s) is a jump with fright, then slumped shoulders. `net` (once, 1 s) lands at 0.55 s.
    */
   | 'count' | 'sneeze' | 'found' | 'net'
+  /** Statues: `STATUES` silly positions, a second each, with no way from one to the next. Hold it in the middle of one, at speed 0. */
+  | 'statue'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
   /**

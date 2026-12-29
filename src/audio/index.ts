@@ -8,6 +8,7 @@ import { BeastSounds } from './beast';
 import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
 import { GauntletSounds } from './gauntlet';
+import { StatuesSounds } from './statues';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { SeaSounds } from './sea';
@@ -47,6 +48,7 @@ export class Sound {
   private gauntlet: GauntletSounds;
   private hide: HideMusic;
   private cheese: CheeseSounds;
+  private statues: StatuesSounds;
   private sea: SeaSounds;
   private race: RaceSounds;
   private bulls: BullSounds;
@@ -75,6 +77,7 @@ export class Sound {
     this.gauntlet = new GauntletSounds(this.jukebox, this.town);
     this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
+    this.statues = new StatuesSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
@@ -133,6 +136,7 @@ export class Sound {
     this.beast.update(scene);
     this.hide.update(scene);
     this.cheese.update(scene);
+    this.statues.update(scene);
     this.sea.update(scene);
     this.race.update(scene);
     this.bulls.update(scene);

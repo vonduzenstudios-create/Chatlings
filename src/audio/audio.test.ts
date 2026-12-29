@@ -10,6 +10,7 @@ import { LOOPS, makeLoop, makeOneShot, ONE_SHOTS, type LoopName, type OneShot } 
 import { babble, grunt, number, shout, sneeze, sob, timber, voiceOf } from './effects/voices';
 import { moodOf, type Jukebox } from './jukebox';
 import { ChairsMusic } from './chairs';
+import { StatuesSounds } from './statues';
 import type { Desk } from './desk';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
@@ -132,6 +133,25 @@ it('stops the record in musical chairs at the very moment, and lets it stick in 
   expect(run('scramble', 1, null, 'won')).toEqual(['put away 216.00']);
 });
 
+it('stops the music the moment the scarecrow looks round, and lets it run in the last dash', () => {
+  const done: string[] = [];
+  let time = 200;
+  const note = (what: string, wait = 0) => done.push(`${what} ${(time + wait).toFixed(1)}`);
+  const jukebox = { layOn: () => note('lay on'), putAway: () => note('put away'), needleDown: (wound: boolean) => note(wound ? 'faster' : 'play'), needleUp: (wait: number) => note('stop', wait) };
+  const statues = new StatuesSounds(jukebox as unknown as Jukebox, { announce: (name: string, _: number, wait: number) => note(name, wait), at: () => {} } as unknown as TownSounds);
+  const run = (part: string, seconds: number, facts: object | null, stage = 'playing') => {
+    const partAt = time;
+    for (const end = time + seconds; time < end - 1e-6; time += 0.05) statues.update({ time, people: [], status: { game: { id: 'statues', stage, part, partAt, facts: facts && { turns: [], toGo: 40, close: null, crow: null, caught: null, winner: null, wonAt: null, ...facts } } } } as unknown as Scene);
+    return done.splice(0);
+  };
+  const look = { stopsAt: 206, turns: [[206, 0], [207, 1], [210, 1], [211, 0]] };
+  expect(run('', 2, null, 'gathering')).toEqual(['lay on 200.0']);
+  expect(run('creep', 4, look)).toEqual(['play 202.0', 'stop 206.0', 'neck 206.0']);
+  expect(run('look', 5, look)).toEqual(['neck 210.0']);
+  expect(run('dash', 3, { stopsAt: null, toGo: 8 })).toEqual(['faster 211.0']);
+  expect(run('dash', 1, { stopsAt: null }, 'won')).toEqual(['put away 214.0']);
+});
+
 it('breaks each floe once, in time, and not too many of them', () => {
   const heard: [string, number][] = [];
   let time = 300;
@@ -187,6 +207,7 @@ describe('the music', () => {
     for (const id of ['race', 'bulls']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: 'cheese', part: 'whole' });
     expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
     expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
+    expect(game('statues', 'playing')).toEqual({ kind: 'hush' });
     expect(game('ice', 'won', 1)).toEqual({ kind: 'hush' });
   });
 

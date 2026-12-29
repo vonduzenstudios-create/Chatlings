@@ -4,6 +4,7 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
@@ -110,6 +111,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stump_big: { build: F.bigStump },
   log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy },
+  hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }) },
+  pumpkin: { build: Crow.pumpkin, variants: 2 },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
   ore_rock: { build: N.oreRock, variants: 4 },

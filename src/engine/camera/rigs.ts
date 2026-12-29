@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { POST } from '../sim/crowField';
 import { PLOTS } from '../sim/plots';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
@@ -332,6 +333,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  // Over the scarecrow's shoulder down to the sea, and up the field at its back.
+  crowfield: [
+    { from: { eye: V(POST.x + 15, 17, POST.z - 13), at: V(POST.x, 5, POST.z + 14) }, to: { eye: V(POST.x + 8, 12, POST.z - 11), at: V(POST.x - 1, 5, POST.z + 16) } },
+    { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

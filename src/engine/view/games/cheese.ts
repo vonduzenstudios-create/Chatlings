@@ -91,14 +91,15 @@ export class CheeseView implements GameView {
   }
 }
 
-/** Clods of turf, crumbs of cheese, bits of tomato: small lumps that fly up and fall down again. */
+/** Clods of turf, crumbs of cheese, bits of tomato or straws: small lumps that fly up and fall down again. */
 export class Bits {
-  readonly mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), BITS);
+  readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private lumps = Array.from({ length: BITS }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), size: 0, age: FLIES }));
   private next = 0;
   private place = new THREE.Matrix4();
 
-  constructor() {
+  constructor(shape: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 0)) {
+    this.mesh = new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), BITS);
     this.mesh.frustumCulled = false;
     this.update(0);
   }
