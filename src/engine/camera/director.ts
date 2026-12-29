@@ -449,6 +449,8 @@ export class Director {
       // Neither waits for the other camera to be done with the same person, or the winner would still be on when their prize comes.
       const first = kind === 'winner' || medal;
       if ((first || kind === 'built') && which === ALT) continue;
+      // How a fight at sea ends goes over the picture of it on the main camera.
+      if (kind === 'ship' && which === ALT && this.seaBattle?.ship === w.moment.ship!.id) continue;
       if (subjects.some((id) => (taken.includes(id) && !first) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
