@@ -43,6 +43,8 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   shoot: { every: 1.7, at: [[1.05, 'loose']] },
   cast: { every: 1.5, at: [[0.72, 'cast']] },
   throw: { every: 1.2, at: [[0.5, 'throw']] },
+  lob: { every: 0.95, at: [[0.4, 'throw']] },
+  scrub: { every: 1.2, at: [[0.1, 'paddle'], [0.7, 'paddle']] },
   panic: { every: 0.5, at: [[0, 'step'], [0.25, 'step']] },
   fish: { every: 8, at: [[4.9, 'nibble']] },
   talk: { every: 4, at: [[0.15, 'talk']] },
@@ -442,7 +444,8 @@ export class TownSounds {
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
       // Nobody near: it came through the air.
       const sound = !by && p.pose === 'hit' ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch';
-      this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
+      // The splat of a tomato is heard anyway: see tomato.ts.
+      if (by || !p.stain) this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }
     if (clip === 'knocked-down') {

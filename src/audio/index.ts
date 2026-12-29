@@ -10,6 +10,7 @@ import { CheeseSounds } from './cheese';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { SeaSounds } from './sea';
+import { TomatoSounds } from './tomato';
 import { RaceSounds } from './race';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
@@ -45,6 +46,7 @@ export class Sound {
   private cheese: CheeseSounds;
   private sea: SeaSounds;
   private race: RaceSounds;
+  private tomato: TomatoSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -70,6 +72,7 @@ export class Sound {
     this.cheese = new CheeseSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
+    this.tomato = new TomatoSounds(this.desk, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -126,6 +129,7 @@ export class Sound {
     this.cheese.update(scene);
     this.sea.update(scene);
     this.race.update(scene);
+    this.tomato.update(scene);
     this.town.update(scene, dt);
   }
 
