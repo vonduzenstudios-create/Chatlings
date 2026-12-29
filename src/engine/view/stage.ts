@@ -14,13 +14,14 @@ import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { GuardDogView } from './guardDog';
+import { Stretchers } from './stretchers';
 import { WeatherView } from './weather';
 import { WoodlandView } from './woodland';
 
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -47,6 +48,7 @@ export class Stage {
   private arena: ArenaView;
   private woodland: WoodlandView;
   private dog = new GuardDogView();
+  private stretchers: Stretchers;
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
@@ -65,6 +67,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.stretchers = new Stretchers(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
@@ -122,7 +125,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog, stretchers }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'stretchers'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -139,6 +142,7 @@ export class Stage {
     this.arena.update(dt, time, battle, people);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
+    this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
@@ -253,7 +257,7 @@ function lookOf(p: Person): FigureLook {
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack };
 }
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'leap', 'haul-out', 'plop', 'bumped']);
 
@@ -288,6 +292,11 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': return 'sneak';
     case 'box': return moving ? 'shuffle' : 'crouch';
+    // They stand and look on, without any waving or dancing.
+    case 'medic-stand': return 'idle';
+    case 'medic-walk': return 'walk';
+    case 'medic-run': return 'run';
+    case 'tend': case 'bear': case 'bear-run': case 'limp': return pose;
     case 'count': case 'sneeze': case 'found': case 'net': return pose;
     case 'box-sneeze': return 'sneeze';
     case 'rummage': return 'load';

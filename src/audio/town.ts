@@ -33,6 +33,8 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
   haul: { every: 0.8, at: [[0, 'step'], [0.4, 'step']] },
   carry: { every: 1, at: [[0, 'step'], [0.5, 'step']] },
+  bear: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
+  'bear-run': { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
   punch: { every: 1.5, at: [[0.135, 'jab'], [0.69, 'cross']] },
   kick: { every: 1.4, at: [[0.644, 'kick']] },
   swing: { every: 1.15, at: [[0.42, 'swing']] },

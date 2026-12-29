@@ -99,6 +99,11 @@ export type Clip =
    * their own left and looks round. It stays in place: move the person about a metre during the first 0.7 s.
    */
   | 'strut' | 'plop' | 'bumped'
+  /**
+   * Medics. `tend` kneels and works on something 0.45 m ahead. `bear` (1.5 m/s at speed 1) and `bear-run` (3.3 m/s) hold the
+   * poles of a stretcher at the hips, 0.27 m to either side. `limp` is out cold like `out-cold`, but lies as narrow as a stretcher.
+   */
+  | 'tend' | 'bear' | 'bear-run' | 'limp'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 
@@ -107,8 +112,8 @@ export interface FigureLook {
   gear: Gear;
   /** The trade pack on their back, over whatever they wear there. */
   pack?: GoodsId | null;
-  /** Something the activity puts in their hands, shown instead of the held item. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
+  /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'medic-bag' | null;
 }
 
 /** Draws all the people, from a handful to thousands. */

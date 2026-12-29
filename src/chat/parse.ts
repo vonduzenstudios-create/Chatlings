@@ -15,6 +15,7 @@ const ALIASES: Record<string, CommandName> = {
   adventure: 'explore', exploring: 'explore',
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
   packs: 'pack', packing: 'pack', haul: 'pack', hauling: 'pack', deliver: 'pack', delivery: 'pack',
+  healing: 'heal', medic: 'heal', doctor: 'heal', nurse: 'heal', clinic: 'heal', heals: 'heal',
   sleep: 'home', rest: 'home',
   fight: 'arena',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',

@@ -132,7 +132,7 @@ export class PeopleCrowd implements Crowd {
       ...BEARD_STYLES.map((beard) => ({ beard })), ...GLASSES_STYLES.map((glasses) => ({ glasses })),
     ].map((one) => ({ appearance: { ...plain, ...one }, gear: none }));
     for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
-    for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box'] as const) looks.push({ appearance: plain, gear: none, tool });
+    for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box', 'medic-bag'] as const) looks.push({ appearance: plain, gear: none, tool });
     for (const pack of GOODS_IDS) looks.push({ appearance: plain, gear: none, pack });
     // Every way that a hat can press on every kind of hair.
     const hats = new Map((Object.keys(SHAPES.hat) as ItemId[]).map((id) => [hatRim(id), id]));

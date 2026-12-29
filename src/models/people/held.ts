@@ -1,6 +1,8 @@
 import { C, Glow, lit, metal, type PaintSpec } from '../kit/paint';
 import type { Sculpt, V3 } from '../kit/sculpt';
+import { trunk } from './cloth';
 import { B, joint } from './rig';
+import { onChest } from './topKit';
 
 /** How steeply a rod points up while fishing. The fish clip holds it at this angle. */
 export const ROD_TILT = 0.6;
@@ -82,6 +84,17 @@ export const TOOLS = {
     // Wine glass for "fragile", on the sides.
     if (s.fine) s.both(() => s.at(0.431, 0.45, 0, () => { s.cyl(0, 0, 0, 0.06, 0.06, 0.01, 0x6b4a35, { seg: 8, flat: 1 }); s.box(0, 0, 0, 0.006, 0.16, 0.02, 0x6b4a35, { bevel: 0.001 }); s.box(0, 0.14, 0, 0.006, 0.12, 0.1, 0x6b4a35, { bevel: 0.002, taper: [1, 1.35] }); }));
   })),
+  /** Over the right shoulder and down on the left hip, so that it is there whatever the hands are doing. */
+  'medic-bag': (s) => {
+    s.bone(trunk, () => s.tube([[-0.1, 1.05, -0.06], [-0.115, 1.052, 0.03], onChest(-0.09, 0.95, 0.014), onChest(0, 0.82, 0.016), onChest(0.1, 0.7, 0.016), [0.2, 0.57, 0.02], [0.12, 0.68, -0.135], [0, 0.84, -0.155], [-0.08, 0.98, -0.155]], 0.019, C.white, { seg: 6, smooth: 26, flat: 0.6, closed: true }));
+    s.bone(B.hips, () => s.at(0.255, 0.5, -0.02, () => {
+      s.box(0, -0.11, 0, 0.12, 0.21, 0.29, C.teal, { bevel: 0.03 });
+      s.box(0.008, 0.045, 0, 0.124, 0.07, 0.3, 0x3fa9a5, { bevel: 0.022 });
+      // A white cross on green, for everybody to see.
+      s.box(0.066, -0.075, 0, 0.012, 0.125, 0.042, C.white, { bevel: 0.004 });
+      s.box(0.066, -0.034, 0, 0.012, 0.042, 0.125, C.white, { bevel: 0.004 });
+    }, { rz: -0.12 }));
+  },
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });
     if (!s.mid) return;

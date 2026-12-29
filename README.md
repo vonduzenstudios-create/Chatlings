@@ -160,6 +160,16 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - `!eat` is an errand like `!bank`: they eat and go back to what they were told to do. `fed` and `fedUntil` say how much faster they learn every skill, and until when.
 - The kitchen pays the cook half the price at once, and half of what the eater pays later. There is always a free bowl of soup.
 
+## Healing and the clinic
+
+`!heal` makes somebody a medic at the clinic, just west of the square. Between rescues they practise on straw dummies or mix medicine, for a small wage. That and every rescue teach Healing. The rules are in `src/engine/heal/clinic.ts`.
+
+- Somebody who has been knocked out in a street fight stays down for 2 to 4 minutes. As soon as the fight is over, the two medics who have waited longest run out with the stretcher, players before residents. They try to bring the patient round on the spot, which works more often the better they are, and otherwise carry them to a bed. With both ways most patients are up again within about a minute. A medic who is alone goes without the stretcher.
+- Each of them earns 12 to 30 coins for a rescue. Beginners drop their patient now and then, which costs a few seconds and nothing else.
+- Medics only set off when they will be quicker than waiting. While somebody is a medic on duty or a patient, `Character.care` is set and nothing else moves them; new orders wait until the rescue is over. An event may take anybody out of it at any time (`Clinic.leave`), and the others go back to their own lives from where they are.
+- In the beast attack some of those who land hard are out cold for 14 to 24 seconds. Defenders who are medics in everyday life look after them there, and if there are too few, the residents who know most about it do. Each person they get back into the fight counts for as much as 45 damage in the ranking. Their share is part of what `expected` in `beast.ts` was measured with.
+- The page draws a stretcher from `TownStatus.stretchers`: between two people who hold it, or on the ground.
+
 ## The trains
 
 Two trains go round the loop between town and the mountains, half a round apart. The mine can only be reached by train.

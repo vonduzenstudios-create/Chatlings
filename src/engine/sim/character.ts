@@ -1,6 +1,7 @@
 import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
+import type { Care } from '../heal/clinic';
 import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
 import type { Runner } from '../run/running';
@@ -153,6 +154,8 @@ export interface Character {
   run: Runner | null;
   /** Their fastest lap of the running track, in seconds. 0 until they have run one. */
   bestLap: number;
+  /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
+  care: Care | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */

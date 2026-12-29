@@ -17,6 +17,8 @@ export type Task =
   | 'fly' | 'lie' | 'rise'
   /** Knocked back a step, or blown away by a roar. */
   | 'stumble' | 'blown'
+  /** A medic on the way to somebody who is out cold, and beside them. */
+  | 'seek' | 'tend'
   /** Up onto its back, and there. */
   | 'leap' | 'ride'
   /** Out from under it, and then the party. */
@@ -49,6 +51,13 @@ export interface Defender {
   /** The furthest they have been thrown, in metres, and how often. */
   furthest: number;
   thrown: number;
+  /** One of those who get the others back on their feet. */
+  medic: boolean;
+  /** Whom they are looking after, and how many they have got back into the fight. */
+  patient: Defender | null;
+  revived: number;
+  /** Won't be up for a while, unless a medic comes. */
+  cold: boolean;
   /** Their place on its back. */
   seat: number;
   /** Metres per second they are being blown away at, and which way. */

@@ -234,6 +234,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
     { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
   ],
+  clinic: [
+    // Over the fence and the dummies to the beds, then along the row of them.
+    { from: { eye: V(-19, 7, 21), at: V(-34, 1, 13) }, to: { eye: V(-27.4, 3.1, 13.4), at: V(-37, 0.9, 13.2) } },
+    { from: { eye: V(-31.8, 2.4, 16.8), at: V(-37.6, 0.8, 13.6) }, to: { eye: V(-31.8, 2.3, 10.2), at: V(-37.6, 0.8, 13.4) } },
+  ],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
   forest: [
     // Over the gate and the sawmill, then in under the trees towards the giant one.

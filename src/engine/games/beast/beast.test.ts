@@ -3,7 +3,7 @@ import { LocalFeed } from '../../feed';
 import { RAIL, RAIL_Z } from '../../sim/rail';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
-import { OPENING, type BeastAttack } from './beast';
+import { OPENING, worthOf, type BeastAttack } from './beast';
 import { beastAt, END_Z, START_Z, toBeast, toWorld, wayLeft, type BeastFacts } from './moves';
 
 const say = (sim: Sim, name: string, command: 'birth' | 'defend') => sim.hear({ userId: name, name, color: null, command })!;
@@ -51,8 +51,8 @@ describe('the beast attack', () => {
     expect(ranked).toHaveLength(game.all.length);
     expect(new Set(ranked).size).toBe(game.all.length);
     expect(!lost).toBe(game.health <= 0);
-    const damage = ranked.map((c) => game.all.find((d) => d.p.c === c)!.damage);
-    expect(damage).toEqual([...damage].sort((a, b) => b - a));
+    const worth = ranked.map((c) => worthOf(game.all.find((d) => d.p.c === c)!));
+    expect(worth).toEqual([...worth].sort((a, b) => b - a));
     sim.tick(WON_FOR + 6);
     expect(heard).toHaveLength(1);
     expect(sim.schedule.open).toBeNull();
@@ -78,7 +78,8 @@ describe('the beast attack', () => {
     expect(game.result!.note).toContain(resident.p.c.name);
     expect(game.facts().champion).toBe(resident.p.c.id);
     sim.tick(WON_FOR + 6);
-    expect(sim.characters.every((c) => c.game === null && c.y < 30)).toBe(true);
+    // Nobody is left standing in the air once the beast has gone, on its head or anywhere else.
+    expect(sim.characters.every((c) => c.game === null && c.y < 1.5)).toBe(true);
   }, 30_000);
 
   it('gets through when nobody can hurt it, and has no winner then', () => {
@@ -141,5 +142,45 @@ describe('its place in the world', () => {
       expect(RAIL.at(middle + x).x).toBeCloseTo(x, 1);
       expect(RAIL.at(middle + x).z).toBeCloseTo(RAIL_Z, 1);
     }
+  });
+
+  it('has medics, who get those who are out cold back into the fight', () => {
+    const { sim, game } = attack(60, 6, 0);
+    const { all } = game;
+    // One of them at least is asked to, although nobody here has ever typed !heal.
+    expect(all.some((d) => d.medic) || all.every((d) => d.p.c.userId)).toBe(true);
+    for (const d of all.slice(0, 6)) d.medic = true;
+    const helped = new Set<string>();
+    let alone = 0;
+    untilOver(sim, game, () => {
+      for (const d of all) {
+        if (d.task !== 'tend') continue;
+        expect(d.medic).toBe(true);
+        expect(Math.hypot(d.p.c.x - d.patient!.p.c.x, d.p.c.z - d.patient!.p.c.z)).toBeLessThan(2.2);
+        helped.add(d.patient!.p.c.name);
+      }
+      const patients = all.flatMap((d) => (d.patient ? [d.patient] : []));
+      // Nobody has two of them at a time.
+      if (new Set(patients).size < patients.length) alone++;
+    });
+    expect(alone).toBe(0);
+    expect(helped.size).toBeGreaterThan(3);
+    const medics = all.filter((d) => d.revived > 0);
+    expect(medics.length).toBeGreaterThan(1);
+    expect(medics.every((d) => (d.p.c.skills.Healing ?? 0) >= 0 && d.medic)).toBe(true);
+    // They still throw things at it when nobody needs them.
+    expect(medics.some((d) => d.damage > 0)).toBe(true);
+  }, 30_000);
+
+  it('makes medics of the people who are medics in everyday life', () => {
+    const sim = new Sim({ residents: 20, seed: 8 });
+    for (const e of sim.schedule.upcoming) e.start += 10_000;
+    const heals = say(sim, 'Medic', 'birth');
+    sim.hear({ userId: 'Medic', name: 'Medic', color: null, command: 'heal' });
+    sim.schedule.bringForward('beast', sim.time + 1);
+    sim.tick(2);
+    say(sim, 'Medic', 'defend');
+    while (sim.games.stage === 'gathering') sim.tick(1);
+    expect((sim.games.game as BeastAttack).all.find((d) => d.p.c === heals)!.medic).toBe(true);
   });
 });

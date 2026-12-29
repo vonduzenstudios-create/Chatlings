@@ -192,5 +192,12 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
     const near = standing.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
     add(tables, near, x, z, (x * 7 + z * 3) % (Math.PI * 2));
   });
-  return { pier, beach, dojo, square, market, station, kitchen, depot, 'kitchen tables': tables };
+
+  // The clinic: closer together round the dummies, with the way for the stretchers left open.
+  const clinic: Spot[] = [], mats = placements.filter((p) => p.model === 'practice_mat');
+  if (mats.length) fill(spots.clinic.filter((s) => !s.bench), (x, z, near) => {
+    const mat = mats.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+    if (Math.hypot(mat.x - x, mat.z - z) < 1.9) add(clinic, near, x, z, Math.atan2(mat.x - x, mat.z - z));
+  });
+  return { pier, beach, dojo, square, market, station, kitchen, depot, 'kitchen tables': tables, clinic };
 }

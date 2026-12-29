@@ -25,6 +25,7 @@ describe('words on the page', () => {
     const c = { ...jorm, asleep: false };
     expect(pastime({ ...c, now: 'is fishing off the pier' })).toEqual({ clip: 'fish', tool: 'fishing-rod' });
     expect(pastime({ ...c, now: 'is walking to the pier' })).toEqual({ clip: 'idle', tool: null });
+    expect(pastime({ ...c, now: 'is helping Ada patch up Vex' })).toEqual({ clip: 'tend', tool: null });
     expect(pastime(kiki)).toEqual({ clip: 'idle', tool: null });
   });
 

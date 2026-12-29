@@ -245,7 +245,7 @@ export class RunningTrack {
 }
 
 /** Whether nothing else has their attention: a chat, a fight, or a find to show off. */
-const isHere = ({ c }: Runner) => !c.social && !c.brawl && !c.arena && !c.game && !c.show;
+const isHere = ({ c }: Runner) => !c.social && !c.brawl && !c.care && !c.arena && !c.game && !c.show;
 
 function keepBase(c: Character, y: number) {
   [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ] = [c.x, y, c.z, 0, 0];

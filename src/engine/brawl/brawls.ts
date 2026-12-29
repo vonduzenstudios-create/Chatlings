@@ -76,6 +76,8 @@ export interface Role {
   /** When this task began, and when it ends. */
   since: number;
   until: number;
+  /** When they would have come round by themselves, once a medic is with them. */
+  wakes?: number;
   /** Which way they faced before all this. */
   faced: number;
 }
@@ -212,6 +214,20 @@ export class Brawls {
     const { brawl } = role;
     if (role.task === 'fighter' && brawl.phase !== 'over' && brawl.phase !== 'done') this.disperse(brawl);
   }
+
+  // --- For the medics -----------------------------------------------------
+
+  /** Everyone who lies knocked out after a fight that is over, and until when. */
+  get lying() { return this.roles.filter((r) => r.task === 'out' && r.brawl.phase === 'done' && r.c.brawl === r); }
+
+  /** Somebody is with them now, so they won't get up by themselves. */
+  hold(c: Character) { if (c.brawl?.task === 'out') [c.brawl.wakes, c.brawl.until] = [c.brawl.until, Infinity]; }
+
+  /** Nobody is with them any more. */
+  letGo(c: Character) { if (c.brawl?.task === 'out' && c.brawl.wakes) c.brawl.until = c.brawl.wakes; }
+
+  /** Brings them round. They get up, and go back to where they were. */
+  wake(c: Character) { if (c.brawl?.task === 'out') c.brawl.until = this.host.time; }
 
   // --- Time ---------------------------------------------------------------
 
