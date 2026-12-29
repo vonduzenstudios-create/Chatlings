@@ -19,7 +19,7 @@ import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
-import { stadiumBlockers } from '../run/stadium';
+import { inStadium, stadiumBlockers } from '../run/stadium';
 import type { TreePlan } from './woodland';
 
 export { findPath } from './paths';
@@ -95,7 +95,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);

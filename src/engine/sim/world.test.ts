@@ -7,7 +7,7 @@ import { Lanes } from './lanes';
 import { Sim } from './sim';
 import { MODELS } from '../../models/catalogue';
 import { HOUSES } from './houses';
-import { onPlot } from './plots';
+import { onPlot, PLOTS } from './plots';
 import { RAIL } from './rail';
 import { PAVEMENT_WIDTH } from './streets';
 import { FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
@@ -100,6 +100,9 @@ describe('the square', () => {
   });
 });
 
+/** The way in to a place has lamps of its own. */
+const atGate = (x: number, z: number) => Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 10);
+
 it('sends cars only down streets that are open, and leaves no lamp without one', () => {
   const field = { add: () => 0, move: () => {} } as unknown as Field;
   const traffic = new Traffic(field);
@@ -107,7 +110,7 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], [], null);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z) && !atGate(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {

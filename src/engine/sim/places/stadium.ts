@@ -23,7 +23,7 @@ export const buildStadium: BuildPlace = (b) => {
 
   // On the way in from town, and between the flame and the stand.
   for (const [x, z, yaw] of [[95.6, 1.4, Math.PI / 2], [95.6, 4.2, Math.PI / 2], [116.6, 6.4, -Math.PI / 2], [128.6, 7.4, Math.PI]] as const) b.put('bench', x, z, { yaw });
-  for (const [x, z] of [[96.2, -0.6], [96.4, 7.4], [117.4, 9.2], [115.6, -11.6], [113.8, -46.4]] as const) b.put('street_lamp', x, z);
+  for (const [x, z] of [[96.2, -0.6], [96.4, 7.4], [117.4, 9.2], [115.6, -11.6], [114.6, -46.4]] as const) b.put('street_lamp', x, z);
   for (const [x, z] of [[94.4, 7.2], [128.2, 10.8], [116.2, 11.6]] as const) b.put('planter', x, z, { yaw: b.r() });
   b.put('popcorn_cart', 97.4, 9.4, { yaw: 0.6 });
 };

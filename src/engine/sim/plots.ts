@@ -63,8 +63,8 @@ export const PLOTS = {
   /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
   pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
-  stadium: { place: 'track', x: 120.5, z: -26, w: 53, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
-  bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 54, d: 54, y: 0, gate: GATE },
+  stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
+  bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

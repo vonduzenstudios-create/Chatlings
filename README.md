@@ -26,7 +26,7 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: Arena Island and the part of it that a battle is fought on (`island.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/arena/` | The arena battle: Arena Island and the part of the floor that a battle is fought on (`island.ts`), the colosseum on it (`colosseum.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
@@ -93,15 +93,16 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 
 ## The arena
 
-`!arena` is a battle on Arena Island, across the bay south of the beach. The island is always there, 500 m across.
+`!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
 
-- Every battle picks another part of the island (`fieldFor` in `island.ts`), larger when more people take part, so there are different woods, hills and ruins each time. The storm starts around it. Nothing on the island may depend on one battle.
+- The floor is 200 m across. Two paved roads cut it into four landscapes: the Sands, the Wilds, the Frost and the Ashes (`landAt` in `colosseum.ts`), each with a landmark in the middle. Every battle picks another part of the floor (`fieldFor` in `island.ts`), larger when more people take part. From about 400 fighters on it is all of it. The storm starts around it. Nothing on the island may depend on one battle.
+- The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
+- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle. Each quarter wears the colors of the landscape in front of it.
+- `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
 - Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
 - Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
 - Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
-
-
 
 ## Full stands
 
