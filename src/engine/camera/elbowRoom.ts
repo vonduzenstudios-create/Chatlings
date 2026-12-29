@@ -32,6 +32,8 @@ export class ElbowRoom {
         const rise = b.top + 0.5 - eye.y;
         if (rise > 0) goal.y = Math.max(goal.y, rise * smooth((reach - d) / 2));
       } else if (eye.y < b.top + 0.4 && d < b.r + ROOM) {
+        // Behind something that stands against the wall there is no room, so the camera comes out in front of it.
+        if (this.toTheFront(eye, goal, b, b.r + ROOM)) continue;
         const out = b.r + ROOM - d;
         if (d < b.r * 0.5) fits = false;
         goal.x += (dx / (d || 1)) * out;
@@ -44,13 +46,26 @@ export class ElbowRoom {
     // It lags a little, which looks natural, but it may not end up inside.
     for (const b of bulky) {
       const dx = eye.x - b.x, dz = eye.z - b.z, d = Math.hypot(dx, dz), least = b.r + 0.6;
-      if (b.low || d >= least || eye.y > b.top + 0.4) continue;
+      if (b.low || d >= least || eye.y > b.top + 0.4 || this.toTheFront(eye, eye, b, least, true)) continue;
       eye.x += (dx / (d || 1)) * (least - d);
       eye.z += (dz / (d || 1)) * (least - d);
     }
     this.keepOffTheStands(eye);
     eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.5);
     return fits;
+  }
+
+  /** Adds to `move` what it takes to get `least` metres away from something at the foot of the wall, towards the middle. False if it isn't there. */
+  private toTheFront(eye: THREE.Vector3, move: THREE.Vector3, b: Bulk, least: number, itself = false): boolean {
+    const ix = ISLAND.x - b.x, iz = ISLAND.z - b.z, far = Math.hypot(ix, iz);
+    if (far < FLOOR.r - 9 || far > FLOOR.r) return false;
+    const dx = (itself ? eye.x : eye.x + move.x) - b.x, dz = (itself ? eye.z : eye.z + move.z) - b.z;
+    // How far in front of it, and how far to its side.
+    const front = (dx * ix + dz * iz) / far, side = (dx * iz - dz * ix) / far;
+    const out = Math.sqrt(Math.max(0, least * least - side * side)) - front;
+    move.x += (ix / far) * out;
+    move.z += (iz / far) * out;
+    return true;
   }
 
   /** The colosseum is a ring, so there is an inside and an outside. Low cameras stay in front of the stands. */

@@ -222,11 +222,11 @@ export class Director {
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
+    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2.4 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
     this.around.blockers = [...this.blockers, ...this.scenery, ...big.map(({ kind, x, z }) => {
-      const h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
+      const wide = kind === 'armoury' ? 1.4 : 0.8, h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
       // Smaller than they are, or everyone reaching into one would count as hidden.
-      return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
+      return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
     })];
   }
 
@@ -843,11 +843,20 @@ export class Director {
     return which === MAIN ? wide() : null;
   }
 
+  /** The circle that most of the fighters are in. */
+  private crowded(): Circle {
+    const all = this.feed.people.filter((p) => p.health !== null && p.inEvent && p.visible && p.pose !== 'down');
+    if (!all.length) return this.status.battle!.field;
+    const x = all.reduce((sum, p) => sum + p.x, 0) / all.length, z = all.reduce((sum, p) => sum + p.z, 0) / all.length;
+    const far = all.map((p) => Math.hypot(p.x - x, p.z - z)).sort((a, b) => a - b);
+    return { x, z, r: Math.max(12, far[Math.floor((far.length - 1) * 0.8)] + 4) };
+  }
+
   /** All of the battlefield, so people can see who is left and where the storm is. */
   private islandShot(op: Operator): Shot {
     const { random } = this.around;
     const { storm } = this.status.battle!;
-    const circle = storm ? circleAt(storm, this.feed.time + 3) : { x: 0, z: 0, r: 40 };
+    const circle = storm ? circleAt(storm, this.feed.time + 3) : this.crowded();
     const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind && (k !== 'island-stands' || (circle.r > 24 && this.grounds === ISLAND)));
     const kind = kinds[Math.floor(random() * kinds.length)];
     return {

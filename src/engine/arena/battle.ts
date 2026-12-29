@@ -94,6 +94,12 @@ export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
 const WINDED = 2.8;
+/** Everybody races for the first weapon. */
+const RUSH = 5.6;
+/** Without a storm: when this many are left, they go for each other from wherever they are. */
+const FEW = 6;
+/** Without a storm: after this many seconds every blow gets harder, twice as hard after as many again, so that no fight goes on for ever. */
+const LONG = 80;
 /** The most that Running does, at 1000: this much faster while fleeing, and while after somebody who flees. */
 const FLEET = 0.08;
 /** Swing lengths, and when in the swing the blow lands. They match the clips in src/models/people/clips.ts. */
@@ -437,7 +443,7 @@ export class Arena {
     const { field, venue } = this, radius = venue.landsWithin(field, n);
     const roomy = Math.min(4, radius / Math.sqrt(n));
     this.round = 0;
-    this.storm = nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
+    this.storm = venue.storm && nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
     this.flights = [];
     this.supplies = [];
     for (const { kind, x, z, yaw } of venue.weapons(random, field, n)) this.supply(kind, x, z, yaw, 0);
@@ -487,10 +493,10 @@ export class Arena {
   }
 
   private weather(time: number) {
-    const s = this.storm!;
-    if (time < s.closedAt) return;
+    const s = this.storm;
+    if (!s || time < s.closedAt) return;
     this.round++;
-    this.storm = nextStorm(this.host.random, s.to, time, this.round, this.venue.storm);
+    this.storm = nextStorm(this.host.random, s.to, time, this.round, this.venue.storm!);
     // While it waits, crates come down inside the next circle for everyone to fight over.
     if (this.storm.to.r > 4 && this.left > 3) for (let k = 0; k < Math.min(6, Math.max(1, Math.floor(Math.sqrt(this.left) / 6))); k++) this.supply('crate', ...this.clearing(this.storm.to, 0, this.storm.to.r * 0.7), 0, time + CRATE_FALLS_FOR);
   }
@@ -577,16 +583,34 @@ export class Arena {
     this.forget(f);
   }
 
+  /** Where they can be for now. */
+  private safeFor(f: Fighter, time: number): Circle {
+    const s = this.storm;
+    if (!s) return this.field;
+    // Careful people leave for the next circle early, bold ones at the last moment.
+    const way = gap(s.to, f.c) - s.to.r;
+    return way > 0 && time > s.closesAt - (f.shy ? 9 : 4) - way * 0.15 ? s.to : s.from;
+  }
+
+  /** How far out people look for each other. Without a storm to drive them together they do it by themselves, closer the fewer there are. */
+  private roams(safe: Circle) { return this.storm ? Math.max(1, safe.r * 0.8) : Math.min(safe.r * 0.6, 5 + 2.6 * Math.sqrt(this.left)); }
+
+  /** From how far away they pick a foe. On an open floor the last few can't miss each other. */
+  private notices(f: Fighter, aim: Aim | undefined) {
+    if (!this.storm && this.left <= FEW) return this.field.r * 2;
+    // Out by the wall they have only eyes for the way back, unless somebody is right in front of them.
+    if (this.farOut(f)) return 3;
+    return aim ? aim.range : f.sight;
+  }
+  private farOut(f: Fighter) { return !this.storm && gap(f.c, this.field) > this.roams(this.field) + 6; }
+
   private think(f: Fighter, time: number) {
     const { random } = this.host;
     const { c } = f;
     f.thinkAt = time + between(random, 0.35, 0.7);
     if (f.pose === 'hide' && f.mode === 'hide' && this.near(c, 10, f)) f.lurked += 0.52;
-    const s = this.storm!;
-    // Careful people leave for the next circle early, bold ones at the last moment.
-    const way = gap(s.to, c) - s.to.r;
-    const safe = way > 0 && time > s.closesAt - (f.shy ? 9 : 4) - way * 0.15 ? s.to : s.from;
-    const outside = gap(safe, c) > Math.max(0.5, safe.r - 1);
+    const safe = this.safeFor(f, time);
+    const outside = this.storm !== null && gap(safe, c) > Math.max(0.5, safe.r - 1);
     if (outside && safe.r > 1) {
       if (f.mode !== 'flee') {
         const a = random() * Math.PI * 2, d = random() * safe.r * 0.6;
@@ -605,7 +629,7 @@ export class Arena {
     this.forget(f);
 
     const wanted = this.bestSupply(f, safe, time, this.dashing ? 8 : undefined);
-    const foe = this.nearestFoe(f, aim ? aim.range : f.sight);
+    const reach = this.notices(f, aim), foe = this.nearestFoe(f, reach);
     if (wanted && !(foe && gap(foe.c, c) < 3.5 && random() < 0.5 + c.temperament.bold / 250)) {
       f.mode = 'arm';
       f.supply = wanted;
@@ -623,10 +647,10 @@ export class Arena {
       if (foe && aim && this.sees(f, foe, aim)) { this.target(f, foe, aim.range); return; }
       if (this.hide(f, safe, 24)) return;
     }
-    if (foe) { this.target(f, foe, aim ? aim.range + 3 : undefined); this.keepAtIt(f, time, aim); return; }
-    if (f.mode !== 'roam' || gap(f.goal, c) < 1.5 || gap(f.goal, safe) > safe.r) {
+    if (foe) { this.target(f, foe, Math.max(reach, aim ? aim.range : 0) + 4); this.keepAtIt(f, time, aim); return; }
+    if (f.mode !== 'roam' || gap(f.goal, c) < 1.5 || gap(f.goal, safe) > (this.storm ? safe.r : this.roams(safe) + 1)) {
       f.mode = 'roam';
-      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * (this.venue.roams ?? 0.8)));
+      const [x, z] = this.clearing(safe, 0, this.roams(safe));
       f.goal = { x, z };
     }
   }
@@ -689,8 +713,10 @@ export class Arena {
   }
 
   /** Somewhere to run to, away from someone and still inside the circle. */
-  private wayOut(f: Fighter, from: { x: number; z: number }, safe: Circle) {
+  private wayOut(f: Fighter, from: { x: number; z: number }, all: Circle) {
     const { c, goal } = f;
+    // Without a storm they stay about where the others are, instead of running off to the wall.
+    const near = this.roams(all) + 12, safe = this.storm || gap(c, all) > near ? all : { ...all, r: near };
     const away = Math.atan2(c.x - from.x, c.z - from.z);
     // Keep going the same way for as long as it makes sense.
     const now = Math.atan2(goal.x - c.x, goal.z - c.z);
@@ -780,8 +806,8 @@ export class Arena {
 
   private fight(f: Fighter, time: number, dt: number) {
     const { c } = f;
-    const now = circleAt(this.storm!, time);
-    if (gap(now, c) > now.r) {
+    const now = this.storm && circleAt(this.storm, time);
+    if (now && gap(now, c) > now.r) {
       f.health -= stormHurts(this.round) * dt;
       if (f.health <= 0) { this.knockOut(f, null); return; }
     }
@@ -835,8 +861,10 @@ export class Arena {
       return;
     }
     const scared = f.mode === 'escape';
-    f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : f.mode === 'roam' ? 1.7 : 3.1 + f.form * 0.4;
-    f.pose = scared ? 'panic' : f.mode === 'roam' ? 'walk' : 'run';
+    // Out to the wall for a weapon, and back to where the others are.
+    const dash = f.mode === 'arm' && this.dashing, back = f.mode === 'roam' && this.farOut(f);
+    f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : dash ? RUSH + f.form * 0.4 : back ? SPRINT : f.mode === 'roam' ? 1.7 : 3.1 + f.form * 0.4;
+    f.pose = scared ? 'panic' : f.mode === 'roam' && !back ? 'walk' : 'run';
     // Good runners get away a little easier, and are a little harder to get away from.
     if (scared || (f.mode === 'hunt' && foe?.mode === 'escape')) {
       f.speed *= 1 + FLEET * (this.host.skill(c, 'Running') / MAX_SKILL);
@@ -923,7 +951,8 @@ export class Arena {
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
     const { random } = this.host;
-    o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
+    const late = this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG);
+    o.health -= (harm * late * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
     o.hitAt = time;
     if (o.mode === 'hide' || o.health < o.nerve) o.thinkAt = time;
