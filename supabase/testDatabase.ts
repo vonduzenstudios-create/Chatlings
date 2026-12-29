@@ -21,10 +21,11 @@ export async function testDatabase(): Promise<PGlite> {
   return db;
 }
 
-/** Runs one query the way Supabase does for a request: as a role, and as a signed-in person. */
-export async function ask<T = any>(db: PGlite, role: string, person: number, sql: string, values: unknown[] = []): Promise<T> {
+/** Runs one query the way Supabase does for a request: as a role, and as a signed-in person or with the headers of a page. */
+export async function ask<T = any>(db: PGlite, role: string, who: number | Record<string, string>, sql: string, values: unknown[] = []): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.query("select set_config('test.uid', $1, true)", [person ? uuid(person) : '']);
+    const [person, headers] = typeof who === 'number' ? [who, {}] : [0, who];
+    await tx.query("select set_config('test.uid', $1, true), set_config('request.headers', $2, true)", [person ? uuid(person) : '', JSON.stringify(headers)]);
     await tx.exec(`set local role ${role}`);
     const { rows } = await tx.query<{ answer: T }>(`select ${sql} as answer`, values);
     return rows[0]!.answer;
