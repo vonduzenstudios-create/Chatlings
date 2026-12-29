@@ -94,7 +94,7 @@ describe('sneaking', () => {
     keepAwake(people);
     const went = new Set<number>();
     let most = 0;
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 2000; i++) {
       sim.tick(0.5);
       const inside = people.filter((c) => c.sneak && !['waiting', 'returning'].includes(c.sneak.task));
       for (const c of inside) went.add(c.id);

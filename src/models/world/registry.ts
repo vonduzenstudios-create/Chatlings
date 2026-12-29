@@ -1,18 +1,22 @@
 import { cheeseArch } from './cheese';
+import { hurdle, trackArch } from './track';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
 import * as H from './houses';
+import * as Forge from './forge';
 import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
+import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
 import * as S from './square';
-import * as T from './trade';
+import * as Trade from './trade';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -55,7 +59,12 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }) },
   bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }) },
+  clinic: { build: M.clinic, tints: () => ({ secondary: 0x3f9a96, accent: 0xf7f4ea }) },
+  stretcher: { build: M.stretcher },
+  practice_mat: { build: M.practiceMat },
   kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }) },
+  forge: { build: Forge.forge, tints: () => ({ secondary: 0x4f5468, accent: 0x74492c }) },
+  forge_post: { build: Forge.forgePost },
   cook_pot: { build: K.cookPot },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },
@@ -132,6 +141,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   anvil: { build: P.anvil },
   banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
   cheese_arch: { build: cheeseArch },
+  hurdle: { build: hurdle },
+  track_arch: { build: trackArch },
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
@@ -150,9 +161,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
   timber_stack: { build: Q.timberStack },
   harbour_crane: { build: Q.harbourCrane },
   harbour_office: { build: Q.harbourOffice, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f6f73 }) },
-  quay: { build: T.quay },
-  trade_shed: { build: T.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
-  pack_table: { build: T.packTable },
+  quay: { build: Trade.quay },
+  trade_shed: { build: Trade.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
+  pack_table: { build: Trade.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },
@@ -165,4 +176,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   fishing_boat: { build: V.fishingBoat, tints: (r) => ({ ...painted(r), secondary: r.pick([0x2c4470, 0xb84a36, 0x2f8f93]) }) },
   ferry: { build: V.ferry, tints: () => ({ primary: 0x2c4470, secondary: 0xc8452f }) },
   handcart: { build: V.handcart },
+  library: { build: T.library, tints: () => ({ primary: 0xf0e2c2, secondary: 0x3f7f86, accent: 0xfaf5e8 }) },
+  bridge_span: { build: T.bridgeSpan },
+  bridge_ramp: { build: T.bridgeRamp },
+  sky_tower_base: { build: T.skyTowerBase, tints: urban },
+  sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely },
+  sky_tower_top: { build: T.skyTowerTop },
+  scaffold: { build: T.scaffold },
+  trestle: { build: T.trestle },
+  stone_blocks: { build: T.stoneBlocks },
+  plaque: { build: T.plaque },
 };

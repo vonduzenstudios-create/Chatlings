@@ -30,6 +30,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
+| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -88,7 +89,7 @@ Everything a character gets done gives experience, and experience gives them the
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `gather` adds some and `spend` uses some up. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
 
-Stone comes from the mine: every load of ore brings up a block or two along with it.
+Stone comes from the mine: every load of ore brings up a block or two along with it. Logs and stone go into whatever the town is building, see "What the town builds".
 
 ## Finds
 
@@ -101,6 +102,10 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
+
+### The town race
+
+`!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
 
 ## Prizes
 
@@ -155,6 +160,27 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - `!eat` is an errand like `!bank`: they eat and go back to what they were told to do. `fed` and `fedUntil` say how much faster they learn every skill, and until when.
 - The kitchen pays the cook half the price at once, and half of what the eater pays later. There is always a free bowl of soup.
 
+## Healing and the clinic
+
+`!heal` makes somebody a medic at the clinic, just west of the square. Between rescues they practise on straw dummies or mix medicine, for a small wage. That and every rescue teach Healing. The rules are in `src/engine/heal/clinic.ts`.
+
+- Somebody who has been knocked out in a street fight stays down for 2 to 4 minutes. As soon as the fight is over, the two medics who have waited longest run out with the stretcher, players before residents. They try to bring the patient round on the spot, which works more often the better they are, and otherwise carry them to a bed. With both ways most patients are up again within about a minute. A medic who is alone goes without the stretcher.
+- Each of them earns 12 to 30 coins for a rescue. Beginners drop their patient now and then, which costs a few seconds and nothing else.
+- Medics only set off when they will be quicker than waiting. While somebody is a medic on duty or a patient, `Character.care` is set and nothing else moves them; new orders wait until the rescue is over. An event may take anybody out of it at any time (`Clinic.leave`), and the others go back to their own lives from where they are.
+- In the beast attack some of those who land hard are out cold for 14 to 24 seconds. Defenders who are medics in everyday life look after them there, and if there are too few, the residents who know most about it do. Each person they get back into the fight counts for as much as 45 damage in the ranking. Their share is part of what `expected` in `beast.ts` was measured with.
+- The page draws a stretcher from `TownStatus.stretchers`: between two people who hold it, or on the ground.
+
+## Smithing and tools
+
+`src/engine/sim/smithing.ts` has everything smiths can make in `BLUEPRINTS`, with the level and the materials it takes. Add a row there and it works. `src/shared/tools.ts` says how much faster each tool is.
+
+- `!smith` first makes a better tool for themselves, then things they don't own yet, then whatever sells. Without ore or logs they work with the forge's scrap. A piece can crack, which costs a third of its ore and all of its logs.
+- A rod, axe or pick belongs to a character like money does: it isn't worn, never breaks, and only a better one replaces it. `toolBoost` is how much faster they gather. It does not count for the score in a contest.
+- Weapons they already own go to the arena's `rack`. When a crate is packed, a smith's weapon takes the place of an ordinary one of the same grade, so smiths change whose name is on it, not how strong the fighters are. `signed` puts the name in the ticker.
+- Armor and tools go on the `shelf`, where `!shop` buys one thing and goes back to work, an errand like `!bank`. Nobody spends more than half of what they have. The smith gets half of the price.
+- The shelf and the rack are saved with the town. Makers are kept by the key they are saved under.
+- The hammer, the sparks and the steam follow the clips `forge` and `quench`, and `src/engine/view/forge.ts` knows where the anvil and the tub are from a smith's feet. Whoever has no anvil of their own waits with empty hands.
+
 ## The trains
 
 Two trains go round the loop between town and the mountains, half a round apart. The mine can only be reached by train.
@@ -171,7 +197,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `abed` means in bed for the night. `asleep` is something else: a player who has said nothing for half an hour.
 - A player's order waits in `resume` until the morning. A message in the last few minutes keeps their character up, and any message gets them out of bed.
-- Players on their first day and a few residents have no home. They sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
+- Players on their first day and a few residents have no home. They sleep in the guest house once the town has built it. Until then they sleep in the places of `world.camp`, by the campfire on the beach, and stay up when those are full.
 
 ## The town plan
 
@@ -187,6 +213,15 @@ When you change any of it:
 - Gardens, lamps and meadow trees (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
 - `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+
+## Running
+
+`!run` sends someone to the start by the beach, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
+
+- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
+- Practice makes people walk faster everywhere: `strideOf` turns the skill into a stride, up to six tenths longer, and `Sim.hasten` applies it. In the arena it gives a small edge to whoever flees or gives chase (`FLEET` in `battle.ts`).
+- Where the track crosses the railway, `pack.ts` stops people in time. Nobody may ever fall or dawdle on the rails.
+- While the town race is on, whoever trains steps onto the grass and cheers.
 
 ## Mining
 
@@ -204,6 +239,29 @@ When you change any of it:
 - `src/engine/sim/places/forest.ts` lays out the trails and plants the trees, the common ones near the gate and the rare ones deep in. Trees that can be cut down are in `world.trees`, not in `world.placements`, because they come and go.
 - A tree falls towards its `yaw`, away from the people at it. `src/engine/view/woodland.ts` draws that with `tilt`, which any model in the field can use, and `src/engine/camera/timberShots.ts` finds a spot to film it from.
 - `status.felled` says which trees are down or about to be: `at` is when it topples, `CREAKS` before that it starts to creak, and `TOPPLES` after that it hits the ground.
+
+## Trade packs
+
+`!pack` sends someone to the trade post on the shore to tie up what they have gathered and carry it to a far-off land, where it sells for much more. `src/shared/packs.ts` has every pack (`GOODS`: what goes in, the level of Hauling it takes, what it is worth) and every land (`LANDS`: how far, how dangerous). `src/engine/sim/packs.ts` does the tying up, the selling and the prices, and `Sim.trade` sends people round.
+
+- People pick for themselves: the pack and land that pay best for what they have. Of each kind they use what they have most of. With nothing to sell, they carry a sack of mail and are paid for the way.
+- A pack is on `character.pack` from the moment it is tied up until it is sold. It is saved, and it stays with them through sleep and other commands: next time they are sent to `!pack`, they go on with it.
+- Someone with a pack walks slower, less so with a high Hauling skill. Nobody can rob them on the coast road.
+- A land pays less for a kind of pack when it gets too many of them, and more for the others. That wears off by half every 20 minutes and isn't saved.
+- To add a pack: a row in `GOODS` and a model in `src/models/people/packs.ts`. To add a land by road: a row in `LANDS` and a place, as in `places/villages.ts`.
+- For lands overseas, a ship does the carrying: `best(c, true)` and `start` and `finish` at the trade post, then `deliver` over there, or `lose` if the pack goes down with the ship.
+
+## What the town builds
+
+`!build` sends someone to the town's present project, where everybody's logs and stone go into one building. It rises piece by piece, and once it is finished it stays for good, with the names of its builders on a plaque.
+
+- `src/engine/sim/projects.ts` has the list (`PLANS`), what each one is good for, what a piece pays and how much a project takes. That grows with the number of players in town, so ten and a thousand of them both need about an hour. After the last one comes the sky tower, one floor after another, without an end.
+- Whoever has no logs or stone still helps, but at a quarter of the speed.
+- A finished project waits until no event is on, so that the main camera can come to see it (`src/engine/camera/projectShots.ts`).
+- `src/engine/sim/sites.ts` says where everything of a project stands and between which shares of the work each part rises. The world plan, the pictures and the cameras all read it. The land is kept free from the start, so nobody is ever in the way.
+- `src/engine/view/projects.ts` draws it. `field.grow` shows any model as far as it has been built (`src/models/world/growing.ts`): walls rise, and windows and beams appear once the building is high enough.
+- How far the town has got, and the plaques, are saved in `SavedTown`. Only the number of finished projects is kept, so add new ones after the last of `PLANS`. A town that is already on the sky tower would then take one of its floors for the new project, so think that through first.
+- What they do: people without a home sleep in the guest house, fishers go over the footbridge to Gull Island for bigger fish, the watchtower wears down the beast, the library makes everybody learn faster, and after every project the whole town learns faster for a while.
 
 ## The scrapyard
 

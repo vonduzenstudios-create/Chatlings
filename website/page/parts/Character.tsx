@@ -1,13 +1,13 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, inBed, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
 import { Medals } from './Medals';
 import { Portrait } from './Portrait';
-import { Skills } from './Skills';
+import { Level, Skills } from './Skills';
 import { Wardrobe } from './Wardrobe';
 
 const CONTACT = {
@@ -28,6 +28,8 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
   const looks = lookTab === null ? null : LOOK_TABS[lookTab]!;
   // Choosing a look or something to hold means putting the fishing rod down for a moment.
   const pose = looks || slot === 'held' ? { clip: 'idle' as const, tool: null } : pastime(c);
+  // The page may be newer than the town, which then says nothing about levels.
+  const known = c.level !== undefined;
   const asleep = c.asleep || inBed(c);
   const shown = { ...c.gear };
   for (const covering of looks?.off ?? []) shown[covering] = null;
@@ -40,13 +42,19 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
       <section class={asleep ? 'sky night' : 'sky'}>
         <div class="wide hero">
           <Portrait
-            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep, away: !looks && slot === 'back', close: looks?.close ?? false, ...pose }}
+            look={{ id: c.id, appearance: c.appearance, gear: shown, asleep, away: !looks && slot === 'back', close: looks?.close ?? false, pack: looks || slot === 'back' ? null : packShown(c), ...pose }}
             label={`${c.name}, wearing ${wearing.length ? wearing.join(', ') : 'their own clothes'}`}
           />
           <div class="intro">
             <div>
-              <h1>{c.name}</h1>
+              <h1>{c.name}{known && <span class="badge" role="img" aria-label={`Level ${c.level}`}><Level value={c.level} /></span>}</h1>
               <p class="lead">{born(c.age)}</p>
+              {known && (
+                <div class="xp">
+                  <div class="xp-track"><div style={{ width: `${(c.xp.have / c.xp.need) * 100}%` }} /></div>
+                  <span>{number(c.xp.have)} of {number(c.xp.need)} experience to level {number(c.level + 1)}</span>
+                </div>
+              )}
               <p class="purse">
                 <span><strong>{number(c.coins)}</strong> {c.coins === 1 ? 'coin' : 'coins'} carried</span>
                 <span><strong>{number(c.banked)}</strong> in the bank</span>

@@ -9,6 +9,8 @@ import type { Scene } from './scene';
 export { RemoteFeed } from './remoteFeed';
 export type { Scene } from './scene';
 import { Sim } from './sim/sim';
+import { PLANS } from './sim/projects';
+import { SITES, towerHeight } from './sim/sites';
 import { makeWorld } from './sim/world';
 import { Stage } from './view/stage';
 import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt } from './sim/climate';
@@ -84,6 +86,11 @@ export class Show implements StreamSource {
     director.update(dt, moments, status);
     const { shot, kind, subjects } = { shot: director.shotNumber, ...director.showing('main') };
     if (shot !== this.shot && kind === 'loot') stage.reveal(subjects[0], feed.time);
+    if (shot !== this.shot && kind === 'built' && status.project) {
+      const { built } = status.project, { x, y, z, h } = SITES[PLANS[built - 1]?.id ?? 'skytower'], centre = { x, y, z };
+      stage.celebration.fireworks({ x, z, y: y + (built > PLANS.length ? towerHeight(built - PLANS.length) : h) }, feed.time + 0.5, 8, 16);
+      stage.celebration.confetti(centre, feed.time, 5, 600, 14);
+    }
     this.shot = shot;
     stage.update(townDt, feed.time, feed.people, feed.others, status, [director.mainCamera.position, director.altCamera.position]);
     const age = feed.time - status.opened;
@@ -91,7 +98,7 @@ export class Show implements StreamSource {
       time: feed.time, dayTime: dayTimeAt(age), season: capital(seasonAt(age)), weather: aboutWeather(stage.cleared ? 'clear' : weatherKindAt(age)).name,
       main: director.info('main', dt), alt: director.info('alt', dt),
       title: director.title(),
-      upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), foe: director.seaBattle && foeOf(director.seaBattle, status), population: status.population,
+      upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), foe: director.seaBattle && foeOf(director.seaBattle, status), population: status.population, project: status.project,
     };
   }
 

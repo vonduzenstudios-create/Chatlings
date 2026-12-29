@@ -29,6 +29,7 @@ export function Wardrobe({ character: c, slot, onSlot, onWear }: {
             <Picture slot={slot} id={id} character={c} />
             <span class="item-name">{id ? capital(ITEMS[id].name) : words.own}</span>
             <span class={`grade ${id ? ITEMS[id].grade.toLowerCase() : ''}`}>{id ? ITEMS[id].grade : 'Always theirs'}</span>
+            {id && c.makers[id] && <span class="maker">Made by {c.makers[id]}</span>}
             {id && ITEMS[id].effect && <span class="effect">{ITEMS[id].effect}</span>}
           </button>
         ))}

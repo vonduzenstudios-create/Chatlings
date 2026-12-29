@@ -6,10 +6,13 @@ import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
+import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
+import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
+import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
 import type { TreePlan } from './woodland';
 
@@ -28,7 +31,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -50,6 +53,10 @@ export interface World {
   homes: number[];
   /** The front door of the boarding house at the mine. */
   boardingHouse: number;
+  /** Path nodes beside the running track, at even distances from the start line. */
+  lap: number[];
+  /** The front door of the guest house, whether the town has built it yet or not. */
+  guestHouse: number;
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
   blockers: Blocker[];
@@ -95,7 +102,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], depot: [], saltmere: [], barleywick: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -105,8 +112,9 @@ export function makeWorld(seed = 7): World {
     nodes[unused] = { id: unused, x, y, z, road, links: [] };
     return unused++;
   };
-  const link = (a: number, b: number) => {
-    const cost = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z);
+  /** `rough` makes a way seem longer than it is, for one that people should only take when they have to. */
+  const link = (a: number, b: number, rough = 1) => {
+    const cost = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) * rough;
     nodes[a].links.push({ to: b, cost });
     nodes[b].links.push({ to: a, cost });
   };
@@ -344,7 +352,7 @@ export function makeWorld(seed = 7): World {
   // Lying with their feet to the fire, between the path along the sand and the water.
   for (const column of [0, 1, 2]) for (const dz of [0, 1.45, -1.3]) for (const side of [-1, 1])
     campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
-  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 43.6 + r() * 1.6, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
 
   // Waiting for the bus, and goods beside the platform.
   put('bus_stop', 9, 31.2, { yaw: Math.PI });
@@ -394,10 +402,11 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toDepot, toSaltmere, toBarleywick] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
+  link(streetAt(-24, PLOTS.clinic.gate.z), toClinic);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
   // The coast road: along the sand to the trade post, and from both ends of the beach to the lands far away.
   const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
@@ -406,14 +415,35 @@ export function makeWorld(seed = 7): World {
   const coastRoad = (from: number, to: number, through: [x: number, z: number][]) => {
     const made = through.map(([x, z]) => node(x, z, groundHeight(x, z) + 0.05));
     [...made, to].forEach((n, i) => link(i ? made[i - 1] : from, n));
-    tracks.push({ points: [from, ...made, to].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+    // The last stretch, over the village green to the trader, is the way people walk there anyway.
+    const green = nodes[to].links.map((l) => l.to).find((n) => n !== made.at(-1))!, counter = nodes[green].links.map((l) => l.to).find((n) => n !== to)!;
+    tracks.push({ points: [from, ...made, to, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
     return made;
   };
-  coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
+  const westwards = coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
   // On the way it passes the harbour and the shipyard.
-  const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.8], [95, 43.9], [107, 43.4], [118, 44], [133, 44.6], [148, 44.4], [162, 43.4], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
-  link(east[3], toHarbour);
-  link(east[6], toShipyard);
+  const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+  link(east[4], toHarbour);
+  link(east[7], toShipyard);
+
+  link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
+
+  // What the town builds together. The footbridge will start beside the coast road in the west.
+  link(streetAt(-69, 16), toGuestHouse);
+  const bedroom = MODELS.boarding_house.anchors.door[0];
+  const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
+  link(toGuestHouse, guestHouse);
+  link(streetAt(84, 19.2), toWatchtower);
+  link(streetAt(45.5, -1), toLibrary);
+  link(track(streetAt(-57, -28), [{ x: -57, z: -41 }, { x: -63, z: -51 }, { x: -73, z: -59.5 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
+  for (const n of westwards) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
+  let deck = toBridge;
+  for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
+    const n = node(BRIDGE.x, z, z < BRIDGE.z0 - 1 ? -0.3 : BRIDGE.y);
+    link(deck, n);
+    deck = n;
+  }
+  link(deck, toIsland);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
@@ -437,6 +467,8 @@ export function makeWorld(seed = 7): World {
   for (const a of [0.5, 2.1, 3.9, 5.4]) put('bench', green.x + Math.sin(a) * 4.4, green.z + Math.cos(a) * 4.4, { yaw: a + Math.PI });
   link(track(streetAt(8, -37), [{ x: 14.5, z: -36.4 }, { x: 22, z: -40.4 }, { x: 30, z: -40.6 }, { x: 32.4, z: -33 }, { x: 31.4, z: -25 }], 0, 2).at(-1)!, streetAt(31, -21));
 
+  const lap = buildTrack({ put, node, link, streetAt, nodes, placements, tracks, spots: spots.track });
+
   // Everybody has said where they join the streets, so now those can be linked up. Bends get points in between, to follow them closely.
   STREETS.forEach(({ line }, i) => {
     const row = stops[i].sort((a, b) => a.s - b.s);
@@ -456,7 +488,7 @@ export function makeWorld(seed = 7): World {
 
   plantGreenery({ r, put, nodes, homes, tracks });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, tracks, blockers: [...placements.flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */
@@ -464,7 +496,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   const taken: { x: number; z: number; room: number }[] = [];
   const paths = [...tracks.map((t) => t.points), ...homes.map((h) => [nodes[h], nodes[nodes[h].links[0].to]])];
   const isFree = (x: number, z: number, room: number) => {
-    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || onPlatform(x, z, 1.5 + room)) return false;
+    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || onPlatform(x, z, 1.5 + room)) return false;
     // The square with the hall behind it, the dojo and its yard, and the bus stop.
     if ((Math.abs(x) < 20.4 && z > -17 && z < 26) || (Math.abs(x - 36) < 9.8 && z > 1 && z < 26) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
     for (const [, model, hx, hz, yaw] of HOUSES) {
@@ -542,6 +574,16 @@ function toBlocker(p: Placement): Blocker[] {
   }
   // The front of the kitchen is open, so just its back wall blocks the view.
   if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
+  // So does that of the clinic, which faces east, and its roof.
+  if (p.model === 'clinic') {
+    const side = { z0: p.z - m.w / 2, z1: p.z + m.w / 2, h: p.y + 4.7 };
+    return [{ ...side, x0: p.x - m.d / 2, x1: p.x - m.d / 2 + 0.6 }, { ...side, x0: p.x - m.d / 2, x1: p.x + m.d / 2, from: p.y + 3.1 }];
+  }
+  // The forge is open in front as well. Its roof hides whoever is under it from above.
+  if (p.model === 'forge') return [
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 1, h: p.y + 7.2 },
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - 1, z1: p.z + 3, from: p.y + 3.2, h: p.y + 6 },
+  ];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

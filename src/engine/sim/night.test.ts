@@ -38,6 +38,16 @@ describe('at night', () => {
     expect(sim.characters.filter((c) => c.abed && !c.brawl)).toHaveLength(0);
   });
 
+  it('somebody in the middle of a game can be told to go to bed after it', () => {
+    const { sim, c } = fisher();
+    // A game carries them about, so they are on no path.
+    c.game = {} as NonNullable<typeof c.game>;
+    c.lastNode = -1;
+    say(sim, 'Dan', 'home');
+    expect(c.activity).toBe('home');
+    expect(c.abed).toBe(true);
+  });
+
   /** A player with a house who has been told to fish, and is not one of those who stay up. */
   const fisher = (name = 'Dan') => {
     const sim = new Sim({ residents: 0 });

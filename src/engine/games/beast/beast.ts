@@ -5,9 +5,11 @@ import { SHOTS } from '../../arena/weapons';
 import { between, pick, pickWeighted } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
+import { WATCHTOWER_HURTS } from '../../sim/projects';
 import { RAIL } from '../../sim/rail';
 import { inSquare, PIER, PLATFORM, RAIL_Z, sandHeight, SHORE_Z } from '../../sim/world';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import type { Character } from '../../sim/character';
 import { armFor, farPost, NEAR_MOST, nearPost, type Defender, type Task } from './defender';
 import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R, LIMBS, NORTH, START_Z, toBeast, toWorld, wayLeft, type Act, type BeastFacts, type Placed } from './moves';
 
@@ -22,8 +24,8 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
 
 /** Damage that people do between them by the time it reaches the monument, for each of them.
  * In a big crowd more of them stand at the back and throw things, above all once its feet are full, so each does a little less.
- * Measured over many attacks: with this, the town wins about three in four. */
-export const expected = (n: number) => 392 - 28 * Math.log(Math.max(2, Math.min(n, 10_000))) - 24 * Math.min(1, Math.max(0, Math.log(n / 150)));
+ * Measured over many attacks, with the medics at work: the town wins about three in four. */
+export const expected = (n: number) => 342 - 22 * Math.log(Math.max(2, Math.min(n, 10_000))) - 32 * Math.min(1, Math.max(0, Math.log(n / 150)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
 const TOUGH = [0.86, 1.12] as const;
 /** What the best fighter there could be does on top of what a beginner does. */
@@ -50,6 +52,17 @@ const FALLS = BEAST.clips.collapse.seconds;
 const LIES_FOR = 8.4, WALKS_OFF_FOR = 11;
 const PACE = 0.62;
 const LIE = [0.5, 1.5] as const, GET_UP = 2.4;
+
+// --- Medics -----------------------------------------------------------------
+
+/** Chance to be out cold after a hard landing, and for how long if no medic comes. */
+const OUT_COLD = 0.3, COLD = [14, 24] as const;
+/** One in so many defenders is a medic at least, and one in so many at most. */
+const ONE_IN = 22, MOST_ONE_IN = 5;
+/** Seconds that a beginner and a master need, and how far off they notice somebody. */
+const TEND = [3.6, 1.6] as const, NOTICED = 34;
+/** What it counts for in the ranking to get somebody back into the fight, in damage. */
+const REVIVAL = 45;
 const SPOTS_EVERY = 0.5;
 
 /** Everyone wades from here on, up to their neck. */
@@ -98,6 +111,9 @@ export class BeastAttack implements Game {
   private nextLeap: number;
   private steps = 0;
   private near = 0;
+  private medics = 0;
+  /** The last medic who went to each of them. */
+  private helpers = new Map<Defender, Defender>();
   private distant = 0;
   private flights: { d: Defender; metres: number }[] = [];
   /** Which spot titles have had their turn. */
@@ -108,7 +124,7 @@ export class BeastAttack implements Game {
   constructor(private host: GameHost, players: readonly Player[], private each = expected) {
     const { time, random } = host;
     this.partAt = time;
-    this.toughness = between(random, ...TOUGH);
+    this.toughness = between(random, ...TOUGH) * (host.watchtower ? 1 - WATCHTOWER_HURTS : 1);
     this.charges = between(random, 0.35, 0.65);
     this.nextLeap = time + OPENING + between(random, 8, 14);
     const stand = { x: 0, z: START_Z, yaw: NORTH };
@@ -118,6 +134,7 @@ export class BeastAttack implements Game {
     this.push('idle', 2.2, stand);
     this.push('swipe', BEAST.clips.swipe.seconds, stand);
     for (const p of players) this.add(p);
+    this.callMedics();
   }
 
   get left() { return this.all.length; }
@@ -125,13 +142,16 @@ export class BeastAttack implements Game {
   add(p: Player) {
     const { random, time } = this.host;
     const own = p.c.gear.held;
+    // Whoever is a medic in everyday life is one here too, up to a point.
+    const medic = p.c.activity === 'heal' && this.medics < Math.max(1, Math.ceil((this.all.length + 1) / MOST_ONE_IN));
     // About a quarter keep their distance, and everybody for whom there is no room at its feet.
-    const distant = this.near >= NEAR_MOST || (this.near > this.distant * 3 + 2);
+    const distant = medic || this.near >= NEAR_MOST || (this.near > this.distant * 3 + 2);
     const { held, aim } = armFor(random, own, distant);
     p.held = held;
     p.doing = 'staring at something in the sea';
+    if (medic) this.medics++;
     this.all.push({
-      p, task: 'watch', since: time, until: time + OPENING + random() * 1.1, aim, post: distant ? farPost(random, 0, 1) : nearPost(random, this.near), legs: between(random, 4.1, 5.2),
+      p, medic, patient: null, revived: 0, cold: false, task: 'watch', since: time, until: time + OPENING + random() * 1.1, aim, post: distant ? farPost(random, 0, 1) : nearPost(random, this.near), legs: between(random, 4.1, 5.2),
       damage: 0, landsAt: 0, leavesAt: 0, flight: null, furthest: 0, thrown: 0, seat: -1, push: { x: 0, z: 0 },
     });
     if (distant) this.distant++; else this.near++;
@@ -348,6 +368,31 @@ export class BeastAttack implements Game {
     if (metres > 20 && c.userId) host.tell(lineFor(c), [c], `was sent flying ${Math.round(metres)} metres by the beast`, { group: 'flung', plural: 'were sent flying by the beast' });
   }
 
+  /** If too few medics have come, the residents who know most about it take a bag along. */
+  private callMedics() {
+    const wanted = Math.ceil(this.all.length / ONE_IN) - this.medics;
+    if (wanted <= 0) return;
+    const skill = (d: Defender) => this.host.skill(d.p.c, 'Healing');
+    for (const d of this.all.filter((o) => !o.medic && !o.p.c.userId).sort((a, b) => skill(b) - skill(a)).slice(0, wanted)) {
+      d.medic = true;
+      this.medics++;
+    }
+  }
+
+  /** Is a medic with them already, or on the way? */
+  private isHelped(d: Defender) { return this.helpers.get(d)?.patient === d; }
+
+  /** The nearest one who is out cold and has nobody with them yet. */
+  private toHelp({ p: { c } }: Defender): Defender | null {
+    let best: Defender | null = null, least = NOTICED;
+    for (const o of this.all) {
+      if (o.task !== 'lie' || !o.cold || o.p.task !== 'playing' || o.p.c.z > SHORE_Z + 6) continue;
+      const off = far(o.p.c, c);
+      if (off < least && !this.isHelped(o)) [best, least] = [o, off];
+    }
+    return best;
+  }
+
   private mayLand(x: number, z: number) {
     if (Math.abs(x) > 71 || z < 1 || z > 71) return false;
     return !(z > 43 && Math.abs(x - PIER.x) < 3.5) && !this.host.ground.isTaken({ x, z });
@@ -365,6 +410,8 @@ export class BeastAttack implements Game {
     d.since = this.host.time;
     d.until = until;
     d.landsAt = d.leavesAt = 0;
+    // Whatever takes a medic away, somebody else may go now.
+    if (d.patient && task !== 'seek' && task !== 'tend') d.patient = null;
   }
 
   private goal(d: Defender, b: Placed): { x: number; z: number } {
@@ -440,6 +487,7 @@ export class BeastAttack implements Game {
       case 'ready': {
         const at = this.goal(d, b);
         const off = far(c, at);
+        if (d.medic && time >= d.until && this.part !== 'rise' && this.help(d)) break;
         const there = this.go(d, at.x, at.z, off > 6 ? d.legs : Math.min(d.legs, 2.4 + off * 0.5), dt, p.pose === 'run' ? 0.4 : 1.1);
         if (!there) { p.pose = p.speed > 2.6 ? 'run' : 'walk'; break; }
         p.speed = 0;
@@ -447,6 +495,7 @@ export class BeastAttack implements Game {
         // A shout of courage now and then.
         p.pose = d.aim ? 'stand' : Math.sin(time * 0.9 + c.id * 2.4) > 0.8 ? 'cheer' : 'guard';
         if (time < d.until || this.part === 'rise') break;
+        if (d.medic && this.help(d)) break;
         if (d.aim) {
           const { takes, leaves } = SHOTS[d.aim.pose];
           this.set(d, 'shoot', time + takes);
@@ -510,7 +559,10 @@ export class BeastAttack implements Game {
         p.speed = 0;
         p.pose = 'floored';
         p.doing = 'lying flat on their back';
-        this.set(d, 'lie', time + between(random, ...LIE));
+        d.cold = random() < OUT_COLD;
+        if (d.cold) p.doing = 'out cold';
+        const [least, most] = d.cold ? COLD : LIE;
+        this.set(d, 'lie', time + between(random, least, most));
         break;
       }
       case 'lie':
@@ -525,6 +577,35 @@ export class BeastAttack implements Game {
         if (d.post.near) d.post = { ...d.post, limb: Math.floor(random() * LIMBS.length) };
         this.set(d, 'ready', time);
         break;
+      case 'seek': {
+        const o = d.patient!, { c: { x, z, heading } } = o.p;
+        if (o.task !== 'lie' || time > d.until) { this.backIn(d); break; }
+        // Beside their middle, on whichever side is nearer.
+        const middle = { x: x - Math.sin(heading) * 0.85, z: z - Math.cos(heading) * 0.85 };
+        const side = (c.x - middle.x) * Math.cos(heading) - (c.z - middle.z) * Math.sin(heading) < 0 ? -0.7 : 0.7;
+        const there = this.go(d, middle.x + Math.cos(heading) * side, middle.z - Math.sin(heading) * side, d.legs + 0.4, dt, 0.35);
+        p.pose = 'medic-run';
+        if (!there) break;
+        p.speed = 0;
+        const know = Math.sqrt(host.skill(c, 'Healing') / MAX_SKILL);
+        this.set(d, 'tend', time + TEND[0] + (TEND[1] - TEND[0]) * know);
+        o.until = Math.max(o.until, d.until + 0.1);
+        p.doing = `patching up ${o.p.c.name}`;
+        break;
+      }
+      case 'tend': {
+        const o = d.patient!, { c: { x, z, heading } } = o.p;
+        p.pose = 'tend';
+        this.face(d, x - Math.sin(heading) * 0.85, z - Math.cos(heading) * 0.85, dt);
+        if (o.task !== 'lie') { this.backIn(d); break; }
+        if (time < d.until) break;
+        this.set(o, 'rise', time + GET_UP);
+        d.revived++;
+        host.gain(c, 'Healing', 0.25);
+        if (c.userId || o.p.c.userId) host.tell(PRIORITY.progress, [c], `got ${o.p.c.name} back into the fight against the beast`, { group: 'revived', plural: 'got people back into the fight against the beast' });
+        this.backIn(d);
+        break;
+      }
       case 'stumble':
         p.pose = 'hit';
         if (time >= d.until) this.set(d, 'ready', time + random() * 0.6);
@@ -588,6 +669,23 @@ export class BeastAttack implements Game {
         if (time >= d.until) this.set(d, 'ready', time);
       }
     }
+  }
+
+  private help(d: Defender): boolean {
+    // Looking round now and then is enough.
+    if ((this.steps + d.p.c.id) % 4) return false;
+    const o = this.toHelp(d);
+    if (!o) return false;
+    this.set(d, 'seek', this.host.time + 14);
+    d.patient = o;
+    this.helpers.set(o, d);
+    d.p.doing = `running to help ${o.p.c.name}`;
+    return true;
+  }
+
+  private backIn(d: Defender) {
+    this.set(d, 'ready', this.host.time);
+    d.p.doing = 'fighting the beast';
   }
 
   private isUnder(d: Defender, b: Placed) {
@@ -694,7 +792,7 @@ export class BeastAttack implements Game {
     const age = time - this.partAt;
     for (const d of this.all) {
       if (d === this.champion || d.p.task !== 'playing') continue;
-      const free = d.task === 'ready' || d.task === 'dash' || d.task === 'strike' || d.task === 'shoot' || d.task === 'stumble' || d.task === 'blown' || d.task === 'watch' || (d.task === 'party' && age < FALLS);
+      const free = d.task === 'ready' || d.task === 'dash' || d.task === 'strike' || d.task === 'shoot' || d.task === 'stumble' || d.task === 'blown' || d.task === 'seek' || d.task === 'tend' || d.task === 'watch' || (d.task === 'party' && age < FALLS);
       if (free && this.isUnder(d, b)) this.set(d, 'clear', time + 6);
       else if (free && d.task !== 'party') this.set(d, 'party', Infinity);
       // Those who were too slow.
@@ -703,7 +801,7 @@ export class BeastAttack implements Game {
         if (Math.abs(at.x) < 8.5 && at.z > -17 && at.z < 12.5) this.fling(d, Math.atan2(at.x, at.z * 0.5) + b.yaw, between(random, 11, 17), between(random, 2, 4));
       }
     }
-    if (!this.champion && age > 3.6) {
+    if (!this.champion && age > 3.6 && time < this.leaves! - 1.4) {
       // Whoever gets the gold medal.
       const [[best]] = this.places();
       const d = this.all.find((o) => o.p.c === best)!;
@@ -740,7 +838,7 @@ export class BeastAttack implements Game {
   }
 
   private places() {
-    return [...this.all].sort((a, b) => b.damage - a.damage || b.furthest - a.furthest || a.p.c.id - b.p.c.id).map((d) => [d.p.c]);
+    return [...this.all].sort((a, b) => worthOf(b) - worthOf(a) || b.furthest - a.furthest || a.p.c.id - b.p.c.id).map((d) => [d.p.c]);
   }
 
   private finish() {
@@ -751,12 +849,17 @@ export class BeastAttack implements Game {
     const places = this.places(), [[star]] = places;
     this.result = this.lost
       ? { places, won: "couldn't stop the beast", note: '', together: 'The beast got through', lost: true }
-      : { places, won: 'beat the beast', note: `${star.name} hit it the hardest`, together: 'The town wins' };
+      : { places, won: 'beat the beast', note: this.creditTo(star), together: 'The town wins' };
     for (const d of this.all) for (const s of SKILLS) host.gain(d.p.c, s, 1.5);
     if (this.lastBlow) host.tell(PRIORITY.big, [this.lastBlow.p.c], 'struck the last blow against the beast');
     const [best] = this.flights;
     if (best) host.tell(lineFor(best.d.p.c), [best.d.p.c], `flew further than anyone, ${metres(best.metres)}`);
     if (this.lost) for (const d of this.all) if (d.task !== 'fly' && d.task !== 'lie' && d.task !== 'rise') this.set(d, 'party', Infinity);
+  }
+
+  private creditTo(star: Character) {
+    const { damage, revived } = this.all.find((d) => d.p.c === star)!;
+    return this.all.some((d) => d.damage > damage) ? `${star.name} got ${revived} ${revived === 1 ? 'person' : 'people'} back into the fight` : `${star.name} hit it the hardest`;
   }
 
   // --- Telling the cameras and the screen ---------------------------------------
@@ -781,6 +884,7 @@ export class BeastAttack implements Game {
       } else if (d.task === 'lie' && c.z > SHORE_Z + 2) add('splash', 40, `${name} landed in the sea`);
       else if (d === best && d.damage > 0) add('best', 46, `${name} has hit it the hardest so far`);
       else if (d.task === 'strike' || d.task === 'dash') { if (c.userId || shown++ < 8) add('fight', 36, `${name} is going for its ${(d.post as { limb: number }).limb < 2 ? 'fist' : 'foot'}`); }
+      else if (d.task === 'tend') add('medic', 47, `${name} is patching up ${d.patient!.p.c.name}`);
       else if (d.task === 'shoot' && (c.userId || shown++ < 8)) add('shoot', 34, `${name} is aiming for its head`);
     }
     if (this.charging && time < this.charging.until && time > this.charging.at - 1.2) spots.push({ kind: 'charge', subjects: [this.closest(toWorld(b, 0, 12)).id], score: 95, caption: 'The beast is charging', title: { text: "It's charging", note: 'Out of the way!' } });
@@ -792,15 +896,16 @@ export class BeastAttack implements Game {
     const { z } = this.beast;
     const left = Math.ceil(wayLeft(z)), share = Math.ceil(this.share * 100);
     const who = (d: Defender) => ({ name: d.p.c.name, player: d.p.c.userId !== null });
-    const ranked = this.places();
-    const byId = new Map(this.all.map((d) => [d.p.c.id, d]));
+    const ranked = this.all.filter((d) => d.damage > 0).sort((a, b) => b.damage - a.damage).slice(0, 5);
+    const medics = this.all.filter((d) => d.revived > 0).sort((a, b) => b.revived - a.revived).slice(0, 3);
     const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '';
     return {
       name: 'Beast attack', value: over ? 'Over' : this.part === 'rise' ? this.all.length.toLocaleString('en') : `${share}%`,
       note: over || (this.part === 'rise' ? 'Here it comes' : `${left} m to the square`), until: over ? '' : this.part === 'rise' ? 'defenders' : 'health left',
       blocks: [
-        { heading: 'Hit it the hardest', rows: ranked.slice(0, 5).map(([c]) => byId.get(c.id)!).filter((d) => d.damage > 0).map((d, i) => ({ rank: String(i + 1), ...who(d), text: Math.round(d.damage).toLocaleString('en') })) },
+        { heading: 'Hit it the hardest', rows: ranked.map((d, i) => ({ rank: String(i + 1), ...who(d), text: Math.round(d.damage).toLocaleString('en') })) },
         { heading: 'Flew the furthest', rows: this.flights.map(({ d, metres }) => ({ ...who(d), text: `${Math.round(metres)} m` })) },
+        ...(medics.length ? [{ heading: 'Got others back up', rows: medics.map((d) => ({ ...who(d), text: String(d.revived) })) }] : []),
       ],
       bar: this.part === 'rise' || this.result ? undefined : {
         name: 'The beast', value: this.share, text: `${Math.ceil(this.health).toLocaleString('en')} health`,
@@ -813,6 +918,9 @@ export class BeastAttack implements Game {
     return { acts: this.acts, health: this.health, most: this.most, leaves: this.leaves, champion: this.champion?.p.c.id ?? null, lost: this.lost, train: this.train, finisher: this.lastBlow?.p.c.name ?? null };
   }
 }
+
+/** What somebody has done for the town. */
+export const worthOf = (d: Defender) => d.damage + d.revived * REVIVAL;
 
 // --- The beach, where everybody waits -----------------------------------------
 

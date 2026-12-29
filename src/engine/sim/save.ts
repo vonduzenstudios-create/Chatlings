@@ -1,9 +1,11 @@
-import { GOODS, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pack, type Skill, type Slot, type Temperament } from '../../shared';
+import { GOODS, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { SavedFleet } from '../sea/sea';
 import type { Character } from './character';
+import type { SavedProjects } from './projects';
 import { xpFromSkills } from './skills';
 import { gearAfter } from './loot';
+import type { SavedForge } from './smithing';
 
 /**
  * What is kept of a character while the town is off. Times count from when the town first opened, over all its runs,
@@ -23,6 +25,8 @@ export interface SavedCharacter {
   numbers: Partial<Record<PlainNumber, number>>;
   materials: Materials;
   pack?: Pack | null;
+  tools: Tools;
+  makers: Partial<Record<ItemId, string>>;
   bestArenaFinish: number | null;
   medals: Medals;
   /** Their last meal, if it still does them good. */
@@ -46,13 +50,17 @@ export interface SavedTown {
   age: number;
   /** The ships in the harbour, and the one that is being built. */
   fleet?: SavedFleet;
+  /** What smiths made that nobody has bought or fought with yet. */
+  forge?: SavedForge;
+  /** What the town has built together, and how far it is with the next thing. */
+  projects?: SavedProjects;
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'bestLap', 'laid', 'laidFor'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true, pack: true, sail: true, ship: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true };
 
 /** Residents have no account, but there is only one of each name. */
 export const keyOf = (c: Pick<Character, 'userId' | 'name'>) => c.userId ?? `resident:${c.name}`;
@@ -61,7 +69,7 @@ const round = (n: number, digits = 0) => Math.round(n * 10 ** digits) / 10 ** di
 const rounded = <K extends string>(numbers: Partial<Record<K, number>>, digits: number) =>
   Object.fromEntries(Object.entries<number>(numbers as Record<K, number>).map(([k, n]) => [k, round(n, digits)])) as Record<K, number>;
 /** The database refuses text with half a character in it, and one such name would hold up everybody's save. */
-const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+export const whole = (text: string) => text.replace(/\0|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 
 /** `opened` is when the town first opened, on the town's present clock: 0 or before. */
 export function pack(c: Character, opened: number, now: number, bonds: Record<string, number>): SavedCharacter {
@@ -71,9 +79,11 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     temperament: rounded(c.temperament, 1), skills: { ...c.skills }, progress: rounded(c.progress, 3),
     numbers: Object.fromEntries(PLAIN_NUMBERS.map((k) => [k, c[k]])),
     materials: { ...c.materials }, pack: c.pack && { ...c.pack },
+    tools: Object.fromEntries(Object.entries(c.tools).map(([kind, t]) => [kind, { ...t, maker: whole(t.maker) }])),
+    makers: Object.fromEntries(Object.entries(c.makers).map(([id, name]) => [id, whole(name)])),
     bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, home: c.home,
-    // Whoever is in bed or at a meal is saved as busy with what they will go back to. The counter is empty when the town opens again.
-    ...(c.activity === 'eat' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
+    // Whoever is in bed or at a meal or the shop is saved as busy with what they will go back to. The counter is empty when the town opens again.
+    ...(c.activity === 'eat' || c.activity === 'shop' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
       : { activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null) }),
     // Residents never sleep, so theirs only counts up.
     fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,
@@ -119,6 +129,12 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
   }
   const p = saved.pack;
   c.pack = p && Object.hasOwn(GOODS, p.goods) && Object.hasOwn(LANDS, p.to) ? { goods: p.goods, value: number(p.value, 0, 0), to: p.to } : null;
+  c.tools = {};
+  for (const kind of TOOL_KINDS) {
+    const t = saved.tools?.[kind];
+    if (t && isToolMetal(t.metal)) c.tools[kind] = { kind, metal: t.metal, fine: t.fine === true, maker: String(t.maker ?? '') };
+  }
+  c.makers = Object.fromEntries(Object.entries(saved.makers ?? {}).filter(([id, name]) => c.owned.has(id as ItemId) && typeof name === 'string'));
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
   [c.fed, c.fedUntil] = [number(saved.fed?.boost, 0, 0, 1), number(saved.fed?.until, -Infinity) + opened];
   for (const m of MEDALS) c.medals[m] = Math.floor(number(saved.medals?.[m], 0, 0));

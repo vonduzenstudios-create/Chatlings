@@ -2,9 +2,10 @@ import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
-  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship'
-  | 'mine' | 'chop' | 'build' | 'explore' | 'arena' | 'defend'
-  | 'hide' | 'cheese' | 'ice' | 'chairs';
+  | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
+  | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
+  | 'hide' | 'cheese' | 'ice' | 'chairs'
+  | 'run' | 'race';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -27,9 +28,12 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   pack: { ready: true, activity: 'pack', help: 'Pack up what you gathered, sell it in a far-off land' },
   sail: { ready: true, activity: 'sail', help: 'Join a crew, take a pack overseas and fight off whatever comes' },
   ship: { ready: true, activity: 'ship', help: 'Help build the next ship at the shipyard' },
+  heal: { ready: true, activity: 'heal', help: 'Be a medic: run out with a stretcher when somebody is knocked out' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
-  build: { ready: false, activity: null, help: 'Help build the town' },
+  smith: { ready: true, activity: 'smith', help: 'Forge ore and logs into weapons, armor and tools' },
+  shop: { ready: true, activity: 'shop', help: 'Buy a better tool or armor at the forge, then carry on' },
+  build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   defend: { ready: true, activity: null, help: 'Fight the beast when it attacks the town' },
@@ -37,6 +41,8 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
+  run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
+  race: { ready: true, activity: null, help: 'Run in the next town race' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

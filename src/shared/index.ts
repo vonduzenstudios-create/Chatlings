@@ -8,3 +8,4 @@ export * from './chat';
 export * from './gameEvents';
 export * from './stream';
 export * from './models';
+export * from './tools';

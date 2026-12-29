@@ -391,7 +391,7 @@ export class Scrapyard {
 }
 
 /** Whether nothing else has their attention: a chat, a fight, or a find to show off. */
-const isHere = ({ c }: Sneaker) => !c.social && !c.brawl && !c.arena && !c.show;
+const isHere = ({ c }: Sneaker) => !c.social && !c.brawl && !c.care && !c.arena && !c.show;
 
 const CLATTERS = ['tin can', 'squeaky toy', 'rake', 'bag of crisps', 'loose hubcap', 'bicycle horn'];
 const withArticle = (thing: string) => `${article(thing)} ${thing}`;

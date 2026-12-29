@@ -1,5 +1,6 @@
 import { Sim } from '../../src/engine/sim/sim';
 import type { Character } from '../../src/engine/sim/character';
+import { xpFromSkills } from '../../src/engine/sim/skills';
 import type { CommandName, ItemId, Materials, Skill, TownApi } from '../../src/shared';
 import type { DemoPlayer } from './api';
 
@@ -29,6 +30,8 @@ export class DemoTown implements TownApi {
       materials: { 'pine-log': 38, 'oak-log': 12, 'elder-log': 1 },
       owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
     });
+    jorm.tools = { rod: { kind: 'rod', metal: 'silver', fine: true, maker: 'Fern' }, axe: { kind: 'axe', metal: 'iron', fine: false, maker: 'Jorm' } };
+    jorm.makers = { 'frying-pan': 'Jorm' };
     jorm.medals = { gold: 1, silver: 3, bronze: 4 };
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
@@ -126,6 +129,7 @@ function history(c: Character, past: Past): void {
   c.banked = past.banked;
   c.temperament = past.temperament;
   c.skills = past.skills;
+  c.xp = xpFromSkills(c);
   c.owned = new Set(past.owned);
   c.materials = { ...past.materials };
 }

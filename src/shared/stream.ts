@@ -124,6 +124,8 @@ export interface StreamState {
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
   title: { text: string; note: string } | null;
   population: { residents: number; players: number; asleep: number };
+  /** What the whole town is building together. `wood`, `stone` and `share`, which is both, run from 0 to 1. */
+  project: { title: string; wood: number; stone: number; share: number; /** At work on it now. */ builders: number } | null;
 }
 
 export interface StreamSource {

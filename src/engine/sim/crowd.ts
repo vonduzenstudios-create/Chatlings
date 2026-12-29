@@ -40,7 +40,7 @@ const cellX = (x: number) => Math.max(0, Math.min(COLUMNS - 1, Math.floor((x - X
 const cellZ = (z: number) => Math.max(0, Math.min(ROWS - 1, Math.floor((z - Z0) / CELL)));
 
 const isAsleep = (c: Character) => c.abed && c.phase === 'doing';
-const isKnockedOut = (c: Character) => c.brawl !== null && (c.brawl.task === 'out' || c.brawl.task === 'getting-up');
+const isKnockedOut = (c: Character) => (c.brawl !== null && (c.brawl.task === 'out' || c.brawl.task === 'getting-up')) || c.care?.part === 'patient';
 
 /** How far someone still has to walk to the railway, or infinity if that is not where they are going next. */
 function wayToTrack({ route, baseX, baseZ }: Character): number {
@@ -137,7 +137,7 @@ export class Crowd {
         }
         const along = rx * ux + rz * uz;
         if (along < -0.35 || along > 4.5 || (last && along > d + 0.3)) continue;
-        const speed = o.brawl ? o.brawl.speed : o.game ? o.game.speed : o.moving ? o.walkSpeed * o.pace * o.hurry : 0;
+        const speed = o.brawl ? o.brawl.speed : o.care ? o.care.speed : o.game ? o.game.speed : o.run ? o.run.speed : o.moving ? o.walkSpeed * o.pace * o.hurry : 0;
         const hx = Math.sin(o.heading) * speed, hz = Math.cos(o.heading) * speed;
         const theirs = hx * ux + hz * uz, closing = c.walkSpeed * c.hurry - theirs;
         let until = 0;

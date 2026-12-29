@@ -1,5 +1,5 @@
-import { ITEMS, type ItemId } from '../../shared';
-import { article } from '../sim/loot';
+import { ITEMS } from '../../shared';
+import { signed } from '../sim/smithing';
 import { gap, HEALTH, type Fighter } from './fighter';
 import { powerOf, RANGED } from './weapons';
 
@@ -8,7 +8,8 @@ import { powerOf, RANGED } from './weapons';
 /** Something in the battle worth filming, best first. With two subjects, the first is the one it is about. */
 export interface Spot { kind: 'duel' | 'shoot' | 'chase' | 'ambush' | 'hide' | 'arm' | 'flee' | 'hunt'; subjects: number[]; score: number; caption: string }
 
-const a = (id: ItemId) => `${article(ITEMS[id].name)} ${ITEMS[id].name}`;
+/** "a katana", or "Fern's katana". */
+const armOf = ({ weapon, maker, c }: Fighter) => signed({ item: weapon!, maker }, c);
 
 const isShooting = (f: Fighter) => !!f.foe && f.clear && !!f.weapon && !!RANGED[f.weapon];
 
@@ -56,7 +57,7 @@ export function findSpots(fighting: readonly Fighter[], around: (f: Fighter, rea
 function duelCaption(f: Fighter, foe: Fighter): string {
   const [strong, weak] = powerOf(f.weapon) >= powerOf(foe.weapon) ? [f, foe] : [foe, f];
   if (!strong.weapon) return `${strong.c.name} and ${weak.c.name} are in a fist fight`;
-  return weak.weapon ? `${strong.c.name} and ${weak.c.name}: ${ITEMS[strong.weapon].name} against ${ITEMS[weak.weapon].name}` : `${strong.c.name} has ${a(strong.weapon)}. ${weak.c.name} has nothing`;
+  return weak.weapon ? `${strong.c.name} and ${weak.c.name}: ${ITEMS[strong.weapon].name} against ${ITEMS[weak.weapon].name}` : `${strong.c.name} has ${armOf(strong)}. ${weak.c.name} has nothing`;
 }
 
 /** Reads on from "Rook is…", for someone who is still in the battle. */
@@ -72,5 +73,5 @@ export function describeFighter(f: Fighter): string {
   if (foe && gap(foe.c, f.c) < 2.5) return `fighting ${foe.c.name}`;
   if (foe && isShooting(f)) return `shooting at ${foe.c.name}`;
   if (foe) return `${foe.mode === 'escape' ? 'chasing' : 'going after'} ${foe.c.name}`;
-  return f.weapon ? `on the prowl with ${a(f.weapon)}` : 'looking for a fight';
+  return f.weapon ? `on the prowl with ${armOf(f)}` : 'looking for a fight';
 }

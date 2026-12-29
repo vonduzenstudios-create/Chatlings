@@ -1,5 +1,6 @@
 import type { PlaceId, Vec3 } from '../../shared';
 import { QUAY, SLIP } from '../sea/charts';
+import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
@@ -19,6 +20,7 @@ export const PLOTS = {
   forest: { place: 'forest', x: -20, z: -110, w: 70, d: 60, y: 0, gate: { x: -20, z: -80 } },
   mine: { place: 'mine', x: 80, z: -186, w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: 80, z: -175 } },
   kitchen: { place: 'kitchen', x: 62, z: 13, w: 22, d: 18, y: 0, gate: { x: 62, z: 22 } },
+  clinic: { place: 'clinic', x: -34, z: 13.5, w: 12, d: 16, y: 0, gate: { x: -28, z: 13.5 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
   harbour: { place: 'harbour', x: 118, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: 118, z: 48.3 }, raised: true },
   shipyard: { place: 'shipyard', x: SLIP.x, z: 54.5, w: 38, d: 14, y: -0.3, gate: { x: SLIP.x, z: 47.6 }, raised: true },
@@ -27,6 +29,14 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
+  forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
+  // What the town builds together. What stands on these, and when, is in sites.ts.
+  guesthouse: { place: 'guesthouse', x: -75.5, z: 26.4, w: 17, d: 12.2, y: 0, gate: { x: -72.5, z: 19.6 } },
+  bridge: { place: 'bridge', x: -108, z: 48.4, w: 14, d: 5.6, y: -0.3, gate: { x: -108, z: 46.8 } },
+  island: { place: 'island', x: ISLE.x, z: ISLE.z, w: 7, d: 7, y: ISLE.top, gate: { x: ISLE.x, z: ISLE.z - 8.6 } },
+  watchtower: { place: 'watchtower', x: 91.3, z: 24.2, w: 8.6, d: 12.2, y: -0.1, gate: { x: 88.4, z: 19.2 } },
+  library: { place: 'library', x: 45.5, z: -8.1, w: 17, d: 6, y: 0, gate: { x: 45.5, z: -4.4 } },
+  skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

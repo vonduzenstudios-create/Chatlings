@@ -9,6 +9,8 @@ const ALIASES: Record<string, CommandName> = {
   dojo: 'train', training: 'train',
   cooking: 'cook', kitchen: 'cook',
   food: 'eat', eating: 'eat', meal: 'eat',
+  smithing: 'smith', forge: 'smith', blacksmith: 'smith', anvil: 'smith',
+  buy: 'shop', shopping: 'shop',
   building: 'build', craft: 'build',
   job: 'work', working: 'work',
   deposit: 'bank', banking: 'bank',
@@ -17,8 +19,10 @@ const ALIASES: Record<string, CommandName> = {
   packs: 'pack', packing: 'pack', haul: 'pack', hauling: 'pack', deliver: 'pack', delivery: 'pack',
   sailing: 'sail', voyage: 'sail', crew: 'sail', sea: 'sail', harbour: 'sail', harbor: 'sail', party: 'sail',
   ships: 'ship', shipyard: 'ship', shipbuild: 'ship', shipbuilding: 'ship', boat: 'ship',
+  healing: 'heal', medic: 'heal', doctor: 'heal', nurse: 'heal', clinic: 'heal', heals: 'heal',
   sleep: 'home', rest: 'home',
   fight: 'arena',
+  running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   defence: 'defend', defense: 'defend', beast: 'defend',
 };
 

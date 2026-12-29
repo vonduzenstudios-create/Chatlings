@@ -75,6 +75,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.level-badge {
+  flex: none;
+  min-width: 1.4em;
+  padding: 0 0.28em;
+  border-radius: 0.24em;
+  border: 2px solid var(--rule-strong);
+  color: var(--muted);
+  font-size: 26px;
+  line-height: 1.12;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.is-player .level-badge {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--ink);
+}
+.level-badge.rose {
+  animation: level-rose 1.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes level-rose {
+  from {
+    transform: scale(2.2);
+    background: #fff;
+    color: var(--ink);
+  }
+}
+.br-who .level-badge {
+  font-size: 34px;
+}
 .tag-dot {
   flex: none;
   width: 14px;
@@ -82,16 +113,17 @@
   border-radius: 50%;
 }
 
-/* While a title is up, the caption and names make way for it. The weather makes way for the health bars. */
+/* While a title is up, the caption and names make way for it. The weather and the project make way for the health bars. */
 .tags,
 .p-caption,
-.p-weather {
+.p-weather,
+.p-project {
   transition: opacity 250ms;
 }
 .has-title :is(.tags, .p-caption),
 .has-call .p-caption,
-.has-brawl .p-weather,
-.has-boss .p-weather {
+.has-brawl :is(.p-weather, .p-project),
+.has-boss :is(.p-weather, .p-project) {
   opacity: 0;
 }
 .we-card {
@@ -107,6 +139,46 @@
 .we-season {
   color: var(--paper);
   font-weight: 700;
+}
+.pr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 16px 11px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.pr-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  white-space: nowrap;
+}
+.pr-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.pr-share {
+  color: var(--mint);
+  font-weight: 700;
+}
+.pr-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.16);
+}
+.pr-fill {
+  height: 100%;
+  background: var(--mint);
+  transform-origin: left;
+  transition: transform 400ms;
+}
+.pr-note {
+  font-size: 26px;
 }
 .title-band {
   position: absolute;

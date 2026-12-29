@@ -1,9 +1,12 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
+import type { Care } from '../heal/clinic';
 import type { Cooking } from './cooking';
 import type { Sailor } from '../sea/sailor';
+import type { Work } from './smithing';
 import type { Player } from '../games/game';
+import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
@@ -70,6 +73,10 @@ export interface Character {
   pack: Pack | null;
   /** What they are tying up at the trade post. */
   packing: Pack | null;
+  /** The best tools they have, which make them gather faster. */
+  tools: Tools;
+  /** Which smith made what they own, for things that came from the forge. */
+  makers: Partial<Record<ItemId, string>>;
 
   x: number; y: number; z: number;
   heading: number;
@@ -77,7 +84,9 @@ export interface Character {
   habit: number;
   /** How far they have stepped aside from their route. */
   offX: number; offZ: number;
+  /** Metres per second. It grows with Running: `Sim.hasten` works it out from the pace they were born with. */
   walkSpeed: number;
+  stroll: number;
   /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
   pace: number;
   /** How many times faster than their normal walk they are going. */
@@ -98,6 +107,9 @@ export interface Character {
   resume: Activity | null;
   doingUntil: number;
   nextResult: number;
+  /** The value of what they have put into the town's project, and which project that was. See Projects.built. */
+  laid: number;
+  laidFor: number;
   /** Part of a log cut so far, in work that no tree falls at the end of. */
   split: number;
   spot: Spot | null;
@@ -126,6 +138,8 @@ export interface Character {
   restedUntil: number;
   /** What is in their pan. */
   cooking: Cooking | null;
+  /** What is on their anvil. */
+  work: Work | null;
   /** What is on their plate: "Bram's trout pie". */
   meal: string;
   /** How much faster they learn after a meal, and until when. 0.1 is a tenth faster. */
@@ -149,6 +163,12 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
+  /** Set while they train at the running track, which moves them round it. */
+  run: Runner | null;
+  /** Their fastest lap of the running track, in seconds. 0 until they have run one. */
+  bestLap: number;
+  /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
+  care: Care | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */

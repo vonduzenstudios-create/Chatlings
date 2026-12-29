@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { PLOTS } from '../sim/plots';
+import { ISLE } from '../sim/isle';
+import type { ProjectId } from '../sim/projects';
+import { BRIDGE, SITES } from '../sim/sites';
 import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
@@ -194,11 +197,20 @@ const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, 
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
 /** Measured from the middle of the kitchen's plot. */
 const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
+/** Measured from the middle of the forge's plot. */
+const F = (x: number, y: number, z: number): Vec3 => V(PLOTS.forge.x + x, PLOTS.forge.y + y, PLOTS.forge.z + z);
 
 /** Measured from the middle of the trade post, and of the two villages. */
 const T = (x: number, y: number, z: number): Vec3 => V(PLOTS.depot.x + x, PLOTS.depot.y + y, PLOTS.depot.z + z);
 const S = (x: number, y: number, z: number): Vec3 => V(PLOTS.saltmere.x + x, PLOTS.saltmere.y + y, PLOTS.saltmere.z + z);
 const W = (x: number, y: number, z: number): Vec3 => V(PLOTS.barleywick.x + x, PLOTS.barleywick.y + y, PLOTS.barleywick.z + z);
+
+/** Past the front of something that the town builds, closer and lower as it goes. */
+const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } } => {
+  const { x, y, z, yaw, h, r } = SITES[id];
+  const end = (turn: number, away: number, up: number) => ({ eye: V(x + Math.sin(yaw + turn) * away, y + up, z + Math.cos(yaw + turn) * away), at: V(x, y + h * 0.4, z) });
+  return { from: end(from, (r * 2 + 8) * out, h + 3), to: end(to, (r * 1.7 + 5) * out, h * 0.6 + 1.5) };
+};
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -234,6 +246,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
     { from: { eye: K(5, 2.5, 0), at: K(2.2, 1.35, -5) }, to: { eye: K(-4.6, 2.3, 0), at: K(-2, 1.35, -5) } },
   ],
+  clinic: [
+    // Over the fence and the dummies to the beds, then along the row of them.
+    { from: { eye: V(-19, 7, 21), at: V(-34, 1, 13) }, to: { eye: V(-27.4, 3.1, 13.4), at: V(-37, 0.9, 13.2) } },
+    { from: { eye: V(-31.8, 2.4, 16.8), at: V(-37.6, 0.8, 13.6) }, to: { eye: V(-31.8, 2.3, 10.2), at: V(-37.6, 0.8, 13.4) } },
+  ],
+  forge: [
+    // Down past the giant anvil on the roof to the smiths, then along the row of them.
+    { from: { eye: F(13, 11, 17), at: F(1, 3.5, -5) }, to: { eye: F(2.5, 3.6, 6), at: F(-1.5, 1.5, -5) } },
+    { from: { eye: F(3.4, 2.5, 0.6), at: F(0, 1.3, -4.6) }, to: { eye: F(-4.8, 2.3, 0.6), at: F(-2.6, 1.3, -4.6) } },
+  ],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
   forest: [
     // Over the gate and the sawmill, then in under the trees towards the giant one.
@@ -246,6 +268,13 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
+  ],
+  track: [
+    // Past the line with the sea behind it, and along the home straight.
+    { from: { eye: V(24, 5.5, 34), at: V(10, 1.6, 42) }, to: { eye: V(17.5, 3, 37.8), at: V(6, 1.7, 42) } },
+    { from: { eye: V(3, 3.2, 37.6), at: V(14, 1.4, 43) }, to: { eye: V(9, 2.4, 37.4), at: V(18, 1.3, 43.6) } },
+    // Over the houses in the north, where the track goes round behind them.
+    { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
   ],
   scrapyard: [
     // In through the gate, under the sign.
@@ -265,7 +294,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   depot: [
     // From the beach over the tables, with the sea behind, and from the water along the faces.
-    { from: { eye: T(-13, 7, -13), at: T(0, 0.8, 0) }, to: { eye: T(-6, 4.4, -10.5), at: T(1, 1, 0) } },
+    { from: { eye: T(9, 7.5, -14), at: T(0, 0.8, 0) }, to: { eye: T(1.5, 4.4, -10.6), at: T(-1, 1, 0) } },
     { from: { eye: T(9, 2.7, -5.4), at: T(4.5, 1.2, 1.4) }, to: { eye: T(1.6, 2.3, -5.2), at: T(-3, 1.2, 1.2) } },
     { from: { eye: T(18, 8, 14), at: T(0, 0.6, -1) }, to: { eye: T(11.5, 5.6, 13), at: T(-1, 0.8, -1) } },
   ],
@@ -276,6 +305,19 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  guesthouse: [site('guesthouse', 0.7, 0.1)],
+  library: [site('library', -0.6, 0.1)],
+  watchtower: [site('watchtower', 0.6, -0.1)],
+  skytower: [site('skytower', -0.7, 0), site('skytower', 0.8, 0.2)],
+  // From over the sea, with the island beyond, and then along the deck from the sand.
+  bridge: [
+    { from: { eye: V(BRIDGE.x + 22, 9, 58), at: V(BRIDGE.x, 0.5, 72) }, to: { eye: V(BRIDGE.x + 15, 4.5, 64), at: V(BRIDGE.x, 1, 78) } },
+    { from: { eye: V(BRIDGE.x + 6, 6, 42), at: V(BRIDGE.x, 1, 60) }, to: { eye: V(BRIDGE.x + 2.5, 3.6, 47), at: V(BRIDGE.x, 1, 66) } },
+  ],
+  island: [
+    { from: { eye: V(ISLE.x + 27, 11, ISLE.z + 16), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x + 14, 6, ISLE.z + 15), at: V(ISLE.x, 1.4, ISLE.z) } },
+    { from: { eye: V(ISLE.x - 22, 7, ISLE.z - 14), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x - 9, 4.4, ISLE.z - 17), at: V(ISLE.x, 1.2, ISLE.z) } },
   ],
 };
 
@@ -294,6 +336,7 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(14, 2, 18.6), at: V(18, 1.4, 14.6) }, to: { eye: V(14, 2, 9.4), at: V(18, 1.4, 5.4) } },
     { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
   ],
+  forge: [{ from: { eye: F(3.6, 2.2, -0.4), at: F(0.2, 1.3, -4.6) }, to: { eye: F(-6.2, 2.1, -0.4), at: F(-3.8, 1.3, -4.6) } }],
   // From between the two rows of rocks, over the front one.
   mine: [
     { from: { eye: M(5.6, 2.4, -3.6), at: M(9.4, 1.2, 1) }, to: { eye: M(15.4, 2.4, -3.4), at: M(13, 1.2, 1.2) } },

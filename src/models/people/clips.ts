@@ -14,7 +14,7 @@ export interface ClipInfo {
   once?: boolean;
   mood: Mood;
   /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl';
+  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs';
   /** The hands are busy or the item would look wrong, so what they hold is put away. */
   empty?: boolean;
   pose(p: Pose, u: number, t: number): void;
@@ -290,6 +290,37 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   mine: {
     seconds: 1.4, mood: 'angry', tool: 'pickaxe',
     pose(p, u) { bigSwing(p, key(u, [[0, 0.1], [0.42, 1], [0.5, 1], [0.62, -0.45, 'slow'], [0.74, -0.38], [1, 0.1]]), 0.1); },
+  },
+  forge: {
+    // Onto an anvil 0.54 m ahead with its top at 0.88 m. The hammer bounces once, and the left hand holds the piece still.
+    seconds: 1.1, mood: 'calm', tool: 'hammer',
+    pose(p, u, t) {
+      const up = key(u, [[0, 0.12], [0.4, 1], [0.48, 1], [0.62, 0, 'slow'], [0.72, 0.16, 'fast'], [0.82, 0.02], [1, 0.12]]);
+      stance(p, 0.15, 0.03, 0.09);
+      p.chest.set(0.2 - up * 0.16, -0.16 * up, 0);
+      p.head.set(0.16, 0.08 * up);
+      p.handR = { x: -0.2 - up * 0.1, y: 0.8 + up * 0.54, z: 0.27 - up * 0.17, bend: [-0.9, -0.5, -0.3] };
+      aimHeld(p, up * 1.9, 0.4 - up * 0.3);
+      p.handL = { x: 0.2, y: 0.86, z: 0.42, bend: [1, -0.4, -0.2] };
+      blink(p, t, [0.68]);
+    },
+  },
+  quench: {
+    // Down into the tub at their right hand, hold it there while it hisses, and up again for a look.
+    seconds: 3.2, mood: 'calm', tool: 'tongs',
+    pose(p, u, t) {
+      stand(p, u);
+      const down = key(u, [[0, 0], [0.12, 0], [0.26, 1, 'slow'], [0.68, 1], [0.84, 0], [1, 0]]), lean = down * (0.9 + 0.1 * sin(u, 6));
+      // Over the rim of the tub on the way in and out.
+      const over = 0.3 * key(u, [[0.12, 0], [0.2, 1], [0.26, 0], [0.68, 0], [0.77, 1], [0.88, 0]]);
+      p.chest.set(0.08 + lean * 0.24, -down * 0.22, 0);
+      p.head.set(0.12 + down * 0.16, -down * 0.3, 0);
+      p.handR = { x: -0.24 - down * 0.2, y: 0.98 - down * 0.12 + over, z: 0.36 + down * 0.04, bend: [-1, -0.2, -0.3] };
+      aimHeld(p, 0.5 - down * 1.75, -down * 0.35);
+      p.arm('L', 0.2, 0.3 + down * 0.35, 0.5 + down * 0.3);
+      p.eyes.sy = 1 - 0.45 * down;
+      blink(p, t, [0.2, 2.9]);
+    },
   },
   cook: {
     seconds: 2.4, mood: 'happy', tool: 'ladle',
@@ -1094,6 +1125,60 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.arm('R', 1.2, 0.3, 1.1);
     },
   },
+  tend: {
+    seconds: 2.8, mood: 'calm', empty: true,
+    pose(p, u, t) {
+      // On one knee, winding a bandage round something in front of them, with a look at how it is going.
+      const b = sin(u, 2);
+      hipsAt(p, 0.33 + b * 0.004, -0.06, 0.12);
+      p.footL = { x: 0.13, y: 0.1, z: 0.2, bend: [0.25, 0.5, 0.9] };
+      p.footR = { x: -0.13, y: 0.11, z: -0.36, bend: [-0.25, -0.35, 0.9] };
+      p.flatL = 0;
+      p.flatR = 1.15;
+      p.chest.set(0.34 + 0.03 * sin(u), 0.05 * sin(u), 0);
+      const look = key(u, [[0.55, 0], [0.64, 1], [0.8, 1], [0.9, 0]]);
+      p.head.set(0.1 - look * 0.32, look * 0.32, 0.04 * sin(u));
+      const round = (shift: number) => ({ y: 0.36 + 0.055 * cos(u, 3, shift), z: 0.44 + 0.05 * sin(u, 3, shift) });
+      p.handL = { x: 0.1, ...round(0), bend: [0.8, -0.3, -0.5] };
+      p.handR = { x: -0.1, ...round(0.5), bend: [-0.8, -0.3, -0.5] };
+      p.brows.dy = 0.008 * look;
+      blink(p, t, [1.0, 2.3]);
+    },
+  },
+  bear: {
+    seconds: 0.655, mood: 'calm', empty: true,
+    pose(p, u) {
+      walk(p, u, 0.95);
+      p.chest.set(-0.02, -sin(u, 1, 0.25) * 0.06, -sin(u) * 0.03);
+      p.head.set(-0.02, 0, 0);
+      holdPoles(p, 0.004 * cos(u, 2));
+    },
+  },
+  'bear-run': {
+    seconds: 0.6, mood: 'talk', empty: true,
+    pose(p, u) {
+      stride(p, u, 0.36, 0.2, 0.36, 0.06);
+      p.root.dy = -0.04 + 0.045 * cos(u, 2, 0.12);
+      p.root.x = 0.1;
+      p.hips.set(0.04, sin(u, 1, 0.25) * 0.14, 0);
+      p.chest.set(0.1, -sin(u, 1, 0.25) * 0.16, 0);
+      p.head.set(-0.18, 0, 0);
+      p.back.set(-0.5 + 0.1 * cos(u, 2));
+      holdPoles(p, 0.02 * cos(u, 2, 0.12));
+    },
+  },
+  limp: {
+    seconds: 4, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // As `out-cold`, but tidied away, apart from one arm that hangs over the side.
+      CLIPS['out-cold'].pose(p, u, u * 4);
+      const b = sin(u);
+      p.arm('L', 0.32 + b * 0.02, 0.1, 1.5, 0.75);
+      p.arm('R', -0.1 + b * 0.05, 0.62, 0.35);
+      p.leg('L', 0.06, 0.05, 0.12, -0.25);
+      p.leg('R', 0.02, 0.05, 0.06, -0.3);
+    },
+  },
   load: {
     seconds: 5, mood: 'calm', empty: true,
     pose(p, u) {
@@ -1115,6 +1200,12 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
 };
+
+/** Hands down at the sides, round the poles of a stretcher. */
+function holdPoles(p: Pose, dy: number) {
+  p.handL = { x: 0.27, y: 0.6 + dy, z: 0.03, bend: [0.5, -0.4, -0.8] };
+  p.handR = { x: -0.27, y: 0.6 + dy, z: 0.03, bend: [-0.5, -0.4, -0.8] };
+}
 
 /** Two-handed swing from over the shoulder. k is 1 at the top and below 0 when it lands. */
 function bigSwing(p: Pose, k: number, sideways: number) {

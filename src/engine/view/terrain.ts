@@ -5,6 +5,8 @@ import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { HILL, hillAt } from '../sim/cheeseHill';
+import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
+import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
@@ -23,7 +25,7 @@ export const ROAD = 0.02;
 const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
-const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62 };
+const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62, '#c4684a': 0.5, '#f1e6d2': 0.45 };
 const HILLSIDE = C('#5f9358');
 /** Cheese Hill, in bands. */
 const MOWN = [C('#93cc67'), C('#74b04f')];
@@ -123,12 +125,12 @@ function ground(): THREE.BufferGeometry {
   return g;
 }
 
-/** An island: rings of triangles from the middle out to below the water. */
-function islandGround(island: Pick<Island, 'z' | 'r' | 'shoreAt' | 'heightAt'> & { x: number }): THREE.BufferGeometry {
+/** An island: rings of triangles from the middle out to below the water. The sand begins at `beach`, as a share of the way to the shore. */
+function islandGround(island: { x: number; z: number; r: number } & Pick<Island, 'shoreAt' | 'heightAt'>, detail = 1, beach = 0.82): THREE.BufferGeometry {
   // Triangles are about as large on every island, so that nobody's feet sink into the hills.
-  const inland = Math.round(island.r / 5.2);
+  const inland = Math.round((island.r * detail) / 5.2);
   const RINGS = [...Array.from({ length: inland }, (_, i) => (i / inland) * 0.8), 0.8, 0.84, 0.88, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
-  const AROUND = Math.round(island.r * 0.85);
+  const AROUND = Math.round(island.r * detail * 0.85);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
@@ -142,12 +144,12 @@ function islandGround(island: Pick<Island, 'z' | 'r' | 'shoreAt' | 'heightAt'> &
     const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
     const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
-    color.lerp(SAND, smooth(0.82, 0.88, k + n * 0.02));
+    color.lerp(SAND, smooth(beach, beach + 0.06, k + n * 0.02));
     color.lerp(WET_SAND, smooth(0.95, 1, k));
     for (const [px, pz] of corners) {
       positions.push(px, island.heightAt(px, pz), pz);
       colors.push(color.r, color.g, color.b);
-      lies.push(...lie(smooth(0.82, 0.88, k + n * 0.02), smooth(0.95, 1, k)));
+      lies.push(...lie(smooth(beach, beach + 0.06, k + n * 0.02), smooth(0.95, 1, k)));
     }
   };
   for (let i = 1; i < RINGS.length; i++) for (let j = 0; j < AROUND; j++) {
@@ -269,6 +271,25 @@ function streets(): THREE.BufferGeometry[] {
   return [pavement, kerb, asphalt, line].map((p) => p.join());
 }
 
+/** The running track, with its lanes and the line where a lap begins. Boards lead it over the railway. */
+function runningTrack(): THREE.BufferGeometry[] {
+  const [red, line] = [new Paint(), new Paint()], chalk = '#f1e6d2';
+  red.ribbon(TRACK.points, HALF * 2, ROAD + 0.004, '#c4684a');
+  for (const [u, width] of [[-HALF + 0.12, 0.1], [-0.72, 0.06], [0.72, 0.06], [HALF - 0.12, 0.1]])
+    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, u), y: 0 })), width, ROAD + 0.01, chalk);
+  const n = 12, w = (HALF * 2 - 0.3) / n;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
+    const { x, z, heading } = onTrack((j - 0.5) * w, (i - (n - 1) / 2) * w);
+    line.add(new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2).rotateY(heading).translate(x, ROAD + 0.014, z), (i + j) % 2 ? chalk : '#2b3138');
+  }
+  for (const { rail } of RAILWAY) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
+    red.ribbon(Array.from({ length: 13 }, (_, i) => {
+      const { x, y, z, heading } = RAIL.at(rail - 6 + i);
+      return { x: x + Math.cos(heading) * aside, y, z: z - Math.sin(heading) * aside };
+    }), width, 0.17, '#8b6f52');
+  return [red, line].map((p) => p.join());
+}
+
 /** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
 function townSquare(p: Paint) {
   const { x0, x1, z0, z1, y } = SQUARE;
@@ -353,6 +374,7 @@ const SEA_FRAGMENT = /* glsl */ `
     way = atan(off.x, off.y);
     // And farShoreAt in src/engine/sea/charts.ts.
     out_ = min(out_, length(off) - ${FARHAVEN.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    out_ = min(out_, distance(spot.xz, vec2(${ISLE.x.toFixed(1)}, ${ISLE.z.toFixed(1)})) - ${ISLE.r.toFixed(1)});
     vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.));
     color = mix(color, vec3(dot(color, vec3(.3, .5, .2))) * vec3(.82, .95, 1.), grey * .6) * light;
     float mirror = pow(1. - max(dot(normal, toEye), 0.), 4.);
@@ -480,8 +502,9 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     m.receiveShadow = true;
     object.add(m);
   };
-  for (const g of [ground(), places(), railway(), trails(tracks)]) lay(g);
-  streets().forEach((g, i) => lay(g, i + 1));
+  const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
+  for (const g of [ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
+  [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = new THREE.ShaderMaterial({
     vertexShader: SEA_VERTEX,
     fragmentShader: SEA_FRAGMENT,

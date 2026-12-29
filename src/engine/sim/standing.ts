@@ -21,7 +21,7 @@ const WALKWAY = 1.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
 
-export type Place = PlaceId | 'camp' | 'kitchen tables';
+export type Place = PlaceId | 'camp' | 'kitchen tables' | 'forge counter';
 
 /** The spots of one place, best first, and how many people have claimed each. */
 class Claims {
@@ -192,5 +192,19 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
     const near = standing.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
     add(tables, near, x, z, (x * 7 + z * 3) % (Math.PI * 2));
   });
-  return { pier, beach, dojo, square, market, station, kitchen, depot, 'kitchen tables': tables };
+
+  // The clinic: closer together round the dummies, with the way for the stretchers left open.
+  const clinic: Spot[] = [], mats = placements.filter((p) => p.model === 'practice_mat');
+  if (mats.length) fill(spots.clinic.filter((s) => !s.bench), (x, z, near) => {
+    const mat = mats.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+    if (Math.hypot(mat.x - x, mat.z - z) < 1.9) add(clinic, near, x, z, Math.atan2(mat.x - x, mat.z - z));
+  });
+  // Where the town builds: anywhere around, facing the work.
+  const site = (place: 'guesthouse' | 'library' | 'bridge') => {
+    const out: Spot[] = [];
+    fill(spots[place], (x, z, near) => add(out, near, x, z, near.heading));
+    return out;
+  };
+  const [guesthouse, library, bridge] = [site('guesthouse'), site('library'), site('bridge')];
+  return { guesthouse, library, bridge, pier, beach, dojo, square, market, station, kitchen, depot, 'kitchen tables': tables, clinic };
 }

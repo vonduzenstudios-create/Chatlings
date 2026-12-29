@@ -489,6 +489,14 @@ export const STINGERS = {
       { by: 'glockenspiel', level: 0.5, notes: 'E6:.5 G#6:.5 B6:.5 E6:.5 G#6:.5 B6:3' }, { by: 'celesta', level: 0.6, notes: 'r:.25 B5:.5 E6:.5 G#6:.5 B5:.5 E6:.5 G#6:3' }, { by: 'harp', level: 0.6, notes: 'E4 B4 E5:3' },
     ],
   },
+  /** Three blows on an anvil, and a horn. */
+  forge: {
+    bpm: 126,
+    parts: [
+      { by: 'bells', level: 0.4, notes: 'D6 D6:.5 D6:.5 A6:3' }, { by: 'horns', level: 0.8, notes: 'D4:.5 r:.5 F#4:.5 A4:.5 D5:3' },
+      { by: 'trombone', level: 0.6, notes: 'D3:2 F#3:3' }, { by: 'timpani', level: 0.6, notes: 'D3 r D3:3' },
+    ],
+  },
   spotted: {
     bpm: 168,
     parts: [
