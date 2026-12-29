@@ -164,8 +164,8 @@ export const RACE_CAMERA: GameCamera = {
   meets: MEETS,
   // Past the flame, with the whole stadium behind it.
   invites: (seconds) => glide({ eye: { x: 154, y: 34, z: 56 }, at: { x: 121, y: 24, z: 2 } }, { eye: { x: 66, y: 34, z: 46 }, at: { x: 113, y: 14, z: -20 } }, 50, seconds + 1),
-  // Over the hills behind the stadium, over the gate, and down to the people under the arch.
-  arrives: (seconds) => comeDown(MEETS, seconds, { from: { x: 72, y: 64, z: -142 }, by: { x: 107.5, y: 38, z: -73 } }),
+  // Out of the hills behind the stadium, in through the gate, and to the people under the arch.
+  arrives: (seconds) => comeDown(MEETS, seconds, { from: { x: 70, y: 60, z: -150 }, by: { x: 99, y: 8, z: -86 } }),
 
   opening: ({ part }) => (part === 'race' ? null : part),
 

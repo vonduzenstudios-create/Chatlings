@@ -296,7 +296,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   bullring: [
     // Up the lane to the giant on the gate, and over the sand from the seats.
     { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
-    { from: { eye: V(-98, 9, -113), at: V(-78, 3, -98) }, to: { eye: V(-92, 8, -119), at: V(-76, 4, -94) } },
+    { from: { eye: V(-96.6, 9, -112.2), at: V(-78, 3, -98) }, to: { eye: V(-91.3, 8, -118.4), at: V(-76, 4, -94) } },
   ],
   gauntlet: [
     // Up the slope to the octopus, which is asleep, then the gate from the coast road, and past the mallets towards the bell.
@@ -313,7 +313,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   track: [
     // Down from the top of the straight stand to whoever warms up, and across the grass to the arch over the line.
     { from: { eye: V(101.4, 8.4, -9), at: V(116, 4, -30) }, to: { eye: V(102.6, 6, -16), at: V(116, 2.4, -34) } },
-    { from: { eye: V(119.4, 5, -15.5), at: V(110, 4.6, -40) }, to: { eye: V(117.4, 2.6, -19.5), at: V(110, 4, -42) } },
+    { from: { eye: V(113, 5.4, -7), at: V(110, 5, -40) }, to: { eye: V(113.4, 2.8, -14), at: V(110, 4.4, -42) } },
     // From outside, with the flame in front.
     { from: { eye: V(84, 22, 40), at: V(114, 16, -10) }, to: { eye: V(92, 14, 33), at: V(116, 14, -12) } },
     // Over the houses in the north, where the track goes round behind them.

@@ -126,7 +126,7 @@ function fromTheSeats(g: GameStatus, s: Surroundings, side: number): Rig {
     move(t, dt, out) {
       round += (chase(g, s) - round) * softly(dt, 0.7);
       const p = onRoute(round, 0), a = 0.95 + t * 0.03, mid = inside(0, 0, 0);
-      set(out.eye, inside(Math.cos(a) * 20.4, side * Math.sin(a) * 20.4, 8.6));
+      set(out.eye, inside(Math.cos(a) * 19, side * Math.sin(a) * 19, 8.4));
       out.at.set(mix(mid.x, p.x, 0.45), 1.6, mix(mid.z, p.z, 0.45));
       out.fov = 62;
     },

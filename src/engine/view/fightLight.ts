@@ -31,7 +31,7 @@ const ROOMS: readonly Room[] = [
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
   // The floodlights of the Town Stadium, and all the lamps in the arches of the Bullring.
-  { from: new THREE.Vector3(112, 62, -26), at: new THREE.Vector3(114, 4, -30), color: '#fff0d8', power: 1.7, cone: 0.72, seen: [150, 95], own: 50, night: true, aside: 24 },
+  { from: new THREE.Vector3(112, 62, -26), at: new THREE.Vector3(114, 4, -30), color: '#fff0d8', power: 1.7, cone: 0.72, seen: [112, 80], own: 30, night: true, aside: 24 },
   { from: new THREE.Vector3(RING.x, 52, RING.z), at: new THREE.Vector3(RING.x, 3, RING.z), color: '#ffc98a', power: 2, cone: 0.7, seen: [130, 80], own: 34, night: true, aside: 20 },
 ];
 
