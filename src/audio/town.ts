@@ -6,6 +6,7 @@ import { groundsAt } from '../engine/arena/venues';
 import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
 import { isHurt, isMove, type MoveId, MOVES } from '../engine/fight/moves';
+import { deckAt } from '../engine/games/triathlon/course';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
@@ -70,6 +71,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   strut: { every: 0.72, at: [[0, 'step'], [0.36, 'step']] },
   plop: { every: 0.6, at: [[0.29, 'plop']] },
   swim: { every: 1, at: [[0.1, 'paddle'], [0.6, 'paddle']] },
+  crawl: { every: 1.05, at: [[0.1, 'paddle'], [0.62, 'paddle']] },
   shiver: { every: 1.2, at: [[0.1, 'teeth']] },
   tumble: { every: 0.7, at: [[0.2, 'tumble']] },
   sneak: { every: 1.1, at: [[0, 'tiptoe'], [0.55, 'tiptoe']] },
@@ -665,6 +667,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (aboard !== null) return 'wood';
   // The course at Wallop Bay.
   if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
+  // The deck of Whale Bay, where the triathlon begins.
+  if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
   if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';

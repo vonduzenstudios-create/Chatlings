@@ -1,8 +1,9 @@
 import { cheeseArch } from './cheese';
-import * as Mountain from './cheeseMountain';
 import { hurdle } from './track';
+import * as Tri from './triathlon';
 import * as Stadium from './stadium';
 import { bullGate, ringBay } from './bullring';
+import * as Mountain from './cheeseMountain';
 import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
@@ -319,6 +320,18 @@ export const RECIPES: Record<ModelId, Recipe> = {
   handcart: { build: V.handcart },
   library: { build: T.library, tints: () => ({ primary: 0xf0e2c2, secondary: 0x3f7f86, accent: 0xfaf5e8 }) },
   bridge_span: { build: T.bridgeSpan },
+  bay_deck: { build: Tri.bayDeck },
+  bay_stand: { build: Tri.bayStand },
+  bay_ramp: { build: Tri.bayRamp },
+  bay_whale: { build: Tri.whale },
+  whale_tail: { build: Tri.whaleTail },
+  bay_arch: { build: Tri.bayArch },
+  bike_arch: { build: Tri.bikeArch },
+  bike_rack: { build: Tri.bikeRack },
+  bicycle: { build: Tri.bicycle, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4, 0x4fa35a, 0xf0913a, 0x2f8f93, 0x7d55b8, 0xf7cf4d, 0xee8fa9, 0xf2ede0]) }) },
+  kicker: { build: Tri.kicker },
+  penny_farthing: { build: Tri.pennyFarthing },
+  bike_sign: { build: Tri.bikeSign },
   bridge_ramp: { build: T.bridgeRamp },
   sky_tower_base: { build: T.skyTowerBase, tints: urban },
   sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely },

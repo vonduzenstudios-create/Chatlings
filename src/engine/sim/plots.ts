@@ -5,6 +5,7 @@ import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
 import { CROWN, onWay } from './crown';
 import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
@@ -68,11 +69,14 @@ export const PLOTS = {
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
+  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
   stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
   bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
-  /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
-  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
+  // The triathlon: the deck over the water where it starts, and the yard beside the coast road with the jump.
+  whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
+  bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

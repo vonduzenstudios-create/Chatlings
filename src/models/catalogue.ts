@@ -271,7 +271,6 @@ export const MODELS = {
   // The Bullring, placed by engine/games/bulls/ring.ts. A slice has the sand at -z, and the bull looks at +z.
   ring_bay: { w: 9.2, d: 12.6, h: 18, solid: false },
   bull_gate: { w: 22, d: 17.5, h: 32, solid: false },
-
   // The Sea Fortress round the gauntlet. All of it stands in the sea and counts from the water.
   /** Two towers, 11 m free between them, and 6 m under the arch. */
   sea_gate: { w: 26.5, d: 11.2, h: 23.8, solid: false },
@@ -363,6 +362,19 @@ export const MODELS = {
   /** Its deck is at height 0, and people walk along z. */
   bridge_span: { w: 2.9, d: 5.5, h: 1.2, solid: false },
   /** Climbs one metre towards +z, up to height 0. */
+  // The triathlon. The deck, the ramp out of the water, the whale with its tail and the penny-farthing are big, and people get close to them.
+  bay_deck: { w: 63, d: 34, h: 1.4, solid: false },
+  bay_stand: { w: 36, d: 9, h: 8, solid: false },
+  bay_ramp: { w: 16, d: 9, h: 5.2, solid: false },
+  bay_whale: { w: 24, d: 40, h: 11.5, solid: false },
+  whale_tail: { w: 12.6, d: 4.6, h: 12, solid: false },
+  bay_arch: { w: 6.4, d: 1.4, h: 6.6, solid: false },
+  bike_arch: { w: 12, d: 1.4, h: 6.8, solid: false },
+  bike_rack: { w: 6, d: 1, h: 1, solid: false },
+  bicycle: { w: 0.6, d: 1.7, h: 1.05, solid: false },
+  kicker: { w: 3.6, d: 4.4, h: 2.2, solid: false },
+  penny_farthing: { w: 6, d: 30, h: 24.5, solid: false },
+  bike_sign: { w: 2.4, d: 0.4, h: 2.6, solid: false },
   bridge_ramp: { w: 3.7, d: 3.4, h: 3.7, solid: false },
   sky_tower_base: { w: 10, d: 10, h: 5, solid: true },
   sky_tower_floor: { w: 8.6, d: 8.6, h: 3.4, solid: true },

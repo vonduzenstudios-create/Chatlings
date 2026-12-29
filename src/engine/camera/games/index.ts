@@ -12,6 +12,7 @@ import { PAINTBALL_CAMERA } from './paintball';
 import { PULL_CAMERA } from './pull';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
+import { TRIATHLON_CAMERA } from './triathlon';
 import { TOMATO_CAMERA } from './tomato';
 import { STATUES_CAMERA } from './statues';
 
@@ -23,7 +24,7 @@ import { STATUES_CAMERA } from './statues';
 
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
-  meets: { eye: Vec3; at: Vec3; place: string };
+  meets: { eye: Vec3; at: Vec3; place: string; /** Where it comes from, and what it bends towards on the way, if something tall stands behind it. */ from?: Vec3; by?: Vec3 };
   /** People go there by cable car, which is filmed as well. */
   lift?: boolean;
   /** A flight of its own to show off the place during the invitation, instead of a slow half circle. It has to be there after `seconds`. */
@@ -65,6 +66,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   ice: ICE_CAMERA,
   pull: PULL_CAMERA,
   race: RACE_CAMERA,
+  triathlon: TRIATHLON_CAMERA,
   paintball: PAINTBALL_CAMERA,
   cheese: cheeseCamera,
   tomato: TOMATO_CAMERA,

@@ -7,6 +7,7 @@ import { PAINT_SOUNDS } from './paintball';
 import { carouselOrgan, coasterRush, FAIR_SOUNDS, liftChain } from './fair';
 import { SEA_SOUNDS, underWay } from './sea';
 import { TOMATO_SOUNDS } from './tomato';
+import { freewheel, TRIATHLON_SOUNDS } from './triathlon';
 import { cheering, gasping, heaving, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
@@ -386,6 +387,7 @@ export const ONE_SHOTS = {
   ...TOMATO_SOUNDS,
   ...PAINT_SOUNDS,
   ...FAIR_SOUNDS,
+  ...TRIATHLON_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -425,6 +427,7 @@ export const LOOPS = {
   liftChain,
   coasterRush,
   carouselOrgan,
+  freewheel,
   campfire: (r) => crackling(r),
   /** Bellows breathing into coals. */
   hearth: (r) => { const s = 9; return loop(add(shape(filter(noise(s, r), 'band', 330, 0.5), (t) => 0.3 + 0.5 * Math.max(0, Math.sin((t * TAU * 3) / s)) ** 2), crackling(r), 0, 0.5), 1, 0.8); },

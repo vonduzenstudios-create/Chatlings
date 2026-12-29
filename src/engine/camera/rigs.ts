@@ -309,6 +309,17 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
     { from: { eye: V(-96.6, 9, -112.2), at: V(-78, 3, -98) }, to: { eye: V(-91.3, 8, -118.4), at: V(-76, 4, -94) } },
   ],
+  whalebay: [
+    // In from the sea over the whale and its key, then past its tail to the ramp, and along the racks.
+    { from: { eye: V(-22, 20, 138), at: V(-58, 3, 108) }, to: { eye: V(-34, 11, 126), at: V(-62, 3, 100) } },
+    { from: { eye: V(-106, 6, 122), at: V(-84, 5, 107) }, to: { eye: V(-103, 3.4, 104), at: V(-78, 4, 104) } },
+    { from: { eye: V(-98, 4.4, 80), at: V(-78, 0.8, 66) }, to: { eye: V(-96, 3.4, 68), at: V(-76, 1, 60) } },
+  ],
+  bikeyard: [
+    // Up at the penny-farthing from below, and over the ramp with it on the way.
+    { from: { eye: V(-138, 1.4, 36.5), at: V(-145, 9, 20) }, to: { eye: V(-141.5, 1.8, 34.5), at: V(-145, 11, 18) } },
+    { from: { eye: V(-164, 9, 34), at: V(-145, 5, 24) }, to: { eye: V(-157, 5, 30.5), at: V(-144, 6, 25) } },
+  ],
   gauntlet: [
     // Up the slope to the octopus, which is asleep, then the gate from the coast road, and past the mallets towards the bell.
     { from: { eye: V(-172, 9, 136), at: V(-186, 19, 188) }, to: { eye: V(-179, 12, 148), at: V(-186, 24, 190) } },

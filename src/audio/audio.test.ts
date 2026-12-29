@@ -221,7 +221,7 @@ describe('the music', () => {
     const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: id === 'beast' ? '!defend' : `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
     for (const id of ['hide', 'beast', 'cheese', 'ice', 'pull']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
     // Everything that is run shares one.
-    for (const id of ['race', 'bulls']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: 'cheese', part: 'whole' });
+    for (const id of ['race', 'bulls', 'triathlon']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: 'cheese', part: 'whole' });
     expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
     expect(game('chairs', 'playing')).toEqual({ kind: 'hush' });
     expect(game('statues', 'playing')).toEqual({ kind: 'hush' });

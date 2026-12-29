@@ -271,6 +271,16 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 - `src/engine/view/stadium.ts` has what moves: the flame, the spectators, and the board over the line. A few people always watch the training. Another event that comes through the stadium calls `hostInStadium({ mood, lines, racing })` every frame from its `GameView`, which fills the stands and writes on the board, and `hostInStadium(null)` when it isn't being played.
 - Cameras on the track have to stay under 5 m at the arch and under 8 m at the gates.
 
+### The triathlon
+
+`!triathlon`: once round the giant clockwork whale in Whale Bay, by bike along the coast road to Saltmere and back, and on foot round the town into the stadium. The first over the line wins, and whoever is still on the way is ranked by how far they got. It takes about three minutes with any number of people.
+
+- `src/engine/games/triathlon/course.ts` has everything about the course as numbers: the deck, the racks, the whale, the lines that people swim, ride and run along, and where it is easy to fall. The simulation, the models, the cameras, the view and the sounds all use it. `onCourse` and `FROM` turn metres from the start into a place and a part of the race.
+- `triathlon.ts` has the rules, with the numbers to play with at the top. The run is the town race from `run/pack.ts`, with its hurdles and trains. Swimmers and riders get past each other with `flow.ts`, which works along any line. Out in front it is a little harder and behind a little easier, so the lead changes 5 to 20 times in a round. The best trained win about 1.5 times their share.
+- The whale and its tail are there all year (`PLOTS.whalebay`), and the tail comes down every `TAIL.every` seconds whether anybody swims there or not. `tailAt(time)` tells where it is, so nothing has to be sent.
+- Everybody has a bike of their own in the racks, and `bike` on a player says where it is: in the rack, pushed, ridden, on the ground, being mended or on the heap in the bike yard (`PLOTS.bikeyard`). There are places for 896, and with more than that the rest stand in between.
+- Bikes keep to the left of the coast road, because people walk and buses drive there too.
+
 ### Paintball
 
 `!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at the Paint Works, a ruined paint factory in the hills past Saltmere that is there all year.

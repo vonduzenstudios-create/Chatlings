@@ -56,6 +56,22 @@ function walk(p: Pose, u: number, k = 1) {
   p.back.set(-0.08 + 0.05 * cos(u, 2));
 }
 
+/** On a bicycle: its saddle is 0.68 up, and its pedals go round a point 0.27 up. */
+function cycle(p: Pose, u: number) {
+  const b = sin(u, 1), foot = (at: number) => ({ y: 0.36 + 0.115 * cos(at), z: -0.02 + 0.115 * sin(at) });
+  hipsAt(p, 0.79, -0.17, 0.42);
+  p.hips.z = 0.07 * b;
+  p.chest.set(0.3, 0.05 * b, -0.05 * b);
+  p.head.set(-0.6, -0.04 * b, 0);
+  p.footL = { x: 0.13, ...foot(u) };
+  p.footR = { x: -0.13, ...foot(u + 0.5) };
+  p.flatL = 0.12 + 0.16 * sin(u, 1, 0.1);
+  p.flatR = 0.12 - 0.16 * sin(u, 1, 0.1);
+  p.handL = { x: 0.2, y: 0.92, z: 0.26 };
+  p.handR = { x: -0.2, y: 0.92, z: 0.26 };
+  p.back.set(-0.35 + 0.05 * sin(u, 2));
+}
+
 /** Feet apart, knees bent, ready for anything. */
 function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
   p.hips.dy = -deep;
@@ -214,6 +230,73 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.head.set(0.02 + sin(u) * 0.05, sin(u) * 0.12, shake * 2);
       p.handL = { x: 0.17, y: 0.81, z: 0.37 };
       p.handR = { x: -0.17, y: 0.81, z: 0.37 };
+    },
+  },
+  dive: {
+    seconds: 0.9, once: true, mood: 'happy', empty: true,
+    pose(p, u) {
+      // Up, over, and in with the hands first. It turns round the middle of the body, not the feet.
+      const a = key(u, [[0, 0.35], [0.25, 0.75], [1, 2.75]]), middle = 0.75, tuck = key(u, [[0, 0.35], [0.3, 0.5], [0.6, 0]]);
+      p.root.x = a;
+      p.root.dy = middle * (1 - Math.cos(a));
+      p.root.dz = -middle * Math.sin(a);
+      p.hips.x = tuck * 0.5;
+      p.chest.set(tuck * 0.5 - 0.05);
+      p.head.set(-0.25 - tuck * 0.4);
+      const up = key(u, [[0, 1.4], [0.25, 2.8], [1, 3.05]]);
+      p.arm('L', up, 0.14, 0.05);
+      p.arm('R', up, 0.14, 0.05);
+      p.leg('L', tuck * 0.8, 0.03, tuck * 1.5, -0.6);
+      p.leg('R', tuck * 0.8, 0.03, tuck * 1.5, -0.6);
+      p.back.set(-0.4);
+    },
+  },
+  crawl: {
+    seconds: 1.05, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // Flat on the water, which is 1.15 m above where they would stand. One arm pulls while the other comes over.
+      const roll = sin(u, 1, 0.08);
+      p.root.x = Math.PI / 2 - 0.1;
+      p.root.dy = 1.0 + 0.03 * sin(u, 2);
+      p.root.dz = -0.8;
+      p.hips.y = 0.22 * roll;
+      p.chest.set(-0.16, 0.3 * roll, 0);
+      // The face comes up to one side for air, once in every stroke.
+      p.head.set(-0.75, 0.25 + 0.55 * Math.max(0, sin(u, 1, 0.3)), 0);
+      const stroke = (side: 'L' | 'R', at: number) => p.arm(side, -at * TAU, 0.22 + 0.14 * Math.max(0, sin(at, 1, 0)), 0.25 + 0.75 * Math.max(0, sin(at)));
+      stroke('L', u);
+      stroke('R', u + 0.5);
+      p.leg('L', 0.08 + 0.3 * sin(u, 3), 0.06, 0.25 - 0.2 * sin(u, 3, 0.15), -0.7);
+      p.leg('R', 0.08 - 0.3 * sin(u, 3), 0.06, 0.25 + 0.2 * sin(u, 3, 0.15), -0.7);
+      p.back.set(-0.2);
+      p.mouth.sy = 0.85 + 0.3 * Math.max(0, sin(u, 1, 0.3));
+    },
+  },
+  pedal: {
+    seconds: 0.62, mood: 'talk', empty: true,
+    pose: (p, u) => cycle(p, u),
+  },
+  'no-hands': {
+    seconds: 0.62, mood: 'wail', empty: true,
+    pose(p, u) {
+      cycle(p, 0.2);
+      const b = sin(u);
+      p.hips.x = 0.05;
+      p.chest.set(-0.12, 0, b * 0.05);
+      p.head.set(-0.15, 0, b * 0.05);
+      p.handL = p.handR = null;
+      p.arm('L', 2.75, 0.45 + b * 0.14, 0.2);
+      p.arm('R', 2.75, 0.45 - b * 0.14, 0.2);
+      p.footL = { x: 0.3, y: 0.42, z: 0.24 + b * 0.03 };
+      p.footR = { x: -0.3, y: 0.42, z: 0.24 - b * 0.03 };
+    },
+  },
+  'push-bike': {
+    seconds: 0.6, mood: 'talk', empty: true,
+    pose(p, u, t) {
+      CLIPS.run.pose(p, u, t);
+      p.chest.y *= 0.4;
+      p.handL = { x: 0.36, y: 0.88, z: 0.3 };
     },
   },
   astride: {

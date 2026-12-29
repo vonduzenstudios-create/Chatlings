@@ -108,6 +108,8 @@ export type Clip =
   | 'statue'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
+  /** In the triathlon. `dive` (once, 0.9 s) is head first, and `crawl` is as deep in the water as `swim`, 2.6 m/s at speed 1. `pedal` and `no-hands` sit on a bicycle, and `push-bike` runs with one on their left. */
+  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike'
   /**
    * On thin ice. `swim` is a doggy paddle for someone whose feet are 1.15 m under water, 1.6 m/s at speed 1. `wobble` is on
    * the edge of falling. `leap` (once, 0.8 s) stays in place and ends in a crouch. `cling` hangs with the arms on an edge

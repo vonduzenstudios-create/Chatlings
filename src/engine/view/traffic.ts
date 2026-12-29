@@ -49,7 +49,7 @@ export function drive(...corners: Corner[]): Point[] {
 }
 
 /** The long loop that a fishing boat makes off the pier, between the island in the west and the harbour in the east. */
-const TRAWLS = { x: 10, z: 92, along: 75, across: 8, speed: 1.1 };
+const TRAWLS = { x: 44, z: 92, along: 42, across: 8, speed: 1.1 };
 
 class Vehicle {
   private lengths: number[] = [];
@@ -140,7 +140,7 @@ export class Traffic {
     boat('fishing_boat', 52, 72, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
     boat('rowboat', 41, 62, 0, 0.7);
-    boat('ferry', -150, 128, 3.2, Math.PI / 2);
+    boat('ferry', -150, 152, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
     this.vehicles.push(

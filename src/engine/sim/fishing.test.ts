@@ -8,7 +8,8 @@ const isDeck = (x: number, z: number) => Math.abs(x - PIER.x) < PIER.halfWidth &
 
 it('has water under every float', () => {
   const { spots } = makeWorld(1);
-  expect(spots.pier.length + spots.beach.length).toBeGreaterThan(200);
+  // The west of the beach is Whale Bay. Whoever finds all of these taken stands closer: see standing.ts.
+  expect(spots.pier.length + spots.beach.length).toBeGreaterThan(150);
   for (const s of [...spots.pier, ...spots.beach]) {
     const x = s.x + Math.sin(s.heading) * CAST, z = s.z + Math.cos(s.heading) * CAST;
     expect(isDeck(x, z), `${s.x} ${s.z}`).toBe(false);

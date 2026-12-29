@@ -14,6 +14,7 @@ import { PaintballView } from './paintball';
 import { PullView } from './pull';
 import { RaceView } from './race';
 import { CheeseView } from './cheese';
+import { TriathlonView } from './triathlon';
 import { TomatoView } from './tomato';
 import { StatuesView } from './statues';
 
@@ -38,6 +39,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   tomato: () => new TomatoView(),
   statues: (_models, _celebration, audience) => new StatuesView(audience),
   pull: (_models, _celebration, audience) => new PullView(audience),
+  triathlon: (models, _celebration, audience) => new TriathlonView(models, audience),
   race: (_models, _celebration, audience) => new RaceView(audience),
 };
 

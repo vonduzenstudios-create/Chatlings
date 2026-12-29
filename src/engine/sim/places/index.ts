@@ -20,6 +20,7 @@ import { buildBullring } from './bullring';
 import { buildStadium } from './stadium';
 import { buildPaintWorks } from './splatter';
 import { buildShipyard } from './shipyard';
+import { buildBikeYard, buildWhaleBay } from './triathlon';
 import { buildTradePost } from './tradePost';
 import { buildBarleywick, buildSaltmere } from './villages';
 
@@ -52,5 +53,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.pit, build: buildPit },
   { plot: PLOTS.stadium, build: buildStadium },
   { plot: PLOTS.bullring, build: buildBullring },
+  { plot: PLOTS.whalebay, build: buildWhaleBay },
+  { plot: PLOTS.bikeyard, build: buildBikeYard },
   { plot: PLOTS.cablecar, build: buildCableCar },
 ];

@@ -28,7 +28,9 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   /** The obstacle course on the coast in the west. */
   | 'gauntlet'
   /** Where the bull run ends. */
-  | 'bullring';
+  | 'bullring'
+  /** The triathlon: where people swim, and where they jump and leave their bikes. */
+  | 'whalebay' | 'bikeyard';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -42,5 +44,5 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   park: 'Whirligig Pier',
   busstation: 'The bus station', green: 'Gramophone Green',
   cablecar: 'The cable car', crown: 'The Frozen Crown',
-  gauntlet: 'Wallop Bay', bullring: 'The Bullring',
+  gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard',
 };

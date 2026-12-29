@@ -9,6 +9,7 @@ import { ICE } from './ice/ice';
 import { PAINTBALL } from './paintball/paintball';
 import { TUG_OF_WAR } from './pull/pull';
 import { RACE } from './race/race';
+import { TRIATHLON } from './triathlon/triathlon';
 import { TOMATO } from './tomato/tomato';
 import { STATUES } from './statues/statues';
 
@@ -25,5 +26,6 @@ export const GAMES: Partial<Record<GameId, GameRules>> = {
   pull: TUG_OF_WAR,
   race: RACE,
   tomato: TOMATO,
+  triathlon: TRIATHLON,
   statues: STATUES,
 };

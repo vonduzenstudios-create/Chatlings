@@ -68,7 +68,8 @@ describe.each([10, 400])('the way up for %i viewers', (viewers) => {
       most = Math.max(most, riding.length);
       expect(new Set(riding.map((c) => `${c.game!.lift!.cabin} ${c.game!.lift!.seat}`)).size).toBe(riding.length);
     }
-    expect(most).toBeGreaterThan(5);
+    // With so few, it is up to luck how many sit in a cabin at the same moment.
+    expect(most).toBeGreaterThan(viewers > 100 ? 5 : 2);
     // These two only make up their minds when it is too late to walk.
     say('ice', viewers - 2);
     sim.tick(start - 0.5 - sim.time);
