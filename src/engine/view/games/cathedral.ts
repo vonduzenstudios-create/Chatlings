@@ -95,7 +95,7 @@ function washes(): THREE.BufferGeometry {
     for (const face of [1, -1]) { const at = onField(bayAt(BAY.count / 2), side * AISLE.wall + face * 0.5); add(new THREE.PlaneGeometry(BAY.long * BAY.count, 2.8, 1, 3).rotateY(Math.PI / 2).translate(at.x, 1.4, at.z), fade(2.8, 0.4)); }
   }
   // The towers and the wall behind the scarecrow, on every side.
-  for (const side of [-1, 1]) { const { x, z } = onField(FRONT.s, side * FRONT.towers); add(new THREE.CylinderGeometry(6.9, 6.9, 34, 4, 14, true).rotateY(Math.PI / 4).translate(x, 17, z), fade(34, 0.42)); }
+  for (const side of [-1, 1]) { const { x, z } = onField(FRONT.s, side * FRONT.towers); add(new THREE.CylinderGeometry(6.9, 6.9, 26.4, 4, 12, true).rotateY(Math.PI / 4).translate(x, 13.2, z), fade(26.4, 0.55)); }
   for (const face of [1, -1]) {
     const front = onField(FRONT.s, 0).z + face * 1.55;
     for (const side of [-1, 1]) add(new THREE.PlaneGeometry(9.8, 26, 1, 10).translate(CROW_FIELD.x + side * 18, 13, front), fade(26, 0.4));
