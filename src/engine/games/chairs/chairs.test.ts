@@ -78,8 +78,10 @@ describe.each([[3, 1], [40, 2], [300, 3]])('a game with %i players', (players, s
   });
 
   it('gives everybody their life back', () => {
-    sim.tick(40);
+    // The bus waits for a moment, and then it is a long way home.
+    sim.tick(75);
     expect(sim.games.stage).toBe('closed');
+    expect(sim.characters.filter((c) => c.x > 200 && !c.voyage && !c.pack)).toHaveLength(0);
     expect(sim.characters.filter((c) => c.game)).toHaveLength(0);
     expect(sim.characters.filter((c) => c.y > 12 && Math.hypot(c.x, c.z - STAGE.z) < 30)).toHaveLength(0);
   });

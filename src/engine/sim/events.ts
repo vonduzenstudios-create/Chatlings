@@ -39,13 +39,13 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
- * The gold rush needs time for a train ride.
+ * The gold rush needs time for a train ride, and a game out of town for one by bus.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
  * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, forgives: 5 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, busGathers: 130, rushGathers: 170, forgives: 5 };
 
 /** They come round in this order, contests and games in turn. There are two games too many for that, so the town race, the cheese roll and the arena follow each other. */
 export const EVENTS: EventDef[] = [
@@ -55,7 +55,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
   { kind: 'game', id: 'beast', name: 'Beast attack', command: '!defend', places: ['beach', 'square'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
-  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['square'], gathers: EVENT_TIMING.gameGathers, prize: 'game of musical chairs' },
+  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['green'], gathers: EVENT_TIMING.busGathers, prize: 'game of musical chairs' },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
   { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'], prize: 'thin ice contest' },
   // It is a long walk, so people get more time to come.

@@ -2,20 +2,19 @@ import * as THREE from 'three';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from '../../games/chairs/stage';
+import { DAIS, deckAt, layoutOf, STAGE, TIMES, type ChairsFacts, type Layout } from '../../games/chairs/stage';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
 import { Props } from './chairsProps';
 
 /**
- * The stage for musical chairs: a round floor that floats over the town, chairs that pop up and sink away,
+ * The stage for musical chairs: a round floor that rolls out over the lawn and goes up on a mast, chairs that pop up and sink away,
  * trapdoors, and a giant gramophone. With the sound off, the music still shows: the floor swims with coloured
  * light, notes fly out of the horn and the record turns, and all of it stops dead at the same moment.
  */
 
-/** How long the stage takes to come down from the sky, and to leave. */
-const ARRIVES = 5.5, LEAVES = 3;
-const FROM = 95;
+/** How long the stage takes to come down again and roll itself up. */
+const LEAVES = 6;
 const MOST_HOLES = 700, HOLE = 0.62;
 const BULBS = 72;
 const NOTES = 48, NOTE_LIVES = 3.4, NOTE_EVERY = 0.13;
@@ -49,7 +48,8 @@ export class ChairsView implements GameView {
   };
   private open = new Map<number, Hole>();
   private radius = 0;
-  /** 0 is up in the sky, 1 in its place. */
+  private mast: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  /** 0 is rolled up on the lawn, 1 in use. */
   private here = 0;
   private leaving = false;
   private facts: ChairsFacts | null = null;
@@ -70,6 +70,9 @@ export class ChairsView implements GameView {
     this.hull.castShadow = true;
     this.ledge = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.2, 0.5, 32).translate(0, -0.26, 0), new THREE.MeshStandardMaterial({ color: 0xb5523f, roughness: 0.8 }));
     this.ledge.castShadow = this.ledge.receiveShadow = true;
+    // From the middle of the lawn to the underside of the stage. It grows as the stage goes up.
+    this.mast = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.25, 1, 28).translate(0, 0.5, 0), mastMaterial());
+    this.mast.castShadow = this.mast.receiveShadow = true;
     this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial(), BULBS);
     const flat = (inner: number, color: number, opacity = 1) => ({
       geometry: inner ? new THREE.RingGeometry(inner, 1, 28).rotateX(-Math.PI / 2) : new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2),
@@ -92,20 +95,17 @@ export class ChairsView implements GameView {
     };
     for (const m of [this.bulbs, this.holes, this.rims, this.marks, this.beacons, this.notes]) m.frustumCulled = false;
     stage.add(this.floor, this.hull, this.ledge, this.bulbs, this.holes, this.rims, this.marks, this.beacons);
-    this.object.add(stage, this.props.object, this.notes);
+    this.object.add(stage, this.mast, this.props.object, this.notes);
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[]) {
     const { light } = this;
-    if (game) {
+    if (game && game.stage !== 'gathering') {
       if (this.leaving || this.here === 0) {
-        // The page may have been opened in the middle of a game.
-        this.here = game.stage === 'gathering' && time - game.partAt < 1 ? 0.0001 : 1;
-        this.radius = 0;
         this.leaving = false;
         this.open.clear();
       }
-      this.here = Math.min(1, this.here + dt / ARRIVES);
+      this.here = 1;
       this.facts = game.facts as ChairsFacts | null;
     } else if (this.here > 0) {
       this.leaving = true;
@@ -115,14 +115,19 @@ export class ChairsView implements GameView {
     if (!this.object.visible) return;
 
     const { facts } = this, part = game?.part ?? '', age = game ? time - game.partAt : 99;
-    const lift = this.leaving ? (1 - this.here) ** 2 * FROM : FROM * (1 - ease(this.here)) ** 1.5;
-    const goal = !game ? this.radius : !facts || !facts.round ? (facts?.radius[1] ?? radiusFor(game.entered)) : part === 'set' ? facts.radius[0] + (facts.radius[1] - facts.radius[0]) * ease((age - 1.1) / 1.7) : facts.radius[1];
-    this.radius = !this.radius ? goal : this.radius + (goal - this.radius) * Math.min(1, dt * (facts?.round ? 8 : 1.5));
+    // Down for the most part of the way out, and then it rolls up.
+    const low = deckAt('', 0) - STAGE.y, lift = this.leaving ? low * ease((1 - this.here) * 1.35) : deckAt(part, age) - STAGE.y;
+    const goal = this.leaving || !facts ? DAIS + (this.facts!.radius[1] - DAIS) * ease(this.here * 4) : part === 'rise' ? DAIS + (facts.radius[1] - DAIS) * ease(age / TIMES.unrolls) : part === 'set' ? facts.radius[0] + (facts.radius[1] - facts.radius[0]) * ease((age - 1.1) / 1.7) : facts.radius[1];
+    this.radius = !this.radius || this.leaving || part === 'rise' ? goal : this.radius + (goal - this.radius) * Math.min(1, dt * 8);
     const { radius: r } = this;
     this.stage.position.set(STAGE.x, STAGE.y + lift, STAGE.z);
     this.floor.scale.set(r, 1, r);
     this.hull.scale.set(r, 1, r);
     this.hull.rotation.y = time * 0.05;
+    const thick = 0.7 + r * 0.045;
+    this.mast.position.set(STAGE.x, 0, STAGE.z);
+    this.mast.scale.set(thick, Math.max(0.01, STAGE.y + lift - 1.9), thick);
+    this.mast.visible = STAGE.y + lift > 2.4;
     this.ledge.position.set(0, -0.02, -r - 1.7);
 
     // --- Music that can be seen
@@ -210,7 +215,7 @@ export class ChairsView implements GameView {
   private findHoles(dt: number, people: readonly Person[], part: string, age: number, lift: number) {
     for (const h of this.open.values()) h.on = false;
     let marks = 0;
-    if (lift < 0.5) for (const p of people) {
+    if (lift > -0.5) for (const p of people) {
       if (!p.inEvent || !p.visible || p.y < STAGE.y - 3.4 || p.y > STAGE.y + 0.05) continue;
       const stands = p.y > STAGE.y - 0.02, x = p.x - STAGE.x, z = p.z - STAGE.z;
       if (Math.hypot(x, z) > this.radius) continue;
@@ -321,6 +326,18 @@ const floorMaterial = (light: Light) => painted(light, { roughness: 0.55 }, /* g
     totalEmissiveRadiance += vec3(1., .95, .8) * (ring * .9 + flash * .5);
     totalEmissiveRadiance += vec3(.5, .03, .02) * alarm * (.55 + .45 * sin(time * 14.)) * .55;
   }`);
+
+/** Striped like a barber's pole. */
+function mastMaterial() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = `varying vec3 spot;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = `varying vec3 spot;\n${sh.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+      float turn = atan(spot.x - ${STAGE.x.toFixed(2)}, spot.z - ${STAGE.z.toFixed(2)}) / 6.2831853;
+      diffuseColor.rgb = mix(vec3(.93, .86, .72), vec3(.72, .13, .11), step(.5, fract(turn * 3. + spot.y * .22)));`);
+  };
+  return m;
+}
 
 const hullMaterial = (light: Light) => painted(light, { roughness: 0.75, side: THREE.DoubleSide }, /* glsl */ `
   float side = atan(spot.x, spot.z) / 6.2831853 + .5;
