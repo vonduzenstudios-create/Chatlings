@@ -24,6 +24,8 @@ const TAKE_DOWN = 0.4, TAKES = 2;
 const TOUGH = 0.12;
 /** Where people stop for a train, in metres before the rails are too close. */
 const STOP = 0.5;
+/** Metres from the middle of a road for buses to where runners are out of their way. */
+const BUS_ROOM = 2.4;
 
 export type RunTask = 'run' | 'tumble' | 'lie' | 'rise'
   /** Moved by somebody else: not running yet, or any more. */
@@ -71,18 +73,17 @@ const nearRails = (s: number, before: number, after: number) => RAILWAY.find((r)
 
 export class Pack<B extends Body> {
   private cells = new Map<number, B[]>();
-  /** For each place where the rails cross: may somebody quick still go, and somebody slow? */
-  private shut = RAILWAY.map(() => ({ quick: false, slow: false }));
+  /** Places to stop at now, where the rails or a road for buses cross: from how far round, and may somebody quick still go? */
+  private shut: { from: number; quick: boolean }[] = [];
 
-  constructor(private host: { readonly time: number; random: Rng }, private fell: (b: B, by: B | null) => void) {}
+  constructor(private host: { readonly time: number; random: Rng; /** Where buses cross the track now, or within some seconds. */ busesCross?(seconds: number): number[] }, private fell: (b: B, by: B | null) => void) {}
 
   /** Moves everybody on who is running or on the ground. */
   step(bodies: readonly B[], dt: number) {
     const { time } = this.host;
-    RAILWAY.forEach(({ rail }, i) => {
-      this.shut[i].quick = trainNear(rail, 5, time, 3);
-      this.shut[i].slow = this.shut[i].quick || trainNear(rail, 5, time, 6);
-    });
+    this.shut = RAILWAY.filter(({ rail }) => trainNear(rail, 5, time, 6)).map(({ from, rail }) => ({ from, quick: trainNear(rail, 5, time, 3) }));
+    const soon = this.host.busesCross?.(5) ?? [], now = soon.length ? this.host.busesCross!(2.5) : [];
+    for (const at of soon) this.shut.push({ from: at - BUS_ROOM, quick: now.includes(at) });
     this.cells.clear();
     for (const b of bodies) {
       if (b.task === 'off') continue;
@@ -170,10 +171,10 @@ export class Pack<B extends Body> {
 
   private go(b: B, dt: number) {
     let to = b.s + b.v * dt;
-    // Whatever they are doing, nobody gets in front of a train.
-    for (const [i, r] of RAILWAY.entries()) if (this.shut[i].slow) {
+    // Whatever they are doing, nobody gets in front of a train or a bus.
+    for (const r of this.shut) {
       const left = ahead(inLap(b.s), r.from - 0.2);
-      if (left < 3 && to - b.s > left && (this.shut[i].quick || b.v < 4)) {
+      if (left < 3 && to - b.s > left && (r.quick || b.v < 4)) {
         to = b.s + left;
         b.v = 0;
       }
@@ -182,11 +183,11 @@ export class Pack<B extends Body> {
     b.u = Math.max(-HALF + 0.35, Math.min(HALF - 0.35, b.u + b.w * dt));
   }
 
-  /** Stop at the rails when a train is there, or would be before they are across. */
+  /** Stop at the rails when a train is there, or would be before they are across. The same goes for buses. */
   private mustWait(b: B): boolean {
-    return RAILWAY.some((r, i) => {
+    return this.shut.some((r) => {
       const left = ahead(b.s, r.from - STOP);
-      return left < STOP + b.v * 0.45 && (this.shut[i].quick || (this.shut[i].slow && b.v < 4));
+      return left < STOP + b.v * 0.45 && (r.quick || b.v < 4);
     });
   }
 

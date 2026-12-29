@@ -55,6 +55,10 @@ export const MODELS = {
   monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.6, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.6 })) } },
   /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
   string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
+  /** On Gramophone Green, scaled up to four times this. */
+  gramophone: { w: 3.4, d: 3, h: 5.4, solid: true },
+  /** People walk over it. */
+  record_stage: { w: 8.2, d: 8.2, h: 0.35, solid: false },
 
   // The arena and the town's defence.
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
@@ -160,6 +164,8 @@ export const MODELS = {
 
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
+  /** Open on top, for the buses to events out of town. Upstairs are six rows of four. `door` is where people get on and off. */
+  tour_bus: { w: 2.7, d: 8.6, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
   car: { w: 1.7, d: 3.6, h: 1.6, solid: false },
   tram: { w: 2.2, d: 6.6, h: 4.5, solid: false },
   train_engine: { w: 2.4, d: 7.2, h: 3.6, solid: false },

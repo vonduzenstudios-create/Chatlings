@@ -26,6 +26,7 @@ import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sce
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
+import { busPart, busShot, type BusPart } from './busShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -285,7 +286,7 @@ export class Director {
     if (game) {
       if (game.stage !== 'gathering') return this.camera?.opening(game, this.feed.time) ?? null;
       const left = event.startsAt - this.feed.time;
-      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : null;
+      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : busPart(this.status.trip, event.startsAt, this.feed.time);
     }
     const startsIn = event.startsAt - this.feed.time;
     return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);
@@ -735,6 +736,10 @@ export class Director {
     const { name, command, startsAt } = this.status.event!;
     const camera = this.camera, meets = camera?.meets ?? TOWN;
     const latest = () => this.status.game;
+    if (part.startsWith('bus-')) {
+      const { rig, place, caption } = busShot(part as BusPart, this.around, this.status.trip!);
+      return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
+    }
     const own: GamePart = part === 'game-call'
       ? { rig: lookRound(meets, CALL), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Type ${command} to join in` }) }
       : part === 'game-countdown'

@@ -631,8 +631,8 @@ const onPlot = (p: { x: number; z: number; w: number; d: number }, x: number, z:
 
 /** What someone is walking on. */
 export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: number; z: number; aboard?: number | null }, game?: string): 'iceStep' | 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
-  // The stage of musical chairs, high over the square.
-  if (game === 'chairs' && y > 20) return 'wood';
+  // The stage of musical chairs.
+  if (game === 'chairs' && y > 0.2) return 'wood';
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
   if (z > 150) return 'grass';
