@@ -41,26 +41,13 @@ function finish(sim: Sim, brawl: Brawl): { winner: Character; loser: Character }
 }
 
 describe('a street fight', () => {
-  it('has each of them let their best mob out once, which helps without deciding it', () => {
-    let wins = 0, charges = 0;
-    const rounds = 120;
-    for (let seed = 1; seed <= rounds; seed++) {
-      const { sim, dan, eve, brawl } = fight(seed, 0);
-      dan.mobs = [{ kind: 'duck', name: 'Gus', look: 0 }, { kind: 'fox', name: 'Fig', look: 0 }];
-      brawl.fighters.find((f) => f.role.c === dan)!.chargeAt = 6;
-      const times = new Set<number>();
-      for (let i = 0; i < 800 && brawl.phase !== 'over'; i++) {
-        sim.tick(0.1);
-        expect(eve.summon).toBeNull();
-        if (dan.summon) { times.add(dan.summon.at); expect(dan.summon.mob.kind).toBe('fox'); }
-      }
-      expect(times.size).toBeLessThanOrEqual(1);
-      charges += times.size;
-      if (brawl.fighters[brawl.winner!].role.c === dan) wins++;
+  it('leaves their mobs out of it', () => {
+    const { sim, dan, eve, brawl } = fight();
+    for (const c of [dan, eve]) c.mobs = [{ kind: 'bear', name: 'Gus', look: 0 }];
+    while (brawl.phase !== 'over') {
+      sim.tick(0.1);
+      for (const c of [dan, eve]) expect(c.summon).toBeNull();
     }
-    expect(charges).toBeGreaterThan(rounds * 0.7);
-    expect(wins / rounds).toBeGreaterThan(0.45);
-    expect(wins / rounds).toBeLessThan(0.75);
   });
 
   it('ends in a knockout, and only carried coins can change hands', () => {

@@ -2,17 +2,17 @@ import type { Scene } from '../engine';
 import { HALF, trackAt } from '../engine/run/track';
 import type { Person } from '../engine/feed';
 import { airshipAt } from '../engine/arena/airship';
-import { ISLAND } from '../engine/arena/island';
+import { groundsAt } from '../engine/arena/venues';
 import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
 import { isHurt, isMove, type MoveId, MOVES } from '../engine/fight/moves';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
-import { ORB } from '../engine/taming/summons';
+import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
-import type { Clip, ItemId, Vec3 } from '../shared';
+import type { Clip, ItemId, MobKind, Vec3 } from '../shared';
 import { ScrapyardSounds } from './scrapyard';
 import { toBuffer, type Desk } from './desk';
 import { ONE_SHOTS, type LoopName, type OneShot } from './effects/library';
@@ -252,12 +252,10 @@ export class TownSounds {
   private surroundings(scene: Scene) {
     const { eye, night, status, time, people, climate } = scene;
     const { battle } = status;
-    const island = ISLAND;
-    const toIsland = Math.hypot(eye.x - island.x, eye.z - island.z);
-    const onIsland = toIsland < island.r + 90 && eye.z > 150;
+    const island = groundsAt(eye.x, eye.z, 90), onIsland = island !== null && eye.z > 150;
     const up = Math.max(0, eye.y);
     const toWater = Math.min(Math.max(0, SHORE_Z + 3 - eye.z), 999);
-    const inland = onIsland ? Math.max(0, island.r - toIsland) : toWater;
+    const inland = onIsland ? Math.max(0, island.r - Math.hypot(eye.x - island.x, eye.z - island.z)) : toWater;
     const near = 1 / (1 + (Math.hypot(inland, up * 0.8) / 17) ** 2);
     this.loop('shore', 0.3 * near);
     this.loop('sea', 0.03 + 0.13 / (1 + (Math.hypot(inland, up) / 60) ** 2));
@@ -430,12 +428,29 @@ export class TownSounds {
       if (!s || s.caught) continue;
       const since = this.orbs.get(p.id), opens = s.at + ORB.opens, at = { x: p.x + Math.sin(p.yaw), y: p.y + 0.4, z: p.z + Math.cos(p.yaw) };
       if (since !== undefined && since < opens && time >= opens && this.rested('orb', 0.25)) {
-        this.at(scene, 'orb', at, s.charge ? 0.4 : 0.26, 9);
-        if (s.charge || this.random() < 0.6) this.at(scene, CALLS[s.mob.kind], at, 0.32, 10, 0.3);
+        this.at(scene, 'orb', at, s.charge || s.bout ? 0.4 : 0.26, 9);
+        if (s.charge || s.bout || this.random() < 0.6) this.at(scene, CALLS[s.mob.kind], at, 0.32, 10, 0.3);
       }
       if (s.charge && since !== undefined && since < s.charge.lands && time >= s.charge.lands) this.at(scene, 'kick', s.charge, 0.42, 11);
+      if (s.bout && since !== undefined) this.bout(scene, s.mob.kind, s.bout, since);
     }
     this.orbs = new Map(near.filter((p) => p.summon).map((p) => [p.id, time]));
+  }
+
+  /** A mob in a battle with another one: it calls out as it goes, and then there is a thud, or none. */
+  private bout(scene: Scene, kind: MobKind, { act, foe, foeKind, ...at }: Bout, since: number) {
+    const { time } = scene, now = (t: number) => since < t && time >= t, there = { ...foe, y: at.y + 0.4 };
+    if (act.kind === 'strike') {
+      if (now(act.at + 0.15)) this.at(scene, act.hard ? CALLS[kind] : 'swish', at, act.hard ? 0.4 : 0.24, 10);
+      if (act.style === 'throw' && now((act.at + act.lands) / 2)) this.at(scene, 'swish', at, 0.34, 10);
+      if (now(act.lands) && act.hits) {
+        this.at(scene, act.hard ? 'kick' : 'punch', there, act.hard ? 0.5 : 0.4, 11);
+        if (this.random() < 0.6) this.at(scene, CALLS[foeKind], there, 0.3, 10, 0.12);
+      }
+    }
+    if (act.kind === 'dodge' && now(act.at)) this.at(scene, 'swish', at, 0.26, 10);
+    if (act.kind === 'faint' && now(act.at + 0.5)) this.at(scene, 'land', at, 0.5, 11);
+    if (act.kind === 'won' && now(act.at)) this.at(scene, CALLS[kind], at, 0.42, 11);
   }
 
   /** Something short that a body does once. */

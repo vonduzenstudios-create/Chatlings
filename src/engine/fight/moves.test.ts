@@ -22,7 +22,7 @@ function side(a: FightStyle, b: FightStyle, level: number, fights: number, seed:
     id, name: style, userId: `${id}`, walked: 0, skills: DAILY[style] ? { [DAILY[style]!]: level } : {}, temperament: { bold: 0 }, mobs: [], coins: 0,
     phase: 'doing', heading: 0, route: [], spot: null, fightsWon: 0, fightsLost: 0,
   })) as unknown as Character[];
-  const host = { time: 0, characters: [], random: makeRng(seed), skill: () => 0, bond: () => 0, isIdle: () => false, gain() {}, sour() {}, emit() {}, note() {}, settle() {} };
+  const host = { time: 0, characters: [], random: makeRng(seed), skill: () => 0, bond: () => 0, isIdle: () => false, gain() {}, sour() {}, emit() {}, note() {}, settle() {}, settleScore() {} };
   const brawls = new Brawls(host as Host, world);
   people.forEach((c, k) => Object.assign(c, { x: 31.4, y: 0.5, z: 60 + k }));
   // Finding a place takes far longer than the fight, so they fight it again and again on the same spot.

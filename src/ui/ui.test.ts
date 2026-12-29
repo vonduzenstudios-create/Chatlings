@@ -76,7 +76,7 @@ describe('the event people can join', () => {
 describe('the arena on the events panel', () => {
   const later = [{ name: 'Fishing derby', command: '!fish', startsIn: 300, joined: null }];
   const live = { name: 'Arena', command: '!arena', endsIn: 0, scores: [], joined: 24 };
-  const arena = { phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
+  const arena = { name: 'Arena', phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
 
   it('counts down to the start, then counts who is left', () => {
     const entries = { live: null, entrants: [], results: null, pool: null, board: null, arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
@@ -103,7 +103,7 @@ describe('the prizes on the events panel', () => {
 
 describe('the words across a street fight', () => {
   const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, style: 'box' as const, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
-  const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0 };
+  const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0, mobs: null };
 
   it('says what it is about, then calls the fight, the knockout and the winner', () => {
     expect(callFor(b, 1, true)?.text).toBe('The last bun');

@@ -2,6 +2,7 @@ import type { Scene } from '../engine';
 import type { CheeseFacts } from '../engine/games/cheese/cheeseRoll';
 import { wheelAt, wheelInWorld } from '../engine/games/cheese/wheel';
 import type { GameStatus } from '../engine/games/game';
+import { SNAP, TRAP_AT } from '../engine/sim/cheeseHill';
 import type { Jukebox } from './jukebox';
 import type { TownSounds } from './town';
 
@@ -64,6 +65,7 @@ export class CheeseSounds {
       town.announce('cheer', 0.3);
     }
     if (facts.wonAt !== null && passed(facts.wonAt)) town.announce('cheer', 0.4);
+    if (facts.wonAt !== null && passed(facts.wonAt + SNAP.after)) town.at(scene, 'trapSnap', { ...TRAP_AT, y: TRAP_AT.y + 5 }, 0.8, 40, 0, 0);
     this.jukebox.hurry(1 + HURRY.by * Math.min(1, Math.max(0, (facts.lead - HURRY.from) / (HURRY.to - HURRY.from))));
   }
 }

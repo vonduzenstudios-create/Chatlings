@@ -26,8 +26,8 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: Arena Island and the part of the floor that a battle is fought on (`island.ts`), the colosseum on it (`colosseum.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
-| `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
+| `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/brawl/` | Street fights and mob battles: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/fight/` | How people fight with their bare hands: every blow, and which ones belong to which style (`moves.ts`). No three.js. The style itself is in `src/shared/fighting.ts` and the animations are in `src/models/people/fighting.ts` | `MOVES`, `fistsOf`, `nextMove` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
@@ -100,9 +100,12 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 
 `!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
 
-- The floor is 200 m across. Two paved roads cut it into four landscapes: the Sands, the Wilds, the Frost and the Ashes (`landAt` in `colosseum.ts`), each with a landmark in the middle. Every battle picks another part of the floor (`fieldFor` in `island.ts`), larger when more people take part. From about 400 fighters on it is all of it. The storm starts around it. Nothing on the island may depend on one battle.
+- The floor is a bare circle of dirt, 200 m across. People land in the middle with empty hands and run for the weapons, which stand all round the outside (`armoury`). About one in five stays in the middle and starts with their fists. Then the storm drives everybody back together. More fighters get a larger circle of weapons, and from about 400 on it reaches the wall.
+- How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, how far from the middle people land, the weapons, the pace of the storm, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
+- `!melee`, the Grand Melee, is the free-for-all that stays in the Colosseum. `!arena` is fought there too until the battle royale island is ready.
+- Nothing on the island may depend on one battle.
 - The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
-- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle. Each quarter wears the colors of the landscape in front of it.
+- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle.
 - `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
 - Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
@@ -150,6 +153,7 @@ Everything a character gets done gives experience, and experience gives them the
 - Every level takes more than the one before, and 99 is the highest. Working without a break, level 10 takes about 14 hours, 20 about 100, 50 about 4,000, and 99 decades. Joining every event halves that.
 - A point in a skill takes 3 minutes at first, an hour from about 160 on, and most of a day near 1,000. So 100 takes about 27 hours of that one thing.
 - Residents never go offline, so they get a tenth of the experience and practice (`PACE.residents`). Without that nobody could keep up with them.
+- `RESIDENTS` in the same file is how many of them live in the town. About two in five take part in an event, so 150 of them make for 50 to 85 in each. Nothing limits the entries, so nobody takes a player's place. A saved town gets the new ones at its next start.
 - `earn` also tells the ticker about each new level of a player, and the cameras about every fifth. For residents it is only every fifth. Don't announce it yourself.
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
@@ -166,9 +170,12 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The cheese roll
 
-`!cheese`: a wheel of cheese goes down Cheese Hill and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
+`!cheese`: a wheel of cheese goes down Cheese Mountain and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
 
-- `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
+- Cheese Mountain is there all year. `src/engine/sim/cheeseHill.ts` has its shape and all measurements that more than one file needs. Places on it are metres down the run (`s`) and metres to the right of its middle (`u`). Everything on the right is high (crags, the fall of milk), everything on the left is low, because the cameras look in from there.
+- The run itself is `HILL` and `PROFILE`. The race is balanced for it, so measure rounds again when it changes. Keep it free up to 13 m from its middle. `cheeseRoll.test.ts` checks that nothing solid stands there.
+- What stands on it is in `src/engine/sim/places/cheeseMountain.ts`, with models from `src/models/world/cheeseMountain.ts`. The ground shader in `view/terrain.ts` paints the cheese, its holes and the stripes of the lawn.
+- `src/engine/view/games/cheese.ts` moves the wheel, which waits in the castle gate between races, fills the stands, and lets the mousetrap go off once somebody has won. `cheeseMilk.ts` is the milk.
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
@@ -387,7 +394,7 @@ When you change any of it:
 - **The shipyard** (`yard.ts`): everybody who works there lays logs on the same ship, their own ones or driftwood. When there are enough it is launched, named after whoever did the most, and joins the harbour. There are always places on the Old Tub, so nobody has to wait for a ship to be built. Ships are saved in `SavedTown`. Whoever is at sea when the town stops wakes up on land with their pack.
 - **Where a ship is** follows from its last order and the time alone (`Motion` in `ships.ts`), and the same goes for the pirates' ship and the arms of the kraken. The town only sends orders, and the picture, the cameras and the sound work out the rest. A `Sailor` has a place on deck in the ship's own terms: x to its left, z towards the bow. `onShip` turns that into a place in the world.
 - **Pirates** are drawn like everybody else, but they are no `Character`. They travel as `strangers` with ids from a million on, and appear in `feed.others`.
-- **Mobs** fight along: whoever has one lets it out once in a fight, at a pirate on deck or at an arm of the kraken. On board, `summon.charge` is in the ship's own terms, and the page keeps the mob on the deck.
+- **Mobs** fight the kraken: whoever has one lets it out once, at one of its arms. They stay in their orbs when pirates come, because pirates are people. On board, `summon.charge` is in the ship's own terms, and the page keeps the mob on the deck.
 - **Cameras**: a fight with players in it gets the main camera, from the first sight of the enemy to the end, unless an event is on. A fight among residents only now and then.
 - To see one at once: `town.sim.sea.expects = 'pirates'` (or `'kraken'`, or `'nothing'`) on the console, and then `town.say('Dan', '!sail')`.
 
@@ -425,14 +432,17 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 
 ## The meadow and mobs
 
-`!tame` sends someone to the meadow east of the forest, to creep up on an animal with a carrot. That teaches Taming. Most animals that like the carrot go to the farms, for coins, but now and then one won't leave: then it is a mob of theirs. Matthew decided that mobs live in orbs and are let out for tasks and battles, because pets walking around would crowd the world.
+`!tame` sends someone to the meadow east of the forest, to creep up on an animal with a carrot. That teaches Taming. Most animals that like the carrot go to the farms, for coins, but now and then one won't leave: then it is a mob of theirs. Matthew decided that mobs live in orbs and are let out for tasks and battles, because pets walking around would crowd the world. He also decided that mobs never fight people, only beasts and other mobs.
 
-- `src/shared/mobs.ts` has the eleven kinds with their grade, the skill they take, what they help with and how hard they hit. A new kind also needs a rig and shape in `src/models/animals/`, a line in `ANIMALS` in `src/models/catalogue.ts`, a call in `src/audio/town.ts`, and its odds and temper in `src/engine/taming/taming.ts`.
+- `src/shared/mobs.ts` has the eleven kinds with their grade, the skill they take, what they help with, and in `MOB_FIGHTERS` what they are like in a mob battle and the names of their two moves. A new kind also needs a rig and shape in `src/models/animals/`, a line in `ANIMALS` in `src/models/catalogue.ts`, a call in `src/audio/town.ts`, and its odds and temper in `src/engine/taming/taming.ts`.
 - `src/engine/taming/taming.ts` runs the herd and everybody's turn. At most 20 people are in the field at once, so that it stays a meadow and not a stampede. In a crowd the others get a visit at the fence instead. The numbers are at the top.
 - A wild animal is sent as where it is going and since when (`whereIs`), not as a position ten times a second.
 - `src/engine/taming/summons.ts` lets mobs out. Nobody has to type anything. At work (`WORK`), whoever owns one that is good at it lets it out for about half a minute, every few minutes. Skills grow faster in that time (`lessonsWith`), but not levels.
-- In a battle everybody lets their best mob out once, and it charges. A battle calls `summonToCharge` when it is time, and `landsCharge` in every step, which says once how hard the blow is. The arena, street fights, the beast attack and fights at sea do this. A new battle only needs those two calls, and `callBack` for whoever is knocked out.
-- A mob out of its orb is not simulated and can't be hurt. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
+- Against the giant beast and the kraken everybody lets their best mob out once, and it charges. Such a fight calls `summonToCharge` when it is time, `landsCharge` in every step, which says once how hard the blow is, and `callBack` for whoever is knocked out. Don't use them against people.
+- **Mob battles** (`src/engine/brawl/mobBattle.ts`): when a row between two people who both own mobs comes to blows, they let the mobs settle it about three times in four, more for good tamers and less for good fighters (`MOB_BATTLES` in `sim.ts`). Both send out as many as the other can, up to three, with the best one last. The mobs take turns, and whoever runs out first has lost. A better grade and more Taming help, but any mob can beat any other. It is a `Brawl` with `mobs` set, so the ring of people, the cameras and the coins work as in a street fight. Nobody is knocked out, and the two like each other a little better afterwards, not less.
+- What a mob does in a battle is an act with the time it lands (`Bout` in `summons.ts`), sent when it begins. Hits, dodges and faints are settled by then, so that every page shows them at the right moment.
+- To see one at once, press "Mob battle" under the pretend chat.
+- A mob out of its orb is not simulated and never comes to harm: one that faints in a mob battle is fine again when the next one starts. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
 - Everybody has one of a kind at most.
 - Clips of all animals and people share a texture each, folded into columns (`src/models/kit/boneTexture.ts`), because graphics cards refuse one that is taller than 8192.
 

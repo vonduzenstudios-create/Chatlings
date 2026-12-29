@@ -1,4 +1,4 @@
-import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
+import { RESIDENTS, type BrawlState, type ChatSource, type Models, type StreamSource, type StreamState, type StreamUi, type TickerLine } from '../shared';
 import { Director } from './camera/director';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
@@ -18,7 +18,7 @@ export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/cli
 
 /** A town living inside this page. */
 export class LocalTown {
-  readonly sim = new Sim({ seed: Date.now() });
+  readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
   readonly feed = new LocalFeed(this.sim);
 
   constructor(private chat: ChatSource) {}
@@ -134,8 +134,8 @@ export class Show implements StreamSource {
 }
 
 /** What the screen shows of a street fight. */
-function brawlState({ id, phase, endsAt, about, fighters, winner, taken }: BrawlStatus, time: number): BrawlState {
-  return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken };
+function brawlState({ id, phase, endsAt, about, fighters, winner, taken, mobs }: BrawlStatus, time: number): BrawlState {
+  return { id, phase, left: endsAt === null ? null : Math.max(0, endsAt - time), about, fighters, winner, taken, mobs };
 }
 
 /** What the screen shows of a fight at sea: how much is left of the enemy, and under that how the crew is doing. */

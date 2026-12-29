@@ -104,8 +104,6 @@ export interface Fighter {
   /** Seconds spent running away, or after somebody who does. Good practice as well. */
   raced: number;
   knockouts: number;
-  /** Their mob has had its turn, or they have none. */
-  charged: boolean;
   armed: boolean;
   cell: number;
   /** Which way they faced in the town. */
