@@ -28,7 +28,7 @@ export interface GameView {
 
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration, audience: Audience) => GameView>> = {
   beast: () => new BeastView(),
-  bulls: (models) => new BullsView(models),
+  bulls: (models, _celebration, audience) => new BullsView(models, audience),
   chairs: (models, celebration) => new ChairsView(models, celebration),
   gauntlet: (_models, celebration) => new GauntletView(celebration),
   hide: hideView,

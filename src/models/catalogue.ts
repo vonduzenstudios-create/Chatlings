@@ -200,6 +200,10 @@ export const MODELS = {
   /** The shoe on top points at +z. The flame itself is drawn by engine/view/stadium.ts. */
   flame_tower: { w: 11, d: 13, h: 39, solid: false },
 
+  // The Bullring, placed by engine/games/bulls/ring.ts. A slice has the sand at -z, and the bull looks at +z.
+  ring_bay: { w: 9.2, d: 12.6, h: 18, solid: false },
+  bull_gate: { w: 22, d: 17.5, h: 32, solid: false },
+
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
   yard_ground: { w: 26, d: 30, h: 0.46, solid: false },
   scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },

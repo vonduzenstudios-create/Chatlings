@@ -1,17 +1,16 @@
 import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
-import { SEA_LEVEL } from '../../sea/charts';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { SHORE_Z } from '../../sim/world';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
-import { BULL, bullAt, BULLS, HALF, herdAt, herdOf, onRoute, PEN, planRun, RAILS, routeAt, SHORE, when, type Charge, type Leg } from './herd';
+import { ALLEY, BULL, bullAt, BULLS, comeToRest, FENCE, HALF, herdAt, herdOf, LOOP, onRoute, PEN, planRun, RING_GATE, routeAt, when, type Charge, type Leg } from './herd';
 
 /**
- * The bull run: a herd is let loose at the station and runs all the way through town to the sea, with everybody in front of it.
- * People dive into doorways, climb lamp posts, trip over each other and fly through the air. Whoever is the last one still running wins.
- * Who goes next is drawn by lot, at a pace that leaves a handful for the beach, however many there are. No three.js in here.
+ * The bull run: a herd is let loose at the station and runs all the way round town to the Bullring, with everybody in front of it.
+ * People dive into doorways, climb lamp posts, trip over each other and fly through the air. The last few burst into a full ring
+ * and run round and round in it. Whoever is the last one still running wins.
+ * Who goes next is drawn by lot, at a pace that leaves a handful for the ring, however many there are. No three.js in here.
  */
 
 // --- Numbers to play with ---------------------------------------------------
@@ -22,12 +21,12 @@ export const OPENS = 9.5;
 const FASTEST = 7.6;
 /** How far in front of the horns the boldest run, and how much of the street each person needs. */
 const NEAREST = 3.2, ROOM = 0.15;
-/** How many are left when the herd comes to the beach, and how early most of the others go: 1 is evenly spread. */
+/** How many are left when the herd comes to the ring, and how early most of the others go: 1 is evenly spread. */
 const LAST = 3, EARLY = 1.5;
 /** Seconds that a bull needs to get to whom it is after. */
 const CHARGE: [number, number] = [1.7, 2.3];
-/** Seconds between two charges on the beach. */
-const ON_THE_BEACH: [number, number] = [3.4, 4.6];
+/** Seconds between two charges in the ring. */
+const IN_THE_RING: [number, number] = [3.4, 4.6];
 /** Somebody with all of Running and Luck wins about this many times as often as somebody with none of either, in a crowd of any size. */
 const SKILLED = 1.5;
 const GRAVITY = 13;
@@ -36,9 +35,9 @@ const LOOKS_ON = 9;
 /** Rows of the start, and people in each. */
 const ABREAST = 7, FIRST_ROW = PEN.gate + 5, ROWS = 170;
 
-type Task = 'wait' | 'run' | 'tumble' | 'fly' | 'dive' | 'reach' | 'cling' | 'swim' | 'lie' | 'rise' | 'look' | 'won';
+type Task = 'wait' | 'run' | 'tumble' | 'fly' | 'dive' | 'reach' | 'cling' | 'lie' | 'rise' | 'look' | 'won';
 /** How somebody went out. */
-type Way = 'tossed' | 'fell' | 'dived' | 'climbed' | 'sea';
+type Way = 'tossed' | 'fell' | 'dived' | 'climbed' | 'fence';
 
 export interface Runner {
   p: Player; c: Character;
@@ -85,8 +84,7 @@ function gridAt(i: number) {
 
 export const BULL_RUN: GameRules = {
   id: 'bulls', fewest: 14,
-  // Nobody has to walk home through the water.
-  home: (p) => (p.c.z < SHORE_Z ? 'walk' : 'beam'),
+  home: 'walk',
   meet(i, host): Meeting {
     const { s, u } = gridAt(i), { x, y, z, heading } = onRoute(s, u);
     // Looking back at the gate.
@@ -96,8 +94,10 @@ export const BULL_RUN: GameRules = {
 };
 
 /** Seconds that each kind of story is worth. There is always another one round the corner. */
-const LOOK: Record<string, number> = { charge: 4.6, toss: 3.4, fall: 3, dive: 3, sea: 4, lamp: 4.2, daring: 5.5, front: 4 };
+const LOOK: Record<string, number> = { charge: 4.6, toss: 3.4, ring: 5, fall: 3, dive: 3, fence: 4, lamp: 4.2, daring: 5.5, front: 4 };
 
+/** Nobody stays behind in the gate of the ring, where the whole herd has to get through. */
+const isBad = (s: number) => s > RING_GATE - 6 && s < LOOP - 4;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export class BullRun implements Game {
@@ -119,10 +119,10 @@ export class BullRun implements Game {
   private cells = new Map<number, Runner[]>();
   private nextLook = 0;
   private nextCharge = 0;
-  /** Two moments of the herd: at the flowers, and at the beach. */
+  /** Three moments of the herd: at the flowers, away from them, and in the ring. */
   private stops: number;
   private goesOn: number;
-  private beach: number;
+  private inside: number;
   private wokenUp = false;
 
   constructor(private host: GameHost, players: Player[]) {
@@ -131,7 +131,7 @@ export class BullRun implements Game {
     this.legs = planRun(this.opens);
     this.stops = this.legs[3].at;
     this.goesOn = this.legs[4].at;
-    this.beach = when(this.legs, SHORE - 9);
+    this.inside = when(this.legs, LOOP - 4);
     this.bulls = herdOf(players.length);
     this.lamps = host.world.placements.filter((p) => p.model === 'street_lamp').flatMap(({ x, z }) => {
       const at = routeAt(x, z, 4.8);
@@ -165,7 +165,7 @@ export class BullRun implements Game {
   /** Whether somebody who wants to cross the street here should wait until the bulls have gone by. */
   blocks(from: { x: number; z: number }, to: { x: number; z: number }): boolean {
     const { time } = this.host;
-    if (time < this.opens || time > this.beach + 8) return false;
+    if (time < this.opens || time > this.inside + 4) return false;
     const next = routeAt(to.x, to.z, 2.6), herd = herdAt(this.legs, time).s;
     if (!next || next.s < herd - 14 || next.s > herd + 26) return false;
     return !routeAt(from.x, from.z, 2.6);
@@ -178,7 +178,7 @@ export class BullRun implements Game {
     if (this.part === 'land' && time >= this.opens - 3.6) this.go('ready');
     else if (this.part === 'ready' && time >= this.opens) this.go('away');
     else if (this.part === 'away' && time >= this.opens + 4.5) this.go('run');
-    else if (this.part === 'run' && time >= this.beach) this.go('beach');
+    else if (this.part === 'run' && time >= this.inside) this.go('ring');
     this.sortOut();
     this.charges = this.charges.filter((c) => c.stays || time < c.at + c.takes + 3.4);
     if (!this.winner) this.thinOut(herd.s);
@@ -219,17 +219,18 @@ export class BullRun implements Game {
     const { host: { time, random }, alive, runners } = this;
     if (time < this.opens + 3 || alive.length < 2) return;
     const free = alive.filter((r) => r.task === 'run' && !r.doom);
-    if (time > this.beach) {
-      // The last few, one at a time.
+    if (time > this.inside) {
+      // The last few, one at a time, once everybody has had a look at them.
+      if (time < this.inside + 2.5) return;
       if (time < this.nextCharge || free.length < 2) return;
       const many = Math.max(1, Math.floor((free.length - 1) / 4));
       for (let k = 0; k < many; k++) {
         const r = this.draw(free, () => 1);
         free.splice(free.indexOf(r), 1);
-        if (random() < 0.3 && r.s > SHORE - 6) this.leave(r, 'sea', null);
+        if (random() < 0.3 && r.s > LOOP) this.leave(r, 'fence', null);
         else this.charge(r, herd);
       }
-      this.nextCharge = time + between(random, ...ON_THE_BEACH) * (free.length > 8 ? 0.6 : 1);
+      this.nextCharge = time + between(random, ...IN_THE_RING) * (free.length > 8 ? 0.6 : 1);
       return;
     }
     // After the flowers, the first charge comes as soon as they have had enough.
@@ -239,14 +240,14 @@ export class BullRun implements Game {
       if (nearest && free.length > 2) this.charge(nearest, herd);
       return;
     }
-    const n = runners.length, last = Math.min(LAST, n - 1), done = clamp((herd + 6) / (SHORE - 12), 0, 1);
+    const n = runners.length, last = Math.min(LAST, n - 1), done = clamp((herd + 6) / (LOOP - 12), 0, 1);
     const goal = last + Math.floor((n - last) * (1 - done) ** EARLY);
     let spare = free.length - goal;
     // With a big crowd people go in handfuls. The more of them there are, the more hands there are to do it.
     for (let tries = 0; spare > 0 && tries < 12; tries++) {
       // At first anybody can go, or those at the back of a long crowd would never have a chance.
       const start = time < this.opens + 28;
-      const r = this.draw(free, (o) => (this.isBad(o.s) ? 0 : start || o.s - herd < 20 ? 1 : 0.3));
+      const r = this.draw(free, (o) => (isBad(o.s) ? 0 : start || o.s - herd < 20 ? 1 : 0.3));
       const gap = r.s - herd, lamp = this.lamps.find((l) => l.free && l.s > r.s + 1 && l.s < r.s + 9 && Math.abs(l.u - r.u) < 6);
       const dice = random();
       const busy = this.charges.filter((c) => time < c.at + c.takes + 1).length;
@@ -266,9 +267,6 @@ export class BullRun implements Game {
     }
   }
 
-  /** Nobody stays behind on the railway. */
-  private isBad(s: number) { return Math.abs(s - RAILS) < 9; }
-
   private draw(from: Runner[], more: (r: Runner) => number): Runner {
     // A small edge at every draw adds up, and a big crowd has more draws.
     const edge = Math.log(SKILLED) / Math.log(Math.max(6, this.runners.length));
@@ -283,7 +281,7 @@ export class BullRun implements Game {
     const idle = Array.from({ length: this.bulls }, (_, i) => i).filter((i) => !this.charges.some((c) => c.bull === i));
     // The winner waits until one of them is free.
     if (!idle.length) return stays ? undefined : this.leave(r, 'dived', null);
-    // Mostly from the front rows. On the beach any of them will do.
+    // Mostly from the front rows.
     const bull = idle[Math.floor(random() * Math.min(idle.length, 4))];
     const u = clamp(r.u, -HALF + 0.4, HALF - 0.4);
     // They keep their distance from the herd until it gets there, so that it's known now where that will be.
@@ -299,19 +297,19 @@ export class BullRun implements Game {
     this.alive.splice(this.alive.indexOf(r), 1);
     this.out.push(r);
     const name = by === null ? '' : BULLS[by];
-    const at = this.part === 'beach';
+    const ring = r.s > LOOP - 6;
     switch (how) {
       case 'tossed': {
-        const takes = between(random, 1.35, 1.7), far = at ? SHORE + between(random, 7, 10) - r.s : between(random, 4, 7);
+        const takes = between(random, 1.35, 1.7), far = between(random, 4, 7);
         r.task = 'fly';
         r.rise = (GRAVITY * takes) / 2;
         r.air = 0.01;
         r.v = far / takes;
-        // Off the street, so that nobody comes down in front of the others.
-        r.w = ((at ? r.u * 1.2 : (r.u || random() - 0.5) > 0 ? HALF + 0.3 : -HALF - 0.3) - r.u) / takes;
+        // Off the street, so that nobody comes down in front of the others, or over the fence and into the arms of the front row.
+        r.w = ((ring ? ALLEY : (r.u || random() - 0.5) > 0 ? HALF + 0.3 : -HALF - 0.3) - r.u) / takes;
         this.tossed.unshift({ id: r.c.id, at: time });
         this.tossed.length = Math.min(this.tossed.length, 8);
-        this.host.tell(lineFor(r.c), [r.c], `was tossed ${at ? 'into the sea' : 'in the air'} by ${name} in the bull run`, { group: 'bull-toss', plural: 'were tossed in the air in the bull run' });
+        this.host.tell(lineFor(r.c), [r.c], `was tossed ${ring ? 'over the fence' : 'in the air'} by ${name} in the bull run`, { group: 'bull-toss', plural: 'were tossed in the air in the bull run' });
         break;
       }
       case 'fell':
@@ -324,9 +322,9 @@ export class BullRun implements Game {
         r.task = 'reach';
         this.host.tell(lineFor(r.c), [r.c], 'went up a lamp post to get away from the bulls', { group: 'bull-lamp', plural: 'went up lamp posts to get away from the bulls' });
         break;
-      case 'sea':
+      case 'fence':
         r.task = 'dive';
-        this.host.tell(lineFor(r.c), [r.c], 'ran into the sea to get away from the bulls', { group: 'bull-sea', plural: 'ran into the sea to get away from the bulls' });
+        this.host.tell(lineFor(r.c), [r.c], 'jumped over the fence of the Bullring to get away from the bulls', { group: 'bull-fence', plural: 'jumped over the fence of the Bullring' });
         break;
       default:
         r.task = 'dive';
@@ -340,8 +338,9 @@ export class BullRun implements Game {
     r.task = 'won';
     r.doom = null;
     this.charges = this.charges.filter((c) => c.id !== r.c.id);
+    comeToRest(this.legs, this.host.time);
     this.result = { places: [r, ...this.out.slice().reverse()].map((o) => [o.c]), won: 'won the bull run', note: 'The last one running' };
-    for (const o of this.runners) this.host.gain(o.c, 'Running', 1 + 2 * clamp(o.s / SHORE, 0, 1));
+    for (const o of this.runners) this.host.gain(o.c, 'Running', 1 + 2 * clamp(o.s / LOOP, 0, 1));
   }
 
   // --- How they move ----------------------------------------------------------
@@ -364,7 +363,6 @@ export class BullRun implements Game {
         r.u += r.w * dt;
         if (r.air > 0) return;
         r.v = r.w = 0;
-        if (r.s > SHORE + 3) { r.task = 'swim'; return; }
         this.land(r);
         r.task = 'lie';
         r.until = time + between(random, 2.4, 5);
@@ -380,7 +378,7 @@ export class BullRun implements Game {
         return;
       case 'lie':
         // Not while there are still bulls coming.
-        if (time < r.until || (herd.s > r.s - 9 && herd.s < r.s + 14 && this.part !== 'beach' && time > this.opens)) return;
+        if (time < r.until || (herd.s > r.s - 9 && herd.s < r.s + 14 && r.s < LOOP - 10 && time > this.opens)) return;
         r.task = 'rise';
         r.until = time + 2.3;
         return;
@@ -389,8 +387,6 @@ export class BullRun implements Game {
         return;
       case 'dive': return this.dive(r, dt);
       case 'reach': case 'cling': return this.climb(r, herd.s, dt);
-      case 'swim':
-        r.v = 0;
     }
   }
 
@@ -402,14 +398,11 @@ export class BullRun implements Game {
       r.next = clamp(random() * 1.1 - r.c.temperament.bold / 700, 0, 1);
     }
     r.nerve += (r.next - r.nerve) * Math.min(1, dt / 3.5);
-    const beach = this.part === 'beach';
     // At the flowers the boldest go and have a look.
     const calm = herd.v < 1.5 && time > this.stops - 1 && time < this.goesOn - 0.4;
     const wish = NEAREST + (calm ? 0.8 : 0) + r.nerve * this.crowd(this.alive.length) * (calm ? 0.8 : 1);
-    const edge = SHORE - 0.6 - (r.beat % 2.2);
-    let goal = Math.min(herd.s + wish, edge) - r.s;
+    const goal = herd.s + wish - r.s;
     let v = r.doom ? herd.v + 0.1 * goal : clamp(herd.v * (goal > -14 ? 1 : 0) + goal * 0.55, calm ? -1.4 : 0, FASTEST);
-    if (r.doom && beach) v = 0;
     // Somebody right in front of them is in the way, unless the horns are nearer.
     let push = 0;
     for (const o of this.near(r)) {
@@ -427,27 +420,25 @@ export class BullRun implements Game {
       if (ds < 2.4) v = Math.max(v, Math.min(FASTEST, herd.v + 1.6));
     }
     if (r.doom) push += -r.u * 0.2;
-    else push += (Math.sin(time * 0.35 + r.beat) * (HALF - 0.6) * (beach ? 1.2 : 1) - r.u) * 0.14;
+    else push += (Math.sin(time * 0.35 + r.beat) * (HALF - 0.6) - r.u) * 0.14;
     r.v += (v - r.v) * Math.min(1, dt * (r.doom ? 5 : 2.8));
     r.w += (clamp(push, -3, 3) - r.w) * Math.min(1, dt * 5);
-    r.s = Math.min(r.s + r.v * dt, SHORE);
+    r.s += r.v * dt;
     r.u = clamp(r.u + r.w * dt, -HALF, HALF);
   }
 
-  /** Into the nearest doorway, or into the water. */
+  /** Into the nearest doorway, or over the fence of the ring. */
   private dive(r: Runner, dt: number) {
-    const { time } = this.host;
-    if (r.out!.how === 'sea') {
-      r.v = Math.max(1.6, Math.min(5, r.v + 4 * dt));
-      r.s += r.v * dt;
-      if (r.s > SHORE + 7) { r.task = 'swim'; r.v = 0; }
-      return;
-    }
-    const side = r.u >= 0 ? 1 : -1, goal = side * (HALF + 0.35);
-    r.v = Math.max(0, r.v - 4.5 * dt);
+    const { time } = this.host, ring = r.s > LOOP - 6;
+    const side = r.u >= 0 ? 1 : -1, goal = ring ? ALLEY : side * (HALF + 0.35);
+    r.v = Math.max(0, r.v - (ring ? 2.5 : 4.5) * dt);
     r.w = clamp((goal - r.u) * 5, -4, 4);
+    const was = r.u;
     r.s += r.v * dt;
     r.u += r.w * dt;
+    const jump = FENCE - 1.5;
+    if (ring && was < jump && r.u >= jump) { r.rise = 5.4; r.air = 0.01; }
+    if (r.air > 0) return;
     if (Math.abs(goal - r.u) > 0.15 && time < r.out!.at + 3) return;
     this.land(r);
     r.v = r.w = 0;
@@ -477,9 +468,9 @@ export class BullRun implements Game {
     r.task = 'look';
   }
 
-  /** The winner comes to a stop in the middle and looks out to sea, where the camera is. */
+  /** The winner comes to a stop in front of the herd. */
   private stand(r: Runner, herd: { s: number; v: number }, dt: number) {
-    const { time } = this.host, goal = clamp(Math.max(r.s, herd.s + 5), 0, SHORE - 0.8);
+    const { time } = this.host, goal = Math.max(r.s, herd.s + 5 + herd.v * 1.4);
     const s = clamp((goal - r.s) * 1.5, 0, 5), u = clamp(-r.u * 1.2, -1.5, 1.5);
     r.v = s; r.w = u;
     r.s += s * dt;
@@ -491,6 +482,7 @@ export class BullRun implements Game {
 
   /** Off anything that stands beside the street. */
   private land(r: Runner) {
+    if (r.s > LOOP - 6) return;
     const { ground } = this.host;
     for (let k = 0; k < 8; k++) {
       const { x, z } = onRoute(r.s, r.u);
@@ -527,7 +519,8 @@ export class BullRun implements Game {
     const { time } = this.host;
     if (this.winner) return;
     for (const r of this.out) {
-      if (r.gone || r.task !== 'look' || time < r.out!.at + LOOKS_ON || herd < r.s + 22) continue;
+      // From the ring they don't want to miss the end.
+      if (r.gone || r.s > RING_GATE - 4 || r.task !== 'look' || time < r.out!.at + LOOKS_ON || herd < r.s + 22) continue;
       r.gone = true;
       r.p.held = undefined;
       r.p.inTown = true;
@@ -545,7 +538,7 @@ export class BullRun implements Game {
     }
     c.x = x;
     c.z = z;
-    c.y = r.task === 'swim' ? SEA_LEVEL - 1.15 : Math.max(y, r.s > SHORE ? SEA_LEVEL - 1.15 : -9) + r.air;
+    c.y = y + r.air;
     const speed = Math.hypot(r.v, r.w), gap = r.s - herd;
     p.speed = r.task === 'fly' || r.task === 'cling' ? 0 : speed;
     const back = heading + Math.PI, way = heading - Math.atan2(r.w, Math.abs(r.v) < 0.8 ? 0.8 : r.v);
@@ -566,14 +559,14 @@ export class BullRun implements Game {
       case 'tumble': return ['tumble', 'tripping in front of the bulls', way];
       case 'lie': return ['out-cold', 'seeing stars in the street', null];
       case 'rise': return ['get-up', 'getting up after the bulls', null];
-      case 'dive': return [r.out!.how === 'sea' ? 'panic' : 'run', r.out!.how === 'sea' ? 'running into the sea' : 'diving into a doorway', way];
+      case 'dive': return [r.out!.how === 'fence' ? 'panic' : 'run', r.out!.how === 'fence' ? 'jumping over the fence' : 'diving into a doorway', way];
       case 'reach': return ['panic', 'looking for a lamp post', way];
       case 'cling': return ['cling', 'up a lamp post', Math.atan2(r.lamp!.x - r.c.x, r.lamp!.z - r.c.z)];
-      case 'swim': return ['swim', 'in the sea with the fish', back];
       case 'won': return speed > 0.7 ? ['run', 'the last one running', way] : ['cheer', 'side by side with a bull', back + Math.PI];
       default: {
         // Against the wall, looking at whatever goes by.
         const across = back + (r.u > 0 ? -1 : 1) * (Math.PI / 2);
+        if (r.s > LOOP - 6) return [mood < 1 ? 'film' : 'cheer', 'behind the fence of the Bullring', across];
         if (passing) return [mood < 1.5 ? 'panic' : 'hide', 'keeping very still in a doorway', across];
         return [r.out!.how === 'tossed' && mood < 1.4 ? 'sob' : mood < 2.4 ? 'film' : 'cheer', 'watching the bulls go by', across];
       }
@@ -592,7 +585,7 @@ export class BullRun implements Game {
       for (const c of this.charges) {
         const r = alive.find((o) => o.c.id === c.id);
         if (!r || c.stays || time > c.at + c.takes) continue;
-        const title = this.part === 'beach' && n <= 3 ? { text: 'Nowhere left to run', note: `${n} people and one beach` }
+        const title = this.part === 'ring' && n <= 3 ? { text: 'Round and round', note: `${n} people are left in the ring` }
           : c === first && time > this.goesOn - 1 && time < this.goesOn + 3 ? { text: 'They are not happy', note: 'Run!' } : undefined;
         add('charge', [r], 84 + known(r) / 2 + (n < 6 ? 8 : 0), `${BULLS[c.bull]} is after ${r.c.name}`, title);
       }
@@ -600,7 +593,7 @@ export class BullRun implements Game {
       const [near] = byGap;
       if (herd.v < 0.5 && time > this.stops && time < this.goesOn) add('flowers', near ? [near] : [], 86, near ? `${near.c.name} goes to have a look` : 'The bulls have found the flowers', { text: 'The bulls have stopped', note: 'There are flowers by the town hall' });
       else if (near) add('daring', [near], 48 + known(near), `${near.c.name} is ${Math.max(1, Math.round(near.s - herd.s))} metres in front of the horns`);
-      if (this.part === 'beach' && n > 1) add('beach', byGap.slice(0, 2), 80, n <= 4 ? `${n} are left, and there is no more street` : 'There is no more street');
+      if (this.part === 'ring' && n > 1) add('ring', byGap.slice(0, 2), 80, `${n} are left, and there is no way out`);
       const head = byGap[byGap.length - 1];
       if (head && n > 5) add('front', [head], 26, `${head.c.name} isn't waiting for anybody`);
     }
@@ -611,7 +604,7 @@ export class BullRun implements Game {
       else if (how === 'climbed' && r.task === 'cling' && r.until === Infinity && r.s > herd.s - 16 && r.s < herd.s + 16) add('lamp', [r], 60 + known(r), `${r.c.name} prefers to watch from up here`);
       else if (how === 'fell' && age < 2.2) add('fall', [r], 50 + known(r), `${r.c.name} went down in front of the bulls`);
       else if (how === 'dived' && age < 1.8) add('dive', [r], 42 + known(r), `${r.c.name} has seen enough`);
-      else if (how === 'sea' && age < 3.5) add('sea', [r], 82, `${r.c.name} would rather swim`);
+      else if (how === 'fence' && age < 3.5) add('fence', [r], 82, `${r.c.name} would rather sit with the audience`);
     }
     this.spots = spots.sort((x, y) => y.score - x.score);
   }
@@ -621,12 +614,12 @@ export class BullRun implements Game {
     const row = (r: Runner) => ({ name: r.c.name, player: r.c.userId !== null });
     const herd = herdAt(this.legs, time);
     const near = alive.slice().sort((a, b) => a.s - b.s).slice(0, 5);
-    const TOLD: Record<Way, string> = { tossed: 'tossed', fell: 'tripped', dived: 'in a doorway', climbed: 'up a lamp', sea: 'in the sea' };
+    const TOLD: Record<Way, string> = { tossed: 'tossed', fell: 'tripped', dived: 'in a doorway', climbed: 'up a lamp', fence: 'over the fence' };
     // Players first, because it's their names that people look for.
     const worth = (r: Runner) => (r.c.userId ? 5 : 0) + r.out!.at - time;
     return {
       name: 'Bull run', value: alive.length.toLocaleString('en'),
-      note: this.winner ? `${this.winner.c.name} won` : !running ? 'The last one running wins' : herd.v < 0.5 && this.part === 'run' ? 'The bulls have stopped' : `${Math.max(0, Math.round(SHORE - herd.s))} m to the sea`,
+      note: this.winner ? `${this.winner.c.name} won` : !running ? 'The last one running wins' : herd.v < 0.5 && this.part === 'run' ? 'The bulls have stopped' : herd.s < RING_GATE ? `${Math.round(RING_GATE - herd.s)} m to the Bullring` : 'Round and round the ring',
       until: running ? 'still running' : 'runners',
       blocks: [
         { heading: 'Nearest to the horns', rows: running ? near.map((r) => ({ ...row(r), text: r.doom ? 'watch out!' : `${Math.max(1, Math.round(r.s - herd.s))} m` })) : [] },

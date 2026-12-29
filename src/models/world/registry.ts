@@ -1,6 +1,7 @@
 import { cheeseArch } from './cheese';
 import { hurdle } from './track';
 import * as Stadium from './stadium';
+import { bullGate, ringBay } from './bullring';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
@@ -180,6 +181,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stadium_gate: { build: Stadium.stadiumGate },
   finish_arch: { build: Stadium.finishArch },
   flame_tower: { build: Stadium.flameTower },
+  ring_bay: { build: ringBay },
+  bull_gate: { build: bullGate },
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },

@@ -1,3 +1,4 @@
+import { inBullring, RING } from '../games/bulls/ring';
 import { EAST, inStadium } from '../run/stadium';
 import { QUAY } from '../sea/charts';
 import { MODELS, type ModelId } from '../../models/catalogue';
@@ -25,7 +26,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'bridge_span', 'bridge_ramp']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -42,8 +43,9 @@ export class Ground {
   constructor(world: Pick<World, 'placements'>) {
     // Where the town builds together, the ground is kept free from the start.
     for (const p of [...world.placements, ...STANDING]) if (!NO_OBSTACLE.has(p.model)) this.block(p);
-    // The stadium knows best where its walls are.
+    // The stadium and the Bullring know best where their walls are.
     this.fill(EAST.x, EAST.z, 58, (x, z) => inStadium(x, z, BODY));
+    this.fill(RING.x, RING.z, 34, (x, z) => inBullring(x, z, BODY));
   }
 
   private fill(x: number, z: number, reach: number, solid: (x: number, z: number) => boolean) {
