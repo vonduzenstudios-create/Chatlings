@@ -2,12 +2,19 @@ import type * as THREE from 'three';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameId, GameStatus } from '../../games/game';
+import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import { BeastView } from './beast';
+import { BullsView } from './bulls';
 import { ChairsView } from './chairs';
+import { GauntletView } from './gauntlet';
 import { hideView } from './hide';
 import { IceView } from './ice';
+import { PaintballView } from './paintball';
+import { PullView } from './pull';
 import { CheeseView } from './cheese';
+import { TomatoView } from './tomato';
+import { StatuesView } from './statues';
 
 /** What a game puts into the world besides people: its scenery, its beast, its effects. */
 export interface GameView {
@@ -18,19 +25,25 @@ export interface GameView {
   prepare?(camera: THREE.PerspectiveCamera, pixels: number): void;
 }
 
-export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {
+export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration, audience: Audience) => GameView>> = {
   beast: () => new BeastView(),
+  bulls: (models) => new BullsView(models),
   chairs: (models, celebration) => new ChairsView(models, celebration),
+  gauntlet: (_models, celebration) => new GauntletView(celebration),
   hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
+  paintball: () => new PaintballView(),
   cheese: (models) => new CheeseView(models),
+  tomato: () => new TomatoView(),
+  statues: () => new StatuesView(),
+  pull: () => new PullView(),
 };
 
 /** Has a view for every game, and keeps it up to date. */
 export class GameViews {
   private views = new Map<GameId, GameView>();
 
-  constructor(private parent: THREE.Object3D, private models: Models, private celebration: Celebration) {}
+  constructor(private parent: THREE.Object3D, private models: Models, private celebration: Celebration, private audience: Audience) {}
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     if (game) this.make(game.id);
@@ -39,7 +52,7 @@ export class GameViews {
 
   private make(id: GameId) {
     if (this.views.has(id)) return;
-    const view = GAME_VIEWS[id]?.(this.models, this.celebration);
+    const view = GAME_VIEWS[id]?.(this.models, this.celebration, this.audience);
     if (!view) return;
     this.views.set(id, view);
     this.parent.add(view.object);

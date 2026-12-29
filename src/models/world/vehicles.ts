@@ -73,6 +73,45 @@ export function car(s: Sculpt, v: number) {
   for (const z of [-1.05, 1.08]) for (const x of [-0.7, 0.7]) wheel(s, x, z, 0.32, 0.24, C.white);
 }
 
+/** Two floors and no roof, for a day out. Upstairs has six rows of seats, and bunting all round. */
+export function tourBus(s: Sculpt) {
+  const w = 2.5, L = 8.4, deck = 2.5;
+  s.box(0, 0.42, 0, w, 1, L, primary(), { bevel: 0.16 });
+  s.box(0, 1.3, 0, w - 0.02, 1.2, L - 0.02, primary(), { bevel: 0.12 });
+  s.box(0, 1.16, 0, w + 0.03, 0.14, L + 0.03, C.cream, { bevel: 0.05 });
+  s.box(0, 2.36, 0, w + 0.06, 0.16, L + 0.06, C.cream, { bevel: 0.05 });
+  s.box(0, 0.34, 0, w + 0.04, 0.16, L - 0.1, C.ink, { bevel: 0.05 });
+  for (const k of [1, -1]) for (let i = 0; i < 6; i++) {
+    const z = -3.3 + i * 1.24;
+    if (k < 0 && i === 5) continue;
+    s.at(k * (w / 2 + 0.005), 1.82, z, () => s.box(0, 0, 0, 1.06, 0.74, 0.06, glass, { centre: true, bevel: 0.025 }), { ry: (k * Math.PI) / 2 });
+  }
+  s.at(-(w / 2 + 0.02), 0.42, 2.9, () => { s.box(0, 0, 0, 1, 1.86, 0.08, C.ink, { bevel: 0.03 }); for (const x of [-0.24, 0.24]) s.box(x, 0.12, 0.03, 0.4, 1.62, 0.06, glass, { bevel: 0.02 }); }, { ry: -Math.PI / 2 });
+  s.box(0, 1.76, L / 2 + 0.005, 2, 0.82, 0.08, glass, { centre: true, bevel: 0.05 });
+  s.box(0, 1.8, -L / 2 - 0.005, 1.7, 0.62, 0.08, glass, { centre: true, bevel: 0.05 });
+  s.box(0, 2.62, L / 2 + 0.02, 1.7, 0.32, 0.12, lit(0xffb347, Glow.always), { centre: true, bevel: 0.03 });
+  for (const x of [-0.88, 0.88]) {
+    s.at(x, 0.84, L / 2 + 0.01, () => s.cyl(0, 0, 0, 0.18, 0.16, 0.08, lit(0xfff3cf), { seg: 12 }), { rx: Math.PI / 2 });
+    s.box(x, 0.84, -L / 2 - 0.01, 0.26, 0.2, 0.06, lit(C.red), { centre: true, bevel: 0.03 });
+  }
+  // Upstairs: low walls with a rail, and a small windscreen.
+  for (const k of [1, -1]) {
+    s.box(k * (w / 2 - 0.05), deck, 0, 0.09, 0.62, L - 0.1, primary(), { bevel: 0.03 });
+    s.box(k * (w / 2 - 0.05), deck + 0.64, 0, 0.13, 0.07, L - 0.1, metal(C.brass, 0.5), { bevel: 0.02 });
+    s.box(0, deck, k * (L / 2 - 0.08), w - 0.1, 0.66, 0.1, primary(), { bevel: 0.03 });
+  }
+  s.at(0, deck + 0.98, L / 2 - 0.12, () => s.box(0, 0, 0, w - 0.3, 0.6, 0.05, glass, { centre: true, bevel: 0.02 }), { rx: -0.2 });
+  for (const z of [2.7, 1.55, 0.4, -0.75, -1.9, -3.05]) for (const k of [1, -1]) {
+    s.box(k * 0.64, deck, z - 0.05, 1, 0.42, 0.42, C.ink, { bevel: 0.03 });
+    s.box(k * 0.64, deck + 0.4, z - 0.02, 1.02, 0.1, 0.5, secondary(), { bevel: 0.03 });
+    s.box(k * 0.64, deck + 0.46, z - 0.3, 1.02, 0.5, 0.1, secondary(), { bevel: 0.03 });
+  }
+  // Pennants along both sides.
+  if (s.mid) for (const k of [1, -1]) for (let i = 0; i < 14; i++)
+    s.at(k * (w / 2 + 0.03), 2.34, -3.8 + i * 0.585, () => s.box(0, -0.2, 0, 0.3, 0.28, 0.02, [C.cream, 0xf2bd3e, 0x3f8fb5][i % 3], { centre: true, taper: 1, bevel: 0.005 }), { ry: (k * Math.PI) / 2 });
+  for (const z of [-2.7, 2.55 - 0.9]) for (const x of [-1.06, 1.06]) wheel(s, x, z, 0.46, 0.32, C.white);
+}
+
 /** Steam engine with a red boiler. */
 export function trainEngine(s: Sculpt) {
   const red = primary(), dark = 0x2d3640;

@@ -1,5 +1,5 @@
 import type { Clip } from '../../shared';
-import { SNEAK } from '../catalogue';
+import { SNEAK, STATUES } from '../catalogue';
 import type { Mood } from './body';
 import { BOWL, ROD_TILT } from './held';
 import { B, BONES, HIP_Y, Pose, Solver } from './rig';
@@ -97,6 +97,18 @@ function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
   p.stand(wide, { z: front }, { z: -front });
 }
 
+/** With a paint gun at the shoulder and one eye on whoever is in front of it. `kick` throws it back. */
+function shouldered(p: Pose, kick: number, breath: number) {
+  stance(p, 0.13, 0.075, 0.15);
+  p.hips.y = 0.25;
+  p.chest.set(0.1 - kick * 0.12, 0.12, 0);
+  p.head.set(0.02 - kick * 0.05, -0.32, -0.1);
+  p.handR = { x: -0.1, y: 1.0 + breath * 0.006 + kick * 0.025, z: 0.27 - kick * 0.06, bend: [-0.9, -0.5, -0.2] };
+  aimHeld(p, 0.02 + kick * 0.16 + breath * 0.012, 0.03);
+  p.grip = 0.2;
+  p.brows.dy = -0.012;
+}
+
 /** Flat on the back with the eyes shut, as `knocked-down` ends. */
 const flat = (p: Pose) => CLIPS['knocked-down'].pose(p, 1, CLIPS['knocked-down'].seconds);
 
@@ -105,6 +117,16 @@ function hipsAt(p: Pose, y: number, z: number, lean: number) {
   p.root.x = lean;
   p.root.dy = y - HIP_Y * Math.cos(lean);
   p.root.dz = z - HIP_Y * Math.sin(lean);
+}
+
+/** On the ground, with both legs out in front. */
+function onTheSeat(p: Pose) {
+  p.hips.dy = 0.17 - HIP_Y;
+  p.hips.x = -0.06;
+  p.footL = { x: 0.2, y: 0.09, z: 0.47 };
+  p.footR = { x: -0.17, y: 0.09, z: 0.49 };
+  p.flatL = -1.05;
+  p.flatR = -1.2;
 }
 
 /** The clips the game asks for, plus a few used only for portraits. */
@@ -197,6 +219,50 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handL = { x: 0.13, y: 0.65, z: 0.19 };
       p.handR = { x: -0.13, y: 0.65, z: 0.19 };
       blink(p, t, [1.1, 3.4, 3.7]);
+    },
+  },
+  whee: {
+    seconds: 1.4, mood: 'joy', empty: true,
+    pose(p, u, t) {
+      // Hands up on a rollercoaster. Down below as in \`sit\`.
+      CLIPS.sit.pose(p, 0, t);
+      const b = sin(u, 2);
+      p.footL = { x: 0.12, y: 0.27, z: 0.3 };
+      p.footR = { x: -0.12, y: 0.27, z: 0.3 };
+      p.chest.set(-0.1 + b * 0.03, sin(u) * 0.1, sin(u, 1, 0.2) * 0.05);
+      p.head.set(-0.22 + b * 0.05, sin(u) * 0.15, sin(u, 1, 0.3) * 0.08);
+      p.handL = { x: 0.27 + sin(u) * 0.05, y: 1.5 + b * 0.03, z: 0.02 + sin(u, 2, 0.2) * 0.05 };
+      p.handR = { x: -0.27 + sin(u, 1, 0.3) * 0.05, y: 1.5 - b * 0.03, z: 0.02 + sin(u, 2, 0.5) * 0.05 };
+      p.eyes.sy = 1.1;
+    },
+  },
+  grip: {
+    seconds: 1.8, mood: 'gasp', empty: true,
+    pose(p, u, t) {
+      // Both hands on the bar and shoulders by the ears.
+      CLIPS.sit.pose(p, 0, t);
+      const shake = sin(u, 9) * 0.012;
+      p.footL = { x: 0.1, y: 0.27, z: 0.28 };
+      p.footR = { x: -0.1, y: 0.27, z: 0.28 };
+      p.chest.set(0.12 + shake, shake, 0);
+      p.head.set(0.02 + sin(u) * 0.05, sin(u) * 0.12, shake * 2);
+      p.handL = { x: 0.17, y: 0.81, z: 0.37 };
+      p.handR = { x: -0.17, y: 0.81, z: 0.37 };
+    },
+  },
+  astride: {
+    seconds: 2.4, mood: 'happy', empty: true,
+    pose(p, u, t) {
+      // On a wooden horse: legs down on both sides, one hand on the pole and one out for balance.
+      CLIPS.sit.pose(p, 0, t);
+      const b = sin(u);
+      p.footL = { x: 0.27, y: 0.13, z: 0.1 };
+      p.footR = { x: -0.27, y: 0.13, z: 0.1 };
+      p.chest.set(-0.02 + b * 0.05, 0.08, b * 0.03);
+      p.head.set(-0.05 + b * 0.04, sin(u, 1, 0.2) * 0.3);
+      p.handL = { x: 0.03, y: 0.86, z: 0.3 };
+      p.handR = { x: -0.4, y: 0.95 + b * 0.06, z: 0.05 };
+      blink(p, t, [0.8, 1.9]);
     },
   },
   sleep: {
@@ -447,6 +513,28 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.eyes.sy = 1 - 0.35 * up;
     },
   },
+  aim: {
+    seconds: 2.4, mood: 'calm',
+    pose(p, u) {
+      const b = sin(u);
+      shouldered(p, 0, b);
+      p.chest.y += sin(u, 1, 0.2) * 0.05;
+    },
+  },
+  fire: {
+    seconds: 0.34, once: true, mood: 'calm',
+    pose(p, u) { shouldered(p, key(u, [[0, 0], [0.18, 1, 'fast'], [1, 0]]), 0); },
+  },
+  'hands-up': {
+    seconds: 0.72, mood: 'sad', empty: true,
+    pose(p, u) {
+      walk(p, u, 1.25);
+      // Don't shoot, I'm out.
+      p.arm('L', 0.1, 2.55 + sin(u) * 0.08, 0.35);
+      p.arm('R', 0.1, 2.55 - sin(u) * 0.08, 0.35);
+      p.head.x += 0.12;
+    },
+  },
   cast: {
     seconds: 1.5, once: true, mood: 'angry',
     pose(p, u) {
@@ -641,6 +729,98 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.back.set(-0.25 * up + 0.1 * down);
     },
   },
+  statue: {
+    seconds: STATUES, mood: 'gasp', empty: true,
+    pose(p, _u, t) {
+      p.hips.dy = -0.03;
+      p.stand(0.12);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.08;
+      /** One foot off the ground: how far forward the thigh goes, and how much the knee bends. */
+      const lift = (side: 'L' | 'R', forward: number, bend: number) => {
+        p[side === 'L' ? 'footL' : 'footR'] = null;
+        p[side === 'L' ? 'flatL' : 'flatR'] = null;
+        p.leg(side, forward, 0.08, bend, 0.3);
+      };
+      switch (Math.floor(t) % STATUES) {
+        case 0: // A flamingo.
+          lift('L', 1.35, 2);
+          p.hips.dx = -0.09;
+          p.arm('L', 0, 1.45, 0.15);
+          p.arm('R', 0, 1.6, 0.15);
+          p.head.set(0, 0.2, 0.1);
+          break;
+        case 1: // Saturday night.
+          p.stand(0.2, { z: 0.06 }, { z: -0.04 });
+          p.hips.set(0, 0, 0.16);
+          p.chest.set(0, 0.2, -0.24);
+          p.arm('R', 2.5, 0.75, 0.05);
+          p.arm('L', -0.5, 0.75, 1.7);
+          p.head.set(-0.3, -0.45, 0.1);
+          break;
+        case 2: // A teapot.
+          p.chest.set(0, 0, 0.22);
+          p.hips.set(0, 0, 0.06);
+          p.arm('L', -0.45, 0.8, 1.75);
+          p.arm('R', 0.5, 1.4, 1.1, 0.6);
+          p.head.set(0, 0, 0.15);
+          break;
+        case 3: // Both hands to the cheeks.
+          p.hips.dy = -0.12;
+          p.stand(0.15);
+          p.handL = { x: 0.17, y: 1.2, z: 0.2, bend: [1, -0.6, 0.1] };
+          p.handR = { x: -0.17, y: 1.2, z: 0.2, bend: [-1, -0.6, 0.1] };
+          p.mouth.sy = 1.7;
+          break;
+        case 4: // In the middle of a very large step.
+          p.root.x = 0.2;
+          lift('L', 1.25, 0.9);
+          p.footR = { x: -0.08, y: 0.13, z: -0.22 };
+          p.flatR = 0.5;
+          p.arm('L', -1.1, 0.25, 1.2);
+          p.arm('R', 1.35, 0.25, 1.2);
+          break;
+        case 5: // Halfway through a yawn.
+          p.chest.set(-0.24, 0, 0.08);
+          p.head.set(-0.32, 0, 0.1);
+          p.arm('L', 2.55, 0.45, 0.35);
+          p.arm('R', 2.3, 0.5, 1.5);
+          p.eyes.sy = 0.3;
+          p.mouth.sy = 1.9;
+          break;
+        case 6: // Tying a shoe, and looking up from it.
+          p.hips.dy = -0.2;
+          p.hips.x = 0.95;
+          p.stand(0.13, { z: 0.16 }, { z: -0.1 });
+          p.chest.set(0.35);
+          p.head.set(-1.15);
+          p.handL = { x: 0.18, y: 0.22, z: 0.3, bend: [1, 0, -0.2] };
+          p.handR = { x: 0.04, y: 0.22, z: 0.32, bend: [-1, 0, -0.2] };
+          break;
+        case 7: // Just another scarecrow.
+          p.arm('L', 0, 1.55, 0);
+          p.arm('R', 0, 1.55, 0);
+          p.t[B.foreL].z = -1.1;
+          p.t[B.foreR].z = 1.1;
+          p.head.set(0.05, 0, 0.34);
+          break;
+        case 8: // On tiptoe, with both arms out in front.
+          p.root.x = 0.12;
+          p.footL = { x: 0.09, y: 0.14, z: 0.12 };
+          p.footR = { x: -0.09, y: 0.14, z: -0.14 };
+          p.flatL = p.flatR = 0.55;
+          p.arm('L', 1.5, 0.12, 0.2);
+          p.arm('R', 1.35, 0.12, 0.35);
+          break;
+        default: // Scratching the back of the head, on one leg.
+          lift('R', 0.3, 1.5);
+          p.hips.dx = 0.08;
+          p.handR = { x: -0.14, y: 1.42, z: -0.2, bend: [-1, 0.3, 0] };
+          p.arm('L', 0.3, 1, 0.5);
+          p.head.set(0.1, 0.25, -0.2);
+      }
+    },
+  },
   tumble: {
     seconds: 0.7, mood: 'wail', empty: true,
     pose(p, u) {
@@ -803,6 +983,63 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.eyes.sy = 1 - 0.6 * key(u, [[0.1, 0], [0.3, 1], [0.6, 1], [0.75, 0]]);
     },
   },
+  slump: {
+    seconds: 4, mood: 'sad', empty: true,
+    pose(p, u, t) {
+      const b = sin(u, 2);
+      onTheSeat(p);
+      p.chest.set(0.16 - b * 0.025);
+      // They look down at the mess, and slowly shake their head at it.
+      p.head.set(0.2 - b * 0.02, sin(u, 2, 0.1) * 0.22 * key(u, [[0, 0], [0.15, 1], [0.55, 1], [0.7, 0], [1, 0]]), 0.04);
+      p.handL = { x: 0.3, y: 0.09, z: 0.1, bend: [0.9, 0.1, -0.6] };
+      p.handR = { x: -0.3, y: 0.09, z: 0.1, bend: [-0.9, 0.1, -0.6] };
+      blink(p, t, [0.9, 2.7]);
+    },
+  },
+  lob: {
+    seconds: 0.95, once: true, mood: 'angry', empty: true,
+    pose(p, _u, t) {
+      // Over the head, and it leaves the hand at 0.42 s.
+      const back = key(t, [[0, 0], [0.24, 1], [0.3, 1], [0.4, 0, 'slow'], [0.95, 0]]), out = key(t, [[0.28, 0], [0.42, 1, 'slow'], [0.55, 1.1], [0.95, 0]]);
+      onTheSeat(p);
+      p.chest.set(0.16 - back * 0.36 + out * 0.4, -back * 0.45 + out * 0.4);
+      p.head.set(0.05 - out * 0.3, back * 0.4 - out * 0.35);
+      p.handL = { x: 0.3, y: 0.09, z: 0.1 - out * 0.1, bend: [0.9, 0.1, -0.6] };
+      p.handR = { x: -0.3 + out * 0.16, y: 0.09 + back * 0.95 + out * 0.6, z: 0.1 - back * 0.26 + out * 0.34, bend: [-0.9, -0.2 - out * 0.3, -0.3] };
+      p.brows.dy = -0.012 * (back + out);
+    },
+  },
+  scoop: {
+    seconds: 1.1, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // One hand goes down while the other tucks something under the chin.
+      const l = (1 + cos(u)) / 2, r = 1 - l;
+      p.hips.dy = -0.2 - 0.03 * Math.abs(sin(u));
+      p.hips.x = 0.55;
+      p.hips.y = (l - r) * 0.12;
+      p.stand(0.17, { z: 0.1 }, { z: -0.08 });
+      p.chest.set(0.5, (r - l) * 0.35, 0);
+      p.head.set(-0.35, (l - r) * 0.2, 0);
+      p.handL = { x: 0.2 - r * 0.12, y: 0.16 + r * 0.42, z: 0.52 - r * 0.2 };
+      p.handR = { x: -0.2 + l * 0.12, y: 0.16 + l * 0.42, z: 0.52 - l * 0.2 };
+      p.brows.dy = 0.01;
+    },
+  },
+  scrub: {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      // One hand on the head, the other under the arm, and then the other way round.
+      const s = soft(0.5 + 0.9 * sin(u)), rub = sin(u, 4);
+      p.hips.dy = -0.12 + 0.02 * sin(u, 2);
+      p.stand(0.15, { z: 0.04 }, { z: -0.04 });
+      p.hips.y = sin(u) * 0.2;
+      p.chest.set(0.1, sin(u) * 0.25, (s - 0.5) * 0.2);
+      p.head.set(0.05, rub * 0.1, (0.5 - s) * 0.35);
+      p.handL = { x: 0.05 + s * 0.12, y: 0.72 + s * 0.8 + rub * 0.03, z: 0.24 - s * 0.12 + rub * 0.02, bend: [0.9, s - 0.6, 0.2] };
+      p.handR = { x: -0.05 - (1 - s) * 0.12, y: 0.72 + (1 - s) * 0.8 - rub * 0.03, z: 0.24 - (1 - s) * 0.12 - rub * 0.02, bend: [-0.9, 0.4 - s, 0.2] };
+      p.eyes.sy = 0.1;
+    },
+  },
   strut: {
     // Each foot is down for 55% of the clip and covers 0.51 m, which is 1.3 m/s.
     seconds: 0.72, mood: 'joy', empty: true,
@@ -864,6 +1101,10 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [0.95]);
     },
   },
+  heave: { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, -1) },
+  'heave-left': { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, 1) },
+  skid: { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, -1) },
+  'skid-left': { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, 1) },
   hit: {
     seconds: 0.55, once: true, mood: 'gasp',
     pose(p, u) {
@@ -1002,6 +1243,22 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.mouth.sy = 0.85 + 0.45 * pump;
       p.brows.dy = -0.006 + pump * 0.012;
       p.back.set(-0.1 - pump * 0.1);
+    },
+  },
+  /** Both hands on something overhead, about 2 m above the feet, with the legs swinging. */
+  hang: {
+    seconds: 2.4, mood: 'gasp',
+    pose(p, u, t) {
+      p.root.set(sin(u) * 0.07, sin(u, 1, 0.3) * 0.12, cos(u) * 0.05);
+      p.chest.set(-0.08);
+      p.head.set(-0.18 + sin(u, 1, 0.2) * 0.08, sin(u, 1, 0.1) * 0.25);
+      p.arm('L', 0.12, 2.92, 0.12);
+      p.arm('R', 0.12, 2.92, 0.12);
+      p.leg('L', 0.15 + sin(u) * 0.4, 0.06, 0.45 + sin(u, 1, 0.2) * 0.25, -0.4);
+      p.leg('R', 0.15 - sin(u) * 0.4, 0.06, 0.45 - sin(u, 1, 0.2) * 0.25, -0.4);
+      p.brows.dy = 0.014;
+      p.back.set(0.12 + sin(u) * 0.08);
+      blink(p, t, [1.1]);
     },
   },
   float: {
@@ -1216,6 +1473,50 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
 };
+
+/** Both hands on a rope beside them, one in front of the other. `side` is 1 when it runs on their left. */
+function holdRope(p: Pose, side: 1 | -1, z: number, dy = 0) {
+  const near = { x: side * 0.27, y: 0.9 + dy, z, bend: [side * 0.9, -0.5, -0.4] as [number, number, number] };
+  // The arm from the far side reaches across, so it holds on closer by.
+  const far = { x: side * 0.24, y: 0.9 + dy, z: z - 0.17, bend: [-side * 0.7, -0.7, 0.1] as [number, number, number] };
+  [p.handL, p.handR] = side === 1 ? [near, far] : [far, near];
+  p.chest.y += side * 0.32;
+  p.head.y -= side * 0.22;
+}
+
+/** Leans back into the rope, and gets a new footing in between. */
+function onTheRope(p: Pose, u: number, side: 1 | -1) {
+  const k = key(u, [[0, 0], [0.16, 0.05], [0.5, 1, 'fast'], [0.72, 0.9], [1, 0]]), strain = k * 0.012 * sin(u, 12);
+  hipsAt(p, 0.55 - 0.1 * k, -0.2 - 0.2 * k, -0.3 - 0.34 * k);
+  p.chest.set(0.16 - 0.12 * k + strain, 0, 0);
+  p.head.set(0.12 + 0.12 * k, 0, strain * 2);
+  // One foot after the other comes back while the rope is slack.
+  const step = (from: number) => Math.max(0, Math.sin(Math.PI * clamp((u - from) / 0.14)));
+  const l = step(0.0), r = step(0.84);
+  p.footL = { x: 0.14, y: 0.1 + 0.07 * l, z: 0.24 };
+  p.footR = { x: -0.14, y: 0.1 + 0.07 * r, z: 0.02 };
+  p.flatL = -0.22 * k;
+  p.flatR = -0.1 * k;
+  holdRope(p, side, 0.3 - 0.06 * k);
+  p.brows.dy = -0.012;
+  p.eyes.sy = 1 - 0.55 * k;
+  p.mouth.sy = 1 + 0.35 * k;
+}
+
+/** Heels in the ground, and it doesn't help. */
+function skidding(p: Pose, u: number, side: 1 | -1) {
+  const shake = sin(u, 4), b = sin(u);
+  hipsAt(p, 0.43 + 0.012 * shake, -0.36, -0.62 - 0.03 * b);
+  p.chest.set(0.2 + 0.03 * b, 0, 0.03 * shake);
+  p.head.set(0.22, 0, 0.05 * shake);
+  p.footL = { x: 0.15, y: 0.12 + 0.012 * shake, z: 0.34 };
+  p.footR = { x: -0.15, y: 0.12 - 0.012 * shake, z: 0.2 };
+  p.flatL = p.flatR = -0.45;
+  holdRope(p, side, 0.3, 0.01 * shake);
+  p.brows.dy = 0.016;
+  p.eyes.sy = 1.1;
+  p.mouth.sy = 1.1 + 0.15 * shake;
+}
 
 /** Hands down at the sides, round the poles of a stretcher. */
 function holdPoles(p: Pose, dy: number) {

@@ -13,9 +13,15 @@ export interface Placement extends Vec3 {
 }
 
 export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
-  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'meadow' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge'
+  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'meadow' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge' | 'crowfield' | 'splatter' | 'pit'
   /** Where the town builds together, and the island at the end of the bridge. */
-  | 'guesthouse' | 'bridge' | 'island' | 'watchtower' | 'library' | 'skytower';
+  | 'guesthouse' | 'bridge' | 'island' | 'watchtower' | 'library' | 'skytower'
+  /** The amusement park. */
+  | 'park'
+  /** Where the buses to events out of town leave, and the green with the giant gramophone. */
+  | 'busstation' | 'green'
+  /** The obstacle course on the coast in the west. */
+  | 'gauntlet';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -24,6 +30,9 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   harbour: 'The harbour', shipyard: 'The shipyard', meadow: 'The meadow',
   depot: 'The trade post', saltmere: 'Saltmere', barleywick: 'Barleywick',
   track: 'The running track', clinic: 'The clinic',
-  forge: 'The forge',
+  forge: 'The forge', crowfield: 'Crow Field', splatter: 'Splatter Park', pit: 'The mud pit',
   guesthouse: 'The guest house', bridge: 'The footbridge', island: 'Gull Island', watchtower: 'The watchtower', library: 'The library', skytower: 'The sky tower',
+  park: 'Whirligig Pier',
+  busstation: 'The bus station', green: 'Gramophone Green',
+  gauntlet: 'Wallop Bay',
 };

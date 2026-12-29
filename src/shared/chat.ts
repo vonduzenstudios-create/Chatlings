@@ -4,8 +4,11 @@ import type { Activity } from './people';
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
-  | 'hide' | 'cheese' | 'ice' | 'chairs'
-  | 'run' | 'race' | 'tame';
+  | 'hide' | 'cheese' | 'ice' | 'chairs' | 'tomato'
+  | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
+  | 'statues'
+  | 'pull'
+  | 'ride';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -42,8 +45,15 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
+  tomato: { ready: true, activity: null, help: 'Throw tomatoes at everybody in the square' },
   run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
   race: { ready: true, activity: null, help: 'Run in the next town race' },
+  paintball: { ready: true, activity: null, help: 'Join a team for the next paintball. One hit and you are out' },
+  ride: { ready: true, activity: 'ride', help: 'Ride the rollercoaster at Whirligig Pier, then carry on' },
+  bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
+  gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
+  statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
+  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

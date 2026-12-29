@@ -1,8 +1,9 @@
-import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { ISLAND } from '../arena/island';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
+import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
@@ -26,6 +27,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
+const PIT = onItsOwn(PLOTS.pit, 26);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -35,6 +37,11 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
+  onItsOwn(PLOTS.green, 30),
+  onItsOwn(PLOTS.crowfield, 22),
+  // With room for the bus in front of the gate.
+  { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
+  PIT,
 ];
 
 /** Peaks: where, how high, and how far they reach. */
@@ -60,17 +67,15 @@ function mountains(x: number, z: number): number {
   return top + rest * 0.3;
 }
 
-/** The arena island that is out there now. There is one world to a page, so everything that asks for the ground gets the same one. */
-let island = islandOf(FIRST_ISLAND);
-export const islandNow = () => island;
-export const placeIsland = (next: Island) => { island = next; };
-
 export function groundHeight(x: number, z: number): number {
-  const isle = island.heightAt(x, z);
+  const isle = ISLAND.heightAt(x, z);
   if (isle > -4) return isle;
   const far = farHeight(x, z);
   if (far > -4) return far;
-  return x < EAST_COAST - 20 ? mainland(x, z) : lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x));
+  if (x < EAST_COAST - 20) return mainland(x, z);
+  // Low land stays a beach right up to the line where the waves break, as in the south.
+  const beach = lerp(-0.3, -4, Math.max(smooth(SHORE_Z - 1.2, SHORE_Z + 22, z), smooth(EAST_COAST - 1.2, EAST_COAST + 22, x)));
+  return Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
 }
 
 function mainland(x: number, z: number): number {
@@ -88,8 +93,13 @@ function mainland(x: number, z: number): number {
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
+  // So are the roads that the buses take.
+  const road = busRoadAt(x, z, 14);
+  if (road) h = lerp(road.y + GRASS, h, smooth(ROADSIDE + 1.4, 14, road.d));
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
+  // It passes close to the mud pit, which has to stay level right up to its corner.
+  if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
   return h;
 }

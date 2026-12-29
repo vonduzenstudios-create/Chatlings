@@ -1,9 +1,13 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
+import { GAUNTLET_SOUNDS } from './gauntlet';
 import { ICE_SOUNDS } from './ice';
+import { PAINT_SOUNDS } from './paintball';
+import { carouselOrgan, coasterRush, FAIR_SOUNDS, liftChain } from './fair';
 import { SEA_SOUNDS, underWay } from './sea';
-import { cheering, gasping, murmur, rowdy } from './voices';
+import { TOMATO_SOUNDS } from './tomato';
+import { cheering, gasping, heaving, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
 
@@ -69,6 +73,26 @@ function gull(r: Rng): Sound {
     add(out, cry, i ? 0.55 + (i - 1) * 0.37 : 0);
   }
   return finish(filter(out, 'band', 1900, 0.6), 0.7);
+}
+
+/** A crow with an opinion, once or twice. */
+function caw(r: Rng): Sound {
+  const caws = 1 + Math.floor(r() * 2.4), out = silence(0.44 * caws + 0.3);
+  for (let i = 0; i < caws; i++) {
+    const long = 0.27 + r() * 0.07, hz = 415 * (0.94 + r() * 0.12);
+    const cry = tone(long, (t) => hz * (1.12 - 0.3 * (t / long)), (t) => swell(t, 0, long) ** 0.45 * (0.6 + 0.4 * Math.sin(t * TAU * 71)), (p) => (p < 0.32 ? 1 : -0.5));
+    add(out, cry, i * 0.41, 0.8);
+    add(out, shape(noise(long, r), (t) => swell(t, 0, long)), i * 0.41, 0.35);
+  }
+  return finish(filter(out, 'band', 1450, 1.1), 0.7);
+}
+
+/** A neck of old wood and rope that turns a little at a time. */
+function neck(r: Rng): Sound {
+  const seconds = 0.9, out = silence(seconds + 0.3);
+  for (let at = 0; at < seconds; at += 0.022 + 0.03 * Math.abs(Math.sin(at * 11)) + r() * 0.012)
+    add(out, knock(r, 0.12, 330 + 170 * Math.sin((at / seconds) * Math.PI) + r() * 30, 0.016, 16), at, 4 * (0.4 + 0.6 * Math.abs(Math.sin(at * 11 + 0.6))));
+  return add(out, thump(130, 70, 0.04), seconds, 0.6);
 }
 
 function crickets(r: Rng): Sound {
@@ -309,6 +333,15 @@ export const ONE_SHOTS = {
   wheelHit: { versions: 4, make: (r) => layer(0.6, [tone(0.35, (t) => (330 + r() * 5) * (1 - t * 0.7), (t) => decay(t, 0.05)), 0, 1], [knock(r, 0.2, 560, 0.03, 5), 0, 2.2], [filter(shape(noise(0.25, r), (t) => swell(t, 0, 0.2)), 'band', (t) => mix(500, 1900, t / 0.2), 3), 0.03, 0.8], [thump(150, 60, 0.05), 0, 0.8]) },
   /** Like a coin on a table, if the coin were two metres across. */
   wheelTopples: { versions: 1, make: wheelTopples },
+  /** The scarecrow turns its head, or the stuff that its neck is made of runs out. */
+  neck: { versions: 3, make: neck },
+  caw: { versions: 4, make: caw },
+  /** One end of a rope, all together. */
+  heave: { versions: 4, make: (r) => heaving(11, r) },
+  /** Somebody goes into the mud, and the mud lets go again. */
+  squelch: { versions: 5, make: (r) => layer(0.7, [filter(shape(noise(0.3, r), (t) => decay(t, 0.05, 0.006)), 'band', (t) => mix(900, 260, t / 0.2), 1.6), 0, 1.4], [thump(170 + r() * 60, 60, 0.05), 0, 0.9], [bubbles(r, 0.5, 9, 130, 420), 0.05, 0.8], [filter(shape(noise(0.18, r), (t) => swell(t, 0, 0.17)), 'band', (t) => mix(380, 1300 + r() * 20, t / 0.17), 5), 0.26 + r() * 0.12, 1]) },
+  /** A whole row of people goes through a puddle the size of a house. */
+  mudSplash: { versions: 2, make: (r) => layer(2.4, [splash(r, 1), 0, 0.7], [filter(shape(noise(2.2, r), (t) => swell(t, 0, 2.2) * (0.7 + 0.3 * Math.sin(t * 23))), 'band', (t) => mix(700, 300, t / 2), 0.8), 0, 1.2], [bubbles(r, 2, 40, 120, 480), 0.1, 0.8], [thump(120, 38, 0.12), 0, 1]) },
   /** A needle across a record. */
   scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
   /** It only sticks for a moment. */
@@ -344,9 +377,13 @@ export const ONE_SHOTS = {
   hiss: { versions: 1, make: (r) => shape(filter(noise(1.8, r), 'high', 2400), (t) => decay(t, 0.35, 0.05)) },
   thunder: { versions: 2, make: (r) => shape(filter(filter(noise(3.4, r), 'low', (t) => mix(420, 90, t / 1.4)), 'low', 500), (t) => decay(t, 0.7, 0.02) * (0.7 + 0.3 * Math.sin(t * 17 + 2 * Math.sin(t * 7)))) },
   ...ANIMAL_SOUNDS,
+  ...GAUNTLET_SOUNDS,
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
   ...SEA_SOUNDS,
+  ...TOMATO_SOUNDS,
+  ...PAINT_SOUNDS,
+  ...FAIR_SOUNDS,
 } satisfies Record<string, { versions: number; make: (r: Rng, version: number) => Sound }>;
 export type OneShot = keyof typeof ONE_SHOTS;
 
@@ -383,6 +420,9 @@ export const LOOPS = {
   /** A pot on the boil and something in a pan. */
   stove: (r) => { const s = 8, pan = shape(filter(noise(s, r), 'high', 3000), (t) => 0.16 + 0.05 * Math.sin((t * TAU * 4) / s)); return loop(add(pan, bubbles(r, s, 150, 170, 620), 0, 0.5), 1, 0.7); },
   underWay,
+  liftChain,
+  coasterRush,
+  carouselOrgan,
   campfire: (r) => crackling(r),
   /** Bellows breathing into coals. */
   hearth: (r) => { const s = 9; return loop(add(shape(filter(noise(s, r), 'band', 330, 0.5), (t) => 0.3 + 0.5 * Math.max(0, Math.sin((t * TAU * 3) / s)) ** 2), crackling(r), 0, 0.5), 1, 0.8); },
@@ -390,6 +430,7 @@ export const LOOPS = {
   storm,
   train,
   bus: (r) => motor(r, 43),
+  airship: (r) => motor(r, 31),
   car: (r) => motor(r, 61),
   beam: () => beamHum(),
 } satisfies Record<string, (r: Rng) => Sound>;

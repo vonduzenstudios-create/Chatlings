@@ -1,8 +1,9 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
+import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { groundHeight, SHORE_Z } from '../land';
 import { RAIL } from '../rail';
 import type { BuildPlace, Builder } from './kit';
-import type { Plot } from '../plots';
+import { onPlot, type Plot } from '../plots';
 
 /** The far-off lands at the two ends of the coast road, where people sell their packs. */
 
@@ -30,7 +31,7 @@ function roadside(b: Builder, x0: number, x1: number, trees: readonly ModelId[])
   const { r } = b;
   for (let i = 0; i < 70; i++) {
     const x = x0 + (x1 - x0) * r(), z = -6 + r() * 40, big = r() < 0.6;
-    if (RAIL.nearest(x, z, 7)) continue;
+    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || onPlot(x, z, 2)) continue;
     b.put(big ? trees[Math.floor(r() * trees.length)] : (['bush', 'grass_tuft', 'flowers', 'rock'] as const)[Math.floor(r() * 4)], x, z, { y: groundHeight(x, z) + 0.05, yaw: r() * 6.3, scale: big ? 0.9 + r() * 0.7 : 0.8 + r() * 0.5 });
   }
 }
@@ -46,7 +47,7 @@ export const buildSaltmere: BuildPlace = (b, plot, gate) => {
   // Boats on the beach and one at sea, off the village.
   for (const [x, yaw] of [[-13, 2.9], [-8.5, 3.4], [7, 3.1]] as const) b.put('rowboat', plot.x + x, SHORE_Z - 3.2, { y: -0.3, yaw });
   b.put('fishing_boat', plot.x + 2, SHORE_Z + 13, { y: -1.35, yaw: 1.9 });
-  for (const x of [-20, -16, 3, 14, 21]) b.put('tree_palm', plot.x + x + r(), 44.4 + r(), { y: -0.22, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
+  for (const x of [-20, -16, 3, 14, 21]) b.put('tree_palm', plot.x + x + r(), 46.2 + r(), { y: -0.28, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
   for (const [model, x, z] of [['barrel', 5.2, 1.2], ['barrel', 5.9, 0.4], ['crate', -5.4, 0.9], ['crate', -5.6, -0.2], ['barrel', -11.5, -3.2], ['log_pile', 13.6, -10], ['bush', -7, -8], ['bush', 4, -9.4], ['flowers', 13, -4], ['flowers', -14, 5.4]] as const) put(model, x, z, r() * 6);
   roadside(b, -132, -232, ['tree_pine', 'tree_pine', 'tree_oak']);
 };

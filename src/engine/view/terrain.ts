@@ -1,20 +1,24 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Island } from '../arena/island';
+import { AVENUE, FLOOR, landAt, PLAZA, ROAD as ARENA_ROAD, type Land } from '../arena/colosseum';
+import { ISLAND, type Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
+import { PARK } from '../games/paintball/field';
 import { HILL, hillAt } from '../sim/cheeseHill';
+import { STATION_LANE } from '../coach/roads';
+import { CROW_FIELD } from '../sim/crowField';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
-import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
+import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
 
-export { groundHeight, placeIsland };
+export { groundHeight };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
@@ -32,6 +36,7 @@ const MOWN = [C('#93cc67'), C('#74b04f')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
+const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
@@ -46,7 +51,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-188, 16], [-160, 7], [168, 4], [260, 7], [404, 16]);
+  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -64,6 +69,9 @@ function ground(): THREE.BufferGeometry {
     color.lerp(HILLSIDE, smooth(2, 14, h));
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
+    // Many feet keep the paintball field bare, most of all in the middle.
+    const field = Math.hypot(x - PARK.x, z - PARK.z);
+    if (field < PARK.fence + 6) color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.85 * (1 - smooth(PARK.r - 8, PARK.fence + 3, field + n * 7)) * (n > 0.1 ? 1 : 0.55 + 0.45 * (1 - field / PARK.fence)));
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
@@ -126,7 +134,7 @@ function ground(): THREE.BufferGeometry {
 }
 
 /** An island: rings of triangles from the middle out to below the water. The sand begins at `beach`, as a share of the way to the shore. */
-function islandGround(island: { x: number; z: number; r: number } & Pick<Island, 'shoreAt' | 'heightAt'>, detail = 1, beach = 0.82): THREE.BufferGeometry {
+function islandGround(island: { x: number; z: number; r: number } & Pick<Island, 'shoreAt' | 'heightAt'>, detail = 1, beach = 0.82, /** Metres from the middle that something else covers. */ covered = 0): THREE.BufferGeometry {
   // Triangles are about as large on every island, so that nobody's feet sink into the hills.
   const inland = Math.round((island.r * detail) / 5.2);
   const RINGS = [...Array.from({ length: inland }, (_, i) => (i / inland) * 0.8), 0.8, 0.84, 0.88, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
@@ -141,6 +149,7 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
     return [island.x + Math.sin(a) * d, island.z + Math.cos(a) * d] as const;
   };
   const triangle = (...corners: (readonly [number, number])[]) => {
+    if (corners.every(([x, z]) => Math.hypot(x - island.x, z - island.z) < covered)) return;
     const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
     const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
@@ -165,6 +174,65 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
   g.computeVertexNormals();
   return g;
+}
+
+/** What the four landscapes on the colosseum's floor are made of, and how much of it is grass and holds snow. */
+const FLOORS: Record<Land, { colors: THREE.Color[]; lie: readonly [number, number] }> = {
+  sands: { colors: [C('#ecc879'), C('#f5d88f'), C('#dfb465')], lie: [0, 0.8] },
+  wilds: { colors: [C('#6ba64c'), C('#83bb57'), C('#4f8d42')], lie: [1, 1.35] },
+  frost: { colors: [C('#dcecf5'), C('#f2f8fb'), C('#bcdcec')], lie: [0, 1] },
+  ashes: { colors: [C('#675c5d'), C('#776a68'), C('#524a4f')], lie: [0, 0.24] },
+};
+const FLAGSTONES = [C('#d9c69c'), C('#cbb68a'), C('#e4d4ae')], KERBSTONE = C('#a8926a');
+
+/** The floor of the colosseum: four landscapes, two roads and a paved circle. A little above the island, whose triangles are larger. */
+function arenaFloor(): THREE.BufferGeometry {
+  const { x: X, z: Z } = ISLAND, positions: number[] = [], colors: number[] = [], lies: number[] = [];
+  const color = new THREE.Color(), edge = ARENA_ROAD + 0.55, reach = FLOOR.r + 3.6;
+  // Lines fall on the edges of the roads, so those are straight.
+  const half = [0, ARENA_ROAD / 2, ARENA_ROAD, edge];
+  for (let v = edge + 2; v < reach; v += 2.35) half.push(v);
+  half.push(reach);
+  const lines = [...half.slice(1).reverse().map((v) => -v), ...half];
+  const triangle = (...corners: (readonly [number, number])[]) => {
+    const dx = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, dz = (corners[0][1] + corners[1][1] + corners[2][1]) / 3, d = Math.hypot(dx, dz);
+    if (d > reach) return;
+    const way = Math.min(Math.abs(dx), Math.abs(dz)), n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), land = FLOORS[landAt(dx, dz)];
+    const paved = way < ARENA_ROAD || d < PLAZA, set = paved ? FLAGSTONES : land.colors;
+    color.copy(set[0]).lerp(n > 0 ? set[1] : set[2], Math.min(1, Math.abs(n) * 1.3));
+    if (!paved && way < edge) color.copy(KERBSTONE);
+    // Trodden sand along the wall, all the way round.
+    if (!paved && way >= edge) color.lerp(FLOORS.sands.colors[0], smooth(93, 97, d + n * 2.5) * 0.9);
+    for (const [cx, cz] of corners) {
+      positions.push(X + cx, ISLAND.heightAt(X + cx, Z + cz) + 0.03, Z + cz);
+      colors.push(color.r, color.g, color.b);
+      lies.push(...(paved ? [0, 0.6] : land.lie));
+    }
+  };
+  for (let i = 1; i < lines.length; i++) for (let j = 1; j < lines.length; j++) {
+    const [x0, x1, z0, z1] = [lines[i - 1], lines[i], lines[j - 1], lines[j]];
+    if ((i + j) % 2) { triangle([x0, z0], [x0, z1], [x1, z0]); triangle([x1, z0], [x0, z1], [x1, z1]); }
+    else { triangle([x0, z0], [x0, z1], [x1, z1]); triangle([x0, z0], [x1, z1], [x1, z0]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The paving round the outside of the colosseum, and the avenue that leads to its north gate. */
+function arenaPaving(): THREE.BufferGeometry {
+  const p = new Paint(), { x, z } = ISLAND, y = FLOOR.y, end = z - 143;
+  const round = Array.from({ length: 145 }, (_, i) => { const a = (i / 144) * Math.PI * 2; return { x: x + Math.sin(a) * 146.5, y, z: z + Math.cos(a) * 146.5 }; });
+  p.ribbon(round, 10, 0.05, '#cbb68a');
+  p.ribbon(round.map((q) => ({ ...q, x: x + (q.x - x) * 1.036, z: z + (q.z - z) * 1.036 })), 0.7, 0.07, '#a8926a');
+  const avenue = Array.from({ length: 13 }, (_, i) => ({ x, y, z: AVENUE.from - 6 + ((end - AVENUE.from + 6) * i) / 12 }));
+  p.ribbon(avenue, AVENUE.half * 2 + 1.2, 0.06, '#a8926a');
+  p.ribbon(avenue, AVENUE.half * 2, 0.08, '#d9c69c');
+  p.ribbon(avenue, 1.6, 0.1, '#b8463c');
+  return p.join()!;
 }
 
 /** Collects flat-coloured boxes and joins them into one mesh. */
@@ -264,6 +332,11 @@ function streets(): THREE.BufferGeometry[] {
       if (!onCrossing(at.x, at.z, 1)) stripe(at, 0, 0.14, 1.5);
     }
   }
+  // The lane where the buses out of town stand.
+  for (const lane of STATION_LANE) {
+    kerb.ribbon(lane.points, 3.9, KERB + 0.004, '#aea692');
+    asphalt.ribbon(lane.points, 3.6, ROAD, '#73777d');
+  }
   for (const [corner, [x, z]] of Object.entries(CORNERS)) {
     if (corner === 'sand' || corner === 'pier') continue;
     for (const [paint, width, hex, top] of layers) paint.add(new THREE.CircleGeometry(width / 2, 28).rotateX(-Math.PI / 2).translate(x, top, z), hex);
@@ -316,6 +389,10 @@ function townSquare(p: Paint) {
 function places(): THREE.BufferGeometry {
   const p = new Paint();
   townSquare(p);
+  // Crow Field, ploughed towards the scarecrow, with the starting line across it.
+  const { x: fx, z: fz, half: fh, back: fb, length: fl } = CROW_FIELD, furrows = 22, fw = (fh * 2) / furrows;
+  for (let i = 0; i < furrows; i++) p.slab(fx - fh + (i + 0.5) * fw, fz + (fb - fl - 6) / 2, fw, fb + fl + 6, 0.004 - (i % 2) * 0.002, i % 2 ? '#cfa851' : '#dcb964');
+  for (let i = 0; i < 27; i++) p.slab(fx - fh + 1.5 + i * 2.04, fz, 1.3, 0.28, 0.012, '#f6efdb');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);
@@ -408,7 +485,6 @@ export interface Terrain {
   object: THREE.Object3D;
   sea: THREE.ShaderMaterial;
   /** Puts another arena island in the sea. */
-  settle(island: Island): void;
   ground: GroundUniforms;
 }
 
@@ -515,19 +591,11 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  const isle = new THREE.Mesh(new THREE.BufferGeometry(), matte);
-  isle.receiveShadow = true;
-  object.add(isle);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
-  const settle = (next: Island) => {
-    placeIsland(next);
-    isle.geometry.dispose();
-    isle.geometry = islandGround(next);
-    sea.uniforms.isle.value.set(next.x, next.z, next.r);
-  };
-  settle(islandNow());
+  sea.uniforms.isle.value.set(ISLAND.x, ISLAND.z, ISLAND.r);
   // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
   const north = SHORE_Z - 4;
   const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
@@ -545,5 +613,5 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
   water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
-  return { object, sea, ground: uniforms, settle };
+  return { object, sea, ground: uniforms };
 }

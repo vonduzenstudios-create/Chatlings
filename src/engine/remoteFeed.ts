@@ -1,4 +1,6 @@
 import type { TickerLine } from '../shared';
+import { seatAt } from './fair/rides';
+import { AT_REST } from './arena/airship';
 import type { Person, TownFeed, TownStatus } from './feed';
 import { type Attitude, onShip } from './sea/charts';
 import { attitudeById, STRANGERS } from './sea/fight';
@@ -22,7 +24,7 @@ export class RemoteFeed implements TownFeed {
   private run: string | null = null;
   /** By id. */
   private glides = new Map<number, { from: Place; to: Place; t: number }>();
-  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, game: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, meadow: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
+  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, airship: AT_REST, game: null, trip: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, meadow: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
   private moments: Moment[] = [];
   private lines: TickerLine[] = [];
   private asked = 0;
@@ -112,8 +114,12 @@ export class RemoteFeed implements TownFeed {
     return Math.max(0, this.time - before);
   }
 
-  /** Ships take everybody along who is aboard. */
+  /** Ships take everybody along who is aboard, and so do the rides at Whirligig Pier. */
   private carry() {
+    for (const p of this.people) if (p?.seat) {
+      const { x, y, z, yaw } = seatAt(p.seat, this.time);
+      Object.assign(p, { x, y, z, yaw });
+    }
     const { sea } = this.latest, where = new Map<number, Attitude | null>();
     if (!sea.ships.length) return;
     for (const list of [this.people, this.others]) for (const p of list) {

@@ -1,3 +1,4 @@
+import { SHIP } from '../engine/arena/battle';
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
 import { ITEMS } from '../shared';
@@ -7,9 +8,16 @@ import { brawlOf, HUSH, Jukebox, moodOf } from './jukebox';
 import { BeastSounds } from './beast';
 import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
+import { GauntletSounds } from './gauntlet';
+import { StatuesSounds } from './statues';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { PullSounds } from './pull';
+import { FairSounds } from './fair';
 import { SeaSounds } from './sea';
+import { PaintballSounds } from './paintball';
+import { BullSounds } from './bulls';
+import { TomatoSounds } from './tomato';
 import { RaceSounds } from './race';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
@@ -41,10 +49,17 @@ export class Sound {
   private chairs: ChairsMusic;
   private ice: IceSounds;
   private beast: BeastSounds;
+  private gauntlet: GauntletSounds;
   private hide: HideMusic;
   private cheese: CheeseSounds;
+  private statues: StatuesSounds;
   private sea: SeaSounds;
+  private fair: FairSounds;
   private race: RaceSounds;
+  private paintball: PaintballSounds;
+  private bulls: BullSounds;
+  private tomato: TomatoSounds;
+  private pull: PullSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -66,10 +81,17 @@ export class Sound {
     this.chairs = new ChairsMusic(this.jukebox, this.town);
     this.ice = new IceSounds(this.desk, this.town);
     this.beast = new BeastSounds(this.desk, this.jukebox, this.town);
+    this.gauntlet = new GauntletSounds(this.jukebox, this.town);
     this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
+    this.statues = new StatuesSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
+    this.fair = new FairSounds(this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
+    this.paintball = new PaintballSounds(this.jukebox, this.town);
+    this.bulls = new BullSounds(this.jukebox, this.town);
+    this.tomato = new TomatoSounds(this.desk, this.town);
+    this.pull = new PullSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -90,7 +112,7 @@ export class Sound {
       console.warn('The fanfares could not be loaded', error);
     }
     // The ones that everything else can wait for.
-    await this.town.rehearse(['trainWhistle', 'stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe', 'cannon', 'smash', 'armSlam', 'plunge', 'krakenCall', 'slipway', 'shipBell']);
+    await this.town.rehearse(['trainWhistle', 'stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe', 'cannon', 'smash', 'armSlam', 'plunge', 'krakenCall', 'slipway', 'shipBell', 'wallop', 'boing', 'slap', 'machines', 'summitBell', 'paintGun', 'paintHit', 'paintMiss', 'paintPop', 'airHorn', 'heave', 'squelch', 'mudSplash']);
   }
 
   setMix(mix: Mix) {
@@ -124,8 +146,15 @@ export class Sound {
     this.beast.update(scene);
     this.hide.update(scene);
     this.cheese.update(scene);
+    this.statues.update(scene);
     this.sea.update(scene);
+    this.fair.update(scene);
     this.race.update(scene);
+    this.paintball.update(scene);
+    this.bulls.update(scene);
+    this.gauntlet.update(scene);
+    this.tomato.update(scene);
+    this.pull.update(scene);
     this.town.update(scene, dt);
   }
 
@@ -176,8 +205,11 @@ export class Sound {
         this.desk.duck(0.12, this.jukebox.sting('arenaCall') + 0.5);
         this.town.announce('thunder', 0.4);
       }
-      if (phase === 'lift-off') this.town.announce('beamUp', 0.22, 2.2);
-      if (phase === 'drop') this.town.announce('rush', 0.35, 0.2);
+      if (phase === 'lift-off') this.town.announce('rush', 0.22, 0.8);
+      if (phase === 'drop') {
+        this.town.announce('rush', 0.35, 0.2);
+        this.town.announce('flutter', 0.3, SHIP.arrives + 0.4);
+      }
       if (phase === 'fight') this.jukebox.drum('crash', 0.4);
     }
     this.phase = phase;

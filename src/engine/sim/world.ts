@@ -1,10 +1,13 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
+import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
+import type { RideId } from '../fair/rides';
+import { PASTURE } from './pasture';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
@@ -31,7 +34,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -89,7 +92,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -102,7 +105,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -352,7 +355,11 @@ export function makeWorld(seed = 7): World {
   // Lying with their feet to the fire, between the path along the sand and the water.
   for (const column of [0, 1, 2]) for (const dz of [0, 1.45, -1.3]) for (const side of [-1, 1])
     campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
-  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  for (let i = 0; i < 40; i++) {
+    const what = pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), x = -75 + r() * 160;
+    // Nothing to stumble over where the street comes out on the sand.
+    put(what === 'rock' && Math.abs(x - 24) < 5 ? 'shell' : what, x, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  }
 
   // Waiting for the bus, and goods beside the platform.
   put('bus_stop', 9, 31.2, { yaw: Math.PI });
@@ -402,7 +409,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -415,7 +422,7 @@ export function makeWorld(seed = 7): World {
   const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
   link(sand.at(-1)!, beforeDepot);
   link(beforeDepot, toDepot);
-  const coastRoad = (from: number, to: number, through: [x: number, z: number][]) => {
+  const coastRoad = (from: number, to: number, through: readonly (readonly [x: number, z: number])[]) => {
     const made = through.map(([x, z]) => node(x, z, groundHeight(x, z) + 0.05));
     [...made, to].forEach((n, i) => link(i ? made[i - 1] : from, n));
     // The last stretch, over the village green to the trader, is the way people walk there anyway.
@@ -423,11 +430,21 @@ export function makeWorld(seed = 7): World {
     tracks.push({ points: [from, ...made, to, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
     return made;
   };
-  const westwards = coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
+  const westwards = coastRoad(sand[0], toSaltmere, COAST_WEST);
+  link(westwards[8], toCrowField);
+  // Round behind Saltmere to the paintball field.
+  link(track(toSaltmere, [{ x: -225.5, z: 26 }, { x: -229, z: 17 }, { x: -240, z: 7.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
-  const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+  const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
+  // From Barleywick straight to the boardwalk.
+  const down = track(toBarleywick, [{ x: 240, z: 40 }, { x: 240, z: 45 }], PLOTS.barleywick.y)[1];
+  nodes[down].y = groundHeight(240, 45) + 0.05;
+  link(down, toPark);
   link(east[4], toHarbour);
   link(east[7], toShipyard);
+  // And, in the west, the obstacle course.
+  for (const n of [westwards[7], westwards[8]]) link(n, toGauntlet);
+  link(east[8], toPit);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
@@ -438,6 +455,9 @@ export function makeWorld(seed = 7): World {
   link(toGuestHouse, guestHouse);
   link(streetAt(84, 19.2), toWatchtower);
   link(streetAt(45.5, -1), toLibrary);
+  link(streetAt(PLOTS.busstation.gate.x, 26), toBuses);
+  // On foot it is a long way round the village to the green.
+  link(track(toBarleywick, [{ x: 236, z: 24 }, { x: 238, z: 13 }, { x: 252, z: 9.5 }], 0).at(-1)!, toGreen);
   link(track(streetAt(-57, -28), [{ x: -57, z: -41 }, { x: -63, z: -51 }, { x: -73, z: -59.5 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
   for (const n of westwards) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
   let deck = toBridge;
@@ -490,6 +510,7 @@ export function makeWorld(seed = 7): World {
   pastDoors.slice(1).forEach((n, i) => link(pastDoors[i], n));
 
   plantGreenery({ r, put, nodes, homes, tracks });
+  for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
   return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
 }
@@ -519,6 +540,10 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   };
   const tree = (x: number, z: number, scale: number) => plant(r() < 0.55 ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale);
 
+  // Where the buses turn round, beside their station.
+  const onBusLane = (x: number, z: number, room: number) => STATION_LANE.some((lane) => lane.nearest(x, z, ROADSIDE - 0.6 + room));
+  for (const { points } of STATION_LANE) for (let i = 0; i < points.length; i += 4) taken.push({ ...points[i], room: ROADSIDE - 0.6 });
+
   // Lamps on alternate sides of the streets.
   let side = 1;
   for (const { line, to } of STREETS) {
@@ -527,7 +552,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
       const p = line.at(s);
       side = -side;
       const x = p.x + Math.cos(p.heading) * side * 4.3, z = p.z - Math.sin(p.heading) * side * 4.3;
-      if (onStreet(x, z, 1.6) || inSquare(x, z) || onPlatform(x, z, 0.5) || homes.some((h) => Math.hypot(nodes[h].x - x, nodes[h].z - z) < 1.8) || tracks.some((t) => Math.hypot(t.points[0].x - x, t.points[0].z - z) < 6)) continue;
+      if (onStreet(x, z, 1.6) || onBusLane(x, z, 0.4) || onPlot(x, z, 0.6) || inSquare(x, z) || onPlatform(x, z, 0.5) || homes.some((h) => Math.hypot(nodes[h].x - x, nodes[h].z - z) < 1.8) || tracks.some((t) => Math.hypot(t.points[0].x - x, t.points[0].z - z) < 6)) continue;
       put('street_lamp', x, z);
       taken.push({ x, z, room: 0.4 });
     }
@@ -536,6 +561,19 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 193, 49.5, -2.4]] as const) {
     put(model, x, z, { y: z > 40 ? -0.2 : groundHeight(x, z) + 0.05, yaw });
     taken.push({ x, z, room: 6 });
+  }
+  // The bulls' field, with a fence all round, hay for the winter and a tree beside it.
+  {
+    const { x, z, w, d } = PASTURE, across = w / 8, deep = d / 7;
+    const stand = (model: ModelId, px: number, pz: number, yaw: number, scale: number) => put(model, px, pz, { y: groundHeight(px, pz) + 0.05, yaw, scale });
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) stand('fence', x - w / 2 + (i + 0.5) * across, z + side * (d / 2), 0, across / 2);
+      for (let i = 0; i < 7; i++) stand('fence', x + side * (w / 2), z - d / 2 + (i + 0.5) * deep, Math.PI / 2, deep / 2);
+    }
+    for (const [px, pz] of [[-8.6, -7.6], [-7.2, -7.9], [-8.5, -6.2]]) stand('hay', x + px, z + pz, px, 1);
+    stand('tree_oak', x - 12, z + 5.5, 1, 1);
+    stand('barrel', x + 8.6, z + 7.6, 0, 1);
+    for (const px of [-6, 0, 6]) taken.push({ x: x + px, z, room: 10 });
   }
   // Out past the houses there is grass and trees, on this side there are gardens.
   for (let i = 0; i < 4200; i++) {

@@ -6,6 +6,7 @@ import { AltLabelPanel } from './panels/altLabel';
 import { BossBar } from './panels/bossBar';
 import { BrawlPanel } from './panels/brawl';
 import { CaptionPanel } from './panels/caption';
+import { DuelPanel } from './panels/duel';
 import { EventsPanel, openEvent } from './panels/events';
 import { JoinPanel } from './panels/join';
 import { NameTags } from './panels/nameTags';
@@ -40,6 +41,7 @@ export class StreamScreen implements StreamUi {
   private readonly project: ProjectPanel;
   private readonly brawl: BrawlPanel;
   private readonly boss: BossBar;
+  private readonly duel: DuelPanel;
 
   constructor(private readonly root: HTMLElement, source: StreamSource) {
     const tagLayer = el('div', 'slot tags');
@@ -69,6 +71,7 @@ export class StreamScreen implements StreamUi {
 
     this.brawl = new BrawlPanel(this.panels.main);
     this.boss = new BossBar(this.panels.main);
+    this.duel = new DuelPanel(this.panels.main);
     this.title = new TitlePanel(this.panels.main);
 
     this.setLayout(DEFAULT_LAYOUT);
@@ -90,7 +93,8 @@ export class StreamScreen implements StreamUi {
       this.caption.update(state.main);
       this.alt.update(state.alt);
       this.events.update(state);
-      this.stage.classList.toggle('has-boss', this.boss.update(state.board?.bar ?? state.foe));
+      const duel = this.duel.update(state.board?.duel);
+      this.stage.classList.toggle('has-boss', this.boss.update(duel ? null : state.board?.bar ?? state.foe) || duel);
       this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
     // Every frame, because a health bar has to drop when the blow lands.
@@ -119,18 +123,21 @@ export class StreamScreen implements StreamUi {
   private weatherArea(): Rect[] {
     const { width: w } = this.weather;
     const { weather, main } = this.layout;
-    return w && !this.brawl.height && !this.boss.height ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
+    return w && !this.barHeight() ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
   }
 
   private projectArea(): Rect[] {
     const { size } = this.project;
     const { project, main } = this.layout;
-    return size && !this.brawl.height && !this.boss.height ? [{ x: project.x - main.x, y: project.y - main.y, ...size }] : [];
+    return size && !this.barHeight() ? [{ x: project.x - main.x, y: project.y - main.y, ...size }] : [];
   }
 
-  /** The health bars along the top of the main camera. */
+  /** How far down the bars along the top of the main camera reach: a fight, a beast, or two sides against each other. */
+  private barHeight(): number { return Math.max(this.brawl.height, this.boss.height, this.duel.height); }
+
+
   private brawlArea(): Rect[] {
-    const h = Math.max(this.brawl.height, this.boss.height);
+    const h = this.barHeight();
     return h ? [{ x: 0, y: 0, w: this.layout.main.w, h }] : [];
   }
 

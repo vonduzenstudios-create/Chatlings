@@ -316,6 +316,70 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Two sides on one rope. The right side mirrors the left. */
+.du-top {
+  display: flex;
+  justify-content: space-between;
+}
+.du-side {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  white-space: nowrap;
+}
+.du-side:last-child {
+  flex-direction: row-reverse;
+}
+.du-name {
+  padding: 0 18px;
+  border-radius: 6px;
+  background: var(--side);
+  color: #fff;
+  font-size: 44px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.du-people {
+  font-size: 40px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.du-wins {
+  display: flex;
+  gap: 10px;
+}
+.du-side:last-child .du-wins {
+  flex-direction: row-reverse;
+}
+.du-wins i {
+  width: 30px;
+  height: 30px;
+  border: 4px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.du-wins .is-won {
+  border-color: var(--side);
+  background: var(--side);
+}
+.du-rope {
+  position: relative;
+  height: 14px;
+  margin: 20px 16px 10px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--left) 0 50%, var(--right) 50%);
+}
+.du-flag {
+  position: absolute;
+  top: -11px;
+  width: 16px;
+  height: 36px;
+  margin-left: -8px;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 0 0 5px var(--ink);
+  transition: left 200ms linear;
+}
+
 /* A street fight, like a fighting game. The right side mirrors the left. */
 .br-top {
   position: absolute;

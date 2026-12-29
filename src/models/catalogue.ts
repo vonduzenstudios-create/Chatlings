@@ -1,5 +1,27 @@
 import type { AnimalKind, ModelInfo } from '../shared';
 
+/** How many silly positions the clip `statue` has. */
+export const STATUES = 10;
+
+/**
+ * The arena island's colosseum, in metres from its middle and above its floor. The models, the seats, the battle and the
+ * cameras all share these. It is a ring of `bays` pieces, seen from inside as: the wall round the floor, the lower rows, a
+ * walk, the upper rows, a terrace with a colonnade, and the facade.
+ */
+export const COLOSSEUM = {
+  bays: 48,
+  /** Where people can fight. */
+  floor: 100,
+  wall: { r: 102, h: 4.6 },
+  lower: { r: 103.2, y: 4, rows: 9, rise: 0.8, deep: 1.45 },
+  upper: { r: 120, y: 16.6, rows: 8, rise: 1.05, deep: 1.45 },
+  terrace: 25.6,
+  colonnade: { r: 135, h: 12.5 },
+  facade: { r: 143, h: 44 },
+  /** The origin of a bay is this far out. */
+  origin: 124,
+} as const;
+
 /**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
  * The town plan depends on the sizes, so keep houses within 7 x 6.2 m. Steps and awnings may stick out a little more.
@@ -55,13 +77,39 @@ export const MODELS = {
   monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.6, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.6 })) } },
   /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
   string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
+  /** On Gramophone Green, scaled up to four times this. */
+  gramophone: { w: 3.4, d: 3, h: 5.4, solid: true },
+  /** People walk over it. */
+  record_stage: { w: 8.2, d: 8.2, h: 0.35, solid: false },
 
   // The arena and the town's defence.
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
   supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },
+  /** Hangs by its hatch: y = 0 is the floor of the gondola. */
+  airship: { w: 14.8, d: 46.5, h: 18.5, solid: false },
+  mooring_mast: { w: 5.4, d: 5.4, h: 30.5, solid: false },
+  /** These two go with a person who has their feet at y = 0. */
+  parachute: { w: 3.8, d: 3.8, h: 5.6, solid: false },
+  balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
+  /** One of the pieces that make the ring of the colosseum, facing its middle. The second kind has lost its top. */
+  colosseum_bay: { w: 19, d: 44, h: 46, solid: true },
+  colosseum_ruin: { w: 19, d: 44, h: 33, solid: true },
+  colosseum_gate: { w: 24, d: 54, h: 58, solid: true },
+  /** Giants of stone and bronze that guard the way in. */
+  colossus: { w: 26, d: 24, h: 57, solid: true },
+  fire_bowl: { w: 3.4, d: 3.4, h: 9.5, solid: false },
+  /** What stands on the four parts of its floor. Columns come whole, broken and fallen. */
+  arena_column: { w: 5, d: 5, h: 6.2, solid: false },
+  arena_urn: { w: 1.7, d: 1.7, h: 1.9, solid: false },
+  giant_helmet: { w: 6.4, d: 6.6, h: 5.6, solid: false },
+  beast_bones: { w: 10, d: 17, h: 7.5, solid: false },
+  ice_spire: { w: 4, d: 4, h: 7.2, solid: false },
+  ember_rock: { w: 4.4, d: 4.4, h: 4.2, solid: false },
+  volcano: { w: 14, d: 14, h: 11, solid: false },
+  lava_pool: { w: 7, d: 7, h: 1.3, solid: false },
   champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
   grandstand: { w: 8.2, d: 4.3, h: 4.5, solid: true, anchors: { seat: [0, 1, 2].flatMap((row) => [-3, -2, -1, 0, 1, 2, 3].map((x) => ({ x, y: 0.67 + row * 0.55, z: 0.75 - row * 1.05 }))) } },
   catapult: { w: 4.6, d: 5.4, h: 2.9, solid: false, anchors: { stand: [{ x: -1.5, y: 0, z: -0.9 }] } },
@@ -102,6 +150,9 @@ export const MODELS = {
   cook_pot: { w: 1.4, d: 1.4, h: 0.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.9 }, { x: 0.9, y: 0, z: 0 }, { x: 0, y: 0, z: -0.9 }, { x: -0.9, y: 0, z: 0 }] } },
   shell: { w: 0.3, d: 0.3, h: 0.2, solid: false },
   hay: { w: 1.2, d: 1.2, h: 1.2, solid: false },
+  /** A piece of hedge along x. The next one goes 3 m on. */
+  hedge: { w: 3.2, d: 1.1, h: 1.5, solid: false },
+  pumpkin: { w: 0.8, d: 0.8, h: 0.7, solid: false },
 
   // Town pieces.
   market_stall: { w: 2.8, d: 2.2, h: 2.6, solid: true, anchors: { keeper: [{ x: -0.6, y: 0, z: -1.05 }, { x: 0.6, y: 0, z: -1.05 }], customer: [{ x: -0.7, y: 0, z: 1.4 }, { x: 0, y: 0, z: 1.4 }, { x: 0.7, y: 0, z: 1.4 }] } },
@@ -145,6 +196,17 @@ export const MODELS = {
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
 
+  // Splatter Park, out past Saltmere. The gate has 8.4 m free between its posts. The net stands along x.
+  paint_can: { w: 4.6, d: 4.6, h: 4.2, solid: true },
+  splat_bus: { w: 2.8, d: 7, h: 2.8, solid: true },
+  bunker_can: { w: 1.5, d: 1.5, h: 2, solid: true },
+  bunker_wedge: { w: 2, d: 2, h: 2.1, solid: true },
+  bunker_brick: { w: 2.1, d: 1, h: 1.3, solid: false },
+  bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
+  splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
+  splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
+
   // The harbours and the shipyard. All of them have the water towards +z.
   /** Its boards are 0.5 m up, like those of the jetty. */
   harbour_quay: { w: 48, d: 13.6, h: 1, solid: false },
@@ -160,6 +222,8 @@ export const MODELS = {
 
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
+  /** Open on top, for the buses to events out of town. Upstairs are six rows of four. `door` is where people get on and off. */
+  tour_bus: { w: 2.7, d: 8.6, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
   car: { w: 1.7, d: 3.6, h: 1.6, solid: false },
   tram: { w: 2.2, d: 6.6, h: 4.5, solid: false },
   train_engine: { w: 2.4, d: 7.2, h: 3.6, solid: false },
@@ -185,6 +249,22 @@ export const MODELS = {
   trestle: { w: 1.7, d: 0.6, h: 0.9, solid: false },
   stone_blocks: { w: 1.8, d: 1.5, h: 0.9, solid: false },
   plaque: { w: 2.7, d: 0.8, h: 2.2, solid: false },
+  // Whirligig Pier. The track is measured from COASTER_AT, and its cars from the rails. The wheel turns round its middle,
+  // a cabin hangs from its top, and the middle of a horse's saddle is at height 0. Who sits where is in engine/fair/rides.ts.
+  pier_deck: { w: 42, d: 30, h: 0.6, solid: false },
+  park_gate: { w: 10, d: 4.6, h: 9, solid: false },
+  coaster_track: { w: 114, d: 24, h: 28, solid: false },
+  coaster_car: { w: 1.9, d: 2.9, h: 1.3, solid: false },
+  coaster_front: { w: 2.3, d: 4, h: 1.4, solid: false },
+  coaster_station: { w: 29, d: 9, h: 5.8, solid: false },
+  ferris_wheel: { w: 26.4, d: 2.8, h: 26.4, solid: false },
+  ferris_stand: { w: 13.6, d: 6, h: 15.6, solid: false },
+  ferris_cabin: { w: 2.3, d: 2.3, h: 2.2, solid: false },
+  carousel_base: { w: 11.8, d: 11.8, h: 0.3, solid: false },
+  carousel_top: { w: 12, d: 12, h: 8, solid: false },
+  carousel_horse: { w: 0.6, d: 2.1, h: 3, solid: false },
+  prize_stall: { w: 3.7, d: 2.7, h: 2.9, solid: true },
+  popcorn_cart: { w: 1.7, d: 1.1, h: 2.4, solid: true },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
@@ -228,6 +308,7 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   fox: { h: 0.72, walk: 0.8, run: 3.8 },
   bear: { h: 0.92, walk: 0.7, run: 2.8 },
   unicorn: { h: 1.6, walk: 1.1, run: 4.6 },
+  bull: { h: 1.85, walk: 1.3, run: 6 },
 };
 
 /** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */

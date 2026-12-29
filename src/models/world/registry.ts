@@ -4,9 +4,13 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as Air from './airship';
+import * as Col from './colosseum';
+import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
+import * as G from './gramophone';
 import * as H from './houses';
 import * as Forge from './forge';
 import * as K from './kitchen';
@@ -15,9 +19,11 @@ import * as N from './nature';
 import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
+import * as Splat from './splatter';
 import * as S from './square';
 import * as Trade from './trade';
 import * as V from './vehicles';
+import * as W from './fair';
 
 export interface Tints { primary: number; secondary: number; accent: number }
 export interface Recipe {
@@ -40,6 +46,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
+const inflated = (r: Rng) => ({ primary: r.pick(Splat.INFLATED) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
 
 /** How to build and colour each model in the catalogue. */
@@ -81,12 +88,31 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   monument: { build: S.monument },
   string_lights: { build: S.stringLights },
+  gramophone: { build: G.gramophone },
+  record_stage: { build: G.recordStage },
 
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
   supply_crate: { build: A.supplyCrate },
+  airship: { build: Air.airship, tints: () => ({ primary: 0xd9483b, secondary: 0x2f8f93, accent: 0xf2bd3e }) },
+  mooring_mast: { build: Air.mooringMast },
+  parachute: { build: Air.parachute, tints: (r) => ({ primary: r.pick([0xe8604c, 0x2f8f93, 0xf2bd3e, 0x7d5fb2, 0x4f9ad6, 0x5fae5b]) }) },
+  balloons: { build: Air.balloons, tints: (r) => ({ primary: r.pick([0xe8604c, 0x4f9ad6, 0xf2bd3e, 0xf08bb0]) }) },
   beam_pad: { build: A.beamPad },
   light_beam: { build: A.lightBeam, shadow: false },
+  colosseum_bay: { build: Col.bay },
+  colosseum_ruin: { build: Col.ruinBay, variants: 3 },
+  colosseum_gate: { build: Col.gateBay },
+  colossus: { build: Col.colossus },
+  fire_bowl: { build: Col.fireBowl },
+  arena_column: { build: Col.column, variants: 4 },
+  arena_urn: { build: Col.urn, variants: 2 },
+  giant_helmet: { build: Col.giantHelmet },
+  beast_bones: { build: Col.bones },
+  ice_spire: { build: Col.iceSpire, variants: 3 },
+  ember_rock: { build: Col.emberRock, variants: 3 },
+  volcano: { build: Col.volcano },
+  lava_pool: { build: Col.lavaPool },
   champion_statue: { build: A.championStatue },
   grandstand: { build: A.grandstand, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4]), accent: r.pick([0xe8c66a, 0x2f8f93]) }) },
   catapult: { build: A.catapult },
@@ -107,6 +133,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stump_big: { build: F.bigStump },
   log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy },
+  hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }) },
+  pumpkin: { build: Crow.pumpkin, variants: 2 },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
   ore_rock: { build: N.oreRock, variants: 4 },
@@ -149,6 +177,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   yard_ground: { build: Y.yardGround, shadow: false },
   scrap_heap: { build: Y.scrapHeap },
+  paint_can: { build: Splat.paintCan },
+  splat_bus: { build: Splat.splatBus, variants: 2, tints: (r) => ({ primary: r.pick([0xf0b63a, 0xe9e2cf]) }) },
+  bunker_can: { build: Splat.bunkerCan, variants: 4, tints: inflated },
+  bunker_wedge: { build: Splat.bunkerWedge, variants: 4, tints: inflated },
+  bunker_brick: { build: Splat.bunkerBrick, variants: 4, tints: inflated },
+  bunker_snake: { build: Splat.bunkerSnake, variants: 3, tints: inflated },
+  splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
+  splat_gate: { build: Splat.splatGate },
+  paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
   wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
   scrap_fence: { build: Y.scrapFence, variants: 4 },
@@ -166,6 +203,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   pack_table: { build: Trade.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
+  tour_bus: { build: V.tourBus, tints: (r) => ({ primary: r.pick([0xd9483b, 0x2f8f93, 0xf0913a]), secondary: 0xf2bd3e }) },
   car: { build: V.car, variants: 3, tints: painted },
   tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
   train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },
@@ -186,4 +224,19 @@ export const RECIPES: Record<ModelId, Recipe> = {
   trestle: { build: T.trestle },
   stone_blocks: { build: T.stoneBlocks },
   plaque: { build: T.plaque },
+
+  pier_deck: { build: W.pierDeck },
+  park_gate: { build: W.parkGate },
+  coaster_track: { build: W.coasterTrack },
+  coaster_car: { build: W.coasterCar },
+  coaster_front: { build: W.coasterFront },
+  coaster_station: { build: W.coasterStation },
+  ferris_wheel: { build: W.ferrisWheel },
+  ferris_stand: { build: W.ferrisStand },
+  ferris_cabin: { build: W.ferrisCabin, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4, 0x4fa35a, 0xf0913a, 0x2f8f93, 0x7d55b8, 0xf7cf4d, 0xee8fa9]) }) },
+  carousel_base: { build: W.carouselBase },
+  carousel_top: { build: W.carouselTop },
+  carousel_horse: { build: W.carouselHorse, tints: (r) => ({ primary: r.pick([0xf7f4ea, 0xf7f4ea, 0x8a5a3c, 0x3f3a44, 0xe9b5c0, 0xa9cdd2, 0xd9b27c]), secondary: r.pick([0xf2bd3e, 0xff7a59, 0x2f8f93, 0x7d55b8, 0x5a3b2a]) }) },
+  prize_stall: { build: W.prizeStall },
+  popcorn_cart: { build: W.popcornCart },
 };

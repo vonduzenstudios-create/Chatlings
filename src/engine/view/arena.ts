@@ -1,15 +1,18 @@
 import * as THREE from 'three';
-import type { Field, PlaceOptions } from '../../shared';
+import type { Field, PlaceOptions, Vec3 } from '../../shared';
 import { CRATE_FALLS_FOR } from '../arena/battle';
-import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
+import { LANDS, seatsAt } from '../arena/colosseum';
+import { ISLAND } from '../arena/island';
 import { circleAt } from '../arena/storm';
 import type { BattleStatus, Person } from '../feed';
+import type { Audience } from './audience';
 import type { Celebration } from './celebration';
 import { HealthBars } from './healthBars';
 import { Missiles } from './missiles';
-import { groundHeight, type Terrain } from './terrain';
+import { groundHeight } from './terrain';
 
-/** The arena on screen: the island's scenery, the weapons on it, the beams that carry people, and the storm. */
+/** The arena on screen: the colosseum and its audience, the weapons on the floor, the airship and whatever carries people, and the storm. */
 
 const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', crate: 'supply_crate' } as const;
 const MOST_BEAMS = 260;
@@ -17,7 +20,13 @@ const MOST_BEAMS = 260;
 const BRIGHT_BEAMS = 24;
 const BEAM_HEIGHT = 120;
 const CRATE_FROM = 42;
+const MOST_ROPES = 1500;
+/** Seconds that a rope takes to come down. */
+const ROPE_TAKES = 0.35;
+const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
 const STORM_HEIGHT = 34;
+/** Each quarter of the stands supports the landscape in front of it. */
+const COLORS = { sands: ['#e8a33d', '#d9483b', '#f1d15c'], wilds: ['#5fa35a', '#9bc85a', '#2f7a4a'], frost: ['#e9f3f8', '#7cc4e0', '#3f77c4'], ashes: ['#b8322f', '#ff7a3c', '#3a3436'] } as const;
 
 interface Beam { x: number; y: number; z: number; strength: number; phase: number; on: boolean }
 
@@ -31,13 +40,28 @@ export class ArenaView {
   private storm: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>;
   private missiles: Missiles;
   private health = new HealthBars();
-  private scenery: number[] = [];
-  island: Island = islandOf(FIRST_ISLAND);
+  private airship: number;
+  /** What people hang on: a parachute or a bunch of balloons each, and all the ropes. */
+  private carriers = new Map<number, { handle: number; pose: string; on: boolean }>();
+  private ropes: THREE.InstancedMesh<THREE.CylinderGeometry, THREE.MeshLambertMaterial>;
+  private hung = new Map<number, number>();
   private down = new Set<number>();
   private stormShows = 0;
 
-  constructor(private field: Field, private celebration: Celebration, private terrain: Terrain) {
-    this.settle(this.island);
+  /** The stands, in the order of LANDS, and how each of them feels. */
+  private stands: number[];
+  private mood = LANDS.map(() => 0);
+  private lastKnock = -1;
+
+  constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
+    this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS[LANDS[i]], seed: i + 40 }));
+    for (const p of ISLAND.placements) field.add(p.model, p);
+    field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
+    this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
+    this.ropes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xd8c08a }), MOST_ROPES);
+    this.ropes.frustumCulled = false;
+    this.ropes.count = 0;
+    this.object.add(this.ropes);
     this.missiles = new Missiles(celebration);
 
     const g = new THREE.InstancedBufferGeometry();
@@ -60,22 +84,17 @@ export class ArenaView {
     this.beamMesh.renderOrder = 2;
   }
 
-  /** Clears away the old island and builds another. */
-  private settle(island: Island) {
-    this.island = island;
-    for (const handle of this.scenery) this.field.remove(handle);
-    this.scenery = island.placements.map((p) => this.field.add(p.model, p));
-    this.terrain.settle(island);
-  }
-
-  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[] = []) {
-    // This happens as the beams come down over the town, when nobody can see the island.
-    if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) this.settle(islandOf(battle.island));
+  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg) {
+    const ship = airshipAt(airship, time);
+    // A gentle rise and fall, and a slow roll of its nose.
+    this.field.move(this.airship, { ...ship, y: ship.y + Math.sin(time * 0.7) * 0.25, yaw: ship.yaw + Math.sin(time * 0.31) * 0.02 });
+    this.carry(dt, time, people, ship);
     this.missiles.update(time, people);
     // Also for street games and fights at sea, against people who don't live here.
     this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
+    this.cheer(dt, time, battle, people);
     this.knock(time, people);
 
     const { storm } = this;
@@ -84,7 +103,7 @@ export class ArenaView {
     storm.visible = this.stormShows > 0;
     if (s) {
       const c = circleAt(s, time);
-      storm.position.set(c.x, this.island.heightAt(this.island.x, this.island.z), c.z);
+      storm.position.set(c.x, ISLAND.heightAt(c.x, c.z), c.z);
       storm.scale.set(Math.max(0.1, c.r), 1, Math.max(0.1, c.r));
       storm.material.uniforms.radius.value = c.r;
       storm.material.uniforms.closing.value = time > s.closesAt ? 1 : 0;
@@ -93,12 +112,30 @@ export class ArenaView {
     storm.material.uniforms.strength.value = this.stormShows;
   }
 
+  /** The house fills up while people enter, goes quiet for the storm, and jumps up when somebody goes down in front of it. */
+  private cheer(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[]) {
+    const { audience, mood, stands } = this;
+    const calm = !battle || battle.phase === 'entries' ? 0.12 : battle.phase === 'won' ? 1 : battle.phase === 'fight' ? 0.3 : 0.75;
+    const thrill = (x: number, z: number, much: number) => mood.forEach((_, i) => {
+      // The middle of that quarter of the ring.
+      const a = (i + 0.5) * (Math.PI / 2), d = Math.hypot(ISLAND.x + Math.sin(a) * 110 - x, ISLAND.z + Math.cos(a) * 110 - z);
+      mood[i] = Math.min(1, mood[i] + much * Math.max(0.25, 1.5 - d / 110));
+    });
+    if (battle?.phase === 'fight' && time !== this.lastKnock) for (const p of people) if (p.pose === 'down' && !this.down.has(p.id) && p.z > 200) thrill(p.x, p.z, battle.left < 6 ? 0.8 : 0.35);
+    this.lastKnock = time;
+    stands.forEach((stand, i) => {
+      mood[i] = Math.max(calm, mood[i] - dt * 0.16);
+      audience.cheer(stand, mood[i]);
+      audience.fill(stand, battle ? 1 : 0);
+    });
+  }
+
   private layOut(time: number, supplies: BattleStatus['supplies']) {
     const gone = new Set(this.supplies.keys());
     for (const s of supplies) {
       gone.delete(s.id);
       const known = this.supplies.get(s.id);
-      const y = this.island.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
+      const y = ISLAND.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
       if (!known) {
         const at = { x: s.x, y: s.landsAt > time ? y + CRATE_FROM * (1 - u) : y, z: s.z, yaw: s.yaw, seed: s.id };
         this.supplies.set(s.id, { handle: this.field.add(MODEL[s.kind], at), at, landsAt: s.landsAt });
@@ -115,7 +152,49 @@ export class ArenaView {
     }
   }
 
-  /** A beam of light around everyone who is being carried. */
+  /** Parachutes, balloons and ropes for everybody who hangs on one. */
+  private carry(dt: number, time: number, people: readonly Person[], ship: Berth) {
+    const { carriers, ropes, hung } = this;
+    for (const c of carriers.values()) c.on = false;
+    let n = 0;
+    for (const p of people) {
+      if (!p.visible || (p.pose !== 'glide' && p.pose !== 'balloon' && p.pose !== 'hoist')) { if (hung.size) hung.delete(p.id); continue; }
+      if (p.pose === 'hoist') {
+        if (n >= MOST_ROPES) continue;
+        // It comes down first, and then goes up with them.
+        const down = Math.min(1, (hung.get(p.id) ?? 0) + dt / ROPE_TAKES), { top, foot } = ropeOf(ship, p, groundHeight(p.x, p.z));
+        hung.set(p.id, down);
+        this.hold(n++, top, { x: p.x + (top.x - p.x) * (1 - down), y: p.y + 1.95 + (top.y - p.y - 1.95) * (1 - down), z: p.z + (top.z - p.z) * (1 - down) }, foot);
+        continue;
+      }
+      let c = carriers.get(p.id);
+      if (c && c.pose !== p.pose) { this.field.remove(c.handle); c = undefined; }
+      const at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, seed: p.id, tilt: Math.sin(time * 1.7 + p.id) * 0.06 };
+      if (!c) carriers.set(p.id, { handle: this.field.add(p.pose === 'glide' ? 'parachute' : 'balloons', at), pose: p.pose, on: true });
+      else {
+        c.on = true;
+        this.field.move(c.handle, at);
+      }
+    }
+    for (const [id, c] of carriers) if (!c.on) {
+      this.field.remove(c.handle);
+      carriers.delete(id);
+    }
+    ropes.count = n;
+    ropes.visible = n > 0;
+    if (n) ropes.instanceMatrix.needsUpdate = true;
+  }
+
+  private hold(i: number, top: Vec3, end: Vec3, foot: Vec3) {
+    // A little further down than their hands, where it dangles.
+    const d = DIRECTION.set(top.x - end.x, top.y - end.y, top.z - end.z), long = d.length();
+    const spare = Math.min(0.9, Math.max(0, end.y - foot.y - 0.2));
+    d.divideScalar(long || 1);
+    TURN.setFromUnitVectors(UPWARDS, d);
+    this.ropes.setMatrixAt(i, PLACE.compose(AT.set(end.x - d.x * spare, end.y - d.y * spare, end.z - d.z * spare), TURN, SIZE.set(1, long + spare, 1)));
+  }
+
+  /** A beam of light around everyone who is being carried by one. */
   private shine(dt: number, time: number, people: readonly Person[], star: number | null) {
     for (const b of this.beams.values()) b.on = false;
     for (const p of people) {

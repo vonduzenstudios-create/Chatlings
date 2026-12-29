@@ -1,6 +1,8 @@
-import { PRIORITY, type GameBoard, type ItemId, type Skill, type Vec3 } from '../../shared';
+import { PRIORITY, type Appearance, type GameBoard, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
 import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
+import type { BusRide } from '../coach/buses';
+import type { BusStopId } from '../coach/roads';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
@@ -13,15 +15,18 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull';
 
-/** `box-sneeze` is the same sneeze under a cardboard box. */
-export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
+/** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
   c: Character;
-  /** The runner moves people while they are on their way there or back. The game moves whoever is `playing`. */
+  /**
+   * The runner moves people while they are on their way there or back. The game moves whoever is `playing`. `dropping` is on the
+   * last stretch after the start: down from the sky, or off a bus and running, which can take many seconds.
+   */
   task: 'coming' | 'waiting' | 'dropping' | 'playing' | 'leaving' | 'returning';
   /** When they began this task. */
   since: number;
@@ -37,13 +42,24 @@ export interface Player {
   place: string;
   /** What they hold instead of their own things. Null is nothing, undefined their own. */
   held?: ItemId | null;
+  /** What the game puts on them, such as the shirt of their side. */
+  dress?: Dress | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
+  /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
+  stain?: number;
+  /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
+  paint?: { team: number; by: number | null } | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
+  /** On their way by bus, to a game out of town or back. */
+  bus?: BusRide | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
+
+/** Other colours for somebody's looks, and whatever has to come off for them to show. */
+export interface Dress { look: Partial<Appearance>; off: Slot[] }
 
 /** A place to stand, and the path node to come from. */
 export interface Meeting extends Vec3 { node: number; heading: number }
@@ -62,6 +78,8 @@ export interface GameSpot {
   caption: string;
   /** A large title. The main camera turns to a spot with a title at once, and shows each title only once. */
   title?: { text: string; note: string };
+  /** For something that is soon over: how long to look at it at most. */
+  seconds?: number;
 }
 
 /** What the town lends to a game. */
@@ -90,6 +108,8 @@ export interface GameHost {
   put(p: Player, x: number, y: number, z: number, heading?: number): void;
   /** Gives somebody back to the town before the game is over, from where they are standing now. */
   letGo(p: Player): void;
+  /** Has one more resident come and join in, if there is one to spare. They get there on a beam of light, and `add` is called for them. */
+  recruit?(): boolean;
   /** The path node that is easiest to reach from here. */
   nodeBy(x: number, z: number): number;
 }
@@ -107,6 +127,8 @@ export interface Game {
   readonly result: GameResult | null;
   /** Somebody who typed the command as the countdown reached the viewers. Only in the first EVENT_TIMING.forgives seconds. */
   add(p: Player): void;
+  /** Whether somebody in town who isn't playing should wait before they walk on from one point to the next, because of what is coming. */
+  blocks?(from: { x: number; z: number }, to: { x: number; z: number }): boolean;
   /** Moves the round on. Goes on being called while the winner is cheered. */
   step(dt: number): void;
   /** What the events panel shows. */
@@ -141,6 +163,13 @@ export interface GameRules {
   /** How people get back afterwards: on foot from where they are, or on a beam of light. It may depend on where each of them ended up. */
   home: 'walk' | 'beam' | ((p: Player) => 'walk' | 'beam');
   start(host: GameHost, players: Player[]): Game;
+  /**
+   * A game out of town: people come by bus and go home by bus, whatever `home` says. Everybody gets off at this stop and runs
+   * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
+   */
+  bus?: BusStopId;
+  /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
+  way?(x: number, z: number): { x: number; z: number }[];
 }
 
 /** What the cameras, the view and the sound need to know about a game. */

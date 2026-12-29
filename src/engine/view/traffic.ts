@@ -1,5 +1,7 @@
 import type { Field } from '../../shared';
 import type { BrawlStatus, Person, Pose } from '../feed';
+import { busesAt, type BusPlace, type Trip } from '../coach/trips';
+import { FLEET, PITCH } from '../coach/roads';
 import { RAIL_TOP } from '../sim/riders';
 import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
 import { STREETS, type Corner } from '../sim/streets';
@@ -14,7 +16,7 @@ const LANE = 1.25;
 const CORNER = 4.5;
 const PATIENCE = 14;
 /** How far boats go along the coast. */
-const WEST = -250, EAST = 50;
+const WEST = -125, EAST = 50;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
@@ -86,14 +88,23 @@ class Vehicle {
     this.yaw = Math.atan2(front.x - back.x, front.z - back.z);
   }
 
-  update(dt: number, people: readonly Person[], others: Vehicle[], brawls: readonly BrawlStatus[]) {
+  /** Out of sight, until it drives on. */
+  park() { this.field.move(this.handle, { x: this.x, y: -50, z: this.z, yaw: this.yaw }); }
+
+  update(dt: number, people: readonly Person[], others: Vehicle[], brawls: readonly BrawlStatus[], buses: readonly BusPlace[]) {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const inTheWay = (x: number, z: number, margin: number) => {
       const dx = x - this.x, dz = z - this.z;
       const ahead = dx * fx + dz * fz, across = Math.abs(dx * fz - dz * fx);
       return ahead > 0 && ahead < this.size / 2 + margin && across < 1.5;
     };
-    const blocked = people.some((p) => p.visible && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) || others.some((v) => v !== this && inTheWay(v.x, v.z, 5 + v.size / 2));
+    const blocked = people.some((p) => p.visible && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) || others.some((v) => v !== this && inTheWay(v.x, v.z, 5 + v.size / 2))
+      || buses.some((b) => b.speed > 0 && inTheWay(b.x, b.z, 6 + PITCH / 2));
+    // With a row of buses right behind, nobody dawdles.
+    const chased = buses.some((b) => {
+      const dx = this.x - b.x, dz = this.z - b.z, behind = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
+      return b.speed > 0 && behind > 0 && behind < 26 && Math.abs(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw)) < 2;
+    });
     // Stay back from a fight, so that the picture stays clear. Whoever is already too close drives on.
     const fight = brawls.some((b) => {
       const dx = b.x - this.x, dz = b.z - this.z, d = Math.hypot(dx, dz) - this.size / 2;
@@ -101,7 +112,7 @@ class Vehicle {
     });
     // Nobody drives over whoever lost it either, however long it takes.
     this.waited = fight ? 0 : blocked && !people.some((p) => IN_THE_ROAD.has(p.pose) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
-    const goal = fight || (blocked && this.waited < PATIENCE) ? 0 : this.top;
+    const goal = chased ? this.top * 1.8 : fight || (blocked && this.waited < PATIENCE) ? 0 : this.top;
     this.speed += Math.max(-9 * dt, Math.min(2.2 * dt, goal - this.speed));
     this.along += this.speed * dt;
     this.locate();
@@ -113,11 +124,18 @@ export class Traffic {
   private trains: number[][] = [];
   private vehicles: Vehicle[] = [];
 
+  /** The buses to events out of town. */
+  private coaches: number[];
+  private running: BusPlace[] = [];
+
   private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
   private trawler: number;
+  /** No cars or buses while the streets belong to the bulls, or to lorries full of tomatoes. */
+  private closed = false;
 
   constructor(private field: Field) {
     const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
+    this.coaches = Array.from({ length: FLEET }, (_, i) => field.add('tour_bus', { x: 0, y: -50, z: 0, yaw: 0, seed: i + 1, climb: 0 }));
     boat('fishing_boat', 52, 72, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
     boat('rowboat', 41, 62, 0, 0.7);
@@ -134,10 +152,17 @@ export class Traffic {
     );
   }
 
-  /** The bus and the cars, for whoever wants to hear them. */
-  get engines() { return this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
+  /** The buses that are moving and the cars, for whoever wants to hear them. */
+  get engines() {
+    return [
+      ...(this.closed ? [] : this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed }))),
+      ...this.running.filter((b) => b.speed > 0).map(({ x, z, speed }) => ({ kind: 'bus' as const, x, z, speed })),
+    ];
+  }
 
-  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[]) {
+  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[], trip: Trip | null, closed = false) {
+    this.running = busesAt(trip, time);
+    this.running.forEach((b, i) => this.field.move(this.coaches[i], b));
     this.trains.forEach((cars, i) => {
       const { s } = trainAt(time, i);
       cars.forEach((h, k) => {
@@ -146,7 +171,7 @@ export class Traffic {
       });
     });
     this.boats.forEach((b, i) => {
-      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east.
+      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east, and Wallop Bay further west.
       const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;
       const x = b.speed ? (back ? 2 * EAST - WEST - far : WEST + far) : b.x, turned = b.speed ? Math.min(1, (back ? far - (EAST - WEST) : far) / 14) : 1;
       const yaw = b.yaw + (back ? Math.PI * turned : -Math.PI * (1 - turned)) * Number(b.speed > 0);
@@ -158,6 +183,8 @@ export class Traffic {
       x: TRAWLS.x + Math.sin(round) * TRAWLS.along, y: SEA_LEVEL + Math.sin(time * 0.9 + 2) * 0.07, z: TRAWLS.z + Math.cos(round) * TRAWLS.across,
       yaw: Math.atan2(Math.cos(round) * TRAWLS.along, -Math.sin(round) * TRAWLS.across),
     });
-    for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls);
+    if (closed && !this.closed) for (const v of this.vehicles) v.park();
+    this.closed = closed;
+    if (!closed) for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls, this.running);
   }
 }

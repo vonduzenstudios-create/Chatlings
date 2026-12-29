@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLACE_NAMES } from '../../../shared';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { STAGE, TIMES, type ChairsFacts } from '../../games/chairs/stage';
 import { Tracker, type Rig, type Surroundings } from '../rigs';
@@ -11,13 +12,12 @@ import type { GameCamera, GamePart } from '.';
  */
 
 const factsOf = (g: GameStatus) => g.facts as ChairsFacts;
-const PLACE = 'Over the town square';
+const PLACE = PLACE_NAMES.green;
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 /** Seconds from the start of a round until the camera may go and look at people. */
 const INTRO = 2.2;
 /** Shorter than this isn't worth a cut. */
 const WORTH = 4;
-const LIFT = 4.6;
 /** Too few to need close-ups: everybody can be seen all the time. */
 const FEW = 4;
 
@@ -58,14 +58,14 @@ const side = (s: Surroundings) => (s.random() < 0.5 ? -1 : 1);
 const many = (n: number, one: string, more: string) => `${n.toLocaleString('en')} ${n === 1 ? one : more}`;
 
 export const CHAIRS_CAMERA: GameCamera = {
-  // With the crowd in the square and the stage above it in one picture.
-  meets: { eye: { x: 3, y: 4, z: 49 }, at: { x: 0, y: 12, z: 12 }, place: 'Town square' },
+  // Over the lawn, with the gramophone behind it.
+  meets: { eye: { x: STAGE.x + 6, y: 9, z: STAGE.z + 34 }, at: { x: STAGE.x, y: 5, z: STAGE.z - 6 }, place: PLACE },
 
   opening(g, time) {
     if (g.stage !== 'playing') return null;
     const facts = factsOf(g), age = time - g.partAt;
     switch (g.part) {
-      case 'rise': return age < LIFT ? 'lift' : 'land';
+      case 'rise': return age < TIMES.lifts + TIMES.lifting ? 'lift' : 'land';
       case 'set': return facts.final ? 'final' : `round-${facts.round}`;
       case 'music': case 'scramble': {
         if (facts.final) return 'final';
@@ -82,7 +82,7 @@ export const CHAIRS_CAMERA: GameCamera = {
     const facts = factsOf(g), [what] = part.split('-');
     const radius = () => facts.radius[1];
     const title = { text: 'Musical chairs', note: 'When the music stops, grab a chair' };
-    if (what === 'lift') return { rig: lift(s), place: 'Town square', caption: () => 'Everybody goes up to the stage', title: () => title };
+    if (what === 'lift') return { rig: lift(s, facts), place: PLACE, caption: () => 'Everybody goes up on the stage', title: () => title };
     if (what === 'land') return { rig: circle(s, radius, { from: 0.9, turn: -0.14, tilt: 0.36, near: [1.5, 0.98, 4.5] }), place: PLACE, caption: (now) => many(now.entered, 'player', 'players'), title: () => title };
     if (what === 'drop') return { rig: drop(s, facts), place: PLACE, caption: (now) => (now.left === 1 ? '' : `${many(facts.people - facts.chairs, 'player is', 'players are')} out`) };
     const counts = `${many(facts.people, 'player', 'players')}, ${many(facts.chairs, 'chair', 'chairs')}`;
@@ -119,15 +119,15 @@ export const CHAIRS_CAMERA: GameCamera = {
   spot: (spot, _g, s) => (spot.kind === 'circle' || spot.kind === 'fooled' || spot.kind === 'out' || spot.kind === 'trip' || spot.kind === 'lap' ? alongside(spot, s, 3.9) : alongside(spot, s, 5)),
 };
 
-/** In the square, among the crowd, looking up after them as they rise. */
-function lift(s: Surroundings): Rig {
-  const x = s.random() < 0.5 ? -3 : 3;
+/** Among the crowd as the stage rolls out under their feet, and then left behind on the lawn as it goes up. */
+function lift(s: Surroundings, facts: ChairsFacts): Rig {
+  const r = facts.radius[1], x = side(s) * (3 + r * 0.3);
   return {
     move(t, _dt, out) {
-      const k = ease((t - 0.7) / 3.6);
-      out.eye.set(x, 1.9 + k * 3, 29 + k * 4);
-      out.at.set(x * 0.3, 1.8 + k * 21, 15 - k * 4);
-      out.fov = 46 + k * 10;
+      const up = ease((t - TIMES.lifts) / TIMES.lifting), k = ease(t / TIMES.lifts);
+      out.eye.set(STAGE.x + x * (1 + up * 0.8), 4.6 + r * 0.34 - k * 2 - up * 1.2, STAGE.z + r * 1.5 + 7 + up * (4 + r * 0.3));
+      out.at.set(STAGE.x, 1 + up * (STAGE.y - 2.5), STAGE.z - up * r * 0.2);
+      out.fov = 46 + up * 6;
     },
   };
 }

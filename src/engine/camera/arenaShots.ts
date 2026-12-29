@@ -1,31 +1,37 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
+import type { Berth } from '../arena/airship';
+import { SHIP } from '../arena/battle';
+import { FLOOR, seatsTop } from '../arena/colosseum';
+import { ISLAND } from '../arena/island';
 import type { Circle } from '../arena/storm';
-import type { Island } from '../arena/island';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
 
 /**
- * How the arena is filmed. The call to fight and the countdown happen over the town. Then one fighter
- * is followed up a beam, everyone goes up at once, and the camera crosses the sea to watch them land.
+ * How the arena is filmed. The call to fight shows the colosseum, the countdown happens over the town, and in between the airship
+ * comes in from the sea. Then one fighter is followed up a rope, everyone goes up at once, and the camera flies over the rim of the
+ * colosseum with the airship and watches them land.
  */
 
-export type ArenaPart = 'arena-call' | 'arena-countdown' | 'arena-taken' | 'arena-everyone' | 'arena-crossing' | 'arena-landing';
+export type ArenaPart = 'arena-call' | 'arena-ship' | 'arena-countdown' | 'arena-taken' | 'arena-everyone' | 'arena-crossing' | 'arena-landing';
 
 /** Seconds that the call to fight stays up, and that the countdown starts before entries close. */
 const CALL = 7;
 export const COUNTDOWN = 8;
+/** The airship is filmed from this long before the start until the countdown. */
+const SHIP_FROM = 19;
 /** When the picture changes during the lift-off and during the drop. */
 const TAKEN = 3.4;
-const CROSSING = 3.4;
+const CROSSING = SHIP.arrives;
 
 /** The part of the opening that belongs on the main camera now, or null when it is free. */
 export function arenaPart(battle: BattleStatus, startsIn: number, time: number): ArenaPart | null {
   const age = time - battle.phaseAt;
   switch (battle.phase) {
-    case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : null;
+    case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : startsIn <= SHIP_FROM ? 'arena-ship' : null;
     case 'lift-off': return age < TAKEN && battle.star !== null ? 'arena-taken' : 'arena-everyone';
     case 'drop': return age < CROSSING || battle.star === null ? 'arena-crossing' : 'arena-landing';
     default: return null;
@@ -40,28 +46,30 @@ export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: numb
     case 'arena-call': return { text: 'The arena is open', note: 'Type !arena to enter' };
     case 'arena-countdown': return { text: 'The arena', note: left > 0 ? `Entries close in ${left}` : 'Entries are closed' };
     case 'arena-taken': case 'arena-everyone': return { text: `${fighters(battle.entered)} going up`, note: 'Entries are closed' };
-    case 'arena-crossing': return { text: 'Last one standing wins', note: `${fighters(battle.entered)}, one island` };
-    case 'arena-landing': return null;
+    case 'arena-crossing': return { text: 'Last one standing wins', note: `${fighters(battle.entered)} over the Colosseum` };
+    case 'arena-ship': case 'arena-landing': return null;
   }
 }
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-export function arenaRig(part: ArenaPart, s: Surroundings, star: number | null, island: Island): Rig {
+export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark }: BattleStatus, ship: () => Berth): Rig {
   switch (part) {
-    // The sky goes dark over the town.
-    case 'arena-call': return glide({ eye: V(40, 8, 96), at: V(8, 13, 10) }, { eye: V(30, 17, 108), at: V(4, 15, 8) }, 50, CALL + 1);
-    case 'arena-countdown': return dive([V(100, 58, 132), V(52, 18, 78), V(7, 7.5, 33)], [V(4, 0, 10), V(0, 7.5, 6)], COUNTDOWN);
-    case 'arena-taken': return lookUp(s, star!, 5.4, false);
-    case 'arena-everyone': return glide({ eye: V(52, 17, 84), at: V(8, 15, 8) }, { eye: V(66, 34, 112), at: V(4, 22, 0) }, 54, 6.5);
-    case 'arena-crossing': {
-      // The larger the island, the higher the camera, so that all of it opens up.
-      const { x, z, r } = island, more = r / 72 - 1;
-      return glide({ eye: V(x + 78 + more * 20, 13 + more * 14, z - r - 70), at: V(x, 20, z) }, { eye: V(x + 46 + more * 14, 25 + more * 24, z - r - 12), at: V(x, 11, z) }, 52, CROSSING + 0.6);
-    }
-    case 'arena-landing': return lookUp(s, star!, 6.2, true);
+    // From the feet of the giants at the gate up over the rim, until the whole floor lies open.
+    case 'arena-call': return sweep([V(X - 44, 9, Z - 262), V(X - 74, 30, Z - 226), V(X - 58, 92, Z - 188)], [V(X - 20, 32, Z - 158), V(X + 4, 34, Z - 140), V(X + 6, 0, Z - 6)], 52, CALL + 1);
+    case 'arena-countdown': return dive([V(100, 58, 132), V(56, 24, 86), V(29, 8, 66)], [V(4, 6, 10), V(1, 27, 9)], COUNTDOWN);
+    // It comes in from the sea and passes right over the beach.
+    case 'arena-ship': return watchShip(ship, V(27, 3.4, 58));
+    case 'arena-taken': return lookUp(s, star!, 5.4);
+    case 'arena-everyone': return glide({ eye: V(40, 11, 66), at: V(3, 23, 9) }, { eye: V(58, 30, 88), at: V(1, 30, 9) }, 54, 8);
+    // Behind the airship, over the heads of the giants and the rim. Then it hangs over the floor.
+    case 'arena-crossing': return sweep([V(X + 92, 58, Z - 246), V(X + 74, 88, Z - 178), V(X + 44, 96, Z - 112)], [V(X, 62, Z - 130), V(X, 52, Z - 40), V(field.x, 34, field.z)], 58, CROSSING + 0.6);
+    case 'arena-landing': return lookUp(s, star!, 6.2, mark);
   }
 }
+
+/** The middle of the colosseum. */
+const { x: X, z: Z } = ISLAND;
 
 const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 
@@ -80,12 +88,37 @@ function dive(eye: [Vec3, Vec3, Vec3], at: [Vec3, Vec3], seconds: number): Rig {
   };
 }
 
-/** From the ground beside someone who is on their way up or down a beam. */
-function lookUp(s: Surroundings, id: number, radius: number, landing: boolean): Rig {
-  const star = s.people[id];
-  const ground = landing ? groundHeight(star.x, star.z) : star.y;
+/** Flies a curve past three points, and looks at three others on the way. */
+function sweep(eye: [Vec3, Vec3, Vec3], at: [Vec3, Vec3, Vec3], fov: number, seconds: number): Rig {
+  const [path, look] = [eye, at].map((points) => new THREE.CatmullRomCurve3(points.map(vector), false, 'centripetal'));
+  return {
+    move(t, _dt, out) {
+      const k = Math.min(1, t / seconds), e = k * (2 - k) * 0.5 + k * k * (3 - 2 * k) * 0.5;
+      path.getPoint(e, out.eye);
+      look.getPoint(e, out.at);
+      out.fov = fov;
+    },
+  };
+}
+
+/** Follows the airship with the eyes, from one place. */
+function watchShip(ship: () => Berth, from: Vec3): Rig {
+  return {
+    move(_t, _dt, out) {
+      const { x, y, z } = ship();
+      out.eye.set(from.x, Math.max(from.y, groundHeight(from.x, from.z) + 2.4), from.z);
+      out.at.set(x, y + 7, z);
+      out.fov = 50;
+    },
+  };
+}
+
+/** From the ground beside someone who is on their way up, or down to the place where they land. */
+function lookUp(s: Surroundings, id: number, radius: number, mark: { x: number; z: number } | null = null): Rig {
+  const star = mark ? { ...s.people[id], ...mark } : { ...s.people[id] };
+  const ground = mark ? groundHeight(star.x, star.z) : star.y;
   // Look for a clear view of where they stand, not of where they are in the air.
-  const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, y: ground, speed: 0 } : p)) };
+  const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, x: star.x, z: star.z, y: ground, speed: 0 } : p)) };
   const angle = bestAngle(standing, [id], radius, -0.5, { face: 1.6 }) ?? bestAngle(standing, [id], radius, 1.5, { face: 1.6 }) ?? star.yaw;
   const goal = new THREE.Vector3();
   return {
@@ -217,6 +250,22 @@ export function islandRig(random: () => number, circle: Circle, above: boolean):
       out.eye.set(circle.x + Math.sin(a) * away, ground + (above ? r * 2.6 + 9 : r * 0.62 + 9) - t * 0.25, circle.z + Math.cos(a) * away);
       out.at.set(circle.x, ground, circle.z);
       out.fov = 44;
+    },
+  };
+}
+
+/** From the last row of the lower stands, over everybody's heads and down to where the fight is. */
+export function standsRig(random: () => number, circle: Circle): Rig {
+  const dx = circle.x - X, dz = circle.z - Z;
+  const start = Math.atan2(dx, dz) + (random() - 0.5) * 1.6, turn = (random() < 0.5 ? -1 : 1) * 0.022;
+  return {
+    move(t, _dt, out) {
+      const a = start + turn * t, { d, up } = seatsTop;
+      out.eye.set(X + Math.sin(a) * d, FLOOR.y + up, Z + Math.cos(a) * d);
+      // Down far enough to have the people in the rows below in the picture.
+      const far = Math.hypot(circle.x - out.eye.x, circle.z - out.eye.z);
+      out.at.set(circle.x, out.eye.y - far * 0.27, circle.z);
+      out.fov = 52;
     },
   };
 }

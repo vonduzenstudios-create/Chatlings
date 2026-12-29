@@ -26,13 +26,15 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: a new island for every battle, sized by the number of fighters (`island.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/arena/` | The arena battle: Arena Island and the part of the floor that a battle is fought on (`island.ts`), the colosseum on it (`colosseum.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
+| `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
+| `src/engine/fair/` | The amusement park, Whirligig Pier: the rollercoaster's track (`coaster.ts`), all rides, seats and timetables (`rides.ts`), and the people in line and on board (`fair.ts`). No three.js. The rides are drawn in `src/models/world/fair.ts` and `view/fair.ts`, and filmed in `camera/rideShots.ts` | `Fair`, `RIDES`, `seatAt` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -54,12 +56,13 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 
 ## Games
 
-A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, walking or beaming people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
+A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
 2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
 3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
+5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
@@ -69,11 +72,47 @@ Hide and seek (`games/hide/`) finds its hiding places from whatever stands in to
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
+No later event can start while a game is on. So whoever walks somewhere in a game needs a way out if they can't get there, and the runner stops any round after `LONGEST` (7 minutes): everybody gets the prize for taking part, nobody wins, and the town's log says which game it was.
+
 **Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
 **The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+
+## Buses to events out of town
+
+An event that is too far away to walk to is reached by bus. Those who enter walk to the bus station by the beach and get on, the first ones on the open top deck. The buses drive there, wait, and bring everybody back afterwards. A game only needs `bus: '<stop>'` in its `GameRules`, and `gathers: EVENT_TIMING.busGathers` in its line in `events.ts`, because the ride takes a while.
+
+- `src/engine/coach/roads.ts` has the stops and the lines (`BUS_STOPS`): where the buses stand, the points people pass on foot from there, and which roads belong to it. The land is levelled along these roads and nothing grows on them. To add a stop, add an entry there. `buses.test.ts` then checks that the line runs into nothing.
+- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions.
+- `trips.ts` is the timetable. Where a bus is follows from the trip and the time alone, like the trains. They set off so that they never meet a train at a crossing, and get there about 20 seconds before the start.
+- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
+- Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
+- Cars, runners and people on foot make way for the buses. Their shots are in `src/engine/camera/busShots.ts`.
+
+**The gauntlet** (`!gauntlet`) is an obstacle course in the sea at Wallop Bay, on the coast road between town and Saltmere. It stands there all the time, and people walk there: giant mallets, slapping fish, bridges that turn over, giant bouncers, and a slope full of butter with a bell at the top. `src/engine/games/gauntlet/course.ts` has the measurements and works out from the time alone where every moving part is, so the simulation, the camera and the drawing agree on what hits whom. Three, five or seven of its lanes are open, depending on the crowd. `gauntlet.ts` has the rules, with the numbers at the top. How long a round takes goes mostly by the butter: it wears off as people slide down (`BUTTERY`, `WIPED` and `WIPES_OFF`), so sooner or later somebody gets up there.
+
+## The arena
+
+`!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
+
+- The floor is 200 m across. Two paved roads cut it into four landscapes: the Sands, the Wilds, the Frost and the Ashes (`landAt` in `colosseum.ts`), each with a landmark in the middle. Every battle picks another part of the floor (`fieldFor` in `island.ts`), larger when more people take part. From about 400 fighters on it is all of it. The storm starts around it. Nothing on the island may depend on one battle.
+- The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
+- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle. Each quarter wears the colors of the landscape in front of it.
+- `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
+- Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
+- Whoever is knocked out leaves under balloons and lands in town by parachute.
+- Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
+- Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+
+## Full stands
+
+`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
+
+- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
+- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+- `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
 
 ## Levels
 
@@ -111,9 +150,58 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
+### Statues
+
+`!statues`: a giant scarecrow stands in Crow Field with its back to everybody, and they creep up on it. When it looks round they freeze. Whoever moves is thrown back to the start, and the second time over the hedge and out. The first to touch it wins.
+
+- Crow Field (`src/engine/sim/crowField.ts`) is a real place off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places on it are metres from the starting line (`s`) and metres to the right of its middle (`u`).
+- `src/engine/games/statues/statues.ts` has the rules, with the numbers to play with at the top. `CATCHES` is the share of people that each kind of look catches, by lot. The pace of the creeping is worked out before every stretch, so that a round takes about two minutes with any crowd.
+- `gaze.ts` works out where the scarecrow's head is from a few moments that are planned ahead, for the drawing, the cameras and the sound alike.
+- The music is a record, as in musical chairs. It stops at `stopsAt`, and then there is silence (`src/audio/statues.ts`).
+- The silly poses are the clip `statue` in `src/models/people/clips.ts`. For another one, raise `STATUES` in `catalogue.ts` and add a case.
+
+### The bull run
+
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and down to the beach. People get tossed, trip, dive into bushes and climb lamp posts, and the last one still running wins.
+
+- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall for just long enough that no train is on the crossing when they get there.
+- `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
+- `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
+- Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
+
+### The tomato fight
+
+`!tomato`: two lorries tip a load of tomatoes into the square and everybody throws at everybody. The third splat puts you out. Whoever is out sits in the pulp and still throws now and then. The last one left wins, and the others are ranked by how long they lasted.
+
+- `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Skills only help a little.
+- `yard.ts` works out where the lorries, the heaps and the giant tomato are from the time alone, so the rules, the picture, the cameras and the sounds all agree.
+- `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
+- In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
+- When somebody has won, the fountain washes the square and everybody in it. No cars drive during the fight.
+
+### The tug of war
+
+`!pull`: the town splits into two sides on one enormous rope, over a mud pit that is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
+
+- `src/engine/games/pull/field.ts` works out how many lines of people there are and how wide the mud is, from the size of the larger side. The simulation, the cameras and the drawing all use it.
+- `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends, and whoever lost the last round gets a little help. Late entries go to the smaller side.
+- The two sides heave by turns, once every `BEAT`. The animations, the rope, the shouting and the tune keep the same time.
+
+Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
+
+### Paintball
+
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at Splatter Park, a field in the hills past Saltmere that is there all year.
+
+- `src/engine/games/paintball/field.ts` has the park: everything to hide behind, the teams, the bases, and how far out people play. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
+- `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
+- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the park.
+- The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
+- The park has a plot in `plots.ts` and is built by `places/splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
 
 ## Prizes
 
@@ -214,7 +302,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
 - `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself.
-- `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`.
+- `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`. The roads that buses take to some of them are in `src/engine/coach/roads.ts`.
 
 When you change any of it:
 
@@ -286,6 +374,16 @@ When you change any of it:
 - How far the town has got, and the plaques, are saved in `SavedTown`. Only the number of finished projects is kept, so add new ones after the last of `PLANS`. A town that is already on the sky tower would then take one of its floors for the new project, so think that through first.
 - What they do: people without a home sleep in the guest house, fishers go over the footbridge to Gull Island for bigger fish, the watchtower wears down the beast, the library makes everybody learn faster, and after every project the whole town learns faster for a while.
 
+## Whirligig Pier
+
+The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ride` sends someone there for one ride, mostly the Sea Serpent, a rollercoaster with a 24 m hill and a loop, and otherwise the Ferris wheel or the carousel. Afterwards players go back to what they were told to do before. Residents go there by themselves.
+
+- The rides never wait for anybody. Where a train, a cabin or a horse is follows from the time alone (`serpentAt`, `seatAt` in `src/engine/fair/rides.ts`), like the trains and the buses, so every page can work it out by itself.
+- The track is a list of pieces in `src/engine/fair/coaster.ts`, and the speed of a train follows from its height. `fair.test.ts` checks that the pieces join up, that trains never meet, and that ships stay well away from the track.
+- `Fair` in `fair.ts` calls the first in line forward shortly before a seat comes round, puts them in it, and lets them off again. Whoever is on board can't be interrupted, except by an event that they have entered: then they are set down at the exit.
+- People on a ride can be upside down. `Person.seat` in the feed says where they sit, and `seatAt` gives the seat's `tilt` and `tips` next to its heading. `turned()` in `rides.ts` works all three out from where the seat points.
+- When a player is about to go over the top, the camera gets on board (`src/engine/camera/rideShots.ts`). Try it with `?crowd=60&hour=22` and `!ride`.
+
 ## The scrapyard
 
 `!sneak` sends someone to the scrapyard, to tiptoe past a giant sleeping dog, take something from the heap behind it, and bring it out through the gate. That teaches Stealth and pays in coins, now and then with loot.
@@ -311,7 +409,7 @@ When you change any of it:
 
 ## Musical chairs
 
-`!chairs` lifts everybody onto a round stage that floats over the town square. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor and floats back into town under an umbrella, straight back to their own life.
+`!chairs` takes everybody by bus to Gramophone Green, north of Barleywick. A round stage rolls out from under their feet and rises on its mast. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor, floats down to the lawn under an umbrella, and watches the rest from there.
 
 - `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
 - `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.

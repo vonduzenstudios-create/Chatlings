@@ -1,21 +1,26 @@
-import type { ItemId } from '../../shared';
+import type { ItemId, Vec3 } from '../../shared';
 import type { Character } from '../sim/character';
 import type { Arm } from '../sim/smithing';
 import type { Aim, Missile, SupplyKind } from './weapons';
 
-export type Stage = 'rising' | 'dropping' | 'fighting' | 'down' | 'leaving' | 'returning';
+/** `coming` and `waiting` are in the town square, before the airship is there. The rest is up in the air and on the island. */
+export type Stage = 'coming' | 'waiting' | 'rising' | 'dropping' | 'fighting' | 'down' | 'leaving' | 'returning';
 /**
  * What a fighter is up to. `flee` is from the storm, `escape` from somebody.
  * Someone with a bow hunts from a distance, and someone in hiding may be getting their breath back.
  */
 export type Mode = 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
 export type FighterPose =
-  | 'float' | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'cheer'
+  /** On a rope of the airship, under a parachute, and under a bunch of balloons. */
+  | 'hoist' | 'glide' | 'balloon'
+  /** On a beam of light, as newborns and latecomers to games in town. */
+  | 'float'
+  | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'cheer'
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up';
 
 /** Something in the air, or that was a moment ago. */
 export interface Shot {
-  missile: Missile;
+  missile: Missile | 'paint';
   /** Game times that it leaves the hand and comes down. */
   at: number;
   lands: number;
@@ -96,7 +101,15 @@ export interface Fighter {
   cell: number;
   /** Which way they faced in the town. */
   faced: number;
+  /** Where they stood before they went up, or where they jumped out. */
+  from: Vec3;
+  /** Where they come down. */
+  to: { x: number; z: number };
+  /** They came to the square for this, and so that is where they get their life back. */
+  walked: boolean;
 }
+
+export const inTown = (f: Fighter) => f.stage === 'coming' || f.stage === 'waiting';
 
 export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: Arm[] }
 

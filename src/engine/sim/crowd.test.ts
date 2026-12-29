@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CommandName } from '../../shared';
 import { onRoad } from '../brawl/ground';
-import type { Character } from './character';
+import { isAboard, type Character } from './character';
 import { Sim } from './sim';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command })!;
@@ -96,11 +96,11 @@ describe('walking', () => {
     for (let k = 0; k < 900; k++) {
       step(k);
       for (const c of sim.characters) {
-        if (c.phase !== 'going' || c.voyage || c.arena || c.brawl || c.care || c.social || c.show || c.ride || c.moving) since.set(c.id, sim.time);
+        if (c.phase !== 'going' || c.voyage || c.arena || c.brawl || c.care || c.social || c.show || c.ride || isAboard(c) || c.moving) since.set(c.id, sim.time);
         longest = Math.max(longest, sim.time - (since.get(c.id) ?? sim.time));
       }
     }
-    // Not counting those who take the train. The others wait at most until it has passed the crossing. Nobody stands waiting for longer than that and a bit.
+    // Not counting those who take the train, or are still on a ride at the pier. The others wait at most until it has passed the crossing. Nobody stands waiting for longer than that and a bit.
     expect(longest).toBeLessThan(60);
   });
 });
