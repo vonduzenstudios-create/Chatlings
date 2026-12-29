@@ -6,6 +6,7 @@ import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
+import type { RideId } from '../fair/rides';
 import { PASTURE } from './pasture';
 import { CASE } from '../games/chairs/venue';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
@@ -34,7 +35,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
 
 export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -105,7 +106,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -409,7 +410,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -436,6 +437,10 @@ export function makeWorld(seed = 7): World {
   link(track(toSaltmere, [{ x: -225.5, z: 26 }, { x: -229, z: 17 }, { x: -240, z: 7.5 }, { x: -256, z: 5.5 }, { x: -277, z: 5.5 }, { x: -299, z: 6 }], 0).at(-1)!, toSplatter);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
+  // From Barleywick straight to the boardwalk.
+  const down = track(toBarleywick, [{ x: 240, z: 40 }, { x: 240, z: 45 }], PLOTS.barleywick.y)[1];
+  nodes[down].y = groundHeight(240, 45) + 0.05;
+  link(down, toPark);
   link(east[4], toHarbour);
   link(east[7], toShipyard);
   // And, in the west, the obstacle course.

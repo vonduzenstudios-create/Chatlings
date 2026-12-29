@@ -1,21 +1,20 @@
 import type { Placement } from '../../shared';
 import { MODELS, type ModelId } from '../../models/catalogue';
-import { between, makeRng, pick } from '../sim/rng';
+import { between, makeRng, pick, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
+import type { Circle } from './storm';
 
 /**
- * The arena island, out at sea south of the town. Every battle gets one of its own: the more people enter,
- * the bigger it is, and the woods, hills and ruins are never in the same places twice.
+ * The arena island, out at sea south of the town. It is always there, and never changes. It is large enough for thousands
+ * of people, and every battle is fought on another part of it, so there are different woods, hills and ruins each time.
  * No three.js in here: the battle and the pictures share this plan.
  */
 
 export const ISLAND_NAME = 'Arena island';
-/** The middle of every island is on this line, and its north shore stays about this far south of the town. */
-const MIDDLE_X = -40;
-const NORTH_SHORE = 228;
-const SMALLEST = 72;
-/** Room for the sea, the fog and the cameras is made for this size. */
-export const LARGEST = 250;
+/** The middle of the island, and how far it reaches. Room for the sea, the fog and the cameras is made for this size. */
+const MIDDLE = { x: -40, z: 478 }, SIZE = 250;
+/** How much stands on the island is counted for a round piece of this size. */
+const PIECE = 72;
 /** People fight on the grass, this share of the way to the shore at most. */
 const GRASS = 0.805;
 
@@ -27,9 +26,7 @@ const smooth = (a: number, b: number, v: number) => {
 export const onIsland = (z: number) => z > 180;
 
 /** How far from the middle people land, and so how large the first safe circle is. */
-export const battleRadius = (entered: number) => Math.min(LARGEST * GRASS - 3, 26 + 3.4 * Math.sqrt(entered));
-/** How large an island that many people need. In steps, so that a few people more or less don't matter. */
-export const islandSize = (entered: number) => Math.min(LARGEST, Math.max(SMALLEST, Math.ceil((battleRadius(entered) + 3) / GRASS / 6) * 6));
+export const battleRadius = (entered: number) => Math.min(SIZE * GRASS - 3, 26 + 3.4 * Math.sqrt(entered));
 
 /** Something people walk round. */
 export interface Obstacle { x: number; z: number; r: number }
@@ -44,8 +41,8 @@ export interface Bulk { x: number; z: number; r: number; /** Height of its top. 
 const BULKY = new Set<ModelId>(['ruin', 'boulder', 'rock', 'bush', 'barricade', 'tree_pine', 'tree_oak', 'tree_palm', 'champion_statue']);
 
 export class Island {
-  readonly x = MIDDLE_X;
-  readonly z: number;
+  readonly x = MIDDLE.x;
+  readonly z = MIDDLE.z;
   readonly grass: number;
   readonly placements: Placement[] = [];
   readonly obstacles: Obstacle[] = [];
@@ -62,8 +59,7 @@ export class Island {
   private bumpy: Obstacle[][];
   private quiet: { x: number; z: number }[][];
 
-  constructor(readonly r: number, readonly seed: number) {
-    this.z = NORTH_SHORE + r;
+  constructor(readonly r = SIZE, private seed = 11) {
     this.grass = r * GRASS;
     this.side = Math.ceil((r * 2.2) / CELL);
     this.grow();
@@ -129,8 +125,7 @@ export class Island {
   private grow() {
     const r = makeRng(this.seed);
     const { placements, obstacles, hides, blockers, bulky, hills } = this;
-    /** How many times more of everything than on the smallest island. */
-    const much = (this.r / SMALLEST) ** 2;
+    const much = (this.r / PIECE) ** 2;
 
     // Low hills, away from the statue. They come first, because everything stands on them.
     for (let i = 0; i < 4 * much; i++) {
@@ -220,7 +215,7 @@ export class Island {
       const { x, z } = spot(3);
       if (free(x, z, 0.4)) put(pick(r, ['grass_tuft', 'grass_tuft', 'flowers', 'stump', 'rock'] as const), x, z, 0.5 + r() * 0.5);
     }
-    const palms = Math.round(26 * (this.r / SMALLEST));
+    const palms = Math.round(26 * (this.r / PIECE));
     for (let i = 0; i < palms; i++) {
       const a = (i / palms) * Math.PI * 2 + r() * 0.15, d = this.shoreAt(a) * (0.86 + r() * 0.06);
       const x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d;
@@ -229,12 +224,19 @@ export class Island {
   }
 }
 
-let latest: Island[] = [];
-/** The same size and seed always give the same island, so it is enough to tell someone those two numbers. */
-export function islandOf({ r, seed }: { r: number; seed: number }): Island {
-  let island = latest.find((i) => i.r === r && i.seed === seed);
-  if (!island) latest = [(island = new Island(r, seed)), ...latest].slice(0, 3);
-  return island;
+/** There is one, and everybody shares it. */
+export const ISLAND = new Island();
+
+/** The part of the island that a battle is fought on. */
+export function fieldFor(random: Rng, entered: number): Circle {
+  const r = battleRadius(entered), far = Math.max(0, ISLAND.grass - r - 6);
+  let x = ISLAND.x, z = ISLAND.z;
+  for (let tries = 0; tries < 40; tries++) {
+    const a = random() * Math.PI * 2, d = Math.sqrt(random()) * far;
+    x = ISLAND.x + Math.sin(a) * d;
+    z = ISLAND.z + Math.cos(a) * d;
+    // Room in the middle for the racks and the first rush.
+    if (ISLAND.isClear(x, z, 5.5)) break;
+  }
+  return { x, z, r };
 }
-/** The one that lies there until the first battle. */
-export const FIRST_ISLAND = { r: SMALLEST, seed: 11 };

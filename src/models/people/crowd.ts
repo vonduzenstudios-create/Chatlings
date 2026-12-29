@@ -27,6 +27,8 @@ const STEPS = 4;
 const ROOM = 256;
 /** The first instance is never seen. See Batch.introduce. */
 const NOBODY = 0;
+/** From here on, the number that otherwise says how much tomato is on somebody says how they are tilted. See PEOPLE_PLACE in kit/material.ts. */
+const TILTED = 4096;
 
 type Build = (s: Sculpt) => void;
 
@@ -192,7 +194,10 @@ export class PeopleCrowd implements Crowd {
 
   /** Changes how much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number) {
-    this.place.data[this.place.offset(i, 2) + 3] = stain;
+    // On a ride this number says how they are tilted, see setTransform.
+    const at = this.place.offset(i, 2) + 3;
+    if (this.place.data[at] >= TILTED) return;
+    this.place.data[at] = stain;
     this.place.touch(i);
   }
 
@@ -248,8 +253,12 @@ export class PeopleCrowd implements Crowd {
     return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };
   }
 
-  setTransform(i: number, x: number, y: number, z: number, yaw: number) {
+  setTransform(i: number, x: number, y: number, z: number, yaw: number, tilt = 0, tips = 0) {
     this.place.set(i, 0, x, y, z, yaw);
+    // Nobody is tilted and covered in tomato at the same time, so the two share a number.
+    const over = Math.round((Math.min(Math.PI, tilt) / Math.PI) * 4095), at = this.place.offset(i, 2) + 3;
+    if (over) this.place.data[at] = over * TILTED + (Math.round((tips / (Math.PI * 2)) * 4096) & 4095);
+    else if (this.place.data[at] >= TILTED) this.place.data[at] = 0;
   }
 
   setVisible(i: number, visible: boolean) {

@@ -93,15 +93,17 @@ describe('looks', () => {
 describe('the town', () => {
   it('gets everyone everywhere they set out for', () => {
     const sim = new Sim();
+    const places = ['bank', 'barleywick', 'beach', 'clinic', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track'];
     const arrived = new Set<string>();
-    for (let i = 0; i < 1800; i++) {
+    // Half an hour at least. Quiet places, such as the tavern, can go without a visitor for longer than that.
+    for (let i = 0; i < 1800 || (i < 5400 && arrived.size < places.length); i++) {
       sim.tick(1);
       for (const c of sim.characters) {
         expect(Number.isFinite(c.x + c.y + c.z)).toBe(true);
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    expect([...arrived].sort()).toEqual(['bank', 'barleywick', 'beach', 'clinic', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track']);
+    expect([...arrived].sort()).toEqual(places);
   });
 
   it('runs the scheduled events and names a winner', () => {

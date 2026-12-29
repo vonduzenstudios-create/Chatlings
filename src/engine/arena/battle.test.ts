@@ -3,7 +3,8 @@ import type { CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
-import { islandSize } from './island';
+import { airshipAt, MOORED, OVER_SQUARE } from './airship';
+import { battleRadius, ISLAND } from './island';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 const OPENS = EVENT_TIMING.first - EVENT_TIMING.arenaGathers;
@@ -31,8 +32,8 @@ describe('the arena', () => {
       expect(arena.left).toBeLessThanOrEqual(left);
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
-        const { island } = arena, dx = c.x - island.x, dz = c.z - island.z;
-        expect(Math.hypot(dx, dz)).toBeLessThan(island.shoreAt(Math.atan2(dx, dz)));
+        const dx = c.x - ISLAND.x, dz = c.z - ISLAND.z;
+        expect(Math.hypot(dx, dz)).toBeLessThan(ISLAND.shoreAt(Math.atan2(dx, dz)));
       }
     });
     expect(sim.arena.left).toBe(1);
@@ -44,7 +45,7 @@ describe('the arena', () => {
     expect(winner.bestArenaFinish).toBe(1);
     // The best prizes go to the winner.
     expect(events.some((e) => e.kind === 'loot' && e.who[0].id === winner.id && / (Epic|Legendary) /.test(e.text))).toBe(true);
-    sim.tick(6);
+    sim.tick(9);
     for (const c of sim.characters) {
       expect(c.arena).toBeNull();
       // Whoever is out at sea has been there all along.
@@ -77,7 +78,7 @@ describe('the arena', () => {
     const practised = () => (c.skills.Toughness ?? 0) * 1000 + (c.progress.Toughness ?? 0);
     const before = { practised: practised(), skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
     battle(sim);
-    sim.tick(6);
+    sim.tick(9);
     for (const [skill, n] of Object.entries(before.skills)) expect(c.skills[skill as keyof typeof c.skills]).toBeGreaterThanOrEqual(n);
     expect(practised()).toBeGreaterThan(before.practised);
     expect([...before.owned].every((id) => c.owned.has(id))).toBe(true);
@@ -114,14 +115,52 @@ describe('the arena', () => {
     expect(sim.arena.left).toBe(1);
   });
 
-  it('makes the island fit a crowd that enters late', () => {
-    const sim = new Sim({ seed: 6 });
-    for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
-    sim.tick(EVENT_TIMING.first + 1 - sim.time);
-    for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'arena');
-    sim.tick(EVENT_TIMING.forgives);
-    expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
-    expect(sim.arena.island.r).toBe(islandSize(sim.arena.entered));
+  it('fits the field to a crowd that enters late, on another part of the island each time', () => {
+    const fields = [6, 7].map((seed) => {
+      const sim = new Sim({ seed });
+      for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
+      sim.tick(EVENT_TIMING.first + 1 - sim.time);
+      for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'arena');
+      sim.tick(EVENT_TIMING.forgives);
+      expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
+      expect(sim.arena.field.r).toBe(battleRadius(sim.arena.entered));
+      return sim.arena.field;
+    });
+    expect(Math.hypot(fields[0].x - fields[1].x, fields[0].z - fields[1].z)).toBeGreaterThan(10);
+  });
+
+  it('takes people from the square to the island by airship, and back', () => {
+    const sim = new Sim({ seed: 2, residents: 20 });
+    for (let i = 0; i < 30; i++) say(sim, `v${i}`, 'birth');
+    // One of them is far too long on the way to the mine to come back on foot.
+    say(sim, 'v0', 'mine');
+    sim.tick(OPENS + 1);
+    for (let i = 0; i < 30; i++) say(sim, `v${i}`, 'arena');
+    const ship = () => airshipAt(sim.arena.ship, sim.time), was = new Map<number, { x: number; y: number; z: number }>();
+    expect(ship()).toEqual(MOORED);
+    sim.tick(EVENT_TIMING.first - 0.5 - sim.time);
+    expect(ship()).toEqual(OVER_SQUARE);
+    const waiting = sim.characters.filter((c) => c.arena?.stage === 'waiting');
+    expect(waiting.length).toBeGreaterThan(25);
+    for (const c of waiting) expect(Math.hypot(c.x - OVER_SQUARE.x, c.z - OVER_SQUARE.z)).toBeLessThan(22);
+    const poses = new Set<string>();
+    let before = ship();
+    battle(sim, () => {
+      // Nobody jumps from one place to another while they can be seen, and neither does the airship.
+      const now = ship();
+      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(12);
+      before = now;
+      for (const c of sim.characters) {
+        const f = c.arena, last = was.get(c.id);
+        if (f) poses.add(f.pose);
+        if (f?.visible && last && f.stage !== 'returning') expect(Math.hypot(c.x - last.x, c.y - last.y, c.z - last.z), `${c.name} ${f.stage}`).toBeLessThan(6);
+        if (f?.visible && f.stage !== 'returning') was.set(c.id, { x: c.x, y: c.y, z: c.z });
+        else was.delete(c.id);
+      }
+    });
+    for (const pose of ['hoist', 'glide', 'balloon'] as const) expect(poses).toContain(pose);
+    expect(poses).not.toContain('float');
+    expect(ship()).toEqual(MOORED);
   });
 
   it('counts everyone who enters once, and lists the latest', () => {
