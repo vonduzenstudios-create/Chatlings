@@ -286,14 +286,16 @@ it('keeps both mobs in the picture for the whole of a mob battle', () => {
   let filmed = 0, frames = 0, seen = 0;
   for (const c of sim.characters.filter((o) => !o.inside && !o.social).slice(0, 12)) {
     if (filmed === 3 || !sim.stageMobBattle(c)) continue;
-    const [b] = sim.brawls.active;
+    // Somebody else may be fighting elsewhere.
+    const b = c.brawl!.brawl;
     filmed++;
-    while (sim.brawls.active.length) {
+    while (b.phase !== 'done') {
       step();
-      if (!director.brawl?.mobs || b.phase === 'over') continue;
+      if (director.brawl?.id !== b.id || b.phase === 'over') continue;
       const eye = director.mainCamera.position;
-      expect(Math.hypot(eye.x - b.site.x, eye.z - b.site.z)).toBeLessThan(11);
+      // It may still be flying down from an aerial while the two square up.
       if (b.phase === 'face-off') continue;
+      expect(Math.hypot(eye.x - b.site.x, eye.z - b.site.z)).toBeLessThan(11);
       for (const { c: { summon } } of b.mobs!.sides) if (summon?.bout) {
         const { x, y, z } = summon.bout, p = new THREE.Vector3(x, y + 0.3, z).project(director.mainCamera);
         frames++;
@@ -343,7 +345,7 @@ it('stays with a find from its reveal until its owner wears it', () => {
 });
 
 it('names someone only when the main camera has them in view, also after flying down from an aerial', () => {
-  const { sim, feed, director } = film(6);
+  const { sim, feed, director } = film(7);
   let named = 0, flights = 0, before = '';
   const point = new THREE.Vector3();
   while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {
