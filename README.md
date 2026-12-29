@@ -209,7 +209,7 @@ Any game can use what was made for this one: `dress` on a player puts them in ot
 - `src/engine/games/triathlon/course.ts` has everything about the course as numbers: the deck, the racks, the whale, the lines that people swim, ride and run along, and where it is easy to fall. The simulation, the models, the cameras, the view and the sounds all use it. `onCourse` and `FROM` turn metres from the start into a place and a part of the race.
 - `triathlon.ts` has the rules, with the numbers to play with at the top. The run is the town race from `run/pack.ts`, with its hurdles and trains. Swimmers and riders get past each other with `flow.ts`, which works along any line. Out in front it is a little harder and behind a little easier, so the lead changes 5 to 20 times in a round. The best trained win about 1.5 times their share.
 - The whale and its tail are there all year (`PLOTS.whalebay`), and the tail comes down every `TAIL.every` seconds whether anybody swims there or not. `tailAt(time)` tells where it is, so nothing has to be sent.
-- Everybody has a bike of their own in the racks, and `bike` on a player says where it is: in the rack, pushed, ridden, on the ground, being mended or on the heap in the bike yard (`PLOTS.bikeyard`). There are places for 896. With more than that, some bikes share a place.
+- Everybody has a bike of their own in the racks, and `bike` on a player says where it is: in the rack, pushed, ridden, on the ground, being mended or on the heap in the bike yard (`PLOTS.bikeyard`). There are places for 896, and with more than that the rest stand in between.
 - Bikes keep to the left of the coast road, because people walk and buses drive there too.
 
 ### Paintball
