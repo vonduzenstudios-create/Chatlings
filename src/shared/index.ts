@@ -11,3 +11,4 @@ export * from './gameEvents';
 export * from './stream';
 export * from './models';
 export * from './tools';
+export * from './fighting';

@@ -5,6 +5,7 @@ import { airshipAt } from '../engine/arena/airship';
 import { groundsAt } from '../engine/arena/venues';
 import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
+import { isHurt, isMove, type MoveId, MOVES } from '../engine/fight/moves';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
@@ -33,6 +34,11 @@ const MOST = 26;
 
 /** When in each clip something can be heard, in seconds from its start. The times come from src/models/people/clips.ts. */
 type Cue = 'step' | 'jab' | 'cross' | 'kick' | 'swing' | 'loose' | 'cast' | 'throw' | 'nibble' | 'talk' | 'argue' | 'hey' | 'hooray' | 'hammer' | 'anvil' | 'quench' | 'pick' | 'axe' | 'ladle' | 'knife' | 'slurp' | 'spoon' | 'number' | 'teeth' | 'paddle' | 'plop' | 'tumble' | 'tiptoe' | 'box' | 'rummage' | 'shout' | 'sob' | 'snore';
+/** A blow is heard a moment before it lands. The quick parts of one are lighter. */
+function blowCues() {
+  return Object.fromEntries(Object.entries(MOVES).map(([clip, m]) => [clip, { every: m.takes, at: m.lands.map((at) => [at - 0.05, m.with === 'fist' ? (at < 0.35 || m.lands.length > 2 ? 'jab' : 'cross') : 'kick'] as [number, Cue]) }])) as Record<MoveId, { every: number; at: [number, Cue][] }>;
+}
+
 export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>> = {
   walk: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   run: { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
@@ -40,8 +46,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   carry: { every: 1, at: [[0, 'step'], [0.5, 'step']] },
   bear: { every: 0.655, at: [[0, 'step'], [0.3275, 'step']] },
   'bear-run': { every: 0.6, at: [[0, 'step'], [0.3, 'step']] },
-  punch: { every: 1.5, at: [[0.135, 'jab'], [0.69, 'cross']] },
-  kick: { every: 1.4, at: [[0.644, 'kick']] },
+  ...blowCues(),
   swing: { every: 1.15, at: [[0.42, 'swing']] },
   shoot: { every: 1.7, at: [[1.05, 'loose']] },
   cast: { every: 1.5, at: [[0.72, 'cast']] },
@@ -449,11 +454,13 @@ export class TownSounds {
   /** Something short that a body does once. */
   private turnTo(scene: Scene, p: Person, clip: Clip) {
     const head = { x: p.x, y: p.y + 1.3, z: p.z };
-    if (clip === 'hit') {
+    if (clip === 'block' && this.rested('block', 0.2)) this.at(scene, 'post', head, 0.22, 8);
+    if (clip === 'duck' || clip === 'sway') this.at(scene, 'swish', head, 0.16, 8);
+    if (isHurt(clip)) {
       // Whoever is closest and in the middle of a blow is to blame.
       let by: Person | null = null, reach = 3;
       for (const q of scene.people) {
-        if (q === p || (q.pose !== 'swing' && q.pose !== 'punch' && q.pose !== 'kick')) continue;
+        if (q === p || (q.pose !== 'swing' && !isMove(q.pose))) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d < reach) [by, reach] = [q, d];
       }
@@ -461,7 +468,7 @@ export class TownSounds {
       // A street fight in close-up is all about the blows.
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
       // Nobody near: it came through the air.
-      const sound = !by && p.pose === 'hit' ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'kick' ? 'kick' : 'punch';
+      const sound = !by && isHurt(p.pose) ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'slaps' ? 'slap' : by && isMove(by.pose) && MOVES[by.pose].with !== 'fist' ? 'kick' : 'punch';
       // The splat of a tomato is heard anyway: see tomato.ts.
       if (by || !p.stain) this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
@@ -496,7 +503,7 @@ export class TownSounds {
 
   private cue(scene: Scene, p: Person, cue: Cue, around: number) {
     const head = { x: p.x, y: p.y + 1.3, z: p.z };
-    const fighting = p.pose === 'punch' || p.pose === 'kick';
+    const fighting = isMove(p.pose);
     switch (cue) {
       case 'step': {
         const ground = groundUnder(p, scene.status.game?.id), level = p.pose === 'run' || p.pose === 'panic' ? 0.2 : 0.13;

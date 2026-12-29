@@ -454,6 +454,14 @@
   line-height: 1.15;
   font-weight: 700;
 }
+.br-style {
+  flex: none;
+  align-self: baseline;
+  white-space: nowrap;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--mint);
+}
 .br-stats {
   display: flex;
   gap: 24px;

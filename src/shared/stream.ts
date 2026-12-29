@@ -1,3 +1,4 @@
+import type { FightStyle } from './fighting';
 import type { TickerLine } from './gameEvents';
 import type { Grade } from './items';
 import type { Medal } from './people';
@@ -77,6 +78,8 @@ export interface BrawlFighter {
   /** Street fights before this one. */
   won: number;
   lost: number;
+  /** How they fight. */
+  style: FightStyle;
 }
 
 /** One side of a mob battle. Whoever owns the mobs is the fighter on the same side, whose `health` is that of the mob that is out. */
