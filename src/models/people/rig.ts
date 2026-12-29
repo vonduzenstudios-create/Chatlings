@@ -92,12 +92,16 @@ export class Pose {
   /** Feet stay flat on the ground (plus this pitch) however the leg is bent. */
   flatL: number | null = null;
   flatR: number | null = null;
+  /** How far a flat foot lets go of the ground and points along with the shin instead, from 0 to 1. For kicks. */
+  looseL = 0;
+  looseR = 0;
 
   reset() {
     for (const t of this.t) t.reset();
     this.handL = this.handR = this.footL = this.footR = null;
     this.aim = null;
     this.grip = this.flatL = this.flatR = null;
+    this.looseL = this.looseR = 0;
     // Swords and rods are carried pointing up a little.
     this.held.x = -0.65;
     return this;
@@ -136,6 +140,7 @@ export class Pose {
 
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 const basis = new THREE.Matrix4();
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** Turns a pose into the matrices that move the body from its resting shape. */
 export class Solver {
@@ -144,6 +149,7 @@ export class Solver {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private v = new THREE.Vector3();
+  private back = new THREE.Quaternion();
 
   solve(pose: Pose, out: Float32Array, offset: number) {
     for (const b of ORDER) {
@@ -181,8 +187,8 @@ export class Solver {
       if (b === B.foreL && (pose.handL || pose.grip !== null)) this.rot[b].copy(this.bent[B.foreL]);
       if (b === B.shinL && pose.footL) this.rot[b].copy(this.bent[B.shinL]);
       if (b === B.shinR && pose.footR) this.rot[b].copy(this.bent[B.shinR]);
-      if (b === B.footL && pose.flatL !== null) this.flat(b, pose.flatL, t);
-      if (b === B.footR && pose.flatR !== null) this.flat(b, pose.flatR, t);
+      if (b === B.footL && pose.flatL !== null) this.flat(b, pose.flatL, t, pose.looseL);
+      if (b === B.footR && pose.flatR !== null) this.flat(b, pose.flatR, t, pose.looseR);
     }
     for (let b = 0; b < BONES; b++) {
       const t = pose.t[b], q = this.rot[b], p = this.pos[b], a = JOINTS[b].at;
@@ -202,10 +208,13 @@ export class Solver {
 
   private bent: Record<number, THREE.Quaternion> = { [B.foreL]: new THREE.Quaternion(), [B.foreR]: new THREE.Quaternion(), [B.shinL]: new THREE.Quaternion(), [B.shinR]: new THREE.Quaternion() };
 
-  private flat(b: number, pitch: number, t: Turn) {
+  private flat(b: number, pitch: number, t: Turn, loose: number) {
+    if (loose >= 1) return;
     // Keep the foot pointing where the hips face, level with the ground.
     this.v.set(0, 0, 1).applyQuaternion(this.rot[B.hips]);
-    this.rot[b].setFromEuler(this.e.set(pitch, Math.atan2(this.v.x, this.v.z) + t.y, 0, 'YXZ'));
+    this.q.setFromEuler(this.e.set(pitch, Math.atan2(this.v.x, this.v.z) + t.y, 0, 'YXZ'));
+    if (loose > 0) this.rot[b].slerp(this.q, 1 - loose);
+    else this.rot[b].copy(this.q);
   }
 
   /** Two-joint reach: works out the bend so that the end lands on the goal. */
@@ -220,7 +229,8 @@ export class Solver {
     // Knees point forwards; elbows point down, back and a little out.
     const side = JOINTS[upper].at[0] > 0 ? 1 : -1;
     const pole = new THREE.Vector3(...(goal.bend ?? (hinge === 1 ? [side * 0.15, 0, 1] : [side * 0.6, -0.7, -0.5])));
-    if (hinge === 1 && !goal.bend) pole.applyQuaternion(this.rot[B.hips]);
+    // The front of the thigh goes along as the leg swings up. A knee that always pointed ahead would bend backwards in a high kick.
+    if (hinge === 1 && !goal.bend) pole.applyQuaternion(this.q.setFromUnitVectors(DOWN, this.v.copy(dir).applyQuaternion(this.back.copy(this.rot[B.hips]).invert()))).applyQuaternion(this.rot[B.hips]);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const along = (a * a - b * b + d * d) / (2 * d);
     const up = Math.sqrt(Math.max(0, a * a - along * along));

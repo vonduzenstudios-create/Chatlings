@@ -1,3 +1,4 @@
+import type { FightStyle } from './fighting';
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
 import type { Mob } from './mobs';
@@ -109,6 +110,8 @@ export interface CharacterProfile {
   /** Best place in an arena match. Null until they have been in one. */
   bestArenaFinish: number | null;
   medals: Medals;
+  /** How they fight without a weapon. It comes from what they do all day. */
+  fights: FightStyle;
 }
 
 export type EquipResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'not-owned' | 'wrong-slot' };

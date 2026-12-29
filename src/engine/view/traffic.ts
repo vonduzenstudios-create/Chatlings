@@ -1,3 +1,4 @@
+import { isFistPose } from '../fight/moves';
 import type { Field } from '../../shared';
 import type { BrawlStatus, Person, Pose } from '../feed';
 import { busesAt, type BusPlace, type Trip } from '../coach/trips';
@@ -18,7 +19,7 @@ const PATIENCE = 14;
 /** How far boats go along the coast. */
 const WEST = -125, EAST = 50;
 const KEEP_AWAY = 9;
-const IN_THE_ROAD = new Set<Pose>(['guard', 'punch', 'kick', 'hit', 'down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
+const IN_THE_ROAD = new Set<Pose>(['down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
 /** A closed drive along the right-hand lane, from corner to corner through the streets, and round again. */
 export function drive(...corners: Corner[]): Point[] {
@@ -111,7 +112,7 @@ class Vehicle {
       return d < KEEP_AWAY + this.speed * 0.4 && d > KEEP_AWAY - 3 && dx * fx + dz * fz > 0;
     });
     // Nobody drives over whoever lost it either, however long it takes.
-    this.waited = fight ? 0 : blocked && !people.some((p) => IN_THE_ROAD.has(p.pose) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
+    this.waited = fight ? 0 : blocked && !people.some((p) => (IN_THE_ROAD.has(p.pose) || isFistPose(p.pose)) && inTheWay(p.x, p.z, 3 + this.speed * 0.5)) ? this.waited + dt : 0;
     const goal = chased ? this.top * 1.8 : fight || (blocked && this.waited < PATIENCE) ? 0 : this.top;
     this.speed += Math.max(-9 * dt, Math.min(2.2 * dt, goal - this.speed));
     this.along += this.speed * dt;

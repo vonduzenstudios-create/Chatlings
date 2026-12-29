@@ -102,7 +102,7 @@ describe('the prizes on the events panel', () => {
 });
 
 describe('the words across a street fight', () => {
-  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
+  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, style: 'box' as const, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
   const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0, mobs: null };
 
   it('says what it is about, then calls the fight, the knockout and the winner', () => {

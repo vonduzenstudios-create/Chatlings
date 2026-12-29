@@ -28,6 +28,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
 | `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights and mob battles: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
+| `src/engine/fight/` | How people fight with their bare hands: every blow, and which ones belong to which style (`moves.ts`). No three.js. The style itself is in `src/shared/fighting.ts` and the animations are in `src/models/people/fighting.ts` | `MOVES`, `fistsOf`, `nextMove` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
 | `src/engine/lift/` | The cable car to the Frozen Crown: its line, its cabins, and the people on it. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `cabinAt` |
@@ -121,6 +122,24 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
 - Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
 - Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+
+## Fighting styles
+
+Nobody picks how they fight. It comes from how they spend their days, and `fightStyleOf` in `src/shared/fighting.ts` works it out.
+
+| Style | Comes from |
+| --- | --- |
+| Fisticuffs | Everybody starts with this |
+| Martial arts | Self-defense |
+| High kicks | Running, and half of all the time they have walked in their life |
+| Heavy hitting | Mining, Woodcutting, Smithing, Building or Hauling |
+| Dirty tricks | Stealth |
+
+- The skill needs level 30 (`STYLE_FROM`), and the highest one counts. From level 60 on (`MASTER_FROM`) the style's best move comes with it.
+- Street fights, the arena, the beast attack and fights at sea all take their blows from `src/engine/fight/moves.ts`. In the arena people with a weapon mostly swing that, and now and then use a move of their own that leaves their hands full.
+- A blow lands at the times in `lands`, from `near` metres away. The clip of the same name has to touch the other one at that moment, and `models.test.ts` checks it. The sounds follow from the same row, so a new blow needs a row in `MOVES`, a clip in `FIGHTING`, and its name in `FightClip` and in a style.
+- No style may win more than another. A slow blow hurts more than a quick one (`weightOf`), and `power` evens out the rest. `moves.test.ts` plays all of them against each other, so change `power` until it passes.
+- In a clip, a foot may never pass close by its own hip on the way up. The knee would flip over. Take it around the front or the side.
 
 ## Full stands
 
