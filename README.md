@@ -30,6 +30,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/brawl/` | Street fights and mob battles: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
+| `src/engine/lift/` | The cable car to the Frozen Crown: its line, its cabins, and the people on it. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `cabinAt` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
@@ -74,11 +75,21 @@ For everybody who takes part, a game has to work with 10 players and with 1,000,
 
 No later event can start while a game is on. So whoever walks somewhere in a game needs a way out if they can't get there, and the runner stops any round after `LONGEST` (7 minutes): everybody gets the prize for taking part, nobody wins, and the town's log says which game it was.
 
-**Thin ice** (`!ice`) freezes the bay next to the pier. `src/engine/games/ice/field.ts` cuts the ice into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
+**Thin ice** (`!ice`) is played on the lake of the Frozen Crown, see below. `src/engine/games/ice/field.ts` cuts the middle of the lake into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. Round the floes a ring of ice breaks away early on, and the rest of the lake stays solid: whoever falls in swims there, gets a blanket and cheers for the others. After the winner the hole freezes over, and people walk home across it. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
 **The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+
+## The Frozen Crown and the cable car
+
+A crater lake in the mountains, frozen all year, in a ring of ice spires up to 40 m tall, with an ice palace, a frozen waterfall and stands. At night the ice glows, and there are northern lights over the palace. It never rains up there, only snows.
+
+- `src/engine/sim/crown.ts` has the shape of it: the lake, the rim, the way in, the stands, and the height of the ground (`crownAt`, which `land.ts` uses). `src/engine/sim/places/crown.ts` puts everything on it, from the models in `src/models/world/crown.ts`.
+- The cable car runs all day. `src/engine/lift/line.ts` works out where every cabin is from the time alone, so the simulation, the drawing and the camera agree. To move a station, change `BASE` or `TOP` there. The way on foot to the lower station is in `sim/world.ts`.
+- A game that people reach by cable car has `lift: true` in its rules and in its camera, and `gathers: EVENT_TIMING.busGathers`. `lift.ts` then takes people up in time and down again afterwards. Eight stand where everybody can see them in a cabin, and the others are further inside, so any crowd fits. Whoever is too far away to catch the last cabin in time gets off at the top with the others all the same. Its shots are in `camera/liftShots.ts`.
+- `Glow.ice` is a paint that lights up blue from the inside at night.
+- `Dress.blanket` wraps anybody in a game in a blanket.
 
 ## Buses to events out of town
 
@@ -148,6 +159,10 @@ Stone comes from the mine: every load of ore brings up a block or two along with
 ## Finds
 
 Whatever someone finds or wins is theirs at once, but they hold it up for everyone before they wear it. `startShow` in `src/engine/sim/sim.ts` runs that, `src/engine/view/finds.ts` draws the floating item, and `lootShot` in the camera director films it. To hand somebody an item in the game, use `reward`, which queues it for them to show off.
+
+## Weapons put away
+
+`gear.held` on a character is what they have chosen. `Person.gear.held` is only what is in their hand right now, and `src/engine/holding.ts` decides that: nothing in everyday life, their own weapon in a fight at sea, whatever a game says (`Player.held`), an umbrella in the rain, a lantern in the dark. One in four of those with a weapon in `SLUNG` (`src/shared/items.ts`) wears it on the hip or the back, drawn by `src/models/people/slung.ts`. A new game or fight in which people use their own weapon has to set `held` itself, as the beast attack does.
 
 ### The cheese roll
 

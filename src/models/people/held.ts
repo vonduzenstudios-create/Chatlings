@@ -10,14 +10,25 @@ export const ROD_TILT = 0.6;
 /** Where the bowl sits when eating, held to the chest. The clip puts the left hand under it. */
 export const BOWL: V3 = [0.07, 0.83, 0.31];
 
+/** While this is set, things that are made for the hand end up there instead. */
+let slungBy: ((fn: () => void) => void) | null = null;
+
+/** Builds something that is made for the hand, but hangs it on its owner: `hang` places it, with its grip at the origin. */
+export function putAway(build: () => void, hang: (fn: () => void) => void) {
+  slungBy = hang;
+  try { build(); } finally { slungBy = null; }
+}
+
 /** Things in the hand are drawn upright with the grip at the origin, then laid along the fist. */
 export function inHand(s: Sculpt, fn: () => void, size = 1) {
+  if (slungBy) return slungBy(fn);
   const [x, y, z] = joint(B.held);
   s.bone(B.held, () => s.at(x, y, z, fn, { rx: Math.PI / 2, s: size }));
 }
 
 /** Like inHand, for things that stay upright while their owner stands or walks. */
 export function asStaff(s: Sculpt, fn: () => void) {
+  if (slungBy) return slungBy(fn);
   const [x, y, z] = joint(B.staff);
   s.bone(B.staff, () => s.at(x, y, z, fn, { rx: Math.PI / 2 }));
 }

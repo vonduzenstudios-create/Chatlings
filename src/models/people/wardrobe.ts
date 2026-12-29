@@ -11,6 +11,7 @@ import { BACKS } from './backs';
 import { LEGS } from './legs';
 import { B } from './rig';
 import { FEET } from './shoes';
+import { SLUNG_SHAPES } from './slung';
 import { TOPS } from './tops';
 import { WEAPONS } from './weapons';
 
@@ -28,6 +29,9 @@ export const SHAPES: Record<Slot, Record<string, Build>> = {
 
 /** What people wear when a slot is empty. */
 export const PLAIN: Partial<Record<Slot, Build>> = { top: plainShirt, legs: plainTrousers, feet: plainShoes };
+
+/** Weapons on the hip or the back of whoever isn't using them. */
+export const PUT_AWAY: Partial<Record<ItemId, Build>> = SLUNG_SHAPES;
 
 /** Things an activity puts in someone's hands. */
 export const HAND_TOOLS: Record<string, Build> = { ...TOOLS, line: fishingLine };
