@@ -15,7 +15,9 @@ const latest = (g: GameStatus) => factsOf(g).lorries.at(-1)!;
 /** Seconds before a load comes down that the camera cuts from the street to the heap. */
 const CUTS = 1.1;
 /** How long the main camera stays with the rush for the heaps, and with the mess after the giant one has burst. */
-const RUSH = 4.2, MESS = 2.4;
+const RUSH = 4.2, MESS = 3;
+/** The title makes way for the giant tomato after so many seconds. */
+const RUN_TITLE = 2.6;
 
 export const TOMATO_CAMERA: GameCamera = {
   meets: { eye: V(3, 7, 34), at: V(0, 1.5, 10), place: PLACE },
@@ -31,7 +33,7 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'grab': return time < g.partAt + RUSH ? 'grab' : null;
       case 'empty': return 'empty';
       case 'refill': return time < tips ? 'again' : 'refill';
-      case 'giant': return !f.giant || time < f.giant.at - 1.6 ? 'giant' : time < f.giant.burstsAt + MESS ? 'rolls' : null;
+      case 'giant': return !f.giant || time < f.giant.at - 1.6 ? 'giant' : time < f.giant.burstsAt ? 'rolls' : time < f.giant.burstsAt + MESS ? 'burst' : null;
       default: return null;
     }
   },
@@ -56,7 +58,8 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'again': return { ...own, caption: () => 'One more lorry is on its way', title: () => ({ text: 'More tomatoes!', note: 'Whoever is there first gets the most' }), rig: skids(g, s) };
       case 'refill': return { ...own, caption: () => 'Those who came first are somewhere under there', rig: heapShot(latest(g).side, 4.5) };
       case 'giant': return { ...own, caption: () => 'What does this one have on the back?', rig: skids(g, s) };
-      case 'rolls': return { ...own, caption: () => 'A giant tomato is rolling round the monument', title: () => ({ text: 'Run!', note: 'That tomato weighs two tons' }), rig: chase(g, s) };
+      case 'rolls': return { ...own, caption: () => 'A giant tomato is rolling round the monument', title: () => (s.time() < f.giant!.at + RUN_TITLE ? { text: 'Run!', note: 'That tomato weighs two tons' } : null), rig: chase(g, s) };
+      case 'burst': return { ...own, caption: () => 'There it goes', rig: burst(g) };
       default: return {
         ...own, caption: () => 'The fountain washes the whole square',
         rig: glide({ eye: V(-9, 13, 39), at: V(0, 3, 9) }, { eye: V(-3, 17, 42), at: V(0, 2, 9) }, 48, WASHES.after + WASHES.takes + 0.5),
@@ -65,6 +68,8 @@ export const TOMATO_CAMERA: GameCamera = {
   },
 
   wide(g, s): GameWide {
+    const two = g.part === 'duel' && g.spots.find((o) => o.kind === 'last-two');
+    if (two) return { seconds: 7, place: PLACE, tagRange: 14, caption: () => two.caption, rig: fence(s, two.subjects) };
     const { hold } = factsOf(g), reach = Math.max(8, hold.r);
     // From the south, where the square is open. The monument is 14 m high, so somewhat to one side of it.
     const side = s.random() < 0.5 ? -1 : 1, start = side * (0.35 + s.random() * 0.7), turn = -side * 0.045, high = s.random() < 0.4;
@@ -100,11 +105,11 @@ export const TOMATO_CAMERA: GameCamera = {
 };
 
 /** Circles them slowly. In a crowd it goes up, so that nobody's head is in the way, but not as far as the strings of lights. */
-function round(s: Surroundings, ids: GameSpot['subjects'], radius: number, low: number, push = 0.15): Rig {
+function round(s: Surroundings, ids: GameSpot['subjects'], radius: number, low: number, push = 0.15): Rig | null {
   const p = s.people[ids[0]], near = s.people.filter((o) => o.visible && o.pose !== 'slump' && Math.hypot(o.x - p.x, o.z - p.z) < radius + 1).length;
   const height = Math.min(4.3, low + Math.max(0, near - 4) * 0.3), turn = (s.random() < 0.5 ? -1 : 1) * 0.07;
-  const angle = bestAngle(s, ids, radius, height, { turn, seconds: 6, push, face: 0.9 }) ?? angleOf(p);
-  return orbit(s, ids, { angle, radius, height, turn, fov: 42, push, seconds: 7 });
+  const angle = bestAngle(s, ids, radius, height, { turn, seconds: 6, push, face: 0.9 });
+  return angle === null ? null : orbit(s, ids, { angle, radius, height, turn, fov: 42, push, seconds: 7 });
 }
 
 /** Is somebody's head in front of the lens? */
@@ -158,6 +163,13 @@ function heapShot(side: -1 | 1, seconds: number): Rig {
   return glide({ eye: V(x - side * 5.5, 3.6, z + 9.5), at: V(x + side * 1.2, 1.5, z) }, { eye: V(x - side * 7.5, 3, z + 7), at: V(x, 1, z) }, 48, seconds);
 }
 
+/** What is left of it, and of everybody who was near. */
+function burst(g: GameStatus): Rig {
+  const giant = factsOf(g).giant!, end = giant.side * (Math.PI / 2) + giant.way * giant.laps * Math.PI * 2;
+  const eye = at(end + giant.way * 0.75, 7.2), later = at(end + giant.way * 0.6, 7.6), aim = at(end, GIANT.ring + 0.6);
+  return glide({ eye: V(eye.x, 4.6, eye.z), at: V(aim.x, 1, aim.z) }, { eye: V(later.x, 5.4, later.z), at: V(aim.x, 0.4, aim.z) }, 56, MESS);
+}
+
 /** From the edge of the fountain, ahead of the giant tomato, so that it comes towards the camera with everybody running before it. */
 function chase(g: GameStatus, s: Surroundings): Rig {
   const giant = factsOf(g).giant!, from = giant.side * (Math.PI / 2), to = from + giant.way * giant.laps * Math.PI * 2;
@@ -184,7 +196,8 @@ function chase(g: GameStatus, s: Surroundings): Rig {
 /** The last two on the step of the fountain, from outside, so that both can be seen in front of the monument. */
 function fence(s: Surroundings, ids: number[]): Rig {
   const angles = () => ids.map((id) => angleOf(s.people[id]));
-  const middle = () => { const [p, q] = angles(); return { a: p + turnTo(p, q) / 2, apart: Math.abs(turnTo(p, q)) }; };
+  // With half a fountain between them it stays near the first of them, because the middle would jump from one side to the other.
+  const middle = () => { const [p, q] = angles(), half = turnTo(p, q) / 2; return { a: p + Math.max(-0.8, Math.min(0.8, half)), apart: Math.min(1.6, Math.abs(half) * 2) }; };
   const first = middle();
   let { a, apart } = first;
   const high = 1.6 + s.random() * 1.6;
