@@ -2,7 +2,7 @@ import type { Vec3 } from '../../shared';
 import { Curve } from './curve';
 
 /**
- * Cheese Hill: the long green slope on the mountain that the cheese roll goes down. It is there all year round.
+ * Cheese Mountain: the long green slope on the mountain that the cheese roll goes down. It is there all year round.
  * Places on it are given as `s`, metres down the hill from the starting line, and `u`, metres to the right of its middle.
  */
 
@@ -13,7 +13,7 @@ const LINE = new Curve([P(50, -258), P(20, -255), P(-10, -249), P(-45, -236), P(
 const SUMMIT = 30;
 
 export const HILL = {
-  name: 'Cheese Hill',
+  name: 'Cheese Mountain',
   /** How wide the grass is, on either side of the middle. */
   half: 13,
   /** How far behind the start there is level ground. */
@@ -107,6 +107,8 @@ export const TIER = { deep: (BOWL.outer - 1 - BOWL.inner) / BOWL.rows, rise: 0.6
 /** The giant mousetrap below the finish: where its foot is, how far it leans back, and where the hinge of its bar is, measured up along the wood and out from it. */
 export const TRAP_AT = byHill(207.5, 0);
 export const TRAP = { lean: 0.42, hinge: 12.4, out: 0.9, thick: 1.4 } as const;
+/** The trap goes off so many seconds after the first is home. Its bar takes `down` to land, and is wound up again in `up` once everybody has gone. */
+export const SNAP = { after: 1.5, down: 0.17, up: 9 } as const;
 /** The benches on the upper ledge: the middle of each, and how far from the middle of the run. */
 export const BENCHES = { at: [66, 74, 82], u: 16.4 } as const;
 /** Where arches of rock span the run, and how much room there is under them: to either side, and up to the top. */

@@ -55,8 +55,8 @@ export function buildCheeseMountain(placements: Placement[]) {
     onRun('table', HILL.finish + 5.5, side * 13.6);
   }
   // Something soft for the cheese.
-  for (let i = -4; i <= 4; i++) onRun('hay', HILL.finish + 17.5 + Math.abs(i) * -0.35, i * 1.3, i);
-  for (let i = -3; i <= 3; i++) onRun('hay', HILL.finish + 18, i * 1.3 + 0.2, i * 2, { y: byHill(HILL.finish + 18, 0).y + 1.12 });
+  for (let i = -4; i <= 4; i++) onRun('hay', HILL.finish + 23 + Math.abs(i) * -0.35, i * 1.3, i);
+  for (let i = -3; i <= 3; i++) onRun('hay', HILL.finish + 23.5, i * 1.3 + 0.2, i * 2, { y: byHill(HILL.finish + 23.5, 0).y + 1.12 });
   put('mousetrap', TRAP_AT, TRAP_AT.heading + Math.PI);
 
   // Flowers and tufts to rush past, and thick beds of flowers on the terraces below the run.

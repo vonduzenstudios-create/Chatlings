@@ -24,6 +24,8 @@ import { STATUES_CAMERA } from './statues';
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
   meets: { eye: Vec3; at: Vec3; place: string };
+  /** The venue itself, before anybody is there: for the invitation, and then for the countdown, which should end where the opening begins. Without it, the camera goes round where people gather, and comes down to them from the sky. */
+  venue?(part: 'call' | 'countdown', seconds: number): Rig;
   /**
    * The part of the opening that belongs on the main camera now, once the game has begun, or null as soon as it is free.
    * Any later part that everybody should see may be shown in the same way.
@@ -35,6 +37,8 @@ export interface GameCamera {
   wide(g: GameStatus, s: Surroundings): GameWide;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
   spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
+  /** The winner's moment, if the venue has a better place to film it from than close by in front of them. */
+  winner?(id: number, s: Surroundings): Rig;
 }
 
 export interface GamePart {

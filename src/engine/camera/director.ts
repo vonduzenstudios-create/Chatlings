@@ -504,7 +504,8 @@ export class Director {
 
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
   private winnerShot(m: Moment): Shot {
-    const p = this.feed.people[m.subjects[0]];
+    const p = this.feed.people[m.subjects[0]], own = this.camera?.winner?.(p.id, this.around);
+    if (own) return { kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title, rig: own, place: () => p.place, caption: () => m.caption };
     let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
     let angle = bestAngle(this.around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
     if (angle === null) {
@@ -757,9 +758,9 @@ export class Director {
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'
-      ? { rig: lookRound(meets, CALL), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Type ${command} to join in` }) }
+      ? { rig: camera?.venue?.('call', CALL) ?? lookRound(meets, CALL), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Type ${command} to join in` }) }
       : part === 'game-countdown'
-        ? { rig: comeDown(meets, COUNTDOWN), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Starts in ${Math.max(1, Math.ceil(startsAt - this.feed.time))}` }) }
+        ? { rig: camera?.venue?.('countdown', COUNTDOWN) ?? comeDown(meets, COUNTDOWN), place: meets.place, caption: () => name, title: () => ({ text: name, note: `Starts in ${Math.max(1, Math.ceil(startsAt - this.feed.time))}` }) }
         : camera!.part(part, latest()!, this.around);
     const subjects = own.subjects ?? [];
     return {

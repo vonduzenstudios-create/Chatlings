@@ -1,7 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { cheeseCamera } from '../../camera/games/cheese';
 import { HILL, hillAt, onHill } from '../../sim/cheeseHill';
 import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
+import { makeWorld } from '../../sim/world';
 import { LET_GO, type CheeseFacts, type CheeseRoll } from './cheeseRoll';
 import { leap, wheelAt } from './wheel';
 
@@ -17,7 +20,7 @@ function race(players: number, seed = 1) {
   return { sim, game: sim.games.game as CheeseRoll, began: sim.time };
 }
 
-describe('Cheese Hill', () => {
+describe('Cheese Mountain', () => {
   it('is where the ground is, and knows every place on it', () => {
     for (let s = -HILL.back; s <= HILL.end; s += 7) for (const u of [-HILL.half, -4, 0, 9]) {
       const p = onHill(s, u), back = hillAt(p.x, p.z)!;
@@ -25,6 +28,25 @@ describe('Cheese Hill', () => {
       expect(Math.abs(back.s - s) + Math.abs(back.u - u), `${s} ${u}`).toBeLessThan(1);
     }
     expect(hillAt(0, 0)).toBeNull();
+  });
+
+  it('has nothing in the way of the runners, nor of the flights that show it', () => {
+    const { blockers } = makeWorld();
+    /** Whether a point is inside anything solid, with some room to spare. */
+    const solid = ({ x, y, z }: { x: number; y: number; z: number }, room: number) => blockers.some((b) => {
+      if (x < b.x0 - room || x > b.x1 + room || z < b.z0 - room || z > b.z1 + room || y > b.h + room || y < (b.from ?? -Infinity) - room) return false;
+      const q = b.askew;
+      return !q || (Math.abs((x - q.x) * q.cos - (z - q.z) * q.sin) < q.w / 2 + room && Math.abs((x - q.x) * q.sin + (z - q.z) * q.cos) < q.d / 2 + room);
+    });
+    for (let s = -24; s < HILL.finish - 8; s += 1.5) for (let u = -12; u <= 12; u += 3) { const p = onHill(s, u); expect(solid({ ...p, y: p.y + 1 }, 0.3), `${s} ${u}`).toBe(false); }
+    for (const part of ['call', 'countdown'] as const) {
+      const rig = cheeseCamera.venue!(part, 8), pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 50 };
+      for (let t = 0; t <= 8; t += 0.25) {
+        rig.move(t, 0.25, pose);
+        expect(pose.eye.y - groundHeight(pose.eye.x, pose.eye.z), `${part} at ${t}`).toBeGreaterThan(3);
+        expect(solid(pose.eye, 1), `${part} at ${t}`).toBe(false);
+      }
+    }
   });
 });
 

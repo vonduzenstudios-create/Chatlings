@@ -139,9 +139,12 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The cheese roll
 
-`!cheese`: a wheel of cheese goes down Cheese Hill and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
+`!cheese`: a wheel of cheese goes down Cheese Mountain and everybody runs after it. The first over the line wins, and whoever is still running is ranked by how far they got.
 
-- `src/engine/sim/cheeseHill.ts` is the hill, which is there all year. Places on it are metres down the slope (`s`) and metres to the right of its middle (`u`).
+- Cheese Mountain is there all year. `src/engine/sim/cheeseHill.ts` has its shape and all measurements that more than one file needs. Places on it are metres down the run (`s`) and metres to the right of its middle (`u`). Everything on the right is high (crags, the fall of milk), everything on the left is low, because the cameras look in from there.
+- The run itself is `HILL` and `PROFILE`. The race is balanced for it, so measure rounds again when it changes. Keep it free up to 13 m from its middle. `cheeseRoll.test.ts` checks that nothing solid stands there.
+- What stands on it is in `src/engine/sim/places/cheeseMountain.ts`, with models from `src/models/world/cheeseMountain.ts`. The ground shader in `view/terrain.ts` paints the cheese, its holes and the stripes of the lawn.
+- `src/engine/view/games/cheese.ts` moves the wheel, which waits in the castle gate between races, fills the stands, and lets the mousetrap go off once somebody has won. `cheeseMilk.ts` is the milk.
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 

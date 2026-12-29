@@ -1,16 +1,20 @@
 import * as THREE from 'three';
-import { byHill, FALL, hillAt } from '../../sim/cheeseHill';
+import { byHill, FALL } from '../../sim/cheeseHill';
 import { groundHeight, smooth } from '../../sim/land';
+import { makeRng } from '../../sim/rng';
 
-/** The milk on Cheese Mountain: a spring on the crags, the fall, the pool at its foot, and a brook that runs off into a hole in the cheese. */
+/** The milk on Cheese Mountain: it pours out of a great hole in the crags into a pool, and from there a brook runs off into another hole. */
 
 /** The way it goes, in metres down the hill and to the right of its middle, and how wide it is there. */
-const FALLS: [s: number, u: number, wide: number][] = [[FALL.s - 3, 56, 3.4], [FALL.s - 1, 48, 5], [FALL.s, 42, FALL.wide], [FALL.s, 34, FALL.wide], [FALL.s, 26, FALL.wide + 1.6]];
 const BROOK: [s: number, u: number, wide: number][] = [[FALL.s + 6, 25, 4], [FALL.s + 11, 24.8, 2.6], [147, 24.2, 2.4], [153, 22, 2.6], [159, 21.5, 2.4], [164, 22.5, 2.2]];
 const ACROSS = 8;
+/** The fall, seen from the side: metres to the right of the run's middle, metres above the pool, and how wide it is there. */
+const POURS: [u: number, y: number, wide: number][] = [[37.5, 21.6, 6], [35.2, 21.4, 6.4], [33.4, 20.4, 6.8], [32, 17.4, 7.2], [31, 12.4, 7.8], [30.3, 6.4, 8.6], [29.8, -0.4, 9.6]];
+/** The hole that it comes out of, in the same way. */
+const SPOUT = { u: 35.6, y: 23.4, wide: 5.2, high: 4.4 };
 
 /** A strip that hugs the ground on its way down, `over` metres above it. Its `uv` are metres across and along. */
-function stream(way: typeof FALLS, step: number, over: number, level?: number): THREE.BufferGeometry {
+function stream(way: typeof BROOK, step: number, over: number): THREE.BufferGeometry {
   const line = new THREE.CatmullRomCurve3(way.map(([s, u, wide]) => new THREE.Vector3(s, wide, u)), false, 'centripetal');
   const many = Math.ceil(line.getLength() / step), positions: number[] = [], uvs: number[] = [], index: number[] = [];
   const last: number[] = [];
@@ -21,7 +25,6 @@ function stream(way: typeof FALLS, step: number, over: number, level?: number): 
       const side = k / ACROSS - 0.5, p = byHill(s + ((b.u - a.u) / l) * side * wide, u - ((b.s - a.s) / l) * side * wide);
       // Thicker in the middle, and never uphill.
       let y = groundHeight(p.x, p.z) + over * (1.35 - 3.4 * side * side);
-      if (level !== undefined) y = Math.max(y, level);
       if (i) { y = Math.min(y, last[k]); run[k] += Math.hypot(last[k] - y, l / 2); }
       last[k] = y;
       positions.push(p.x, y, p.z);
@@ -37,32 +40,53 @@ function stream(way: typeof FALLS, step: number, over: number, level?: number): 
   return g;
 }
 
+/** The sheet of milk that falls freely, `level` being the height of the pool. It bulges in the middle. */
+function fall(level: number): THREE.BufferGeometry {
+  const line = new THREE.CatmullRomCurve3(POURS.map(([u, y, wide]) => new THREE.Vector3(u, y, wide)), false, 'centripetal').getPoints(36);
+  const positions: number[] = [], uvs: number[] = [], index: number[] = [];
+  let run = 0;
+  line.forEach((p, i) => {
+    if (i) run += Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y);
+    for (let k = 0; k <= ACROSS * 2; k++) {
+      const side = k / (ACROSS * 2) - 0.5, thick = 1.5 * Math.sqrt(1 - 3.9 * side * side) + 0.22 * Math.sin(k * 2.4);
+      const at = byHill(FALL.s + side * p.z, p.x - thick);
+      positions.push(at.x, level + p.y + thick * 0.35 * (1 - i / 36), at.z);
+      uvs.push(side * p.z, run);
+      if (i && k) { const n = i * (ACROSS * 2 + 1) + k, up = n - ACROSS * 2 - 1; index.push(up - 1, n - 1, up, up, n - 1, n); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
 export class Milk {
   readonly object = new THREE.Group();
   private time = { value: 0 };
   private night = { value: 0 };
   private foam: THREE.InstancedMesh;
-  private lumps = Array.from({ length: 34 }, (_, i) => ({ side: ((i * 0.618) % 1) - 0.5, out: ((i * 0.377) % 1), size: 0.5 + ((i * 0.71) % 1) * 0.8, beat: i * 1.7 }));
+  private lumps = (() => { const luck = makeRng(12); return Array.from({ length: 48 }, () => ({ side: luck() - 0.5, out: luck() ** 1.6, size: 0.3 + luck() ** 2 * 0.95, beat: luck() * 10 })); })();
   private foot: { x: number; y: number; z: number };
 
   constructor() {
     const { pool } = FALL, level = pool.y - 0.1;
     const add = (g: THREE.BufferGeometry, m: THREE.Material) => { const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; this.object.add(mesh); };
-    add(stream(FALLS, 0.6, 0.45, level - 0.2), this.flowing(9, 0.55));
+    add(fall(level), this.flowing(11, 0.55));
     add(stream(BROOK, 0.8, 0.16), this.flowing(2.6, 1.3));
     const disc = new THREE.CircleGeometry(pool.r + 1, 40).rotateX(-Math.PI / 2);
     disc.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from(disc.getAttribute('position').array).filter((_, i) => i % 3 !== 1), 2));
     add(disc.translate(pool.x, level, pool.z), this.flowing(0, 1));
-    // The hole that it all runs into, and the spring that it comes from.
-    const dark = new THREE.MeshStandardMaterial({ color: '#8a5f1f', roughness: 1 });
-    for (const [s, u, r] of [[165, 22.6, 2.3], [FALL.s - 4, 57.5, 2.6]]) {
-      const p = byHill(s, u), g = new THREE.SphereGeometry(r, 20, 12).scale(1, 0.12, 1);
-      add(g.translate(p.x, groundHeight(p.x, p.z) + 0.02, p.z), dark);
-    }
-    // Where the fall meets the pool: the first place on the way down that is as low as that.
-    let u: number = 40;
-    while (u > 20 && groundHeight(byHill(FALL.s, u).x, byHill(FALL.s, u).z) > level) u -= 0.25;
-    this.foot = { ...byHill(FALL.s, u - 0.8), y: level };
+    // The hole that it pours out of, with a thick rim, and the one that it all runs into.
+    const dark = new THREE.MeshStandardMaterial({ color: '#7d5418', roughness: 1 }), rind = new THREE.MeshStandardMaterial({ color: '#f0c052', roughness: 0.75 });
+    const out = byHill(FALL.s, SPOUT.u), hole = (g: THREE.BufferGeometry) => g.scale(SPOUT.wide, SPOUT.high, 1).rotateY(out.heading - Math.PI / 2).translate(out.x, level + SPOUT.y, out.z);
+    add(hole(new THREE.SphereGeometry(1, 28, 16)), dark);
+    add(hole(new THREE.TorusGeometry(1.04, 0.13, 10, 36).scale(1, 1, 8)), rind);
+    const end = byHill(165, 22.6);
+    add(new THREE.SphereGeometry(2.3, 20, 12).scale(1, 0.12, 1).translate(end.x, groundHeight(end.x, end.z) + 0.02, end.z), dark);
+    this.foot = { ...byHill(FALL.s, POURS[POURS.length - 1][0] - 1.4), y: level };
     this.foam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: '#fffdf6', roughness: 1, emissive: '#fff6e2', emissiveIntensity: 0.12 }), this.lumps.length);
     this.foam.frustumCulled = false;
     this.object.add(this.foam);
@@ -98,9 +122,9 @@ export class Milk {
     this.time.value = time % 1000;
     this.night.value = night;
     // Foam that boils up at the foot of the fall.
-    const p = this.foot, a = hillAt(p.x, p.z) ? byHill(FALL.s, 30).heading : 0;
+    const p = this.foot, a = byHill(FALL.s, 30).heading;
     this.lumps.forEach(({ side, out, size, beat }, i) => {
-      const t = (time * (0.5 + size * 0.3) + beat) % 1, r = size * Math.sin(t * Math.PI) * 1.15, along = side * (FALL.wide + 1.6), off = out * 2 + t * 1.6 - 0.6;
+      const t = (time * (0.5 + size * 0.3) + beat) % 1, r = size * Math.sin(t * Math.PI) * 1.15, along = side * (FALL.wide + 1.6), off = out * 4 + t * 1.6 - 0.8;
       // `off` goes to the left of somebody who looks down the hill, towards the run.
       M.makeScale(r + 0.001, r * 0.8 + 0.001, r + 0.001).setPosition(p.x + Math.sin(a) * along + Math.cos(a) * off, p.y + 0.1 + smooth(0, 1, t) * 0.7, p.z + Math.cos(a) * along - Math.sin(a) * off);
       this.foam.setMatrixAt(i, M);
