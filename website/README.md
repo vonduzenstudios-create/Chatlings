@@ -46,6 +46,10 @@ The town only connects when it reads a real Twitch channel, since nobody could s
 
 The town program also serves the page at http://localhost:8787, for that computer only. There, typing a chat name opens that player's character. `WEBSITE_PORT` changes the port. It needs `npm run build:website` first, which `npm start` does.
 
+## The admin page
+
+`page/admin.html` runs the town for testing; the README of the repository says what it can do. It is on the town's own computer only, and not part of the public site. Its orders go to `/api/admin`, which takes them from the page itself and from no other website that is open there. `page/admin/beside.tsx` opens the same page beside the game, for a town that lives in the stream page.
+
 ## Beside the game
 
 `page/beside.tsx` opens the same page as a panel in the stream page, when the town lives in that page (`npm run dev` and the playable link). The panel is narrow while the window is wide, so `styles.css` sizes things by the `.page` element: use `cqw` and `@container`, not `vw` and `@media (max-width)`.

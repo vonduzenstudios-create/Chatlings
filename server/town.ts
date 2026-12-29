@@ -1,5 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { Admin } from '../src/engine/admin/admin';
 import { LocalFeed } from '../src/engine/feed';
 import { Sim } from '../src/engine/sim/sim';
 import { packPlaces, type PageMessage, type Place, type TownMessage } from '../src/engine/wire';
@@ -17,6 +18,7 @@ const MAX_BACKLOG = 4_000_000;
 export class Town {
   readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
   private feed = new LocalFeed(this.sim);
+  readonly admin: Admin;
   /** Differs every time the town starts. */
   readonly run = `${Date.now()}`;
   private pages = new Set<WebSocket>();
@@ -25,6 +27,7 @@ export class Town {
   private sentPlace = new Map<number, Place>();
   private linesWanted = 0;
   private sentUrgent = '';
+  private sentRate = 0;
   private timers: NodeJS.Timeout[] = [];
 
   readonly api: TownApi = {
@@ -35,7 +38,13 @@ export class Town {
     onScreen: () => this.shown,
   };
 
-  constructor(private chat: ChatSource, private rate = 1) {}
+  /** `live` when real viewers chat. */
+  constructor(private chat: ChatSource, private speed = 1, live = false) {
+    this.admin = new Admin(this.sim, { live, pages: () => this.pages.size, reload: () => this.broadcast({ type: 'reload' }) });
+  }
+
+  /** Game seconds per real second. */
+  private get rate() { return this.speed * this.admin.pace; }
 
   start() {
     let last = performance.now();
@@ -45,7 +54,9 @@ export class Town {
         const dt = Math.min(LONGEST_STEP, (now - last) / 1000);
         last = now;
         for (const m of this.chat.drain()) this.sim.hear(m);
-        this.sim.tick(dt * this.rate);
+        const passed = this.admin.passes(dt * this.speed);
+        this.sim.tick(passed);
+        this.admin.step(passed);
       }, TICK_MS),
       setInterval(() => this.sendChanges(), SEND_MS),
       setInterval(() => this.sendStatus(), STATUS_MS),
@@ -94,6 +105,7 @@ export class Town {
   private sendStatus() { this.broadcast({ type: 'status', status: this.feed.status() }); }
 
   private sendChanges() {
+    if (this.rate !== this.sentRate) this.broadcast({ type: 'rate', rate: (this.sentRate = this.rate) });
     if (!this.pages.size) {
       this.sim.takeMoments();
       return;

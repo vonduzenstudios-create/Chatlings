@@ -155,6 +155,8 @@ export class Arena {
   /** Players who typed the command of a battle while it was closed. They enter as soon as it opens. */
   private early = new Map<string, Set<number>>();
   private volunteers: { id: number; at: number }[] = [];
+  /** It has to be over soon: see `cutShort`. */
+  private hurried = false;
   /** The part of the arena's floor that they fight on. The next battle gets another one. */
   field: Circle = { x: 0, z: 0, r: 40 };
   private cells: Fighter[][] = [];
@@ -235,7 +237,7 @@ export class Arena {
     this.knockouts = [];
     this.winner = null;
     this.spots = [];
-    this.shipCalled = false;
+    this.shipCalled = this.hurried = false;
     const seconds = event.start - host.time;
     this.volunteers = host.characters
       .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.bold / 300)
@@ -253,10 +255,7 @@ export class Arena {
     while (joined.size < FEWEST && spare.length) this.join(spare.splice(Math.floor(host.random() * spare.length), 1)[0]);
     this.volunteers = [];
     if (joined.size < 2) {
-      for (const f of this.away) if (inTown(f)) this.release(f);
-      this.away = this.away.filter((f) => f.c.arena);
-      this.fly(MOORED, 40);
-      this.setPhase('closed');
+      this.callOff();
       return false;
     }
     const chosen = [...joined].map((id) => host.characters[id]);
@@ -267,6 +266,20 @@ export class Arena {
     this.setPhase('lift-off');
     this.forgiving = true;
     return true;
+  }
+
+  private callOff() {
+    for (const f of this.away) if (inTown(f)) this.release(f);
+    this.away = this.away.filter((f) => f.c.arena);
+    this.volunteers = [];
+    this.fly(MOORED, 40);
+    this.setPhase('closed');
+  }
+
+  /** For the admin page: ends the battle. Once it is under way there has to be a winner, so everybody drops out at once, the worst hurt first. */
+  cutShort() {
+    if (this.phase === 'entries') this.callOff();
+    else this.hurried = true;
   }
 
   /** From here on nobody gets in, so there is a part of the island that fits. */
@@ -370,6 +383,7 @@ export class Arena {
       this.sortIntoCells();
       this.land(time);
       if (this.left === 2) this.makeRoom(time);
+      if (this.hurried) for (const f of [...this.fighting].sort((a, b) => a.health - b.health).slice(0, Math.min(this.left - 1, Math.ceil(this.left / 25)))) this.knockOut(f, null);
     }
     for (const f of this.away) this.live(f, time, dt);
     if (this.away.some((f) => !f.c.arena)) this.away = this.away.filter((f) => f.c.arena);

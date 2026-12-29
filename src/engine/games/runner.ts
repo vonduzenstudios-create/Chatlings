@@ -248,10 +248,25 @@ export class Games {
     this.host.finish(this.open!.def as GameEventDef, result);
   }
 
-  /** Something has gone wrong, and nobody is ever going to win. Everybody gets something for taking part, and life goes on. */
+  /** Something has gone wrong, and nobody is ever going to win. */
   private giveUp() {
     console.error(`${this.name} was stopped after ${LONGEST} seconds, in its part "${this.game!.part}" with ${this.game!.left} left.`);
-    this.won({ places: [[...this.open!.joined].map((id) => this.host.characters[id])], won: 'ran out of time', note: '', lost: true });
+    this.stop('ran out of time');
+  }
+
+  /** It ends without a winner. Everybody gets something for taking part, and life goes on. */
+  private stop(won: string) {
+    this.won({ places: [[...this.open!.joined].map((id) => this.host.characters[id])], won, note: '', lost: true });
+  }
+
+  /** For the admin page: ends the game right now. */
+  cutShort() {
+    this.forgiving = false;
+    if (this.stage === 'playing') return this.stop('called it off');
+    if (this.stage !== 'gathering') return;
+    this.volunteers = [];
+    this.sendHome();
+    this.close();
   }
 
   private setStage(stage: Games['stage']) {

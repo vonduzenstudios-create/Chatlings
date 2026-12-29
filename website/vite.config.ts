@@ -38,6 +38,8 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
     ...(mode === 'demo' ? { assetsInlineLimit: 10_000_000 } : {}),
+    // The admin page is for the town's own computer only, so the public site and the demo do without.
+    ...(mode === 'demo' || mode === 'online' ? {} : { rollupOptions: { input: [here('./page/index.html'), here('./page/admin.html')] } }),
   },
   plugins: mode === 'demo' ? [viteSingleFile()] : mode === 'online' ? [pagePolicy] : [],
 }));

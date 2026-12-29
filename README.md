@@ -12,7 +12,7 @@ npm start          # the whole thing: asks for a Twitch channel, starts the town
 
 On Windows, double-click `Start the town.cmd` instead of typing `npm start`. It needs [Node.js](https://nodejs.org/en/download).
 
-With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as.
+With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as. "Admin" opens the admin page there, for this small town.
 
 On the stream page, press **V** for the volumes. "Copy volumes" gives the text to paste into `src/audio/mix.ts`, which sets them for everyone.
 
@@ -37,6 +37,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
 | `src/engine/fair/` | The amusement park, Whirligig Pier: the rollercoaster's track (`coaster.ts`), all rides, seats and timetables (`rides.ts`), and the people in line and on board (`fair.ts`). No three.js. The rides are drawn in `src/models/world/fair.ts` and `view/fair.ts`, and filmed in `camera/rideShots.ts` | `Fair`, `RIDES`, `seatAt` |
+| `src/engine/admin/` | What the admin page can do to a town: start and end events, test players, gifts, fights, the calendar, the speed. The page is in `website/page/admin/` | `Admin` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -537,6 +538,15 @@ The page address picks where chat comes from:
 | `?channel=name` | Real Twitch chat from that channel. It is read as a guest, so it needs no account and can't post. |
 
 Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. Twitch supports guest reading in practice but doesn't document it, so `TwitchChat` also accepts a login and token as a fallback.
+
+## The admin page
+
+A page for testing that works on the running town: http://localhost:8787/admin.html on the town's own computer. Only that computer can open it: Matthew decided against reaching it from elsewhere (2026-12-29). To try things away from the stream, use the "Admin" button of `npm run dev`, or start a second town with `PORT=18080 WEBSITE_PORT=18787 npm run town` and no channel.
+
+- **Orders** are the `AdminOrder` type in `src/shared/admin.ts`. `Admin` in `src/engine/admin/admin.ts` checks and carries out each one, wherever it came from, and `AdminState` is all that the page shows. A new event, command, item, skill or place shows up by itself.
+- **Test players** are characters with a user id that starts with `test:` (`isTester`). They play like anybody else, but are never saved, never on the player website, and don't add to the town's projects, ships or the forge's shelf. Nobody can take coins from them in a fight. Check `isTester` in anything new that lasts beyond a restart. They still count as rivals in events, so prizes go to real players as usual.
+- **Skipping a countdown** makes the town live 20 times as fast until 6 seconds before the start, so buses and airships are where they belong. Ending an event is fair to those in it: a contest pays by its standings, a game gives everybody the prize for taking part, and in the arena people drop out until there is a winner.
+- **A restart** brings back the usual speed, calendar and events. Only what real players were given stays.
 
 ## Ground rules
 

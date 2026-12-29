@@ -2,6 +2,7 @@ import { isToolMetal, GOODS, ITEMS, LANDS, MATERIALS, MOBS, SLOTS, TOOL_KINDS, t
 import { withFeatures } from '../../../src/models/people/looks';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
+import { whileVisible } from '../whileVisible';
 import type { Backend, CodeAsker, Watcher } from './backend';
 
 const LOOK_EVERY = 5000;
@@ -168,30 +169,6 @@ function read(seen: { last?: Seen }, { hash, view, seconds, open }: Answer): Cha
   if (view !== undefined) seen.last = { hash, view: view && known(view) };
   const now = seen.last?.view;
   return now ? later(now, seconds, open) : null;
-}
-
-/** Does something now and then again and again. A page nobody is looking at stays quiet, and catches up when they come back. */
-function whileVisible(every: number, look: (stopped: () => boolean) => Promise<void>): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  let busy = false;
-  const again = async () => {
-    clearTimeout(timer);
-    if (busy) return;
-    busy = true;
-    await look(() => stopped);
-    busy = false;
-    if (!stopped && !document.hidden) timer = setTimeout(again, every);
-  };
-  const wake = () => void (document.hidden ? clearTimeout(timer) : again());
-  document.addEventListener('visibilitychange', wake);
-  // Not before the caller has the function that stops it.
-  timer = setTimeout(again);
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', wake);
-  };
 }
 
 /** Something the browser keeps between visits, or only until the page closes when it isn't allowed to. */

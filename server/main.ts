@@ -59,7 +59,7 @@ town.listenOn(server);
 town.start();
 void chat.start();
 console.log(`Stream page: http://localhost:${port}/`);
-startWebsite(town.api);
+startWebsite(town.api, town.admin);
 
 if (saves) {
   const link = connectOnline(town.api, database, town.run);

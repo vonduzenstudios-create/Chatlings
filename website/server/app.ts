@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LOOKS } from '../../src/models/people/looks';
-import { ITEMS, SLOTS, type Appearance, type ItemId, type Slot, type TownApi } from '../../src/shared';
+import { ITEMS, SLOTS, type AdminState, type Appearance, type ItemId, type Slot, type TownApi } from '../../src/shared';
 import { dress, restyle, viewOf, type DemoPlayer, type Session } from '../shared/api';
 import { readCookies, seal, setCookie, unseal } from './cookies';
 import { serveFile } from './files';
@@ -18,6 +18,11 @@ export interface Player {
   name: string;
 }
 
+export interface AdminDesk {
+  state(): AdminState;
+  order(wanted: unknown): void;
+}
+
 export interface AppOptions {
   siteUrl: string;
   /** The channel's address on Twitch, once there is one. */
@@ -28,6 +33,8 @@ export interface AppOptions {
   /** Anyone may sign in as one of these pretend players, or as whoever `findPlayer` knows by name. */
   demoPlayers?: DemoPlayer[];
   findPlayer?: (name: string) => Player | null;
+  /** What the admin page works. Only for a site that nobody but the owner of the town can reach. */
+  admin?: AdminDesk;
   /** Signs the sign-in cookies. A new one signs everyone out. */
   secret?: string;
 }
@@ -47,7 +54,7 @@ class HttpError extends Error {
  * Players use the online site, which goes through the database: see townLink.ts.
  */
 export function createApp(options: AppOptions): Handler {
-  const { siteUrl, channelUrl = null, town, webRoot, demoPlayers, findPlayer, secret = randomBytes(32).toString('hex') } = options;
+  const { siteUrl, channelUrl = null, town, webRoot, demoPlayers, findPlayer, admin, secret = randomBytes(32).toString('hex') } = options;
   const siteOrigin = new URL(siteUrl).origin;
 
   function currentUser(req: IncomingMessage): Player | null {
@@ -64,6 +71,11 @@ export function createApp(options: AppOptions): Handler {
   /** Stops other websites from acting for a signed-in player. */
   function requireSameSite(req: IncomingMessage): void {
     if (req.headers.origin !== siteOrigin) throw new HttpError(403, 'wrong-origin');
+  }
+
+  /** Stops a website that has its own address point to this computer, which would make it look like the same site. */
+  function requireThisSite(req: IncomingMessage): void {
+    if (req.headers.host !== new URL(siteUrl).host) throw new HttpError(403, 'wrong-host');
   }
 
   function sessionCookie(user: Player): string {
@@ -128,6 +140,19 @@ export function createApp(options: AppOptions): Handler {
         if (!isLookPart(part) || typeof value !== 'string') throw new HttpError(400, 'bad-request');
         const result = restyle(town, user.id, part, value);
         return json(res, result.ok ? 200 : 409, result);
+      }
+
+      case 'GET /api/admin':
+        if (!admin) throw new HttpError(404, 'not-found');
+        requireThisSite(req);
+        return json(res, 200, admin.state());
+
+      case 'POST /api/admin': {
+        if (!admin) throw new HttpError(404, 'not-found');
+        requireThisSite(req);
+        requireSameSite(req);
+        admin.order(await readJson(req));
+        return json(res, 200, admin.state());
       }
 
       case 'POST /auth/demo': {
