@@ -35,8 +35,10 @@ const REST = 6;
 export const brawlOf = ({ shot, status }: Pick<Scene, 'shot' | 'status'>): BrawlStatus | null =>
   (shot.kind.startsWith('brawl') && status.brawls.find((b) => b.ids.every((id) => shot.subjects.includes(id)))) || null;
 
-/** While the town goes about its business. A street fight has music as long as the camera is on it. */
+/** While the town goes about its business. A street fight or a fight at sea has music as long as the camera is on it. */
 function townMood(scene: Pick<Scene, 'shot' | 'status'>): Mood {
+  const { fight } = scene.status.sea;
+  if (fight && scene.shot.kind.startsWith('sea-')) return fight.phase === 'over' ? { kind: 'hush' } : { kind: 'event', tune: 'sea', part: fight.phase === 'fight' ? 'whole' : 'waiting' };
   const brawl = brawlOf(scene);
   if (!brawl) return { kind: 'town' };
   return brawl.phase === 'over' ? { kind: 'hush' } : { kind: 'event', tune: 'brawl', part: brawl.phase === 'fight' ? 'whole' : 'waiting' };

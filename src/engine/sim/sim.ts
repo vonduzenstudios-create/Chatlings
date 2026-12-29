@@ -480,7 +480,7 @@ export class Sim {
       // Whoever left a pack at the trade post likes to be rid of it.
       weight('pack', (c.pack ? 2 : 0.6) * lean(t.patient)),
       // For the bold, and for whoever has a pack that is worth the trip.
-      weight('sail', 0.45 * lean(t.bold)),
+      weight('sail', 0.3 * lean(t.bold)),
       weight('ship', 0.7 * lean(t.patient)),
       weight('home', 0.35),
     ]), false);
@@ -1552,7 +1552,10 @@ export class Sim {
         return p ? `selling ${aPack(p.goods)} in ${place}` : `counting coins in ${place}`;
       }
       case 'sail': return c.spot?.place === 'depot' ? `tying up ${c.packing ? aPack(c.packing.goods) : 'a pack'} for the crossing` : 'waiting for a ship in the harbour';
-      case 'ship': return `building ${this.sea.yard.ready || !this.sea.yard.busy ? 'ships' : `a ${HULLS[this.sea.yard.type].name}`} at the shipyard`;
+      case 'ship': {
+        const { yard } = this.sea;
+        return yard.busy ? `building a ${HULLS[yard.type].name} at the shipyard` : yard.ready ? `waiting for ${yard.name} to be launched` : 'waiting for the next keel at the shipyard';
+      }
       case 'sneak': return 'waiting at the scrapyard';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
@@ -1746,7 +1749,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0.3, ship: 0.3 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0, ship: 0.3 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];

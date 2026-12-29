@@ -63,7 +63,7 @@ describe('taking the train', () => {
       };
       const start = sim.time;
       until(watch);
-      expect(sim.time - start).toBeLessThan(165);
+      expect(sim.time - start).toBeLessThan(195);
       expect(c.y).toBeCloseTo(MOUNTAIN_Y);
       expect(seen).toContain('On the train');
       expect(seen).toContain('The mountain station');

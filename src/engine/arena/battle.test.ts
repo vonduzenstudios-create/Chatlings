@@ -47,7 +47,8 @@ describe('the arena', () => {
     sim.tick(6);
     for (const c of sim.characters) {
       expect(c.arena).toBeNull();
-      expect(c.z).toBeLessThan(120);
+      // Whoever is out at sea has been there all along.
+      if (!c.voyage) expect(c.z).toBeLessThan(120);
     }
   });
 

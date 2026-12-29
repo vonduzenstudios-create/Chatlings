@@ -96,7 +96,7 @@ describe('walking', () => {
     for (let k = 0; k < 900; k++) {
       step(k);
       for (const c of sim.characters) {
-        if (c.phase !== 'going' || c.arena || c.brawl || c.social || c.show || c.ride || c.moving) since.set(c.id, sim.time);
+        if (c.phase !== 'going' || c.voyage || c.arena || c.brawl || c.social || c.show || c.ride || c.moving) since.set(c.id, sim.time);
         longest = Math.max(longest, sim.time - (since.get(c.id) ?? sim.time));
       }
     }

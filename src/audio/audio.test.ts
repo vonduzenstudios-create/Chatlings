@@ -157,7 +157,7 @@ it('sighs with whoever is found on camera, but not for everybody', () => {
 });
 
 describe('the music', () => {
-  const at = (time: number, more: Partial<TownStatus> = {}, shot = { number: 1, kind: 'follow', subjects: [] as number[] }) => moodOf({ time, shot, status: { event: null, battle: null, brawls: [], ...more } as unknown as TownStatus });
+  const at = (time: number, more: Partial<TownStatus> = {}, shot = { number: 1, kind: 'follow', subjects: [] as number[] }) => moodOf({ time, shot, status: { event: null, battle: null, brawls: [], sea: { fight: null }, ...more } as unknown as TownStatus });
   const event = { name: 'Fishing derby', command: '!fish', places: [], startsAt: 100 } as TownStatus['event'];
 
   it('makes way for a countdown, then plays the event its own tune', () => {
@@ -193,6 +193,15 @@ describe('the music', () => {
     expect(at(50, fight('fight'))).toEqual({ kind: 'town' });
     // An event's countdown matters more.
     expect(at(95, { ...fight('fight'), event }, there)).toEqual({ kind: 'hush' });
+  });
+
+  it('strikes up a shanty for a fight at sea, but only on board', () => {
+    const fight = (phase: string) => ({ sea: { fight: { phase } } }) as unknown as Partial<TownStatus>;
+    const there = { number: 1, kind: 'sea-wide', subjects: [] };
+    expect(at(50, fight('sighted'), there)).toEqual({ kind: 'event', tune: 'sea', part: 'waiting' });
+    expect(at(50, fight('fight'), there)).toEqual({ kind: 'event', tune: 'sea', part: 'whole' });
+    expect(at(50, fight('over'), there)).toEqual({ kind: 'hush' });
+    expect(at(50, fight('fight'))).toEqual({ kind: 'town' });
   });
 });
 

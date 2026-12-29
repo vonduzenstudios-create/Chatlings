@@ -77,7 +77,8 @@ describe('a meal', () => {
     // Eve may have had some soup by herself.
     eve.fedUntil = -Infinity;
     const start = [dan, eve].map((c) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0));
-    sim.tick(4 * 60);
+    // Not so long that it gets late and one of them goes to bed.
+    sim.tick(3 * 60);
     const [d, e] = [dan, eve].map((c, i) => (c.progress.Toughness ?? 0) + total(c.skills.Toughness ?? 0) - start[i]);
     expect(d / e).toBeCloseTo(1.24, 2);
     sim.tick(FED_FOR);

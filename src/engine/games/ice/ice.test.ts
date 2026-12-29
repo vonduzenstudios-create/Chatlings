@@ -67,7 +67,7 @@ describe('thin ice', () => {
     sim.tick(WON_FOR + 4);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     // Nobody was left in the water.
-    expect(sim.characters.every((c) => c.z < SHORE_Z + 25 && c.y > -1.4)).toBe(true);
+    expect(sim.characters.every((c) => c.voyage || c.z < SHORE_Z + 25 && c.y > -1.4)).toBe(true);
   });
 
   it('is all over the ice before the way back breaks up', () => {

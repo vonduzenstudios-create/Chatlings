@@ -18,8 +18,8 @@ import { Yard, type SavedYard, type YardStatus } from './yard';
 
 /** Seconds that a ship waits for more people, at least and at most. */
 const CALLS: [number, number] = [22, 78];
-/** Residents help out until a crew is about this large. */
-const FEWEST = 8;
+/** Residents help out until a crew is about this large: for players, and when they go by themselves. */
+const FEWEST = 8, AMONG_THEMSELVES = 5;
 /** How likely trouble is on the way out, and how far along it waits, in metres. */
 const TROUBLE = 0.75, TROUBLE_AT: [number, number] = [135, 190];
 /** A beast only comes for a ship that is worth it. */
@@ -69,7 +69,7 @@ export interface SeaTown {
 }
 
 /** What there is to see of a ship when the cameras are called to it. */
-export type Scene = 'launch' | 'departure' | 'trouble' | 'arrival' | 'won' | 'sunk';
+export type Scene = 'launch' | 'departure' | 'trouble' | 'arrival' | 'won' | 'robbed' | 'sunk';
 
 export interface SeaStatus {
   ships: (ShipStatus & { stage: Ship['stage']; crew: number; captain: string | null })[];
@@ -178,12 +178,15 @@ export class Sea {
     const calling = this.ships.find((s) => s.stage === 'calling');
     if (!calling) {
       if (!waiting.length) return;
+      const fewest = waiting.some((c) => c.userId) ? FEWEST : AMONG_THEMSELVES;
+      // Residents don't all go to sea at once, or the town would be empty.
+      if (fewest < FEWEST && this.ships.some((s) => s.crew.length)) return;
       // The smallest ship that they all fit on, or else the largest one there.
       const free = this.ships.filter((s) => s.stage === 'moored' && !s.retires).sort((a, b) => room(a) - room(b));
-      const coming = waiting.length + this.onTheWay(), ship = free.find((s) => room(s) >= Math.max(coming + 2, FEWEST + 2)) ?? free.at(-1);
+      const coming = waiting.length + this.onTheWay(), ship = free.find((s) => room(s) >= Math.max(coming, fewest) + 2) ?? free.at(-1);
       if (!ship) return;
       this.setStage(ship, 'calling');
-      for (let n = coming; n < Math.min(FEWEST, room(ship)) && town.volunteer(CALLS[1] - 3); n++);
+      for (let n = coming; n < Math.min(fewest, room(ship)) && town.volunteer(CALLS[1] - 3); n++);
       return;
     }
     const age = time - calling.since;
@@ -549,7 +552,13 @@ export class Sea {
     for (const { c } of packs) town.packs.lose(c, end.lost);
     for (const { c } of ship.crew) town.earn(c, FIGHT_XP / 4);
     town.announce(name, `${end.over} ${ship.name}${packs.length ? ` and ${end.took} ${packs.length === 1 ? 'a pack' : `${packs.length} packs`}` : ''}`, PRIORITY.big);
-    if (!fight.sinks) return;
+    if (!fight.sinks) {
+      town.moment({
+        kind: 'ship', score: 86, subjects: best.slice(0, 5).map((s) => s.c.id), place: 'At sea', caption: `${name} ${end.over} ${ship.name}`,
+        title: { text: `${name} ${end.over} ${ship.name}`, note: packs.length ? `and ${end.took} ${packs.length === 1 ? 'a pack' : `${packs.length} packs`}` : 'and found nothing to take' }, ship: { id: ship.id, what: 'robbed' },
+      });
+      return;
+    }
     ship.sunkAt = town.time;
     this.setStage(ship, 'sinking');
     town.moment({ kind: 'ship', score: 88, subjects: best.slice(0, 5).map((s) => s.c.id), place: 'At sea', caption: `${ship.name} is going down`, title: { text: `${ship.name} is lost`, note: 'Every hand for the shore' }, ship: { id: ship.id, what: 'sunk' } });
@@ -638,7 +647,7 @@ export class Sea {
     town.announce(name!, `slides into the water, a brand-new ${HULLS[type].name}`, PRIORITY.big);
     const star = thanked[0];
     if (star) town.moment({
-      kind: 'ship', score: 89, subjects: [...new Set([...there, star])].slice(0, 5).map((c) => c.id), place: 'The shipyard', caption: `${name} slides into the water`,
+      kind: 'ship', score: 96, subjects: [...new Set([...there, star])].slice(0, 5).map((c) => c.id), place: 'The shipyard', caption: `${name} slides into the water`,
       title: { text: name!, note: `A brand-new ${HULLS[type].name}, built by ${star.name}${thanked.length > 1 ? ` and ${thanked.length - 1} ${thanked.length === 2 ? 'other' : 'others'}` : ''}` }, ship: { id: ship.id, what: 'launch' },
     });
     yard.begin(this.ships.map((s) => s.type));

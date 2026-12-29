@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -365,6 +365,17 @@ export const TUNES: Tune[] = [
     leads: ['celesta', 'clarinet', 'glockenspiel'], bass: { by: 'pizzicato', style: 'waltz' },
     backing: [{ by: 'harp', style: 'waltz' }, { by: 'strings', style: 'pad' }], counter: ['strings', 'flute'],
     beat1: { triangle: '3.....' }, beat2: { triangle: '3...2.', brush: '..3.3.', bassDrum: '3.....' },
+  },
+  {
+    id: 'sea', title: 'All Hands and One Bucket', when: 'sea', bpm: 128, beat: 3, bar: 6, form: 'AABA',
+    sections: {
+      A: { chords: 'Dm | Dm | C | Dm | Dm | F | Gm A7 | Dm', melody: 'D4:2 D4 F4:2 A4 | A4:2 G4 F4:3 | E4:2 E4 G4:2 C5 | A4:3 D4:3 | D4:2 F4 A4:2 D5 | C5:2 A4 F4:3 | G4:2 Bb4 A4:2 C#4 | D4:4 r:2' },
+      B: { chords: 'Bb | F | C | Dm | Bb | F | E7 | A7', melody: 'D5:3 F5:2 D5 | C5:2 A4 F4:3 | E4:2 G4 C5:2 E5 | D5:3 A4:3 | Bb4:2 D5 F5:2 D5 | C5:2 F5 A5:3 | G#5:2 E5 D5:2 B4 | C#5:3 E5:3' },
+    },
+    leads: ['accordion', 'fiddle', 'horns'], bass: { by: 'tuba', style: 'jig' },
+    backing: [{ by: 'accordion', style: 'jig' }, { by: 'strings', style: 'pad' }], counter: ['choir', 'trombone'], answers: ['fiddle'],
+    // Everybody pulls on the first beat.
+    beat1: { taikoLow: '6.....', bassDrum: '4..3..' }, beat2: { taikoLow: '7..4..', taiko: '....34', bassDrum: '5..4..', tambourine: '3.23.2' },
   },
   {
     id: 'chairs', title: 'Nobody Sit Down', when: 'chairs', bpm: 144, beat: 2, bar: 8, swing: 0.2, form: 'AABA',

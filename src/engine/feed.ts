@@ -306,7 +306,7 @@ function stranger(id: number): Person {
   };
 }
 
-function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
+function poseOf(c: Character, { time, woodland, packs, sea }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
   if (c.voyage) return c.voyage.pose;
@@ -329,8 +329,8 @@ function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     case 'cook': return 'cook';
-    // Building ships looks much like tying up a pack: they go at it with a hammer.
-    case 'ship': return 'hammer';
+    // Until there is a ship on the slip again, there is nothing to hammer on.
+    case 'ship': return sea.yard.busy ? 'hammer' : 'stand';
     case 'sail': return c.spot?.place === 'depot' ? 'pack' : 'stand';
     case 'pack': return c.spot?.place === 'depot' ? 'pack' : c.pack ? 'sell' : 'stand';
     case 'eat': return c.spot?.sit ? 'sit' : 'eat';

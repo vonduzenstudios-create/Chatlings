@@ -85,7 +85,7 @@ export class StreamScreen implements StreamUi {
       this.caption.update(state.main);
       this.alt.update(state.alt);
       this.events.update(state);
-      this.stage.classList.toggle('has-boss', this.boss.update(state.board?.bar ?? null));
+      this.stage.classList.toggle('has-boss', this.boss.update(state.board?.bar ?? state.foe));
       this.stage.classList.toggle('has-title', this.title.update(state.title));
     }
     // Every frame, because a health bar has to drop when the blow lands.

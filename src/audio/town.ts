@@ -2,6 +2,7 @@ import type { Scene } from '../engine';
 import type { Person } from '../engine/feed';
 import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
+import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
 import { CREAKS } from '../engine/sim/woodland';
@@ -196,7 +197,7 @@ export class TownSounds {
     }
   }
 
-  private rested(what: string, seconds: number): boolean {
+  rested(what: string, seconds: number): boolean {
     if ((this.rests.get(what) ?? 0) > this.now) return false;
     this.rests.set(what, this.now + seconds);
     return true;
@@ -598,10 +599,14 @@ export function soundOf(weapon: ItemId): OneShot {
 const onPlot = (p: { x: number; z: number; w: number; d: number }, x: number, z: number) => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2;
 
 /** What someone is walking on. */
-export function groundUnder({ x, y = 0, z }: { x: number; y?: number; z: number }, game?: string): 'iceStep' | 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
+export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: number; z: number; aboard?: number | null }, game?: string): 'iceStep' | 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
   // The stage of musical chairs, high over the square.
   if (game === 'chairs' && y > 20) return 'wood';
+  // Decks, and the jetties at both ends of the crossing.
+  if (aboard !== null) return 'wood';
   if (z > 150) return 'grass';
+  if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
+  if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
   if (onPlatform(x, z)) return 'wood';
