@@ -23,7 +23,7 @@ export interface Contest extends EventBase {
   wonWith: (n: number) => string;
 }
 
-/** The battle in src/engine/arena. It begins in the town square's sky, and lasts until one fighter is left. */
+/** The battle in src/engine/arena. It begins with an airship over the town square, and lasts until one fighter is left. */
 export interface ArenaEvent extends EventBase { kind: 'arena' }
 
 /** A game with rules of its own, from src/engine/games. Its id is the game's. It lasts until somebody has won. */
