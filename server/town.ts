@@ -3,7 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { LocalFeed } from '../src/engine/feed';
 import { Sim } from '../src/engine/sim/sim';
 import { packPlaces, type PageMessage, type Place, type TownMessage } from '../src/engine/wire';
-import type { ChatSource, TownApi } from '../src/shared';
+import { RESIDENTS, type ChatSource, type TownApi } from '../src/shared';
 
 const TICK_MS = 50;
 const SEND_MS = 100;
@@ -15,7 +15,7 @@ const MAX_BACKLOG = 4_000_000;
 
 /** The town itself: it keeps living whether or not anybody is watching. */
 export class Town {
-  readonly sim = new Sim({ seed: Date.now() });
+  readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
   private feed = new LocalFeed(this.sim);
   /** Differs every time the town starts. */
   readonly run = `${Date.now()}`;
