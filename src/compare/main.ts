@@ -45,7 +45,9 @@ const corners = new THREE.ShaderMaterial({
   vec3 spot(vec2 p) { float z = away(p); return vec3((p * 2. - 1.) * lens * z, -z); }
   void main() {
     vec3 p = spot(u);
-    if (-p.z > 70.) { gl_FragColor = vec4(1.); return; }
+    // Too small to see any further away.
+    float gone = smoothstep(18., 38., -p.z);
+    if (gone >= 1.) { gl_FragColor = vec4(1.); return; }
     // The way the surface faces, from whichever neighbour is on the same thing.
     vec3 l = p - spot(u - vec2(texel.x, 0.)), r = spot(u + vec2(texel.x, 0.)) - p, d = p - spot(u - vec2(0., texel.y)), t = spot(u + vec2(0., texel.y)) - p;
     vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(t.z) ? d : t));
@@ -58,7 +60,7 @@ const corners = new THREE.ShaderMaterial({
       float q = length(v);
       dark += max(0., dot(v, n) / (q + .001) - .1) * smoothstep(REACH * 1.3, REACH * .3, q);
     }
-    gl_FragColor = vec4(vec3(clamp(1. - dark / 14. * 1.9, 0., 1.)), 1.);
+    gl_FragColor = vec4(vec3(clamp(1. - dark / 14. * 1.9 * (1. - gone), 0., 1.)), 1.);
   }`,
 });
 /** Puts that shade on the picture, smoothed over four by four points of the same thing. */
@@ -93,7 +95,7 @@ function lens() {
   if (post && post.target.width === w && post.target.height === h) return post;
   if (post) { post.composer.renderTarget1.dispose(); post.composer.renderTarget2.dispose(); post.composer.passes.forEach((p) => p.dispose()); post.target.dispose(); post.dark.dispose(); }
   const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }), dark = new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { depthBuffer: false });
-  target.depthTexture = new THREE.DepthTexture(w, h);
+  target.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.1, 0.4, 1));
   composer.addPass(new OutputPass());
@@ -138,7 +140,7 @@ function draw(which: Which, from: number, to: number) {
   const side = which === 'today' ? today : better, before = renderer.info.render.triangles;
   side.light(hour(), time, camera);
   if (side === better) better.shine(renderer, state.time === 'day' ? 1 : 2, orbit.at, orbit.far * 1.6);
-  side.prepare(camera, height);
+  side.prepare(camera, height * renderer.getPixelRatio());
   renderer.setScissorTest(true);
   renderer.setScissor(from, 0, to - from, height);
   if (side === better && better.better) {

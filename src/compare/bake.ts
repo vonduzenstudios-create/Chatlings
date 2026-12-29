@@ -68,7 +68,9 @@ const jobs: Record<string, () => void | Promise<void>> = {
     const full = join(...all.map(([, s]) => s));
     const MIDDLE: typeof SHARE = { head: [0.14, 0.004], details: [0.3, 0.004], hair: [0.12, 0.01] };
     save('person_1', join(...all.map(([n, s]) => simpler(s, ...(MIDDLE[n] ?? [0.04, 0.01])))));
-    save('person_2', simpler(full, 0.02, 0.05));
+    // From afar the eyes and the smile matter most.
+    const FAR: typeof SHARE = { head: [0.03, 0.02], details: [0.11, 0.02], hair: [0.03, 0.04] };
+    save('person_2', join(...all.map(([n, s]) => simpler(s, ...(FAR[n] ?? [0.012, 0.04])))));
     save('person_3', simpler(full, 0.004, 0.3));
   },
   house: model('house', Town.house), stall: model('stall', Town.stall), lamp: model('lamp', Town.lamp), bench: model('bench', Town.bench),
