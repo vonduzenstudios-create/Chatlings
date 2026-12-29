@@ -3,6 +3,7 @@ import { BEAST, type BeastClip } from '../../../models/catalogue';
 import { BLOWS } from '../../arena/battle';
 import { SHOTS } from '../../arena/weapons';
 import { between, pick, pickWeighted } from '../../sim/rng';
+import { landsCharge, summonToCharge, THROW_TAKES } from '../../taming/summons';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
 import { WATCHTOWER_HURTS } from '../../sim/projects';
@@ -69,6 +70,9 @@ const SPOTS_EVERY = 0.5;
 const SEA = -0.5, NECK = 1.15;
 const BODY = 0.7;
 const CELL = 1.2;
+
+/** What a mob does to the beast, for each point of health it would cost a person. */
+const CHARGE = BLOW / 9;
 
 const metres = (n: number) => `${Math.round(n)} metres`;
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -152,7 +156,7 @@ export class BeastAttack implements Game {
     if (medic) this.medics++;
     this.all.push({
       p, medic, patient: null, revived: 0, cold: false, task: 'watch', since: time, until: time + OPENING + random() * 1.1, aim, post: distant ? farPost(random, 0, 1) : nearPost(random, this.near), legs: between(random, 4.1, 5.2),
-      damage: 0, landsAt: 0, leavesAt: 0, flight: null, furthest: 0, thrown: 0, seat: -1, push: { x: 0, z: 0 },
+      charged: p.c.mobs.length === 0, damage: 0, landsAt: 0, leavesAt: 0, flight: null, furthest: 0, thrown: 0, seat: -1, push: { x: 0, z: 0 },
     });
     if (distant) this.distant++; else this.near++;
     const before = this.most;
@@ -467,6 +471,8 @@ export class BeastAttack implements Game {
   private act(d: Defender, b: Placed, dt: number) {
     const { host } = this, { p } = d, { c } = p, { time, random } = host;
     p.speed = 0;
+    const charge = landsCharge(c, time);
+    if (charge) this.land(d, charge.harm * CHARGE);
     switch (d.task) {
       case 'watch': {
         const age = time - this.partAt;
@@ -496,7 +502,15 @@ export class BeastAttack implements Game {
         p.pose = d.aim ? 'stand' : Math.sin(time * 0.9 + c.id * 2.4) > 0.8 ? 'cheer' : 'guard';
         if (time < d.until || this.part === 'rise') break;
         if (d.medic && this.help(d)) break;
-        if (d.aim) {
+        if (!d.charged && random() < 0.3) {
+          d.charged = true;
+          // At whichever leg is nearest.
+          const l = LIMBS.map((m) => toWorld(b, m.x, m.z)).reduce((m, n) => (far(n, c) < far(m, c) ? n : m)), k = 1 - (LIMB_R + 0.4) / Math.max(LIMB_R + 0.4, far(l, c));
+          const x = c.x + (l.x - c.x) * k, z = c.z + (l.z - c.z) * k;
+          summonToCharge(c, time, { x, y: floorAt(x, z), z }, null);
+          this.set(d, 'summon', time + THROW_TAKES);
+          p.pose = 'throw';
+        } else if (d.aim) {
           const { takes, leaves } = SHOTS[d.aim.pose];
           this.set(d, 'shoot', time + takes);
           d.leavesAt = time + leaves;
@@ -504,6 +518,9 @@ export class BeastAttack implements Game {
         } else this.set(d, 'dash', time + 2.5);
         break;
       }
+      case 'summon':
+        if (time >= d.until) this.set(d, 'ready', time + between(random, 0.5, 1.5));
+        break;
       case 'dash': {
         const l = LIMBS[(d.post as { limb: number }).limb], limb = toWorld(b, l.x, l.z);
         p.pose = 'run';

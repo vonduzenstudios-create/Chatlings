@@ -3,6 +3,7 @@ import { BLOWS } from '../arena/battle';
 import type { Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
 import { winChance } from '../sim/skills';
+import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
 import { turnTo } from '../sim/turn';
 import type { Blocker, World } from '../sim/world';
 import { Ground, type Point } from './ground';
@@ -51,6 +52,8 @@ const HEALTH = 100;
 /** Distance between the two, on guard and when a blow is on its way. */
 const APART = 1.55, CLOSE = 1.12;
 const DRIFT = 1;
+/** Seconds into a fight before a mob gets its one turn. */
+const CHARGES = [5, 20] as const;
 
 type Task =
   /** Trading blows, or about to. */
@@ -61,7 +64,7 @@ type Task =
   /** Going back to where they were. */
   | 'leaving';
 
-export type BrawlPose = 'stand' | 'walk' | 'run' | 'argue' | 'guard' | 'punch' | 'kick' | 'hit' | 'down' | 'out-cold' | 'get-up' | 'cheer' | 'hide' | 'film' | 'egg-on' | 'sob';
+export type BrawlPose = 'stand' | 'walk' | 'run' | 'argue' | 'guard' | 'punch' | 'kick' | 'throw' | 'hit' | 'down' | 'out-cold' | 'get-up' | 'cheer' | 'hide' | 'film' | 'egg-on' | 'sob';
 
 /** Someone who has been caught up in a fight. While this exists it owns where they are; what they were doing waits for them. */
 export interface Role {
@@ -94,6 +97,8 @@ interface Fighter {
   /** When the blow under way connects, or 0. */
   landsAt: number;
   busyUntil: number;
+  /** When they let their mob out. Never for those who have none. */
+  chargeAt: number;
 }
 
 export interface Brawl {
@@ -184,7 +189,7 @@ export class Brawls {
     const [left, other] = right(a) <= right(b) ? [a, b] : [b, a];
     const fighter = (c: Character, side: -1 | 1): Fighter => ({
       role: this.involve(c, brawl, 'fighter'), side, health: HEALTH, form: between(random, 0.88, 1.14) * (1 + c.temperament.bold / 900),
-      strikeAt: 0, landsAt: 0, busyUntil: 0,
+      strikeAt: 0, landsAt: 0, busyUntil: 0, chargeAt: c.mobs.length ? between(random, ...CHARGES) : Infinity,
     });
     brawl.fighters = [fighter(left, -1), fighter(other, 1)];
     for (const f of brawl.fighters) f.role.way = this.wayToFight(brawl, f);
@@ -342,10 +347,20 @@ export class Brawls {
     for (const f of b.fighters) {
       if (f.landsAt && time >= f.landsAt) this.connect(b, f, time);
       if (b.phase !== 'fight') return;
-      const { role } = f;
+      const { role } = f, charge = landsCharge(role.c, time);
+      if (charge) this.hurt(b, f, charge.harm * between(random, 0.7, 1.3), time);
+      if (b.phase !== 'fight') return;
       if (time < f.busyUntil) continue;
       role.pose = 'guard';
       const other = this.against(b, f);
+      if (lasted > f.chargeAt && !other.landsAt && !other.role.c.summon) {
+        f.chargeAt = Infinity;
+        summonToCharge(role.c, time, other.role.c, other.role.c.id);
+        role.pose = 'throw';
+        f.busyUntil = time + THROW_TAKES;
+        f.strikeAt = f.busyUntil + between(random, 0.4, 1);
+        continue;
+      }
       if (time < f.strikeAt) continue;
       // They mostly take turns. Now and then both swing at once.
       if (other.landsAt && random() < 0.85) { f.strikeAt = time + between(random, 0.25, 0.6); continue; }
@@ -374,8 +389,14 @@ export class Brawls {
     // Skill tilts the odds but never decides them.
     if (random() > 0.4 + 0.36 * odds) return;
     const nasty = time - b.phaseAt > BRAWL_TIMING.long ? 1.8 : 1;
-    const tough = 1 + host.skill(o.role.c, 'Toughness') / 1200;
-    o.health -= (between(random, 5, 19) * nasty * f.form * (0.75 + odds / 2)) / (o.form * tough);
+    this.hurt(b, f, between(random, 5, 19) * nasty * (0.75 + odds / 2), time);
+  }
+
+  /** The other one takes a blow, from a fist or from somebody's goat. */
+  private hurt(b: Brawl, f: Fighter, harm: number, time: number) {
+    const { random } = this.host, o = this.against(b, f);
+    const tough = 1 + this.host.skill(o.role.c, 'Toughness') / 1200;
+    o.health -= (harm * f.form) / (o.form * tough);
     b.driftTo = Math.max(-DRIFT, Math.min(DRIFT, b.driftTo + o.side * 0.24));
     if (o.health <= 0) { this.knockOut(b, o); return; }
     // Knocked off balance, unless their own blow is already on its way.
@@ -397,6 +418,7 @@ export class Brawls {
     b.winner = winner.side === -1 ? 0 : 1;
     this.begin(loser.role, 'out', between(random, ...BRAWL_TIMING.out));
     loser.role.pose = 'down';
+    callBack(l, time);
     w.fightsWon++;
     l.fightsLost++;
     if (random() < PURSE.chance) {

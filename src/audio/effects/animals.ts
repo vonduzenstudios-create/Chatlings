@@ -1,6 +1,6 @@
 import { add, decay, filter, layer, mix, noise, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 
-/** Dogs, cats and birds. Like everybody else in town, they are made from scratch. */
+/** Dogs, cats, birds and what lives in the meadow. Like everybody else in town, they are made from scratch. */
 
 const TAU = Math.PI * 2;
 /** What a throat puts out before the mouth shapes it: every overtone, the high ones weaker. */
@@ -58,6 +58,43 @@ const peep = (r: Rng) => layer(0.6, ...Array.from({ length: 2 + Math.floor(r() *
 const coo = () => layer(1.5, ...([[0, 0.24, 330], [0.3, 0.62, 372], [1, 0.32, 318]] as const).map(([at, long, hz]): [Sound, number, number] => [
   tone(long, (t) => hz * (1 + 0.05 * Math.sin((t / long) * Math.PI)), (t) => swell(t, 0, long) * (0.72 + 0.28 * Math.sin(t * TAU * 24)), (p) => Math.sin(p * TAU) + 0.2 * Math.sin(p * TAU * 2)), at, 0.9]));
 
+/** Sheep and goats shake their voices, about eleven times a second. */
+function bleat(r: Rng, hz: number, long: number, shake: number): Sound {
+  const at = hz * (0.95 + r() * 0.1), beat = 10 + r() * 3;
+  const voice = tone(long, (t) => at * (1 + 0.06 * Math.sin((t / long) * Math.PI) + shake * 0.07 * Math.sin(t * TAU * beat)), (t) => swell(t, -0.03, long) ** 0.6 * (1 - shake * (0.5 + 0.5 * Math.sin(t * TAU * beat))), buzz);
+  return layer(long + 0.2, [mouth(add(voice, shape(noise(long, r), (t) => swell(t, 0, long) * 0.1)), hz * 2.4, hz * 5), 0, 1.2]);
+}
+
+function oink(r: Rng): Sound {
+  const count = 2 + Math.floor(r() * 2), out = silence(count * 0.24 + 0.3);
+  for (let i = 0; i < count; i++) {
+    // Mostly nose: noise that flaps about thirty times a second.
+    const long = 0.13 + r() * 0.07, hz = 150 + r() * 40, flap = (t: number) => 0.4 + 0.6 * Math.max(0, Math.sin(t * TAU * 34));
+    add(out, mouth(add(tone(long, (t) => hz * (1 + 0.9 * (t / long)), (t) => swell(t, -0.01, long) * flap(t), buzz), shape(noise(long, r), (t) => swell(t, 0, long) * flap(t) * 0.7)), 480, 1250), i * 0.23 + r() * 0.03, 1.3 - i * 0.2);
+  }
+  return out;
+}
+
+function yip(r: Rng): Sound {
+  const one = (hz: number) => mouth(tone(0.12, (t) => hz * (0.8 + 0.5 * Math.sin((t / 0.12) * Math.PI)), (t) => swell(t, -0.01, 0.12), buzz), 1300, 2700);
+  return layer(0.8, [one(720 + r() * 80), 0, 0.9], [one(800 + r() * 80), 0.17, 1], [one(760), 0.34, 0.6]);
+}
+
+/** A bear cub, complaining. */
+const cub = (r: Rng) => {
+  const long = 0.7 + r() * 0.3, hz = 170 + r() * 40, rough = (t: number) => 0.6 + 0.4 * Math.sin(t * TAU * 31);
+  return layer(long + 0.2, [mouth(add(tone(long, (t) => hz * (0.85 + 0.4 * Math.sin((t / long) * Math.PI)), (t) => swell(t, -0.05, long) * rough(t), buzz), shape(noise(long, r), (t) => swell(t, 0, long) * rough(t) * 0.25)), 420, 1000), 0, 1.4]);
+};
+
+/** Down from the top of its voice with a flutter, and a few bells behind it. */
+const whinny = (r: Rng) => {
+  const long = 1.25, top = 1150 + r() * 120;
+  const voice = tone(long, (t) => top * (1 - 0.52 * (t / long)) * (1 + 0.09 * Math.sin(t * TAU * 11)), (t) => swell(t, -0.05, long) * (0.65 + 0.35 * Math.sin(t * TAU * 11)), buzz);
+  return layer(2.2, [mouth(voice, 1100, 2500), 0, 0.9], ...[1568, 2093, 2637, 3136].map((hz, i): [Sound, number, number] => [tone(0.9, () => hz, (t) => decay(t, 0.28, 0.004)), 0.25 + i * 0.13, 0.09]));
+};
+
+const rabbit = (r: Rng) => layer(0.4, ...[0, 0.11].map((at): [Sound, number, number] => [tone(0.07, (t) => 1500 + r() * 6 + 700 * (t / 0.07), (t) => swell(t, 0, 0.07)), at, 0.45]));
+
 export const ANIMAL_SOUNDS = {
   /** The scrapyard's guard dog. */
   dogSnore: { versions: 3, make: dogSnore },
@@ -70,4 +107,11 @@ export const ANIMAL_SOUNDS = {
   quack: { versions: 3, make: quack },
   peep: { versions: 3, make: peep },
   coo: { versions: 1, make: coo },
+  baa: { versions: 4, make: (r) => bleat(r, 235, 0.75 + r() * 0.3, 0.75) },
+  bleat: { versions: 4, make: (r) => bleat(r, 390, 0.5 + r() * 0.3, 0.95) },
+  oink: { versions: 4, make: oink },
+  yip: { versions: 3, make: yip },
+  cub: { versions: 3, make: cub },
+  whinny: { versions: 2, make: whinny },
+  rabbit: { versions: 3, make: rabbit },
 } satisfies Record<string, { versions: number; make: (r: Rng) => Sound }>;

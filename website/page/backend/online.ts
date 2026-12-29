@@ -1,5 +1,5 @@
 import { AuthClient } from '@supabase/auth-js';
-import { isToolMetal, GOODS, ITEMS, LANDS, MATERIALS, SLOTS, TOOL_KINDS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
+import { isToolMetal, GOODS, ITEMS, LANDS, MATERIALS, MOBS, SLOTS, TOOL_KINDS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import { withFeatures } from '../../../src/models/people/looks';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
@@ -151,6 +151,7 @@ function known(view: CharacterView): CharacterView {
     tools: Object.fromEntries(Object.entries(view.tools ?? {}).filter(([kind, t]) => TOOL_KINDS.some((k) => k === kind) && isToolMetal(t?.metal))),
     makers: view.makers ?? {},
     fed: view.fed ?? null,
+    mobs: (view.mobs ?? []).filter((m) => Object.hasOwn(MOBS, m.kind)),
     owned: view.owned.filter(isKnown),
   };
 }

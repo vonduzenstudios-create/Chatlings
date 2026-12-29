@@ -13,6 +13,8 @@ export type Task =
   | 'ready'
   /** In for a blow, and back out again. */
   | 'dash' | 'strike' | 'shoot'
+  /** Throwing an orb, with a mob in it. */
+  | 'summon'
   /** Through the air, flat on the ground, and up again. */
   | 'fly' | 'lie' | 'rise'
   /** Knocked back a step, or blown away by a roar. */
@@ -43,6 +45,8 @@ export interface Defender {
   /** Everybody runs at their own speed. */
   legs: number;
   damage: number;
+  /** Their mob has had its turn, or they have none. */
+  charged: boolean;
   /** When the blow or the shot under way does its harm, or 0. */
   landsAt: number;
   /** When a shot leaves the hand, or 0. */

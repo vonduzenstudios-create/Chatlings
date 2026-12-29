@@ -1,5 +1,7 @@
 import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
-import type { Appearance, ItemId, Slot } from '../../../src/shared';
+import { MOB_LOOKS, type Appearance, type ItemId, type Mob, type Slot } from '../../../src/shared';
+import { Herd } from '../../../src/models/animals';
+import { ANIMALS } from '../../../src/models/catalogue';
 import { createFigure, createItem, type Figure } from '../../../src/models/figure';
 
 const SIZE = 192;
@@ -56,6 +58,31 @@ export function thumbnail(slot: Slot, item: ItemId | null, appearance: Appearanc
     // Seen from a little above, so depth adds to the height.
     const reach = (Math.max(size.x, size.y * Math.cos(TILT) + size.z * Math.sin(TILT)) / 2) * 1.12;
     picture = shoot(object, { reach, at: middle }, TILT);
+  }
+  cache.set(key, picture);
+  return picture;
+}
+
+let herd: Herd | undefined;
+
+/** A picture of somebody's mob. */
+export function mobPicture({ kind, look: any }: Pick<Mob, 'kind' | 'look'>): string | null {
+  const look = any % MOB_LOOKS;
+  const key = `mob ${kind} ${look}`;
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  studio ??= studio === undefined ? openStudio() : null;
+  let picture: string | null = null;
+  if (studio) {
+    herd ??= new Herd();
+    const one = herd.add(kind, look), { h } = ANIMALS[kind];
+    herd.setTransform(one, 0, 0, 0, 0.85);
+    herd.pose(one, 'idle', 0);
+    herd.update(0);
+    herd.prepare();
+    // Lying lengthwise, most of them are a good deal longer than they are tall.
+    picture = shoot(herd.object, { reach: h * 0.8, at: new Vector3(0, h * 0.5, 0) }, 0.2);
+    herd.setVisible(one, false);
   }
   cache.set(key, picture);
   return picture;
