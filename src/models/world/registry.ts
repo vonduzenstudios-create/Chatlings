@@ -1,4 +1,5 @@
 import { cheeseArch } from './cheese';
+import * as Mountain from './cheeseMountain';
 import { hurdle, trackArch } from './track';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
@@ -149,6 +150,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   anvil: { build: P.anvil },
   banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
   cheese_arch: { build: cheeseArch },
+  cheese_keep: { build: Mountain.cheeseKeep },
+  cheese_tower: { build: Mountain.cheeseTower, variants: 4 },
+  cheese_wall: { build: Mountain.cheeseWall },
+  cheese_gate: { build: Mountain.cheeseGate },
+  cheese_span: { build: Mountain.cheeseSpan },
+  cheese_stand: { build: Mountain.cheeseStand },
+  cheese_benches: { build: Mountain.cheeseBenches },
+  cheese_lamp: { build: Mountain.cheeseLamp },
+  cheese_mouse: { build: Mountain.cheeseMouse },
+  mousetrap: { build: Mountain.cheeseTrap },
+  mousetrap_bar: { build: Mountain.trapBar },
   hurdle: { build: hurdle },
   track_arch: { build: trackArch },
   bunting: { build: P.bunting },

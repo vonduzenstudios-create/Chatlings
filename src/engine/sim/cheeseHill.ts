@@ -41,7 +41,7 @@ const SLOPES = PROFILE.map(([s, y], i) => {
 });
 
 function middle(s: number): number {
-  const i = Math.max(1, Math.min(PROFILE.length - 1, PROFILE.findIndex(([at]) => at >= s)));
+  const next = PROFILE.findIndex(([at]) => at >= s), i = next < 0 ? PROFILE.length - 1 : Math.max(1, next);
   const [a, b] = [PROFILE[i - 1], PROFILE[i]], w = b[0] - a[0], t = Math.max(0, Math.min(1, (s - a[0]) / w)), t2 = t * t, t3 = t2 * t;
   let y = (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * w * SLOPES[i - 1] + (3 * t2 - 2 * t3) * b[1] + (t3 - t2) * w * SLOPES[i];
   for (const h of HILL.humps) y += 0.75 * Math.exp(-(((s - h) / 2.2) ** 2));
@@ -61,9 +61,16 @@ export function onHill(s: number, u: number): Vec3 & { heading: number } {
   return { x: p.x - Math.cos(a) * u, y: hillHeight(s, u), z: p.z + Math.sin(a) * u, heading: a };
 }
 
-/** How far outside the grass the slope takes to meet the mountain. */
-const EDGE = 20;
-const REACH = HILL.half + EDGE;
+/** The same for places that are off the run as well, straight on beyond its ends. The height is that of the ground beside the run, not of whatever lies further out. */
+export function byHill(s: number, u: number): Vec3 & { heading: number } {
+  const from = Math.max(-SUMMIT, Math.min(LINE.length - SUMMIT, s)), p = onHill(from, u), a = p.heading;
+  return { x: p.x + Math.sin(a) * (s - from), y: hillHeight(from, Math.max(-BANK, Math.min(BANK, u))), z: p.z + Math.cos(a) * (s - from), heading: a };
+}
+
+/** The ground beside the grass keeps to the slope up to here. */
+const BANK = HILL.half + 2;
+/** How far from the middle of the slope the mountain is made of cheese. */
+const REACH = 66;
 const BOX = { x0: -184 - REACH, x1: 50 + REACH, z0: -258 - REACH, z1: -195 + REACH };
 
 /** The hill at a point of the world, or null when that is somewhere else. `d` is the distance to the middle of it, sideways or beyond its ends. */
@@ -72,7 +79,79 @@ export function hillAt(x: number, z: number): { s: number; u: number; d: number;
   const near = LINE.nearest(x, z, REACH);
   if (!near) return null;
   const s = near.s - SUMMIT, u = near.d * near.side;
-  return { s, u, d: near.d, y: hillHeight(s, Math.max(-HILL.half - 2, Math.min(HILL.half + 2, u))) };
+  return { s, u, d: near.d, y: hillHeight(s, Math.max(-BANK, Math.min(BANK, u))) };
 }
-/** 1 on the slope, 0 where the mountain has its own shape. */
-export const hillShare = (d: number) => { const t = Math.max(0, Math.min(1, (d - HILL.half - 1) / (EDGE - 1))); return 1 - t * t * (3 - 2 * t); };
+
+// --- Cheese Mountain ----------------------------------------------------------
+// Everything round the run: the castle on the summit, crags on the uphill side, terraces on the other, and the bowl at the bottom.
+
+const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Reads a height or width off a list of places along the run. */
+function along(list: readonly (readonly [s: number, v: number])[], s: number): number {
+  const i = list.findIndex(([at]) => at >= s);
+  if (i <= 0) return list[i < 0 ? list.length - 1 : 0][1];
+  const [a, b] = [list[i - 1], list[i]];
+  return mix(a[1], b[1], smooth(a[0], b[0], s));
+}
+
+/** The castle stands behind the start, on level ground as far as `r` from its middle. */
+export const CASTLE = { ...byHill(-40, 0), s: -40, r: 25 };
+/** The bowl round the finish. Its stands begin `inner` metres from the middle and end at `outer`. */
+export const BOWL = { ...byHill(190, 0), s: 190, inner: 17, outer: 30.6, rows: 13, /** Where the stands begin and end, as angles from straight down the hill. */ from: 0.62, to: 2.16 };
+/** The stands are slices of a wheel, so many on either side, each this wide as an angle. */
+export const BAYS = 7;
+export const STAND_BAY = (BOWL.to - BOWL.from) / BAYS;
+/** Their rows: how deep and how high each is, and how high the first one lies. */
+export const TIER = { deep: (BOWL.outer - 1 - BOWL.inner) / BOWL.rows, rise: 0.6, first: 1.3 } as const;
+/** The giant mousetrap below the finish: where its foot is, how far it leans back, and where the hinge of its bar is, measured up along the wood and out from it. */
+export const TRAP_AT = byHill(207.5, 0);
+export const TRAP = { lean: 0.42, hinge: 12.4, out: 0.9, thick: 1.4 } as const;
+/** The benches on the upper ledge: the middle of each, and how far from the middle of the run. */
+export const BENCHES = { at: [66, 74, 82], u: 16.4 } as const;
+/** Where arches of rock span the run, and how much room there is under them: to either side, and up to the top. */
+export const SPANS = [{ s: 57, half: 16, high: 15 }, { s: 143, half: 16, high: 15 }] as const;
+/** Where the fall of milk comes down onto the lower ledge, and the pool that it lands in. */
+export const FALL = { s: 129, wide: 7, pool: { ...byHill(129, 25.5), r: 8 } };
+
+/** Metres from the bank to the foot of the crags, on the uphill side, and how high those rise above the run. */
+const SHELF = [[0, 3], [44, 4], [62, 10], [84, 10], [94, 6], [110, 7], [120, 18], [137, 18], [147, 12], [160, 10]] as const;
+const CRAGS = [[-6, 0], [8, 5], [22, 15], [44, 19], [58, 15], [74, 12], [92, 19], [108, 24], [122, 30], [134, 28], [146, 14], [156, 5], [164, 0]] as const;
+/** How much of the mountain's own shape the downhill side takes at once, and how much in steps. */
+const STEPS = 3;
+
+/** Uneven, but always the same: -1 to 1. */
+const rough = (x: number, z: number) => (Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + Math.sin(x * 0.13 - z * 0.17) + 0.6 * Math.sin(x * 0.7 + z * 0.55)) / 2.6;
+
+/** The ground of the mountain, where `h` is what it would be without the hill. Everything near the run is made here. */
+export function cheeseMountain(x: number, z: number, h: number): number {
+  const top = Math.hypot(x - CASTLE.x, z - CASTLE.z), low = Math.hypot(x - BOWL.x, z - BOWL.z), n = rough(x, z);
+  if (top < CASTLE.r + 22) h = mix(72, h, smooth(CASTLE.r, CASTLE.r + 13, top + n * 3));
+  if (low < BOWL.outer + 30) h = mix(8, h, smooth(BOWL.outer + 4, BOWL.outer + 28, low + n * 3));
+  const hill = hillAt(x, z);
+  if (!hill) return h;
+  const { s, u, y, d } = hill, out = d - BANK;
+  if (out <= 0) return y;
+  // Level all round the bowl and the castle, which takes over from the slope there.
+  const own = smooth(172, 158, s) * smooth(-26, -8, s);
+  // Beyond those, the bank just runs out into the level ground.
+  const near = mix(y, h, smooth(0, 5, out));
+  if (u > 0) {
+    const foot = along(SHELF, s) * (1 + n * 0.12), high = along(CRAGS, s) * (1 + n * 0.22);
+    const crag = mix(near, mix(y + high * smooth(foot, foot + 4.5, out), h, smooth(foot + 12, foot + 34, out + n * 4)), own);
+    const { pool } = FALL;
+    return mix(pool.y - 0.7, crag, smooth(pool.r - 2.5, pool.r + 0.8, Math.hypot(x - pool.x, z - pool.z)));
+  }
+  // Down in terraces, and then over the edge.
+  const t = Math.min(0.999, Math.max(0, (out - 2.5 + n) / 16)) * STEPS, down = (Math.floor(t) + smooth(0.5, 1, t % 1)) / STEPS;
+  const side = mix(y, h, out > 18 ? 1 : down);
+  return mix(near, side, own);
+}
+
+/** How much of the ground here is cheese rather than ordinary rock, from 0 to 1. */
+export function cheesiness(x: number, z: number): number {
+  const castle = Math.hypot(x - CASTLE.x, z - CASTLE.z), hill = hillAt(x, z), n = rough(x * 1.7, z * 1.7) * 7;
+  // Not on the hills round the bowl, nor on the railway's side of the valley.
+  const wide = hill ? 48 - 26 * smooth(150, 175, hill.s) : 0;
+  return Math.max(1 - smooth(44, 60, castle + n), hill ? 1 - smooth(wide, wide + 14, hill.d + n) : 0) * smooth(-172, -180, z + n * 0.6);
+}

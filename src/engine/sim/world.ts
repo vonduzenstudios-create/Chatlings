@@ -14,6 +14,7 @@ import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
+import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
 import type { TreePlan } from './woodland';
@@ -505,6 +506,7 @@ export function makeWorld(seed = 7): World {
   pastDoors.slice(1).forEach((n, i) => link(pastDoors[i], n));
 
   plantGreenery({ r, put, nodes, homes, tracks });
+  buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
   return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };

@@ -5,7 +5,7 @@ import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
-import { HILL, hillAt } from '../sim/cheeseHill';
+import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
 import { CROW_FIELD } from '../sim/crowField';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
@@ -55,10 +55,11 @@ function ground(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
+  const cheeses: number[] = [];
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
-  let rock = 0;
+  let rock = 0, cheese = 0;
   const { forest, mine } = PLOTS;
   /** Colours the ground at one point, `steep` being how much it rises over a metre. */
   const paint = (x: number, z: number, steep: number) => {
@@ -76,7 +77,10 @@ function ground(): THREE.BufferGeometry {
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
     rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
     color.lerp(this_.copy(ROCKS[0]).lerp(n > 0 ? ROCKS[1] : ROCKS[2], Math.abs(noise(x * 7, z * 7))), rock);
-    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5));
+    // Cheese instead of rock. The shader paints it, with its layers and holes.
+    const made = z > -140 ? 0 : cheesiness(x, z);
+    cheese = made * Math.max(rock, smooth(0.5, 0.75, steep));
+    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5) * (1 - made));
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
     // The coast in the east.
@@ -88,6 +92,7 @@ function ground(): THREE.BufferGeometry {
     const mown = 1 - smooth(HILL.half - 0.5, HILL.half + 3, hill.d + n * 1.5);
     color.lerp(MOWN[Math.floor(hill.s / 8) & 1], mown);
     rock *= 1 - mown;
+    cheese *= 1 - mown;
   };
   const this_ = new THREE.Color();
   const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
@@ -97,6 +102,7 @@ function ground(): THREE.BufferGeometry {
     for (const [x, y, z] of corners) {
       positions.push(x, y, z);
       colors.push(color.r, color.g, color.b);
+      cheeses.push(cheese);
       const [grass, holds] = lieAt(x, z);
       lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
     }
@@ -107,9 +113,9 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Hill, so its squares are cut up into smaller ones.
+  // People run down Cheese Hill, and the cliffs round it are steep, so its squares are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && !!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {
@@ -128,6 +134,7 @@ function ground(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+  g.setAttribute('cheese', new THREE.Float32BufferAttribute(cheeses, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -443,29 +450,62 @@ export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness
   ground.mirror.value.copy(sea.uniforms.sky.value);
 }
 
+/** The holes in the cheese are balls cut out of it, one in every cube of `size` metres. Gives where in its hole a point is, and how deep it is there from 0 to 1. */
+const CHEESE_HOLES = /* glsl */ `
+      vec4 holeAt(vec3 p, float size, float most) {
+        p /= size;
+        vec3 cell = floor(p - .5);
+        vec4 found = vec4(0.);
+        for (int i = 0; i < 8; i++) {
+          vec3 c = cell + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+          vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+          float r = most * (.45 + .55 * fract(h.x * 7.3 + h.y * 3.1));
+          vec3 off = (p - c - .3 - h * .4) / r;
+          float deep = 1. - dot(off, off);
+          if (deep > found.w) found = vec4(off, deep);
+        }
+        return found;
+      }`;
+
 /** Ordinary matt ground that takes snow, puddles and leaves. `lie` says how much of it is grass, and how well snow stays. */
 /** `layer` 1 and up are drawn over flat ground of a lower layer at the same height. */
 function groundMaterial(uniforms: GroundUniforms, layer = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, polygonOffset: layer > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -layer * 3 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = `attribute vec2 lie;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvSpot = position;');
+    sh.vertexShader = `attribute vec2 lie;\nattribute float cheese;\nvarying float vCheese;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvCheese = cheese;\nvSpot = position;');
     sh.fragmentShader = /* glsl */ `
       uniform float snow, wet, litter;
       uniform vec3 grass, mirror;
       varying vec2 vLie;
+      varying float vCheese;
       varying vec3 vSpot;
       float dice(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float cloudy(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y);
       }
+      ${CHEESE_HOLES}
       ${sh.fragmentShader}`
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 place = vSpot.xz + 500.;
         float rough = cloudy(place * .55) * .65 + cloudy(place * 2.1) * .35;
         diffuseColor.rgb *= mix(vec3(1.), grass, vLie.x);
+        // Cheese Mountain, where the grass has slipped off. Its layers lie almost level.
+        vec4 hole = vec4(0.);
+        float bare = vCheese > 0. ? smoothstep(.36, .5, vCheese + (rough - .5) * .5) : 0.;
+        if (bare > 0.) {
+          float layer = vSpot.y * .3 + sin(vSpot.x * .09 + vSpot.z * .06) * .7 + (cloudy(place * .12) - .5) * 1.4;
+          float band = dice(vec2(floor(layer), 3.)), seam = smoothstep(.0, .07, fract(layer)) * smoothstep(1., .93, fract(layer));
+          vec3 paste = mix(vec3(.84, .52, .12), vec3(.98, .77, .34), band) * mix(.86, 1., seam) * (.94 + rough * .12);
+          hole = holeAt(vSpot, 10.5, .33);
+          vec4 small = holeAt(vSpot + 31., 4.6, .3);
+          if (small.w > hole.w) hole = small;
+          paste *= 1. - smoothstep(0., .5, hole.w) * .34;
+          diffuseColor.rgb = mix(diffuseColor.rgb, paste, bare);
+          hole *= bare;
+        }
         if (litter > 0.) {
           // One leaf at most in every square of 40 cm. From afar they would only flicker, so they blend into the ground.
           vec2 cell = floor(place * 2.5), in_ = fract(place * 2.5) - .5;
@@ -479,6 +519,8 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
+      // Holes are hollow, so they catch the light on their lower half.
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (hole.w > 0.) normal = normalize(normal * (.25 + hole.w) - (viewMatrix * vec4(hole.xyz, 0.)).xyz * 1.5);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet * .7 * (1. - white));')
       .replace('#include <opaque_fragment>', /* glsl */ `
         float graze = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
