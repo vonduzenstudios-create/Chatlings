@@ -50,7 +50,7 @@ const glide = (from: { eye: Vec3; at: Vec3 }, to: { eye: Vec3; at: Vec3 }, secon
 const P = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig; place: string; caption: string } {
-  const { name, stand } = BUS_STOPS[trip.stop], long = PITCH * trip.buses, side = s.random() < 0.5 ? 1 : -1;
+  const { name, stand } = BUS_STOPS[trip.stop], long = PITCH * trip.buses, side = s.random() < 0.5 ? 1 : -1, place = name[0].toUpperCase() + name.slice(1);
   switch (part) {
     case 'bus-board': return {
       // From across the street, past the open top decks, towards the front of the row.
@@ -62,11 +62,15 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
     case 'bus-there': return trip.stop === 'green' ? {
       // From across the road, over the buses. Then after everybody to what they have come for.
       rig: glide({ eye: P(stand.x + 40, 9, stand.z + 9), at: P(stand.x + 14, 4, stand.z - 7) }, { eye: P(stand.x + 31, 9, stand.z + 16), at: P(stand.x + 28, 10, stand.z - 26) }, 9, 52),
-      place: name, caption: `Everybody off at ${name}`,
+      place, caption: `Everybody off at ${name}`,
+    } : trip.stop === 'deepend' ? {
+      // From the forecourt, with everybody running past, and then up over them until the pool is in the picture.
+      rig: glide({ eye: P(stand.x + 9, 4.4, stand.z + 12), at: P(stand.x - long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x + 9, 24, stand.z + 2), at: P(stand.x - 22, 6, stand.z + 38) }, 12, 52),
+      place, caption: `Everybody off at ${name}`,
     } : {
       // From the event's side of the buses, where people run past the camera.
       rig: glide({ eye: P(stand.x - 9, 7, stand.z - 15), at: P(stand.x + long * 0.6, 1.6, stand.z) }, { eye: P(stand.x - 3, 4.2, stand.z - 13), at: P(stand.x + long * 0.4, 1.4, stand.z - 1) }, 12, 50),
-      place: name, caption: `Everybody off at ${name}`,
+      place, caption: `Everybody off at ${name}`,
     };
   }
 }

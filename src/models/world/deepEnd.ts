@@ -132,7 +132,7 @@ export function tower(s: Sculpt) {
   s.box(middle, 1, 0, 15.4, 0.6, 13.4, TEAL, { bevel: 0.1 });
   for (const k of [-1, 1]) s.at(middle - 0.4, 0, k * (half + 0.1), () => {
     s.box(0, 1.2, 0, 7.6, top - 1.9, 2.7, CREAM, { bevel: 0.35, taper: [0.86, 0.9] });
-    for (const x of [-2.6, 0, 2.6]) s.box(x * 0.94, 1.2, k * 0.12, 0.55, top + 1.2, 2.8, WHITE, { bevel: 0.16, taper: [1, 0.92] });
+    for (const x of [-2.6, 0, 2.6]) s.box(x * 0.94, 1.2, k * 0.12, 0.55, top - 1.9, 2.8, WHITE, { bevel: 0.16, taper: [1, 0.92] });
     if (s.mid) for (let y = 13.5; y < top - 4; y += 4.4) for (const x of [-1.3, 1.3]) s.at(x, y, k * 1.24, () => { s.cyl(0, 0, 0, 0.72, 0.62, 0.3, CORAL, { seg: 12 }); s.cyl(0, 0.06, 0, 0.5, 0.5, 0.27, PORT, { seg: 12 }); }, { rx: (k * Math.PI) / 2 });
     for (const [y, c] of [[11, CORAL], [22, TEAL], [top - 3.2, CORAL]] as const) s.box(0, y, 0, 8.1, 0.55, 3.1, c, { bevel: 0.12 });
   });

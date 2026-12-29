@@ -106,9 +106,11 @@ for (let row = 0; row < ROWS; row++) {
 SLOTS.sort((p, q) => Math.abs(turnBetween(HOME_A, p.a)) + (p.r - FIRST) * 0.42 - Math.abs(turnBetween(HOME_A, q.a)) - (q.r - FIRST) * 0.42);
 export const slotOf = (i: number) => SLOTS[i % SLOTS.length];
 
-/** The way from the foot of the stairs to somewhere on the deck, behind everybody's backs. */
+/** The way from the foot of the stairs to somewhere on the deck, behind everybody's backs, or down into the bowl. */
 const WALK = 48.4;
-export function upTo(a: number): At[] {
+export function upTo(a: number, inside = false): At[] {
+  // Down the wall opposite the stairs' top, and up it again. It takes good shoes.
+  if (inside) return [...upTo(Math.PI), round(Math.PI, WALK), ...[LIP, LIP - 2, LIP - 4, LIP - 6.5, LIP - 9, FLAT].map((q) => inPool(q, Math.PI))];
   const top = Math.PI, turn = turnBetween(top, a), steps = Math.floor(Math.abs(turn) / 0.3);
   return [
     { x: POOL.x, y: FORECOURT.y, z: STAIRS.foot },
@@ -224,8 +226,11 @@ export function rideAt(t: number, high: number): Ride {
 }
 /** The judges: three rubber ducks on lifeguards' chairs, on the deck in the east. */
 export const JUDGES = [-0.22, 0, 0.22].map((off) => ({ a: EAST + off, r: 48.6, y: POOL.rim + 4.2 }));
-/** Whoever has had their run waits for the others here, beside the judges. The first place is for whoever leads. */
-export const waitsAt = (i: number) => { const a = EAST + 0.42 + i * 0.045; return { ...round(a, 45.6), heading: a + Math.PI }; };
+/** Whoever has had their run waits for the others here, on the floor beside where the next one comes past, with the tower behind them. The first place is for whoever leads. */
+export const waitsAt = (i: number) => {
+  const x = POOL.x + 5 - (i ? 1.4 : 0), z = POOL.z + 10 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.3;
+  return { x, y: floorY(outOf(x, z)), z, heading: EAST };
+};
 /** Finalists on the platform, the next one at the edge. */
 export const onTower = (i: number): At => ({ x: POOL.x - TOWER.edge - 0.7 - Math.min(i, 1) * 1.7 - Math.max(0, i - 1) * 1.15, y: TOWER.top, z: LINE_Z + (i ? (i % 2 ? 1.5 : -1.5) : 0) });
 /** The lift up the north side of the tower. `k` is how far up. */

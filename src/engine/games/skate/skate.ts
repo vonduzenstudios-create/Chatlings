@@ -34,7 +34,8 @@ const BOWLS = 0.45;
 /** The most that skills do, at 1000 in all of Running, Toughness and Luck: this much less likely to be the next to fall, and to land badly. */
 const TILT = 0.3;
 /** Seconds of "four left", of the way up, and of each part of a jump. */
-const CUT = 3.6, STEPS = 1.4, LANDED = 2.6, SCORED = 3.6;
+export const STEPS = 1.4;
+const CUT = 3.6, LANDED = 2.6, SCORED = 4.2;
 export const UP = 7.4;
 /** Metres over the rim of the jumps off the tower. */
 const HIGH: [number, number] = [8, 13];
@@ -105,7 +106,7 @@ export const SKATE: GameRules = {
     return { ...round(a, r), node: host.world.spots.deepend[0].node, heading: a + Math.PI };
   },
   bus: 'deepend',
-  way: (x, z) => (outOf(x, z) < POOL.wall ? upTo(angleOf(x, z)) : z < STAIRS.foot + 6 ? [] : [{ x: LANDS.x, y: LANDS.y, z: LANDS.z }]),
+  way: (x, z) => (outOf(x, z) < FLAT ? upTo(0, true) : outOf(x, z) < POOL.wall ? upTo(angleOf(x, z)) : z < STAIRS.foot + 6 ? [] : [{ x: LANDS.x, y: LANDS.y, z: LANDS.z }]),
   start: (host, players) => new Skate(host, players),
 };
 
@@ -269,7 +270,7 @@ export class Skate implements Game {
     this.latest.length = Math.min(this.latest.length, 8);
     const left = this.riders.length - this.gone, say = this.says(r);
     if (r.c.userId || left < 12) this.host.tell(lineFor(r.c) - Number(left < 12), [r.c], say, { group: `skate-${why}`, plural: SAY_ALL[why] });
-    this.scene(why === 'bowled' || why === 'crash' ? 'crash' : 'fall', by ? [r, by] : [r], 50 + (left < 12 ? 22 : 0) + (by ? 8 : 0), `${r.c.name} ${say}`, 3);
+    this.scene(why === 'bowled' || why === 'crash' ? 'crash' : 'fall', by ? [r, by] : [r], (why === 'swept' ? 38 : 48) + (left < 12 ? 14 : 0) + (by ? 8 : 0), `${r.c.name} ${say}`, 2.2);
   }
 
   private says(r: Shredder) {
@@ -482,6 +483,9 @@ export class Skate implements Game {
     const worth = lands ? 4.9 + trick.hard * 2.7 + ((high - HIGH[0]) / (HIGH[1] - HIGH[0])) * 0.9 + looks * 1.6 : 1.4 + trick.hard * 2;
     const marks = DUCKS.map((d) => clamp(Math.round((worth + d.adds + between(random, -d.mood, d.mood)) * 2) / 2, 0, 10));
     this.jumps.push({ id: r.c.id, high, trick, lands, marks: [], total: 0 });
+    // Two of them with the same number of points would be hard to explain.
+    const sum = () => marks.reduce((a, b) => a + b, 0), up = sum() < 28.5 ? 0.5 : -0.5;
+    for (let i = 2; this.jumps.some((other) => other.id !== r.c.id && other.total === sum()); i = (i + 2) % 3) marks[i] = clamp(marks[i] + up, 0, 10);
     this.next = marks;
     this.go(`drop-${k}`);
   }
@@ -522,7 +526,7 @@ export class Skate implements Game {
     if (i < k || (i === k && part === 'score') || this.result) {
       // They have jumped. The best so far stands in the middle.
       const place = this.result ? this.result.places.findIndex(([who]) => who === c) : i, at = waitsAt(Math.max(0, place)), j = this.jumps[i];
-      return put(at, at.heading, j && !j.lands && i === k ? 'sob' : 'cheer', this.result && place === 0 ? 'the champion of the Deep End' : 'waiting beside the judges');
+      return put(at, at.heading, j && !j.lands && i === k ? 'sob' : 'cheer', this.result && place === 0 ? 'the champion of the Deep End' : 'waiting to hear who has won');
     }
     if (i > k) {
       const { x, y, z } = onTower(i - Math.max(0, k)), here = c.y > POOL.rim + 20;
@@ -572,7 +576,7 @@ export class Skate implements Game {
     const riding = this.rolling.filter((r) => r.task === 'ride').sort((a, b) => b.tricks + (b.c.userId ? 2 : 0) - a.tricks - (a.c.userId ? 2 : 0));
     const wet = this.pack.water !== null, few = this.riders.length - this.gone < 12;
     for (const [i, r] of riding.slice(0, 5).entries()) {
-      spots.push({ kind: wet ? 'cling' : 'skater', subjects: [r.c.id], score: 36 - i * 2 + (few ? 18 : 0), caption: wet ? `${r.c.name} holds on over the water` : r.tricks > 1 ? `${r.c.name} has done ${r.tricks} tricks so far` : `${r.c.name} is still rolling` });
+      spots.push({ kind: wet ? 'cling' : 'skater', subjects: [r.c.id], score: (wet ? 52 : 40) - i * 2 + (few ? 20 : 0), caption: wet ? `${r.c.name} holds on over the water` : r.tricks > 1 ? `${r.c.name} has done ${r.tricks} tricks so far` : `${r.c.name} is still rolling` });
     }
     this.spots = spots.sort((a, b) => b.score - a.score).slice(0, 14);
   }

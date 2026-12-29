@@ -7,7 +7,7 @@ import { FLAT, FOAM, LIFT, LIP, POOL, profile, SPOUT, STAIRS, TOWER } from '../.
 /** What moves in the Deep End, and what is painted: the tiles, the water, the giant tap, the judges and the boards. */
 
 const CREAM = 0xf8ecd2, CORAL = 0xf0705a, TEAL = 0x26a09a, SUN = 0xf9c22e, WHITE = 0xfdfaf2, NAVY = 0x24415f, DARK = 0x18222e;
-const CHROME = metal(0xc9d6dc, 0.95), NEON = (c: number) => lit(c, Glow.always);
+const CHROME = metal(0xf2f7fa, 0.95), NEON = (c: number) => lit(c, Glow.always);
 
 /** Turns a sculpture into a plain shape with a colour at every corner. */
 function shape(build: (s: Sculpt) => void): THREE.BufferGeometry {
@@ -46,6 +46,24 @@ export const tapShape = () => shape((s) => {
     s.cyl(x, high, base, 0.7, 0.6, 2.2, CHROME, { seg: 14 });
   }
 });
+/** What polished metal mirrors: the sky, a dark line where the horizon is, and the warm tiles. */
+export function chrome() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext('2d')!, g = c.createLinearGradient(0, 0, 0, 256);
+  for (const [k, color] of [[0, '#7fb4d6'], [0.22, '#f7fcff'], [0.42, '#a9cfe2'], [0.5, '#e9f3f6'], [0.535, '#34505f'], [0.6, '#5d7a84'], [0.75, '#d9d2bd'], [0.9, '#8f9a98'], [1, '#4c5f68']] as const) g.addColorStop(k, color);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 256, 256);
+  c.filter = 'blur(6px)';
+  c.fillStyle = 'rgba(255,255,255,.95)';
+  c.beginPath();
+  c.ellipse(88, 62, 26, 15, -0.6, 0, 7);
+  c.fill();
+  const matcap = new THREE.CanvasTexture(canvas);
+  matcap.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshMatcapMaterial({ matcap, vertexColors: true });
+}
+
 /** Turns round its own middle, which is `TAP.high` + 2.3 up. */
 export const handleShape = (hot: boolean) => shape((s) => {
   for (let i = 0; i < 4; i++) s.at(0, 0, 0, () => {
@@ -145,7 +163,7 @@ export function bowlShape(): THREE.BufferGeometry {
       normal.push(-sin * Math.sin(steep), Math.cos(steep), -cos * Math.sin(steep));
       if (!i || !k) continue;
       const here = i * (around + 1) + k, below = here - around - 1;
-      index.push(below - 1, below, here - 1, below, here, here - 1);
+      index.push(below - 1, here - 1, below, below, here - 1, here);
     }
   });
   const g = new THREE.BufferGeometry();
@@ -347,9 +365,9 @@ export function jetPaint(shared: Shared) {
 /** One lump of foam. */
 export const lumpShape = () => new THREE.IcosahedronGeometry(1, 2);
 /** Where the lumps are: beside the middle of the paddling pool, how large, and when it is their turn to bob. */
-export const LUMPS: { x: number; z: number; r: number; at: number }[] = Array.from({ length: 70 }, (_, i) => {
-  const a = i * 2.39996, d = Math.sqrt((i + 0.5) / 70) * (FOAM.r - 0.7);
-  return { x: Math.sin(a) * d, z: Math.cos(a) * d, r: 1 + ((i * 0.618) % 1) * 0.75, at: (i * 1.7) % 6.3 };
+export const LUMPS: { x: number; z: number; r: number; at: number }[] = Array.from({ length: 190 }, (_, i) => {
+  const a = i * 2.39996, d = Math.sqrt((i + 0.5) / 190) * (FOAM.r - 0.7);
+  return { x: Math.sin(a) * d, z: Math.cos(a) * d, r: 0.7 + ((i * 0.618) % 1) * 0.65, at: (i * 1.7) % 6.3 };
 });
 
 // --- Boards with something on them ---------------------------------------------
@@ -381,7 +399,7 @@ export class Board {
 export const FONT = '"Arial Black", Impact, "Helvetica Neue", sans-serif';
 
 /** Over the stands in the east, on legs that go down to the sea behind the wall. The origin is in the middle of its foot, on the sea. */
-export const SCREEN = { wide: 17, high: 8.4, y: 22.4, out: 62.5 };
+export const SCREEN = { wide: 17, high: 8.4, y: 24, out: 62.5 };
 export const screenShape = () => shape((s) => {
   const { wide, high, y } = SCREEN;
   for (const k of [-1, 1]) {

@@ -11,7 +11,7 @@ import type { Celebration } from '../celebration';
 import type { GameView } from '.';
 import { Puffs } from './puffs';
 import {
-  Board, boardShape, bowlShape, cageShape, duckShape, FONT, GATE, graffiti, handleShape, hatShape, jetPaint, jetShape, leafShape, LUMPS, lumpShape, plugShape, SCREEN, screenShape, shaftShape, spoutShape, TAP, tapShape,
+  Board, boardShape, bowlShape, cageShape, chrome, duckShape, FONT, GATE, graffiti, handleShape, hatShape, jetPaint, jetShape, leafShape, LUMPS, lumpShape, plugShape, SCREEN, screenShape, shaftShape, spoutShape, TAP, tapShape,
   tiles, waterPaint, waterShape, type Shared,
 } from './skateProps';
 
@@ -33,6 +33,7 @@ export class SkateView implements GameView {
   private shared: Shared = { time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, water: { value: 0 }, drain: { value: 0 } };
   private light = { value: 0 };
   private paint = paint(this.light);
+  private chrome = chrome();
   private small = new THREE.Group();
   private water: THREE.Mesh;
   private reach = { value: 1 };
@@ -44,7 +45,7 @@ export class SkateView implements GameView {
   private plug = this.mesh(plugShape());
   private ducks: THREE.Group[] = [];
   private cards: Board[] = [];
-  private lumps = new THREE.InstancedMesh(lumpShape(), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#a9c6d8', emissiveIntensity: 0.25 }), LUMPS.length);
+  private lumps = new THREE.InstancedMesh(lumpShape(), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#cfe6f2', emissiveIntensity: 0.42 }), LUMPS.length);
   private boards = new THREE.InstancedMesh(boardShape(), this.paint, LOOSE);
   private loose: Loose[] = Array.from({ length: LOOSE }, () => ({ x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, turn: 0, until: -1 }));
   private nextLoose = 0;
@@ -68,22 +69,22 @@ export class SkateView implements GameView {
     const bowl = new THREE.Mesh(bowlShape(), tiles(this.shared, graffiti()));
     bowl.receiveShadow = true;
     // The pit under the plughole.
-    const hole = new THREE.Mesh(new THREE.CylinderGeometry(POOL.hole, POOL.hole * 0.8, 3, 28, 1, true), new THREE.MeshLambertMaterial({ color: '#12303c', side: THREE.BackSide }));
-    hole.position.y = floorY(POOL.hole) - 1.5;
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(POOL.hole, POOL.hole * 0.8, 1.2, 28, 1, true), new THREE.MeshLambertMaterial({ color: '#12303c', side: THREE.BackSide }));
+    hole.position.y = floorY(POOL.hole) - 0.6;
     const dark = new THREE.Mesh(new THREE.CircleGeometry(POOL.hole, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#050d12' }));
-    dark.position.y = floorY(POOL.hole) - 2.6;
+    dark.position.y = floorY(POOL.hole) - 1.2;
     this.water = new THREE.Mesh(waterShape(), waterPaint(this.shared, this.reach));
     this.water.renderOrder = 1;
     this.water.frustumCulled = false;
     this.stream = new THREE.Mesh(jetShape(), jetPaint(this.shared));
     this.stream.position.set(0, TAP.y - 0.2, TAP.out);
     this.handles = [handleShape(true), handleShape(false)].map((g, i) => {
-      const h = this.mesh(g);
+      const h = this.mesh(g, this.chrome);
       h.position.set(TAP.handles[i], TAP.high + 2.3, TAP.base);
       return h;
     });
     this.plug.position.y = floorY(POOL.hole) - 0.02;
-    middle.add(bowl, hole, dark, this.water, this.stream, this.mesh(tapShape()), ...this.handles, this.plug);
+    middle.add(bowl, hole, dark, this.water, this.stream, this.mesh(tapShape(), this.chrome), ...this.handles, this.plug);
 
     this.gush = new THREE.Mesh(jetShape(), jetPaint(this.shared));
     this.gush.position.set(SPOUT.x, SPOUT.y, SPOUT.z);
@@ -109,8 +110,8 @@ export class SkateView implements GameView {
     this.water.visible = this.stream.visible = this.gush.visible = false;
   }
 
-  private mesh(g: THREE.BufferGeometry) {
-    const m = new THREE.Mesh(g, this.paint);
+  private mesh(g: THREE.BufferGeometry, paint: THREE.Material = this.paint) {
+    const m = new THREE.Mesh(g, paint);
     m.castShadow = m.receiveShadow = true;
     return m;
   }
@@ -136,7 +137,8 @@ export class SkateView implements GameView {
       const g = new THREE.Group(), card = new Board(1.75, 1.75, 192, 192, true);
       g.position.set(POOL.x + Math.sin(j.a) * j.r, POOL.rim + DEEP_END.chair + 0.16, POOL.z + Math.cos(j.a) * j.r);
       g.rotation.y = j.a + Math.PI;
-      card.mesh.position.set(0, 3.05, 0.95);
+      g.scale.setScalar(1.45);
+      card.mesh.position.set(0, 3.35, 0.95);
       g.add(this.mesh(duckShape()), this.mesh(hatShape(i)), card.mesh);
       this.ducks.push(g);
       this.cards.push(card);
@@ -172,6 +174,7 @@ export class SkateView implements GameView {
     shared.time.value = time % 1000;
     shared.night.value = night;
     this.light.value = night * 0.32;
+    this.chrome.color.setScalar(1 - 0.62 * night);
     this.puffs.update(time, night);
     const since = f?.tapAt != null ? time - f.tapAt : null;
     this.flood(dt, time, since);
