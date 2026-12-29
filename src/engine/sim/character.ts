@@ -187,4 +187,4 @@ export interface Character {
 /** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
 /** Not out on the streets of the town, so nobody has to step aside for them. */
-export const isGone = (c: Character) => c.inside || c.arena !== null || c.voyage !== null || (c.game !== null && !(c.game.inTown && c.game.visible));
+export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || (c.game !== null && !(c.game.inTown && c.game.visible));

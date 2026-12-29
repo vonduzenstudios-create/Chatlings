@@ -1004,6 +1004,22 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.back.set(-0.1 - pump * 0.1);
     },
   },
+  /** Both hands on something overhead, about 2 m above the feet, with the legs swinging. */
+  hang: {
+    seconds: 2.4, mood: 'gasp',
+    pose(p, u, t) {
+      p.root.set(sin(u) * 0.07, sin(u, 1, 0.3) * 0.12, cos(u) * 0.05);
+      p.chest.set(-0.08);
+      p.head.set(-0.18 + sin(u, 1, 0.2) * 0.08, sin(u, 1, 0.1) * 0.25);
+      p.arm('L', 0.12, 2.92, 0.12);
+      p.arm('R', 0.12, 2.92, 0.12);
+      p.leg('L', 0.15 + sin(u) * 0.4, 0.06, 0.45 + sin(u, 1, 0.2) * 0.25, -0.4);
+      p.leg('R', 0.15 - sin(u) * 0.4, 0.06, 0.45 - sin(u, 1, 0.2) * 0.25, -0.4);
+      p.brows.dy = 0.014;
+      p.back.set(0.12 + sin(u) * 0.08);
+      blink(p, t, [1.1]);
+    },
+  },
   float: {
     seconds: 3, mood: 'gasp',
     pose(p, u, t) {

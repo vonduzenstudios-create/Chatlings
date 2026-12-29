@@ -1,3 +1,4 @@
+import { SHIP } from '../engine/arena/battle';
 import type { Scene } from '../engine';
 import type { Moment } from '../engine/sim/sim';
 import { ITEMS } from '../shared';
@@ -180,8 +181,11 @@ export class Sound {
         this.desk.duck(0.12, this.jukebox.sting('arenaCall') + 0.5);
         this.town.announce('thunder', 0.4);
       }
-      if (phase === 'lift-off') this.town.announce('beamUp', 0.22, 2.2);
-      if (phase === 'drop') this.town.announce('rush', 0.35, 0.2);
+      if (phase === 'lift-off') this.town.announce('rush', 0.22, 0.8);
+      if (phase === 'drop') {
+        this.town.announce('rush', 0.35, 0.2);
+        this.town.announce('flutter', 0.3, SHIP.arrives + 0.4);
+      }
       if (phase === 'fight') this.jukebox.drum('crash', 0.4);
     }
     this.phase = phase;

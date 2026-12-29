@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { FIRST_ISLAND, ISLAND_NAME, islandOf, onIsland, type Bulk, type Island } from '../arena/island';
+import { airshipAt } from '../arena/airship';
+import { ISLAND, ISLAND_NAME, onIsland, type Bulk } from '../arena/island';
 import type { Spot } from '../arena/report';
-import { circleAt } from '../arena/storm';
+import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import { FARHAVEN_NAME } from '../sea/charts';
@@ -11,7 +12,7 @@ import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_TRAIN } from '../sim/riders';
 import { trainIn } from '../sim/transit';
-import { groundHeight, placeIsland } from '../view/terrain';
+import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
@@ -131,6 +132,9 @@ class Operator {
   }
 }
 
+/** Hanging on something. */
+const UP_IN_THE_AIR = new Set<Person['pose']>(['float', 'hoist', 'glide', 'balloon']);
+
 export class Director {
   private ops = [new Operator(), new Operator()];
   private waiting: Waiting[] = [];
@@ -140,7 +144,9 @@ export class Director {
   /** The last few flights over the town, so they keep changing. */
   private flown: string[] = [];
   private around: Surroundings;
-  private island: Island;
+  private scenery: Blocker[] = [];
+  private trunks: readonly Bulk[] = [];
+  private fieldAt = '';
   /** What is on it that a camera could end up inside of. */
   private bulky: readonly Bulk[] = [];
   private crates = '';
@@ -162,7 +168,6 @@ export class Director {
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
-    this.island = this.visit(islandOf(FIRST_ISLAND));
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
@@ -183,27 +188,28 @@ export class Director {
     }
   }
 
-  /** Every battle has an island of its own, with other hills and trees to keep the cameras out of. */
-  private visit(island: Island): Island {
-    placeIsland(island);
-    this.around.blockers = [...this.blockers, ...island.blockers];
-    this.bulky = island.bulky;
-    return (this.island = island);
+  /** Hills and trees to keep the cameras out of: only those round the field of this battle, because the island has thousands. */
+  private visit(field: Circle | null) {
+    const near = (x: number, z: number) => !!field && Math.hypot(x - field.x, z - field.z) < field.r + 70;
+    this.scenery = ISLAND.blockers.filter((b) => near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2));
+    this.trunks = ISLAND.bulky.filter((b) => near(b.x, b.z));
+    this.crates = '-';
   }
 
   /** Weapon racks and crates come and go during a battle, and the cameras must not end up behind one. */
   private mindTheCrates() {
     const { battle } = this.status;
-    if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) {
-      this.visit(islandOf(battle.island));
-      this.crates = '';
+    const field = battle && battle.phase !== 'entries' ? battle.field : null, at = field ? `${field.x} ${field.z} ${field.r}` : '';
+    if (at !== this.fieldAt) {
+      this.fieldAt = at;
+      this.visit(field);
     }
     const big = battle?.supplies.filter((s) => s.kind !== 'pile') ?? [];
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.bulky = [...this.island.bulky, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
-    this.around.blockers = [...this.blockers, ...this.island.blockers, ...big.map(({ kind, x, z }) => {
+    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
+    this.around.blockers = [...this.blockers, ...this.scenery, ...big.map(({ kind, x, z }) => {
       const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
@@ -319,7 +325,7 @@ export class Director {
     // On the train they are for the train's own shots, which move along with it.
     if (!p.visible || p.place === ON_TRAIN) return false;
     // The second camera may find another fight, but nobody on their way home from one.
-    if ((this.status.battle || this.play) && which === ALT) return p.inEvent || p.pose !== 'float';
+    if ((this.status.battle || this.play) && which === ALT) return p.inEvent || !UP_IN_THE_AIR.has(p.pose);
     return !this.covering || p.inEvent === (which === MAIN);
   }
 
@@ -380,10 +386,11 @@ export class Director {
     if (battle) {
       const star = part === 'arena-taken' || part === 'arena-landing' ? this.feed.people[battle.star!] : null;
       const there = battle.phase === 'drop';
+      const coming = part === 'arena-ship';
       return {
         kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
-        rig: arenaRig(part as ArenaPart, this.around, battle.star, this.island),
-        place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : name),
+        rig: arenaRig(part as ArenaPart, this.around, battle, () => airshipAt(this.status.airship, this.feed.time)),
+        place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : coming ? 'The airship is on its way' : name),
       };
     }
     return {

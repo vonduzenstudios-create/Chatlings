@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Clip, FigureLook, Models } from '../../shared';
+import { ISLAND } from '../arena/island';
 import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
@@ -84,7 +85,7 @@ export class Stage {
     this.projects = new ProjectsView(models.field, this.celebration);
     this.wildlife = new Wildlife(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
-    this.arena = new ArenaView(models.field, this.celebration, this.terrain);
+    this.arena = new ArenaView(models.field, this.celebration);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
     this.scene.add(this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
@@ -140,7 +141,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, airship, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'airship' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -155,7 +156,7 @@ export class Stage {
     this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls');
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
-    this.arena.update(dt, time, battle, people, others);
+    this.arena.update(dt, time, battle, people, others, airship);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.sea.update(dt, time, sea, people, others, this.sky.night);
@@ -247,7 +248,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera, this.arena.island);
+      this.sky.follow(camera, ISLAND);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.games.prepare(camera, r.height * ratio);
@@ -312,6 +313,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
     case 'down': case 'floored': return 'knocked-down';
+    case 'hoist': case 'glide': case 'balloon': return 'hang';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': case 'stalk': case 'hold-still': return 'sneak';

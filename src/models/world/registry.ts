@@ -4,6 +4,7 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
+import * as Air from './airship';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
@@ -88,6 +89,10 @@ export const RECIPES: Record<ModelId, Recipe> = {
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
   supply_crate: { build: A.supplyCrate },
+  airship: { build: Air.airship, tints: () => ({ primary: 0xd9483b, secondary: 0x2f8f93, accent: 0xf2bd3e }) },
+  mooring_mast: { build: Air.mooringMast },
+  parachute: { build: Air.parachute, tints: (r) => ({ primary: r.pick([0xe8604c, 0x2f8f93, 0xf2bd3e, 0x7d5fb2, 0x4f9ad6, 0x5fae5b]) }) },
+  balloons: { build: Air.balloons, tints: (r) => ({ primary: r.pick([0xe8604c, 0x4f9ad6, 0xf2bd3e, 0xf08bb0]) }) },
   beam_pad: { build: A.beamPad },
   light_beam: { build: A.lightBeam, shadow: false },
   champion_statue: { build: A.championStatue },
