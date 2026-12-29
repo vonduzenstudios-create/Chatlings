@@ -20,6 +20,8 @@ import { Meadow } from '../taming/taming';
 import { Clinic } from '../heal/clinic';
 import { Games } from '../games/runner';
 import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
+import { inTown } from '../arena/fighter';
+import { roundTheMonument } from './monument';
 import { isAboard, isAway, type Character, type Find, type Social } from './character';
 import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
@@ -188,6 +190,11 @@ export class Sim {
       gain: (c, s, minutes) => this.gain(c, s, minutes),
       freeUp: (c) => this.freeUp(c),
       settle: (c) => this.place(c),
+      meet: (i) => roundTheMonument(i, { world: this.world, ground, nodeBy: (x, z) => this.nodeBy(x, z) }),
+      wayTo: (c, node) => this.wayTo(c, node),
+      send: (c, node, way, hurry) => this.send(c, node, way, hurry),
+      stride: (c, dt) => this.stride(c, dt),
+      resume: (c) => this.resumeLife(c),
       announce: (event, text, kind) => this.announce(event, text, kind),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
@@ -1840,7 +1847,7 @@ export class Sim {
 
   placeOf(c: Character): string {
     if (c.arena && onIsland(c.z)) return ISLAND_NAME;
-    if (c.arena) return 'Up in the air';
+    if (c.arena && !inTown(c.arena)) return 'Up in the air';
     if (c.game?.place) return c.game.place;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? ON_TRAIN : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];

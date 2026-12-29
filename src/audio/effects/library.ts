@@ -430,6 +430,7 @@ export const LOOPS = {
   storm,
   train,
   bus: (r) => motor(r, 43),
+  airship: (r) => motor(r, 31),
   car: (r) => motor(r, 61),
   beam: () => beamHum(),
 } satisfies Record<string, (r: Rng) => Sound>;

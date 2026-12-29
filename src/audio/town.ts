@@ -1,7 +1,8 @@
 import type { Scene } from '../engine';
 import { HALF, trackAt } from '../engine/run/track';
 import type { Person } from '../engine/feed';
-import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
+import { airshipAt } from '../engine/arena/airship';
+import { ISLAND } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
@@ -113,7 +114,6 @@ export class TownSounds {
   /** When each mob that is out was heard coming out of its orb. */
   private orbs = new Map<number, number>();
   private landing = new Map<number, number>();
-  private island: Island = islandOf(FIRST_ISLAND);
 
   /** The trees that are down, and how much of their fall has been heard. */
   private falls = new Map<number, { at: number; heard: number }>();
@@ -247,8 +247,7 @@ export class TownSounds {
   private surroundings(scene: Scene) {
     const { eye, night, status, time, people, climate } = scene;
     const { battle } = status;
-    if (battle) this.island = islandOf(battle.island);
-    const { island } = this;
+    const island = ISLAND;
     const toIsland = Math.hypot(eye.x - island.x, eye.z - island.z);
     const onIsland = toIsland < island.r + 90 && eye.z > 150;
     const up = Math.max(0, eye.y);
@@ -303,7 +302,10 @@ export class TownSounds {
     }
     this.loop('storm', wall);
 
-    let floating = battle?.phase === 'lift-off' ? 0.3 : 0;
+    // Two large, slow propellers.
+    const ship = this.heard(scene, airshipAt(status.airship, time), 24);
+    this.loop('airship', 0.36 * ship.level, ship.pan, time < status.airship.until ? 1.15 : 0.8);
+    let floating = 0;
     if (battle || onIsland) for (const p of people) if (p.pose === 'float' && p.visible) floating = Math.max(floating, 0.34 * this.heard(scene, p, 14).level);
     this.loop('beam', floating);
     this.traffic(scene);

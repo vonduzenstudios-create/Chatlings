@@ -5,9 +5,10 @@ import { PIRATE_SHIP, STRANGERS } from './sea/fight';
 import type { SeaStatus } from './sea/sea';
 import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
-import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
+import type { Leg } from './arena/airship';
+import { HEALTH, inTown, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
-import type { Storm } from './arena/storm';
+import type { Circle, Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
 import type { Trip } from './coach/trips';
 import type { GameStatus } from './games/game';
@@ -136,12 +137,16 @@ export interface BattleStatus {
   spots: Spot[];
   /** Whoever the opening follows. */
   star: number | null;
-  /** The island they fight on. Pass it to islandOf. */
-  island: { r: number; seed: number };
+  /** The part of the island that they fight on, once everybody is in. */
+  field: Circle;
+  /** Where the star comes down, once it has jumped. */
+  mark: { x: number; z: number } | null;
 }
 
 export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'board' | 'pool' | 'results'> & {
   battle: BattleStatus | null;
+  /** Where the airship is on its way to, or has been since its last trip. See arena/airship.ts. */
+  airship: Leg;
   game: GameStatus | null;
   /** The buses to a game out of town, from the moment that people can enter until they are back. See coach/trips.ts. */
   trip: Trip | null;
@@ -225,7 +230,7 @@ export class LocalFeed implements TownFeed {
       p.shot = f?.shot ?? m?.shot ?? null;
       p.paint = m?.paint ?? null;
       // Fighters hold what they found on the island. Their own things wait at home.
-      p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
+      p.gear = f && !inTown(f) ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
       p.seat = seatOf(c);
       // Whoever is called away to an event leaves their pack somewhere safe.
@@ -278,9 +283,10 @@ export class LocalFeed implements TownFeed {
       arena: arenaState(arena, time),
       battle: arena.phase === 'closed' ? null : {
         phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, spots: arena.spots, star: arena.star,
-        island: { r: arena.island.r, seed: arena.island.seed },
+        field: arena.field, mark: arena.mark,
         supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
+      airship: arena.ship,
       game: games.status(),
       trip: games.buses.trip && { ...games.buses.trip },
       board: games.board(),

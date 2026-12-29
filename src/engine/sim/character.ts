@@ -194,4 +194,4 @@ export const isAway = (c: Character) => c.arena !== null || c.game !== null || c
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */
 export const isAboard = ({ fun }: Character) => !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');
 /** Not out on the streets of the town, so nobody has to step aside for them. */
-export const isGone = (c: Character) => c.inside || c.arena !== null || c.voyage !== null || isAboard(c) || (c.game !== null && !(c.game.inTown && c.game.visible));
+export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || isAboard(c) || (c.game !== null && !(c.game.inTown && c.game.visible));

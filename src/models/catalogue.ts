@@ -67,6 +67,12 @@ export const MODELS = {
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
   supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },
+  /** Hangs by its hatch: y = 0 is the floor of the gondola. */
+  airship: { w: 14.8, d: 46.5, h: 18.5, solid: false },
+  mooring_mast: { w: 5.4, d: 5.4, h: 30.5, solid: false },
+  /** These two go with a person who has their feet at y = 0. */
+  parachute: { w: 3.8, d: 3.8, h: 5.6, solid: false },
+  balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
   champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
