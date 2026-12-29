@@ -66,7 +66,7 @@ export interface Field {
 
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
-  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'dance' | 'carry' | 'guard' | 'crouch'
+  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'hang' | 'dance' | 'carry' | 'guard' | 'crouch'
   /** At the forge: a blow on whatever lies on the anvil, which lands after 0.68 s. */
   | 'forge'
   /** At the forge: a glowing blade goes into the tub at their right hand. It is under water from 0.85 s to 2.2 s. */
@@ -84,6 +84,8 @@ export type Clip =
   | 'haul'
   /** Standing, with a bowl and spoon that come by themselves. */
   | 'eat'
+  /** On a ride: `whee` has both hands up, `grip` holds on to the bar, `astride` is on a wooden horse. All of them sit on a seat 0.45 up. */
+  | 'whee' | 'grip' | 'astride'
   /** Tiptoeing like a cartoon burglar. Speed 1 is 0.8 m/s. */
   | 'sneak'
   /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
@@ -151,7 +153,8 @@ export interface Crowd {
   add(look: FigureLook): number;
   remove(i: number): void;
   setLook(i: number, look: FigureLook): void;
-  setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** `tilt` is how far they lean over in all, up to upside down, and `tips` which way, measured from their front. */
+  setTransform(i: number, x: number, y: number, z: number, yaw: number, tilt?: number, tips?: number): void;
   setVisible(i: number, visible: boolean): void;
   /**
    * Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing.

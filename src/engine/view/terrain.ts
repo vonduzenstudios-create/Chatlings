@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Island } from '../arena/island';
+import { ISLAND, type Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
@@ -11,13 +11,13 @@ import { CROW_FIELD } from '../sim/crowField';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
-import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
+import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
 
-export { groundHeight, placeIsland };
+export { groundHeight };
 
 /** Ground, roads, square, beach, railway track, hills and sea. Heights here are what people walk on: y = 0. */
 
@@ -50,7 +50,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [404, 16]);
+  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -424,7 +424,6 @@ export interface Terrain {
   object: THREE.Object3D;
   sea: THREE.ShaderMaterial;
   /** Puts another arena island in the sea. */
-  settle(island: Island): void;
   ground: GroundUniforms;
 }
 
@@ -531,19 +530,13 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  const isle = new THREE.Mesh(new THREE.BufferGeometry(), matte);
+  const isle = new THREE.Mesh(islandGround(ISLAND), matte);
   isle.receiveShadow = true;
   object.add(isle);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
-  const settle = (next: Island) => {
-    placeIsland(next);
-    isle.geometry.dispose();
-    isle.geometry = islandGround(next);
-    sea.uniforms.isle.value.set(next.x, next.z, next.r);
-  };
-  settle(islandNow());
+  sea.uniforms.isle.value.set(ISLAND.x, ISLAND.z, ISLAND.r);
   // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
   const north = SHORE_Z - 4;
   const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
@@ -561,5 +554,5 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
   water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
-  return { object, sea, ground: uniforms, settle };
+  return { object, sea, ground: uniforms };
 }

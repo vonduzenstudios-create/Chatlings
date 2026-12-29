@@ -76,7 +76,7 @@ describe.each(stops)('the buses to %s', (stop) => {
 
 describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
   it('gets everybody there before the start, and everybody back to town', () => {
-    const sim = new Sim({ residents: 20, seed: 4 });
+    const sim = new Sim({ residents: 20, seed: 8 });
     for (const e of sim.schedule.upcoming) e.start += 10_000;
     const say = (command: 'birth' | 'chairs' | 'mine', from = 0, to = viewers) => {
       for (let i = from; i < to; i++) sim.hear({ userId: `u${i}`, name: `P${i}`, color: null, command });

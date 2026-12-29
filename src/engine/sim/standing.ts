@@ -1,4 +1,5 @@
 import type { PlaceId } from '../../shared';
+import type { RideId } from '../fair/rides';
 import { type Ground } from '../brawl/ground';
 import { fromLine } from './curve';
 import { between, pick, type Rng } from './rng';
@@ -21,7 +22,7 @@ const WALKWAY = 1.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
 
-export type Place = PlaceId | 'camp' | 'kitchen tables' | 'forge counter';
+export type Place = PlaceId | 'camp' | 'kitchen tables' | 'forge counter' | `${RideId} line`;
 
 /** The spots of one place, best first, and how many people have claimed each. */
 class Claims {
@@ -29,6 +30,8 @@ class Claims {
   private index = new Map<Spot, number>();
   /** Nothing before this one is free, so a full place costs nothing to ask. */
   private from = 0;
+  /** Everybody who has a spot here. */
+  total = 0;
 
   constructor(readonly spots: Spot[]) {
     this.count = new Uint16Array(spots.length);
@@ -48,6 +51,7 @@ class Claims {
   change(s: Spot, by: 1 | -1) {
     const i = this.index.get(s)!;
     this.count[i] += by;
+    this.total += by;
     if (!this.count[i]) this.from = Math.min(this.from, i);
   }
 }
@@ -76,6 +80,12 @@ export class Standing {
 
   /** The best free spots of a place. */
   free(place: Place, most: number) { return this.places[place].free(most); }
+
+  /** The end of the line for a ride, counting those on their way to it, and how many are in it. */
+  endOf(ride: RideId): { spot: Spot; waiting: number } {
+    const { spots, total } = this.places[`${ride} line`];
+    return { spot: spots[Math.min(total, spots.length - 1)], waiting: total };
+  }
 
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
   find(places: Place[], r: Rng, choice = CHOICE): Spot {
