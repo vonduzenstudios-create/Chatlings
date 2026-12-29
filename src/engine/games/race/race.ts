@@ -1,6 +1,6 @@
 import type { GameBoard } from '../../../shared';
 import { newBody, Pack, place, poseOf, type Body } from '../../run/pack';
-import { ahead, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/track';
+import { ahead, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/track';
 import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
@@ -19,7 +19,7 @@ import { lineFor, type Game, type GameHost, type GameResult, type GameRules, typ
 /** Seconds from the start of the game until people run. Before that they are still landing. The last three are counted down. */
 export const GO = 9;
 /** Metres per second, before anything else. */
-const PACE: [number, number] = [4.95, 5.2];
+const PACE: [number, number] = [5.12, 5.38];
 /** How much faster the boldest set out than they finish, and the other way round for the most careful. */
 const NERVE = 0.07;
 /** Good and bad spells of a quarter of a minute or so. */
@@ -37,7 +37,7 @@ const TILT = 0.005, LUCK = 0.1;
 /** The result stands once three are home, or this many seconds after the first. */
 const MEDALS = 6;
 /** How many stand next to each other at the start, and how many rows there are before a huge field gets another layer. */
-const ABREAST = 5, ROWS = 100;
+const ABREAST = 11, ROWS = 48;
 
 interface Racer extends Body {
   p: Player;
@@ -86,7 +86,7 @@ export const RACE: GameRules = {
 function gridAt(i: number) {
   const row = Math.floor(i / ABREAST), column = i % ABREAST, layer = Math.floor(row / ROWS);
   // From the middle outwards.
-  const u = Math.ceil(column / 2) * (column % 2 ? 1 : -1) * 0.8;
+  const u = Math.ceil(column / 2) * (column % 2 ? 1 : -1) * 0.76;
   return { s: -1.2 - (row % ROWS) - (layer % 2) * 0.5, u: u + (row % 2 ? 0.2 : -0.2) };
 }
 
@@ -215,7 +215,8 @@ export class Race implements Game {
     if (r.place === 1) { r.slot = { s: LAP + 15, u: 0 }; return; }
     // Along both edges, so that the winner has the middle and nobody stands in anybody's way.
     const right = r.u > 0 ? 1 : 0, k = this.standing[right]++, along = 24, row = Math.floor(k / along);
-    r.slot = { s: LAP + 5 + ((along - 1 - (k % along)) * 0.95 + (row % 2) * 0.5), u: (right ? 1 : -1) * (2.7 + (row % 3) * 0.8) };
+    const s = LAP + 5 + ((along - 1 - (k % along)) * 0.95 + (row % 2) * 0.5);
+    r.slot = { s, u: (right ? 1 : -1) * (halfAt(s) - 0.4 + (row % 3) * 0.75) };
   }
 
   /** Runs on past the line, and turns round to cheer the others home. */

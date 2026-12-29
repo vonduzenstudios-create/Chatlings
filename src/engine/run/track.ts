@@ -5,20 +5,24 @@ import { RAIL } from '../sim/rail';
 /**
  * The running track: one long lap round the whole town, for training and for the town race. Places on it are given
  * as metres from the start line, and metres to the right of the middle, which is always the side away from town.
- * Everybody runs the same way round: east past the beach, north, west behind the last houses, and back down to the sea.
+ * Everybody runs the same way round: from the stadium north, west behind the last houses, down to the sea, east past the
+ * beach, and back north into the stadium.
  */
 
 const P = (x: number, z: number): Vec3 => ({ x, y: 0, z });
 
-/** It begins at the start line. */
+/** It begins at the start line, in the stadium. */
 export const TRACK = new Curve([
-  P(11, 40.6), P(40, 40.6), P(66, 40.6), P(82, 41), P(93, 38), P(98.5, 28), P(101, 13), P(100.5, -3), P(99, -18), P(98.5, -34), P(95, -50), P(85, -64), P(68, -74),
+  P(109, -40), P(108.6, -53), P(105, -64.5), P(96, -73.5), P(83, -78.5), P(66, -80.5),
   P(48, -81), P(28, -83.2), P(12, -79.3), P(-2, -75.8), P(-19, -74.5), P(-35, -72), P(-49, -64), P(-59, -52), P(-70, -43), P(-84, -35), P(-98, -33),
   P(-112, -32), P(-120, -21), P(-121, -2), P(-120.5, 13), P(-120, 25), P(-116, 35.5), P(-106, 40.8), P(-92, 41), P(-76, 40.6), P(-40, 40.6),
+  P(0, 40.6), P(40, 40.6), P(66, 40.6), P(82, 41), P(93.5, 38), P(100.5, 29), P(105, 17), P(108, 4), P(109, -8), P(109, -24),
 ], true);
 export const LAP = TRACK.length;
-/** From the middle to either edge. */
-export const HALF = 2.3;
+/** From the middle to either edge, all round the town and in the stadium, where there is room for a sprint. */
+export const HALF = 2.3, STADIUM_HALF = 4.4;
+/** Where it is that wide: from this many metres before the line to this many after it. It takes some metres to get there and back. */
+const WIDE = { before: 48, after: 7, widens: 15, narrows: 26 };
 /** On either side of it, for people to stand and to walk. Nothing may be planted within this many metres of the middle. */
 export const VERGE = 4.6;
 /** Where people who aren't running walk along it: just outside. */
@@ -34,6 +38,16 @@ export function onTrack(s: number, u: number) {
 export function trackAt(x: number, z: number, within = 12): { s: number; u: number } | null {
   const p = TRACK.nearest(x, z, within);
   return p && { s: p.s, u: p.side * p.d };
+}
+
+/** Metres from the start line, less than nothing on the way to it. */
+export const fromLine = (s: number) => { const d = ((s % LAP) + LAP) % LAP; return d > LAP / 2 ? d - LAP : d; };
+
+/** From the middle to either edge, here. */
+export function halfAt(s: number): number {
+  const d = fromLine(s), out = d < 0 ? (-d - WIDE.before) / WIDE.widens : (d - WIDE.after) / WIDE.narrows;
+  const k = 1 - Math.min(1, Math.max(0, out));
+  return HALF + (STADIUM_HALF - HALF) * k * k * (3 - 2 * k);
 }
 
 /** Where the railway crosses it. */
@@ -65,10 +79,10 @@ for (const c of RAILWAY) {
 }
 
 /**
- * How far round the hurdles are. None stand on the last stretch, where the field lines up and sprints home, nor where
+ * How far round the hurdles are. None stand in the stadium, where the field lines up and sprints home, nor where
  * the railway, a street or a footpath crosses the track.
  */
-export const HURDLES = [38, 62, 97, 140, 172, 204, 256, 316, 346, 376, 406, 450, 498, 526];
+export const HURDLES = [40, 70, 113, 168, 188, 231, 262, 306, 354, 382, 421, 463, 500, 575];
 /** Metres before the line that the last of them stands. From there it is a sprint. */
 export const HOME_STRAIGHT = LAP - HURDLES[HURDLES.length - 1];
 

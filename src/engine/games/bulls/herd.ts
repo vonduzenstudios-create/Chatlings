@@ -1,8 +1,6 @@
 import { Curve } from '../../sim/curve';
-import { RAIL, RAIL_Z } from '../../sim/rail';
 import { CORNERS, STREETS, type Corner } from '../../sim/streets';
-import { trainNear } from '../../sim/transit';
-import { sandHeight } from '../../sim/world';
+import { inRing, RING } from './ring';
 
 /**
  * The way through town that the bulls take, and where each of them is at any moment. All of it is planned ahead, so
@@ -11,11 +9,16 @@ import { sandHeight } from '../../sim/world';
 
 // --- The way ----------------------------------------------------------------
 
-/** From the station round the west of town, past the town hall, round the north and the east, and down to the sea. */
-export const STOPS: Corner[] = ['station', 'west', 'farWest', 'hillWest', 'hallWest', 'hall', 'north', 'bend', 'farEast', 'east', 'dojo'];
+/** From the station along the shore, round the east and the north of town, past the town hall, and out in the west. */
+export const STOPS: Corner[] = ['station', 'south', 'dojo', 'east', 'farEast', 'bend', 'north', 'hall', 'hallWest', 'hillWest'];
 /** How much of a street before and after a corner goes into the bend. */
 const BEND = 6.5;
-const SAND = [{ x: 24, y: 0, z: 34 }, { x: 24, y: 0, z: 42 }, { x: 23.4, y: 0, z: 47 }, { x: 22.6, y: 0, z: 51 }];
+const P = (x: number, z: number) => ({ x, y: 0, z });
+/** Off the street in the west, between two gardens and over the running track, to the gate of the Bullring. */
+const LANE = [P(-50.6, -31.6), P(-54.6, -33.6), P(-56.6, -38.5), P(-57.8, -45), P(-60.4, -52.5), P(-64.4, -62), P(-68.2, -70.8), P(inRing(-28, 0).x, inRing(-28, 0).z)];
+/** Through the gate, and over to the side, where it goes round and round. */
+const THROUGH = 13;
+const WAY_IN = [-24, -20, -16, -13, -10.4, -7.8, -5.2, -2.6, -1.3, 0].map((a) => { const k = Math.max(0, a + THROUGH) / THROUGH, p = inRing(a, RING.run * k * k * (3 - 2 * k)); return P(p.x, p.z); });
 
 function lay() {
   const points: { x: number; y: number; z: number }[] = [];
@@ -24,44 +27,56 @@ function lay() {
     const { line } = street, along = (s: number) => line.at(street.to === from ? line.length - s : s);
     for (let s = i ? BEND : 0; s < line.length - BEND; s += 3) points.push(along(s));
     const [x, z] = CORNERS[to], a = along(line.length - BEND);
-    const next = STOPS[i + 2], street2 = next && STREETS.find((s) => (s.from === to && s.to === next) || (s.from === next && s.to === to))!;
-    const b = street2 ? street2.line.at(street2.from === to ? BEND : street2.line.length - BEND) : { x, z: z + BEND };
+    const next = STOPS[i + 2], street2 = STREETS.find((s) => (s.from === to && s.to === (next ?? 'farWest')) || (s.from === (next ?? 'farWest') && s.to === to))!;
+    const b = street2.line.at(street2.from === to ? BEND : street2.line.length - BEND);
     for (let k = 0; k < 6; k++) {
       const t = k / 6, u = (1 - t) ** 2, v = 2 * t * (1 - t), w = t ** 2;
       points.push({ x: a.x * u + x * v + b.x * w, y: 0, z: a.z * u + z * v + b.z * w });
     }
-    if (!street2) points.push({ ...b, y: 0 });
+    if (!next) points.push({ ...b, y: 0 });
   });
-  return new Curve([...points, ...SAND].map((p) => ({ x: p.x, y: 0, z: p.z })));
+  return new Curve([...points, ...LANE, ...WAY_IN].map((p) => P(p.x, p.z)));
 }
 
-export const ROUTE = lay();
-/** Metres to the water's edge. */
-export const SHORE = ROUTE.length;
+const ROUTE = lay();
+/** The part of it that isn't a street, for whoever draws it and keeps it clear. */
+export const BULL_LANE = new Curve([...LANE, WAY_IN[0]]);
+/** Metres to where the way begins to go round and round in the ring, and how long one round is. */
+export const LOOP = ROUTE.length;
+export const ROUND = RING.run * Math.PI * 2;
+/** Metres to the gate of the ring. */
+export const RING_GATE = ROUTE.nearest(inRing(-RING.wall, 0).x, inRing(-RING.wall, 0).z, 3)!.s;
 /** Where the pen stands, across the corner by the station, the gate that opens, and where the first bull waits behind it. */
 export const PEN = { from: -10, gate: 12, nose: 10 };
 /** How far from the middle people can run. Beyond that are the lamps and the front gardens. */
 export const HALF = 3;
-/** Where the way crosses the railway. */
-export const RAILS = ROUTE.nearest(24, RAIL_Z, 5)!.s;
-const RAILS_ON_LINE = RAIL.nearest(24, RAIL_Z, 5)!.s;
+/** From the middle of the way to the alley behind the fence in the ring, where people are safe. */
+export const ALLEY = (RING.fence + RING.front) / 2 - RING.run;
+export const FENCE = RING.fence - RING.run;
 /** Where they stop for the flowers, by the town hall. */
 export const FLOWERS = ROUTE.nearest(CORNERS.hall[0], CORNERS.hall[1], 9)!.s + 3;
 
-export function groundAt(z: number) {
-  if (z < 42) return 0;
-  const down = Math.min(1, (z - 42) / 4);
-  return sandHeight(z, -0.3 * down * down * (3 - 2 * down));
-}
-
-/** Some metres along the way, and to the right of its middle. It goes on straight past both ends. */
+/** Some metres along the way, and to the right of its middle. It goes straight on before the start, and round for ever in the ring. */
 export function onRoute(s: number, u: number) {
-  const p = ROUTE.at(s), over = s > SHORE ? s - SHORE : Math.min(0, s), sin = Math.sin(p.heading), cos = Math.cos(p.heading);
-  const x = p.x + sin * over - cos * u, z = p.z + cos * over + sin * u;
-  return { x, y: groundAt(z), z, heading: p.heading };
+  if (s > LOOP) {
+    const a = (s - LOOP) / RING.run, r = RING.run + u, { x, z } = inRing(Math.sin(a) * r, Math.cos(a) * r);
+    return { x, y: 0, z, heading: RING.gate + Math.PI + a };
+  }
+  const p = ROUTE.at(s), over = Math.min(0, s), sin = Math.sin(p.heading), cos = Math.cos(p.heading);
+  return { x: p.x + sin * over - cos * u, y: 0, z: p.z + cos * over + sin * u, heading: p.heading };
 }
 
-export function routeAt(x: number, z: number, within = 14): { s: number; u: number; d: number } | null {
+/** Where on the way somebody is. In the ring that could be any round, so it is the one that is nearest to `about`. */
+export function routeAt(x: number, z: number, within = 14, about = LOOP): { s: number; u: number; d: number } | null {
+  const dx = x - RING.x, dz = z - RING.z, r = Math.hypot(dx, dz);
+  if (r < RING.front + 0.5 && about > LOOP - RING.fence) {
+    const s = Math.sin(RING.gate), c = Math.cos(RING.gate), ahead = -(dx * s + dz * c), right = dx * c - dz * s;
+    // Not before the way in has come round to the side, unless they are well into it.
+    if (about > LOOP || ahead > 0) {
+      const a = LOOP + Math.atan2(ahead, right) * RING.run;
+      return { s: Math.max(LOOP, a + Math.round((about - a) / ROUND) * ROUND), u: r - RING.run, d: Math.abs(r - RING.run) };
+    }
+  }
   const near = ROUTE.nearest(x, z, within);
   return near && { s: near.s, u: near.d * near.side, d: near.d };
 }
@@ -71,44 +86,43 @@ export function routeAt(x: number, z: number, within = 14): { s: number; u: numb
 /** Metres per second through the streets, and just after they have been at the flowers. */
 export const PACE = 5.3;
 const ANGRY = 7.4;
-/** How long they stay at the flowers. A train that would be in the way later on makes it longer. */
-const STAY = { least: 9, most: 24 };
+/** Round and round in the ring. */
+const CIRCLING = 4.4;
+/** How long they stay at the flowers. */
+const STAY = 9;
 
 /** From one place to another, at a speed that changes evenly. */
 export interface Leg { at: number; takes: number; s: number; v0: number; v1: number }
 
 /** The whole run, from the moment that the gate opens. */
 export function planRun(opens: number): Leg[] {
-  const make = (stay: number) => {
-    const legs: Leg[] = [];
-    let at = opens, s = PEN.nose;
-    const go = (metres: number, v0: number, v1: number) => {
-      const takes = (2 * metres) / (v0 + v1);
-      legs.push({ at, takes, s, v0, v1 });
-      at += takes;
-      s += metres;
-    };
-    go(12, 0, PACE);
-    go(FLOWERS - 7 - s, PACE, PACE);
-    go(FLOWERS - s, PACE, 0);
-    legs.push({ at, takes: stay, s, v0: 0, v1: 0 });
-    at += stay;
-    go(9, 0, ANGRY);
-    go(30, ANGRY, ANGRY);
-    go(12, ANGRY, PACE);
-    go(SHORE - 9 - s, PACE, PACE);
-    go(SHORE - 4 - s, PACE, 0);
-    legs.push({ at, takes: 1e6, s, v0: 0, v1: 0 });
-    return legs;
+  const legs: Leg[] = [];
+  let at = opens, s = PEN.nose;
+  const go = (metres: number, v0: number, v1: number) => {
+    const takes = (2 * metres) / (v0 + v1);
+    legs.push({ at, takes, s, v0, v1 });
+    at += takes;
+    s += metres;
   };
-  // Nobody is on the rails when a train comes: not the first of the people, nor the last of the bulls.
-  const clear = (legs: Leg[]) => {
-    const at = when(legs, RAILS);
-    for (let t = at - 4; t <= at + 5; t += 0.5) if (trainNear(RAILS_ON_LINE, 3, t, 0)) return false;
-    return true;
-  };
-  for (let stay = STAY.least; stay < STAY.most; stay++) { const legs = make(stay); if (clear(legs)) return legs; }
-  return make(STAY.most);
+  go(12, 0, PACE);
+  go(FLOWERS - 7 - s, PACE, PACE);
+  go(FLOWERS - s, PACE, 0);
+  legs.push({ at, takes: STAY, s, v0: 0, v1: 0 });
+  at += STAY;
+  go(9, 0, ANGRY);
+  go(30, ANGRY, ANGRY);
+  go(12, ANGRY, PACE);
+  go(LOOP + 4 - s, PACE, PACE);
+  go(8, PACE, CIRCLING);
+  legs.push({ at, takes: 1e6, s, v0: CIRCLING, v1: CIRCLING });
+  return legs;
+}
+
+/** There is nobody left to run after. They slow down, in a moment, and stand still. */
+export function comeToRest(legs: Leg[], time: number) {
+  const at = time + 0.6, { s, v } = herdAt(legs, at), takes = 2.4;
+  while (legs[legs.length - 1].at > at) legs.pop();
+  legs.push({ at, takes, s, v0: v, v1: 0 }, { at: at + takes, takes: 1e6, s: s + (v * takes) / 2, v0: 0, v1: 0 });
 }
 
 function last(legs: readonly Leg[], is: (l: Leg) => boolean): Leg | undefined {
