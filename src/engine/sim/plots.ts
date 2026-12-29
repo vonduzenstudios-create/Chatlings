@@ -25,6 +25,7 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
+  forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

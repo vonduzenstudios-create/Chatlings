@@ -1,8 +1,9 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
 import type { Cooking } from './cooking';
+import type { Work } from './smithing';
 import type { Player } from '../games/game';
 import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
@@ -71,6 +72,10 @@ export interface Character {
   pack: Pack | null;
   /** What they are tying up at the trade post. */
   packing: Pack | null;
+  /** The best tools they have, which make them gather faster. */
+  tools: Tools;
+  /** Which smith made what they own, for things that came from the forge. */
+  makers: Partial<Record<ItemId, string>>;
 
   x: number; y: number; z: number;
   heading: number;
@@ -129,6 +134,8 @@ export interface Character {
   restedUntil: number;
   /** What is in their pan. */
   cooking: Cooking | null;
+  /** What is on their anvil. */
+  work: Work | null;
   /** What is on their plate: "Bram's trout pie". */
   meal: string;
   /** How much faster they learn after a meal, and until when. 0.1 is a tenth faster. */

@@ -7,6 +7,7 @@ import * as A from './arena';
 import * as M from './clinic';
 import * as F from './forest';
 import * as H from './houses';
+import * as Forge from './forge';
 import * as K from './kitchen';
 import * as L from './landmarks';
 import * as N from './nature';
@@ -60,6 +61,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stretcher: { build: M.stretcher },
   practice_mat: { build: M.practiceMat },
   kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }) },
+  forge: { build: Forge.forge, tints: () => ({ secondary: 0x4f5468, accent: 0x74492c }) },
+  forge_post: { build: Forge.forgePost },
   cook_pot: { build: K.cookPot },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }) },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }) },

@@ -29,7 +29,7 @@ export function gearAfter({ gear, chosen, finds }: Pick<Character, 'gear' | 'cho
 
 export const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 /** "an iron sword", "a pair of work boots", or with its grade, "a Rare top hat". */
-export const oneOf = ({ name }: Item, grade?: string) => {
+export const oneOf = ({ name }: Pick<Item, 'name'>, grade?: string) => {
   const words = grade ? `${grade} ${name}` : name;
   return /[^s]s$/.test(name) ? `a pair of ${words}` : `${article(words)} ${words}`;
 };

@@ -1,4 +1,5 @@
 import { PLOTS, type Plot } from '../plots';
+import { buildForge } from './forge';
 import { buildForest } from './forest';
 import { buildClinic } from './clinic';
 import type { BuildPlace } from './kit';
@@ -18,4 +19,5 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.saltmere, build: buildSaltmere },
   { plot: PLOTS.barleywick, build: buildBarleywick },
   { plot: PLOTS.clinic, build: buildClinic },
+  { plot: PLOTS.forge, build: buildForge },
 ];

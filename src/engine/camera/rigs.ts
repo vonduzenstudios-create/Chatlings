@@ -194,6 +194,8 @@ const yard = (x: number, y: number, z: number): Vec3 => ({ ...YARD.toWorld({ x, 
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
 /** Measured from the middle of the kitchen's plot. */
 const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
+/** Measured from the middle of the forge's plot. */
+const F = (x: number, y: number, z: number): Vec3 => V(PLOTS.forge.x + x, PLOTS.forge.y + y, PLOTS.forge.z + z);
 
 /** Measured from the middle of the trade post, and of the two villages. */
 const T = (x: number, y: number, z: number): Vec3 => V(PLOTS.depot.x + x, PLOTS.depot.y + y, PLOTS.depot.z + z);
@@ -238,6 +240,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     // Over the fence and the dummies to the beds, then along the row of them.
     { from: { eye: V(-19, 7, 21), at: V(-34, 1, 13) }, to: { eye: V(-27.4, 3.1, 13.4), at: V(-37, 0.9, 13.2) } },
     { from: { eye: V(-31.8, 2.4, 16.8), at: V(-37.6, 0.8, 13.6) }, to: { eye: V(-31.8, 2.3, 10.2), at: V(-37.6, 0.8, 13.4) } },
+  ],
+  forge: [
+    // Down past the giant anvil on the roof to the smiths, then along the row of them.
+    { from: { eye: F(13, 11, 17), at: F(1, 3.5, -5) }, to: { eye: F(2.5, 3.6, 6), at: F(-1.5, 1.5, -5) } },
+    { from: { eye: F(3.4, 2.5, 0.6), at: F(0, 1.3, -4.6) }, to: { eye: F(-4.8, 2.3, 0.6), at: F(-2.6, 1.3, -4.6) } },
   ],
   bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
   forest: [
@@ -297,6 +304,7 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(14, 2, 18.6), at: V(18, 1.4, 14.6) }, to: { eye: V(14, 2, 9.4), at: V(18, 1.4, 5.4) } },
     { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
   ],
+  forge: [{ from: { eye: F(3.6, 2.2, -0.4), at: F(0.2, 1.3, -4.6) }, to: { eye: F(-6.2, 2.1, -0.4), at: F(-3.8, 1.3, -4.6) } }],
   // From between the two rows of rocks, over the front one.
   mine: [
     { from: { eye: M(5.6, 2.4, -3.6), at: M(9.4, 1.2, 1) }, to: { eye: M(15.4, 2.4, -3.4), at: M(13, 1.2, 1.2) } },

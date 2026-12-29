@@ -99,7 +99,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -399,7 +399,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toDepot, toSaltmere, toBarleywick, toClinic] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toDepot, toSaltmere, toBarleywick, toClinic, toForge] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -419,6 +419,8 @@ export function makeWorld(seed = 7): World {
   };
   coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
   coastRoad(beforeDepot, toBarleywick, [[86, 45.8], [95, 43.9], [107, 43.4], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+
+  link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
@@ -554,6 +556,11 @@ function toBlocker(p: Placement): Blocker[] {
     const side = { z0: p.z - m.w / 2, z1: p.z + m.w / 2, h: p.y + 4.7 };
     return [{ ...side, x0: p.x - m.d / 2, x1: p.x - m.d / 2 + 0.6 }, { ...side, x0: p.x - m.d / 2, x1: p.x + m.d / 2, from: p.y + 3.1 }];
   }
+  // The forge is open in front as well. Its roof hides whoever is under it from above.
+  if (p.model === 'forge') return [
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 1, h: p.y + 7.2 },
+    { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - 1, z1: p.z + 3, from: p.y + 3.2, h: p.y + 6 },
+  ];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

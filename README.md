@@ -170,6 +170,17 @@ Each place out of town, or with a plot of its own, is built by one function in `
 - In the beast attack some of those who land hard are out cold for 14 to 24 seconds. Defenders who are medics in everyday life look after them there, and if there are too few, the residents who know most about it do. Each person they get back into the fight counts for as much as 45 damage in the ranking. Their share is part of what `expected` in `beast.ts` was measured with.
 - The page draws a stretcher from `TownStatus.stretchers`: between two people who hold it, or on the ground.
 
+## Smithing and tools
+
+`src/engine/sim/smithing.ts` has everything smiths can make in `BLUEPRINTS`, with the level and the materials it takes. Add a row there and it works. `src/shared/tools.ts` says how much faster each tool is.
+
+- `!smith` first makes a better tool for themselves, then things they don't own yet, then whatever sells. Without ore or logs they work with the forge's scrap. A piece can crack, which costs a third of its ore and all of its logs.
+- A rod, axe or pick belongs to a character like money does: it isn't worn, never breaks, and only a better one replaces it. `toolBoost` is how much faster they gather. It does not count for the score in a contest.
+- Weapons they already own go to the arena's `rack`. When a crate is packed, a smith's weapon takes the place of an ordinary one of the same grade, so smiths change whose name is on it, not how strong the fighters are. `signed` puts the name in the ticker.
+- Armor and tools go on the `shelf`, where `!shop` buys one thing and goes back to work, an errand like `!bank`. Nobody spends more than half of what they have. The smith gets half of the price.
+- The shelf and the rack are saved with the town. Makers are kept by the key they are saved under.
+- The hammer, the sparks and the steam follow the clips `forge` and `quench`, and `src/engine/view/forge.ts` knows where the anvil and the tub are from a smith's feet. Whoever has no anvil of their own waits with empty hands.
+
 ## The trains
 
 Two trains go round the loop between town and the mountains, half a round apart. The mine can only be reached by train.

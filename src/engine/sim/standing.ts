@@ -21,7 +21,7 @@ const WALKWAY = 1.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
 
-export type Place = PlaceId | 'camp' | 'kitchen tables';
+export type Place = PlaceId | 'camp' | 'kitchen tables' | 'forge counter';
 
 /** The spots of one place, best first, and how many people have claimed each. */
 class Claims {

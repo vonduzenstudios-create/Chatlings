@@ -34,10 +34,10 @@ const BEHIND: Partial<Record<ModelId, string>> = {
   tavern: 'behind the tavern', bank: 'behind the bank', town_hall: 'behind the town hall', dojo: 'behind the dojo',
   house_1: 'behind a house', house_2: 'behind a house', house_3: 'behind a house', house_4: 'behind a house', house_5: 'behind a house', house_6: 'behind a house',
   townhouse_1: 'behind a house', townhouse_2: 'behind a house', townhouse_3: 'behind a house',
-  tyre_stack: 'behind a stack of tyres', wrecked_car: 'behind a wrecked car', grandstand: 'behind the stand', cook_pot: 'behind a cook pot',
+  tyre_stack: 'behind a stack of tyres', wrecked_car: 'behind a wrecked car', grandstand: 'behind the stand', cook_pot: 'behind a cook pot', forge: 'behind the forge', forge_post: 'behind an anvil',
 };
 /** Too thin to hide anybody, which doesn't stop them. */
-const THIN = new Set<string>(['street_lamp', 'banner', 'bench', 'parasol_table', 'cook_pot']);
+const THIN = new Set<string>(['street_lamp', 'banner', 'bench', 'parasol_table', 'cook_pot', 'forge_post']);
 const TRUNKS = new Set<string>(['tree_oak', 'tree_pine', 'tree_street', 'tree_palm', 'street_lamp', 'banner']);
 
 /** The furthest a hiding place may be from a path. */

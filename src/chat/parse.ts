@@ -9,6 +9,8 @@ const ALIASES: Record<string, CommandName> = {
   dojo: 'train', training: 'train',
   cooking: 'cook', kitchen: 'cook',
   food: 'eat', eating: 'eat', meal: 'eat',
+  smithing: 'smith', forge: 'smith', blacksmith: 'smith', anvil: 'smith',
+  buy: 'shop', shopping: 'shop',
   building: 'build', craft: 'build',
   job: 'work', working: 'work',
   deposit: 'bank', banking: 'bank',

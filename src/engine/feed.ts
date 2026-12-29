@@ -15,6 +15,7 @@ import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import { QUENCH } from './sim/smithing';
 import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
@@ -22,6 +23,8 @@ export type Pose =
   | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat'
   /** Walking with a trade pack on the back, and tying one up. */
   | 'haul' | 'pack'
+  /** At the forge. `quench` is a glowing blade going into the water, at the end of every piece. */
+  | 'smith' | 'quench'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -162,7 +165,7 @@ export class LocalFeed implements TownFeed {
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
-      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -296,6 +299,8 @@ function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
     case 'cook': return 'cook';
     case 'pack': return c.spot?.place === 'depot' ? 'pack' : c.pack ? 'sell' : 'stand';
     case 'heal': return c.spot?.bench ? 'cook' : 'tend';
+    // Whoever has no anvil waits for one. The last thing they do to every piece is to drop it into the water.
+    case 'smith': return c.spot && Math.hypot(c.x - c.spot.x, c.z - c.spot.z) > 0.3 ? 'stand' : c.work && c.nextResult - time < QUENCH ? 'quench' : 'smith';
     case 'eat': return c.spot?.sit ? 'sit' : 'eat';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }

@@ -36,6 +36,11 @@ export const TOOLS = {
     s.tube([[0, -0.32, 0], [0, 0.46, 0]], [0.021, 0.018], C.woodLight, { seg: 8 });
     s.tube([[0, 0.33, 0.27], [0, 0.42, 0.12], [0, 0.44, 0], [0, 0.42, -0.12], [0, 0.33, -0.27]], [0.004, 0.024, 0.031, 0.024, 0.004], metal(C.steelDark), { seg: 7, smooth: 12 });
   }),
+  // A blade straight from the fire, held at its cold end.
+  tongs: (s) => inHand(s, () => {
+    for (const k of [-1, 1]) s.tube([[0.014 * k, -0.14, 0], [0.012 * k, 0.12, 0], [0.026 * k, 0.17, 0], [0.008 * k, 0.24, 0]], 0.009, metal(C.steelDark), { seg: 6, smooth: 8 });
+    s.box(0, 0.2, 0, 0.055, 0.46, 0.02, lit(0xff8a30, Glow.always), { bevel: 0.008, taper: [0.55, 1] });
+  }),
   ladle: (s) => inHand(s, () => {
     s.tube([[0, -0.08, 0], [0, 0.36, 0], [0, 0.42, 0.02]], 0.011, metal(C.steel), { seg: 7, smooth: 6 });
     s.ball(0, 0.43, 0.03, [0.05, 0.05, 0.035], metal(C.steel), { seg: 10 });

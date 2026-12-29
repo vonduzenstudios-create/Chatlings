@@ -13,7 +13,7 @@ export interface Placement extends Vec3 {
 }
 
 export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
-  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic';
+  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -21,4 +21,5 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   forest: 'The forest', mine: 'The mountain mine', kitchen: 'The kitchen', scrapyard: 'The scrapyard',
   depot: 'The trade post', saltmere: 'Saltmere', barleywick: 'Barleywick',
   track: 'The running track', clinic: 'The clinic',
+  forge: 'The forge',
 };
