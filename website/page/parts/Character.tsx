@@ -5,6 +5,7 @@ import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, U
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
+import { Mobs } from './Mobs';
 import { Medals } from './Medals';
 import { Portrait } from './Portrait';
 import { Level, Skills } from './Skills';
@@ -85,6 +86,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle }: {
         </div>
       </section>
       <Skills character={c} />
+      <Mobs character={c} />
       <section class="meadow">
         <div class="wide pair">
           <Diary character={c} />

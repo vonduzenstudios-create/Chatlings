@@ -1109,6 +1109,22 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [0.5]);
     },
   },
+  offer: {
+    seconds: 3.4, mood: 'joy',
+    pose(p, u, t) {
+      // Low down, so as not to look too big, with the carrot held out as far as it goes.
+      const b = sin(u, 2), nod = key(u, [[0, 0], [0.3, 1], [0.55, 0.2], [0.8, 1], [1, 0]]);
+      p.hips.dy = -0.25 + b * 0.004;
+      p.hips.x = 0.18;
+      p.stand(0.12, { z: 0.17 }, { z: -0.2 });
+      p.chest.set(0.34 + 0.05 * nod, -0.22, 0);
+      p.head.set(-0.42, 0.18 + 0.08 * sin(u), 0.12 * sin(u));
+      p.handR = { x: -0.1 + 0.015 * sin(u, 3), y: 0.5 + 0.03 * nod, z: 0.72 + 0.03 * nod, bend: [-0.8, -0.5, -0.2] };
+      p.arm('L', 0.35, 0.3, 1.1);
+      p.brows.dy = 0.012;
+      blink(p, t, [0.9, 2.3]);
+    },
+  },
   shuffle: {
     // Quick little steps of 0.18 m on bent knees.
     seconds: 0.4, mood: 'calm', empty: true,

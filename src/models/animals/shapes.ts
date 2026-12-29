@@ -8,7 +8,7 @@ const INK = 0x26212b;
 const coat = primary(), mark = secondary();
 
 /** Big dark eyes with a glint, like the people have. */
-function eyes(s: Sculpt, bone: number, x: number, y: number, z: number, r: number, turn: number) {
+export function eyes(s: Sculpt, bone: number, x: number, y: number, z: number, r: number, turn: number) {
   s.bone(bone, () => s.both(() => s.at(x, y, z, () => {
     s.ball(0, 0, 0, [r * 0.8, r, r * 0.45], { c: INK, shine: 0.3 }, { seg: 10 });
     if (s.fine) s.ball(-r * 0.22, r * 0.38, r * 0.36, [r * 0.27, r * 0.27, r * 0.14], C.white, { seg: 6 });
@@ -20,20 +20,20 @@ function eyes(s: Sculpt, bone: number, x: number, y: number, z: number, r: numbe
 export const CAT_RIG = fourLegs({ top: 0.24, side: 0.052, front: 0.12, back: -0.14, knee: 0.13, ankle: 0.03, neck: [0, 0.27, 0.13], head: [0, 0.35, 0.18], ear: [0.068, 0.47, 0.19], tail: [0, 0.27, -0.19], tip: [0, 0.29, -0.36], eyes: [0, 0.4, 0.3], jaw: [0, 0.36, 0.29] });
 export const DOG_RIG = fourLegs({ top: 0.36, side: 0.082, front: 0.17, back: -0.2, knee: 0.2, ankle: 0.045, neck: [0, 0.42, 0.19], head: [0, 0.55, 0.27], ear: [0.115, 0.71, 0.27], tail: [0, 0.41, -0.27], tip: [0, 0.5, -0.38], eyes: [0, 0.65, 0.42], jaw: [0, 0.55, 0.4] });
 
-interface Legs { top: number; knee: number; foot: number; paw: number; paint: Paint; sock: Paint }
+export interface Legs { top: number; knee: number; foot: number; paw: number; paint: Paint; sock: Paint; /** Something else than the sock for the foot itself. */ hoof?: Paint }
 
-function legs(s: Sculpt, rig: Rig, o: Legs) {
+export function legs(s: Sculpt, rig: Rig, o: Legs) {
   rig.legs.forEach(({ bone }, i) => {
     const at = (k: number) => rig.joints[bone + k].at, fat = i > 1 ? 1.25 : 1;
     s.bone(bone, () => s.tube([at(0), at(1)], [o.top * fat, o.knee], o.paint, { seg: 9 }));
     s.bone(bone + 1, () => s.tube([at(1), at(2)], [o.knee * 0.93, o.foot], o.sock, { seg: 8 }));
     const [x, y, z] = at(2);
-    s.bone(bone + 2, () => s.ball(x, Math.max(y, o.paw * 0.72), z + o.paw * 0.35, [o.paw, o.paw * 0.72, o.paw * 1.3], o.sock, { seg: 10 }));
+    s.bone(bone + 2, () => s.ball(x, Math.max(y, o.paw * 0.72), z + o.paw * 0.35, [o.paw, o.paw * 0.72, o.paw * 1.3], o.hoof ?? o.sock, { seg: 10 }));
   });
 }
 
 /** Bends smoothly between two bones over a stretch along z. */
-const between = (a: number, b: number, from: number, to: number) => (_x: number, _y: number, z: number) => {
+export const between = (a: number, b: number, from: number, to: number) => (_x: number, _y: number, z: number) => {
   const t = Math.min(1, Math.max(0, (z - from) / (to - from)));
   return [a, b, t * t * (3 - 2 * t)] as const;
 };

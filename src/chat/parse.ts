@@ -15,6 +15,7 @@ const ALIASES: Record<string, CommandName> = {
   job: 'work', working: 'work',
   deposit: 'bank', banking: 'bank',
   adventure: 'explore', exploring: 'explore',
+  taming: 'tame', pet: 'tame', pets: 'tame', mob: 'tame', mobs: 'tame', meadow: 'tame',
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
   packs: 'pack', packing: 'pack', haul: 'pack', hauling: 'pack', deliver: 'pack', delivery: 'pack',
   healing: 'heal', medic: 'heal', doctor: 'heal', nurse: 'heal', clinic: 'heal', heals: 'heal',

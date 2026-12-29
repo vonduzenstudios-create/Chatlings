@@ -1,5 +1,5 @@
 import {
-  amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
+  amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
   type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -12,6 +12,9 @@ import { paceOf, RunningTrack, strideOf } from '../run/running';
 import { LAP, RAILWAY, trackAt } from '../run/track';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
+import { newMob } from '../taming/mobs';
+import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons';
+import { Meadow } from '../taming/taming';
 import { Clinic } from '../heal/clinic';
 import { Games } from '../games/runner';
 import { isAway, type Character, type Find, type Social } from './character';
@@ -45,7 +48,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World 
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'deliver' | 'run' | 'rescue' | 'forge' | 'built';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'run' | 'rescue' | 'forge' | 'built';
   score: number;
   subjects: number[];
   caption: string;
@@ -135,6 +138,7 @@ export class Sim {
   readonly woodland: Woodland;
   readonly games: Games;
   readonly scrapyard: Scrapyard;
+  readonly meadow: Meadow;
   readonly packs: Packs;
   readonly runningTrack: RunningTrack;
   readonly clinic: Clinic;
@@ -229,6 +233,16 @@ export class Sim {
       moment: (c, caption, score) => this.moment({ kind: 'sneak', score: score + (c.userId ? 6 : 0), subjects: [c.id], caption, place: PLACE_NAMES.scrapyard }),
       find: (c, item) => this.find(c, item, 'in the scrapyard'),
     }, YARD);
+    this.meadow = new Meadow({
+      get time() { return sim.time; },
+      get night() { return sim.night; },
+      skill: (c, s) => this.skill(c, s),
+      gain: (c, s, minutes) => this.gain(c, s, minutes),
+      emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
+      say: (who, text) => this.ticker.push({ priority: PRIORITY.big, names: [who], text }, this.time),
+      moment: (c, caption, score, title) => this.moment({ kind: 'tame', score, subjects: [c.id], caption, title, place: PLACE_NAMES.meadow }),
+      find: (c, item) => this.find(c, item, 'in the long grass'),
+    }, opts.seed ?? 1);
     this.packs = new Packs({
       get time() { return sim.time; },
       random: this.r,
@@ -401,12 +415,16 @@ export class Sim {
     this.brawls.step(dt);
     for (const t of this.woodland.update(this.time)) this.shareOut(t);
     this.scrapyard.step(dt);
+    this.meadow.step(dt);
     this.runningTrack.closed = this.games.rules?.id === 'race' && this.games.stage !== 'gathering';
     this.runningTrack.step(dt);
     this.clinic.step(dt);
     this.projects.step();
     this.crowd.sort(this.time);
-    for (const c of this.characters) if (!isAway(c) && !c.brawl && !c.care) this.live(c, dt);
+    for (const c of this.characters) {
+      if (c.summon && this.time >= c.summon.until) c.summon = null;
+      if (!isAway(c) && !c.brawl && !c.care) this.live(c, dt);
+    }
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -511,6 +529,7 @@ export class Sim {
       weight('work', 0.9 * lean(-t.sociable)),
       weight('chop', 0.9 * lean((t.bold - t.sociable) / 2)),
       weight('sneak', 0.6 * lean(-t.kind)),
+      weight('tame', 0.7 * lean(t.kind)),
       weight('run', 0.7 * lean((t.bold + t.patient) / 2)),
       weight('hangout', 1.5 * lean(t.sociable)),
       // Residents go by themselves. Whether to risk carrying coins is up to each player.
@@ -600,6 +619,7 @@ export class Sim {
       smith: ['forge'],
       shop: ['forge counter'],
       sneak: ['scrapyard'],
+      tame: ['meadow'],
       run: ['track'],
       build: [this.projects.plan.place],
       work: this.r() < 0.5 ? ['market', 'station'] : ['station', 'market'],
@@ -616,6 +636,8 @@ export class Sim {
     if (c.spot) this.standing.release(c.spot);
     c.spot = null;
     if (c.sneak) this.scrapyard.leave(c);
+    if (c.taming) this.meadow.leave(c);
+    callBack(c, this.time);
     if (c.run) this.leaveTrack(c);
   }
 
@@ -728,6 +750,8 @@ export class Sim {
     if (c.care) this.clinic.leave(c);
     this.riders.putOff(c);
     if (c.sneak) this.scrapyard.leave(c, true);
+    if (c.taming) this.meadow.leave(c, true);
+    c.summon = null;
     if (c.run) this.leaveTrack(c);
     if (c.show) this.endShow(c);
   }
@@ -858,12 +882,14 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], cook: [120, 240], eat: [14, 22], pack: [0, 0], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [150, 300], cook: [120, 240], eat: [14, 22], pack: [0, 0], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
     if (c.activity === 'cook') this.kitchen.start(c);
     if (c.activity === 'eat') this.kitchen.serve(c);
+    // Not everybody at once, and not before they have begun.
+    if (c.mobs.length) c.summonAt = Math.max(c.summonAt, this.time + between(this.r, 4, 60));
     if (c.activity === 'pack') {
       const atDepot = c.spot?.place === 'depot';
       if (atDepot) this.packs.start(c);
@@ -891,6 +917,7 @@ export class Sim {
     if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     this.earn(c, minutes * (WORK_PACE[c.activity] ?? 0) * this.keenness(c) * XP_PER_MINUTE);
     if (inEvent) live!.there.add(c.id);
+    if (c.mobs.length) this.askMobs(c);
     switch (c.activity) {
       case 'fish':
         this.drift(c, 'patient', 5 * minutes);
@@ -968,6 +995,11 @@ export class Sim {
         // Nobody walks off with the dog behind them.
         if (this.scrapyard.isBusy(c)) return;
         break;
+      case 'tame':
+        this.drift(c, 'kind', 3 * minutes);
+        if (!c.taming) this.meadow.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading });
+        if (this.meadow.isBusy(c)) return;
+        break;
       case 'run':
         this.drift(c, 'bold', 2 * minutes);
         this.drift(c, 'patient', 2 * minutes);
@@ -992,6 +1024,18 @@ export class Sim {
     }
     // A player's order stands until the next one. Rest is the exception: it ends when they are rested.
     if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
+  }
+
+  /** People at work let a mob out of its orb now and then. */
+  private askMobs(c: Character) {
+    const mob = summonForWork(c, this.time, this.r);
+    if (!mob) return;
+    const { gift, name, grade } = MOBS[mob.kind];
+    if (gift.kind === 'dig') c.coins += Math.round(between(this.r, 0.5, 1.5) * gift.coins);
+    const nose = gift.kind === 'sniff' && this.r() < gift.percent / 100;
+    if (c.userId || gradeOf(mob) > 1) this.moment({ kind: 'tame', score: 34 + gradeOf(mob) * 6 + (c.userId ? 6 : 0), subjects: [c.id], caption: `${c.name} has let out ${mob.name}, ${article(name)} ${name}`, place: this.placeOf(c) });
+    if (nose) this.find(c, rollLoot(this.r), `that ${mob.name} the ${name} sniffed out`);
+    else if (c.userId && (gradeOf(mob) > 1 || this.r() < 0.25)) this.emit(PRIORITY.progress, 'tame', [c], gift.kind === 'dig' ? `had some coins dug up by ${mob.name} the ${name}` : `is getting help from ${mob.name} the ${grade} ${name}`, { group: 'mobs', plural: 'are getting help from their mobs' });
   }
 
   /** At the trade post they tie up a pack and set off with it. In a far-off land they sell it, and then go back for the next. */
@@ -1287,7 +1331,7 @@ export class Sim {
     this.earn(c, learned * XP_PER_MINUTE);
     let level = this.skill(c, s);
     if (level >= MAX_SKILL) return;
-    let have = (c.progress[s] ?? 0) + learned * (c.userId ? 1 : PACE.residents);
+    let have = (c.progress[s] ?? 0) + learned * lessonsWith(c, s) * (c.userId ? 1 : PACE.residents);
     while (level < MAX_SKILL && have >= minutesForNext(level)) {
       have -= minutesForNext(level);
       level++;
@@ -1328,12 +1372,15 @@ export class Sim {
       // Friends stop to talk and rivals never let it lie, so stories carry on.
       const history = this.bond(a, b);
       const known = history >= FRIENDS_AT || history <= RIVALS_AT ? 0.25 : 0;
-      if (this.r() < (0.115 + 0.08 * warmth + known) * (busy ? BESIDE_CHANCE : 1)) this.meet(a, b);
+      if (this.r() < (0.115 + 0.08 * warmth + known) * (busy ? BESIDE_CHANCE : 1) && !this.byRails(a) && !this.byRails(b)) this.meet(a, b);
     }
   }
 
-  /** In the middle of a turn at the scrapyard or a lap of the track, which nothing small should break off. */
-  private isOccupied(c: Character) { return this.scrapyard.isBusy(c) || this.runningTrack.isBusy(c); }
+  /** On their way over the rails, or about to be: no place to stop, because they only look out for trains before they step onto them. */
+  private byRails(c: Character) { return c.route.length > 0 && !!RAIL.nearest(c.x, c.z, 5); }
+
+  /** In the middle of a turn at the scrapyard or in the meadow, or a lap of the track, which nothing small should break off. */
+  private isOccupied(c: Character) { return this.scrapyard.isBusy(c) || this.runningTrack.isBusy(c) || this.meadow.isBusy(c); }
 
   /** Out and about, awake, and not caught up in anything. */
   private isFree(c: Character) { return !isAway(c) && !c.brawl && !c.care && !c.show && !c.ride && !c.inside && !c.social && !c.asleep && !sleepsRough(c) && !this.isOccupied(c) && !c.finds.some((f) => f.medal); }
@@ -1647,6 +1694,7 @@ export class Sim {
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
     if (c.care) return this.clinic.describe(c.care);
     if (c.sneak && !c.social) return this.scrapyard.describe(c.sneak);
+    if (c.taming && !c.social) return this.meadow.describe(c.taming);
     if (c.run && !c.social) return this.runningTrack.describe(c.run);
     const { boardingHouse, guestHouse } = this.world;
     /** Beds that belong to the town. */
@@ -1690,6 +1738,7 @@ export class Sim {
       case 'smith': return c.work ? `forging ${c.work.name}` : 'working at the forge';
       case 'shop': return 'shopping at the forge';
       case 'sneak': return 'waiting at the scrapyard';
+      case 'tame': return 'waiting at the meadow';
       case 'run': return 'warming up by the running track';
       case 'build': return this.time < c.cheerUntil ? `admiring ${place}` : `building ${this.projects.called}`;
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
@@ -1714,7 +1763,7 @@ export class Sim {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials }, pack: c.pack && { ...c.pack }, tools: { ...c.tools }, makers: { ...c.makers },
       fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
-      temperament: { ...c.temperament },
+      temperament: { ...c.temperament }, mobs: c.mobs.map((p) => ({ ...p })),
       level, xp: { have: Math.floor(c.xp - xpAt(level)), need: xpForNext(level) },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
@@ -1743,7 +1792,7 @@ export class Sim {
       walkSpeed: 0, stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, run: null, bestLap: 0, care: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, care: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);
@@ -1769,7 +1818,7 @@ export class Sim {
     c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
-    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient], ['Running', (t.bold + t.patient) / 2], ['Healing', t.kind], ['Smithing', (t.bold + t.patient) / 2]] as const) {
+    for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient], ['Running', (t.bold + t.patient) / 2], ['Healing', t.kind], ['Taming', t.kind], ['Smithing', (t.bold + t.patient) / 2]] as const) {
       c.skills[s] = Math.floor(r() ** 2 * (50 + lean * 0.4));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
@@ -1784,6 +1833,8 @@ export class Sim {
     for (const id of ['copper', 'iron', 'silver', 'pine-log'] as const) if (MATERIALS[id].level <= c.skills.Smithing! && r() < 0.6) this.gather(c, id, 2 + Math.floor(r() * 6));
     c.coins = Math.floor(r() * 90);
     c.banked = Math.floor(r() * 400);
+    // Some have had an animal for years.
+    if (r() < 0.25) c.mobs.push(newMob(r, pick(r, ['chicken', 'rabbit', 'duck', 'dog', 'cat', 'sheep', 'goat'] as const), Math.floor(r() * MOB_LOOKS), []));
     if (r() < 0.7) {
       const first = rollLoot(r);
       c.owned.add(first.id);
@@ -1894,7 +1945,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, cook: 0.4, eat: 0.5, pack: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, tame: 0.4, cook: 0.4, eat: 0.5, pack: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];

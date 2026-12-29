@@ -1,4 +1,4 @@
-import { GOODS, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
+import { GOODS, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Mob, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 import type { SavedProjects } from './projects';
@@ -28,6 +28,7 @@ export interface SavedCharacter {
   makers: Partial<Record<ItemId, string>>;
   bestArenaFinish: number | null;
   medals: Medals;
+  mobs?: Mob[];
   /** Their last meal, if it still does them good. */
   fed?: { boost: number; until: number };
   home: number;
@@ -59,7 +60,7 @@ export interface SavedTown {
 const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'bestLap', 'laid', 'laidFor'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, cook: true, eat: true, pack: true, run: true, heal: true, smith: true, shop: true, build: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, run: true, heal: true, smith: true, shop: true, build: true };
 
 /** Marks saves from since skills and levels take much longer. Whoever was saved before that is moved over to it. */
 const NEW_PACE = 2;
@@ -84,6 +85,7 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     tools: Object.fromEntries(Object.entries(c.tools).map(([kind, t]) => [kind, { ...t, maker: whole(t.maker) }])),
     makers: Object.fromEntries(Object.entries(c.makers).map(([id, name]) => [id, whole(name)])),
     bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, home: c.home,
+    mobs: c.mobs.map((p) => ({ ...p })),
     // Whoever is in bed or at a meal or the shop is saved as busy with what they will go back to. The counter is empty when the town opens again.
     ...(c.activity === 'eat' || c.activity === 'shop' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
       : { activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null) }),
@@ -139,6 +141,8 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
   [c.fed, c.fedUntil] = [number(saved.fed?.boost, 0, 0, 1), number(saved.fed?.until, -Infinity) + opened];
   for (const m of MEDALS) c.medals[m] = Math.floor(number(saved.medals?.[m], 0, 0));
+  c.mobs = [];
+  for (const { kind, name, look } of saved.mobs ?? []) if (isMobKind(kind) && !c.mobs.some((p) => p.kind === kind)) c.mobs.push({ kind, name: name || 'Biscuit', look: Math.floor(number(look, 0, 0)) });
   c.home = number(saved.home, c.home);
   c.awakeUntil = number(saved.awakeUntil, c.awakeUntil - opened) + opened;
   c.asleep = c.userId !== null && saved.asleep === true;

@@ -51,17 +51,34 @@ describe('the arena', () => {
     }
   });
 
+  it('gives everybody who owns a mob one charge with it', () => {
+    const sim = new Sim({ seed: 2, residents: 20 });
+    for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+    for (const c of sim.characters) c.mobs = c.id % 2 ? [{ kind: 'bear', name: 'Gus', look: 0 }] : [];
+    const charges = new Map<number, Set<number>>();
+    battle(sim, () => {
+      for (const c of sim.characters) if (c.summon?.charge) charges.set(c.id, (charges.get(c.id) ?? new Set()).add(c.summon.at));
+    });
+    expect(charges.size).toBeGreaterThan(5);
+    for (const [id, times] of charges) {
+      expect(id % 2).toBe(1);
+      expect(times.size).toBe(1);
+    }
+  });
+
   it('costs a loser nothing', () => {
     const sim = new Sim({ seed: 4 });
     const c = say(sim, 'Dan', 'birth')!;
     say(sim, 'Dan', 'fish');
     say(sim, 'Dan', 'arena');
     sim.tick(EVENT_TIMING.first - 1);
-    const before = { skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
+    // Two or three minutes' worth, which may not be a whole point yet.
+    const practised = () => (c.skills.Toughness ?? 0) * 1000 + (c.progress.Toughness ?? 0);
+    const before = { practised: practised(), skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
     battle(sim);
     sim.tick(6);
     for (const [skill, n] of Object.entries(before.skills)) expect(c.skills[skill as keyof typeof c.skills]).toBeGreaterThanOrEqual(n);
-    expect(c.skills.Toughness).toBeGreaterThan(before.skills.Toughness ?? 0);
+    expect(practised()).toBeGreaterThan(before.practised);
     expect([...before.owned].every((id) => c.owned.has(id))).toBe(true);
     expect(c.coins).toBeGreaterThanOrEqual(before.coins);
     // Back to what they were told to do.

@@ -28,10 +28,19 @@ function step(phase: number, reach: number, lift: number, ground: number) {
 // ---- four legs -----------------------------------------------------------------------------
 
 /** What sets a cat apart from a dog: `k` is its size next to a dog, and speeds are in metres per second. */
-export interface Build { k: number; top: number; walk: number; run: number; feline: boolean }
+export interface Build {
+  k: number; top: number; walk: number; run: number; feline: boolean;
+  /** What it does for fun, or when it has had enough of somebody. Without this, cats wash and dogs bow. */
+  fun?: 'butt' | 'beg' | 'rear';
+  /** How much it wags, next to a dog. */
+  wags?: number;
+  /** Keeps its mouth shut, unlike a dog. */
+  calm?: boolean;
+}
 
-export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
-  const wag = (p: AnimalPose, u: number, turns: number, wide: number) => { p.t[Q.tail].y += sin(u, turns) * wide; p.t[Q.tip].y += sin(u, turns, -0.12) * wide * 0.7; };
+export function fourLegClips({ k, top, walk, run, feline, fun, wags = 1, calm }: Build): ClipSet {
+  const wag = (p: AnimalPose, u: number, turns: number, wide: number) => { p.t[Q.tail].y += sin(u, turns) * wide * wags; p.t[Q.tip].y += sin(u, turns, -0.12) * wide * wags * 0.7; };
+  const pant = (p: AnimalPose, open: number) => { if (!calm) p.t[Q.jaw].x = open; };
   /** A cat's tail hangs low behind it and sways. A dog's is already up. */
   const tail = (p: AnimalPose, u: number, up = 0) => {
     if (feline) { p.t[Q.tail].x = -0.25 + up; p.t[Q.tip].x = 0.5 - up * 0.2; }
@@ -68,7 +77,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         p.t[Q.earL].x = -0.12 * Math.max(0, sin(u, 5));
         p.t[Q.earR].x = -0.12 * Math.max(0, sin(u, 4, 0.3));
         tail(p, u, feline ? 0.3 + 0.1 * sin(u, 2) : 0);
-        if (!feline) { wag(p, u, 14, 0.28 * key(u, [0.05, 0], [0.12, 1], [0.42, 1], [0.5, 0])); p.t[Q.jaw].x = 0.16 + 0.05 * sin(u, 21); }
+        if (!feline) { wag(p, u, 14, 0.28 * key(u, [0.05, 0], [0.12, 1], [0.42, 1], [0.5, 0])); pant(p, 0.16 + 0.05 * sin(u, 21)); }
         blink(p, Q.eyes, u, 0.2, 0.47, 0.8);
       },
     },
@@ -83,7 +92,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         p.t[Q.neck].x = 0.05 * sin(u, 2);
         p.t[Q.head].set(0.04 - 0.05 * sin(u, 2), 0.05 * sin(u));
         tail(p, u, feline ? 0.85 : 0);
-        if (!feline) { wag(p, u, 2, 0.22); p.t[Q.jaw].x = 0.14; }
+        if (!feline) { wag(p, u, 2, 0.22); pant(p, 0.14); }
       },
     },
     run: {
@@ -99,7 +108,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         p.t[Q.head].x = -0.3;
         for (const e of [Q.earL, Q.earR]) p.t[e].x = feline ? -0.5 : -0.35 + 0.35 * sin(u);
         p.t[Q.tail].x = feline ? 0.1 + 0.15 * fold : -0.4 + 0.2 * fold;
-        if (!feline) p.t[Q.jaw].x = 0.3;
+        if (!feline) pant(p, 0.3);
       },
     },
     sit: {
@@ -112,7 +121,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         p.t[Q.head].z = look * 0.18;
         p.t[Q.earR].x = -0.14 * Math.max(0, sin(u, 4));
         if (feline) p.t[Q.tip].y += 0.35 * sin(u, 2);
-        else { wag(p, u, 12, 0.32); p.t[Q.jaw].x = 0.18 + 0.05 * sin(u, 18); }
+        else { wag(p, u, 12, 0.32); pant(p, 0.18 + 0.05 * sin(u, 18)); }
         blink(p, Q.eyes, u, 0.35, 0.52, 0.55, 0.86);
       },
     },
@@ -152,7 +161,7 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
         blink(p, Q.eyes, u, 0.5);
       },
     },
-    play: feline
+    play: fun ? FUN[fun](k, top) : feline
       ? {
           // Washing: licks a paw and rubs it over the face.
           seconds: 3.6,
@@ -189,6 +198,61 @@ export function fourLegClips({ k, top, walk, run, feline }: Build): ClipSet {
     swim: { seconds: 1, pose(p, u) { p.t[Q.body].dy = -top * 0.7; [0, 0.5, 0.5, 0].forEach((at, i) => (p.feet[i] = step(u + at, reach, 0.05 * k, 0.5))); p.t[Q.neck].x = -0.3; } },
   };
 }
+
+/** `k` is its size next to a dog, and `top` the height of its legs. */
+const FUN: Record<NonNullable<Build['fun']>, (k: number, top: number) => AnimalClipInfo> = {
+  // Head down, a step back, and forwards with everything it has.
+  butt: (k, top) => ({
+    seconds: 1.5,
+    pose(p, u) {
+      const back = key(u, [0, 0], [0.28, 1], [0.42, 1], [0.52, -1.1], [0.66, -0.9], [1, 0]), low = key(u, [0, 0.5], [0.3, 1], [0.66, 1], [1, 0.5]);
+      p.t[Q.body].dz = -0.13 * k * back;
+      p.t[Q.body].dy = -top * 0.06 * Math.abs(back);
+      p.t[Q.body].x = -0.06 * back;
+      p.t[Q.chest].x = 0.1 * low;
+      p.t[Q.neck].x = 0.55 * low - 0.15 * Math.max(0, -back);
+      p.t[Q.head].x = 0.45 * low;
+      for (const e of [Q.earL, Q.earR]) p.t[e].x = -0.4 * low;
+      // One front hoof scrapes the ground first.
+      const scrape = u < 0.3 ? Math.max(0, sin(u, 6.7)) : 0;
+      p.feet[0] = { y: 0.05 * k * scrape, z: -0.08 * k * scrape, pitch: 0.5 * scrape };
+    },
+  }),
+  // Up on its hind legs with the front paws hanging, looking for more.
+  beg: (k, top) => ({
+    seconds: 3,
+    pose(p, u) {
+      const up = key(u, [0, 0.9], [0.1, 1], [0.9, 1], [1, 0.9]);
+      p.t[Q.body].x = -1.0 * up;
+      p.t[Q.body].dy = -top * 0.32;
+      p.t[Q.body].dz = 0.04 * k;
+      p.t[Q.neck].x = 0.45 * up;
+      p.t[Q.head].set(0.5 * up + 0.06 * sin(u, 6), 0.35 * sin(u), 0.1 * sin(u, 2));
+      const paw = 0.02 * k * sin(u, 6);
+      p.feet[0] = { y: top * 1.5 + paw, z: -0.02 * k, pitch: 0.9 };
+      p.feet[1] = { y: top * 1.5 - paw, z: -0.02 * k, pitch: 0.9 };
+      p.feet[2] = p.feet[3] = { x: 0.03 * k, y: 0, z: 0.06 * k };
+      p.t[Q.tail].x = 0.6;
+      p.t[Q.earR].x = -0.3 * Math.max(0, sin(u, 3));
+    },
+  }),
+  // Rears and paws the air, once every few seconds.
+  rear: (k, top) => ({
+    seconds: 2.6,
+    pose(p, u) {
+      const up = key(u, [0, 0], [0.16, -0.12], [0.36, 1], [0.62, 1], [0.8, 0], [1, 0]), paw = sin(u, 6);
+      p.t[Q.body].x = -0.72 * up;
+      p.t[Q.body].dy = -top * 0.06 * Math.abs(up);
+      p.t[Q.neck].x = 0.25 * up;
+      p.t[Q.head].set(0.3 * up, 0, 0.06 * sin(u, 2));
+      const lift = Math.max(0, up);
+      p.feet[0] = { y: top * lift * (1.25 + 0.16 * paw), z: 0.1 * k * lift, pitch: 0.8 * lift };
+      p.feet[1] = { y: top * lift * (1.25 - 0.16 * paw), z: 0.1 * k * lift, pitch: 0.8 * lift };
+      p.t[Q.tail].x = 0.5 * lift;
+      p.t[Q.tail].y = 0.35 * sin(u, 2);
+    },
+  }),
+};
 
 // ---- birds ---------------------------------------------------------------------------------
 

@@ -30,6 +30,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
+| `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
@@ -125,7 +126,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ## Saved characters
 
-With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. What belongs to the town rather than to a person goes in `SavedTown` in the same file, by way of `Sim.saveTown` and `Sim.restoreTown`. `server/saves.ts` does the sending, and the newest file in `supabase/migrations/` has the rules on the other side.
+With a real channel and the database key in `town.env`, the town saves everybody who changed to Supabase twice a minute and once more when it stops, and brings them back before it opens. `src/engine/sim/save.ts` decides what is kept: add a new plain number to its list. What belongs to the town rather than to a person goes in `SavedTown` in the same file, by way of `Sim.saveTown` and `Sim.restoreTown`. `server/saves.ts` does the sending, and the one named `save_characters` in `supabase/migrations/` has the rules on the other side.
 
 - The town doesn't open until it has the characters, so it needs the internet to start. Losing the connection later is harmless: changes wait for the next save.
 - After a crash or a power cut, up to half a minute is lost, and the next start waits up to 25 seconds to be sure the old town is gone.
@@ -279,6 +280,19 @@ When you change any of it:
 - The dog's mood is in the town's status for the pictures and the sound, with the place where somebody last trod on something.
 - What Stealth does elsewhere: whoever has it may slip away from a row before it becomes a street fight (`SLIPS_AWAY` in `sim.ts`).
 - Nothing here takes coins or items from other players. Keep it that way unless Matthew decides otherwise.
+
+## The meadow and mobs
+
+`!tame` sends someone to the meadow east of the forest, to creep up on an animal with a carrot. That teaches Taming. Most animals that like the carrot go to the farms, for coins, but now and then one won't leave: then it is a mob of theirs. Matthew decided that mobs live in orbs and are let out for tasks and battles, because pets walking around would crowd the world.
+
+- `src/shared/mobs.ts` has the eleven kinds with their grade, the skill they take, what they help with and how hard they hit. A new kind also needs a rig and shape in `src/models/animals/`, a line in `ANIMALS` in `src/models/catalogue.ts`, a call in `src/audio/town.ts`, and its odds and temper in `src/engine/taming/taming.ts`.
+- `src/engine/taming/taming.ts` runs the herd and everybody's turn. At most 20 people are in the field at once, so that it stays a meadow and not a stampede. In a crowd the others get a visit at the fence instead. The numbers are at the top.
+- A wild animal is sent as where it is going and since when (`whereIs`), not as a position ten times a second.
+- `src/engine/taming/summons.ts` lets mobs out. Nobody has to type anything. At work (`WORK`), whoever owns one that is good at it lets it out for about half a minute, every few minutes. Skills grow faster in that time (`lessonsWith`), but not levels.
+- In a battle everybody lets their best mob out once, and it charges. A battle calls `summonToCharge` when it is time, and `landsCharge` in every step, which says once how hard the blow is. The arena, street fights and the beast attack do this. A new battle only needs those two calls, and `callBack` for whoever is knocked out.
+- A mob out of its orb is not simulated and can't be hurt. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
+- Everybody has one of a kind at most.
+- Clips of all animals and people share a texture each, folded into columns (`src/models/kit/boneTexture.ts`), because graphics cards refuse one that is taller than 8192.
 
 ## Musical chairs
 

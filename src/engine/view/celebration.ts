@@ -7,26 +7,29 @@ import type { Rocket } from '../scene';
 const ROOM = 6000;
 const COLORS = ['#ff5a4d', '#ffc23d', '#4fd08a', '#4aa8ff', '#ff7ad1', '#fff1c4'].map((c) => new THREE.Color(c));
 export const MAGIC = ['#b48cff', '#f0e6ff'].map((c) => new THREE.Color(c));
+const LOVE = new THREE.Color('#ff5c84');
 const SPARK = new THREE.Color('#ffa63d');
 const FUSE = 0.9;
 
 const VERTEX = /* glsl */ `
   uniform float time, zoom;
   attribute vec3 velocity, tint;
-  /** Launch time, life in seconds, size in metres, and 0 for sparks, 1 for confetti, 2 for chips of wood, 3 for dust, 4 for sparks off an anvil or 5 for steam. */
+  /** Launch time, life in seconds, size in metres, and 0 for sparks, 1 for confetti, 2 for chips of wood, 3 for dust, 4 for sparks off an anvil, 5 for steam or 6 for hearts. */
   attribute vec4 facts;
   varying vec3 color;
-  varying float fade, paper, turn, puff;
+  varying float fade, paper, turn, puff, heart;
   void main() {
     float age = time - facts.x;
     paper = facts.w == 1. || facts.w == 2. ? 1. : 0.;
     puff = facts.w == 3. || facts.w == 5. ? 1. : 0.;
+    heart = facts.w == 6. ? 1. : 0.;
     float k = age / facts.y;
     vec3 p = position;
     // Sparks burst and slow down in the air. Paper drifts and sways.
     vec3 spark = velocity * (1. - exp(-2.2 * age)) / 2.2 + vec3(0., -1.6 * age * age, 0.);
     vec3 sheet = velocity * age + vec3(sin(age * 2. + position.x * 9.) * .35, 0., cos(age * 1.7 + position.z * 9.) * .35);
     if (facts.w == 2.) p += velocity * age + vec3(0., -4.9 * age * age, 0.);
+    else if (heart > .5) p += velocity * (1. - exp(-2. * age)) / 2. + vec3(sin(age * 3. + position.x * 9.) * .08, .35 * age, 0.);
     else if (puff > .5) p += velocity * (1. - exp(-2.5 * age)) / 2.5;
     else p += mix(spark, sheet, paper);
     turn = age * 5. + position.x * 40.;
@@ -37,14 +40,22 @@ const VERTEX = /* glsl */ `
     // Sparks right in front of the lens would hide the fight. The ones from an anvil are tiny.
     fade *= mix(facts.w > 3.5 ? smoothstep(.5, 1.2, -seen.z) : smoothstep(1.5, 4.5, -seen.z), 1., paper);
     gl_Position = age < 0. || k > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
-    gl_PointSize = facts.z * (puff > .5 ? .5 + k : 1.) * zoom / max(.1, -seen.z);
+    gl_PointSize = facts.z * (puff > .5 ? .5 + k : heart > .5 ? smoothstep(0., .12, k) : 1.) * zoom / max(.1, -seen.z);
   }`;
 
 const FRAGMENT = /* glsl */ `
   varying vec3 color;
-  varying float fade, paper, turn, puff;
+  varying float fade, paper, turn, puff, heart;
   void main() {
     vec2 at = gl_PointCoord - .5;
+    if (heart > .5) {
+      vec2 h = vec2(abs(at.x), .12 - at.y) * 2.5;
+      float r = length(h - vec2(0., .45 * sqrt(h.x)));
+      if (r > .78) discard;
+      gl_FragColor = vec4(mix(color, vec3(1.), smoothstep(.3, 0., length(at + vec2(.14, .14)) * 2.) * .5), min(1., fade * 1.6));
+      #include <colorspace_fragment>
+      return;
+    }
     if (paper > .5) {
       float c = cos(turn * .4), s = sin(turn * .4);
       at = mat2(c, -s, s, c) * at;
@@ -138,6 +149,15 @@ export class Celebration {
     for (let k = 0; k < 26; k++) {
       const turn = Math.random() * Math.PI * 2, speed = 2.5 + Math.random() * 3.5;
       this.launch(at, { x: Math.cos(turn) * speed, y: 1 + Math.random() * 4, z: Math.sin(turn) * speed }, k % 3 ? main : color, time, 0.5 + Math.random() * 0.4, size, 0);
+    }
+    this.sent();
+  }
+
+  /** Hearts that float up from an animal that likes somebody. The rarer it is, the more there are. */
+  hearts(at: Vec3, time: number, count: number, color: THREE.Color) {
+    for (let k = 0; k < count; k++) {
+      const turn = Math.random() * Math.PI * 2, speed = 0.4 + Math.random() * 0.9;
+      this.launch(at, { x: Math.cos(turn) * speed, y: 0.8 + Math.random() * 0.8, z: Math.sin(turn) * speed }, k % 4 ? LOVE : color, time + Math.random() * 1.3, 1.5 + Math.random() * 0.6, 0.2 + Math.random() * 0.12, 6);
     }
     this.sent();
   }

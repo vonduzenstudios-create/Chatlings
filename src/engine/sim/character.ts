@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
@@ -7,6 +7,8 @@ import type { Work } from './smithing';
 import type { Player } from '../games/game';
 import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
+import type { Summon } from '../taming/summons';
+import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
@@ -160,6 +162,13 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
+  /** Set while they are at the meadow for its animals, which moves them about. */
+  taming: Tamer | null;
+  /** The animals they have won over, oldest first. */
+  mobs: Mob[];
+  /** The one that is out of its orb just now, and when it may be another one's turn. */
+  summon: Summon | null;
+  summonAt: number;
   /** Set while they train at the running track, which moves them round it. */
   run: Runner | null;
   /** Their fastest lap of the running track, in seconds. 0 until they have run one. */

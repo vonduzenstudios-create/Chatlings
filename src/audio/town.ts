@@ -5,6 +5,7 @@ import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
+import { ORB } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, Vec3 } from '../shared';
@@ -69,7 +70,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
-const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull' };
+const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', rabbit: 'rabbit', sheep: 'baa', goat: 'bleat', pig: 'oink', fox: 'yip', bear: 'cub', unicorn: 'whinny' };
 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
@@ -105,6 +106,8 @@ export class TownSounds {
   private now = 0;
   private trainComes: boolean[] = [];
   private trainStood: boolean[] = [];
+  /** When each mob that is out was heard coming out of its orb. */
+  private orbs = new Map<number, number>();
   private landing = new Map<number, number>();
   private island: Island = islandOf(FIRST_ISLAND);
 
@@ -403,6 +406,23 @@ export class TownSounds {
     }
     this.bodies = listening;
     if (status.battle) this.crates(scene);
+    this.mobs(scene, near.map(({ p }) => p));
+  }
+
+  /** Orbs that open, animals that say what they think of it, and what they run into. */
+  private mobs(scene: Scene, near: readonly Person[]) {
+    const { time } = scene;
+    for (const p of near) {
+      const s = p.summon;
+      if (!s || s.caught) continue;
+      const since = this.orbs.get(p.id), opens = s.at + ORB.opens, at = { x: p.x + Math.sin(p.yaw), y: p.y + 0.4, z: p.z + Math.cos(p.yaw) };
+      if (since !== undefined && since < opens && time >= opens && this.rested('orb', 0.25)) {
+        this.at(scene, 'orb', at, s.charge ? 0.4 : 0.26, 9);
+        if (s.charge || this.random() < 0.6) this.at(scene, CALLS[s.mob.kind], at, 0.32, 10, 0.3);
+      }
+      if (s.charge && since !== undefined && since < s.charge.lands && time >= s.charge.lands) this.at(scene, 'kick', s.charge, 0.42, 11);
+    }
+    this.orbs = new Map(near.filter((p) => p.summon).map((p) => [p.id, time]));
   }
 
   /** Something short that a body does once. */

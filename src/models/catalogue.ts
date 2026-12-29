@@ -213,6 +213,13 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   duckling: { h: 0.19, walk: 0.2, run: 0.7 },
   pigeon: { h: 0.29, walk: 0.28, run: 0.9 },
   gull: { h: 0.41, walk: 0.38, run: 1.2 },
+  rabbit: { h: 0.45, walk: 0.5, run: 2.2 },
+  sheep: { h: 0.93, walk: 0.6, run: 2.4 },
+  goat: { h: 1.0, walk: 0.75, run: 3.2 },
+  pig: { h: 0.66, walk: 0.55, run: 2.2 },
+  fox: { h: 0.72, walk: 0.8, run: 3.8 },
+  bear: { h: 0.92, walk: 0.7, run: 2.8 },
+  unicorn: { h: 1.6, walk: 1.1, run: 4.6 },
 };
 
 /** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */

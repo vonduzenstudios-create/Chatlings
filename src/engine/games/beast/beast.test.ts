@@ -29,6 +29,20 @@ function untilOver(sim: Sim, game: BeastAttack, each?: () => void) {
 }
 
 describe('the beast attack', () => {
+  it('has mobs charge at its legs, once each', () => {
+    const { sim, game } = attack(12, 3, 0);
+    for (const d of game.all) { d.p.c.mobs = [{ kind: 'goat', name: 'Kevin', look: 0 }]; d.charged = false; }
+    const charges = new Map<number, Set<number>>();
+    untilOver(sim, game, () => {
+      for (const { p: { c } } of game.all) if (c.summon?.charge) {
+        charges.set(c.id, (charges.get(c.id) ?? new Set()).add(c.summon.at));
+        expect(Math.hypot(c.summon.charge.x - c.x, c.summon.charge.z - c.z)).toBeLessThan(25);
+      }
+    });
+    expect(charges.size).toBeGreaterThan(8);
+    for (const times of charges.values()) expect(times.size).toBe(1);
+  });
+
   it.each([[3, 2], [120, 5]])('lets %i players fight for two to four minutes, and ranks each of them once', (players, seed) => {
     const { sim, game } = attack(players, seed);
     const heard: string[] = [];

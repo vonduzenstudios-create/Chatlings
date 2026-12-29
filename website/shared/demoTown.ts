@@ -26,7 +26,7 @@ export class DemoTown implements TownApi {
     history(jorm, {
       age: 19 * DAY, coins: 35, banked: 1240,
       temperament: { bold: -56, patient: 72, kind: 22, sociable: -24 },
-      skills: { Fishing: 249, Toughness: 27, 'Self-defense': 54 },
+      skills: { Fishing: 249, Taming: 118, Toughness: 27, 'Self-defense': 54 },
       materials: { 'pine-log': 38, 'oak-log': 12, 'elder-log': 1 },
       owned: ['straw-hat', 'rain-hat', 'captains-cap', 'top-hat', 'sailor-shirt', 'puffy-vest', 'long-coat', 'fishing-waders', 'striped-trousers', 'kilt', 'rubber-boots', 'bunny-slippers', 'roller-skates', 'fishing-creel', 'parrot', 'butterfly-wings', 'frying-pan', 'rubber-chicken', 'umbrella'],
     });
@@ -36,6 +36,7 @@ export class DemoTown implements TownApi {
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
     jorm.fed = 0.24;
+    jorm.mobs = [{ kind: 'duck', name: 'Pickle', look: 1 }, { kind: 'goat', name: 'Kevin', look: 1 }, { kind: 'fox', name: 'Marmalade', look: 0 }];
     jorm.fedUntil = sim.time + 30 * 60;
     // Most of the way to Fishing 250, so visitors see a point arrive.
     jorm.progress.Fishing = 5.5;
@@ -49,6 +50,7 @@ export class DemoTown implements TownApi {
     });
     kiki.medals = { gold: 12, silver: 0, bronze: 5 };
     kiki.gear.top = 'long-coat';
+    kiki.mobs = [{ kind: 'unicorn', name: 'Duchess', look: 0 }];
     kiki.gear.held = 'tide-hook';
     kiki.chosen.add('hat').add('top').add('held');
     this.say('demo-kiki', 'train');
