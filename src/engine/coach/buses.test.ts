@@ -109,6 +109,7 @@ describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
     // The stage of the last game is free again while people are still on the bus.
     sim.tick(trip.back! + BUS_TIMING.alights + 1 - sim.time);
     expect(sim.characters.filter((c) => c.game).length).toBe(0);
-    expect(sim.characters.filter((c) => c.x > 240).length).toBe(0);
+    // Nobody is left at the green or by the stand.
+    expect(sim.characters.filter((c) => c.x > 250 && c.x < 336 && c.z < 16).length).toBe(0);
   });
 });

@@ -783,7 +783,7 @@ export class Director {
         return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
       };
       const rig = camera?.spot?.(s, game, this.around);
-      if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: 7 + random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
+      if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: s.seconds ?? 7 + random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
       const shot = this.personShot(op, s.subjects, caption, s.score) ?? (s.subjects.length > 1 ? this.personShot(op, s.subjects.slice(0, 1), caption, s.score) : null);
       return shot && { ...shot, story: s.kind };
     };
