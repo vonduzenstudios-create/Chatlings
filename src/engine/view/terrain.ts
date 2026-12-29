@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { AVENUE, FLOOR, landAt, PLAZA, ROAD as ARENA_ROAD, type Land } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
@@ -139,7 +140,7 @@ function ground(): THREE.BufferGeometry {
 }
 
 /** An island: rings of triangles from the middle out to below the water. The sand begins at `beach`, as a share of the way to the shore. */
-function islandGround(island: { x: number; z: number; r: number } & Pick<Island, 'shoreAt' | 'heightAt'>, detail = 1, beach = 0.82): THREE.BufferGeometry {
+function islandGround(island: { x: number; z: number; r: number } & Pick<Island, 'shoreAt' | 'heightAt'>, detail = 1, beach = 0.82, /** Metres from the middle that something else covers. */ covered = 0): THREE.BufferGeometry {
   // Triangles are about as large on every island, so that nobody's feet sink into the hills.
   const inland = Math.round((island.r * detail) / 5.2);
   const RINGS = [...Array.from({ length: inland }, (_, i) => (i / inland) * 0.8), 0.8, 0.84, 0.88, 0.91, 0.95, 0.99, 1.04, 1.12, 1.25];
@@ -154,6 +155,7 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
     return [island.x + Math.sin(a) * d, island.z + Math.cos(a) * d] as const;
   };
   const triangle = (...corners: (readonly [number, number])[]) => {
+    if (corners.every(([x, z]) => Math.hypot(x - island.x, z - island.z) < covered)) return;
     const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
     const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
     color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
@@ -178,6 +180,65 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
   g.computeVertexNormals();
   return g;
+}
+
+/** What the four landscapes on the colosseum's floor are made of, and how much of it is grass and holds snow. */
+const FLOORS: Record<Land, { colors: THREE.Color[]; lie: readonly [number, number] }> = {
+  sands: { colors: [C('#ecc879'), C('#f5d88f'), C('#dfb465')], lie: [0, 0.8] },
+  wilds: { colors: [C('#6ba64c'), C('#83bb57'), C('#4f8d42')], lie: [1, 1.35] },
+  frost: { colors: [C('#dcecf5'), C('#f2f8fb'), C('#bcdcec')], lie: [0, 1] },
+  ashes: { colors: [C('#675c5d'), C('#776a68'), C('#524a4f')], lie: [0, 0.24] },
+};
+const FLAGSTONES = [C('#d9c69c'), C('#cbb68a'), C('#e4d4ae')], KERBSTONE = C('#a8926a');
+
+/** The floor of the colosseum: four landscapes, two roads and a paved circle. A little above the island, whose triangles are larger. */
+function arenaFloor(): THREE.BufferGeometry {
+  const { x: X, z: Z } = ISLAND, positions: number[] = [], colors: number[] = [], lies: number[] = [];
+  const color = new THREE.Color(), edge = ARENA_ROAD + 0.55, reach = FLOOR.r + 3.6;
+  // Lines fall on the edges of the roads, so those are straight.
+  const half = [0, ARENA_ROAD / 2, ARENA_ROAD, edge];
+  for (let v = edge + 2; v < reach; v += 2.35) half.push(v);
+  half.push(reach);
+  const lines = [...half.slice(1).reverse().map((v) => -v), ...half];
+  const triangle = (...corners: (readonly [number, number])[]) => {
+    const dx = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, dz = (corners[0][1] + corners[1][1] + corners[2][1]) / 3, d = Math.hypot(dx, dz);
+    if (d > reach) return;
+    const way = Math.min(Math.abs(dx), Math.abs(dz)), n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), land = FLOORS[landAt(dx, dz)];
+    const paved = way < ARENA_ROAD || d < PLAZA, set = paved ? FLAGSTONES : land.colors;
+    color.copy(set[0]).lerp(n > 0 ? set[1] : set[2], Math.min(1, Math.abs(n) * 1.3));
+    if (!paved && way < edge) color.copy(KERBSTONE);
+    // Trodden sand along the wall, all the way round.
+    if (!paved && way >= edge) color.lerp(FLOORS.sands.colors[0], smooth(93, 97, d + n * 2.5) * 0.9);
+    for (const [cx, cz] of corners) {
+      positions.push(X + cx, ISLAND.heightAt(X + cx, Z + cz) + 0.03, Z + cz);
+      colors.push(color.r, color.g, color.b);
+      lies.push(...(paved ? [0, 0.6] : land.lie));
+    }
+  };
+  for (let i = 1; i < lines.length; i++) for (let j = 1; j < lines.length; j++) {
+    const [x0, x1, z0, z1] = [lines[i - 1], lines[i], lines[j - 1], lines[j]];
+    if ((i + j) % 2) { triangle([x0, z0], [x0, z1], [x1, z0]); triangle([x1, z0], [x0, z1], [x1, z1]); }
+    else { triangle([x0, z0], [x0, z1], [x1, z1]); triangle([x0, z0], [x1, z1], [x1, z0]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The paving round the outside of the colosseum, and the avenue that leads to its north gate. */
+function arenaPaving(): THREE.BufferGeometry {
+  const p = new Paint(), { x, z } = ISLAND, y = FLOOR.y, end = z - 143;
+  const round = Array.from({ length: 145 }, (_, i) => { const a = (i / 144) * Math.PI * 2; return { x: x + Math.sin(a) * 146.5, y, z: z + Math.cos(a) * 146.5 }; });
+  p.ribbon(round, 10, 0.05, '#cbb68a');
+  p.ribbon(round.map((q) => ({ ...q, x: x + (q.x - x) * 1.036, z: z + (q.z - z) * 1.036 })), 0.7, 0.07, '#a8926a');
+  const avenue = Array.from({ length: 13 }, (_, i) => ({ x, y, z: AVENUE.from - 6 + ((end - AVENUE.from + 6) * i) / 12 }));
+  p.ribbon(avenue, AVENUE.half * 2 + 1.2, 0.06, '#a8926a');
+  p.ribbon(avenue, AVENUE.half * 2, 0.08, '#d9c69c');
+  p.ribbon(avenue, 1.6, 0.1, '#b8463c');
+  return p.join()!;
 }
 
 /** Collects flat-coloured boxes and joins them into one mesh. */
@@ -536,9 +597,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  const isle = new THREE.Mesh(islandGround(ISLAND), matte);
-  isle.receiveShadow = true;
-  object.add(isle);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

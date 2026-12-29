@@ -40,7 +40,9 @@ export const FLIGHTS: Flight[] = [
   // Over the bulls' field, with the town behind it.
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
   // In from the harbour towards the two titans and the rope between them, and along the pit.
-  { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(118, 24, 62), V(122, 27, 22), V(130, 32, -16), V(140, 40, -56)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
+  { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(128, 30, 66), V(146, 33, 34), V(153, 38, -4), V(152, 46, -46)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
+  // Between the giants on Arena Island, and over the gate into the colosseum.
+  { kind: 'aerial-colosseum', seconds: 14, fov: 50, eye: [V(-104, 14, 222), V(-116, 40, 262), V(-92, 74, 318), V(-62, 70, 376)], at: [V(-40, 26, 320), V(-40, 32, 330), V(-40, 10, 420), V(-36, 0, 500)] },
   // Along the railway to the mine, high up, with the town far below at the end.
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
 ];
