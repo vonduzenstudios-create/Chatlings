@@ -2,13 +2,27 @@ import type { ModelId } from '../../../models/catalogue';
 import { rng } from '../../../models/kit/rng';
 import type { Placement } from '../../../shared';
 import { BAYS, BENCHES, BOWL, byHill, HILL, hillAt, SPANS, STAND_BAY, steepness, TRAP_AT } from '../cheeseHill';
+import { LINES } from '../../lift/line';
 import { groundHeight } from '../land';
+import { buildLine } from './cableCar';
+import type { BuildPlace } from './kit';
 import { makeRng } from '../rng';
 
 /** Everything that stands on Cheese Mountain, all year round. The shape of the mountain itself, and all its measurements, are in cheeseHill.ts. */
 
 /** Which look a tower gets. The seed picks it, so these are seeds that lead to each of the four. */
 const TOWERS = { red: 0, tall: 1, blue: 2, highest: 3 } as const;
+
+/** The lower station of the cable car to the castle. */
+export const buildCheeseLift: BuildPlace = (b, _plot, gate) => {
+  const line = LINES.cheese;
+  buildLine(b, 'cheese', gate);
+  for (const k of [-1, 1]) {
+    const lamp = line.beside(-6.4, k * 9.4), hay = line.beside(-4.8, k * 9);
+    b.put('cheese_lamp', lamp.x, lamp.z, { yaw: line.heading + Math.PI });
+    b.put('barrel', hay.x, hay.z);
+  }
+};
 
 export function buildCheeseMountain(placements: Placement[]) {
   const luck = makeRng(4711);
@@ -22,7 +36,8 @@ export function buildCheeseMountain(placements: Placement[]) {
   onRun('cheese_gate', -1.5, 0, 0, { y: 72 });
   for (const side of [-1, 1]) {
     for (const s of [-10, -18, -26]) onRun('cheese_wall', s, side * 16.9, side * Math.PI / 2, { y: 73 });
-    onRun('cheese_wall', -33, side * 11.6, 0, { y: 72 });
+    // On the south side it is open, for whoever comes from the cable car.
+    if (side > 0) onRun('cheese_wall', -33, side * 11.6, 0, { y: 72 });
   }
   const tower = (look: keyof typeof TOWERS, s: number, u: number, y: number, scale = 1) => onRun('cheese_tower', s, u, luck() * 6, { y, scale, seed: seedOf(TOWERS[look]) });
   onRun('cheese_keep', -45, 0, 0, { y: 71.8 });
@@ -32,7 +47,7 @@ export function buildCheeseMountain(placements: Placement[]) {
   tower('blue', -58, 13, 72, 1.1);
   // Two more down on the cliff, for those who look up from the town.
   tower('blue', -19, -27, 61, 0.9);
-  tower('red', -45, -29, 60, 0.95);
+  tower('red', -65, -26, 57, 0.95);
 
   // Over the run, and beside it.
   for (const { s } of SPANS) onRun('cheese_span', s, 0);

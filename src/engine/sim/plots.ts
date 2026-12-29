@@ -62,6 +62,8 @@ export const PLOTS = {
   /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
   cablecar: { place: 'cablecar', x: 114.6, z: -77.4, w: 22, d: 22, y: 0, gate: { x: 108.6, z: -70.4 } },
   crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
+  /** Where the other one leaves, to the castle on Cheese Mountain. */
+  cheeselift: { place: 'cheeselift', x: 27.4, z: -106.4, w: 21, d: 22, y: 0, gate: { x: 24.4, z: -97 } },
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },

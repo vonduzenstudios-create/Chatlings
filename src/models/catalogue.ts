@@ -29,6 +29,9 @@ export const COLOSSEUM = {
  * Anchors: `door` is where someone stands to go in, `seat` is where they sit, `stand` is where they work,
  * `keeper` and `customer` are the two sides of a stall.
  */
+/** Where people stand in a cabin of a cable car: the places by the railing. */
+const SEATS_IN_CABIN = [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z }));
+
 export const MODELS = {
   // Homes and shops.
   house_1: { w: 6.2, d: 5.8, h: 6.5, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
@@ -228,6 +231,10 @@ export const MODELS = {
   cheese_stand: { w: 7.4, d: 16.2, h: 14, solid: false },
   cheese_benches: { w: 8, d: 6, h: 4.2, solid: false },
   cheese_lamp: { w: 1.7, d: 0.8, h: 4.2, solid: false },
+  /** The cable car up to the castle. The floor and the places of the people are those of the other one. */
+  cheese_station: { w: 18.2, d: 17.4, h: 11.8, solid: false },
+  cheese_cabin: { w: 3, d: 3, h: 5.2, solid: false, anchors: { seat: SEATS_IN_CABIN } },
+  cheese_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
   cheese_mouse: { w: 9.4, d: 5, h: 8, solid: false },
   mousetrap: { w: 18, d: 20, h: 25.5, solid: false },
   /** It stands up from its hinge. */
@@ -374,7 +381,7 @@ export const MODELS = {
   /** The two halls of the cable car. The line goes off at the front. */
   cable_station: { w: 18.2, d: 17.4, h: 11.6, solid: false },
   /** `seat` is where the ones who can be seen stand, at the open sides. */
-  cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z })) } },
+  cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: SEATS_IN_CABIN } },
   cable_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
 } satisfies Record<string, ModelInfo>;
 

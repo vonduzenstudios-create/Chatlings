@@ -48,8 +48,8 @@ function middle(s: number): number {
   return y;
 }
 
-/** What people walk on. The sides curve up a little, which keeps everybody and the cheese on the hill, until it gets level at the finish. */
-export const hillHeight = (s: number, u: number) => middle(s) + 0.011 * u * u * Math.max(0, Math.min(1, (HILL.finish - 4 - s) / 14));
+/** What people walk on. The sides curve up a little, which keeps everybody and the cheese on the hill, until it gets level at the finish. So is the yard of the castle, behind those who line up. */
+export const hillHeight = (s: number, u: number) => middle(s) + 0.011 * u * u * Math.max(0, Math.min(1, (HILL.finish - 4 - s) / 14, (s + 30) / 4));
 
 /** How steep it is, as metres down for every metre along. */
 export const steepness = (s: number) => (middle(s - 2) - middle(s + 2)) / 4;
@@ -97,6 +97,8 @@ function along(list: readonly (readonly [s: number, v: number])[], s: number): n
 
 /** The castle stands behind the start, on level ground as far as `r` from its middle. */
 export const CASTLE = { ...byHill(-40, 0), s: -40, r: 25 };
+/** Where the cable car from town arrives: a bastion on the south side of the castle, level with it. This is the middle of its big wheel. */
+export const LANDING = { ...byHill(-46, -27), s: -46, u: -27, y: 72, r: 7 };
 /** The bowl round the finish. Its stands begin `inner` metres from the middle and end at `outer`. */
 export const BOWL = { ...byHill(190, 0), s: 190, inner: 17, outer: 30.6, rows: 13, /** Where the stands begin and end, as angles from straight down the hill. */ from: 0.62, to: 2.16 };
 /** The stands are slices of a wheel, so many on either side, each this wide as an angle. */
@@ -131,6 +133,7 @@ export function cheeseMountain(x: number, z: number, h: number): number {
   if (z > BOX.z1 || x < BOX.x0 || x > BOX.x1) return h;
   const top = Math.hypot(x - CASTLE.x, z - CASTLE.z), low = Math.hypot(x - BOWL.x, z - BOWL.z), n = rough(x, z);
   if (top < CASTLE.r + 22) h = mix(72, h, smooth(CASTLE.r, CASTLE.r + 13, top + n * 3));
+  h = mix(LANDING.y, h, smooth(LANDING.r, LANDING.r + 6, Math.hypot(x - LANDING.x, z - LANDING.z) + n));
   if (low < BOWL.outer + 30) h = mix(8, h, smooth(BOWL.outer + 4, BOWL.outer + 28, low + n * 3));
   const hill = hillAt(x, z);
   if (!hill) return h;

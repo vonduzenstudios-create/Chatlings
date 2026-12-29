@@ -103,7 +103,7 @@ export class Games {
     else buses.walk(p);
   }
 
-  /** To the lake in the mountains. Whoever enters too late to run there from the upper station comes down from the sky at the start. */
+  /** To an event on a mountain. Whoever enters too late to run there from the upper station is fetched at the start. */
   private byLift(c: Character, meet: Meeting) {
     const { lift, host } = this, there = host.time >= lift.there;
     if (there ? !lift.inTime : c.y > 2 || (c.ride && c.ride.phase !== 'wait') || !lift.canCatch(c)) return;
@@ -159,11 +159,16 @@ export class Games {
     return p;
   }
 
-  /** Brings someone to the start: on a beam of light, or off the last bus. */
+  /** Brings someone to the start: on a beam of light, off the last bus, or out of a door. */
   private fetch(p: Player, delay: number) {
     if (this.rules!.bus) {
       p.task = 'dropping';
       this.buses.stepOff(p, delay);
+      return;
+    }
+    if (this.rules!.lift && this.lift.hasDoor) {
+      p.task = 'dropping';
+      this.lift.comeOut(p, delay);
       return;
     }
     const { x, y, z, heading } = p.meet;
@@ -194,7 +199,7 @@ export class Games {
     this.players = [];
     this.came = false;
     if (this.rules.bus) this.buses.open(this.rules.bus, event.start, this.rules.way);
-    if (this.rules.lift) this.lift.open(event.start);
+    if (this.rules.lift) this.lift.open(this.rules.lift, event.start);
     const seconds = event.start - host.time;
     this.volunteers = host.characters
       .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.sociable / 300)
@@ -267,12 +272,14 @@ export class Games {
         this.buses.home(p);
         continue;
       }
-      if (lift) {
+      if (lift && this.lift.takesHome) {
         p.task = 'leaving';
         p.dress = null;
         this.lift.home(p);
         continue;
       }
+      // Too few came to play, and somebody is still on the way up.
+      if (p.lift && p.lift.phase !== 'walk') this.lift.bring(p);
       if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';

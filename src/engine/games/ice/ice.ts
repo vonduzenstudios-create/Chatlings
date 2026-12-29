@@ -813,6 +813,6 @@ export const ICE: GameRules = {
     };
   },
   home: 'walk',
-  lift: true,
+  lift: 'crown',
   start: (host, players) => new ThinIce(host, players),
 };

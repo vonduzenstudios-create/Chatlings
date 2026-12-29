@@ -370,6 +370,39 @@ const TIMBER = 0x8a5a3c, BEAM = 0x5f3c29;
 /** Where the cable runs, above the floor of a station's hall. */
 const CABLE_Y = FLOOR + HANGS;
 
+/** The big wheel of a station, and the machine house that turns it. */
+export function machine(s: Sculpt, house: number, wheel: number) {
+  s.box(0, 0.25, -0.2, 1.7, 4.3, 1.9, house, { bevel: 0.08 });
+  if (s.mid) { s.box(0, 0.25, 0.9, 1, 2, 0.12, C.steelDark, { bevel: 0.03 }); s.box(0, 2.9, 0.82, 1.1, 0.7, 0.1, lit(C.lampLight, Glow.lamp), { bevel: 0.03 }); }
+  s.cyl(0, 4.4, 0, 0.4, 0.34, 1.6, metal(C.steelDark), { seg: 10 });
+  s.moving(Motion.spinY, [0, CABLE_Y, 0], () => {
+    const ring: V3[] = Array.from({ length: s.mid ? 24 : 10 }, (_, i) => { const a = (i / (s.mid ? 24 : 10)) * Math.PI * 2; return [Math.sin(a) * ASIDE, CABLE_Y, Math.cos(a) * ASIDE]; });
+    s.tube(ring, 0.2, metal(wheel, 0.4), { seg: 7, closed: true });
+    for (let k = 0; k < 3; k++) s.at(0, CABLE_Y, 0, () => s.box(0, -0.09, 0, ASIDE * 2, 0.18, 0.26, metal(wheel, 0.4), { bevel: 0.03 }), { ry: (k / 3) * Math.PI });
+  });
+}
+
+/** The arm of a cabin, and the claw that holds on to the cable. */
+export function hanger(s: Sculpt) {
+  s.tube([[0, 2.5, 0], [0.42, 3.2, 0], [0.42, 4.4, 0], [0, HANGS - 0.08, 0]], 0.085, metal(C.steelDark, 0.5), { seg: 6, smooth: 8 });
+  s.box(0, HANGS - 0.14, 0, 0.22, 0.26, 1.3, metal(0xd9483b, 0.4), { bevel: 0.05 });
+  if (s.mid) for (const z of [-0.45, 0.45]) s.at(0, HANGS + 0.02, z, () => s.cyl(0, -0.08, 0, 0.13, 0.13, 0.16, metal(C.steel), { seg: 8 }), { rz: Math.PI / 2 });
+}
+
+/** What the cables lie on at the top of a mast. */
+export function mastHead(s: Sculpt, colour: number, top: number) {
+  s.at(0, MAST - 1, 0, () => {
+    s.box(0, 0.1, 0, ASIDE * 2 + 1.6, 0.5, 0.6, colour, { bevel: 0.08 });
+    s.box(0, 0.62, 0, ASIDE * 2 + 1.4, 0.14, 0.5, top, { bevel: 0.05 });
+    for (const k of [-1, 1]) {
+      s.box(k * ASIDE, 0.5, 0, 0.3, 0.34, 3.2, metal(C.steelDark, 0.4), { bevel: 0.05 });
+      if (s.mid) for (let i = 0; i < 5; i++) s.at(k * ASIDE, 0.82, -1.3 + i * 0.65, () => s.cyl(0, -0.12, 0, 0.17, 0.17, 0.24, metal(C.steel), { seg: 9 }), { rz: Math.PI / 2 });
+      s.tube([[k * (ASIDE + 0.5), 0.2, 0], [0, -2.2, 0]], 0.13, metal(C.steelDark, 0.4), { seg: 6 });
+    }
+    s.ball(0, 1.1, 0, 0.2, lit(0xff6a5a, Glow.lamp), { seg: 7 });
+  });
+}
+
 /**
  * A station: an open hall of timber with the big wheel in it. The line goes off at the front, and people come and go at the
  * back. It stands on posts, for when the ground falls away in front of it.
@@ -398,15 +431,7 @@ export function cableStation(s: Sculpt) {
     // A flake of light and a sign on each gable, as wide as three cabins.
     s.at(0, 0, z, () => { flake(s, 0, 8.55, 0.16, 0.95, lit(0x9fe4ff, Glow.always)); s.box(0, 6.62, 0.16, 6.2, 0.78, 0.14, C.navy, { bevel: 0.04 }); for (let i = 0; i < 5; i++) s.at(-2.4 + i * 1.2, 6.7, 0.28, () => s.slab(0, 0, 0, [[-0.42, 0.06], [0.42, 0.06], [0.5, 0.58], [0.22, 0.32], [0, 0.62], [-0.22, 0.32], [-0.5, 0.58]], 0.06, lit(C.gold, Glow.lamp), { bevel: 0.01 })); }, { ry: turn });
   }
-  // The wheel, and the machine house that turns it.
-  s.box(0, 0.25, -0.2, 1.7, 4.3, 1.9, 0x3f6f8f, { bevel: 0.08 });
-  if (s.mid) { s.box(0, 0.25, 0.9, 1, 2, 0.12, C.steelDark, { bevel: 0.03 }); s.box(0, 2.9, 0.82, 1.1, 0.7, 0.1, lit(C.lampLight, Glow.lamp), { bevel: 0.03 }); }
-  s.cyl(0, 4.4, 0, 0.4, 0.34, 1.6, metal(C.steelDark), { seg: 10 });
-  s.moving(Motion.spinY, [0, CABLE_Y, 0], () => {
-    const ring: V3[] = Array.from({ length: s.mid ? 24 : 10 }, (_, i) => { const a = (i / (s.mid ? 24 : 10)) * Math.PI * 2; return [Math.sin(a) * ASIDE, CABLE_Y, Math.cos(a) * ASIDE]; });
-    s.tube(ring, 0.2, metal(0xd9483b, 0.4), { seg: 7, closed: true });
-    for (let k = 0; k < 3; k++) s.at(0, CABLE_Y, 0, () => s.box(0, -0.09, 0, ASIDE * 2, 0.18, 0.26, metal(0xd9483b, 0.4), { bevel: 0.03 }), { ry: (k / 3) * Math.PI });
-  });
+  machine(s, 0x3f6f8f, 0xd9483b);
   for (const [x, z] of [[-5.8, back + 1.4], [5.8, back + 1.4], [-5.8, front - 1.8], [5.8, front - 1.8]]) { s.cyl(x, 5.3, z, 0.02, 0.02, 1.3, C.ink, { seg: 4 }); s.ball(x, 5.15, z, 0.24, lit(C.lampLight), { seg: 9 }); }
   // Benches along the sides, and skis that somebody has forgotten.
   if (s.mid) for (const k of [-1, 1]) { s.box(k * 6.5, 0.62, 5, 0.6, 0.1, 3.2, C.woodLight, { bevel: 0.02 }); for (const z of [3.7, 6.3]) s.box(k * 6.5, 0.25, z, 0.5, 0.4, 0.12, TIMBER, { bevel: 0.02 }); }
@@ -431,25 +456,13 @@ export function cableCabin(s: Sculpt) {
   s.box(0, 2.2, 0, r * 2 + 0.34, 0.14, r * 2 + 0.34, primary(0.9), { bevel: 0.05 });
   s.box(0, 2.33, 0, r * 2 + 0.1, 0.34, r * 2 + 0.1, SNOW, { bevel: 0.16, taper: 0.72 });
   if (s.mid) s.ball(0, 2.1, 0, 0.16, lit(C.lampLight), { seg: 8 });
-  // The arm, and the claw that holds on to the cable.
-  s.tube([[0, 2.5, 0], [0.42, 3.2, 0], [0.42, 4.4, 0], [0, HANGS - 0.08, 0]], 0.085, metal(C.steelDark, 0.5), { seg: 6, smooth: 8 });
-  s.box(0, HANGS - 0.14, 0, 0.22, 0.26, 1.3, metal(0xd9483b, 0.4), { bevel: 0.05 });
-  if (s.mid) for (const z of [-0.45, 0.45]) s.at(0, HANGS + 0.02, z, () => s.cyl(0, -0.08, 0, 0.13, 0.13, 0.16, metal(C.steel), { seg: 8 }), { rz: Math.PI / 2 });
+  hanger(s);
 }
 
 /** One of the masts that carry the cables. They lie on the rollers at the top. */
 export function cableMast(s: Sculpt) {
   s.cyl(0, 0, 0, 1.1, 0.46, MAST - 0.6, metal(0x8fb2c8, 0.35), { seg: 10, shade: [0.8, 1.05] });
-  s.at(0, MAST - 1, 0, () => {
-    s.box(0, 0.1, 0, ASIDE * 2 + 1.6, 0.5, 0.6, 0xd9483b, { bevel: 0.08 });
-    s.box(0, 0.62, 0, ASIDE * 2 + 1.4, 0.14, 0.5, SNOW, { bevel: 0.05 });
-    for (const k of [-1, 1]) {
-      s.box(k * ASIDE, 0.5, 0, 0.3, 0.34, 3.2, metal(C.steelDark, 0.4), { bevel: 0.05 });
-      if (s.mid) for (let i = 0; i < 5; i++) s.at(k * ASIDE, 0.82, -1.3 + i * 0.65, () => s.cyl(0, -0.12, 0, 0.17, 0.17, 0.24, metal(C.steel), { seg: 9 }), { rz: Math.PI / 2 });
-      s.tube([[k * (ASIDE + 0.5), 0.2, 0], [0, -2.2, 0]], 0.13, metal(C.steelDark, 0.4), { seg: 6 });
-    }
-    s.ball(0, 1.1, 0, 0.2, lit(0xff6a5a, Glow.lamp), { seg: 7 });
-  });
+  mastHead(s, 0xd9483b, SNOW);
   if (s.mid) for (let y = 14; y < MAST - 2; y += 0.6) s.box(0, y, 0.95 - y * 0.013, 0.5, 0.06, 0.06, metal(C.steelDark, 0.4), { bevel: 0.01 });
 }
 

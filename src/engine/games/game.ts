@@ -4,6 +4,7 @@ import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
 import type { LiftRide } from '../lift/lift';
+import type { LineId } from '../lift/line';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
@@ -171,8 +172,8 @@ export interface GameRules {
    * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
    */
   bus?: BusStopId;
-  /** The same for a game at the Frozen Crown: people go up by cable car, and down again. `bus` stays empty. */
-  lift?: boolean;
+  /** The same for a game on a mountain: people go up by this cable car. From the Frozen Crown they come down with it again. `bus` stays empty. */
+  lift?: LineId;
   /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
   way?(x: number, z: number): { x: number; z: number; /** 0, the level of the lawn, unless it says otherwise. */ y?: number }[];
 }
