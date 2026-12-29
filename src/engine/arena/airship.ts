@@ -22,8 +22,10 @@ export const NOSE = { ahead: 23, up: 10 };
 export const MAST = { x: MOORED.x, z: MOORED.z + NOSE.ahead + 1.2 };
 /** Over the monument, nose to the hills. */
 export const OVER_SQUARE: Berth = { x: FOUNTAIN.x, y: SQUARE.y + 40, z: FOUNTAIN.z, yaw: Math.PI };
-/** How high above the ground people jump. */
-export const JUMP = 54;
+/** How high above the ground people jump. The colosseum and its giants stay well below that. */
+export const JUMP = 64;
+/** How much higher it goes on the way than a straight line would. */
+const CLIMB = 21;
 export const overField = ({ x, z }: Circle): Berth => ({ x, y: ISLAND.heightAt(x, z) + JUMP, z, yaw: 0 });
 
 export const AT_REST: Leg = { from: MOORED, to: MOORED, at: 0, until: 0 };
@@ -37,7 +39,7 @@ export function airshipAt({ from, to, at, until }: Leg, time: number): Berth {
   const dx = to.x - from.x, dz = to.z - from.z, course = Math.atan2(dx, dz);
   return {
     x: from.x + dx * k, z: from.z + dz * k,
-    y: from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 6,
+    y: from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * CLIMB,
     // Nose first on the way, and round again before it stops.
     yaw: turned(turned(from.yaw, course, ease(u / 0.3)), to.yaw, ease((u - 0.72) / 0.28)),
   };

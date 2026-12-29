@@ -4,6 +4,25 @@ import type { AnimalKind, ModelInfo } from '../shared';
 export const STATUES = 10;
 
 /**
+ * The arena island's colosseum, in metres from its middle and above its floor. The models, the seats, the battle and the
+ * cameras all share these. It is a ring of `bays` pieces, seen from inside as: the wall round the floor, the lower rows, a
+ * walk, the upper rows, a terrace with a colonnade, and the facade.
+ */
+export const COLOSSEUM = {
+  bays: 48,
+  /** Where people can fight. */
+  floor: 100,
+  wall: { r: 102, h: 4.6 },
+  lower: { r: 103.2, y: 4, rows: 9, rise: 0.8, deep: 1.45 },
+  upper: { r: 120, y: 16.6, rows: 8, rise: 1.05, deep: 1.45 },
+  terrace: 25.6,
+  colonnade: { r: 135, h: 12.5 },
+  facade: { r: 143, h: 44 },
+  /** The origin of a bay is this far out. */
+  origin: 124,
+} as const;
+
+/**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
  * The town plan depends on the sizes, so keep houses within 7 x 6.2 m. Steps and awnings may stick out a little more.
  *
@@ -75,6 +94,22 @@ export const MODELS = {
   balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
+  /** One of the pieces that make the ring of the colosseum, facing its middle. The second kind has lost its top. */
+  colosseum_bay: { w: 19, d: 44, h: 46, solid: true },
+  colosseum_ruin: { w: 19, d: 44, h: 33, solid: true },
+  colosseum_gate: { w: 24, d: 54, h: 58, solid: true },
+  /** Giants of stone and bronze that guard the way in. */
+  colossus: { w: 26, d: 24, h: 57, solid: true },
+  fire_bowl: { w: 3.4, d: 3.4, h: 9.5, solid: false },
+  /** What stands on the four parts of its floor. Columns come whole, broken and fallen. */
+  arena_column: { w: 5, d: 5, h: 6.2, solid: false },
+  arena_urn: { w: 1.7, d: 1.7, h: 1.9, solid: false },
+  giant_helmet: { w: 6.4, d: 6.6, h: 5.6, solid: false },
+  beast_bones: { w: 10, d: 17, h: 7.5, solid: false },
+  ice_spire: { w: 4, d: 4, h: 7.2, solid: false },
+  ember_rock: { w: 4.4, d: 4.4, h: 4.2, solid: false },
+  volcano: { w: 14, d: 14, h: 11, solid: false },
+  lava_pool: { w: 7, d: 7, h: 1.3, solid: false },
   champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
   grandstand: { w: 8.2, d: 4.3, h: 4.5, solid: true, anchors: { seat: [0, 1, 2].flatMap((row) => [-3, -2, -1, 0, 1, 2, 3].map((x) => ({ x, y: 0.67 + row * 0.55, z: 0.75 - row * 1.05 }))) } },
   catapult: { w: 4.6, d: 5.4, h: 2.9, solid: false, anchors: { stand: [{ x: -1.5, y: 0, z: -0.9 }] } },
