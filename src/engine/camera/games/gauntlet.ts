@@ -149,7 +149,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
   wide(g, s): GameWide {
     const side = s.random() < 0.5 ? -1 : 1, kind = s.random(), { lead } = factsOf(g), seconds = 6 + s.random() * 1.5;
     /** Beside the course, over the heads of the people in the stands, and never behind a tower. */
-    const beside = (s: number) => (s < MIDDLE.s ? clamp(s, 24, 48) : clamp(s, 69, 91));
+    const beside = (s: number) => (s < MIDDLE.s ? clamp(s, 33, 48) : clamp(s, 69, 91));
     const rig = lead > 76 && kind > 0.6
       // The slope, the bell, and the octopus over it.
       ? fly([[at(64, side * 9, 6.5), at(108, side * 1.5, 18)], [at(69, side * 5, 8), at(108, 0, 19)]], [50, 48], seconds + 2)
