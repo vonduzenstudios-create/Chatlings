@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type { GameStatus } from '../../games/game';
 import { baseOf, inTheWay, isFree, PARK, TALL, TEAMS } from '../../games/paintball/field';
 import type { PaintballFacts } from '../../games/paintball/paintball';
+import { STRETCHES } from '../../sim/places/splatter';
 import { clearView } from '../../sim/world';
 import { seesAll, Tracker, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera } from './index';
 
 /**
- * How paintball is filmed. A crane down over the park, each team at its base, and then over people's shoulders at whoever they
+ * How paintball is filmed. A flight in through the gate of the Paint Works, each team at its base, and then over people's shoulders at whoever they
  * are shooting at. From straight above now and then, because that is where the circle of teams can be seen best.
  */
 
@@ -46,6 +47,34 @@ function drone(g: GameStatus, s: Surroundings, all: boolean): Rig {
       out.eye.set(middle.x + Math.sin(a) * d, up, middle.z + Math.cos(a) * d);
       out.at.set(middle.x, 0.5, middle.z);
       out.fov = 50;
+    },
+  };
+}
+
+/** The whole field from the south, low enough to have the paint falls and the chimneys behind it. */
+function beforeTheFalls(g: GameStatus, s: Surroundings): Rig {
+  const { r } = factsOf(g), way = s.random() < 0.5 ? 1 : -1;
+  return {
+    move(t, _dt, out) {
+      const a = way * (0.26 - t * 0.035), d = Math.min(54, r * 1.15 + 8);
+      out.eye.set(PARK.x + Math.sin(a) * d, 9 + r * 0.24, PARK.z + Math.cos(a) * d);
+      out.at.set(PARK.x, 5.5 - r * 0.02, PARK.z - 26);
+      out.fov = 56;
+    },
+  };
+}
+
+/** Over the heads of the supporters on the walkway, those of a team that is still in it, and over the net. */
+function fromTheWalkway(g: GameStatus, s: Surroundings): Rig {
+  const { teams, r } = factsOf(g), still = teams.flatMap((left, i) => (left ? [i] : [])), team = still[Math.floor(s.random() * still.length)] ?? 0;
+  // The first of these has no roof over it, and neither have the stretches on both sides of the next. No supporters stand at the gate or at the falls.
+  const each = STRETCHES / TEAMS.length, stretch = team * each + (team === 2 ? 1 : 6), a = ((stretch + 0.5) / STRETCHES) * Math.PI * 2, way = s.random() < 0.5 ? 1 : -1;
+  return {
+    move(t, _dt, out) {
+      const at = a + way * (t - 3.5) * 0.004;
+      out.eye.set(PARK.x + Math.sin(at) * 69.3, 9.3, PARK.z + Math.cos(at) * 69.3);
+      out.at.set(PARK.x + Math.sin(at) * r * 0.36, 1, PARK.z + Math.cos(at) * r * 0.36);
+      out.fov = 55 - t * 0.35;
     },
   };
 }
@@ -134,6 +163,9 @@ function faceOff(s: Surroundings, ids: number[]): Rig {
   };
 }
 
+/** From above the bus road to the paint can, through the middle of the gate. */
+const ENTRANCE = new THREE.CatmullRomCurve3(([[7, 19, 112], [2.5, 8.5, 82], [0, 4.7, 64], [0.3, 4.6, 52], [6, 8.5, 27]] as const).map(([x, y, z]) => new THREE.Vector3(PARK.x + x, y, PARK.z + z)), false, 'centripetal');
+
 export const PAINTBALL_CAMERA: GameCamera = {
   meets: { eye: { x: PARK.x + 7, y: 8.5, z: PARK.z + 25 }, at: { x: PARK.x, y: 1.6, z: PARK.z }, place },
 
@@ -145,12 +177,14 @@ export const PAINTBALL_CAMERA: GameCamera = {
       place, caption: () => 'Everybody gathers round the paint can',
       title: (now) => ({ text: 'One hit and you are out', note: `${people(now.entered)}, drawn into teams` }),
       rig: {
-        // In from the hills over the fence.
+        // Down over the road, in below the arch with the falls straight ahead, and up to the crowd.
         move(t, _dt, out) {
-          const k = ease((t + since) / 6.5), a = mix(0.9, 0.35, k), d = mix(98, 24, k);
-          out.eye.set(PARK.x + Math.sin(a) * d, mix(46, 9, k), PARK.z + Math.cos(a) * d);
-          out.at.set(PARK.x, mix(0, 1.5, k), PARK.z);
-          out.fov = mix(54, 48, k);
+          const now = t + since, k = ease(now / 7.5);
+          ENTRANCE.getPointAt(k, out.eye);
+          const a = Math.max(0, now - 7) * 0.03;
+          out.eye.x += Math.sin(a) * 25;
+          out.at.set(PARK.x, mix(13, 2.2, ease((now - 3.5) / 4)), PARK.z - mix(50, 1, ease((now - 3) / 4.5)));
+          out.fov = mix(58, 50, k);
         },
       },
     };
@@ -195,8 +229,10 @@ export const PAINTBALL_CAMERA: GameCamera = {
   },
 
   wide(g, s) {
+    // From the walkway, a small field in the middle would be too far away.
+    const luck = s.random();
     return {
-      rig: drone(g, s, s.random() < 0.35), seconds: 6 + s.random() * 2, place, tagRange: 45,
+      rig: luck < 0.24 ? beforeTheFalls(g, s) : luck < 0.4 && factsOf(g).r > 40 ? fromTheWalkway(g, s) : drone(g, s, luck < 0.6), seconds: 6 + s.random() * 2, place, tagRange: 45,
       caption: (now) => {
         const { teams } = factsOf(now), still = teams.flatMap((left, i) => (left ? [`${TEAMS[i].name} ${left}`] : []));
         return still.length > 1 ? `Still in it: ${still.join(', ')}` : `The ${TEAMS[teams.findIndex((n) => n > 0)]?.name} team wins`;

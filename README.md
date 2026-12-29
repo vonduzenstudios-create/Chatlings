@@ -96,13 +96,15 @@ A crater lake in the mountains, frozen all year, in a ring of ice spires up to 4
 An event that is too far away to walk to is reached by bus. Those who enter walk to the bus station by the beach and get on, the first ones on the open top deck. The buses drive there, wait, and bring everybody back afterwards. A game only needs `bus: '<stop>'` in its `GameRules`, and `gathers: EVENT_TIMING.busGathers` in its line in `events.ts`, because the ride takes a while.
 
 - `src/engine/coach/roads.ts` has the stops and the lines (`BUS_STOPS`): where the buses stand, the points people pass on foot from there, and which roads belong to it. The land is levelled along these roads and nothing grows on them. To add a stop, add an entry there. `buses.test.ts` then checks that the line runs into nothing.
-- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions.
+- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions, with a height where they aren't on the ground.
 - `trips.ts` is the timetable. Where a bus is follows from the trip and the time alone, like the trains. They set off so that they never meet a train at a crossing, and get there about 20 seconds before the start.
-- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
+- `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Those who are short of time run faster. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
 - Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
 - Cars, runners and people on foot make way for the buses. Their shots are in `src/engine/camera/busShots.ts`.
 
 **The gauntlet** (`!gauntlet`) is an obstacle course in the sea at Wallop Bay, on the coast road between town and Saltmere. It stands there all the time, and people walk there: giant mallets, slapping fish, bridges that turn over, giant bouncers, and a slope full of butter with a bell at the top. `src/engine/games/gauntlet/course.ts` has the measurements and works out from the time alone where every moving part is, so the simulation, the camera and the drawing agree on what hits whom. Three, five or seven of its lanes are open, depending on the crowd. `gauntlet.ts` has the rules, with the numbers at the top. How long a round takes goes mostly by the butter: it wears off as people slide down (`BUTTERY`, `WIPED` and `WIPES_OFF`), so sooner or later somebody gets up there.
+
+The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in the waves, stands on pontoons, and a keep behind the bell with a giant octopus on it. The octopus sleeps when there is nothing to see, wakes up for the start, watches whoever is in front, swings two mallets and turns the wheels of the course. `src/engine/games/gauntlet/fortress.ts` says where everything stands, `src/models/world/fortress.ts` has the pieces, `src/models/octopus.ts` the octopus, and `src/engine/view/games/octopus.ts` what it does. Its arms are bent on the graphics card, from one row of points per arm. `SOLIDS` in `fortress.ts` lists what a camera may not go into or look through, and `src/engine/camera/games/gauntlet.test.ts` checks every shot against it, so add whatever you build there. A game can film its own invitation and countdown with `invites` and `arrives` on its `GameCamera`. A wall painted with `Glow.flood` is lit from its foot at night.
 
 ## The arena
 
@@ -123,6 +125,7 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 
 - `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
 - `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+- `audience.freeze(stand, true)` stops a stand dead, for as long as it is true. Statues uses it.
 - `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
 
 ## Levels
@@ -163,9 +166,11 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### Statues
 
-`!statues`: a giant scarecrow stands in Crow Field with its back to everybody, and they creep up on it. When it looks round they freeze. Whoever moves is thrown back to the start, and the second time over the hedge and out. The first to touch it wins.
+`!statues`: a giant scarecrow stands in the Harvest Cathedral with its back to everybody, and they creep up on it. When it looks round they freeze, and so does the audience. Whoever moves is thrown back to the start, and the second time through an arch into the side aisle and out. The first to touch it wins.
 
-- Crow Field (`src/engine/sim/crowField.ts`) is a real place off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places on it are metres from the starting line (`s`) and metres to the right of its middle (`u`).
+- The Harvest Cathedral (`src/engine/sim/crowField.ts`) is a ruin on Crow Field, off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places in it are metres from the starting line (`s`) and metres to the right of its middle (`u`). The field that the game is played on ends at the hedges between the pillars (`half`).
+- It is put together in `src/engine/sim/places/crowField.ts` from bays of 9 m. The two strings in `BAYS` say what is left of each bay on either side: whole, one half, or gone. The pieces are in `src/models/world/cathedral.ts`.
+- `src/engine/view/games/cathedral.ts` has the glass of the round window, the light on the walls at night, and the crows, who take off whenever the scarecrow moves its head.
 - `src/engine/games/statues/statues.ts` has the rules, with the numbers to play with at the top. `CATCHES` is the share of people that each kind of look catches, by lot. The pace of the creeping is worked out before every stretch, so that a round takes about two minutes with any crowd.
 - `gaze.ts` works out where the scarecrow's head is from a few moments that are planned ahead, for the drawing, the cameras and the sound alike.
 - The music is a record, as in musical chairs. It stops at `stopsAt`, and then there is silence (`src/audio/statues.ts`).
@@ -192,11 +197,15 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The tug of war
 
-`!pull`: the town splits into two sides on one enormous rope, over a mud pit that is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
+`!pull`: the town splits into two sides on one enormous rope, in the Titans’ Pit, which is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
 
 - `src/engine/games/pull/field.ts` works out how many lines of people there are and how wide the mud is, from the size of the larger side. The simulation, the cameras and the drawing all use it.
 - `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends, and whoever lost the last round gets a little help. Late entries go to the smaller side.
 - The two sides heave by turns, once every `BEAT`. The animations, the rope, the shouting and the tune keep the same time.
+- The Titans’ Pit is in `src/engine/sim/titansPit.ts`: a floor sunk into the hills, stands on both long sides, and a stone titan at either end with the great rope between them. Everything there is given as `along`, metres to the south of the middle, and `across`, metres to the west. The land, the stands, the seats, the cameras and what they may not go through all come from the numbers in it. The models are in `src/models/world/titans.ts`.
+- The titans follow the game: the eyes of the side that is ahead light up, and the mark on the great rope moves with the one on the field (`src/engine/view/games/pull.ts`). The stands in the west are low, so film from there.
+
+A game camera can show off its place with a flight of its own: `invites` for the invitation, and `arrives` for the countdown (`src/engine/camera/games/index.ts`). A place that needs more light after dark than its lamps give goes in `ROOMS` in `src/engine/view/fightLight.ts`, because a second light would slow down everything on screen.
 
 Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
 
@@ -206,13 +215,14 @@ Any game can use what was made for this one: `dress` on a player puts them in ot
 
 ### Paintball
 
-`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at Splatter Park, a field in the hills past Saltmere that is there all year.
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at the Paint Works, a ruined paint factory in the hills past Saltmere that is there all year.
 
-- `src/engine/games/paintball/field.ts` has the park: everything to hide behind, the teams, the bases, and how far out people play. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
+- `src/engine/games/paintball/field.ts` has the field: everything to hide behind, the teams, the bases, and how far out people play. That is one of four distances (`FIELDS`), and at each of them ten forts stand all the time, so that two, three, four or five teams always find one at their base. What a team adds to its fort is in `base()` in `view/games/paintball.ts`. A cover is made of round parts, each with its own height, and shots pass over the low ones: keep them in step with the model. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
 - `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
-- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the park.
+- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the field.
 - The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
-- The park has a plot in `plots.ts` and is built by `places/splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
+- The factory has a plot in `plots.ts` and is put together by `buildPaintWorks` in `places/splatter.ts`, from the models in `models/world/paintWorks.ts` and `splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
+- Each team has a fifth of the walkway for its supporters, and a chimney that smokes in its colour until the last of the team is out. At night, `view/fightLight.ts` lights the field with the lamp that otherwise hangs over street fights.
 
 ## Prizes
 
@@ -420,8 +430,12 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 
 ## Musical chairs
 
-`!chairs` takes everybody by bus to Gramophone Green, north of Barleywick. A round stage rolls out from under their feet and rises on its mast. They dance round the chairs until the gramophone stops, and whoever has no chair drops through a trapdoor, floats down to the lawn under an umbrella, and watches the rest from there.
+`!chairs` takes everybody by bus to the Grand Gramophone on Gramophone Green, north of Barleywick: a record player 76 metres long, with a horn 43 metres high. It stands there all the time. People go up the piano steps and gather on the record, and dance round the chairs for as long as it plays. When it stops, the tone arm lifts off. Whoever has no chair drops through a trapdoor into the works, is blown out of the horn, and floats down under an umbrella to a seat in the stalls, where they watch the rest.
 
+- `src/engine/games/chairs/venue.ts` has all the measurements of the building, for the rules, the cameras, the models (`src/models/world/gramophone.ts`) and the pictures. It also has the seats for those who are out (`STALLS`) and the way there (`wayTo`).
+- `src/engine/view/games/gramophone.ts` moves the record, the arm, the horn and the crank, and fills the stands. The rows that the players will need stay empty.
+- The floor is the label of the record. In a crowd it spreads out over the record, which is large enough for about 2,000 people. Above that it covers the edge as well.
+- The arm swings along the right-hand side (`needle` in `stage.ts`), so cameras low down stay at the front or behind the needle.
 - `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
 - `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.
 - The moment that the music stops is `facts().stopsAt`, known from the first second of the music, so that the sound can stop exactly then. Nothing on screen may give it away.

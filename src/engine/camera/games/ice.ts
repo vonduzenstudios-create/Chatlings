@@ -18,6 +18,8 @@ export const ICE_CAMERA: GameCamera = {
   // In from over the gate, with the palace behind the ones who wait.
   meets: { eye: onWay(25, -7, 6.5), at: onWay(-9, 1, 5.5), place: PLACE },
   lift: true,
+  // Up over the station and the gate, until the whole lake lies there with the palace at the end of it.
+  invites: (seconds) => glide({ eye: onWay(131, -4, 26), at: onWay(60, 0, 12) }, { eye: onWay(92, 0, 36), at: onWay(-14, 0, 8) }, 52, seconds + 1),
 
   opening: (g) => (g.stage === 'playing' && OPENING.has(g.part) ? g.part : null),
 

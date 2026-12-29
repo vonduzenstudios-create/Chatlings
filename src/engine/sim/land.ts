@@ -7,6 +7,7 @@ import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
+import { besidePit, pitGround } from './titansPit';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -28,7 +29,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
-const PIT = onItsOwn(PLOTS.pit, 26);
+const CROWS = onItsOwn(PLOTS.crowfield, 22), GREEN = onItsOwn(PLOTS.green, 24);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -38,18 +39,19 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
-  onItsOwn(PLOTS.green, 30),
+  GREEN,
   onItsOwn(PLOTS.cablecar, 16),
-  onItsOwn(PLOTS.crowfield, 22),
+  CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
-  PIT,
 ];
 
 /** Peaks: where, how high, and how far they reach. */
 const PEAKS: [x: number, z: number, h: number, r: number][] = [
   [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [-52, -262, 48, 80],
-  [-124, -236, 34, 84], [214, -78, 34, 62], [-204, -152, 26, 78], [-226, -58, 20, 70],
+  [-124, -236, 34, 84], [214, -78, 19, 62], [-204, -152, 26, 78], [-226, -58, 20, 70],
+  // Behind the paint works.
+  [-478, -120, 66, 100], [-420, -262, 50, 96], [-330, -300, 38, 84],
 ];
 
 const outside = (f: Flat, x: number, z: number) => Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
@@ -77,7 +79,9 @@ export function groundHeight(x: number, z: number): number {
   if (x < EAST_COAST - 20) return mainland(x, z);
   // Low land stays a beach right up to the line where the waves break, as in the south.
   const beach = lerp(-0.3, -4, Math.max(smooth(SHORE_Z - 1.2, SHORE_Z + 22, z), smooth(EAST_COAST - 1.2, EAST_COAST + 22, x)));
-  return Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
+  const h = Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
+  // The stalls of the Grand Gramophone reach as far as the beach, and stand on level ground.
+  return lerp(PLOTS.green.y + GRASS, h, smooth(0, 7, outside(GREEN, x, z)));
 }
 
 function mainland(x: number, z: number): number {
@@ -95,6 +99,7 @@ function mainland(x: number, z: number): number {
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   const hill = hillAt(x, z);
   if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
+  h = pitGround(x, z, h, GRASS);
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
@@ -104,7 +109,9 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
-  // It passes close to the mud pit, which has to stay level right up to its corner.
-  if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
+  // It passes right behind the low stands of the Titans' Pit, on top of a cliff.
+  if (rail) h = lerp(GRASS, h, besidePit(x, z));
+  // And close to the cathedral, which has to stay level right up to its corners.
+  if (rail && x < CROWS.x1 + 8) h = lerp(GRASS, h, smooth(0, 5, outside(CROWS, x, z)));
   return h;
 }

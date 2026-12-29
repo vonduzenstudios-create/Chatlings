@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../../shared';
-import { POST } from '../../sim/crowField';
+import { GIANT, POST } from '../../sim/crowField';
 
 /**
  * Where the scarecrow is looking. The game plans every turn of its head ahead of time as a list of moments, so that the
@@ -60,13 +60,13 @@ export function turnAt(turns: readonly Turn[], time: number): number {
 export const seesAt = (turns: readonly Turn[], from: number) => turns.find(([at, turn]) => at > from && turn === 1)?.[0] ?? null;
 
 /** Where the middle of its head is when it isn't after anybody, and how big the head is. */
-export const HEAD = { y: 10.1, r: 1.55 };
+export const HEAD = { y: 10.1 * GIANT, r: 1.55 * GIANT };
 /** Where the neck comes out of the collar. */
-export const COLLAR = 8.3;
+export const COLLAR = 8.3 * GIANT;
 /** Seconds to stretch its neck all the way down to somebody, and to pull it back in. */
 export const STRETCH = 1.5, RETRACT = 0.9;
 /** From the middle of its head to the face in front of it. */
-const NOSE_TO_NOSE = 2.7;
+const NOSE_TO_NOSE = 3.6;
 
 export interface HeadPose extends Vec3 { yaw: number; pitch: number; roll: number; /** 0 to 1: how far the neck is out. */ out: number; /** 0 to 1: how brightly its eyes shine. */ eyes: number; /** 0 to 1: how far it lifts its hat. */ hat: number }
 
@@ -81,7 +81,7 @@ export function headAt(f: Pick<StatuesFacts, 'turns' | 'close' | 'winner' | 'won
     const { from, until } = f.close!, k = (pose.out = soft((time - from) / STRETCH) * (1 - soft((time - until) / RETRACT)));
     pose.x = mix(pose.x, near.x, k);
     pose.z = mix(pose.z, near.z - NOSE_TO_NOSE, k);
-    pose.y = mix(pose.y, 1.95, k) + Math.sin(k * Math.PI) * 1.2;
+    pose.y = mix(pose.y, 2.75, k) + Math.sin(k * Math.PI) * 1.2;
     pose.yaw = mix(pose.yaw, 0, k);
     pose.pitch = mix(pose.pitch, 0.06, k);
     // Now from this side, then from the other.
