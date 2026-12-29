@@ -799,7 +799,7 @@ export class Sim {
   /** Moves someone on along their route, past everybody they meet. True once they are there. */
   private stride(c: Character, dt: number): boolean {
     this.crowd.look(c, this.time);
-    if (this.trainInTheWay(c)) c.queues = true;
+    if (this.trainInTheWay(c) || this.games.game?.blocks?.(c, this.aheadOf(c))) c.queues = true;
     if (c.queues) {
       // Shuffle up sideways to make room, and otherwise stand still.
       const { x, z } = c.route[0], d = Math.hypot(x - c.baseX, z - c.baseZ) || 1;
@@ -833,6 +833,12 @@ export class Sim {
     }
     this.place(c);
     return !c.route.length;
+  }
+
+  /** Where somebody will be a few steps from now. */
+  private aheadOf(c: Character) {
+    const [next] = c.route, dx = next.x - c.x, dz = next.z - c.z, k = Math.min(1, 2.5 / (Math.hypot(dx, dz) || 1));
+    return { x: c.x + dx * k, z: c.z + dz * k };
   }
 
   // --- Lending people to a game -------------------------------------------

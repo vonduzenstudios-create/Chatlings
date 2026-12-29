@@ -93,6 +93,12 @@ const whinny = (r: Rng) => {
   return layer(2.2, [mouth(voice, 1100, 2500), 0, 0.9], ...[1568, 2093, 2637, 3136].map((hz, i): [Sound, number, number] => [tone(0.9, () => hz, (t) => decay(t, 0.28, 0.004)), 0.25 + i * 0.13, 0.09]));
 };
 
+/** From the bottom of a very large chest, up a little and down again. */
+const moo = (r: Rng) => {
+  const long = 1.2 + r() * 0.7, hz = 92 + r() * 22, rough = (t: number) => 0.8 + 0.2 * Math.sin(t * TAU * 23);
+  return layer(long + 0.3, [mouth(add(tone(long, (t) => hz * (0.88 + 0.32 * Math.sin((t / long) ** 0.7 * Math.PI)), (t) => swell(t, -0.06, long) * rough(t), buzz), shape(noise(long, r), (t) => swell(t, 0, long) * 0.12)), 300, 760), 0, 1.5]);
+};
+
 const rabbit = (r: Rng) => layer(0.4, ...[0, 0.11].map((at): [Sound, number, number] => [tone(0.07, (t) => 1500 + r() * 6 + 700 * (t / 0.07), (t) => swell(t, 0, 0.07)), at, 0.45]));
 
 export const ANIMAL_SOUNDS = {
@@ -113,5 +119,8 @@ export const ANIMAL_SOUNDS = {
   yip: { versions: 3, make: yip },
   cub: { versions: 3, make: cub },
   whinny: { versions: 2, make: whinny },
+  moo: { versions: 4, make: moo },
+  /** Down the nose, before it runs. */
+  snort: { versions: 3, make: (r) => layer(0.7, [mouth(shape(noise(0.45, r), (t) => swell(t, -0.02, 0.45) * (0.7 + 0.3 * Math.sin(t * TAU * 28))), 500, 1500), 0, 1.3]) },
   rabbit: { versions: 3, make: rabbit },
 } satisfies Record<string, { versions: number; make: (r: Rng) => Sound }>;
