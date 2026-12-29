@@ -108,6 +108,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   tuning_fork: { build: G.tuningFork },
   note_lamp: { build: G.noteLamp },
 
+  armoury: { build: A.armoury, variants: 4 },
   weapon_rack: { build: A.weaponRack },
   weapon_pile: { build: A.weaponPile, variants: 4 },
   supply_crate: { build: A.supplyCrate },

@@ -1,4 +1,4 @@
-import { accent, C, darker, Glow, lighter, lit, metal, primary, pulse } from '../kit/paint';
+import { accent, C, darker, Glow, lighter, lit, metal, primary, pulse, type Paint } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
 
@@ -12,14 +12,38 @@ const WEAPONS: ((s: Sculpt) => void)[] = [
   (s) => { s.cyl(0, 0, 0, 0.027, 0.027, 1.0, C.woodDark, { seg: 7 }); s.box(0, 0.88, 0, 0.42, 0.24, 0.22, metal(0x7b8798, 0.8), { bevel: 0.04 }); },
   (s) => { s.cyl(0, 0, 0, 0.022, 0.022, 1.4, metal(C.gold), { seg: 7 }); for (const x of [-0.13, 0, 0.13]) s.cyl(x, 1.42, 0, 0.022, 0.005, x ? 0.24 : 0.34, metal(C.gold), { seg: 6 }); s.box(0, 1.38, 0, 0.32, 0.05, 0.05, metal(C.gold), { bevel: 0.015 }); },
 ];
-function shield(s: Sculpt, c: number, r = 0.36) {
+function shield(s: Sculpt, c: Paint, r = 0.36) {
   s.at(0, 0, 0, () => { s.cyl(0, -0.03, 0, r, r * 0.94, 0.07, C.woodDark, { seg: 18, bevel: 0.02 }); s.cyl(0, 0.02, 0, r * 0.86, r * 0.8, 0.05, c, { seg: 18, bevel: 0.015 }); s.ball(0, 0.07, 0, [r * 0.28, r * 0.18, r * 0.28], metal(C.gold), { seg: 10 }); }, { rx: Math.PI / 2 });
+}
+
+/** Two large weapons crossed behind a shield, for on a wall. */
+export function crossed(s: Sculpt, which: number, color: Paint) {
+  for (const k of [-1, 1]) s.at(0, 0, 0, () => s.at(0, -0.62, 0, () => WEAPONS[which](s)), { rz: k * 0.8, s: 2 });
+  s.at(0, 0, 0.14, () => shield(s, color, 0.72));
 }
 
 export function weaponRack(s: Sculpt) {
   for (const x of [-1.05, 1.05]) { s.box(x, 0, 0, 0.12, 1.25, 0.12, C.woodDark, { bevel: 0.03 }); s.box(x, 0, 0, 0.16, 0.12, 0.75, C.woodDark, { bevel: 0.03 }); }
   s.box(0, 1.05, 0, 2.3, 0.1, 0.1, C.wood, { bevel: 0.025 }); s.box(0, 0.28, 0.12, 2.2, 0.08, 0.24, C.wood, { bevel: 0.025 });
   [0, 1, 2, 3, 4].forEach((k, i) => s.at(-0.8 + i * 0.4, 0.34, 0.14, () => WEAPONS[k](s), { rx: -0.12, s: 0.86 }));
+}
+
+/** A stone step with weapons on it, a trophy of crossed axes above them, and a banner that shows from far away. Its back is to the wall. */
+export function armoury(s: Sculpt, v: number) {
+  const color = [C.red, C.teal, C.purple, C.yellow][v % 4];
+  s.at(0, 0, 0, () => {
+    s.box(0, 0, 0, 3.4, 0.22, 1.5, C.stone, { bevel: 0.05 });
+    s.box(0, 0.22, -0.22, 2.9, 0.34, 0.9, C.stone, { bevel: 0.05 });
+    s.box(0, 0.56, -0.5, 2.6, 1.7, 0.16, C.woodDark, { bevel: 0.04 });
+    for (const x of [-1.38, 1.38]) { s.box(x, 0.56, -0.5, 0.24, 2.1, 0.26, C.wood, { bevel: 0.05 }); s.ball(x, 2.78, -0.5, 0.19, metal(C.gold), { seg: 10 }); }
+    // For the taking.
+    [0, 1, 2, 3, 4, 0].forEach((k, i) => s.at(-1.05 + i * 0.42, 0.56, 0, () => WEAPONS[k](s), { rx: -0.2, s: 0.95 }));
+    s.at(0, 2.05, -0.36, () => { for (const k of [-1, 1]) s.at(0, 0, 0, () => s.at(0, -0.8, 0, () => WEAPONS[1](s)), { rz: k * 0.85, s: 1.5 }); s.at(0, 0, 0.1, () => shield(s, color, 0.52)); });
+    s.cyl(0, 0.56, -0.68, 0.07, 0.05, 5.6, C.woodDark, { seg: 8 });
+    s.ball(0, 6.22, -0.68, 0.17, metal(C.gold), { seg: 10 });
+    s.box(0, 5.86, -0.6, 2, 0.09, 0.09, metal(C.gold), { bevel: 0.02 });
+    s.moving(Motion.flag, [0, 5.86, -0.6], () => s.cloth(4, 6, (u, t) => [(u - 0.5) * 1.8, 5.84 - t * (2.5 - Math.abs(u - 0.5) * 1.1), -0.56], color, { back: darker(color, 0.2) }));
+  }, { s: 1.45 });
 }
 
 /** Weapons lying in a heap on the grass, for people to grab. Four different heaps. */
