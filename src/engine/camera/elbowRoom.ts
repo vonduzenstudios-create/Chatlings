@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import type { Bulk } from '../arena/island';
+import { bowlAt, bowlEdge, FLOOR } from '../arena/colosseum';
+import { ISLAND, type Bulk } from '../arena/island';
 import { groundHeight } from '../view/terrain';
 
 /** Room to leave between the lens and anything large. */
 const ROOM = 1.3;
+/** From here on somebody is nearer to the outside of the colosseum than to its floor. */
+const OUTSIDE = 143;
 const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
 /**
@@ -45,7 +48,18 @@ export class ElbowRoom {
       eye.x += (dx / (d || 1)) * (least - d);
       eye.z += (dz / (d || 1)) * (least - d);
     }
+    this.keepOffTheStands(eye);
     eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.5);
     return fits;
+  }
+
+  /** The colosseum is a ring, so there is an inside and an outside. Low cameras stay in front of the stands. */
+  private keepOffTheStands(eye: THREE.Vector3) {
+    const dx = eye.x - ISLAND.x, dz = eye.z - ISLAND.z, d = Math.hypot(dx, dz), up = eye.y - FLOOR.y;
+    if (bowlAt(d) + 0.6 <= up) return;
+    const to = d > OUTSIDE ? OUTSIDE + 4 : bowlEdge(up - 0.6) - 0.7;
+    if (d <= to && d <= OUTSIDE) return;
+    eye.x = ISLAND.x + (dx * to) / d;
+    eye.z = ISLAND.z + (dz * to) / d;
   }
 }

@@ -4,8 +4,9 @@ import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
-import * as Crow from './crowField';
 import * as Air from './airship';
+import * as Col from './colosseum';
+import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
@@ -100,6 +101,19 @@ export const RECIPES: Record<ModelId, Recipe> = {
   balloons: { build: Air.balloons, tints: (r) => ({ primary: r.pick([0xe8604c, 0x4f9ad6, 0xf2bd3e, 0xf08bb0]) }) },
   beam_pad: { build: A.beamPad },
   light_beam: { build: A.lightBeam, shadow: false },
+  colosseum_bay: { build: Col.bay },
+  colosseum_ruin: { build: Col.ruinBay, variants: 3 },
+  colosseum_gate: { build: Col.gateBay },
+  colossus: { build: Col.colossus },
+  fire_bowl: { build: Col.fireBowl },
+  arena_column: { build: Col.column, variants: 4 },
+  arena_urn: { build: Col.urn, variants: 2 },
+  giant_helmet: { build: Col.giantHelmet },
+  beast_bones: { build: Col.bones },
+  ice_spire: { build: Col.iceSpire, variants: 3 },
+  ember_rock: { build: Col.emberRock, variants: 3 },
+  volcano: { build: Col.volcano },
+  lava_pool: { build: Col.lavaPool },
   champion_statue: { build: A.championStatue },
   grandstand: { build: A.grandstand, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4]), accent: r.pick([0xe8c66a, 0x2f8f93]) }) },
   catapult: { build: A.catapult },
