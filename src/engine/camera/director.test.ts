@@ -205,7 +205,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
     }
   }
-  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing']);
+  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing', 'arena-dash']);
   expect(kinds).toContain('duel');
   expect(kinds.filter((k) => k === 'last-two')).toHaveLength(1);
   expect(titles).toContain('The last two');
