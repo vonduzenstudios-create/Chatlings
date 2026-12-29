@@ -1,10 +1,10 @@
 import type { Scene } from '../engine';
-import { GIVES_WAY, iceField, type IceFacts } from '../engine/games/ice/field';
+import { GIVES_WAY, ICE_TOP, iceField, type IceFacts } from '../engine/games/ice/field';
 import type { GameStatus } from '../engine/games/game';
 import type { Desk } from './desk';
 import type { TownSounds } from './town';
 
-/** Thin ice: the bay freezes, creaks, and goes to pieces. The people on it are in town.ts, with everybody else. */
+/** Thin ice: the lake cracks, creaks, and goes to pieces. The people on it are in town.ts, with everybody else. */
 
 /** Floes that may be heard breaking each second. In a big game far more of them do. */
 const FLOES = 3.5;
@@ -32,8 +32,10 @@ export class IceSounds {
       return;
     }
     this.budget = Math.min(FLOES, this.budget + passed * FLOES);
-    this.once(facts.freezesAt, time, (wait) => this.town.announce('frost', 0.3, wait));
+    this.once(facts.cracksAt, time, (wait) => this.town.announce('bolt', 0.45, wait));
     this.once(facts.shelfGoesAt, time, (wait) => this.town.announce('iceShelf', 0.42, wait));
+    // It freezes over again.
+    if (facts.closesAt < 1e9) this.once(facts.closesAt, time, (wait) => this.town.announce('frost', 0.3, wait));
     if (facts.bolt) this.once(facts.bolt.at, time, (wait) => {
       this.desk.duck(0.15, 2.2 + wait);
       this.town.announce('bolt', 0.5, wait);
@@ -48,8 +50,8 @@ export class IceSounds {
       if (at < time || this.budget < 1) continue;
       this.budget--;
       // A little late is fine for the creaks, but not for the end of them.
-      if (at - time > 0.6) this.town.at(scene, 'iceCreak', { x, y: 0, z }, 0.42, 17, 0, 0);
-      this.town.at(scene, 'iceBreak', { x, y: 0, z }, 0.62, 20, at - time);
+      if (at - time > 0.6) this.town.at(scene, 'iceCreak', { x, y: ICE_TOP, z }, 0.42, 17, 0, 0);
+      this.town.at(scene, 'iceBreak', { x, y: ICE_TOP, z }, 0.62, 20, at - time);
     }
   }
 

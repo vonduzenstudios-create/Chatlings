@@ -32,6 +32,7 @@ import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
+import { liftPart, liftShot, type LiftPart } from './liftShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -307,7 +308,7 @@ export class Director {
     if (game) {
       if (game.stage !== 'gathering') return this.camera?.opening(game, this.feed.time) ?? null;
       const left = event.startsAt - this.feed.time;
-      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : busPart(this.status.trip, event.startsAt, this.feed.time);
+      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : this.camera?.lift ? liftPart(event.startsAt, this.feed.time) : busPart(this.status.trip, event.startsAt, this.feed.time);
     }
     const startsIn = event.startsAt - this.feed.time;
     return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);
@@ -444,6 +445,8 @@ export class Director {
       // Neither waits for the other camera to be done with the same person, or the winner would still be on when their prize comes.
       const first = kind === 'winner' || medal;
       if ((first || kind === 'built') && which === ALT) continue;
+      // How a fight at sea ends goes over the picture of it on the main camera.
+      if (kind === 'ship' && which === ALT && this.seaBattle?.ship === w.moment.ship!.id) continue;
       if (subjects.some((id) => (taken.includes(id) && !first) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
       if (!best || this.worth(w.moment) > this.worth(best.moment)) best = w;
     }
@@ -510,8 +513,9 @@ export class Director {
 
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
   private winnerShot(m: Moment): Shot {
-    const p = this.feed.people[m.subjects[0]], own = this.camera?.winner?.(p.id, this.around);
-    if (own) return { kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title, rig: own, place: () => p.place, caption: () => m.caption };
+    const p = this.feed.people[m.subjects[0]];
+    const rig = this.status.game && this.camera?.winner?.(p.id, this.around);
+    if (rig) return { kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title, rig, place: () => p.place, caption: () => m.caption };
     let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
     let angle = bestAngle(this.around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
     if (angle === null) {
@@ -765,8 +769,8 @@ export class Director {
     const { name, command, startsAt } = this.status.event!;
     const camera = this.camera, meets = camera?.meets ?? TOWN;
     const latest = () => this.status.game;
-    if (part.startsWith('bus-')) {
-      const { rig, place, caption } = busShot(part as BusPart, this.around, this.status.trip!);
+    if (part.startsWith('bus-') || part.startsWith('lift-')) {
+      const { rig, place, caption } = part.startsWith('bus-') ? busShot(part as BusPart, this.around, this.status.trip!) : liftShot(part as LiftPart, this.around);
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'
