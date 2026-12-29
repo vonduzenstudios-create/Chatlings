@@ -10,7 +10,8 @@ export type Stage = 'coming' | 'waiting' | 'rising' | 'dropping' | 'fighting' | 
  * What a fighter is up to. `flee` is from the storm, `escape` from somebody.
  * Someone with a bow hunts from a distance, and someone in hiding may be getting their breath back.
  */
-export type Mode = 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
+/** `called` is on the way to the next duel of a cup. */
+export type Mode = 'called' | 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
 export type FighterPose =
   /** On a rope of the airship, under a parachute, and under a bunch of balloons. */
   | 'hoist' | 'glide' | 'balloon'

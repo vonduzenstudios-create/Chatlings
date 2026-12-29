@@ -300,7 +300,11 @@ describe('the free-for-all in the colosseum', () => {
     expect(armed).toBeGreaterThan(fighters(sim).length * 0.5);
     // Then they come back to where the others are.
     const farthest = Math.max(...fighters(sim).map((c) => out(sim, c)));
-    for (let i = 0; i < 4000 && arena.phase !== 'closed'; i++) sim.tick(0.1);
+    for (let i = 0; i < 4000 && arena.phase !== 'closed'; i++) {
+      sim.tick(0.1);
+      // Nobody ends up in the wall.
+      for (const c of fighters(sim)) expect(out(sim, c)).toBeLessThan(FLOOR.r + 0.001);
+    }
     expect(farthest).toBeGreaterThan(field.r * 0.7);
     // No storm, and no weapons that fall in the middle.
     expect(arena.storm).toBeNull();

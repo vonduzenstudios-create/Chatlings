@@ -1,4 +1,4 @@
-import { fistsOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
+import { fistsOf, greetingOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
@@ -11,8 +11,9 @@ import { winChance } from '../sim/skills';
 import { turnTo } from '../sim/turn';
 import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
 import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
-import { describeFighter, findSpots, type Spot } from './report';
+import { describeFighter, findSpots, greeting, type Spot } from './report';
 import { circleAt, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
+import { Bouts } from './bouts';
 import { clearing, venueOf, type Venue, type Wild } from './venues';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
 
@@ -162,6 +163,9 @@ export class Arena {
   private flights: Flight[] = [];
   private round = 0;
   private spotsAt = 0;
+  /** In a cup of duels: who meets whom. */
+  private bouts: Bouts | null = null;
+  get cup() { return this.phase === 'fight' ? this.bouts?.cup ?? null : null; }
   private dashFor = 0;
   private nextSupply = 0;
   /** When the last of them has jumped. */
@@ -366,7 +370,8 @@ export class Arena {
       over = true;
     }
     if (this.phase === 'fight') {
-      this.weather(time);
+      if (this.bouts) this.referee(this.bouts, time);
+      else this.weather(time);
       this.sortIntoCells();
       this.land(time);
       if (this.left === 2) this.makeRoom(time);
@@ -375,7 +380,7 @@ export class Arena {
     if (this.away.some((f) => !f.c.arena)) this.away = this.away.filter((f) => f.c.arena);
     if (this.phase === 'fight' && time >= this.spotsAt) {
       this.spotsAt = time + SPOTS_EVERY;
-      this.spots = findSpots(this.fighting, (f, reach, visit) => this.around(f.c, reach, visit), this.venue.wild);
+      this.spots = this.bouts?.part === 'call' ? this.bouts.ready().map(([a, b]) => greeting(a, b)) : findSpots(this.fighting, (f, reach, visit) => this.around(f.c, reach, visit), this.venue.wild);
     }
     return over;
   }
@@ -467,11 +472,13 @@ export class Arena {
     const radius = venue.landsWithin(field, n);
     const roomy = Math.min(venue.wild ? 24 : 4, (radius / Math.sqrt(n)) * (venue.wild ? 0.8 : 1));
     this.round = 0;
+    this.bouts = venue.duels ? new Bouts(random, field, n) : null;
     this.storm = venue.storm && nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
     this.flights = [];
     this.supplies = [];
     for (const { kind, x, z, yaw } of venue.weapons(random, field, n)) this.supply(kind, x, z, yaw, 0);
     for (const list of this.cells) list.length = 0;
+    this.bouts?.draw(this.fighting);
     for (const f of this.fighting) {
       const { c } = f;
       this.enterStage(f, 'dropping');
@@ -479,7 +486,8 @@ export class Arena {
       f.delay = c.id === this.star ? JUMPS.first + 0.5 : JUMPS.first + random() * JUMPS.spread;
       // The one that the camera waits for lands where it can see them coming.
       const open = venue.wild && c.id === this.star, inTheOpen = (reach: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => this.ground.isClear(c.x + Math.sin(k * 0.785) * reach, c.z + Math.cos(k * 0.785) * reach, 0.6));
-      for (let tries = 0; tries < (open ? 60 : 12); tries++) {
+      if (this.bouts) Object.assign(c, this.bouts.cornerOf(f));
+      else for (let tries = 0; tries < (open ? 60 : 12); tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
         const to = venue.landing?.(random, field) ?? { x: field.x + Math.sin(a) * d, z: field.z + Math.cos(a) * d };
         c.x = to.x;
@@ -487,7 +495,7 @@ export class Arena {
         f.cell = this.ground.cellOf(c.x, c.z);
         if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, open ? 1 : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
       }
-      this.cells[f.cell].push(f);
+      this.cells[(f.cell = this.ground.cellOf(c.x, c.z))].push(f);
       // From the hatch, or as near to it as they can glide from.
       const out = gap(c, field), k = Math.min(1, Math.max(Math.min(0.3, HATCH / (out || 1)), 1 - GLIDES / (out || 1)));
       f.to = { x: c.x, z: c.z };
@@ -502,7 +510,7 @@ export class Arena {
         continue;
       }
       f.from = { x: field.x + (c.x - field.x) * k, y: this.ground.heightAt(field.x, field.z) + JUMP, z: field.z + (c.z - field.z) * k };
-      c.heading = Math.atan2(field.x - c.x, field.z - c.z);
+      c.heading = this.bouts?.facing(f) ?? Math.atan2(field.x - c.x, field.z - c.z);
     }
   }
 
@@ -520,6 +528,7 @@ export class Arena {
 
   private begin() {
     this.setPhase('fight');
+    this.bouts?.begin('fight', this.host.time);
     this.dashFor = this.venue.dash(this.field);
     this.spotsAt = 0;
     for (const f of this.fighting) {
@@ -527,6 +536,26 @@ export class Arena {
       this.enterStage(f, 'fighting');
       f.thinkAt = this.host.time + this.host.random() * 0.8;
     }
+  }
+
+  /** Moves a cup on, and sends home whoever is behind when the time is up. */
+  private referee(bouts: Bouts, time: number) {
+    const { round, part } = bouts;
+    for (const [loser, winner] of bouts.step(time, this.fighting)) this.knockOut(loser, winner);
+    if (bouts.round !== round || bouts.part !== part) for (const f of this.fighting) f.thinkAt = time;
+    if (bouts.round !== round) this.field = this.venue.field(this.host.random, this.left);
+  }
+
+  /** In a cup there is one person to think of. */
+  private duel(f: Fighter, bouts: Bouts, time: number) {
+    const foe = bouts.foeOf(f);
+    if (foe) { this.target(f, foe, 99); return; }
+    this.forget(f);
+    f.landsAt = f.leavesAt = 0;
+    f.mode = 'called';
+    // Whoever has won stays for the cheer.
+    f.goal = bouts.part === 'call' ? bouts.cornerOf(f) : { x: f.c.x, z: f.c.z };
+    if (bouts.part !== 'call') f.thinkAt = time + 0.5;
   }
 
   private weather(time: number) {
@@ -650,6 +679,7 @@ export class Arena {
     const { random } = this.host;
     const { c } = f;
     f.thinkAt = time + between(random, 0.35, 0.7);
+    if (this.bouts) { this.duel(f, this.bouts, time); return; }
     if (f.pose === 'hide' && f.mode === 'hide' && this.near(c, 10, f)) f.lurked += 0.52;
     const { wild } = this.venue, safe = this.safeFor(f, time);
     const outside = this.storm !== null && gap(safe, c) > Math.max(0.5, safe.r - 1);
@@ -927,6 +957,16 @@ export class Arena {
       if (f.supply!.landsAt <= time) this.pickUp(f, time);
       return;
     }
+    if (f.mode === 'called' && left < 0.5) {
+      f.speed = 0;
+      if (this.bouts!.part === 'call') {
+        // A greeting, each in the way of their own style, and then into their stance.
+        f.pose = time < this.bouts!.endsAt - 1.1 ? greetingOf(f.fists.style) : guardOf(f.fists.style);
+        c.heading = turnTo(c.heading, this.bouts!.facing(f), dt * 9);
+      }
+      else f.pose = 'cheer';
+      return;
+    }
     if (left < 0.5) {
       f.speed = 0;
       f.pose = f.mode === 'hide' ? 'hide' : 'stand';
@@ -939,6 +979,8 @@ export class Arena {
     const dash = f.mode === 'arm' && this.dashing, back = f.mode === 'roam' && this.farOut(f);
     const { wild } = this.venue, strolls = f.mode === 'roam' && !back && (!wild || left < 26);
     f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : dash ? RUSH + f.form * 0.4 : back ? SPRINT : strolls ? 1.7 : f.mode === 'roam' ? 3 : 3.1 + f.form * 0.4;
+    // In time for the next duel, however far it is.
+    if (f.mode === 'called') f.speed = Math.max(f.speed, left / Math.max(0.5, this.bouts!.endsAt - 0.8 - time));
     f.pose = scared ? 'panic' : strolls ? 'walk' : 'run';
     // Good runners get away a little easier, and are a little harder to get away from.
     if (scared || (f.mode === 'hunt' && foe?.mode === 'escape')) {
@@ -958,6 +1000,8 @@ export class Arena {
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
     c.z += Math.cos(c.heading) * go;
+    // They turn in a curve, and that can take them into the wall.
+    this.ground.keepIn(c);
     c.y = this.ground.heightAt(c.x, c.z);
   }
 
@@ -1055,8 +1099,8 @@ export class Arena {
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number, move: Move | null = null) {
     const { random } = this.host;
-    const late = this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG);
-    o.health -= (harm * late * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
+    const hard = this.venue.harm?.(this.left) ?? (this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG));
+    o.health -= (harm * hard * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
     o.hitAt = time;
     if (o.mode === 'hide' || o.health < o.nerve) o.thinkAt = time;

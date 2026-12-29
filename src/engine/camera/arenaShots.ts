@@ -284,6 +284,20 @@ export function islandRig(random: () => number, circle: Circle, above: boolean, 
   };
 }
 
+/** The two of a final in their corners, from the side, coming closer. They stand west and east of the middle, so neither hides the other. */
+export function finalRig(random: () => number, { x, z }: Circle): Rig {
+  const y = groundHeight(x, z), side = random() < 0.5 ? 0 : Math.PI, turn = (random() < 0.5 ? -1 : 1) * 0.04;
+  return {
+    move(t, _dt, out) {
+      const a = side + turn * (t - 4), away = 7 + 6 * Math.exp(-t / 2.2);
+      out.eye.set(x + Math.sin(a) * away, y + 1.3 + away * 0.16, z + Math.cos(a) * away);
+      // Low, so that the title below doesn't cover them.
+      out.at.set(x, y + 0.45, z);
+      out.fov = 44;
+    },
+  };
+}
+
 /** From the last row of the lower stands, over everybody's heads and down to where the fight is. */
 export function standsRig(random: () => number, circle: Circle): Rig {
   const dx = circle.x - X, dz = circle.z - Z;

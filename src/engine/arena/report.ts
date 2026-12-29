@@ -64,6 +64,9 @@ export function findSpots(fighting: readonly Fighter[], around: (f: Fighter, rea
   return spots.sort((x, y) => y.score - x.score).slice(0, 24);
 }
 
+/** Two people in their corners, just before a duel. */
+export const greeting = (a: Fighter, b: Fighter): Spot => ({ kind: 'duel', subjects: [a.c.id, b.c.id], score: 44 + [a, b].reduce((n, f) => n + (f.c.userId ? 14 : 0) + f.knockouts * 2, 0), caption: `${a.c.name} against ${b.c.name}` });
+
 function duelCaption(f: Fighter, foe: Fighter): string {
   const [strong, weak] = powerOf(f.weapon) >= powerOf(foe.weapon) ? [f, foe] : [foe, f];
   if (!strong.weapon) return `${strong.c.name} and ${weak.c.name} are in a fist fight`;
@@ -74,6 +77,7 @@ function duelCaption(f: Fighter, foe: Fighter): string {
 export function describeFighter(f: Fighter, wild?: Wild): string {
   const { foe } = f;
   switch (f.mode) {
+    case 'called': return 'on the way to the next duel';
     case 'arm': return f.supply?.kind === 'crate' ? 'running for the crate' : 'looking for a weapon';
     case 'hide': return f.health < 50 ? 'getting their breath back' : 'hiding';
     case 'flee': return 'running from the storm';

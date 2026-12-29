@@ -83,6 +83,9 @@ describe('the arena on the events panel', () => {
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+    // A cup goes by its rounds.
+    const round = { name: 'Semifinals', fighting: true, seconds: 9 };
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, storm: null, round } })).toEqual(['Arena', '23 left', 'Semifinals', '00:09']);
   });
 });
 
