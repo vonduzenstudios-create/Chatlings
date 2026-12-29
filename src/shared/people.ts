@@ -3,7 +3,7 @@ import type { Materials } from './materials';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck',
+  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
@@ -18,7 +18,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'heal';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -33,6 +33,7 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   cook: [{ skill: 'Cooking', pace: 1 }],
   eat: [],
   sneak: [{ skill: 'Stealth', pace: 1 }],
+  heal: [{ skill: 'Healing', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */

@@ -1,6 +1,7 @@
 import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
+import type { Care } from '../heal/clinic';
 import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
@@ -142,6 +143,8 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
+  /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
+  care: Care | null;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */
