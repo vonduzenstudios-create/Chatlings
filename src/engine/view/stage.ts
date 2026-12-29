@@ -10,6 +10,7 @@ import { Celebration } from './celebration';
 import { Finds } from './finds';
 import { GameViews } from './games';
 import { FightLight } from './fightLight';
+import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
@@ -46,6 +47,7 @@ export class Stage {
   readonly wildlife: Wildlife;
   private arena: ArenaView;
   private woodland: WoodlandView;
+  private projects: ProjectsView;
   private dog = new GuardDogView();
   private finds: Finds;
   private games: GameViews;
@@ -66,11 +68,12 @@ export class Stage {
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
+    this.projects = new ProjectsView(models.field, this.celebration);
     this.wildlife = new Wildlife(models.animals, world);
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
-    this.scene.add(this.arena.object, this.finds.object);
+    this.scene.add(this.arena.object, this.finds.object, this.projects.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -122,7 +125,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog, project }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'project'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -142,6 +145,7 @@ export class Stage {
     this.celebration.update(time);
     for (const p of people) this.dress(p, time);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
+    this.projects.update(time, project, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
@@ -266,6 +270,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'fish': return 'fish';
     case 'chop': return 'chop';
     case 'mine': return 'mine';
+    case 'build': return 'hammer';
     case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
     case 'carry': return 'load';

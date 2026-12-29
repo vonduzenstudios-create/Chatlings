@@ -14,11 +14,12 @@ import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import type { ProjectStatus } from './sim/projects';
 import type { Felled } from './sim/woodland';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
-  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat'
+  | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat' | 'build'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -100,6 +101,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   battle: BattleStatus | null;
   game: GameStatus | null;
   brawls: BrawlStatus[];
+  /** What the town is building, and the plaques of what it has built. Null until the town has been heard from. */
+  project: ProjectStatus | null;
   /** The event that is open: people are gathering, or it has started. For the cameras. */
   event: { name: string; command: string; places: PlaceId[]; /** Game time. */ startsAt: number } | null;
   /** The guard dog at the scrapyard. */
@@ -196,6 +199,7 @@ export class LocalFeed implements TownFeed {
       board: games.board(),
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },
+      project: this.sim.projects.status(),
       dog: { ...this.sim.scrapyard.dog },
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
@@ -272,6 +276,7 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
     case 'fish': return 'fish';
     case 'train': return 'train';
     case 'mine': return 'mine';
+    case 'build': return 'build';
     // Everybody stands back while it falls.
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';

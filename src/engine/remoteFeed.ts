@@ -18,7 +18,7 @@ export class RemoteFeed implements TownFeed {
   private townTime = 0;
   private run: string | null = null;
   private glides: { from: Place; to: Place; t: number }[] = [];
-  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, game: null, board: null, brawls: [], felled: [], event: null, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
+  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, game: null, board: null, brawls: [], felled: [], project: null, event: null, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0 };
   private moments: Moment[] = [];
   private lines: TickerLine[] = [];
   private asked = 0;
