@@ -70,10 +70,10 @@ const WEST_COAST = COAST_WEST.slice(7), EAST_COAST_ROAD = COAST_EAST.slice(4);
 const TO_SPLATTER: At[] = [[-232, 28], [-240, 16], [-251, 10.8], [-268, 10.6], [-280, 12.8]];
 const FROM_SPLATTER: At[] = [[-329, 16], [-335.5, 25], [-333, 36], [-322, 42], [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4]];
 const TO_GREEN: At[] = [[238, 39.8], [250, 43], [275, 43.4], [291, 41], [301, 33], [303.5, 22], [300.5, 12]];
-const FROM_GREEN: At[] = [[250, 8], [240, 9.6], [232, 17], [226, 28]];
+const FROM_GREEN: At[] = [[251, 8], [243, 9.4], [238.2, 16], [237.4, 26], [233.6, 34]];
 
 export const BUS_STOPS: Record<BusStopId, BusStop> = {
-  splatter: stop('Splatter Park', SPLATTER, [[-300, 4]], {
+  splatter: stop('The Paint Works', SPLATTER, [[-300, 4]], {
     out: [[27, 27.6], [18, 24.9], [2, 24.8], [-22, 24.8], [-42, 24.4], [-61, 19.8], [-70, 12.6], [-75, 3.4], [-79.6, -1.2], ...FORGE_LANE, ...WEST_COAST],
     there: TO_SPLATTER,
     back: [...FROM_SPLATTER, ...reverse(WEST_COAST), ...reverse(FORGE_LANE), [-78, -0.6], [-73, 4.6], [-67.6, 14.4], [-60, 22.2], [-40, 27.2], [-22, 27.2], [2, 27.2], ...TURN_IN, ...PARK],

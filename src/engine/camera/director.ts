@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { FIRST_ISLAND, ISLAND_NAME, islandOf, onIsland, type Bulk, type Island } from '../arena/island';
+import { airshipAt } from '../arena/airship';
+import { ISLAND, ISLAND_NAME, onIsland, type Bulk } from '../arena/island';
 import type { Spot } from '../arena/report';
-import { circleAt } from '../arena/storm';
+import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
+import { unitOf, type Seat } from '../fair/rides';
+import { pickWeighted } from '../sim/rng';
 import { FARHAVEN_NAME } from '../sea/charts';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_TRAIN } from '../sim/riders';
 import { trainIn } from '../sim/transit';
-import { groundHeight, placeIsland } from '../view/terrain';
+import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
@@ -25,6 +28,7 @@ import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
+import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
@@ -70,7 +74,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -91,12 +95,14 @@ const BETTER = 26;
 const SEA_RESTS = 420;
 /** How often a ship under way gets a wide shot. */
 const SAILS = 0.35;
+/** How often a train on the rollercoaster does. */
+const THRILLS = 0.4;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
 
 class Operator {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 900);
-  readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40 };
+  readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40, up: new THREE.Vector3(0, 1, 0) };
   shot: Shot | null = null;
   number = 0;
   age = 0;
@@ -120,16 +126,21 @@ class Operator {
     const fresh = this.age === 0;
     this.age += dt;
     this.room = Math.min(1, Math.max(0, this.room + (titled ? dt : -dt) / 0.6));
+    this.pose.up!.set(0, 1, 0);
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
     if (onIsland(pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
+    camera.up.copy(pose.up!);
     camera.lookAt(pose.at);
     camera.setViewOffset(1, 1, 0, TITLE_ROOM * this.room * this.room * (3 - 2 * this.room), 1, 1);
     camera.updateMatrixWorld();
   }
 }
+
+/** Hanging on something. */
+const UP_IN_THE_AIR = new Set<Person['pose']>(['float', 'hoist', 'glide', 'balloon']);
 
 export class Director {
   private ops = [new Operator(), new Operator()];
@@ -140,7 +151,9 @@ export class Director {
   /** The last few flights over the town, so they keep changing. */
   private flown: string[] = [];
   private around: Surroundings;
-  private island: Island;
+  private scenery: Blocker[] = [];
+  private trunks: readonly Bulk[] = [];
+  private fieldAt = '';
   /** What is on it that a camera could end up inside of. */
   private bulky: readonly Bulk[] = [];
   private crates = '';
@@ -162,7 +175,6 @@ export class Director {
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
-    this.island = this.visit(islandOf(FIRST_ISLAND));
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
@@ -183,27 +195,28 @@ export class Director {
     }
   }
 
-  /** Every battle has an island of its own, with other hills and trees to keep the cameras out of. */
-  private visit(island: Island): Island {
-    placeIsland(island);
-    this.around.blockers = [...this.blockers, ...island.blockers];
-    this.bulky = island.bulky;
-    return (this.island = island);
+  /** Hills and trees to keep the cameras out of: only those round the field of this battle, because the island has thousands. */
+  private visit(field: Circle | null) {
+    const near = (x: number, z: number) => !!field && Math.hypot(x - field.x, z - field.z) < field.r + 70;
+    this.scenery = ISLAND.blockers.filter((b) => near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2));
+    this.trunks = ISLAND.bulky.filter((b) => near(b.x, b.z));
+    this.crates = '-';
   }
 
   /** Weapon racks and crates come and go during a battle, and the cameras must not end up behind one. */
   private mindTheCrates() {
     const { battle } = this.status;
-    if (battle && (battle.island.r !== this.island.r || battle.island.seed !== this.island.seed)) {
-      this.visit(islandOf(battle.island));
-      this.crates = '';
+    const field = battle && battle.phase !== 'entries' ? battle.field : null, at = field ? `${field.x} ${field.z} ${field.r}` : '';
+    if (at !== this.fieldAt) {
+      this.fieldAt = at;
+      this.visit(field);
     }
     const big = battle?.supplies.filter((s) => s.kind !== 'pile') ?? [];
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.bulky = [...this.island.bulky, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
-    this.around.blockers = [...this.blockers, ...this.island.blockers, ...big.map(({ kind, x, z }) => {
+    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : 2.1), low: kind === 'crate' }))];
+    this.around.blockers = [...this.blockers, ...this.scenery, ...big.map(({ kind, x, z }) => {
       const { h } = MODELS[kind === 'crate' ? 'supply_crate' : 'weapon_rack'];
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
@@ -226,6 +239,8 @@ export class Director {
     if (shot.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].place === ON_TRAIN)) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
+    // Back on their feet.
+    if (shot.kind.startsWith('ride-') && shot.subjects.some((id) => !this.feed.people[id].seat)) return true;
     if (this.fight && this.fightMovedOn(op, which)) return true;
     if (shot.kind === 'timber' || shot.kind === 'built') return false;
     if (age > 1.5 && this.fallsOn(op)) return true;
@@ -319,7 +334,7 @@ export class Director {
     // On the train they are for the train's own shots, which move along with it.
     if (!p.visible || p.place === ON_TRAIN) return false;
     // The second camera may find another fight, but nobody on their way home from one.
-    if ((this.status.battle || this.play) && which === ALT) return p.inEvent || p.pose !== 'float';
+    if ((this.status.battle || this.play) && which === ALT) return p.inEvent || !UP_IN_THE_AIR.has(p.pose);
     return !this.covering || p.inEvent === (which === MAIN);
   }
 
@@ -380,10 +395,11 @@ export class Director {
     if (battle) {
       const star = part === 'arena-taken' || part === 'arena-landing' ? this.feed.people[battle.star!] : null;
       const there = battle.phase === 'drop';
+      const coming = part === 'arena-ship';
       return {
         kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
-        rig: arenaRig(part as ArenaPart, this.around, battle.star, this.island),
-        place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : name),
+        rig: arenaRig(part as ArenaPart, this.around, battle, () => airshipAt(this.status.airship, this.feed.time)),
+        place: () => (there ? ISLAND_NAME : 'The town'), caption: () => (star ? sentence(star) : coming ? 'The airship is on its way' : name),
       };
     }
     return {
@@ -855,6 +871,7 @@ export class Director {
       const rig = deckRig(s, this.chart, p.id, this.feed.others, { seconds });
       return rig && { kind: 'deck', subjects: ids.slice(0, 1), rig, seconds, weight, place: () => p.place, caption, tagRange: 20, wide: false };
     }
+    if (p.seat) return this.rideShot(op, p, p.seat, caption, weight);
     const turn = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.07);
     const f = focusOf(s, ids, new THREE.Vector3());
 
@@ -908,6 +925,21 @@ export class Director {
     return null;
   }
 
+  /** With somebody who is on a ride at Whirligig Pier. */
+  private rideShot(op: Operator, p: Person, seat: Seat, caption: () => string, weight: number): Shot | null {
+    const s = this.around, seconds = rideSeconds(seat, this.feed.time, s.random);
+    const kind = pickWeighted(s.random, rideShots(seat).map(([k, chance]) => [k, k === op.shot?.kind ? chance * 0.2 : chance] as const)), rig = rideRig(kind, s, p);
+    return rig && { kind, subjects: [p.id], rig, seconds, weight, place: () => p.place, caption, tagRange: 24, wide: false };
+  }
+
+  /** The rollercoaster, whoever is on it. */
+  private coasterShot(op: Operator): Shot | null {
+    const train = op.shot?.kind === 'coaster' ? null : thrill(this.feed.people, this.feed.time);
+    if (train === null) return null;
+    const riders = this.feed.people.filter((p) => p.seat?.ride === 'coaster' && unitOf(p.seat) === train).length;
+    return { kind: 'coaster', subjects: [], seconds: 10, weight: 20, wide: true, tagRange: 30, rig: this.around.random() < 0.65 ? chase(this.around, train) : facingRiders(this.around, train), place: () => PLACE_NAMES.park, caption: () => `${riders} ${riders === 1 ? 'person is' : 'people are'} on the Sea Serpent` };
+  }
+
   private wideShot(op: Operator, which: number): Shot | null {
     const { random } = this.around;
     const covering = this.covering && which === MAIN;
@@ -917,6 +949,10 @@ export class Director {
       if (sail) return sail;
     }
     if (covering && this.play) return this.playShot(op, which);
+    if (!covering && random() < THRILLS) {
+      const coaster = this.coasterShot(op);
+      if (coaster) return coaster;
+    }
     // Between events the main camera mostly takes to the air.
     if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < 0.75) return this.aerialShot();
     if (!covering) {

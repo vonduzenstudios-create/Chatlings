@@ -17,7 +17,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build' | 'ride';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -43,6 +43,8 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   smith: [{ skill: 'Smithing', pace: 1 }],
   shop: [],
   build: [{ skill: 'Building', pace: 1 }],
+  /** Purely for fun. */
+  ride: [],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */

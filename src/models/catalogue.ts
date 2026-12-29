@@ -67,6 +67,12 @@ export const MODELS = {
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
   supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },
+  /** Hangs by its hatch: y = 0 is the floor of the gondola. */
+  airship: { w: 14.8, d: 46.5, h: 18.5, solid: false },
+  mooring_mast: { w: 5.4, d: 5.4, h: 30.5, solid: false },
+  /** These two go with a person who has their feet at y = 0. */
+  parachute: { w: 3.8, d: 3.8, h: 5.6, solid: false },
+  balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
   champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
@@ -224,6 +230,22 @@ export const MODELS = {
   trestle: { w: 1.7, d: 0.6, h: 0.9, solid: false },
   stone_blocks: { w: 1.8, d: 1.5, h: 0.9, solid: false },
   plaque: { w: 2.7, d: 0.8, h: 2.2, solid: false },
+  // Whirligig Pier. The track is measured from COASTER_AT, and its cars from the rails. The wheel turns round its middle,
+  // a cabin hangs from its top, and the middle of a horse's saddle is at height 0. Who sits where is in engine/fair/rides.ts.
+  pier_deck: { w: 42, d: 30, h: 0.6, solid: false },
+  park_gate: { w: 10, d: 4.6, h: 9, solid: false },
+  coaster_track: { w: 114, d: 24, h: 28, solid: false },
+  coaster_car: { w: 1.9, d: 2.9, h: 1.3, solid: false },
+  coaster_front: { w: 2.3, d: 4, h: 1.4, solid: false },
+  coaster_station: { w: 29, d: 9, h: 5.8, solid: false },
+  ferris_wheel: { w: 26.4, d: 2.8, h: 26.4, solid: false },
+  ferris_stand: { w: 13.6, d: 6, h: 15.6, solid: false },
+  ferris_cabin: { w: 2.3, d: 2.3, h: 2.2, solid: false },
+  carousel_base: { w: 11.8, d: 11.8, h: 0.3, solid: false },
+  carousel_top: { w: 12, d: 12, h: 8, solid: false },
+  carousel_horse: { w: 0.6, d: 2.1, h: 3, solid: false },
+  prize_stall: { w: 3.7, d: 2.7, h: 2.9, solid: true },
+  popcorn_cart: { w: 1.7, d: 1.1, h: 2.4, solid: true },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
