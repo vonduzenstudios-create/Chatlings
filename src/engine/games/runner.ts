@@ -232,6 +232,7 @@ export class Games {
       p.held = undefined;
       p.shot = null;
       p.paint = null;
+      p.board = false;
       if (bus) {
         p.task = 'leaving';
         this.buses.home(p);

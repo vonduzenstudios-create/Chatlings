@@ -4,6 +4,7 @@ import { DECK } from '../fair/rides';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
@@ -57,6 +58,11 @@ export const PLOTS = {
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The skatepark: a round pool out in the water, with its forecourt up to the road. How high people stand differs, see skate/pool.ts. */
+  deepend: {
+    place: 'deepend', x: POOL.x, z: (FORECOURT.z0 + POOL.z + POOL.wall) / 2, w: (POOL.wall + 1) * 2, d: POOL.z + POOL.wall - FORECOURT.z0, y: FORECOURT.y,
+    gate: { x: POOL.x, z: STAIRS.foot - 1 }, raised: true,
+  },
   /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
   pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
 } as const satisfies Record<string, Plot>;

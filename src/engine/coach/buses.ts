@@ -111,7 +111,7 @@ export class Buses {
     else this.host.send(p, null, [...[...BUS_STOPS[trip!.stop].way, ...this.past(p.c.x, p.c.z)].reverse(), this.doorOf(p.bus!.bus)], RUN / p.c.walkSpeed);
   }
 
-  private past(x: number, z: number): Vec3[] { return this.inside(x, z).map((at) => ({ ...at, y: 0 })); }
+  private past(x: number, z: number): Vec3[] { return this.inside(x, z).map((at) => ({ y: 0, ...at })); }
 
   private board(p: Player, upstairs: boolean) {
     const b = p.bus!, row = this.seats[b.bus];

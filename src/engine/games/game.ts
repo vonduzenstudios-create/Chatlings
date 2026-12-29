@@ -15,7 +15,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'skate';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up';
@@ -50,6 +50,8 @@ export interface Player {
   stain?: number;
   /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
   paint?: { team: number; by: number | null } | null;
+  /** Has a skateboard, under the feet or under an arm. */
+  board?: boolean;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** On their way by bus, to a game out of town or back. */
@@ -169,7 +171,7 @@ export interface GameRules {
    */
   bus?: BusStopId;
   /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
-  way?(x: number, z: number): { x: number; z: number }[];
+  way?(x: number, z: number): { x: number; z: number; y?: number }[];
 }
 
 /** What the cameras, the view and the sound need to know about a game. */

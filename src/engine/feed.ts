@@ -14,6 +14,7 @@ import type { Trip } from './coach/trips';
 import type { GameStatus } from './games/game';
 import type { IcePose } from './games/ice/ice';
 import type { TomatoPose } from './games/tomato/tomato';
+import type { SkatePose } from './skate/skater';
 import type { PullPose } from './games/pull/pull';
 import type { CarePose, StretcherStatus } from './heal/clinic';
 import type { Dog, SneakPose } from './sneak/sneaking';
@@ -63,6 +64,8 @@ export type Pose =
   | 'tumble' | 'slide'
   /** On the rope in the tug of war. */
   | PullPose
+  /** On a skateboard. */
+  | SkatePose
   /** On the rides at Whirligig Pier: hands up, holding on tight, and on a wooden horse. */
   | 'whee' | 'grip' | 'astride';
 
@@ -98,6 +101,8 @@ export interface Person {
   gear: Gear;
   /** In a paintball team. See Player.paint in games/game.ts. */
   paint: { team: number; by: number | null } | null;
+  /** Has a skateboard, under the feet or under an arm. */
+  board: boolean;
   /** What they are holding up for everyone to see. It floats over their head. */
   show: ShowOff | null;
   /** Their mob, while it is out of its orb. */
@@ -217,7 +222,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.dress?.look.topColor}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.board}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.dress?.look.topColor}`;
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
@@ -229,6 +234,7 @@ export class LocalFeed implements TownFeed {
       p.stain = m?.stain ?? 0;
       p.shot = f?.shot ?? m?.shot ?? null;
       p.paint = m?.paint ?? null;
+      p.board = m?.board ?? false;
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f && !inTown(f) ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
@@ -350,7 +356,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -360,7 +366,7 @@ const RUNS = 3;
 function stranger(id: number): Person {
   return {
     id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, board: false, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 

@@ -13,6 +13,7 @@ import { IceView } from './ice';
 import { PaintballView } from './paintball';
 import { PullView } from './pull';
 import { CheeseView } from './cheese';
+import { SkateView } from './skate';
 import { TomatoView } from './tomato';
 import { StatuesView } from './statues';
 
@@ -34,6 +35,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   ice: (_models, celebration) => new IceView(celebration),
   paintball: () => new PaintballView(),
   cheese: (models) => new CheeseView(models),
+  skate: (models, celebration, audience) => new SkateView(models, celebration, audience),
   tomato: () => new TomatoView(),
   statues: () => new StatuesView(),
   pull: () => new PullView(),

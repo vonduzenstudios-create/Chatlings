@@ -40,6 +40,31 @@ function key(u: number, ks: readonly Key[]): number {
   return ks[ks.length - 1][1];
 }
 
+/** On a skateboard, sideways, with the left foot in front and the eyes on the way ahead. `down` is how deep the knees are, `sway` how far they lean over the edge. */
+function onBoard(p: Pose, down: number, sway = 0) {
+  p.hips.y = -1.25;
+  p.hips.dy = DECK_Y - down;
+  p.hips.dx = sway;
+  p.hips.z = 0;
+  p.chest.set(0.12 + down * 0.9, 0.25);
+  p.head.set(-0.08 - down * 0.7, 0.85);
+  p.footL = { x: 0.02, y: 0.1 + DECK_Y, z: 0.25, bend: [-1, 0, 0.35] };
+  p.footR = { x: 0.02, y: 0.1 + DECK_Y, z: -0.24, bend: [-1, 0, -0.35] };
+  p.flatL = p.flatR = 0;
+  p.ride = { rz: -sway * 0.7 };
+}
+/** Height of the top of a skateboard. */
+const DECK_Y = 0.15;
+/** In the air, sideways, with the board held to the feet by nothing but hope. */
+function tucked(p: Pose, forward: number, bend: number, out: number) {
+  p.hips.y = -1.3;
+  p.head.set(-0.2, 0.8);
+  p.leg('L', forward, out, bend, forward - bend);
+  p.leg('R', forward, out, bend, forward - bend);
+  const down = 0.245 * Math.cos(forward) + 0.235 * Math.cos(forward - bend), front = 0.245 * Math.sin(forward) + 0.235 * Math.sin(forward - bend);
+  p.ride = { x: -front - 0.03, y: 0.58 - down * Math.cos(out) - 0.1 - DECK_Y };
+}
+
 /** Eyes close for a moment at each of these times. */
 function blink(p: Pose, t: number, at: number[]) {
   for (const b of at) {
@@ -819,6 +844,123 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
           p.arm('L', 0.3, 1, 0.5);
           p.head.set(0.1, 0.25, -0.2);
       }
+    },
+  },
+  skate: {
+    seconds: 2.4, mood: 'happy',
+    pose(p, u) {
+      const b = sin(u), c = sin(u, 1, 0.25);
+      onBoard(p, 0.12 + 0.025 * b, 0.05 * c);
+      p.chest.x += 0.05 * b;
+      p.arm('L', 0.25 + 0.15 * c, 0.75 + 0.1 * b, 0.35);
+      p.arm('R', 0.1 - 0.15 * c, 0.6 - 0.1 * b, 0.45);
+      blink(p, u * 2.4, [0.8]);
+    },
+  },
+  'skate-low': {
+    seconds: 1.4, mood: 'joy',
+    pose(p, u) {
+      const b = sin(u);
+      onBoard(p, 0.25 + 0.02 * b, 0.04 * sin(u, 1, 0.25));
+      p.chest.x += 0.3;
+      p.arm('L', 0.5 + 0.1 * b, 1.15, 0.2);
+      p.arm('R', 0.2 - 0.1 * b, 1.25, 0.3);
+    },
+  },
+  'skate-cool': {
+    seconds: 3, mood: 'calm',
+    pose(p, u) {
+      const b = sin(u);
+      onBoard(p, 0.05 + 0.012 * b, 0.035 * b);
+      // Arms folded. Nothing can happen to them.
+      p.arm('L', 0.62, -0.12, 1.75, 1.05);
+      p.arm('R', 0.5, -0.1, 1.85, 1.05);
+      p.head.x += -0.12 + 0.05 * b;
+      p.brows.dy = 0.01;
+    },
+  },
+  'skate-wobble': {
+    seconds: 0.9, mood: 'gasp', empty: true,
+    pose(p, u) {
+      const side = sin(u), late = sin(u, 1, -0.12);
+      onBoard(p, 0.14 + 0.05 * sin(u, 2), 0.24 * side);
+      p.ride!.rz = 0.3 * late;
+      p.ride!.ry = 0.35 * sin(u, 1, 0.2);
+      p.chest.z = -0.35 * side;
+      p.chest.x += 0.25 * late;
+      p.head.z = 0.25 * side;
+      p.arm('L', -u * TAU, 0.95 + 0.2 * side, 0.2);
+      p.arm('R', -(u + 0.4) * TAU, 0.95 - 0.2 * side, 0.2);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.1;
+    },
+  },
+  'skate-grab': {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      tucked(p, 1.25, 2.25, 0.28);
+      p.root.z = 0.12 * b;
+      p.chest.set(0.75, 0.2);
+      // One hand on the edge of the board, and the other one up for balance.
+      p.arm('R', 1.05, 0.12, 0.05);
+      p.arm('L', 0.4, 2.1 + 0.12 * b, 0.15);
+    },
+  },
+  'skate-spread': {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      p.hips.y = -1.35;
+      p.leg('L', 0.15, 0.95 + 0.06 * b, 0.12);
+      p.leg('R', 0.15, 0.95 + 0.06 * b, 0.12);
+      p.arm('L', 0.1, 2.0 + 0.1 * b, 0.05);
+      p.arm('R', 0.1, 2.0 - 0.1 * b, 0.05);
+      p.chest.set(-0.15);
+      p.head.set(-0.1, 0.9);
+      // The board has a moment to itself.
+      p.ride = { y: 0.02 + 0.05 * b, ry: 0.25 * b, rx: 0.1 * b };
+    },
+  },
+  'skate-kick': {
+    seconds: 0.55, mood: 'gasp', empty: true,
+    pose(p, u) {
+      tucked(p, 1.3, 2.3, 0.3);
+      p.chest.set(0.35);
+      p.arm('L', 0.4, 1.35, 0.25);
+      p.arm('R', 0.4, 1.35, 0.25);
+      p.head.set(0.45, 0.4);
+      p.ride = { y: 0.02, rz: u * TAU };
+    },
+  },
+  'skate-flip': {
+    seconds: 2.6, once: true, mood: 'wail', empty: true,
+    pose(p, u) {
+      const a = key(u, [[0, 0], [0.12, 0.35, 'slow'], [0.9, 5.85 * 2 + 0.6, 'line'], [1, TAU * 2, 'fast']]), tuck = key(u, [[0, 0.5], [0.15, 1], [0.85, 1], [1, 0.4]]), middle = 0.55;
+      tucked(p, 1.35 * tuck, 2.35 * tuck, 0.28);
+      p.root.x = -a;
+      p.root.dy = middle - middle * Math.cos(a);
+      p.root.dz = middle * Math.sin(a);
+      p.chest.set(0.8 * tuck);
+      p.head.set(0.3, 0.3);
+      p.arm('R', 1.1, 0.1, 0.1);
+      p.arm('L', 1.1, 0.35, 0.1);
+    },
+  },
+  'skate-sofa': {
+    seconds: 2, mood: 'calm', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      // Down on one side, one hand under the head, one leg up, as if there was all the time in the world.
+      p.root.z = -1.42;
+      p.root.dx = -0.55;
+      p.root.dy = 0.42 + 0.02 * b;
+      p.arm('R', 0.1, 2.75, 2.15);
+      p.arm('L', 0.35, 0.05, 0.7);
+      p.head.set(0, 0, 0.35);
+      p.leg('R', 0.05, 0.02, 0.1);
+      p.leg('L', 0.75 + 0.08 * b, 0.2, 1.3);
+      p.ride = { x: -0.34, y: 0.62, rz: 1.42, ry: 0, rx: Math.PI / 2 };
     },
   },
   tumble: {

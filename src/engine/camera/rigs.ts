@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { POST } from '../sim/crowField';
+import { POOL } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { ISLE } from '../sim/isle';
@@ -362,6 +363,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   pit: [
     { from: { eye: U(-26, 11, 27), at: U(0, 0, 0) }, to: { eye: U(-12, 5, 15), at: U(0, 0, -1) } },
     { from: { eye: U(20, 8, 20), at: U(0, 0, 0) }, to: { eye: U(10, 3.5, 11), at: U(-1, 0, -2) } },
+  ],
+  deepend: [
+    { from: { eye: V(POOL.x + 62, 34, POOL.z - 74), at: V(POOL.x - 8, 9, POOL.z) }, to: { eye: V(POOL.x + 34, 25, POOL.z - 62), at: V(POOL.x - 10, 7, POOL.z + 4) } },
+    { from: { eye: V(POOL.x + 30, 14.5, POOL.z - 26), at: V(POOL.x - 14, 5, POOL.z + 10) }, to: { eye: V(POOL.x + 14, 13, POOL.z - 36), at: V(POOL.x - 12, 5, POOL.z + 8) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

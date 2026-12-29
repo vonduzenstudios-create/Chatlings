@@ -21,7 +21,9 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   /** Where the buses to events out of town leave, and the green with the giant gramophone. */
   | 'busstation' | 'green'
   /** The obstacle course on the coast in the west. */
-  | 'gauntlet';
+  | 'gauntlet'
+  /** The skatepark in a drained seaside pool, south of Saltmere. */
+  | 'deepend';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -34,5 +36,5 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   guesthouse: 'The guest house', bridge: 'The footbridge', island: 'Gull Island', watchtower: 'The watchtower', library: 'The library', skytower: 'The sky tower',
   park: 'Whirligig Pier',
   busstation: 'The bus station', green: 'Gramophone Green',
-  gauntlet: 'Wallop Bay',
+  gauntlet: 'Wallop Bay', deepend: 'The Deep End',
 };

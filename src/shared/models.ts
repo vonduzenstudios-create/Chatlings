@@ -101,6 +101,12 @@ export type Clip =
   | 'count' | 'sneeze' | 'found' | 'net'
   /** Statues: `STATUES` silly positions, a second each, with no way from one to the next. Hold it in the middle of one, at speed 0. */
   | 'statue'
+  /**
+   * On a skateboard, which has to be the tool: rolling along, with bent knees, with the arms folded, and about to fall off.
+   * Then in the air: a hand on the board, arms and legs flung out, the board spinning under the feet, two somersaults backwards
+   * (once, 2.6 s), and lying on one side as on a sofa.
+   */
+  | 'skate' | 'skate-low' | 'skate-cool' | 'skate-wobble' | 'skate-grab' | 'skate-spread' | 'skate-kick' | 'skate-flip' | 'skate-sofa'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
   /**
