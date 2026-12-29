@@ -3,6 +3,7 @@ import type { Vec3 } from '../../../shared';
 import type { GameId, GameSpot, GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
+import { BULLS_CAMERA } from './bulls';
 import { CHAIRS_CAMERA } from './chairs';
 import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
@@ -44,6 +45,7 @@ export interface GameWide { rig: Rig; seconds: number; place: string; /** How fa
 
 export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   beast: BEAST_CAMERA,
+  bulls: BULLS_CAMERA,
   chairs: CHAIRS_CAMERA,
   hide: HIDE_CAMERA,
   ice: ICE_CAMERA,
