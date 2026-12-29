@@ -6,7 +6,7 @@ import { ICE_SOUNDS } from './ice';
 import { PAINT_SOUNDS } from './paintball';
 import { SEA_SOUNDS, underWay } from './sea';
 import { TOMATO_SOUNDS } from './tomato';
-import { cheering, gasping, murmur, rowdy } from './voices';
+import { cheering, gasping, heaving, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
 
@@ -335,6 +335,12 @@ export const ONE_SHOTS = {
   /** The scarecrow turns its head, or the stuff that its neck is made of runs out. */
   neck: { versions: 3, make: neck },
   caw: { versions: 4, make: caw },
+  /** One end of a rope, all together. */
+  heave: { versions: 4, make: (r) => heaving(11, r) },
+  /** Somebody goes into the mud, and the mud lets go again. */
+  squelch: { versions: 5, make: (r) => layer(0.7, [filter(shape(noise(0.3, r), (t) => decay(t, 0.05, 0.006)), 'band', (t) => mix(900, 260, t / 0.2), 1.6), 0, 1.4], [thump(170 + r() * 60, 60, 0.05), 0, 0.9], [bubbles(r, 0.5, 9, 130, 420), 0.05, 0.8], [filter(shape(noise(0.18, r), (t) => swell(t, 0, 0.17)), 'band', (t) => mix(380, 1300 + r() * 20, t / 0.17), 5), 0.26 + r() * 0.12, 1]) },
+  /** A whole row of people goes through a puddle the size of a house. */
+  mudSplash: { versions: 2, make: (r) => layer(2.4, [splash(r, 1), 0, 0.7], [filter(shape(noise(2.2, r), (t) => swell(t, 0, 2.2) * (0.7 + 0.3 * Math.sin(t * 23))), 'band', (t) => mix(700, 300, t / 2), 0.8), 0, 1.2], [bubbles(r, 2, 40, 120, 480), 0.1, 0.8], [thump(120, 38, 0.12), 0, 1]) },
   /** A needle across a record. */
   scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
   /** It only sticks for a moment. */

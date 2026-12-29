@@ -115,6 +115,11 @@ export type Clip =
    */
   | 'strut' | 'plop' | 'bumped'
   /**
+   * Tug of war, facing the other side, with a rope 0.92 m up and 0.34 m to their right, or to their left. `heave` leans back into
+   * it once every 1.6 s, hardest at 0.8 s. `skid` is being pulled along with the heels dug in.
+   */
+  | 'heave' | 'heave-left' | 'skid' | 'skid-left'
+  /**
    * Medics. `tend` kneels and works on something 0.45 m ahead. `bear` (1.5 m/s at speed 1) and `bear-run` (3.3 m/s) hold the
    * poles of a stretcher at the hips, 0.27 m to either side. `limp` is out cold like `out-cold`, but lies as narrow as a stretcher.
    */

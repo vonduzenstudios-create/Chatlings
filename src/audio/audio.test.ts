@@ -14,6 +14,7 @@ import { StatuesSounds } from './statues';
 import type { Desk } from './desk';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { PullSounds } from './pull';
 import { DEFAULT_MIX, parseMix } from './mix';
 import { ScrapyardSounds } from './scrapyard';
 import { CUES, groundUnder, soundOf, type TownSounds } from './town';
@@ -202,7 +203,7 @@ describe('the music', () => {
 
   it('gives every game its own tune, and leaves musical chairs to its record player', () => {
     const game = (id: string, stage: string, left = 9) => at(110, { event: { ...event!, command: id === 'beast' ? '!defend' : `!${id}` }, game: { id, stage, left, entered: 12 } as TownStatus['game'] });
-    for (const id of ['hide', 'beast', 'cheese', 'ice']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
+    for (const id of ['hide', 'beast', 'cheese', 'ice', 'pull']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: id, part: 'whole' });
     // Everything that is run shares one.
     for (const id of ['race', 'bulls']) expect(game(id, 'playing')).toEqual({ kind: 'event', tune: 'cheese', part: 'whole' });
     expect(game('ice', 'playing', 2)).toEqual({ kind: 'event', tune: 'ice', part: 'last-two' });
@@ -230,6 +231,25 @@ describe('the music', () => {
     expect(at(50, fight('over'), there)).toEqual({ kind: 'hush' });
     expect(at(50, fight('fight'))).toEqual({ kind: 'town' });
   });
+});
+
+it('lets both sides of the tug of war shout by turns, and counts them in', () => {
+  const heard: [number, string, number][] = [], drums: number[] = [];
+  let now = 0;
+  const town = { at: (_: Scene, name: string, place: { x: number }) => { if (name === 'heave') heard.push([now, name, place.x]); }, announce: () => {} } as unknown as TownSounds;
+  const sounds = new PullSounds({ drum: (d: string) => { if (d === 'blockHigh') drums.push(now); }, hurry: () => {} } as unknown as Jukebox, town);
+  const facts = { most: 20, sides: [20, 20], round: 1, wins: [0, 0], rope: { along: 0, speed: 0, at: 0 }, drag: null };
+  for (let i = 0; i < 1000; i++) {
+    now = i / 60;
+    const pulling = now >= 3.6;
+    sounds.update({ time: now, people: [], status: { game: { id: 'pull', stage: 'playing', part: pulling ? 'pull' : 'ready', partAt: pulling ? 3.6 : 0, facts } } } as unknown as Scene);
+  }
+  expect(drums).toHaveLength(3);
+  expect(heard.length).toBeGreaterThan(12);
+  for (let i = 1; i < heard.length; i++) {
+    expect(heard[i][0] - heard[i - 1][0]).toBeCloseTo(0.8, 1);
+    expect(heard[i][2]).not.toBe(heard[i - 1][2]);
+  }
 });
 
 it('survives whatever was saved as the volumes', () => {

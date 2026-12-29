@@ -13,6 +13,7 @@ import { Celebration } from './celebration';
 import { Finds } from './finds';
 import { ForgeView } from './forge';
 import { GameViews } from './games';
+import { BEAT } from '../games/pull/field';
 import { STRANGERS } from '../sea/fight';
 import { SeaView } from './sea';
 import { FightLight } from './fightLight';
@@ -218,7 +219,7 @@ export class Stage {
         fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
         // Blows have to land when the battle says they do.
-        from: blow || joined || clip === 'quench' ? 0 : clip === 'statue' ? ((p.id * 7 + Math.floor(time) * 3) % STATUES) + 0.5 : undefined,
+        from: blow || joined || clip === 'quench' ? 0 : clip === 'statue' ? ((p.id * 7 + Math.floor(time) * 3) % STATUES) + 0.5 : clip === 'heave' || clip === 'heave-left' ? onTheBeat(p, time) : undefined,
       });
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
@@ -293,6 +294,9 @@ function lookOf(p: Person): FigureLook {
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
+/** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
+const onTheBeat = (p: Person, time: number) => (((time + (p.yaw > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
+
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'plop', 'bumped', 'lob']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
@@ -320,6 +324,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'sleep': return 'sleep';
     case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
+    case 'heave': case 'heave-left': case 'skid': case 'skid-left':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;

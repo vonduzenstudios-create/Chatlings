@@ -54,6 +54,8 @@ export const PLOTS = {
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */
+  pit: { place: 'pit', x: 195, z: 14.5, w: 86, d: 39, y: 0, gate: { x: 181, z: 34.6 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

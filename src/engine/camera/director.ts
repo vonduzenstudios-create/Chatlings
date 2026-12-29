@@ -410,7 +410,7 @@ export class Director {
 
   private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
 
-  /** Whoever won comes before everything else, or a ship in trouble in that same second would hide them. And they have only just been seen, which must not cost them the picture of their medal's prize. */
+  /** Whoever won comes before everything else, such as a ship in trouble in that same second. And they have only just been seen, which must not cost them the picture of their prize. */
   private worth(m: Moment) { return m.kind === 'winner' ? 1000 : m.score + 20 * (m.medal ? 1 : Math.max(0, ...m.subjects.map((id) => this.unseen(id)))); }
 
   private bestMoment(which: number): Waiting | null {

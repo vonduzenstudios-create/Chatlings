@@ -70,6 +70,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
   // Crow Field is a good walk along the coast road.
   { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: EVENT_TIMING.fieldGathers, prize: 'game of statues' },
+  // It is out in the country, so people get time to walk there along the coast road.
+  { kind: 'game', id: 'pull', name: 'Tug of war', command: '!pull', places: ['pit'], gathers: 120 },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

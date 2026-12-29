@@ -82,6 +82,28 @@ it('stays with hide and seek from the counting to the winner', () => {
   expect(kinds.size).toBeGreaterThan(5);
 });
 
+it('shows who won before anything else that happens in the same second', () => {
+  const { sim, feed, director } = film(7 + CONTESTS[0]);
+  const over = EVENT_TIMING.first + CONTESTS[0] * EVENT_TIMING.every + EVENT_TIMING.lasts;
+  sim.tick(over - 20);
+  feed.sync();
+  feed.takeMoments();
+  let named = Infinity;
+  while (sim.time < named + 3) {
+    sim.tick(STEP);
+    feed.sync();
+    const moments = feed.takeMoments(), winner = moments.find((m) => m.kind === 'winner');
+    if (winner) {
+      named = sim.time;
+      const other = feed.people.find((p) => p.visible && !winner.subjects.includes(p.id))!;
+      moments.push({ ...winner, kind: 'birth', score: 120, title: undefined, subjects: [other.id] });
+    }
+    director.update(STEP, moments, feed.status());
+    expect(sim.time).toBeLessThan(over + 5);
+  }
+  expect(director.showing('main').kind).toBe('winner');
+});
+
 it('films the town race from the start line to the winner, and always sees whom it is about', () => {
   const { sim, feed, director } = film(6);
   sim.schedule.bringForward('race', sim.time);

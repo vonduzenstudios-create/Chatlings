@@ -11,6 +11,7 @@ import { GauntletSounds } from './gauntlet';
 import { StatuesSounds } from './statues';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { PullSounds } from './pull';
 import { SeaSounds } from './sea';
 import { PaintballSounds } from './paintball';
 import { BullSounds } from './bulls';
@@ -55,6 +56,7 @@ export class Sound {
   private paintball: PaintballSounds;
   private bulls: BullSounds;
   private tomato: TomatoSounds;
+  private pull: PullSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -85,6 +87,7 @@ export class Sound {
     this.paintball = new PaintballSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
     this.tomato = new TomatoSounds(this.desk, this.town);
+    this.pull = new PullSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -105,7 +108,7 @@ export class Sound {
       console.warn('The fanfares could not be loaded', error);
     }
     // The ones that everything else can wait for.
-    await this.town.rehearse(['trainWhistle', 'stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe', 'cannon', 'smash', 'armSlam', 'plunge', 'krakenCall', 'slipway', 'shipBell', 'wallop', 'boing', 'slap', 'machines', 'summitBell', 'paintGun', 'paintHit', 'paintMiss', 'paintPop', 'airHorn']);
+    await this.town.rehearse(['trainWhistle', 'stone', 'grass', 'sand', 'wood', 'post', 'swish', 'dive', 'arrive', 'land', 'cheer', 'smallCheer', 'rocket', 'burst', 'splash', 'punch', 'kick', 'beamUp', 'bonk', 'clang', 'ringBell', 'haymaker', 'gasp', 'dogBark', 'creak', 'treeFall', 'giantFall', 'bolt', 'iceShelf', 'frost', 'iceBreak', 'trapdoor', 'chair', 'wheelHit', 'wheelThud', 'wheelTopples', 'beastStomp', 'beastStep', 'beastRoar', 'beastFalls', 'beastHurt', 'beastSwipe', 'cannon', 'smash', 'armSlam', 'plunge', 'krakenCall', 'slipway', 'shipBell', 'wallop', 'boing', 'slap', 'machines', 'summitBell', 'paintGun', 'paintHit', 'paintMiss', 'paintPop', 'airHorn', 'heave', 'squelch', 'mudSplash']);
   }
 
   setMix(mix: Mix) {
@@ -146,6 +149,7 @@ export class Sound {
     this.bulls.update(scene);
     this.gauntlet.update(scene);
     this.tomato.update(scene);
+    this.pull.update(scene);
     this.town.update(scene, dt);
   }
 

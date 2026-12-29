@@ -10,6 +10,7 @@ import { GauntletView } from './gauntlet';
 import { hideView } from './hide';
 import { IceView } from './ice';
 import { PaintballView } from './paintball';
+import { PullView } from './pull';
 import { CheeseView } from './cheese';
 import { TomatoView } from './tomato';
 import { StatuesView } from './statues';
@@ -34,6 +35,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   cheese: (models) => new CheeseView(models),
   tomato: () => new TomatoView(),
   statues: () => new StatuesView(),
+  pull: () => new PullView(),
 };
 
 /** Has a view for every game, and keeps it up to date. */

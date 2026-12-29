@@ -6,7 +6,8 @@ export type CommandName =
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs' | 'tomato'
   | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
-  | 'statues';
+  | 'statues'
+  | 'pull';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -50,6 +51,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
+  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

@@ -1057,6 +1057,10 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [0.95]);
     },
   },
+  heave: { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, -1) },
+  'heave-left': { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, 1) },
+  skid: { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, -1) },
+  'skid-left': { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, 1) },
   hit: {
     seconds: 0.55, once: true, mood: 'gasp',
     pose(p, u) {
@@ -1409,6 +1413,50 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
 };
+
+/** Both hands on a rope beside them, one in front of the other. `side` is 1 when it runs on their left. */
+function holdRope(p: Pose, side: 1 | -1, z: number, dy = 0) {
+  const near = { x: side * 0.27, y: 0.9 + dy, z, bend: [side * 0.9, -0.5, -0.4] as [number, number, number] };
+  // The arm from the far side reaches across, so it holds on closer by.
+  const far = { x: side * 0.24, y: 0.9 + dy, z: z - 0.17, bend: [-side * 0.7, -0.7, 0.1] as [number, number, number] };
+  [p.handL, p.handR] = side === 1 ? [near, far] : [far, near];
+  p.chest.y += side * 0.32;
+  p.head.y -= side * 0.22;
+}
+
+/** Leans back into the rope, and gets a new footing in between. */
+function onTheRope(p: Pose, u: number, side: 1 | -1) {
+  const k = key(u, [[0, 0], [0.16, 0.05], [0.5, 1, 'fast'], [0.72, 0.9], [1, 0]]), strain = k * 0.012 * sin(u, 12);
+  hipsAt(p, 0.55 - 0.1 * k, -0.2 - 0.2 * k, -0.3 - 0.34 * k);
+  p.chest.set(0.16 - 0.12 * k + strain, 0, 0);
+  p.head.set(0.12 + 0.12 * k, 0, strain * 2);
+  // One foot after the other comes back while the rope is slack.
+  const step = (from: number) => Math.max(0, Math.sin(Math.PI * clamp((u - from) / 0.14)));
+  const l = step(0.0), r = step(0.84);
+  p.footL = { x: 0.14, y: 0.1 + 0.07 * l, z: 0.24 };
+  p.footR = { x: -0.14, y: 0.1 + 0.07 * r, z: 0.02 };
+  p.flatL = -0.22 * k;
+  p.flatR = -0.1 * k;
+  holdRope(p, side, 0.3 - 0.06 * k);
+  p.brows.dy = -0.012;
+  p.eyes.sy = 1 - 0.55 * k;
+  p.mouth.sy = 1 + 0.35 * k;
+}
+
+/** Heels in the ground, and it doesn't help. */
+function skidding(p: Pose, u: number, side: 1 | -1) {
+  const shake = sin(u, 4), b = sin(u);
+  hipsAt(p, 0.43 + 0.012 * shake, -0.36, -0.62 - 0.03 * b);
+  p.chest.set(0.2 + 0.03 * b, 0, 0.03 * shake);
+  p.head.set(0.22, 0, 0.05 * shake);
+  p.footL = { x: 0.15, y: 0.12 + 0.012 * shake, z: 0.34 };
+  p.footR = { x: -0.15, y: 0.12 - 0.012 * shake, z: 0.2 };
+  p.flatL = p.flatR = -0.45;
+  holdRope(p, side, 0.3, 0.01 * shake);
+  p.brows.dy = 0.016;
+  p.eyes.sy = 1.1;
+  p.mouth.sy = 1.1 + 0.15 * shake;
+}
 
 /** Hands down at the sides, round the poles of a stretcher. */
 function holdPoles(p: Pose, dy: number) {

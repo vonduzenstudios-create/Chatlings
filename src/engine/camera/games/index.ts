@@ -9,6 +9,7 @@ import { GAUNTLET_CAMERA } from './gauntlet';
 import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
 import { PAINTBALL_CAMERA } from './paintball';
+import { PULL_CAMERA } from './pull';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
 import { TOMATO_CAMERA } from './tomato';
@@ -54,6 +55,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   gauntlet: GAUNTLET_CAMERA,
   hide: HIDE_CAMERA,
   ice: ICE_CAMERA,
+  pull: PULL_CAMERA,
   race: RACE_CAMERA,
   paintball: PAINTBALL_CAMERA,
   cheese: cheeseCamera,
