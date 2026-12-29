@@ -19,6 +19,8 @@ const NEAR = 85, MOST = 220;
 const LOST = 14;
 /** The poses during which a pet stays out of the way. */
 const WAITS = new Set<Pose>(['stalk', 'hold-still', 'offer', 'floored', 'get-up', 'panic', 'sneak', 'freeze', 'hide', 'box', 'run', 'rummage']);
+/** On their backs, about as far in front of where they stood as behind it. */
+const LYING = new Set<Pose>(['sleep', 'floored', 'out-cold']);
 /** How far behind its owner it walks. */
 const gapOf = (kind: PetKind) => 0.95 + ANIMALS[kind].h * 0.35;
 /** Enough coats of each kind to have every shape ready before anybody needs it. */
@@ -33,7 +35,7 @@ interface Shown {
   clip: AnimalClip; speed: number;
   seen: boolean;
   /** For pets: where it settles while its owner stands still, and when it thinks of something else to do there. */
-  rest: { x: number; z: number; of: { x: number; z: number } } | null;
+  rest: { x: number; z: number; of: { x: number; z: number; lying: boolean } } | null;
   until: number;
 }
 
@@ -110,13 +112,13 @@ export class Pets {
         this.pets.set(p.id, a);
       }
       a.seen = true;
-      this.follow(a, p, time, dt, night);
+      this.follow(a, p, people, time, dt, night);
     }
     if (count > MOST) this.near *= 0.96;
     else if (count < MOST * 0.75) this.near = Math.min(NEAR, this.near + 8 * dt);
   }
 
-  private follow(a: Shown, p: Person, time: number, dt: number, night: number) {
+  private follow(a: Shown, p: Person, people: readonly Person[], time: number, dt: number, night: number) {
     const gap = gapOf(a.kind), d = Math.hypot(p.x - a.x, p.z - a.z);
     if (WAITS.has(p.pose) && d < LOST) return this.settle(a, p, time, dt, night);
     if (p.speed > 0.15) {
@@ -126,8 +128,7 @@ export class Pets {
       else { a.speed = 0; this.play(a, 'idle'); }
       return;
     }
-    a.rest ??= this.placeBeside(a, p, gap);
-    if (Math.hypot(a.rest.of.x - p.x, a.rest.of.z - p.z) > 0.8) a.rest = this.placeBeside(a, p, gap);
+    if (!a.rest || a.rest.of.lying !== LYING.has(p.pose) || Math.hypot(a.rest.of.x - p.x, a.rest.of.z - p.z) > 0.8) a.rest = this.placeBeside(a, p, people, gap);
     const { rest } = a, left = Math.hypot(rest.x - a.x, rest.z - a.z);
     if (left > (a.speed ? 0.05 : 0.35)) {
       this.step(a, rest.x, rest.z, Math.min(left, ANIMALS[a.kind].walk * 1.6 * dt), dt, p);
@@ -135,12 +136,13 @@ export class Pets {
     } else this.settle(a, p, time, dt, night);
   }
 
-  /** At their owner's side, on that of the camera if it can, where there is ground to stand on. */
-  private placeBeside(a: Shown, p: Person, gap: number): NonNullable<Shown['rest']> {
-    const of = { x: p.x, z: p.z }, side = p.id % 2 ? 1 : -1;
+  /** At their owner's side, where there is ground to stand on and nobody else. */
+  private placeBeside(a: Shown, p: Person, people: readonly Person[], gap: number): NonNullable<Shown['rest']> {
+    const others = people.filter((o) => o.visible && (o !== p || LYING.has(p.pose)) && Math.abs(o.x - p.x) < 4 && Math.abs(o.z - p.z) < 4);
+    const of = { x: p.x, z: p.z, lying: LYING.has(p.pose) }, side = p.id % 2 ? 1 : -1;
     for (const turn of [side * 1.25, -side * 1.25, side * 2.1, -side * 2.1, Math.PI, 0]) for (const far of [gap, gap * 0.8]) {
       const x = p.x + Math.sin(p.yaw + turn) * far, z = p.z + Math.cos(p.yaw + turn) * far, y = this.ground.at(x, z);
-      if (y !== null && Math.abs(y - p.y) < 0.35) return { x, z, of };
+      if (y !== null && Math.abs(y - p.y) < 0.35 && !others.some((o) => isOver(o, x, z))) return { x, z, of };
     }
     // Hemmed in: it stays where it is, if that is near enough.
     return Math.hypot(a.x - p.x, a.z - p.z) < 3 ? { x: a.x, z: a.z, of } : { x: p.x - Math.sin(p.yaw) * 0.7, z: p.z - Math.cos(p.yaw) * 0.7, of };
@@ -197,6 +199,13 @@ export class Pets {
     if (list) list.push(handle);
     else this.spare.set(key, [handle]);
   }
+}
+
+/** Whether an animal there would stand on somebody. */
+function isOver(o: Person, x: number, z: number): boolean {
+  const s = Math.sin(o.yaw), c = Math.cos(o.yaw), dx = x - o.x, dz = z - o.z;
+  const along = LYING.has(o.pose) ? clamp(-(dx * s + dz * c), -0.8, 1.1) : 0;
+  return Math.hypot(dx + s * along, dz + c * along) < 0.6;
 }
 
 const keyOf = (kind: PetKind, look: number) => `${kind} ${look % PET_LOOKS}`;
