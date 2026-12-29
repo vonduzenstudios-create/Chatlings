@@ -20,6 +20,7 @@ import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
 import * as Splat from './splatter';
+import * as Roy from './royale';
 import * as S from './square';
 import * as Trade from './trade';
 import * as V from './vehicles';
@@ -113,6 +114,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   ember_rock: { build: Col.emberRock, variants: 3 },
   volcano: { build: Col.volcano },
   lava_pool: { build: Col.lavaPool },
+  laughing_head: { build: Roy.laughingHead },
+  rock_arch: { build: Roy.rockArch, variants: 2 },
+  cactus: { build: Roy.cactus, variants: 3 },
+  shipwreck: { build: Roy.shipwreck },
+  giant_mushroom: { build: Roy.giantMushroom, variants: 3 },
+  mangrove: { build: Roy.mangrove, variants: 3, tints: (r) => ({ primary: r.pick([0x5f7d45, 0x6c8a4a, 0x4f7048]) }) },
+  snow_fir: { build: Roy.snowFir, variants: 3 },
+  burnt_tree: { build: Roy.burntTree, variants: 3 },
+  fern: { build: Roy.fern, variants: 3, tints: (r) => ({ primary: r.pick([0x4f9a4c, 0x3f8a48, 0x65a950]) }), shadow: false },
+  hollow_house: { build: Roy.hollowHouse, variants: 3 },
+  war_camp: { build: Roy.warCamp, variants: 4 },
   champion_statue: { build: A.championStatue },
   grandstand: { build: A.grandstand, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4]), accent: r.pick([0xe8c66a, 0x2f8f93]) }) },
   catapult: { build: A.catapult },
