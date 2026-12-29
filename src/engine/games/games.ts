@@ -6,6 +6,7 @@ import type { GameId, GameRules } from './game';
 import { GAUNTLET } from './gauntlet/gauntlet';
 import { HIDE } from './hide/hide';
 import { ICE } from './ice/ice';
+import { PAINTBALL } from './paintball/paintball';
 import { RACE } from './race/race';
 import { TOMATO } from './tomato/tomato';
 import { STATUES } from './statues/statues';
@@ -19,6 +20,7 @@ export const GAMES: Partial<Record<GameId, GameRules>> = {
   gauntlet: GAUNTLET,
   hide: HIDE,
   ice: ICE,
+  paintball: PAINTBALL,
   race: RACE,
   tomato: TOMATO,
   statues: STATUES,

@@ -15,10 +15,10 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'bulls' | 'gauntlet' | 'tomato' | 'statues';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
-export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue';
+export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
@@ -46,6 +46,8 @@ export interface Player {
   shot?: Shot | null;
   /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
   stain?: number;
+  /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
+  paint?: { team: number; by: number | null } | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** On their way by bus, to a game out of town or back. */
@@ -101,6 +103,8 @@ export interface GameHost {
   put(p: Player, x: number, y: number, z: number, heading?: number): void;
   /** Gives somebody back to the town before the game is over, from where they are standing now. */
   letGo(p: Player): void;
+  /** Has one more resident come and join in, if there is one to spare. They get there on a beam of light, and `add` is called for them. */
+  recruit?(): boolean;
   /** The path node that is easiest to reach from here. */
   nodeBy(x: number, z: number): number;
 }
@@ -159,6 +163,8 @@ export interface GameRules {
    * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
    */
   bus?: BusStopId;
+  /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
+  way?(x: number, z: number): { x: number; z: number }[];
 }
 
 /** What the cameras, the view and the sound need to know about a game. */

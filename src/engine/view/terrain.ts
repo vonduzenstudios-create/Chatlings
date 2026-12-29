@@ -4,6 +4,7 @@ import type { Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
+import { PARK } from '../games/paintball/field';
 import { HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
 import { CROW_FIELD } from '../sim/crowField';
@@ -34,6 +35,7 @@ const MOWN = [C('#93cc67'), C('#74b04f')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
+const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
@@ -48,7 +50,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-348, 16], [-160, 7], [168, 4], [341, 7], [404, 16]);
+  const xs = steps([-380, 0], [-366, 14], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -66,6 +68,9 @@ function ground(): THREE.BufferGeometry {
     color.lerp(HILLSIDE, smooth(2, 14, h));
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
+    // Many feet keep the paintball field bare, most of all in the middle.
+    const field = Math.hypot(x - PARK.x, z - PARK.z);
+    if (field < PARK.fence + 6) color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.85 * (1 - smooth(PARK.r - 8, PARK.fence + 3, field + n * 7)) * (n > 0.1 ? 1 : 0.55 + 0.45 * (1 - field / PARK.fence)));
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);

@@ -5,7 +5,7 @@ export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
   | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs' | 'tomato'
-  | 'run' | 'race' | 'tame' | 'bulls' | 'gauntlet'
+  | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
   | 'statues';
 
 export interface CommandInfo {
@@ -46,6 +46,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   tomato: { ready: true, activity: null, help: 'Throw tomatoes at everybody in the square' },
   run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
   race: { ready: true, activity: null, help: 'Run in the next town race' },
+  paintball: { ready: true, activity: null, help: 'Join a team for the next paintball. One hit and you are out' },
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },

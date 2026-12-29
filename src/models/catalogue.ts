@@ -155,6 +155,17 @@ export const MODELS = {
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
 
+  // Splatter Park, out past Saltmere. The gate has 8.4 m free between its posts. The net stands along x.
+  paint_can: { w: 4.6, d: 4.6, h: 4.2, solid: true },
+  splat_bus: { w: 2.8, d: 7, h: 2.8, solid: true },
+  bunker_can: { w: 1.5, d: 1.5, h: 2, solid: true },
+  bunker_wedge: { w: 2, d: 2, h: 2.1, solid: true },
+  bunker_brick: { w: 2.1, d: 1, h: 1.3, solid: false },
+  bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
+  splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
+  splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
+
   // The harbours and the shipyard. All of them have the water towards +z.
   /** Its boards are 0.5 m up, like those of the jetty. */
   harbour_quay: { w: 48, d: 13.6, h: 1, solid: false },

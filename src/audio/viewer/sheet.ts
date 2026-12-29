@@ -28,6 +28,7 @@ const SOUNDS: Record<OneShot, string> = {
   beastStep: 'The beast takes a step', beastStomp: 'It stomps', beastSwipe: 'It swipes', beastRoar: 'It roars', beastHurt: 'It is hurt', beastFalls: 'It falls', beastRises: 'It comes out of the sea',
   wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
   splat: 'A tomato lands', pour: 'A load of tomatoes', giantSplat: 'The giant tomato bursts', skid: 'A lorry skids', backsUp: 'A lorry reverses', geyser: 'The fountain washes the square',
+  paintGun: 'A paint gun', paintHit: 'Paint on somebody', paintMiss: 'Paint on a wall', paintPop: 'A team gets its color', airHorn: 'The horn at the start of paintball',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
   neck: 'The scarecrow turns its head', caw: 'Crow',
   scratch: 'Record scratch', skip: 'The record sticks', needle: 'Needle down', chair: 'A chair pops up', sit: 'Sitting down', trapdoor: 'Trapdoor', umbrella: 'Umbrella opens',

@@ -15,7 +15,7 @@ export type FighterPose =
 
 /** Something in the air, or that was a moment ago. */
 export interface Shot {
-  missile: Missile;
+  missile: Missile | 'paint';
   /** Game times that it leaves the hand and comes down. */
   at: number;
   lands: number;

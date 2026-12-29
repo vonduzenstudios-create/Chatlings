@@ -82,6 +82,7 @@ A game that the whole town wins or loses together sets `together` in its result,
 An event that is too far away to walk to is reached by bus. Those who enter walk to the bus station by the beach and get on, the first ones on the open top deck. The buses drive there, wait, and bring everybody back afterwards. A game only needs `bus: '<stop>'` in its `GameRules`, and `gathers: EVENT_TIMING.busGathers` in its line in `events.ts`, because the ride takes a while.
 
 - `src/engine/coach/roads.ts` has the stops and the lines (`BUS_STOPS`): where the buses stand, the points people pass on foot from there, and which roads belong to it. The land is levelled along these roads and nothing grows on them. To add a stop, add an entry there. `buses.test.ts` then checks that the line runs into nothing.
+- When things stand between the gate and where people meet, give the game a `way` as well. It returns the points to run past, in both directions.
 - `trips.ts` is the timetable. Where a bus is follows from the trip and the time alone, like the trains. They set off so that they never meet a train at a crossing, and get there about 20 seconds before the start.
 - `buses.ts` moves the people. Whoever can't be at the station in time turns out to have been sitting inside, and gets off with the others. Latecomers get off the last bus just after the start: until then their `task` is `dropping`, and a game must not count on them.
 - Everybody goes home by bus, so a game in a place with a bus keeps the people who are out as spectators, and doesn't call `letGo`.
@@ -157,6 +158,16 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
+
+### Paintball
+
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at Splatter Park, a field in the hills past Saltmere that is there all year.
+
+- `src/engine/games/paintball/field.ts` has the park: everything to hide behind, the teams, the bases, and how far out people play. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
+- `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
+- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the park.
+- The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
+- The park has a plot in `plots.ts` and is built by `places/splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
 
 ## Prizes
 

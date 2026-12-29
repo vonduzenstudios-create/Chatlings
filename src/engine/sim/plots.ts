@@ -3,6 +3,7 @@ import { HALF, inWorld } from '../games/gauntlet/course';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
@@ -33,6 +34,8 @@ export const PLOTS = {
   // Far-off lands, at either end of the coast road.
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
+  // The paintball field in the hills behind Saltmere. The bus stops in front of its gate.
+  splatter: { place: 'splatter', x: PARK.x, z: PARK.z, w: 128, d: 128, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
   /** The field of the scarecrow, off the coast road in the west, with some level ground round it. */
   crowfield: {

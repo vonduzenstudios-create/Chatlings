@@ -17,6 +17,7 @@ import * as N from './nature';
 import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
+import * as Splat from './splatter';
 import * as S from './square';
 import * as Trade from './trade';
 import * as V from './vehicles';
@@ -42,6 +43,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
+const inflated = (r: Rng) => ({ primary: r.pick(Splat.INFLATED) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
 
 /** How to build and colour each model in the catalogue. */
@@ -155,6 +157,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   yard_ground: { build: Y.yardGround, shadow: false },
   scrap_heap: { build: Y.scrapHeap },
+  paint_can: { build: Splat.paintCan },
+  splat_bus: { build: Splat.splatBus, variants: 2, tints: (r) => ({ primary: r.pick([0xf0b63a, 0xe9e2cf]) }) },
+  bunker_can: { build: Splat.bunkerCan, variants: 4, tints: inflated },
+  bunker_wedge: { build: Splat.bunkerWedge, variants: 4, tints: inflated },
+  bunker_brick: { build: Splat.bunkerBrick, variants: 4, tints: inflated },
+  bunker_snake: { build: Splat.bunkerSnake, variants: 3, tints: inflated },
+  splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
+  splat_gate: { build: Splat.splatGate },
+  paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
   wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
   scrap_fence: { build: Y.scrapFence, variants: 4 },

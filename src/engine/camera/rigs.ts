@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { POST } from '../sim/crowField';
+import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
@@ -338,6 +339,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   crowfield: [
     { from: { eye: V(POST.x + 15, 17, POST.z - 13), at: V(POST.x, 5, POST.z + 14) }, to: { eye: V(POST.x + 8, 12, POST.z - 11), at: V(POST.x - 1, 5, POST.z + 16) } },
     { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
+  ],
+  splatter: [
+    { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },
+    { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

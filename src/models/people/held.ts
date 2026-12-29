@@ -1,4 +1,4 @@
-import { C, Glow, lit, metal, type PaintSpec } from '../kit/paint';
+import { accent, C, Glow, lit, metal, primary, type PaintSpec } from '../kit/paint';
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { trunk } from './cloth';
 import { B, joint } from './rig';
@@ -103,6 +103,41 @@ export const TOOLS = {
       s.box(0.066, -0.075, 0, 0.012, 0.125, 0.042, C.white, { bevel: 0.004 });
       s.box(0.066, -0.034, 0, 0.012, 0.042, 0.125, C.white, { bevel: 0.004 });
     }, { rz: -0.12 }));
+  },
+  /** A paint gun, and the mask that goes with it, both in the colour of the team. */
+  'paint-gun': (s) => {
+    inHand(s, () => {
+      // Its barrel runs along +y, and what is on top of it is at -z.
+      s.tube([[0, -0.12, -0.075], [0, 0.2, -0.075]], 0.045, primary(0.9), { seg: 10, caps: 'flat' });
+      s.tube([[0, 0.18, -0.075], [0, 0.52, -0.075]], 0.022, C.ink, { seg: 8, caps: 'flat' });
+      s.tube([[0, -0.02, -0.06], [0, -0.05, 0.06]], 0.026, C.ink, { seg: 7 });
+      // The hopper full of balls on top, and the air bottle behind.
+      s.ball(0, 0.05, -0.2, [0.075, 0.115, 0.075], C.ink, { seg: 12 });
+      if (s.mid) s.ball(0, 0.05, -0.262, [0.05, 0.08, 0.025], primary(), { seg: 10 });
+      s.tube([[0, -0.15, -0.03], [0, -0.34, 0.03]], 0.05, metal(C.steel), { seg: 10 });
+    }, 1.12);
+    s.bone(B.head, () => {
+      // Over the whole face, with one wide window.
+      s.ball(0, 1.33, 0.075, [0.268, 0.21, 0.235], primary(0.82), { seg: 18 });
+      s.ball(0, 1.4, 0.09, [0.262, 0.098, 0.236], { c: 0x27313d, shine: 0.9 }, { seg: 18 });
+      if (s.mid) for (const y of [1.21, 1.25]) for (const x of [-0.07, 0, 0.07]) s.ball(x, y, 0.29 - Math.abs(x) * 0.2, [0.021, 0.012, 0.02], C.ink, { seg: 6 });
+      s.lathe(0, 0, 0, [[0.27, 1.385], [0.298, 1.39], [0.298, 1.425], [0.27, 1.43]], C.ink, { seg: 22 });
+    });
+  },
+  /** Out: the mask is up on the forehead, and somebody else's colour is all over the shirt. */
+  'paint-splat': (s) => {
+    s.bone(B.head, () => {
+      s.ball(0, 1.585, 0.12, [0.235, 0.105, 0.19], primary(0.82), { seg: 16 });
+      s.ball(0, 1.615, 0.15, [0.215, 0.066, 0.18], { c: 0x27313d, shine: 0.9 }, { seg: 14 });
+    });
+    s.bone(trunk, () => {
+      const blot = (x: number, y: number, r: number) => { const p = onChest(x, y, 0.008); s.ball(p[0], p[1], p[2], [r, r, 0.028], accent(), { seg: 10 }); };
+      blot(0.02, 0.92, 0.105);
+      for (const [x, y, r] of [[-0.1, 0.97, 0.04], [0.12, 0.86, 0.045], [-0.05, 0.8, 0.035], [0.1, 1.0, 0.03], [0.03, 0.76, 0.028]] as const) blot(x, y, r);
+      for (const [x, y, r] of [[0, 0.93, 0.08], [0.08, 0.84, 0.04]] as const) s.ball(x, y, -0.15, [r, r, 0.03], accent(), { seg: 9 });
+    });
+    // A drop on the shoulder and one on the cheek.
+    s.bone(B.head, () => s.ball(0.13, 1.29, 0.225, [0.045, 0.04, 0.03], accent(), { seg: 8 }));
   },
   crate: (s) => s.bone(B.chest, () => s.at(0, 0.74, 0.4, () => {
     s.box(0, 0, 0, 0.46, 0.34, 0.36, C.woodLight, { bevel: 0.015, shade: [0.85, 1] });

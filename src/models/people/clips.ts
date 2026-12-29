@@ -97,6 +97,18 @@ function stance(p: Pose, wide = 0.17, deep = 0.07, front = 0.13) {
   p.stand(wide, { z: front }, { z: -front });
 }
 
+/** With a paint gun at the shoulder and one eye on whoever is in front of it. `kick` throws it back. */
+function shouldered(p: Pose, kick: number, breath: number) {
+  stance(p, 0.13, 0.075, 0.15);
+  p.hips.y = 0.25;
+  p.chest.set(0.1 - kick * 0.12, 0.12, 0);
+  p.head.set(0.02 - kick * 0.05, -0.32, -0.1);
+  p.handR = { x: -0.1, y: 1.0 + breath * 0.006 + kick * 0.025, z: 0.27 - kick * 0.06, bend: [-0.9, -0.5, -0.2] };
+  aimHeld(p, 0.02 + kick * 0.16 + breath * 0.012, 0.03);
+  p.grip = 0.2;
+  p.brows.dy = -0.012;
+}
+
 /** Flat on the back with the eyes shut, as `knocked-down` ends. */
 const flat = (p: Pose) => CLIPS['knocked-down'].pose(p, 1, CLIPS['knocked-down'].seconds);
 
@@ -455,6 +467,28 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handL = { x: 0.15 - up * 0.11 + draw * 0.09, y: 1.0 + up * 0.17 + draw * 0.05, z: 0.27 + up * 0.08 - draw * 0.3, bend: [0.9, 0.1, -0.5] };
       p.brows.dy = -0.012;
       p.eyes.sy = 1 - 0.35 * up;
+    },
+  },
+  aim: {
+    seconds: 2.4, mood: 'calm',
+    pose(p, u) {
+      const b = sin(u);
+      shouldered(p, 0, b);
+      p.chest.y += sin(u, 1, 0.2) * 0.05;
+    },
+  },
+  fire: {
+    seconds: 0.34, once: true, mood: 'calm',
+    pose(p, u) { shouldered(p, key(u, [[0, 0], [0.18, 1, 'fast'], [1, 0]]), 0); },
+  },
+  'hands-up': {
+    seconds: 0.72, mood: 'sad', empty: true,
+    pose(p, u) {
+      walk(p, u, 1.25);
+      // Don't shoot, I'm out.
+      p.arm('L', 0.1, 2.55 + sin(u) * 0.08, 0.35);
+      p.arm('R', 0.1, 2.55 - sin(u) * 0.08, 0.35);
+      p.head.x += 0.12;
     },
   },
   cast: {
