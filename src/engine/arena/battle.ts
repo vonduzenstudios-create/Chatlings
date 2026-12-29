@@ -1,3 +1,4 @@
+import { fistsOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
 import type { Character } from '../sim/character';
 import { EVENT_TIMING, type OpenEvent } from '../sim/events';
@@ -94,8 +95,12 @@ const SPRINT = 4.7;
 const WINDED = 2.8;
 /** The most that Running does, at 1000: this much faster while fleeing, and while after somebody who flees. */
 const FLEET = 0.08;
-/** Swing lengths, and when in the swing the blow lands. They match the clips in src/models/people/clips.ts. */
-export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5, lands: 0.69 }, kick: { takes: 1.4, lands: 0.65 } } as const;
+/** The swing of a weapon: how long it takes, and when it lands. It matches the clip in src/models/people/clips.ts. */
+export const SWING = { takes: 1.15, lands: 0.62 } as const;
+/** The pause after a blow, on average, and how long an ordinary blow takes with it, with bare hands and with a weapon. */
+const PAUSE = 0.4, BEAT = { fists: 1.865, swing: SWING.takes + PAUSE };
+/** How often somebody with a weapon does what their own style is good at instead. */
+const OWN_WAY = 0.25;
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
 const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
@@ -267,7 +272,7 @@ export class Arena {
       health: HEALTH, weapon: null, maker: null, form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
       nerve: random() < 0.78 - bold / 260 ? between(random, 22, 46) : 0,
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
-      thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
+      thinkAt: 0, busyUntil: 0, strikeAt: 0, fists: fistsOf(c), move: null, part: 0, startedAt: 0, hits: null, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
       surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
     });
@@ -770,6 +775,7 @@ export class Arena {
       f.health -= stormHurts(this.round) * dt;
       if (f.health <= 0) { this.knockOut(f, null); return; }
     }
+    if (f.landsAt && f.hits === null && time >= f.landsAt - SEES_IT) this.foresee(f, time);
     if (f.landsAt && time >= f.landsAt) this.connect(f, time);
     if (f.leavesAt && time >= f.leavesAt) this.loose(f, time);
     this.mobLands(f, time);
@@ -799,7 +805,7 @@ export class Arena {
         const to = Math.atan2(foe.c.x - c.x, foe.c.z - c.z);
         c.heading = turnTo(c.heading, to, dt * 12);
         f.speed = 0;
-        f.pose = 'guard';
+        f.pose = f.weapon ? 'guard' : guardOf(f.fists.style);
         if (time < f.strikeAt || lying) return;
         if (d < REACH) this.strike(f, time);
         else if (aim && Math.cos(c.heading - to) > 0.95) this.shoot(f, aim, time);
@@ -883,27 +889,47 @@ export class Arena {
 
   private strike(f: Fighter, time: number) {
     const { random } = this.host;
-    // A bow is no use up close, so its owner kicks.
-    const kind = f.weapon && !RANGED[f.weapon] ? 'swing' : !f.weapon && random() < 0.65 ? 'punch' : 'kick';
-    f.pose = kind;
-    f.landsAt = time + BLOWS[kind].lands;
-    f.busyUntil = time + BLOWS[kind].takes;
+    // A bow is no use up close, so its owner does without.
+    const armed = f.weapon && !RANGED[f.weapon] && (f.fists.style === 'box' || random() > OWN_WAY);
+    const id = armed ? null : nextMove(f.fists, random, f.weapon !== null), move = id && MOVES[id];
+    f.pose = id ?? 'swing';
+    f.move = move;
+    f.part = 0;
+    f.startedAt = time;
+    f.hits = null;
+    f.landsAt = time + (move ? move.lands[0] : SWING.lands);
+    f.busyUntil = time + (move ?? SWING).takes;
+    // Just near enough for it to touch.
+    if (move) this.slide(f, f.c.heading, (gap(f.foe!.c, f.c) - move.near) / move.lands[0], move.lands[0], time);
     f.strikeAt = f.busyUntil + between(random, 0.1, 0.7);
   }
 
+  /** A moment before a blow lands the other one sees it, and may roll away from it or keep it off. */
+  private foresee(f: Fighter, time: number) {
+    const { random } = this.host, o = f.foe;
+    if (!o || o.stage !== 'fighting' || o.upAt > time) return;
+    f.hits = time < f.surpriseUntil || random() <= 0.55 + this.edge(f, o);
+    if (f.hits || gap(o.c, f.c) > REACH + 0.7) return;
+    if (random() < 0.3) this.dodge(o, f.c, time);
+    else if (time >= o.busyUntil && o.foe === f && o.speed === 0 && o.pose !== 'hide') {
+      o.pose = saveOf(o.fists.style, random);
+      o.busyUntil = time + SAVE_TAKES;
+    }
+  }
+
   private connect(f: Fighter, time: number) {
-    f.landsAt = 0;
     const { random } = this.host;
-    const o = f.foe;
+    const { foe: o, move, hits } = f;
+    f.part++;
+    f.hits = null;
+    f.landsAt = move && f.part < move.lands.length ? f.startedAt + move.lands[f.part] : 0;
     if (!o || o.stage !== 'fighting' || o.upAt > time || gap(o.c, f.c) > REACH + 0.7) return;
     const surprise = time < f.surpriseUntil;
     f.surpriseUntil = 0;
-    if (!surprise && random() > 0.55 + this.edge(f, o)) {
-      if (random() < 0.3) this.dodge(o, f.c, time);
-      return;
-    }
+    if (!hits) return;
     const bow = f.weapon !== null && RANGED[f.weapon] !== undefined;
-    this.hurt(o, f, between(random, 9, 23) * (bow ? FISTS : powerOf(f.weapon)) * (surprise ? 1.6 * (1 + 0.15 * this.stealth(f)) : 1), surprise ? 0.6 : f.pose === 'kick' ? 0.16 : floors(f.weapon), time);
+    const weight = move ? weightOf(move, f.fists, f.weapon && !bow ? BEAT.swing : BEAT.fists, PAUSE) : 1;
+    this.hurt(o, f, between(random, 9, 23) * (bow ? FISTS : powerOf(f.weapon)) * weight * (surprise ? 1.6 * (1 + 0.15 * this.stealth(f)) : 1), surprise ? 0.6 : move ? move.floors : floors(f.weapon), time, move);
   }
 
   /** Throws an orb at the feet of somebody. What comes out of it does the rest. */
@@ -923,7 +949,7 @@ export class Arena {
     if (foe && foe.stage === 'fighting' && foe.upAt <= time) this.hurt(foe, f, hit.harm * between(this.host.random, 0.7, 1.3), 0.4, time);
   }
 
-  private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
+  private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number, move: Move | null = null) {
     const { random } = this.host;
     o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
@@ -932,9 +958,9 @@ export class Arena {
     if (o.health <= 0) { this.knockOut(o, by); return; }
     if (random() < floored) { this.floor(o, by, time); return; }
     // Knocked off balance, unless their own blow is already on its way.
-    if ((o.landsAt || o.leavesAt) && random() < 0.5) return;
+    if ((o.landsAt || o.leavesAt) && random() < stubborn(move)) return;
     o.landsAt = o.leavesAt = 0;
-    o.pose = 'hit';
+    o.pose = hurtBy(move?.at ?? 'head', o.pose);
     o.busyUntil = time + 0.5;
   }
 

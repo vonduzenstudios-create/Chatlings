@@ -1,5 +1,5 @@
 import { PRIORITY, type GameEvent, type Skill } from '../../shared';
-import { BLOWS } from '../arena/battle';
+import { type Fists, fistsOf, type FistPose, greetingOf, guardOf, hurtBy, type Move, type MoveId, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import type { Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
 import { winChance } from '../sim/skills';
@@ -49,8 +49,12 @@ const LYING_ROOM = 1.15;
 const LYING_BACK = 0.75;
 
 const HEALTH = 100;
-/** Distance between the two, on guard and when a blow is on its way. */
-const APART = 1.55, CLOSE = 1.12;
+/** Distance between the two on guard. A blow says itself how near they have to be. */
+const APART = 1.55;
+/** Seconds that an ordinary blow takes with the pause after it, and that pause. */
+const BEAT = 2.04, PAUSE = 0.575;
+/** Before they start, they do whatever goes with their style for this long. */
+const GREETS = 2.4;
 const DRIFT = 1;
 /** Seconds into a fight before a mob gets its one turn. */
 const CHARGES = [5, 20] as const;
@@ -64,7 +68,7 @@ type Task =
   /** Going back to where they were. */
   | 'leaving';
 
-export type BrawlPose = 'stand' | 'walk' | 'run' | 'argue' | 'guard' | 'punch' | 'kick' | 'throw' | 'hit' | 'down' | 'out-cold' | 'get-up' | 'cheer' | 'hide' | 'film' | 'egg-on' | 'sob';
+export type BrawlPose = FistPose | 'stand' | 'walk' | 'run' | 'argue' | 'throw' | 'down' | 'out-cold' | 'get-up' | 'cheer' | 'hide' | 'film' | 'egg-on' | 'sob';
 
 /** Someone who has been caught up in a fight. While this exists it owns where they are; what they were doing waits for them. */
 export interface Role {
@@ -94,6 +98,14 @@ interface Fighter {
   health: number;
   form: number;
   strikeAt: number;
+  /** How they fight, and the blow under way. */
+  fists: Fists;
+  move: Move | null;
+  /** Which part of the blow is next, for one that lands more than once. */
+  part: number;
+  startedAt: number;
+  /** Whether it gets through. Null until the other one sees it coming. */
+  hits: boolean | null;
   /** When the blow under way connects, or 0. */
   landsAt: number;
   busyUntil: number;
@@ -189,7 +201,7 @@ export class Brawls {
     const [left, other] = right(a) <= right(b) ? [a, b] : [b, a];
     const fighter = (c: Character, side: -1 | 1): Fighter => ({
       role: this.involve(c, brawl, 'fighter'), side, health: HEALTH, form: between(random, 0.88, 1.14) * (1 + c.temperament.bold / 900),
-      strikeAt: 0, landsAt: 0, busyUntil: 0, chargeAt: c.mobs.length ? between(random, ...CHARGES) : Infinity,
+      strikeAt: 0, fists: fistsOf(c), move: null, part: 0, startedAt: 0, hits: null, landsAt: 0, busyUntil: 0, chargeAt: c.mobs.length ? between(random, ...CHARGES) : Infinity,
     });
     brawl.fighters = [fighter(left, -1), fighter(other, 1)];
     for (const f of brawl.fighters) f.role.way = this.wayToFight(brawl, f);
@@ -345,13 +357,15 @@ export class Brawls {
     const { random } = this.host;
     const lasted = time - b.phaseAt;
     for (const f of b.fighters) {
+      if (f.landsAt && f.hits === null && time >= f.landsAt - SEES_IT) this.foresee(b, f, time);
       if (f.landsAt && time >= f.landsAt) this.connect(b, f, time);
       if (b.phase !== 'fight') return;
       const { role } = f, charge = landsCharge(role.c, time);
       if (charge) this.hurt(b, f, charge.harm * between(random, 0.7, 1.3), time);
       if (b.phase !== 'fight') return;
       if (time < f.busyUntil) continue;
-      role.pose = 'guard';
+      f.move = null;
+      role.pose = guardOf(f.fists.style);
       const other = this.against(b, f);
       if (lasted > f.chargeAt && !other.landsAt && !other.role.c.summon) {
         f.chargeAt = Infinity;
@@ -364,13 +378,10 @@ export class Brawls {
       if (time < f.strikeAt) continue;
       // They mostly take turns. Now and then both swing at once.
       if (other.landsAt && random() < 0.85) { f.strikeAt = time + between(random, 0.25, 0.6); continue; }
-      const kind = random() < 0.68 ? 'punch' : 'kick';
-      role.pose = kind;
-      f.landsAt = time + BLOWS[kind].lands;
-      f.busyUntil = time + BLOWS[kind].takes;
+      this.throwBlow(f, nextMove(f.fists, random), time);
       f.strikeAt = f.busyUntil + between(random, 0.15, 1);
     }
-    b.apart += ((b.fighters.some((f) => f.landsAt) ? CLOSE : APART) - b.apart) * Math.min(1, dt * 6);
+    this.keepDistance(b, time, dt);
     b.drift += (b.driftTo - b.drift) * Math.min(1, dt * 5);
     if (lasted > BRAWL_TIMING.most) {
       const [l, r] = b.fighters;
@@ -380,29 +391,55 @@ export class Brawls {
 
   private against(b: Brawl, f: Fighter) { return b.fighters[f.side === -1 ? 1 : 0]; }
 
-  private connect(b: Brawl, f: Fighter, time: number) {
-    const { host } = this;
-    const { random } = host;
-    f.landsAt = 0;
-    const o = this.against(b, f);
-    const odds = winChance(host.skill(f.role.c, 'Self-defense'), host.skill(o.role.c, 'Self-defense'));
+  private throwBlow(f: Fighter, id: MoveId, time: number) {
+    const move = MOVES[id];
+    Object.assign(f, { move, part: 0, startedAt: time, hits: null, landsAt: time + move.lands[0], busyUntil: time + move.takes });
+    f.role.pose = id;
+  }
+
+  /** They step in, to be just near enough when the blow lands, and back again. */
+  private keepDistance(b: Brawl, time: number, dt: number) {
+    const busy = b.fighters.filter((f) => f.landsAt);
+    if (!busy.length) { b.apart += (APART - b.apart) * Math.min(1, dt * 5); return; }
+    const next = busy.reduce((m, n) => (n.landsAt < m.landsAt ? n : m));
+    b.apart += (next.move!.near - b.apart) * Math.min(1, dt / Math.max(dt, next.landsAt - 0.05 - time));
+  }
+
+  private oddsOf(b: Brawl, f: Fighter) { return winChance(this.host.skill(f.role.c, 'Self-defense'), this.host.skill(this.against(b, f).role.c, 'Self-defense')); }
+
+  /** A moment before a blow lands the other one sees it, and may still keep it off. */
+  private foresee(b: Brawl, f: Fighter, time: number) {
+    const { random } = this.host, o = this.against(b, f);
     // Skill tilts the odds but never decides them.
-    if (random() > 0.4 + 0.36 * odds) return;
+    f.hits = random() <= 0.4 + 0.36 * this.oddsOf(b, f);
+    // Whoever is in the middle of a blow of their own is just missed.
+    if (f.hits || o.landsAt || time < o.busyUntil) return;
+    o.role.pose = saveOf(o.fists.style, random);
+    o.busyUntil = time + SAVE_TAKES;
+    o.strikeAt = Math.max(o.strikeAt, o.busyUntil);
+  }
+
+  private connect(b: Brawl, f: Fighter, time: number) {
+    const { random } = this.host, move = f.move!, { hits } = f;
+    f.part++;
+    f.hits = null;
+    f.landsAt = f.part < move.lands.length ? f.startedAt + move.lands[f.part] : 0;
+    if (!hits) return;
     const nasty = time - b.phaseAt > BRAWL_TIMING.long ? 1.8 : 1;
-    this.hurt(b, f, between(random, 5, 19) * nasty * (0.75 + odds / 2), time);
+    this.hurt(b, f, between(random, 5, 19) * nasty * (0.75 + this.oddsOf(b, f) / 2) * weightOf(move, f.fists, BEAT, PAUSE), time, move);
   }
 
   /** The other one takes a blow, from a fist or from somebody's goat. */
-  private hurt(b: Brawl, f: Fighter, harm: number, time: number) {
+  private hurt(b: Brawl, f: Fighter, harm: number, time: number, move?: Move) {
     const { random } = this.host, o = this.against(b, f);
     const tough = 1 + this.host.skill(o.role.c, 'Toughness') / 1200;
     o.health -= (harm * f.form) / (o.form * tough);
-    b.driftTo = Math.max(-DRIFT, Math.min(DRIFT, b.driftTo + o.side * 0.24));
+    b.driftTo = Math.max(-DRIFT, Math.min(DRIFT, b.driftTo + o.side * (0.24 / (move?.lands.length ?? 1))));
     if (o.health <= 0) { this.knockOut(b, o); return; }
     // Knocked off balance, unless their own blow is already on its way.
-    if (o.landsAt && random() < 0.5) return;
+    if (o.landsAt && random() < stubborn(move)) return;
     o.landsAt = 0;
-    o.role.pose = 'hit';
+    o.role.pose = hurtBy(move?.at ?? 'gut', o.role.pose);
     o.busyUntil = time + 0.5;
     o.strikeAt = Math.max(o.strikeAt, o.busyUntil + between(random, 0.05, 0.4));
   }
@@ -546,12 +583,14 @@ export class Brawls {
       r.pose = 'walk';
       if (this.walk(r, 2.4, dt)) {
         this.face(c, b.site, dt);
-        r.pose = this.host.time - b.phaseAt > BRAWL_TIMING.faceOff - 1.6 ? 'guard' : 'argue';
+        r.pose = this.host.time - b.phaseAt > BRAWL_TIMING.faceOff - GREETS ? greetingOf(f.fists.style) : 'argue';
       }
       return;
     }
     if (b.phase === 'over') {
-      r.pose = 'cheer';
+      // Good manners first.
+      r.pose = f.fists.style === 'dojo' && this.host.time - b.phaseAt < GREETS ? 'bow' : 'cheer';
+      if (r.pose === 'bow') return;
       // Turn round to the crowd.
       c.heading = turnTo(c.heading, b.site.front, dt * 3);
       return;

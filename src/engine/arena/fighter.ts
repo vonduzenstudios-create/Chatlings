@@ -1,4 +1,5 @@
 import type { ItemId, Vec3 } from '../../shared';
+import type { Fists, FistPose, Move } from '../fight/moves';
 import type { Character } from '../sim/character';
 import type { Arm } from '../sim/smithing';
 import type { Aim, Missile, SupplyKind } from './weapons';
@@ -15,7 +16,8 @@ export type FighterPose =
   | 'hoist' | 'glide' | 'balloon'
   /** On a beam of light, as newborns and latecomers to games in town. */
   | 'float'
-  | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'cheer'
+  | FistPose
+  | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'down' | 'hide' | 'cheer'
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up';
 
 /** Something in the air, or that was a moment ago. */
@@ -61,7 +63,14 @@ export interface Fighter {
   /** Can't do anything else until then: mid-swing, or reeling from a blow. */
   busyUntil: number;
   strikeAt: number;
-  /** When the swing under way connects, or 0. */
+  /** How they fight with bare hands, and the blow under way. Null when it is a swing of their weapon. */
+  fists: Fists;
+  move: Move | null;
+  /** Which part of the blow is next, when it began, and whether it gets through. Null until the other one sees it coming. */
+  part: number;
+  startedAt: number;
+  hits: boolean | null;
+  /** When the blow under way connects, or 0. */
   landsAt: number;
   /** When the arrow on the string leaves it, or 0. */
   leavesAt: number;

@@ -1,3 +1,4 @@
+import type { FightStyle } from './fighting';
 import type { TickerLine } from './gameEvents';
 import type { Medal } from './people';
 
@@ -74,6 +75,8 @@ export interface BrawlFighter {
   /** Street fights before this one. */
   won: number;
   lost: number;
+  /** How they fight. */
+  style: FightStyle;
 }
 
 /** The street fight that the main camera is on. */

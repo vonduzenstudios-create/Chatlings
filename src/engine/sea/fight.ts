@@ -3,6 +3,7 @@ import { HULLS, type ShipType } from '../../models/ships/hulls';
 import { HEALTH, type Shot } from '../arena/fighter';
 import { powerOf } from '../arena/weapons';
 import type { Pose } from '../feed';
+import { type Fists, fistsOf, MOVES, nextMove } from '../fight/moves';
 import type { Character } from '../sim/character';
 import { rollLoot } from '../sim/loot';
 import { between, type Rng } from '../sim/rng';
@@ -143,6 +144,8 @@ export interface Hand {
   /** When they look for somebody else. */
   looks: number;
   down: boolean;
+  /** What they do when they don't swing their weapon. */
+  fists?: Fists;
   /** Harm done. */
   deeds: number;
   /** Everybody is a little different. */
@@ -152,6 +155,7 @@ export interface Hand {
 }
 
 const RUN = 3.1;
+const PIRATES_WAY = (): Fists => ({ style: 'sly', moves: ['headbutt', 'toe-stomp', 'kick'], last: null });
 /** Metres that a blow reaches, and how long it takes: until it lands, and in all. */
 const REACH = 1.15, LANDS = 0.42, BLOW: [number, number] = [0.95, 1.5];
 const HURTS: [number, number] = [11, 21];
@@ -299,10 +303,17 @@ export abstract class Fight {
   protected strike(h: Hand, yaw: number) {
     const { time, r } = this;
     h.body.yaw = yaw;
-    h.body.pose = r() < 0.72 ? 'swing' : r() < 0.5 ? 'punch' : 'kick';
     h.body.speed = 0;
     h.lands = time + LANDS;
     h.until = time + between(r, ...BLOW);
+    h.body.pose = 'swing';
+    if (r() < 0.72) return;
+    // Without a weapon everybody has their own way. Pirates have learned from pirates.
+    h.fists ??= h.s ? fistsOf(h.s.c) : PIRATES_WAY();
+    const id = nextMove(h.fists, r, true), move = MOVES[id];
+    h.body.pose = id;
+    h.lands = time + move.lands[0];
+    h.until = Math.max(h.until, time + move.takes);
   }
 
   /** The blow lands. By default on whoever they went for. */

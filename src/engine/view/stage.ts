@@ -3,6 +3,7 @@ import { STATUES } from '../../models/catalogue';
 import type { Clip, FigureLook, Models } from '../../shared';
 import { ISLAND } from '../arena/island';
 import type { Person, Pose, TownStatus } from '../feed';
+import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
@@ -220,10 +221,10 @@ export class Stage {
     const key = rate ? clip : `${clip}, held`;
     if (key !== f.clip) {
       f.clip = key;
-      const blow = BLOWS.has(p.pose);
+      const blow = BLOWS.has(p.pose) || isSudden(p.pose);
       // The first clip ends exactly as the second begins, but somewhere else.
       const joined = clip === 'crouch' && f.pose === 'haul-out';
-      if (p.pose === 'hit') f.hitAt = time;
+      if (isHurt(p.pose)) f.hitAt = time;
       crowd.play(f.index, clip, {
         fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
@@ -298,7 +299,8 @@ function lookOf(p: Person): FigureLook {
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
   }
-  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack };
+  // Nobody trains with a fishing rod in their hand.
+  return { appearance: p.appearance, gear: p.pose === 'train' ? { ...p.gear, held: null } : p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack };
 }
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
@@ -306,12 +308,13 @@ const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
 const onTheBeat = (p: Person, time: number) => (((time + (p.yaw > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'plop', 'bumped', 'lob']);
+const BLOWS = new Set<Pose>(['swing', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'plop', 'bumped', 'lob']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
-function clipFor({ pose, id, speed }: Person, time: number): Clip {
+function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
   const turn = (every: number) => Math.floor((time + id * 1.37) / every) * 7919 + id * 104729;
   const moving = speed > 0;
+  if (isFistPose(pose)) return pose;
   switch (pose) {
     case 'walk': return 'walk';
     case 'haul': return 'haul';
@@ -320,7 +323,10 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'chop': return 'chop';
     case 'mine': return 'mine';
     case 'build': return 'hammer';
-    case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
+    case 'train': {
+      const drills = drillsOf(style);
+      return drills[turn(4) % drills.length];
+    }
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
     case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
@@ -331,7 +337,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
-    case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
+    case 'run': case 'guard': case 'swing': case 'float':
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'heave': case 'heave-left': case 'skid': case 'skid-left':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
