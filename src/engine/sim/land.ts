@@ -26,6 +26,7 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
+const PIT = onItsOwn(PLOTS.pit, 26);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -35,6 +36,7 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
+  PIT,
 ];
 
 /** Peaks: where, how high, and how far they reach. */
@@ -91,5 +93,7 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
+  // It passes close to the mud pit, which has to stay level right up to its corner.
+  if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
   return h;
 }

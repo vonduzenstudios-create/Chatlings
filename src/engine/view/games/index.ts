@@ -7,6 +7,7 @@ import { BeastView } from './beast';
 import { ChairsView } from './chairs';
 import { hideView } from './hide';
 import { IceView } from './ice';
+import { PullView } from './pull';
 import { CheeseView } from './cheese';
 
 /** What a game puts into the world besides people: its scenery, its beast, its effects. */
@@ -24,6 +25,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
   cheese: (models) => new CheeseView(models),
+  pull: () => new PullView(),
 };
 
 /** Has a view for every game, and keeps it up to date. */

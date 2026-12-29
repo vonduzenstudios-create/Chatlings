@@ -25,7 +25,7 @@ const SOUNDS: Record<OneShot, string> = {
   beamUp: 'Taken by a beam', arrive: 'Falling from the sky', rocket: 'Firework goes up', burst: 'Firework bursts', cheer: 'Crowd cheers', smallCheer: 'A few people cheer',
   iceStep: 'Step on ice', iceCreak: 'Ice about to give way', iceBreak: 'A floe breaks', iceShelf: 'The shelf breaks up', bolt: 'A crack across the bay', frost: 'The bay freezes', plunge: 'Falling in', dip: 'Catching the edge', chatter: 'Teeth',
   beastStep: 'The beast takes a step', beastStomp: 'It stomps', beastSwipe: 'It swipes', beastRoar: 'It roars', beastHurt: 'It is hurt', beastFalls: 'It falls', beastRises: 'It comes out of the sea',
-  wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
+  wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over', heave: 'One end of the rope pulls', squelch: 'Somebody goes into the mud', mudSplash: 'A whole side goes into the mud',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
   scratch: 'Record scratch', skip: 'The record sticks', needle: 'Needle down', chair: 'A chair pops up', sit: 'Sitting down', trapdoor: 'Trapdoor', umbrella: 'Umbrella opens',
   dogSnore: 'Guard dog snores', dogGrunt: 'Guard dog stirs', dogBark: 'Guard dog barks', chain: 'Its chain', tin: 'Treading on a tin', scrap: 'Going through scrap', box: 'Moving in a cardboard box',
@@ -172,7 +172,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, the tug of war, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'pull', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));

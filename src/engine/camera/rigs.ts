@@ -212,6 +212,9 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
   return { from: end(from, (r * 2 + 8) * out, h + 3), to: end(to, (r * 1.7 + 5) * out, h * 0.6 + 1.5) };
 };
 
+/** Measured from the middle of the mud pit. */
+const U = (x: number, y: number, z: number): Vec3 => V(PLOTS.pit.x + x, PLOTS.pit.y + y, PLOTS.pit.z + z);
+
 /** Measured from the middle of the meadow. */
 const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
 
@@ -314,6 +317,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   barleywick: [
     { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
     { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
+  ],
+  pit: [
+    { from: { eye: U(-26, 11, 27), at: U(0, 0, 0) }, to: { eye: U(-12, 5, 15), at: U(0, 0, -1) } },
+    { from: { eye: U(20, 8, 20), at: U(0, 0, 0) }, to: { eye: U(10, 3.5, 11), at: U(-1, 0, -2) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

@@ -3,7 +3,7 @@ import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
 import { ICE_SOUNDS } from './ice';
 import { SEA_SOUNDS, underWay } from './sea';
-import { cheering, gasping, murmur, rowdy } from './voices';
+import { cheering, gasping, heaving, murmur, rowdy } from './voices';
 
 /** Every sound effect, made from scratch, so nobody else can own any of it. Voices are in voices.ts. */
 
@@ -309,6 +309,12 @@ export const ONE_SHOTS = {
   wheelHit: { versions: 4, make: (r) => layer(0.6, [tone(0.35, (t) => (330 + r() * 5) * (1 - t * 0.7), (t) => decay(t, 0.05)), 0, 1], [knock(r, 0.2, 560, 0.03, 5), 0, 2.2], [filter(shape(noise(0.25, r), (t) => swell(t, 0, 0.2)), 'band', (t) => mix(500, 1900, t / 0.2), 3), 0.03, 0.8], [thump(150, 60, 0.05), 0, 0.8]) },
   /** Like a coin on a table, if the coin were two metres across. */
   wheelTopples: { versions: 1, make: wheelTopples },
+  /** One end of a rope, all together. */
+  heave: { versions: 4, make: (r) => heaving(11, r) },
+  /** Somebody goes into the mud, and the mud lets go again. */
+  squelch: { versions: 5, make: (r) => layer(0.7, [filter(shape(noise(0.3, r), (t) => decay(t, 0.05, 0.006)), 'band', (t) => mix(900, 260, t / 0.2), 1.6), 0, 1.4], [thump(170 + r() * 60, 60, 0.05), 0, 0.9], [bubbles(r, 0.5, 9, 130, 420), 0.05, 0.8], [filter(shape(noise(0.18, r), (t) => swell(t, 0, 0.17)), 'band', (t) => mix(380, 1300 + r() * 20, t / 0.17), 5), 0.26 + r() * 0.12, 1]) },
+  /** A whole row of people goes through a puddle the size of a house. */
+  mudSplash: { versions: 2, make: (r) => layer(2.4, [splash(r, 1), 0, 0.7], [filter(shape(noise(2.2, r), (t) => swell(t, 0, 2.2) * (0.7 + 0.3 * Math.sin(t * 23))), 'band', (t) => mix(700, 300, t / 2), 0.8), 0, 1.2], [bubbles(r, 2, 40, 120, 480), 0.1, 0.8], [thump(120, 38, 0.12), 0, 1]) },
   /** A needle across a record. */
   scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
   /** It only sticks for a moment. */

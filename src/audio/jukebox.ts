@@ -17,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!ice': 'ice', '!chairs': 'chairs' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!pull': 'pull' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
@@ -61,6 +61,7 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   if (startsIn > -3.6 || battle) return { kind: 'hush' };
   // The band may start, but the tune waits for the cheese.
   if (game?.id === 'cheese' && (game.part === 'land' || game.part === 'ready')) return { kind: 'event', tune: 'cheese', part: 'waiting' };
+  if (game?.id === 'pull' && (game.part === 'line-up' || game.part === 'ready')) return { kind: 'event', tune: 'pull', part: 'waiting' };
   if (game?.id === 'hide' && game.part === 'count') return { kind: 'event', tune: 'hide', part: 'waiting' };
   const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };

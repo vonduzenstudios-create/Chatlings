@@ -1,4 +1,4 @@
-import { PRIORITY, type GameBoard, type ItemId, type Skill, type Vec3 } from '../../shared';
+import { PRIORITY, type Appearance, type GameBoard, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
 import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { Pose } from '../feed';
@@ -13,7 +13,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'pull';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
@@ -37,6 +37,8 @@ export interface Player {
   place: string;
   /** What they hold instead of their own things. Null is nothing, undefined their own. */
   held?: ItemId | null;
+  /** What the game puts on them, such as the shirt of their side. */
+  dress?: Dress | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
   /** 0 to 1, for a bar over their head. */
@@ -44,6 +46,9 @@ export interface Player {
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
+
+/** Other colours for somebody's looks, and whatever has to come off for them to show. */
+export interface Dress { look: Partial<Appearance>; off: Slot[] }
 
 /** A place to stand, and the path node to come from. */
 export interface Meeting extends Vec3 { node: number; heading: number }

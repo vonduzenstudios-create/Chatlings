@@ -111,6 +111,16 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
+### The tug of war
+
+`!pull`: the town splits into two sides on one enormous rope, over a mud pit that is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
+
+- `src/engine/games/pull/field.ts` works out how many lines of people there are and how wide the mud is, from the size of the larger side. The simulation, the cameras and the drawing all use it.
+- `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends, and whoever lost the last round gets a little help. Late entries go to the smaller side.
+- The two sides heave by turns, once every `BEAT`. The animations, the rope, the shouting and the tune keep the same time.
+
+Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.

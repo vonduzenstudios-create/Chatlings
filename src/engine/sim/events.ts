@@ -63,6 +63,8 @@ export const EVENTS: EventDef[] = [
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
+  // It is out in the country, so people get time to walk there along the coast road.
+  { kind: 'game', id: 'pull', name: 'Tug of war', command: '!pull', places: ['pit'], gathers: 120 },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'pull';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -376,6 +376,17 @@ export const TUNES: Tune[] = [
     backing: [{ by: 'accordion', style: 'jig' }, { by: 'strings', style: 'pad' }], counter: ['choir', 'trombone'], answers: ['fiddle'],
     // Everybody pulls on the first beat.
     beat1: { taikoLow: '6.....', bassDrum: '4..3..' }, beat2: { taikoLow: '7..4..', taiko: '....34', bassDrum: '5..4..', tambourine: '3.23.2' },
+  },
+  {
+    // One bar takes as long as one heave.
+    id: 'pull', title: 'Everybody Blames the Shoelace', when: 'pull', bpm: 150, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: { chords: 'Am | Am | G | Am | Am | C | Dm E7 | Am', melody: 'A4:3 A4 C5:2 E5:2 | D5:2 C5:2 A4:4 | G4:3 G4 B4:2 D5:2 | C5:2 B4:2 A4:4 | A4:3 A4 C5:2 E5:2 | G5:2 E5:2 C5:4 | F5:2 D5:2 E5:2 G#4:2 | A4:4 r:4' },
+      B: { chords: 'F | C | G | Am | F | C | B7 | E7', melody: 'C5:2 F5:2 A5:3 F5 | E5:2 G5:2 C5:4 | D5:2 G5:2 B5:3 G5 | A5:4 E5:4 | A5:2 F5:2 C5:3 F5 | G5:2 E5:2 C5:4 | D#5:2 F#5:2 B4:3 D#5 | E5:4 G#5:4' },
+    },
+    leads: ['clarinet', 'mutedTrumpet', 'fiddle'], bass: { by: 'tuba', style: 'two' },
+    backing: [{ by: 'accordion', style: 'offbeat' }, { by: 'trombone', style: 'stabs' }], counter: ['horns', 'trombone'],
+    beat1: { taikoLow: '7.......', bassDrum: '4...3...' }, beat2: { taikoLow: '7...4...', taiko: '......45', bassDrum: '5...5...', snare: '..3...3.', tambourine: '3.2.3.2.' },
   },
   {
     id: 'chairs', title: 'Nobody Sit Down', when: 'chairs', bpm: 144, beat: 2, bar: 8, swing: 0.2, form: 'AABA',
