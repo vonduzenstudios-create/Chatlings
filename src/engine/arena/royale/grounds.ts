@@ -116,7 +116,7 @@ export function royaleLanding(random: Rng, field: Circle): Spot {
   const near = random() < 0.16 ? PLAN.camps.filter((c) => gap(c, field) < field.r - 14) : [], camp = near.length ? near[Math.floor(random() * near.length)] : null;
   for (let tries = 0; ; tries++) {
     const a = random() * Math.PI * 2, d = camp ? 9 + random() * 20 : Math.sqrt(random()) * field.r, x = (camp ?? field).x + Math.sin(a) * d, z = (camp ?? field).z + Math.cos(a) * d;
-    if ((onLand(x, z) && PLAN.isClear(x, z, 0.7)) || tries > 60) return tries > 60 ? { x: field.x, z: field.z } : { x, z };
+    if ((onLand(x, z) && royaleHeight(x, z) > 0.15 && PLAN.isClear(x, z, 0.7)) || tries > 60) return tries > 60 ? { x: field.x, z: field.z } : { x, z };
   }
 }
 

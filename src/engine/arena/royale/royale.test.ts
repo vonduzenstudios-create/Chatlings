@@ -93,7 +93,7 @@ function battle(n: number, seed: number) {
   const sim = new Sim({ seed, residents: 20 }), say = (i: number, command: CommandName) => sim.hear({ userId: `id-${i}`, name: `v${i}`, color: null, command });
   for (let i = 0; i < n; i++) { say(i, 'birth'); say(i, 'arena'); }
   sim.tick(EVENT_TIMING.first + 0.1 - sim.time);
-  const from = sim.time, spots = new Set<string>(), stormed = new Set<string>(), closest: number[] = [];
+  const from = sim.time, spots = new Set<string>(), stormed = new Set<string>();
   let lonely = -1, first = 0, late = 0;
   while (sim.arena.phase !== 'closed' && sim.time - from < 500) {
     sim.tick(0.1);
@@ -108,19 +108,17 @@ function battle(n: number, seed: number) {
       let seen = 0, pairs = 0;
       for (const a of people) for (const b of people) if (a.id < b.id) { pairs++; if (gap(a, b) < 60 && overLand(a, b)) seen++; }
       lonely = 1 - seen / pairs;
-      for (const a of people) closest.push(Math.min(...people.map((b) => (a === b ? Infinity : gap(a, b)))));
     }
     if (people.length > arena.entered / 2) late = sim.time - first;
   }
-  return { sim, lasted: sim.time - from, spots, stormed: stormed.size, lonely, closest: closest.sort((a, b) => a - b), half: late };
+  return { sim, lasted: sim.time - from, spots, stormed: stormed.size, lonely, half: late };
 }
 
 describe('battle royale', () => {
   it.each([[14, 1], [200, 2]])('with %i players: they look for each other first, and it still ends in time', (n, seed) => {
-    const { sim, lasted, spots, stormed, lonely, closest, half } = battle(n, seed);
-    console.log(n, lasted, [...spots], stormed, lonely, closest[Math.floor(closest.length / 2)], half);
+    const { sim, lasted, spots, stormed, lonely, half } = battle(n, seed);
     expect(sim.arena.left).toBe(1);
-    expect(sim.arena.venue).toBe('royale');
+    expect(sim.arena.venue).toBe(VENUES.royale);
     // Hardly anybody has the others in sight when they come down.
     expect(lonely).toBeGreaterThan(0.9);
     // It takes a while until half of them are out.

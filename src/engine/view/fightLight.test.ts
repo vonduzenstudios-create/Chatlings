@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import type { BrawlStatus } from '../feed';
+import { ROYALE } from '../arena/royale/land';
 import { PIT } from '../sim/titansPit';
 import { PARK } from '../games/paintball/field';
 import { FightLight } from './fightLight';
@@ -56,4 +57,17 @@ it('lights the paintball field after dark, but not over a street fight', () => {
   expect(light.target.position.x).toBe(PARK.x);
   lamp.follow(new THREE.Vector3(3, 2, 5));
   expect(light.target.position.x).toBe(0);
+});
+
+it('shines moonlight on whatever is in front of the camera on Last Laugh Island', () => {
+  const lamp = new FightLight(), light = lamp.object.children[0] as THREE.SpotLight, eye = new THREE.Vector3(ROYALE.x + 120, 9, ROYALE.z), ahead = new THREE.Vector3(0, 0, -1);
+  lamp.update(5, [], 0);
+  lamp.follow(eye, ahead);
+  expect(light.intensity).toBe(0);
+  lamp.update(5, [], 1);
+  lamp.follow(eye, ahead);
+  expect(light.intensity).toBeGreaterThan(1);
+  expect(light.target.position.z).toBeLessThan(ROYALE.z);
+  lamp.follow(new THREE.Vector3(0, 9, 0), ahead);
+  expect(light.intensity).toBe(0);
 });

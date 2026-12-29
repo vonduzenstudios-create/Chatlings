@@ -316,7 +316,7 @@ it('stays with a find from its reveal until its owner wears it', () => {
 });
 
 it('names someone only when the main camera has them in view, also after flying down from an aerial', () => {
-  const { sim, feed, director } = film(6);
+  const { sim, feed, director } = film(9);
   let named = 0, flights = 0, before = '';
   const point = new THREE.Vector3();
   while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {

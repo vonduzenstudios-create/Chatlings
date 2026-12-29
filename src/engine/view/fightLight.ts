@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { FLOOR } from '../arena/colosseum';
+import { ISLAND } from '../arena/island';
+import { ROYALE } from '../arena/royale/land';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, or the field of the Paint Works. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works or the floor of the Colosseum. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -29,7 +32,12 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
+  // The fires and the lit arches of the Colosseum.
+  { from: new THREE.Vector3(ISLAND.x, 104, ISLAND.z), at: new THREE.Vector3(ISLAND.x, FLOOR.y, ISLAND.z), color: '#ffd2a0', power: 2.1, cone: 0.92, seen: [270, 170], own: 120, night: true, aside: 40 },
 ];
+
+/** Last Laugh Island is far too large for one lamp, so there the moon shines on whatever is in front of the camera. */
+const MOON = { color: '#c9d6ff', power: 1.5, cone: 1.15, up: 34, back: 12, ahead: 20 };
 
 interface Lamp { fight: BrawlStatus; strength: number }
 
@@ -53,7 +61,7 @@ export class FightLight {
   }
 
   /** Before drawing each camera: light the fight nearest to it. */
-  follow(eye: THREE.Vector3) {
+  follow(eye: THREE.Vector3, ahead?: THREE.Vector3) {
     const far = ({ fight }: Lamp) => Math.hypot(fight.x - eye.x, fight.z - eye.z);
     let best: Lamp | null = null;
     for (const lamp of this.lamps.values()) if (!best || far(lamp) < far(best)) best = lamp;
@@ -65,6 +73,11 @@ export class FightLight {
       return;
     }
     this.light.intensity = 0;
+    const out = Math.hypot(eye.x - ROYALE.x, eye.z - ROYALE.z) - ROYALE.r, moon = this.night * Math.min(1, Math.max(0, 1 - out / 60)) * Math.min(1, Math.max(0, (150 - eye.y) / 50));
+    if (ahead && moon > 0) {
+      this.set(MOON.color, MOON.power * moon, MOON.cone, HERE.copy(eye).addScaledVector(ahead, -MOON.back).setY(eye.y + MOON.up), THERE.copy(eye).addScaledVector(ahead, MOON.ahead));
+      return;
+    }
     if (!best) return;
     const { x, y, z, front } = best.fight;
     this.set(COLOR, POWER * best.strength * this.night, CONE, HERE.set(x + Math.sin(front) * IN_FRONT, y + UP, z + Math.cos(front) * IN_FRONT), THERE.set(x, y + 0.6, z));

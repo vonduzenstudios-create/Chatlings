@@ -36,7 +36,7 @@ const OUT = 288;
 
 /** Two mountains that nobody climbs. They are landmarks, seen from everywhere. */
 export const VOLCANO = { x: -58, z: -204, r: 58, h: 46, crater: 11 };
-export const HORN = { x: 76, z: -232, r: 48, h: 52 };
+export const HORN = { x: 76, z: -232, r: 48, h: 33 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };

@@ -2,7 +2,7 @@ import type { Placement } from '../../shared';
 import { between, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
 import { openness, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
-import { battleRadius, fieldFor, ISLAND, LARGEST, type Bulk, type Obstacle } from './island';
+import { battleRadius, ISLAND, type Bulk, type Obstacle } from './island';
 import { PACE, type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
 
@@ -86,6 +86,8 @@ export interface Venue {
   takes?: { lift: number; drop: number };
   /** Seconds at the start in which nearly everybody runs for a weapon, however far away it is. */
   dash(field: Circle): number;
+  /** How far out people wander while they look for a fight, as a share of the safe circle. Left out, nearly all of it. */
+  roams?: number;
   crossing?: Crossing;
   /** Where somebody comes down. Left out, anywhere within `landsWithin`. */
   landing?(random: Rng, field: Circle): Spot;
@@ -105,28 +107,16 @@ export function clearing(ground: Grounds, random: Rng, at: Spot, from: number, t
   return [x, z];
 }
 
-/** Heaps of weapons all over the field, and four good racks in the middle for whoever dares. */
-function scattered(ground: Grounds, random: Rng, field: Circle, entered: number): Lying[] {
-  const out: Lying[] = [];
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    out.push({ kind: 'rack', x: field.x + Math.sin(a) * 4, z: field.z + Math.cos(a) * 4, yaw: a });
-  }
-  const piles = Math.min(320, Math.max(12, Math.ceil(entered * 0.42)));
-  for (let k = 0; k < piles; k++) { const [x, z] = clearing(ground, random, field, 8, field.r); out.push({ kind: 'pile', x, z, yaw: random() * 7 }); }
-  return out;
-}
-
-/** Racks in a ring round the outside, with their backs to the wall. There is a weapon for most people, but not for all. */
+/** Armouries in a ring round the outside, with their backs to the wall. There is a weapon for most people, but not for all. */
 function allRound(ground: Grounds, random: Rng, field: Circle, entered: number): Lying[] {
-  const out: Lying[] = [], racks = Math.min(180, Math.max(10, Math.ceil(entered * 0.22))), from = random() * 7;
-  for (let k = 0; k < racks; k++) {
-    const a = from + (k / racks) * Math.PI * 2;
+  const out: Lying[] = [], stands = Math.min(100, Math.max(12, Math.ceil(entered * 0.13))), from = random() * 7;
+  for (let k = 0; k < stands; k++) {
+    const a = from + (k / stands) * Math.PI * 2;
     // Past whatever stands in the way.
     for (const back of [1, 3, 5, 7]) {
       const x = field.x + Math.sin(a) * (field.r - back), z = field.z + Math.cos(a) * (field.r - back);
-      if (!ground.isClear(x, z, 1.1)) continue;
-      out.push({ kind: 'rack', x, z, yaw: a + Math.PI });
+      if (!ground.isClear(x, z, 2.4)) continue;
+      out.push({ kind: 'armoury', x, z, yaw: a + Math.PI });
       break;
     }
   }
@@ -140,20 +130,17 @@ export const VENUES = {
     storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [34, 14, 11, 9, 8], suits: openness, hurts: [2, 3] },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 12, drop: 17 }, dash: () => 0,
   },
-  /** Last one standing on a part of the colosseum's floor, dropped all over it. */
+  /** A circle of dirt. Everybody comes down in the middle with nothing in their hands, the weapons are all round the outside, and the storm drives them back. */
   colosseum: {
-    grounds: ISLAND, rule: 'Last one standing wins', field: fieldFor, landsWithin: (field) => field.r, weapons: (...all) => scattered(ISLAND, ...all), storm: PACE, dash: () => 0,
-  },
-  /** Everybody comes down in the middle, with nothing in their hands. The weapons are all round the outside, and the storm drives them back. */
-  melee: {
     grounds: ISLAND,
-    rule: 'The weapons are along the walls',
-    field: (_random, entered) => ({ x: ISLAND.x, z: ISLAND.z, r: Math.min(LARGEST, battleRadius(entered) * 0.95) }),
+    rule: 'Weapons all round the outside',
+    field: (_random, entered) => ({ x: ISLAND.x, z: ISLAND.z, r: battleRadius(entered) }),
     landsWithin: (field, entered) => Math.min(field.r * 0.5, 9 + Math.sqrt(entered) * 1.1),
     weapons: (...all) => allRound(ISLAND, ...all),
-    // Beside the statue, or it would stand in the way of the last two.
-    storm: { ...PACE, waits: [24, 15, 13, 12, 11], ends: (random) => { const k = Math.floor(random() * 4) * (Math.PI / 2); return { x: ISLAND.x + Math.sin(k) * 8, z: ISLAND.z + Math.cos(k) * 8 }; } },
-    dash: (field) => 4 + field.r / 3,
+    // The first wait is long enough to get to the weapons and come back with one. It ends near the middle, but never quite in the same place.
+    storm: { ...PACE, waits: [24, 15, 13, 12, 11], opening: (from) => 14 + from.r / 2.6, ends: (random) => ({ x: ISLAND.x + between(random, -12, 12), z: ISLAND.z + between(random, -12, 12) }) },
+    dash: (field) => 8 + field.r / 3,
+    roams: 0.35,
   },
 } satisfies Record<string, Venue>;
 

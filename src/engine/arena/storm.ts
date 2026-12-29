@@ -21,6 +21,8 @@ export interface Pace {
   fastest: number;
   /** How long it waits before each time it closes in. The last one repeats. */
   waits: readonly number[];
+  /** The first wait, where it depends on how large the field is. */
+  opening?: (from: Circle) => number;
   /** Where it ends, or anywhere. Asked every time, and only the last circles get all the way there. */
   ends?: (random: Rng) => { x: number; z: number };
   /** On land with cliffs: how good a circle would be. The best of a few is taken. */
@@ -65,7 +67,7 @@ export function nextStorm(r: Rng, from: Circle, time: number, round: number, pac
     }
     [a, d] = best;
   }
-  const closesAt = time + pace.waits[Math.min(round, pace.waits.length - 1)];
+  const closesAt = time + ((round === 0 && pace.opening?.(from)) || pace.waits[Math.min(round, pace.waits.length - 1)]);
   return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + Math.max(CLOSING_TAKES, (from.r - radius + d) / pace.fastest) };
 }
 

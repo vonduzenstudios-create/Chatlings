@@ -245,6 +245,14 @@ export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | nul
   return null;
 }
 
+/** Starts among the people who have just landed in the middle, and rises while they scatter to the weapons. */
+export function dashRig({ x, z, r }: Circle): Rig {
+  const y = groundHeight(x, z);
+  return sweep([V(x + 2, y + 6, z + 20), V(x + 4, y + r * 0.5 + 6, z + r * 0.5 + 14), V(x + 6, y + r * 0.85 + 10, z + r * 0.9 + 12)], [V(x, y + 2, z), V(x, y, z), V(x, y, z + r * 0.08)], 52, DASH);
+}
+/** Seconds that it takes. */
+export const DASH = 7;
+
 /** The whole battlefield: circling it, or looking straight down into the storm. */
 export function islandRig(random: () => number, circle: Circle, above: boolean, most = 140): Rig {
   const start = random() * Math.PI * 2, turn = (random() < 0.5 ? -1 : 1) * 0.045;

@@ -269,7 +269,7 @@ export class Stage {
       camera.updateMatrixWorld();
       this.sky.follow(camera);
       this.weather.follow(camera);
-      this.fightLight.follow(camera.position);
+      this.fightLight.follow(camera.position, camera.getWorldDirection(AHEAD));
       this.games.prepare(camera, r.height * ratio);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
@@ -362,6 +362,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
   }
 }
 
+const AHEAD = new THREE.Vector3();
 const BEAM = new THREE.CylinderGeometry(0.75, 1.15, 90, 24, 1, true).translate(0, 45, 0);
 
 function beamMaterial() {

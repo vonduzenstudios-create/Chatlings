@@ -88,6 +88,8 @@ const LEAVE_TAKES = 3;
 const RETURN_FROM = 30;
 const RETURN_TAKES = 5;
 const SPOTS_EVERY = 0.5;
+/** Whoever feels at least this strong, about one in five, starts with their fists while everybody else runs for a weapon. */
+const BRAZEN = 1.2;
 export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
@@ -99,6 +101,13 @@ export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5,
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
 const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
+
+/** Where somebody stands to take something. An armoury is wide, so people spread out along the front of it. */
+function inFrontOf({ kind, x, z, yaw }: Supply, id: number) {
+  if (kind !== 'armoury') return { x, z };
+  const along = ((id % 5) - 2) * 0.85;
+  return { x: x + Math.sin(yaw) * 1.9 + Math.cos(yaw) * along, z: z + Math.cos(yaw) * 1.9 - Math.sin(yaw) * along };
+}
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
 
@@ -274,7 +283,7 @@ export class Arena {
   private call(c: Character): Fighter {
     const { random, time } = this.host;
     this.host.freeUp(c);
-    // Mobs stay out of it.
+    // Mobs are not allowed in the arena.
     callBack(c, time);
     const { bold, patient } = c.temperament;
     // Whoever is better at sneaking than at fighting is a little likelier to hide.
@@ -634,12 +643,12 @@ export class Arena {
     if (this.keepAtIt(f, time, aim)) return;
     this.forget(f);
 
-    const wanted = this.bestSupply(f, safe, time);
+    const wanted = this.bestSupply(f, safe, time, this.dashing ? 8 : undefined);
     const foe = this.nearestFoe(f, aim ? aim.range : f.sight);
     if (wanted && !(foe && gap(foe.c, c) < 3.5 && random() < 0.5 + c.temperament.bold / 250)) {
       f.mode = 'arm';
       f.supply = wanted;
-      f.goal = wanted;
+      f.goal = inFrontOf(wanted, c.id);
       return;
     }
     if (f.health < Math.min(RESTED, f.nerve + 25) || (f.shy && this.left > Math.max(5, this.entered * 0.3))) {
@@ -657,7 +666,7 @@ export class Arena {
     if (f.mode !== 'roam' || gap(f.goal, c) < (wild ? 4 : 1.5) || gap(f.goal, safe) > safe.r) {
       f.mode = 'roam';
       if (wild) { f.goal = this.lookAround(f, safe, wild); return; }
-      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * 0.8));
+      const [x, z] = this.clearing(safe, 0, Math.max(1, safe.r * (this.venue.roams ?? 0.8)));
       f.goal = { x, z };
     }
   }
@@ -688,14 +697,17 @@ export class Arena {
     return { x: safe.x, z: safe.z };
   }
 
-  /** At the start of some battles nearly everybody runs for a weapon first. The boldest start with their fists. */
+  private get dashing() { return this.host.time < this.phaseAt + this.dashFor; }
+
+  /** At the start of some battles nearly everybody runs for a weapon first. The strongest start with their fists. */
   private dashes(f: Fighter, safe: Circle, time: number): boolean {
-    if (f.weapon || time > this.phaseAt + this.dashFor || (f.c.temperament.bold > 80 && f.form > 1.4)) return false;
+    if (f.weapon || !this.dashing || f.form > BRAZEN) return false;
     const wanted = this.bestSupply(f, safe, time, Infinity);
     if (!wanted) return false;
     this.forget(f);
     f.mode = 'arm';
-    f.supply = f.goal = wanted;
+    f.supply = wanted;
+    f.goal = inFrontOf(wanted, f.c.id);
     return true;
   }
 

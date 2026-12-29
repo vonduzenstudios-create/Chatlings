@@ -26,7 +26,7 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: Arena Island and the part of the floor that a battle is fought on (`island.ts`), the colosseum on it (`colosseum.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), Last Laugh Island for the battle royale (`royale/`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
@@ -97,16 +97,39 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 
 ## The arena
 
-`!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
+There are two battles, on two islands that are always there. `!arena` is a battle royale on Last Laugh Island, far out in the south-west. `!melee`, the Grand Melee, is a free-for-all in the Colosseum on Arena Island. How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, where people land, the weapons, the pace of the storm, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
 
-- The floor is 200 m across. Two paved roads cut it into four landscapes: the Sands, the Wilds, the Frost and the Ashes (`landAt` in `colosseum.ts`), each with a landmark in the middle. Every battle picks another part of the floor (`fieldFor` in `island.ts`), larger when more people take part. From about 400 fighters on it is all of it. The storm starts around it. Nothing on the island may depend on one battle.
-- The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
-- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle. Each quarter wears the colors of the landscape in front of it.
-- `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
-- Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
+- Those who enter walk to the town square. The airship leaves its mast on Arena Island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides over the sea, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
-- Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
+- Nobody has a mob with them. One that is out when its owner is called goes back into its orb.
+- From lift-off to the end a battle has 315 seconds, or the next event would have to wait. The tests check it.
+- Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`, unless the venue has its own (`takes`, `crossing`).
 - Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+- Nothing on the islands may depend on one battle.
+
+### Last Laugh Island
+
+The island is 670 m across. In the middle is Mount Punchline, 53 m high, with three ways up and a stone head on the summit that laughs at everybody. The Red Ravines wind around it, and beyond them lie the Laughing Dunes, Tanglewood, Coldshoulder, the Embers, the Glum Marsh and Nobody's Home. The point of it is that people have to look for each other, so that small fights break out here and there.
+
+- `royale/land.ts` makes the ground: a grid of heights with a square every 4 m, always the same. Whatever is steeper than people can walk is a cliff. `royale/plan.ts` puts trees, rocks, ruins and camps on it. Its rules are per landscape (`biomeAt`).
+- `royale/walk.ts` knows which squares are open. `Trail` holds the way to one place from everywhere, and costs about a millisecond. Those to the places worth a look (`haunts`) are kept. For anything else there is `detour`, which only looks around nearby.
+- `Venue.wild` is what turns a battle into a search. With it, fighters only notice whom they can see over the land (`sees`), only go for those they can get to (`reaches`), and otherwise wander from camp to camp and towards the noise of fights (`lookAround` in `battle.ts`). They run from the storm in time for the way they have to go on foot (`metres`).
+- The field grows with the entries (`royaleRadius`): 145 m from the middle to the edge for 20 people, and the whole island from about 600 on. Each battle takes another part of the island, always with the mountain in it.
+- The airship doesn't stop. It crosses the field while people jump one after another (`Crossing`), and the first of them fight before the last have landed.
+- The storm picks open ground for its circles (`openness`), so that the last ones don't end in a cliff.
+- Weapons lie in heaps all over the island. The better ones are at the camps, which have a flag.
+- The camera has more to do between fights here: `valleyRig` flies along the valleys, and the 'search' and 'close-call' spots of `report.ts` show people who look for each other, or don't know how close somebody is. The shots are in `camera/royaleShots.ts`. `ElbowRoom` keeps cameras out of the cliffs.
+- `view/royaleGround.ts` draws the ground in pieces, so that those out of sight cost nothing. The shape of the coast is in `royaleShoreAt`, and again in the sea's shader in `view/terrain.ts`. Change both.
+- After dark one lamp goes along with the camera there (`MOON` in `view/fightLight.ts`).
+
+### The Colosseum
+
+Arena Island is 500 m across, the Colosseum 286 m, and people see it from the beach.
+
+- The floor is a bare circle of dirt, 200 m across. People land in the middle with empty hands and run for the weapons, which stand all round the outside (`armoury`). About one in five stays in the middle and starts with their fists. Then the storm drives everybody back together. More fighters get a larger circle of weapons, and from about 400 on it reaches the wall.
+- The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
+- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle.
+- `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
 
 ## Full stands
 
@@ -412,7 +435,7 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 - `src/engine/taming/taming.ts` runs the herd and everybody's turn. At most 20 people are in the field at once, so that it stays a meadow and not a stampede. In a crowd the others get a visit at the fence instead. The numbers are at the top.
 - A wild animal is sent as where it is going and since when (`whereIs`), not as a position ten times a second.
 - `src/engine/taming/summons.ts` lets mobs out. Nobody has to type anything. At work (`WORK`), whoever owns one that is good at it lets it out for about half a minute, every few minutes. Skills grow faster in that time (`lessonsWith`), but not levels.
-- In a battle everybody lets their best mob out once, and it charges. A battle calls `summonToCharge` when it is time, and `landsCharge` in every step, which says once how hard the blow is. The arena, street fights, the beast attack and fights at sea do this. A new battle only needs those two calls, and `callBack` for whoever is knocked out.
+- In a battle everybody lets their best mob out once, and it charges. A battle calls `summonToCharge` when it is time, and `landsCharge` in every step, which says once how hard the blow is. Street fights, the beast attack and fights at sea do this. The arena doesn't: Matthew decided that people can't use their mobs there. A new battle only needs those two calls, and `callBack` for whoever is knocked out.
 - A mob out of its orb is not simulated and can't be hurt. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
 - Everybody has one of a kind at most.
 - Clips of all animals and people share a texture each, folded into columns (`src/models/kit/boneTexture.ts`), because graphics cards refuse one that is taller than 8192.
