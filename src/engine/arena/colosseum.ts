@@ -5,24 +5,16 @@ import type { Blocker } from '../sim/world';
 import type { Bulk } from './island';
 
 /**
- * The colosseum in the middle of the arena island. Every battle is fought on its floor, which is cut into four landscapes by
- * two roads: the Sands, the Wilds, the Frost and the Ashes. No three.js in here: the battle, the cameras and the pictures
- * share this plan. Angles are as everywhere: 0 is +z, which is south, and a quarter turn is +x.
+ * The colosseum in the middle of the arena island. Its floor is a circle of dirt. No three.js in here: the battle,
+ * the cameras and the pictures share this plan. Angles are as everywhere: 0 is +z, which is south, and a quarter turn is +x.
  */
 
 const { bays: BAYS, lower, upper, terrace, facade, wall, origin } = COLOSSEUM;
 const ARC = (Math.PI * 2) / BAYS;
 /** The floor is level, this high, and so is the ground that the ring stands on, out to `level` metres. */
 export const FLOOR = { y: 1.6, r: COLOSSEUM.floor, level: 152 };
-/** Half the width of the roads, and the size of the paved circle where they cross. */
-export const ROAD = 4.2, PLAZA = 13;
 /** The way from the mooring mast to the north gate. */
 export const AVENUE = { from: 262, half: 5 };
-
-export type Land = 'sands' | 'wilds' | 'frost' | 'ashes';
-export const LANDS: readonly Land[] = ['wilds', 'sands', 'frost', 'ashes'];
-/** The landscape at a place, given in metres from the middle. The roads belong to the one beside them. */
-export const landAt = (dx: number, dz: number): Land => (dz > 0 ? (dx > 0 ? 'wilds' : 'ashes') : dx > 0 ? 'sands' : 'frost');
 
 export type Bay = 'gate' | 'ruin' | 'whole';
 /** The north side, which the town sees, is whole. In the south it has lost its top, and the sea shows. */
@@ -85,11 +77,11 @@ export function buildColosseum(x: number, z: number, groundAt: (x: number, z: nu
   return { placements, blockers, bulky };
 }
 
-/** Where the spectators sit: a stand for each quarter of the ring, behind the landscape of the same number in LANDS. */
+/** Where the spectators sit: a stand for each quarter of the ring. */
 export function seatsAt(x: number, z: number): Seat[][] {
-  const quarter = Math.PI / 2, order: Land[] = ['wilds', 'sands', 'frost', 'ashes'];
-  return LANDS.map((land) => {
-    const from = order.indexOf(land) * quarter;
+  const quarter = Math.PI / 2;
+  return [0, 1, 2, 3].map((i) => {
+    const from = i * quarter;
     const rows = { x, z, apart: 1 };
     return [
       // A gate takes up a whole bay, half of it on each side of the quarter.

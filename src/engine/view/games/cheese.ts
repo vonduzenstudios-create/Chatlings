@@ -2,48 +2,89 @@ import * as THREE from 'three';
 import { createCheese } from '../../../models';
 import type { Models, PlaceOptions } from '../../../shared';
 import type { Person } from '../../feed';
-import type { CheeseFacts } from '../../games/cheese/cheeseRoll';
+import { LET_GO, type CheeseFacts } from '../../games/cheese/cheeseRoll';
 import { wheelAt, wheelInWorld } from '../../games/cheese/wheel';
 import type { GameStatus } from '../../games/game';
-import { HILL, onHill, steepness } from '../../sim/cheeseHill';
-import { makeRng } from '../../sim/rng';
+import { BENCHES, BOWL, byHill, SNAP, SPANS, TIER, TRAP, TRAP_AT } from '../../sim/cheeseHill';
+import { arcSeats, rowSeats, type Seat } from '../../sim/seats';
+import type { Audience } from '../audience';
+import { Milk } from './cheeseMilk';
 import type { GameView } from './index';
 
-/** The cheese, the finish, the flags along the hill, and whatever flies about when somebody goes down. */
+/**
+ * What moves on Cheese Mountain: the cheese, which waits in the castle gate all year, the milk, the mousetrap, the people in the
+ * stands, and whatever flies about when somebody goes down. Everything that stands still is in sim/places/cheeseMountain.ts.
+ */
 
 const C = (hex: string) => new THREE.Color(hex);
-const CHEESE = [C('#f4c02e'), C('#ffe08a')], TURF = [C('#6fa53f'), C('#8a6a43')];
+const CHEESE = [C('#f4c02e'), C('#ffe08a')], TURF = [C('#6fa53f'), C('#8a6a43')], SPLINTERS = [C('#d9ac6c'), C('#f4c02e'), C('#ffe08a')];
 /** Clods and crumbs in the air at once, and how long each of them flies. */
 const BITS = 240, FLIES = 1.1;
-/** Metres between the flags along the edges. */
-const FLAGS = 14;
+/** How far the bar leans to the front, ready and shut. */
+const READY = 0.05 - TRAP.lean, SHUT = Math.PI - TRAP.lean - 0.08;
+const HINGE = {
+  x: TRAP_AT.x + Math.sin(TRAP_AT.heading) * (Math.sin(TRAP.lean) * TRAP.hinge - Math.cos(TRAP.lean) * TRAP.out),
+  y: TRAP_AT.y + Math.cos(TRAP.lean) * TRAP.hinge + Math.sin(TRAP.lean) * TRAP.out,
+  z: TRAP_AT.z + Math.cos(TRAP_AT.heading) * (Math.sin(TRAP.lean) * TRAP.hinge - Math.cos(TRAP.lean) * TRAP.out),
+};
+const REST: CheeseFacts['legs'] = [{ kind: 'wait', at: 0, takes: 1, s: 0.5, u: 0 }];
+
+/** How far the trap has shut, from 0 to 1, so many seconds after it went off. It bounces once. */
+const shut = (t: number) => (t <= 0 ? 0 : t < SNAP.down ? (t / SNAP.down) ** 2 : 1 - 0.09 * Math.abs(Math.sin((t - SNAP.down) * 14)) * Math.exp(-(t - SNAP.down) * 7));
 
 export class CheeseView implements GameView {
   readonly object = new THREE.Group();
   private wheel = createCheese();
-  private props: number[] = [];
-  private shown = false;
+  private milk = new Milk();
   private down = new Set<number>();
   private hits = new Set<string>();
   private bits = new Bits();
   private air = 0;
+  private on = false;
+  private bar: number;
+  /** How far the trap is shut. */
+  private trap = 0;
+  /** The stands, and which metre of the run each of them is at. */
+  private stands: { id: number; s: number; near: number }[];
 
-  constructor(private models: Models) {
-    this.object.add(this.wheel, this.bits.mesh);
-    this.object.visible = false;
+  constructor(private models: Models, private audience: Audience) {
+    this.object.add(this.wheel, this.bits.mesh, this.milk.object);
+    this.bar = models.field.add('mousetrap_bar', this.barAt(0));
+    const stand = (s: number, near: number, seats: Seat[], full: number) => ({ id: audience.add(seats, { full, seed: Math.round(s) + 40 }), s, near });
+    const bowl = (from: number, to: number) => arcSeats({ x: BOWL.x, z: BOWL.z, r: BOWL.inner + 0.3 + TIER.deep * 0.55, y: BOWL.y + TIER.first, rows: BOWL.rows, rise: TIER.rise, deep: TIER.deep, from: BOWL.heading + from, to: BOWL.heading + to });
+    /** Rows on something that stands `y` above the run. `turn` is away from looking down the hill, to the left. */
+    const rows = (s: number, u: number, turn: number, wide: number, y: number, many = 1, more = {}) => {
+      const p = byHill(s, u);
+      return rowSeats({ x: p.x, z: p.z, yaw: p.heading + turn, wide, y, rows: many, rise: 0, deep: 1, ...more });
+    };
+    const inCastle = [-10, -18, -26].flatMap((s) => [-1, 1].flatMap((side) => rows(s, side * 16.9, side * Math.PI / 2, 7.6, 80, 1, { apart: 0.95 })));
+    this.stands = [
+      stand(185, 60, bowl(BOWL.from, BOWL.to), 0.92),
+      stand(186, 60, bowl(-BOWL.to, -BOWL.from), 0.92),
+      stand(74, 26, BENCHES.at.flatMap((s) => { const p = byHill(s, BENCHES.u); return rowSeats({ x: p.x, z: p.z, yaw: p.heading + Math.PI / 2, wide: 7.6, y: p.y + 0.35, rows: 5, rise: 0.6, deep: 1.05 }); }), 0.94),
+      ...SPANS.map(({ s }) => stand(s, 30, [0, Math.PI].flatMap((turn) => rows(s + (turn ? -1.6 : 1.6), 0, turn, 15, byHill(s, 0).y + 19.15)), 0.9)),
+      stand(-2, 24, [...inCastle, ...rows(-0.6, 8.6, 0, 9, 88), ...rows(-0.6, -8.6, 0, 9, 88)], 0.9),
+    ];
   }
 
-  update(dt: number, time: number, game: GameStatus | null, people: readonly Person[]) {
-    if (!!game !== this.shown) this.setUp(!!game);
-    if (!game) return;
-    const facts = game.facts as CheeseFacts | null;
-    const w = wheelAt(facts?.legs ?? [{ kind: 'wait', at: time, takes: 1, s: 0.5, u: 0 }], time), p = wheelInWorld(w);
+  update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
+    this.milk.update(time, night);
+    if (!!game !== this.on) {
+      this.on = !!game;
+      this.hits.clear();
+      this.down.clear();
+      for (const { id } of this.stands) this.audience.fill(id, game ? 1 : 0);
+    }
+    const facts = (game?.facts ?? null) as CheeseFacts | null;
+    const w = wheelAt(facts?.legs ?? REST, time), p = wheelInWorld(w);
     this.wheel.position.set(p.x, p.y, p.z);
     this.wheel.rotation.set(w.roll, p.yaw, -w.lean, 'YZX');
+    this.setTrap(dt, time, facts);
+    this.cheer(time, facts);
+    this.bits.update(dt);
     // Turf flies when it comes down after a hump.
     if (this.air > 0.2 && w.air < 0.05) this.bits.throw(p.x, p.y - 1, p.z, 18, 3.4, TURF);
     this.air = w.air;
-    this.bits.update(dt);
     if (!facts) return;
     for (const { id, at } of facts.hits) {
       const key = `${id}/${at}`, who = people[id];
@@ -60,34 +101,31 @@ export class CheeseView implements GameView {
     }
   }
 
-  private setUp(on: boolean) {
-    this.shown = this.object.visible = on;
-    this.hits.clear();
-    this.down.clear();
-    const { field } = this.models;
-    for (const i of this.props) field.remove(i);
-    this.props = [];
-    if (!on) return;
-    /** `turn` is away from facing down the hill, to the left. */
-    const put = (model: string, s: number, u: number, turn = 0, more: Partial<PlaceOptions> = {}) => {
-      const p = onHill(s, u);
-      this.props.push(field.add(model, { x: p.x, y: p.y, z: p.z, yaw: p.heading + turn, seed: Math.round(s * 7 + u), tilt: turn ? 0 : Math.atan(steepness(s)), ...more }));
-    };
-    for (const side of [-1, 1]) {
-      for (let s = 4; s < HILL.finish - 4; s += FLAGS) put('banner', s, side * (HILL.half + 0.9), Math.PI);
-      for (const u of [HILL.half - 0.4, HILL.half - 3, HILL.half - 5.6]) put('hay', HILL.end - 4, side * u, side * u);
-      // The finish.
-      put('barrel', HILL.finish + 2.5, side * 13.6);
-      put('table', HILL.finish + 7, side * 15);
-      put('bench', HILL.finish + 11, side * 14.6, side * Math.PI / 2);
+  private barAt(k: number): PlaceOptions { return { ...HINGE, yaw: TRAP_AT.heading + Math.PI, tilt: READY + (SHUT - READY) * k }; }
+
+  /** The mousetrap goes off when the race has been won, and somebody winds it up again before the next one. */
+  private setTrap(dt: number, time: number, facts: CheeseFacts | null) {
+    const before = this.trap;
+    if (facts) this.trap = facts.wonAt === null ? 0 : shut(time - facts.wonAt - SNAP.after);
+    else this.trap = Math.max(0, before - dt / SNAP.up);
+    if (this.trap === before) return;
+    this.models.field.move(this.bar, this.barAt(this.trap));
+    if (before < 0.9 && this.trap >= 0.9 && dt < 1) for (const u of [-5, 0, 5]) { const p = byHill(206.5, u); this.bits.throw(p.x, p.y + 2.2, p.z, 26, 9, SPLINTERS); }
+  }
+
+  /** Everybody cheers when the race comes past, and all of them when it is won. */
+  private cheer(time: number, facts: CheeseFacts | null) {
+    for (const { id, s, near } of this.stands) {
+      let mood = 0.12;
+      if (facts?.wonAt != null) mood = 1;
+      else if (facts && time > facts.letGo - LET_GO * 0.3) {
+        const off = facts.lead - s;
+        mood = Math.max(0.25, 1 - Math.abs(off) / near);
+        // Those at the start see the cheese go.
+        if (s < 0 && time < facts.letGo + 3) mood = 0.95;
+      }
+      this.audience.cheer(id, mood);
     }
-    put('cheese_arch', HILL.finish + 0.4, 0, Math.PI);
-    // Flowers and tufts to rush past.
-    const luck = makeRng(7);
-    for (let i = 0; i < 170; i++) put(luck() < 0.45 ? 'flowers' : 'grass_tuft', luck() * (HILL.end - 4), (luck() * 2 - 1) * HILL.half, 0, { scale: 0.7 + luck() * 0.6 });
-    // Something soft for the cheese.
-    for (let i = -4; i <= 4; i++) put('hay', HILL.finish + 17.5 + Math.abs(i) * -0.35, i * 1.3, i);
-    for (let i = -3; i <= 3; i++) { const p = onHill(HILL.finish + 18, i * 1.3 + 0.2); put('hay', HILL.finish + 18, i * 1.3 + 0.2, i * 2, { y: p.y + 1.12 }); }
   }
 }
 

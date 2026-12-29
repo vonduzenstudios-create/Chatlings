@@ -1,19 +1,22 @@
-import { PRIORITY, type GameEvent, type Skill } from '../../shared';
+import { MOBS, PRIORITY, type GameEvent, type Skill } from '../../shared';
 import { BLOWS } from '../arena/battle';
 import type { Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
 import { winChance } from '../sim/skills';
-import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
+import { callBack } from '../taming/summons';
 import { turnTo } from '../sim/turn';
 import type { Blocker, World } from '../sim/world';
 import { Ground, type Point } from './ground';
+import { MobBattle, PLACES } from './mobBattle';
 import { reactionOf, type Reaction } from './reactions';
-import { across, findSite, type Place, type Site } from './site';
+import { across, findSite, FISTS, MOBS_BETWEEN, type Place, type Site } from './site';
 
 /**
  * Street fights. A row gets out of hand, the two square up, and whoever is near makes a ring round them:
  * some film it, some cheer, some cry, some run. It ends when one is knocked out. The loser lies there
  * for a few minutes, and now and then some of the coins they carried go to the winner.
+ *
+ * Two people who both own mobs may let those settle it instead: see mobBattle.ts. Then nobody gets hurt, and the score is settled.
  */
 
 /** Seconds. A fight that is still going after `long` turns nasty, and by `most` somebody is out. */
@@ -44,6 +47,8 @@ const LOOK_EVERY = 0.7;
 const NOT_THEIR_BUSINESS = 0.12;
 /** Closer than this they are in the way, and nobody can mind their own business there. */
 const IN_THE_WAY = 3;
+/** Around two mobs and their owners it takes a little more room. */
+const inTheWay = (b: Brawl) => IN_THE_WAY + (b.mobs ? MOBS_BETWEEN.ring : 0);
 /** Room to leave around somebody who is lying on the ground, and how far back from their feet their middle is. */
 const LYING_ROOM = 1.15;
 const LYING_BACK = 0.75;
@@ -52,8 +57,6 @@ const HEALTH = 100;
 /** Distance between the two, on guard and when a blow is on its way. */
 const APART = 1.55, CLOSE = 1.12;
 const DRIFT = 1;
-/** Seconds into a fight before a mob gets its one turn. */
-const CHARGES = [5, 20] as const;
 
 type Task =
   /** Trading blows, or about to. */
@@ -97,14 +100,14 @@ interface Fighter {
   /** When the blow under way connects, or 0. */
   landsAt: number;
   busyUntil: number;
-  /** When they let their mob out. Never for those who have none. */
-  chargeAt: number;
 }
 
 export interface Brawl {
   id: number;
   phase: 'face-off' | 'fight' | 'over' | 'done';
   phaseAt: number;
+  /** What the two fight with. With mobs, this has the battle, and a fighter's `health` is that of the mob they have out. */
+  mobs: MobBattle | null;
   site: Site;
   /** Reads on from "over". */
   about: string;
@@ -137,6 +140,8 @@ export interface Host {
   isIdle(c: Character): boolean;
   /** The loser and the winner feel worse about each other. */
   sour(a: Character, b: Character): void;
+  /** Their mobs have settled it, and there are no hard feelings. */
+  settleScore(winner: Character, loser: Character): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string): void;
   note(c: Character, text: string): void;
   /** Put someone back where they belong in the town. */
@@ -144,6 +149,8 @@ export interface Host {
 }
 
 const FRIENDS = 3;
+/** Reads on after what it was about. */
+const coins = ({ taken }: Brawl, verb: string) => (taken ? ` and ${verb} ${taken === 1 ? 'a coin' : `${taken} coins`}` : '');
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const towards = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
 
@@ -175,13 +182,13 @@ export class Brawls {
     return time >= this.quietUntil && this.active.length < this.mostAtOnce && [a, b].every((c) => !c.brawl && time >= (this.cooling.get(c.id) ?? 0));
   }
 
-  /** Two people come to blows. Null when there is no room for it here. */
-  start(a: Character, b: Character, about: string): Brawl | null {
+  /** Two people come to blows, or their mobs do. Null when there is no room for it here. */
+  start(a: Character, b: Character, about: string, mobs = false): Brawl | null {
     const { time, random } = this.host;
-    const site = findSite(this.ground, this.blockers, a, b);
+    const site = findSite(this.ground, this.blockers, a, b, mobs ? MOBS_BETWEEN : FISTS);
     if (!site || this.active.some((o) => gap(o.site, site) < NOTICED)) return null;
     const brawl: Brawl = {
-      id: ++this.count, phase: 'face-off', phaseAt: time, site, about, fighters: [] as unknown as Brawl['fighters'],
+      id: ++this.count, phase: 'face-off', phaseAt: time, mobs: null, site, about, fighters: [] as unknown as Brawl['fighters'],
       drift: 0, driftTo: 0, apart: APART + 0.5, crowd: [], free: [...site.ring], noticed: new Set(), wayFrom: this.ground.waysTo(site, NOTICED + 2), lookAt: time + 0.4, winner: null, taken: 0,
     };
     // Whoever is further to the left of the picture takes that side.
@@ -189,9 +196,14 @@ export class Brawls {
     const [left, other] = right(a) <= right(b) ? [a, b] : [b, a];
     const fighter = (c: Character, side: -1 | 1): Fighter => ({
       role: this.involve(c, brawl, 'fighter'), side, health: HEALTH, form: between(random, 0.88, 1.14) * (1 + c.temperament.bold / 900),
-      strikeAt: 0, landsAt: 0, busyUntil: 0, chargeAt: c.mobs.length ? between(random, ...CHARGES) : Infinity,
+      strikeAt: 0, landsAt: 0, busyUntil: 0,
     });
     brawl.fighters = [fighter(left, -1), fighter(other, 1)];
+    if (mobs) {
+      // Whatever was helping them at work goes home first.
+      for (const c of [a, b]) callBack(c, time);
+      brawl.mobs = new MobBattle(this.host, site, left, other);
+    }
     for (const f of brawl.fighters) f.role.way = this.wayToFight(brawl, f);
     this.active.push(brawl);
     this.hush();
@@ -261,8 +273,10 @@ export class Brawls {
       this.setPhase(b, 'fight');
       const { random } = this.host;
       for (const f of b.fighters) f.strikeAt = time + between(random, 0.2, 1);
+      b.mobs?.begin();
     }
-    if (b.phase === 'fight') this.fight(b, time, dt);
+    if (b.phase === 'fight' && b.mobs) this.mobFight(b, b.mobs);
+    else if (b.phase === 'fight') this.fight(b, time, dt);
     else if (b.phase === 'over' && age > BRAWL_TIMING.over) this.disperse(b);
   }
 
@@ -271,26 +285,28 @@ export class Brawls {
   /** Everyone nearby who hasn't noticed yet does so now, and does what they are like. */
   private lookRound(b: Brawl) {
     const { host } = this;
-    const { random } = host;
+    const { random } = host, close = inTheWay(b);
     const [p, q] = b.fighters.map((f) => f.role.c);
     const near: { c: Character; d: number }[] = [];
     for (const c of host.characters) {
       if (Math.abs(c.x - b.site.x) > NOTICED || Math.abs(c.z - b.site.z) > NOTICED || !host.isIdle(c)) continue;
       const d = gap(c, b.site);
-      if (d < IN_THE_WAY || (d < NOTICED && !b.noticed.has(c.id))) near.push({ c, d });
+      if (d < close || (d < NOTICED && !b.noticed.has(c.id))) near.push({ c, d });
     }
     near.sort((m, n) => m.d - n.d);
     let misses = 0;
     for (const { c, d } of near) {
       b.noticed.add(c.id);
       const knows = host.bond(c, p) >= FRIENDS || host.bond(c, q) >= FRIENDS;
-      const reaction = reactionOf(c.temperament, knows, random);
+      const first = reactionOf(c.temperament, knows, random);
+      // Nobody runs away or bursts into tears over a goat and a duck.
+      const reaction = b.mobs && (first === 'flee' || first === 'sob') ? 'watch' : first;
       if (reaction === 'flee') {
         const away = d < TOO_CLOSE && this.wayOut(b, c);
         if (away) this.send(this.involve(c, b, 'flee'), [away]);
-        if (away || d >= IN_THE_WAY) continue;
+        if (away || d >= close) continue;
       }
-      if (d >= IN_THE_WAY && !knows && random() < NOT_THEIR_BUSINESS) continue;
+      if (d >= close && !knows && random() < NOT_THEIR_BUSINESS) continue;
       const way = misses < MOST_MISSES ? this.wayToRing(b, c) : null;
       if (!way) misses++;
       if (way && reaction === 'flee') this.send(this.involve(c, b, 'watch'), way);
@@ -347,20 +363,10 @@ export class Brawls {
     for (const f of b.fighters) {
       if (f.landsAt && time >= f.landsAt) this.connect(b, f, time);
       if (b.phase !== 'fight') return;
-      const { role } = f, charge = landsCharge(role.c, time);
-      if (charge) this.hurt(b, f, charge.harm * between(random, 0.7, 1.3), time);
-      if (b.phase !== 'fight') return;
+      const { role } = f;
       if (time < f.busyUntil) continue;
       role.pose = 'guard';
       const other = this.against(b, f);
-      if (lasted > f.chargeAt && !other.landsAt && !other.role.c.summon) {
-        f.chargeAt = Infinity;
-        summonToCharge(role.c, time, other.role.c, other.role.c.id);
-        role.pose = 'throw';
-        f.busyUntil = time + THROW_TAKES;
-        f.strikeAt = f.busyUntil + between(random, 0.4, 1);
-        continue;
-      }
       if (time < f.strikeAt) continue;
       // They mostly take turns. Now and then both swing at once.
       if (other.landsAt && random() < 0.85) { f.strikeAt = time + between(random, 0.25, 0.6); continue; }
@@ -392,7 +398,7 @@ export class Brawls {
     this.hurt(b, f, between(random, 5, 19) * nasty * (0.75 + odds / 2), time);
   }
 
-  /** The other one takes a blow, from a fist or from somebody's goat. */
+  /** The other one takes a blow. */
   private hurt(b: Brawl, f: Fighter, harm: number, time: number) {
     const { random } = this.host, o = this.against(b, f);
     const tough = 1 + this.host.skill(o.role.c, 'Toughness') / 1200;
@@ -418,24 +424,59 @@ export class Brawls {
     b.winner = winner.side === -1 ? 0 : 1;
     this.begin(loser.role, 'out', between(random, ...BRAWL_TIMING.out));
     loser.role.pose = 'down';
-    callBack(l, time);
     w.fightsWon++;
     l.fightsLost++;
-    if (random() < PURSE.chance) {
-      b.taken = Math.floor(l.coins * between(random, PURSE.least, PURSE.most));
-      l.coins -= b.taken;
-      w.coins += b.taken;
-    }
+    this.payUp(b, w, l);
     for (const c of [w, l]) {
       host.gain(c, 'Self-defense', 1.5);
       host.gain(c, 'Toughness', 1.5);
       this.cooling.set(c.id, time + COOL_OFF);
     }
-    const coins = (verb: string) => (b.taken ? ` and ${verb} ${b.taken === 1 ? 'a coin' : `${b.taken} coins`}` : '');
     host.sour(w, l);
-    host.emit(PRIORITY.milestone, 'scuffle', [w], `knocked out ${l.name} over ${b.about}${coins('took')}`);
-    host.note(l, `was knocked out by ${w.name} over ${b.about}${coins('lost')}`);
+    host.emit(PRIORITY.milestone, 'scuffle', [w], `knocked out ${l.name} over ${b.about}${coins(b, 'took')}`);
+    host.note(l, `was knocked out by ${w.name} over ${b.about}${coins(b, 'lost')}`);
     for (const r of b.crowd) if (r.c.brawl === r) this.reactToKnockout(r, w, l);
+  }
+
+  /** Now and then the winner goes home with some of the loser's coins. */
+  private payUp(b: Brawl, w: Character, l: Character) {
+    const { random } = this.host;
+    if (random() >= PURSE.chance) return;
+    b.taken = Math.floor(l.coins * between(random, PURSE.least, PURSE.most));
+    l.coins -= b.taken;
+    w.coins += b.taken;
+  }
+
+  // --- Mob battles --------------------------------------------------------
+
+  /** The mobs do the fighting, and their owners shout. */
+  private mobFight(b: Brawl, mobs: MobBattle) {
+    const loser = mobs.step(b.phaseAt);
+    b.fighters.forEach((f, i) => {
+      f.health = mobs.out(i as 0 | 1).health * HEALTH;
+      f.role.pose = mobs.isThrowing(f.role.c) ? 'throw' : 'egg-on';
+    });
+    if (loser !== null) this.settle(b, mobs, loser);
+  }
+
+  private settle(b: Brawl, mobs: MobBattle, loser: 0 | 1) {
+    const { host } = this;
+    const winner = mobs.other(loser), hero = mobs.out(winner).mob;
+    const w = b.fighters[winner].role.c, l = b.fighters[loser].role.c;
+    mobs.end(loser);
+    this.setPhase(b, 'over');
+    b.winner = winner;
+    w.mobWins++;
+    l.mobLosses++;
+    this.payUp(b, w, l);
+    for (const c of [w, l]) {
+      host.gain(c, 'Taming', 1.5);
+      this.cooling.set(c.id, host.time + COOL_OFF);
+    }
+    host.settleScore(w, l);
+    host.emit(PRIORITY.milestone, 'scuffle', [w], `won a mob battle against ${l.name} over ${b.about}${coins(b, 'took')}, thanks to ${hero.name} the ${MOBS[hero.kind].name}`);
+    host.note(l, `lost a mob battle against ${w.name} over ${b.about}${coins(b, 'lost')}`);
+    for (const r of b.crowd) if (r.c.brawl === r && r.task !== 'flee') r.task = 'egg-on';
   }
 
   private reactToKnockout(r: Role, w: Character, l: Character) {
@@ -454,6 +495,7 @@ export class Brawls {
     this.setPhase(b, 'done');
     this.active = this.active.filter((o) => o !== b);
     this.hush();
+    b.mobs?.callBack();
     for (const r of b.crowd) if (r.c.brawl === r && r.task !== 'leaving') r.until = time + between(random, 0, 3.5);
     for (const { role } of b.fighters) if (role.c.brawl === role && role.task === 'fighter') role.until = time + 0.5;
   }
@@ -533,8 +575,8 @@ export class Brawls {
   private face(c: Character, at: Point, dt: number) { c.heading = turnTo(c.heading, towards(c, at), dt * 7); }
 
   /** Where a fighter belongs: on the line between the two sides of the picture. */
-  private standing({ site, drift, apart }: Brawl, { side }: Fighter): Point {
-    const along = drift + (side * apart) / 2, line = across(site.front);
+  private standing({ site, drift, apart, mobs }: Brawl, { side }: Fighter): Point {
+    const along = mobs ? side * PLACES.owner : drift + (side * apart) / 2, line = across(site.front);
     return { x: site.x + Math.sin(line) * along, z: site.z + Math.cos(line) * along };
   }
 
@@ -546,12 +588,12 @@ export class Brawls {
       r.pose = 'walk';
       if (this.walk(r, 2.4, dt)) {
         this.face(c, b.site, dt);
-        r.pose = this.host.time - b.phaseAt > BRAWL_TIMING.faceOff - 1.6 ? 'guard' : 'argue';
+        r.pose = this.host.time - b.phaseAt > BRAWL_TIMING.faceOff - 1.6 ? (b.mobs ? 'stand' : 'guard') : 'argue';
       }
       return;
     }
     if (b.phase === 'over') {
-      r.pose = 'cheer';
+      r.pose = b.fighters.indexOf(f) === b.winner ? 'cheer' : 'sob';
       // Turn round to the crowd.
       c.heading = turnTo(c.heading, b.site.front, dt * 3);
       return;
@@ -612,11 +654,15 @@ export class Brawls {
     const [p, q] = brawl.fighters.map((f) => f.role.c);
     const both = `${p.name} and ${q.name}`;
     switch (task) {
-      case 'fighter': return brawl.phase === 'over' ? `standing over ${(c === p ? q : p).name}` : `fighting ${(c === p ? q : p).name} over ${brawl.about}`;
+      case 'fighter': {
+        const other = c === p ? q : p;
+        if (brawl.mobs) return brawl.phase === 'over' ? `done arguing with ${other.name}` : `settling ${brawl.about} with ${other.name} in a mob battle`;
+        return brawl.phase === 'over' ? `standing over ${other.name}` : `fighting ${other.name} over ${brawl.about}`;
+      }
       case 'film': return `filming ${both}`;
       case 'egg-on': return `cheering on ${(this.host.bond(c, q) > this.host.bond(c, p) ? q : p).name}`;
       case 'sob': return `in tears over ${both}`;
-      case 'watch': return `watching ${both} fight`;
+      case 'watch': return brawl.mobs ? `watching the mobs of ${both} battle` : `watching ${both} fight`;
       case 'flee': return `hiding from ${both}`;
       case 'out': return 'out cold';
       case 'getting-up': return 'getting back up';

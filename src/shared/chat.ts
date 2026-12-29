@@ -3,7 +3,7 @@ import type { Activity } from './people';
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
-  | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'defend'
+  | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'melee' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs' | 'tomato'
   | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
   | 'statues'
@@ -40,6 +40,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
+  melee: { ready: true, activity: null, help: 'Grab a weapon and fight everybody in the middle of the Colosseum' },
   defend: { ready: true, activity: null, help: 'Fight the beast when it attacks the town' },
   hide: { ready: true, activity: null, help: 'Play the next hide and seek' },
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
