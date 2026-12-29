@@ -20,6 +20,8 @@ export interface Plot {
   gate: { x: number; z: number };
   /** It stands on posts, above whatever is under it. */
   raised?: true;
+  /** Only this much round the middle of it is level, along x and z. The rest goes up the hills. */
+  floor?: { w: number; d: number };
 }
 
 export const PLOTS = {
@@ -59,7 +61,7 @@ export const PLOTS = {
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
   /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
-  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 } },
+  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

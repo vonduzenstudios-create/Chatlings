@@ -24,11 +24,13 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
     const wall = PIT.half + depthOf(tier);
     for (let out = PIT.half + 2.6; out < wall + 2; out += 4.4) {
       const a = 0.83 + r() * 0.05, high = (out - PIT.half) / (tier === HIGH ? 14 : 8);
-      put('pit_crag', end * (PIT.straight + Math.sin(a) * out), side * Math.cos(a) * out, r() * 6, 0.5 + Math.min(1, high) * (tier === HIGH ? 0.75 : 0.3), plot.y - 0.5);
+      // The road to Barleywick goes past the corner in the south-east.
+      const tight = end > 0 && tier === HIGH && out > wall - 3;
+      put('pit_crag', end * (PIT.straight + Math.sin(a) * out), side * Math.cos(a) * out, r() * 6, tight ? 0.8 : 0.5 + Math.min(1, high) * (tier === HIGH ? 0.75 : 0.3), plot.y - 0.5);
     }
   }
   // Behind the titan in the north the mountain goes up.
-  for (const [along, across, scale] of [[-76, 17, 1.1], [-78, -18, 1.4], [-70, 22, 0.9], [-69, -25, 1.2], [74, 0, 0]] as const) if (scale) put('pit_crag', along, across, r() * 6, scale, plot.y - 0.6);
+  for (const [along, across, scale] of [[-76, 17, 1.1], [-78, -18, 1.4], [-70, 22, 0.9], [-69, -25, 1.2]] as const) put('pit_crag', along, across, r() * 6, scale, plot.y - 0.6);
   for (const [along, across] of [[62.5, 6.6], [62.5, -6.6], [68, 6.6], [68, -6.6], [44.8, 16.6], [44.8, -16.6], [-44.8, 16.6], [-44.8, -16.6], [-62, 7], [-62, -7]] as const) put('pit_brazier', along, across);
 
   // In between the titan's legs, and along both walls, so that nobody has to wade.

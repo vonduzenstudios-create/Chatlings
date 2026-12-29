@@ -6,7 +6,7 @@ import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
-import { PIT, pitGround } from './titansPit';
+import { besidePit, pitGround } from './titansPit';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -99,7 +99,7 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
-  // It passes close to the Titans' Pit, whose floor has to stay level.
-  if (rail && x > PIT.x - PIT.half - 8) h = lerp(GRASS, h, smooth(0, 6, PIT.x - PIT.half - x));
+  // It passes right behind the low stands of the Titans' Pit, on top of a cliff.
+  if (rail) h = lerp(GRASS, h, besidePit(x, z));
   return h;
 }
