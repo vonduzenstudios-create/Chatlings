@@ -228,6 +228,7 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   fox: { h: 0.72, walk: 0.8, run: 3.8 },
   bear: { h: 0.92, walk: 0.7, run: 2.8 },
   unicorn: { h: 1.6, walk: 1.1, run: 4.6 },
+  bull: { h: 1.85, walk: 1.3, run: 6 },
 };
 
 /** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */

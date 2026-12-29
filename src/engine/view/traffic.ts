@@ -86,6 +86,9 @@ class Vehicle {
     this.yaw = Math.atan2(front.x - back.x, front.z - back.z);
   }
 
+  /** Out of sight, until it drives on. */
+  park() { this.field.move(this.handle, { x: this.x, y: -50, z: this.z, yaw: this.yaw }); }
+
   update(dt: number, people: readonly Person[], others: Vehicle[], brawls: readonly BrawlStatus[]) {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const inTheWay = (x: number, z: number, margin: number) => {
@@ -115,6 +118,8 @@ export class Traffic {
 
   private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
   private trawler: number;
+  /** No cars or buses while the streets belong to the bulls. */
+  private closed = false;
 
   constructor(private field: Field) {
     const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
@@ -135,9 +140,9 @@ export class Traffic {
   }
 
   /** The bus and the cars, for whoever wants to hear them. */
-  get engines() { return this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
+  get engines() { return this.closed ? [] : this.vehicles.map(({ model, x, z, speed }) => ({ kind: model, x, z, speed })); }
 
-  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[]) {
+  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[], closed = false) {
     this.trains.forEach((cars, i) => {
       const { s } = trainAt(time, i);
       cars.forEach((h, k) => {
@@ -158,6 +163,8 @@ export class Traffic {
       x: TRAWLS.x + Math.sin(round) * TRAWLS.along, y: SEA_LEVEL + Math.sin(time * 0.9 + 2) * 0.07, z: TRAWLS.z + Math.cos(round) * TRAWLS.across,
       yaw: Math.atan2(Math.cos(round) * TRAWLS.along, -Math.sin(round) * TRAWLS.across),
     });
-    for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls);
+    if (closed && !this.closed) for (const v of this.vehicles) v.park();
+    this.closed = closed;
+    if (!closed) for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls);
   }
 }
