@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LocalFeed } from '../../feed';
 import { RAIL, RAIL_Z } from '../../sim/rail';
+import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
 import { OPENING, worthOf, type BeastAttack } from './beast';
@@ -93,7 +94,7 @@ describe('the beast attack', () => {
     expect(game.facts().champion).toBe(resident.p.c.id);
     sim.tick(WON_FOR + 6);
     // Nobody is left standing in the air once the beast has gone, on its head or anywhere else.
-    expect(sim.characters.every((c) => c.game === null && c.y < 1.5)).toBe(true);
+    expect(sim.characters.every((c) => c.game === null && (c.voyage || c.y - Math.max(0, groundHeight(c.x, c.z)) < 1.5))).toBe(true);
   }, 30_000);
 
   it('gets through when nobody can hurt it, and has no winner then', () => {

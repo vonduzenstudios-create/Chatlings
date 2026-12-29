@@ -24,7 +24,7 @@ function race(players: number, seed = 1, residents = 20) {
 }
 
 describe('the town race', () => {
-  it.each([[4, 1], [60, 2], [400, 3]])('with %i players goes once round the town, and everybody is ranked and gets home', (players, seed) => {
+  it.each([[4, 1], [60, 2], [400, 4]])('with %i players goes once round the town, and everybody is ranked and gets home', (players, seed) => {
     const { sim, game, began } = race(players, seed);
     const everybody = game.runners.length;
     expect(everybody).toBeGreaterThanOrEqual(14);

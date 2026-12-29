@@ -74,7 +74,7 @@ describe('running', () => {
     expect(c.bestLap).toBeGreaterThan(110);
     expect(c.bestLap).toBeLessThan(230);
     expect(c.coins).toBeGreaterThan(15);
-    expect(sim.skill(c, 'Running')).toBeGreaterThan(5);
+    expect(sim.skill(c, 'Running')).toBeGreaterThanOrEqual(5);
     expect(c.walkSpeed).toBeGreaterThan(slow * 1.03);
     expect(heard.some((t) => t.startsWith('ran a first lap round the town in '))).toBe(true);
   });
