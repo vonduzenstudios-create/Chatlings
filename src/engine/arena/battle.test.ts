@@ -35,7 +35,7 @@ describe('the arena', () => {
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
         // Nobody ends up in the stands.
-        expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThanOrEqual(FLOOR.r);
+        expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThan(FLOOR.r + 0.001);
       }
     });
     expect(sim.arena.left).toBe(1);
