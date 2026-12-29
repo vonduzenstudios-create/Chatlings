@@ -507,7 +507,7 @@ export class BeastAttack implements Game {
           // At whichever leg is nearest.
           const l = LIMBS.map((m) => toWorld(b, m.x, m.z)).reduce((m, n) => (far(n, c) < far(m, c) ? n : m)), k = 1 - (LIMB_R + 0.4) / Math.max(LIMB_R + 0.4, far(l, c));
           const x = c.x + (l.x - c.x) * k, z = c.z + (l.z - c.z) * k;
-          summonToCharge(c, time, { x, y: floorAt(x, z), z }, null);
+          summonToCharge(c, time, { x, y: floorAt(x, z), z });
           this.set(d, 'summon', time + THROW_TAKES);
           p.pose = 'throw';
         } else if (d.aim) {

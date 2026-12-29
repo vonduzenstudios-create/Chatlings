@@ -54,19 +54,11 @@ describe('the arena', () => {
     }
   });
 
-  it('gives everybody who owns a mob one charge with it', () => {
-    const sim = new Sim({ seed: 5, residents: 20 });
+  it('leaves mobs in their orbs, because they don’t fight people', () => {
+    const sim = new Sim({ seed: 3, residents: 20 });
     for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
-    for (const c of sim.characters) c.mobs = c.id % 2 ? [{ kind: 'bear', name: 'Gus', look: 0 }] : [];
-    const charges = new Map<number, Set<number>>();
-    battle(sim, () => {
-      for (const c of sim.characters) if (c.summon?.charge) charges.set(c.id, (charges.get(c.id) ?? new Set()).add(c.summon.at));
-    });
-    expect(charges.size).toBeGreaterThan(5);
-    for (const [id, times] of charges) {
-      expect(id % 2).toBe(1);
-      expect(times.size).toBe(1);
-    }
+    for (const c of sim.characters) c.mobs = [{ kind: 'bear', name: 'Gus', look: 0 }];
+    battle(sim, () => { for (const c of sim.characters) if (c.arena) expect(c.summon).toBeNull(); });
   });
 
   it('costs a loser nothing', () => {

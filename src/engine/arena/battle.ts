@@ -3,7 +3,6 @@ import type { Character } from '../sim/character';
 import { EVENT_TIMING, type OpenEvent } from '../sim/events';
 import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
-import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
 import type { Moment } from '../sim/sim';
 import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
@@ -99,8 +98,6 @@ export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5,
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
 const LIE = 1.2, GET_UP = 2.4;
 const ROLL = 0.8;
-/** Everybody who owns a mob lets it out once in a battle, at somebody this near. How often in a second, and once they are hurt. */
-const CHARGE = { from: 2, to: 11, calm: 0.16, hurt: 0.7 };
 
 interface Flight { by: Fighter; to: Fighter; aim: Aim; lands: number; hit: boolean; x: number; z: number }
 
@@ -269,7 +266,7 @@ export class Arena {
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
-      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
+      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, armed: false, cell: 0, faced: c.heading,
     });
   }
 
@@ -772,7 +769,6 @@ export class Arena {
     }
     if (f.landsAt && time >= f.landsAt) this.connect(f, time);
     if (f.leavesAt && time >= f.leavesAt) this.loose(f, time);
-    this.mobLands(f, time);
     if (this.phase !== 'fight') return;
     if (f.foe && f.foe.stage !== 'fighting') {
       this.forget(f);
@@ -792,7 +788,6 @@ export class Arena {
     const { foe } = f;
     if (foe && f.mode !== 'arm' && f.mode !== 'escape') {
       const d = gap(foe.c, c);
-      if (!f.charged && this.letOut(f, foe, d, time, dt)) return;
       const aim = f.weapon ? RANGED[f.weapon] : undefined;
       const lying = foe.upAt > time;
       if (d < REACH || (lying && d < 2.4) || (aim && f.clear && f.mode === 'hunt')) {
@@ -911,23 +906,6 @@ export class Arena {
     this.hurt(o, f, between(random, 9, 23) * (bow ? FISTS : powerOf(f.weapon)) * (surprise ? 1.6 * (1 + 0.15 * this.stealth(f)) : 1), surprise ? 0.6 : f.pose === 'kick' ? 0.16 : floors(f.weapon), time);
   }
 
-  /** Throws an orb at the feet of somebody. What comes out of it does the rest. */
-  private letOut(f: Fighter, foe: Fighter, d: number, time: number, dt: number): boolean {
-    if (d < CHARGE.from || d > CHARGE.to || foe.upAt > time || this.host.random() > dt * (f.health < 60 ? CHARGE.hurt : CHARGE.calm)) return false;
-    f.charged = true;
-    summonToCharge(f.c, time, foe.c, foe.c.id);
-    f.c.heading = Math.atan2(foe.c.x - f.c.x, foe.c.z - f.c.z);
-    f.speed = 0;
-    f.pose = 'throw';
-    f.busyUntil = time + THROW_TAKES;
-    return true;
-  }
-
-  private mobLands(f: Fighter, time: number) {
-    const hit = landsCharge(f.c, time), foe = hit && this.host.characters[f.c.summon!.charge!.foe!].arena;
-    if (foe && foe.stage === 'fighting' && foe.upAt <= time) this.hurt(foe, f, hit.harm * between(this.host.random, 0.7, 1.3), 0.4, time);
-  }
-
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number) {
     const { random } = this.host;
     o.health -= (harm * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
@@ -1038,7 +1016,6 @@ export class Arena {
     const place = this.left--;
     this.fighting = this.fighting.filter((x) => x !== f);
     this.enterStage(f, 'down');
-    callBack(c, host.time);
     if (by) c.heading = Math.atan2(by.c.x - c.x, by.c.z - c.z);
     this.knockouts.unshift({ name: c.name, player: c.userId !== null, by: by?.c.name ?? null, at: host.time });
     this.knockouts.length = Math.min(this.knockouts.length, 8);

@@ -10,6 +10,9 @@ export interface Placement extends Vec3 {
   scale: number;
   /** For variety in colours and details. The same seed always looks the same. */
   seed: number;
+  /** How far it leans over, and which way, for things on a slope. See PlaceOptions in models.ts. */
+  tilt?: number;
+  tips?: number;
 }
 
 export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
