@@ -183,7 +183,8 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   const { sim, feed, director } = film(3);
   const kinds: string[] = [];
   const titles: string[] = [];
-  let onOtherFighters = 0;
+  let onOtherFighters = 0, shots = 0, ofRock = 0;
+  const point = new THREE.Vector3();
   while (sim.arena.phase !== 'closed' || feed.time < EVENT_TIMING.first) {
     sim.tick(STEP);
     feed.sync();
@@ -200,6 +201,10 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     if (status.battle?.phase === 'fight') {
       expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
       expect(main.place).toBe(VENUES.royale.grounds.name);
+      // How often is there nothing to see but a cliff?
+      shots++;
+      const { x, y, z } = director.mainCamera.getWorldDirection(point).multiplyScalar(1.5).add(director.mainCamera.position);
+      if (VENUES.royale.grounds.heightAt(x, z) > y) ofRock++;
       const { subjects: other } = director.showing('alt');
       expect(other.some((id) => subjects.includes(id)), `${kind} and ${director.showing('alt').kind} at ${feed.time}`).toBe(false);
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
@@ -213,6 +218,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   expect(titles[0]).toBe('The arena is open');
   expect(titles.at(-1)).toBe(sim.arena.winner);
   expect(onOtherFighters).toBeGreaterThan(50);
+  expect(ofRock).toBeLessThan(shots * 0.01);
 });
 
 it('never puts a camera inside a rock, a tree or a ruin on the arena island', () => {

@@ -182,6 +182,13 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
 const placeOf = (s: Surroundings, id: number, y: number, out: THREE.Vector3) => { const p = s.people[id]; return out.set(p.x, p.y + y, p.z); };
 
 /** Someone shooting: over their shoulder at whoever they aim at, or the other way round, with the arrow coming towards us. */
+/** Nothing but air between two points, as far as hills and cliffs go. */
+function overLand(a: Vec3, b: Vec3): boolean {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.2);
+  for (let k = 0; k < steps; k++) { const u = k / steps; if (groundHeight(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u) + 0.3 > a.y + (b.y - a.y) * u) return false; }
+  return true;
+}
+
 export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | null {
   const from = new THREE.Vector3(), to = new THREE.Vector3(), eye = new THREE.Vector3();
   const incoming = s.random() < 0.35;
@@ -197,7 +204,7 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
   const first = s.random() < 0.5 ? 1 : -1;
   for (const [side, back, up] of [[1.25 * first, 2.7, 0.55], [-1.25 * first, 2.7, 0.55], [1.7 * first, 3.6, 1.7], [-1.7 * first, 3.6, 1.7]] as const) {
     place(side, back, up);
-    if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to)) continue;
+    if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to) || !overLand(eye, from) || !overLand(eye, to)) continue;
     const goal = new THREE.Vector3(), look = new THREE.Vector3();
     return {
       move(t, dt, out) {
@@ -208,6 +215,8 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
         out.eye.copy(eye);
         // Between the two, so that both stay in the picture, and closer on the one far away as time goes on.
         out.at.copy(look.lerpVectors(from, to, 0.6));
+        // One of them may go down behind a rise.
+        out.at.y = Math.max(out.at.y, groundHeight(out.at.x, out.at.z) + 0.8);
         out.fov = 42 - Math.min(6, t);
       },
     };
@@ -255,14 +264,20 @@ export const DASH = 7;
 
 /** The whole battlefield: circling it, or looking straight down into the storm. */
 export function islandRig(random: () => number, circle: Circle, above: boolean, most = 140): Rig {
-  const start = random() * Math.PI * 2, turn = (random() < 0.5 ? -1 : 1) * 0.045;
+  let start = random() * Math.PI * 2, lift = 0;
+  const turn = (random() < 0.5 ? -1 : 1) * 0.045;
   const ground = Math.max(0, groundHeight(circle.x, circle.z));
   const r = Math.max(8, Math.min(circle.r, above ? 150 : most));
+  const place = (t: number, eye: THREE.Vector3) => {
+    const a = start + turn * t, away = above ? r * 0.35 : r * 1.25 + 12;
+    return eye.set(circle.x + Math.sin(a) * away, ground + (above ? r * 2.6 + 9 : r * 0.62 + 9) + lift - t * 0.25, circle.z + Math.cos(a) * away);
+  };
+  // From where no cliff is in the way, and higher up if they are all round.
+  const eye = new THREE.Vector3(), middle = new THREE.Vector3(circle.x, ground + 1.2, circle.z);
+  for (let tries = 0; tries < 24 && ![0, 4, 8].every((t) => overLand(place(t, eye), middle)); tries++) { start += Math.PI / 4; lift = Math.floor((tries + 1) / 8) * (r * 0.4 + 8); }
   return {
     move(t, _dt, out) {
-      const a = start + turn * t;
-      const away = above ? r * 0.35 : r * 1.25 + 12;
-      out.eye.set(circle.x + Math.sin(a) * away, ground + (above ? r * 2.6 + 9 : r * 0.62 + 9) - t * 0.25, circle.z + Math.cos(a) * away);
+      place(t, out.eye);
       out.at.set(circle.x, ground, circle.z);
       out.fov = 44;
     },

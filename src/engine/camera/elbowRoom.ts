@@ -61,11 +61,11 @@ export class ElbowRoom {
   private inFrontOfCliffs(eye: THREE.Vector3, at: THREE.Vector3, fresh: boolean, dt: number): boolean {
     const far = eye.distanceTo(at);
     if (far > 45 || !groundsAt(eye.x, eye.z)?.cliffs) { this.arm = 1; return true; }
-    const steps = Math.ceil(far / 0.9);
+    const steps = Math.ceil(far / 0.9), low = Math.max(at.y, groundHeight(at.x, at.z) + 0.6);
     let free = 1;
     for (let k = 1; k <= steps; k++) {
       const u = k / steps, x = at.x + (eye.x - at.x) * u, z = at.z + (eye.z - at.z) * u;
-      if (groundHeight(x, z) + 0.25 > at.y + (eye.y - at.y) * u) { free = Math.max(0, (k - 1.4) / steps); break; }
+      if (groundHeight(x, z) + 0.25 > low + (eye.y - low) * u) { free = Math.max(0, (k - 1.4) / steps); break; }
     }
     // Quickly in, and slowly out again.
     this.arm = fresh ? free : this.arm + (free - this.arm) * (1 - Math.exp(-dt / (free < this.arm ? 0.07 : 0.7)));
