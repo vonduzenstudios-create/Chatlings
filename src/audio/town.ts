@@ -8,6 +8,7 @@ import { DECK } from '../engine/fair/rides';
 import { deckAt } from '../engine/games/triathlon/course';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
+import { CROWN } from '../engine/sim/crown';
 import { PLOTS } from '../engine/sim/plots';
 import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
@@ -81,9 +82,6 @@ const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', 
 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
-
-/** The beach ends and the frozen bay begins. */
-const ICE_FROM = SHORE_Z + 0.5;
 
 const HEARTH = { x: PLOTS.forge.x - 1.5, y: PLOTS.forge.y + 1.2, z: PLOTS.forge.z - 7 };
 
@@ -668,7 +666,7 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
-  if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
+  if (y > CROWN.y - 1 && Math.hypot(x - CROWN.x, z - CROWN.z) < CROWN.lake) return 'iceStep';
   if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';
   const track = trackAt(x, z);
   if (track && Math.abs(track.u) < HALF) return 'dirt';

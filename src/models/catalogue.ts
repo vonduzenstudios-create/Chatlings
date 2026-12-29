@@ -386,6 +386,27 @@ export const MODELS = {
   carousel_horse: { w: 0.6, d: 2.1, h: 3, solid: false },
   prize_stall: { w: 3.7, d: 2.7, h: 2.9, solid: true },
   popcorn_cart: { w: 1.7, d: 1.1, h: 2.4, solid: true },
+
+  // The Frozen Crown.
+  crown_spire: { w: 20, d: 17, h: 42, solid: true },
+  ice_shards: { w: 3.4, d: 3.4, h: 3.4, solid: true },
+  ice_palace: { w: 62, d: 32, h: 55, solid: true },
+  frozen_falls: { w: 50, d: 18, h: 28, solid: true },
+  ice_gate: { w: 25, d: 6, h: 19.5, solid: false },
+  ice_lamp: { w: 1.3, d: 1.3, h: 4, solid: false },
+  ice_steps: { w: 16.4, d: 9.6, h: 4.7, solid: false },
+  ice_terrace: { w: 16, d: 22, h: 0.4, solid: false },
+  ice_stand: { w: 13.5, d: 10.5, h: 9, solid: true },
+  ice_stand_end: { w: 1.8, d: 11, h: 9, solid: true },
+  ice_statue: { w: 2, d: 2.4, h: 3.8, solid: true },
+  igloo: { w: 5.1, d: 5.8, h: 2.6, solid: true },
+  blanket_hut: { w: 5.3, d: 4.1, h: 4.1, solid: true },
+  snowman: { w: 1.9, d: 1.3, h: 2.5, solid: false },
+  /** The two halls of the cable car. The line goes off at the front. */
+  cable_station: { w: 18.2, d: 17.4, h: 11.6, solid: false },
+  /** `seat` is where the ones who can be seen stand, at the open sides. */
+  cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z })) } },
+  cable_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;

@@ -32,6 +32,8 @@ export const Glow = {
   pulse: 4,
   /** A wall with floodlights at its foot: at night it is lit from below, less the higher it gets. Takes snow like any wall. */
   flood: 5,
+  /** Ice with light deep inside it: only at night, strongest near the ground, and it breathes slowly. */
+  ice: 6,
   /** No light of its own, but neither snow nor rain stays on it, for example because it turns. */
   bare: 9,
 } as const;
