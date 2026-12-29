@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameId, GameStatus } from '../../games/game';
+import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import { BeastView } from './beast';
 import { BullsView } from './bulls';
@@ -24,7 +25,7 @@ export interface GameView {
   prepare?(camera: THREE.PerspectiveCamera, pixels: number): void;
 }
 
-export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {
+export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration, audience: Audience) => GameView>> = {
   beast: () => new BeastView(),
   bulls: (models) => new BullsView(models),
   chairs: (models, celebration) => new ChairsView(models, celebration),
@@ -42,7 +43,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
 export class GameViews {
   private views = new Map<GameId, GameView>();
 
-  constructor(private parent: THREE.Object3D, private models: Models, private celebration: Celebration) {}
+  constructor(private parent: THREE.Object3D, private models: Models, private celebration: Celebration, private audience: Audience) {}
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     if (game) this.make(game.id);
@@ -51,7 +52,7 @@ export class GameViews {
 
   private make(id: GameId) {
     if (this.views.has(id)) return;
-    const view = GAME_VIEWS[id]?.(this.models, this.celebration);
+    const view = GAME_VIEWS[id]?.(this.models, this.celebration, this.audience);
     if (!view) return;
     this.views.set(id, view);
     this.parent.add(view.object);
