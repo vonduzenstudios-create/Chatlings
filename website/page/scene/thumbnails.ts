@@ -1,5 +1,5 @@
 import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
-import { PET_LOOKS, type Appearance, type ItemId, type Pet, type Slot } from '../../../src/shared';
+import { MOB_LOOKS, type Appearance, type ItemId, type Mob, type Slot } from '../../../src/shared';
 import { Herd } from '../../../src/models/animals';
 import { ANIMALS } from '../../../src/models/catalogue';
 import { createFigure, createItem, type Figure } from '../../../src/models/figure';
@@ -65,10 +65,10 @@ export function thumbnail(slot: Slot, item: ItemId | null, appearance: Appearanc
 
 let herd: Herd | undefined;
 
-/** A picture of somebody's pet. */
-export function petPicture({ kind, look: any }: Pick<Pet, 'kind' | 'look'>): string | null {
-  const look = any % PET_LOOKS;
-  const key = `pet ${kind} ${look}`;
+/** A picture of somebody's mob. */
+export function mobPicture({ kind, look: any }: Pick<Mob, 'kind' | 'look'>): string | null {
+  const look = any % MOB_LOOKS;
+  const key = `mob ${kind} ${look}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
   studio ??= studio === undefined ? openStudio() : null;

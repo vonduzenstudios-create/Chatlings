@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { animalMotion, SPECIES } from '../../models/animals';
-import { PET_KINDS, PET_LOOKS, type CommandName, type GameEvent } from '../../shared';
+import { MOB_KINDS, MOB_LOOKS, type CommandName, type GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
 import { isOn, PLOTS } from '../sim/plots';
 import { Sim } from '../sim/sim';
 import { FIELD } from './meadow';
-import { lessonsWith, petOf } from './pets';
+import { landsCharge, lessonsWith, ORB, summonToCharge } from './summons';
 import { whereIs } from './taming';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
@@ -31,19 +31,19 @@ function meadowOf(count: number, taming = 0, seed = 3) {
 const keepAwake = (people: Character[]) => { for (const c of people) c.awakeUntil = Infinity; };
 
 describe('taming', () => {
-  it('takes a beginner out to the animals, and home with a pet before long', () => {
+  it('takes a beginner out to the animals, and home with a mob before long', () => {
     const { sim, people: [c] } = meadowOf(1);
     keepAwake([c]);
     const seen = new Set<string>();
     let minutes = 0;
-    for (; !c.pets.length && minutes < 25; minutes += 0.2 / 60) {
+    for (; !c.mobs.length && minutes < 25; minutes += 0.2 / 60) {
       sim.tick(0.2);
       if (c.taming) {
         seen.add(c.taming.task);
         expect(isOn(PLOTS.meadow, c.x, c.z)).toBe(true);
       }
     }
-    expect(c.pets).toHaveLength(1);
+    expect(c.mobs).toHaveLength(1);
     expect((c.skills.Taming ?? 0) + (c.progress.Taming ?? 0)).toBeGreaterThan(0);
     for (const task of ['waiting', 'walking', 'creeping', 'offering']) expect(seen).toContain(task);
   });
@@ -73,7 +73,7 @@ describe('taming', () => {
     expect(out).toBeGreaterThan(5);
     expect(out).toBeLessThan(40);
     expect(people.filter((c) => (c.skills.Taming ?? 0) > 0 || c.progress.Taming).length).toBe(400);
-    expect(people.filter((c) => c.pets.length).length).toBeGreaterThan(100);
+    expect(people.filter((c) => c.mobs.length).length).toBeGreaterThan(100);
     // Everybody has a place of their own by the fence.
     const waiting = people.filter((c) => c.taming?.task === 'waiting');
     expect(new Set(waiting.map((c) => `${c.x.toFixed(2)} ${c.z.toFixed(2)}`)).size).toBeGreaterThan(waiting.length * 0.9);
@@ -129,60 +129,80 @@ describe('taming', () => {
   });
 });
 
-describe('pets', () => {
+describe('mobs', () => {
   const owner = () => {
     const sim = new Sim({ residents: 0, seed: 4 }), c = say(sim, 'Ana', 'birth')!;
-    c.pets = [{ kind: 'pig', name: 'Truffle', look: 1 }, { kind: 'duck', name: 'Gus', look: 0 }, { kind: 'fox', name: 'Fig', look: 2 }];
+    c.mobs = [{ kind: 'pig', name: 'Truffle', look: 1 }, { kind: 'duck', name: 'Gus', look: 0 }, { kind: 'sheep', name: 'Fig', look: 2 }];
+    sim.tick(8);
     return { sim, c };
   };
 
-  it('has the best one go along until the player chooses', () => {
+  it('come out of their orbs at work they are good at, a small part of the time', () => {
     const { sim, c } = owner();
-    expect(petOf(c)?.kind).toBe('fox');
-    expect(sim.follow(c.id, 'duck')).toEqual({ ok: true });
-    expect(petOf(c)?.kind).toBe('duck');
-    expect(sim.profile(c.id)?.follower).toBe('duck');
-    expect(sim.follow(c.id, 'bear')).toEqual({ ok: false, reason: 'no-such-pet' });
-    expect(sim.follow(999, 'duck')).toEqual({ ok: false, reason: 'no-such-character' });
-    sim.follow(c.id, null);
-    expect(petOf(c)).toBeNull();
-    expect(sim.profile(c.id)?.follower).toBeNull();
+    say(sim, 'Ana', 'fish');
+    const out = new Map<string, number>();
+    let total = 0;
+    for (let i = 0; i < 3600; i++) {
+      sim.tick(1);
+      if (!c.summon) continue;
+      total++;
+      out.set(c.summon.mob.kind, (out.get(c.summon.mob.kind) ?? 0) + 1);
+      if (c.summon.mob.kind === 'duck') expect(lessonsWith(c, 'Fishing')).toBeCloseTo(1.3);
+      expect(lessonsWith(c, 'Mining')).toBe(1);
+    }
+    expect([...out.keys()].sort()).toEqual(['duck', 'pig']);
+    expect(total / 3600).toBeGreaterThan(0.05);
+    expect(total / 3600).toBeLessThan(0.25);
   });
 
-  it('teaches only what it knows, and only while it is there', () => {
+  it('stay in there while their owner rests, and go back when the work is over', () => {
     const { sim, c } = owner();
-    sim.follow(c.id, 'duck');
-    expect(lessonsWith(c, 'Fishing')).toBeCloseTo(1.05);
-    expect(lessonsWith(c, 'Mining')).toBe(1);
-    sim.follow(c.id, null);
+    say(sim, 'Ana', 'fish');
+    while (!c.summon) sim.tick(0.5);
+    say(sim, 'Ana', 'home');
+    sim.tick(ORB.back + 0.2);
+    expect(c.summon).toBeNull();
+    for (let i = 0; i < 200; i++) { sim.tick(1); expect(c.summon).toBeNull(); }
     expect(lessonsWith(c, 'Fishing')).toBe(1);
   });
 
-  it('comes back with its owner after a restart', () => {
+  it('send their best one into a battle, which hits once', () => {
     const { sim, c } = owner();
-    sim.follow(c.id, 'duck');
+    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z }, null);
+    expect(c.summon!.mob.kind).toBe('pig');
+    expect(landsCharge(c, sim.time)).toBeNull();
+    expect(landsCharge(c, sim.time + ORB.lands)?.harm).toBeGreaterThan(5);
+    expect(landsCharge(c, sim.time + ORB.lands + 0.1)).toBeNull();
+    // Nothing is learned from a pig in full flight.
+    expect(lessonsWith(c, 'Fishing')).toBe(1);
+  });
+
+  it('come back with their owner after a restart', () => {
+    const { sim, c } = owner();
     const { key, data } = sim.save(c.id), again = new Sim({ residents: 0, seed: 9 });
     // Whatever else is written there, an animal that this version doesn't know is left out.
     const saved = JSON.parse(JSON.stringify(data));
-    saved.pets.push({ kind: 'dragon', name: 'Puff', look: 0 });
+    saved.mobs.push({ kind: 'dragon', name: 'Puff', look: 0 });
     again.restore(new Map([[key, saved]]), sim.age);
-    const back = again.byUser.get('id-Ana')!;
-    expect(back.pets).toEqual(c.pets);
-    expect(petOf(back)?.name).toBe('Gus');
+    expect(again.byUser.get('id-Ana')!.mobs).toEqual(c.mobs);
   });
 
-  it('is on the page only while it can walk along', () => {
+  it('are on the page only while they are out', () => {
     const { sim, c } = owner(), feed = new LocalFeed(sim);
-    sim.tick(1);
     feed.sync();
-    expect(feed.people[c.id].pet?.name).toBe('Fig');
-    c.inside = true;
+    expect(feed.people[c.id].summon).toBeNull();
+    const { rev } = feed.people[c.id];
+    summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z }, null);
     feed.sync();
-    expect(feed.people[c.id].pet).toBeNull();
+    expect(feed.people[c.id].summon?.mob.name).toBe('Truffle');
+    expect(feed.people[c.id].rev).toBeGreaterThan(rev);
+    sim.tick(5);
+    feed.sync();
+    expect(feed.people[c.id].summon).toBeNull();
   });
 
   it('has a shape for every look, and movements that a graphics card can hold', () => {
-    for (const kind of PET_KINDS) expect(SPECIES[kind].coats.length).toBeLessThanOrEqual(PET_LOOKS);
+    for (const kind of MOB_KINDS) expect(SPECIES[kind].coats.length).toBeLessThanOrEqual(MOB_LOOKS);
     const { width, height } = animalMotion().texture.image as { width: number; height: number };
     expect(Math.max(width, height)).toBeLessThanOrEqual(4096);
   });

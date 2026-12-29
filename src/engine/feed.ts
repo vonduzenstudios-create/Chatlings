@@ -1,5 +1,5 @@
 import { levelAt } from '../shared';
-import type { Appearance, ArenaState, BrawlState, Gear, Pet, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, BrawlState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
@@ -9,7 +9,7 @@ import type { GameStatus } from './games/game';
 import type { IcePose } from './games/ice/ice';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import type { Character, ShowOff } from './sim/character';
-import { petOf } from './taming/pets';
+import { THROW_TAKES, type Summon } from './taming/summons';
 import type { TamePose, WildAnimal } from './taming/taming';
 import type { Point } from './taming/meadow';
 import { Schedule, type OpenEvent } from './sim/events';
@@ -64,8 +64,8 @@ export interface Person {
   gear: Gear;
   /** What they are holding up for everyone to see. It floats over their head. */
   show: ShowOff | null;
-  /** The animal that goes along with them. Null while it can't, as on a train. */
-  pet: Pet | null;
+  /** Their mob, while it is out of its orb. */
+  summon: Summon | null;
   place: string;
   /** Reads on from their name: "is fishing off the pier". */
   doing: string;
@@ -162,7 +162,7 @@ export class LocalFeed implements TownFeed {
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
-      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.pets.length}|${c.follower}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
+      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -172,7 +172,7 @@ export class LocalFeed implements TownFeed {
       p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
       p.appearance = { ...c.appearance };
-      p.pet = f || m || c.inside || (c.ride && c.ride.phase !== 'wait') || c.pets.length === 0 ? null : petOf(c);
+      p.summon = c.summon;
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
       p.rev++;
@@ -261,7 +261,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, pet: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -279,6 +279,7 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.sneak && (time >= c.cheerUntil || c.sneak.speed || c.sneak.task !== 'waiting')) return c.sneak.pose;
   if (c.taming && (time >= c.cheerUntil || c.taming.task !== 'waiting')) return c.taming.pose;
   if (time < c.cheerUntil) return 'cheer';
+  if (c.summon && !c.summon.caught && c.summon.until > time + 1 && time < c.summon.at + THROW_TAKES) return 'throw';
   if (c.phase === 'going') return 'stand';
   switch (c.activity) {
     case 'fish': return 'fish';

@@ -88,19 +88,6 @@ describe('who can see and change a character', () => {
     expect(town.profileOfUser('demo-jorm')!.appearance).toEqual(status === 200 ? { ...before, hair: 'pigtails' } : before);
   });
 
-  it.each([
-    ['a pet they have', { pet: 'duck' }, 200, 'duck'],
-    ['nobody', { pet: null }, 200, null],
-    ['a pet they don’t have', { pet: 'bear' }, 409, 'fox'],
-    ['an animal that does not exist', { pet: 'constructor' }, 400, 'fox'],
-    ['nothing at all', {}, 400, 'fox'],
-  ])('answers a wish for %s to go along', async (_, body, status, follower) => {
-    const town = new DemoTown();
-    const get = await start({ town });
-    expect((await get('/api/character/follow', post(body))).status).toBe(status);
-    expect(town.profileOfUser('demo-jorm')!.follower).toBe(follower);
-  });
-
   it('refuses changes sent from another website', async () => {
     const get = await start();
     const response = await get('/api/character/equip', post({ slot: 'hat', item: null }, undefined, 'https://elsewhere.example'));

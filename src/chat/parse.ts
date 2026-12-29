@@ -13,7 +13,7 @@ const ALIASES: Record<string, CommandName> = {
   job: 'work', working: 'work',
   deposit: 'bank', banking: 'bank',
   adventure: 'explore', exploring: 'explore',
-  taming: 'tame', pet: 'tame', pets: 'tame', meadow: 'tame',
+  taming: 'tame', pet: 'tame', pets: 'tame', mob: 'tame', mobs: 'tame', meadow: 'tame',
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
   sleep: 'home', rest: 'home',
   fight: 'arena',

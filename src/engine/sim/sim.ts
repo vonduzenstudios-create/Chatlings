@@ -1,6 +1,6 @@
 import {
-  amountOf, COMMANDS, item, ITEMS, levelAt, material, MATERIALS, MAX_SKILL, MEDALS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
-  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type FollowResult, type PetKind, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
+  amountOf, COMMANDS, item, ITEMS, levelAt, material, MATERIALS, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
+  type Activity, type Appearance, type ChatInput, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type Skill, type Slot, type Temperament, type Vec3,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -10,7 +10,8 @@ import { onRoad } from '../brawl/ground';
 import { rowOver } from '../brawl/reactions';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
-import { giftOf, lessonsWith, newPet, petOf } from '../taming/pets';
+import { newMob } from '../taming/mobs';
+import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons';
 import { Meadow } from '../taming/taming';
 import { Games } from '../games/runner';
 import { isAway, type Character, type Find, type Social } from './character';
@@ -75,8 +76,6 @@ const LEGENDARY_CHANCE = 0.3;
 /** How long the screen says who won what. */
 const RESULTS_FOR = 45;
 const RESTED_FOR = 15 * 60;
-/** Minutes of work for each thing that people find, more or less. A pet's nose is measured against it. */
-const FIND_EVERY = 9;
 const MAX_STEP = 0.1;
 /** From a seat to where someone stands up in front of it. */
 const STEP_OFF = 0.85;
@@ -326,7 +325,10 @@ export class Sim {
     this.scrapyard.step(dt);
     this.meadow.step(dt);
     this.crowd.sort(this.time);
-    for (const c of this.characters) if (!isAway(c) && !c.brawl) this.live(c, dt);
+    for (const c of this.characters) {
+      if (c.summon && this.time >= c.summon.until) c.summon = null;
+      if (!isAway(c) && !c.brawl) this.live(c, dt);
+    }
     this.meetTimer -= dt;
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
@@ -511,6 +513,7 @@ export class Sim {
     c.spot = null;
     if (c.sneak) this.scrapyard.leave(c);
     if (c.taming) this.meadow.leave(c);
+    callBack(c, this.time);
   }
 
   // --- Walking ------------------------------------------------------------
@@ -609,6 +612,7 @@ export class Sim {
     this.riders.putOff(c);
     if (c.sneak) this.scrapyard.leave(c, true);
     if (c.taming) this.meadow.leave(c, true);
+    c.summon = null;
     if (c.show) this.endShow(c);
   }
 
@@ -735,6 +739,8 @@ export class Sim {
     c.nextResult = this.time + between(this.r, 8, 22);
     if (c.activity === 'cook') this.kitchen.start(c);
     if (c.activity === 'eat') this.kitchen.serve(c);
+    // Not everybody at once, and not before they have begun.
+    if (c.mobs.length) c.summonAt = Math.max(c.summonAt, this.time + between(this.r, 4, 60));
   }
 
   // --- Doing --------------------------------------------------------------
@@ -745,7 +751,7 @@ export class Sim {
     if (c.spot) c.heading = turnTo(c.heading, c.spot.heading, dt * 4);
     if (c.asleep) return;
     if (c.abed) {
-      c.restedUntil = this.time + this.restFor(c);
+      c.restedUntil = this.time + RESTED_FOR;
       return;
     }
     const minutes = dt / 60;
@@ -755,7 +761,7 @@ export class Sim {
     if (c.spot?.tree === undefined || this.woodland.stands(c.spot.tree)) for (const { skill, pace } of TEACHES[c.activity]) this.gain(c, skill, minutes * pace);
     this.earn(c, minutes * (WORK_PACE[c.activity] ?? 0) * this.keenness(c) * XP_PER_MINUTE);
     if (inEvent) live!.there.add(c.id);
-    if (c.pets.length) this.petHelps(c, minutes);
+    if (c.mobs.length) this.askMobs(c);
     switch (c.activity) {
       case 'fish':
         this.drift(c, 'patient', 5 * minutes);
@@ -815,23 +821,24 @@ export class Sim {
         this.drift(c, 'sociable', 4 * minutes);
         break;
       case 'home':
-        c.restedUntil = this.time + this.restFor(c);
+        c.restedUntil = this.time + RESTED_FOR;
         break;
     }
     // A player's order stands until the next one. Rest is the exception: it ends when they are rested.
     if (this.time >= c.doingUntil && (!c.ordered || c.activity === 'home')) this.choose(c);
   }
 
-  /** What the animal beside them turns up while they are busy. */
-  private petHelps(c: Character, minutes: number) {
-    if (c.activity === 'home' || c.activity === 'hangout' || isErrand(c.activity)) return;
-    const nose = giftOf(c, 'sniff');
-    if (nose && this.r() < (minutes * nose.share) / FIND_EVERY) this.find(c, rollLoot(this.r), `that ${petOf(c)!.name} sniffed out`);
-    const paws = giftOf(c, 'dig');
-    if (paws && this.r() < minutes * paws.coins) c.coins++;
+  /** People at work let a mob out of its orb now and then. */
+  private askMobs(c: Character) {
+    const mob = summonForWork(c, this.time, this.r);
+    if (!mob) return;
+    const { gift, name, grade } = MOBS[mob.kind];
+    if (gift.kind === 'dig') c.coins += Math.round(between(this.r, 0.5, 1.5) * gift.coins);
+    const nose = gift.kind === 'sniff' && this.r() < gift.percent / 100;
+    if (c.userId || gradeOf(mob) > 1) this.moment({ kind: 'tame', score: 34 + gradeOf(mob) * 6 + (c.userId ? 6 : 0), subjects: [c.id], caption: `${c.name} has let out ${mob.name}, ${article(name)} ${name}`, place: this.placeOf(c) });
+    if (nose) this.find(c, rollLoot(this.r), `that ${mob.name} the ${name} sniffed out`);
+    else if (c.userId && (gradeOf(mob) > 1 || this.r() < 0.25)) this.emit(PRIORITY.progress, 'tame', [c], gift.kind === 'dig' ? `had some coins dug up by ${mob.name} the ${name}` : `is getting help from ${mob.name} the ${grade} ${name}`, { group: 'mobs', plural: 'are getting help from their mobs' });
   }
-
-  private restFor(c: Character) { return RESTED_FOR * (1 + (giftOf(c, 'rest')?.share ?? 0)); }
 
   /** After an errand, carry on with what their player told them before. */
   private backToIt(c: Character) {
@@ -1050,15 +1057,6 @@ export class Sim {
     if (item && ITEMS[item].slot !== slot) return { ok: false, reason: 'wrong-slot' };
     c.gear[slot] = item;
     c.chosen.add(slot);
-    return { ok: true };
-  }
-
-  /** A viewer chooses which pet goes along with their character. */
-  follow(id: number, pet: PetKind | null): FollowResult {
-    const c = this.characters[id];
-    if (!c) return { ok: false, reason: 'no-such-character' };
-    if (pet && !c.pets.some((p) => p.kind === pet)) return { ok: false, reason: 'no-such-pet' };
-    c.follower = pet ?? 'none';
     return { ok: true };
   }
 
@@ -1496,7 +1494,7 @@ export class Sim {
       id: c.id, userId: c.userId, name: c.name, age: this.time - c.bornAt,
       appearance: { ...c.appearance }, gear: { ...c.gear }, owned: [...c.owned], coins: c.coins, banked: c.banked, materials: { ...c.materials },
       fed: this.time < c.fedUntil ? { boost: c.fed, left: c.fedUntil - this.time } : null,
-      temperament: { ...c.temperament }, pets: c.pets.map((p) => ({ ...p })), follower: petOf(c)?.kind ?? null,
+      temperament: { ...c.temperament }, mobs: c.mobs.map((p) => ({ ...p })),
       level, xp: { have: Math.floor(c.xp - xpAt(level)), need: xpForNext(level) },
       skills: SKILLS.map((skill) => ({ skill, level: this.skill(c, skill), progress: (c.progress[skill] ?? 0) / minutesForNext(this.skill(c, skill)) })),
       activity: c.activity, now: `is ${this.describe(c)}`, asleep: c.asleep,
@@ -1525,7 +1523,7 @@ export class Sim {
       walkSpeed: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, pets: [], follower: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.characters.push(c);
     this.bonds.push(new Map());
@@ -1559,7 +1557,7 @@ export class Sim {
     c.coins = Math.floor(r() * 90);
     c.banked = Math.floor(r() * 400);
     // Some have had an animal for years.
-    if (r() < 0.25) c.pets.push(newPet(r, pick(r, ['chicken', 'rabbit', 'duck', 'dog', 'cat', 'sheep', 'goat'] as const), Math.floor(r() * 60), []));
+    if (r() < 0.25) c.mobs.push(newMob(r, pick(r, ['chicken', 'rabbit', 'duck', 'dog', 'cat', 'sheep', 'goat'] as const), Math.floor(r() * MOB_LOOKS), []));
     if (r() < 0.7) {
       const first = rollLoot(r);
       c.owned.add(first.id);

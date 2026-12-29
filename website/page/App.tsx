@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
-import type { Appearance, Gear, PetKind } from '../../src/shared';
+import type { Appearance, Gear } from '../../src/shared';
 import type { ChangeReply, CharacterView, Contact, Session, SignIn } from '../shared/api';
 import type { Backend } from './backend/backend';
 import { Character } from './parts/Character';
 import { ChatPlace, Welcome } from './parts/Welcome';
-import { changed, leaves, restyled } from './words';
+import { changed, restyled } from './words';
 
 const REFUSED = {
   'no-such-character': 'The town could not find your character. Try again in a moment.',
   'not-owned': 'That item is no longer yours.',
   'wrong-slot': 'That does not go there.',
   'no-such-look': 'The town does not know that look yet. Try again later.',
-  'no-such-pet': 'That animal does not live with you yet.',
   'town-closed': 'The town is closed right now, so changes have to wait until it opens.',
 };
 
@@ -135,7 +134,6 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
   /** Changes the town has not confirmed yet, shown at once so dressing up feels instant. */
   const [gear, tryGear] = useState<Partial<Gear>>({});
   const [look, tryLook] = useState<Partial<Appearance>>({});
-  const [follower, tryFollower] = useState<{ follower?: PetKind | null }>({});
   const [note, setNote] = useState('');
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
@@ -189,12 +187,11 @@ function Home({ backend, session, onSignedOut }: { backend: Backend; session: Se
 
   return (
     <Character
-      character={{ ...character, ...follower, gear: { ...character.gear, ...gear }, appearance: { ...character.appearance, ...look } }}
+      character={{ ...character, gear: { ...character.gear, ...gear }, appearance: { ...character.appearance, ...look } }}
       contact={contact}
       note={note}
       onWear={(slot, item) => void change<Gear>(tryGear, slot, item, changed(character.name, slot, item), backend.equip(slot, item))}
       onRestyle={(part, value) => void change<Appearance>(tryLook, part, value, restyled(character.name, part, value), backend.restyle(part, value))}
-      onFollow={(pet) => void change<{ follower: PetKind | null }>(tryFollower, 'follower', pet, leaves(character, pet), backend.follow(pet))}
     />
   );
 }

@@ -32,7 +32,6 @@ export class Town {
     profileOfUser: (userId) => this.sim.profileOfUser(userId),
     equip: (id, slot, item) => this.sim.equip(id, slot, item),
     restyle: (id, part, value) => this.sim.restyle(id, part, value),
-    follow: (id, pet) => this.sim.follow(id, pet),
     onScreen: () => this.shown,
   };
 

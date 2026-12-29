@@ -164,16 +164,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gathered { display: grid; gap: 12px; margin-top: clamp(28px, 3cqw, 40px); }
 .gathered h2 { font-size: 28px; }
 
-/* Pets */
-.pets { padding: 0 var(--edge) clamp(32px, 4cqw, 56px); }
-.pets .items { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
-.pets .item { box-shadow: 0 0 0 1px #b9c6be; }
-.pets .item:hover { box-shadow: 0 0 0 3px #6fa3b5; }
-.pets .item[aria-pressed='true'] { box-shadow: 0 0 0 4px var(--ink); }
-.pets .picture { height: 132px; }
-.pets .picture img { width: 128px; height: 128px; }
-.pets .item-name { font-size: 20px; }
-.pets .note { margin-top: 14px; min-height: 24px; }
+/* Mobs */
+.mobs { padding: 0 var(--edge) clamp(32px, 4cqw, 56px); }
+.orbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 24px; }
+.orbs li { display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; }
+/* Glass, in the color of the grade, with a gold hoop round it. */
+.orb { --glow: #d9cfae; width: 156px; height: 156px; margin-bottom: 10px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 34% 26%, #fff 0 5%, transparent 22%), radial-gradient(circle at 50% 62%, #fff 10%, var(--glow) 100%); box-shadow: 0 0 0 5px #e9b949, 0 0 0 6px #a97f22; }
+.orb.uncommon { --glow: #7fcf87; } .orb.rare { --glow: #74b9ee; } .orb.epic { --glow: #c391ec; } .orb.legendary { --glow: #f7bd55; }
+.orb img { width: 128px; height: 128px; }
+.orbs .item-name { font-size: 20px; }
+.orbs .missing { align-content: center; }
 
 /* Diary and personality */
 .meadow { background: var(--meadow); padding: clamp(32px, 4cqw, 56px) var(--edge) clamp(48px, 6cqw, 80px); }

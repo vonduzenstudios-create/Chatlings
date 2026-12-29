@@ -150,6 +150,8 @@ export interface Animals {
   /** The seed picks the coat. */
   add(kind: AnimalKind, seed: number): number;
   setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** 1 is its own size, 0 nothing at all. */
+  setSize(i: number, size: number): void;
   /** One that is out of sight costs nothing, and can come back later. */
   setVisible(i: number, visible: boolean): void;
   /** For walk and run, speed 1 matches the speeds in ANIMALS in src/models/catalogue.ts. */

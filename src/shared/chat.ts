@@ -27,7 +27,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   eat: { ready: true, activity: 'eat', help: 'Have a meal to learn faster, then carry on' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
-  tame: { ready: true, activity: 'tame', help: 'Win over animals in the meadow. They follow you and help' },
+  tame: { ready: true, activity: 'tame', help: 'Win over animals in the meadow. Some let you keep them in an orb, to help at work and in battles' },
   build: { ready: false, activity: null, help: 'Help build the town' },
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },

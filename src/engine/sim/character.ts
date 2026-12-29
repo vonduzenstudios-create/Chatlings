@@ -1,9 +1,10 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pet, PetKind, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Mob, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
 import type { Player } from '../games/game';
 import type { Sneaker } from '../sneak/sneaking';
+import type { Summon } from '../taming/summons';
 import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
@@ -146,9 +147,10 @@ export interface Character {
   /** Set while they are at the meadow for its animals, which moves them about. */
   taming: Tamer | null;
   /** The animals they have won over, oldest first. */
-  pets: Pet[];
-  /** The one their player wants along, or 'none'. Null leaves it to them. `petOf` says who goes along. */
-  follower: PetKind | 'none' | null;
+  mobs: Mob[];
+  /** The one that is out of its orb just now, and when it may be another one's turn. */
+  summon: Summon | null;
+  summonAt: number;
   fightsWon: number;
   fightsLost: number;
   /** Latest last. Only players have one. */

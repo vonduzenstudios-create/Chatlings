@@ -74,7 +74,7 @@ export function buildAnimal(kind: AnimalKind, variant: number, lod: Lod): THREE.
 /** Distances at which simpler shapes are good enough, and where animals are too small to see. Farther ones cast no shadow. */
 const CLOSE = 8, STREET = 26, SHADOWS = 45, GONE = 120;
 
-interface Animal { kind: AnimalKind; visible: boolean; variant: number; clip: AnimalClip; time: number; speed: number; old: { clip: AnimalClip; time: number; speed: number } | null; fade: number; fadeLeft: number }
+interface Animal { kind: AnimalKind; size: number; visible: boolean; variant: number; clip: AnimalClip; time: number; speed: number; old: { clip: AnimalClip; time: number; speed: number } | null; fade: number; fadeLeft: number }
 
 const colour = new THREE.Color();
 
@@ -114,16 +114,22 @@ export class Herd implements Animals {
     const { coats } = SPECIES[kind], [variant, ...colours] = coats[seed % coats.length];
     this.place.ensure(i + 1);
     this.look.ensure(i + 1);
-    this.all.push({ kind, visible: true, variant, clip: 'idle', time: r() * 7, speed: 1, old: null, fade: 0, fadeLeft: 0 });
+    const size = 0.92 + r() * 0.16;
+    this.all.push({ kind, size, visible: true, variant, clip: 'idle', time: r() * 7, speed: 1, old: null, fade: 0, fadeLeft: 0 });
     // The cells after skin and hair are the coat, the markings and the collar.
     colours.forEach((hex, k) => { colour.setHex(hex); this.look.set(i, 2 + k, colour.r, colour.g, colour.b, 0); });
-    this.place.set(i, 1, 0, 0, 0, 0.92 + r() * 0.16);
+    this.place.set(i, 1, 0, 0, 0, size);
     this.place.set(i, 2, 1, 0, 0, 0);
     return i;
   }
 
   setTransform(i: number, x: number, y: number, z: number, yaw: number) {
     this.place.set(i, 0, x, y, z, yaw);
+  }
+
+  setSize(i: number, size: number) {
+    this.place.data[this.place.offset(i, 1) + 3] = this.all[i].size * size;
+    this.place.touch(i);
   }
 
   setVisible(i: number, visible: boolean) { this.all[i].visible = visible; }

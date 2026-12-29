@@ -85,6 +85,8 @@ export interface Fighter {
   /** Seconds spent hidden with somebody close by. Good practice. */
   lurked: number;
   knockouts: number;
+  /** Their mob has had its turn, or they have none. */
+  charged: boolean;
   armed: boolean;
   cell: number;
   /** Which way they faced in the town. */

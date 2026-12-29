@@ -15,7 +15,7 @@ import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { GuardDogView } from './guardDog';
-import { Pets } from './pets';
+import { Mobs } from './mobs';
 import { WeatherView } from './weather';
 import { WoodlandView } from './woodland';
 
@@ -49,7 +49,7 @@ export class Stage {
   private arena: ArenaView;
   private woodland: WoodlandView;
   private dog = new GuardDogView();
-  private pets: Pets;
+  private mobs: Mobs;
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
@@ -70,11 +70,11 @@ export class Stage {
     this.traffic = new Traffic(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.wildlife = new Wildlife(models.animals, world);
-    this.pets = new Pets(models.animals, this.celebration, new Ground(world));
+    this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
-    this.scene.add(this.arena.object, this.finds.object);
+    this.scene.add(this.arena.object, this.mobs.object, this.finds.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -111,7 +111,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
-  get animals() { return [...this.wildlife.all, ...this.pets.all]; }
+  get animals() { return [...this.wildlife.all, ...this.mobs.all]; }
 
   clipOf(id: number) {
     const f = this.figures[id];
@@ -139,7 +139,7 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
-    this.pets.update(dt, time, people, meadow, eyes, this.sky.night);
+    this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.games.update(dt, time, game, people, this.sky.night);

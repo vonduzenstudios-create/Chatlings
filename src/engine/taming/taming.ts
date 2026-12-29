@@ -1,11 +1,12 @@
 import { ANIMALS } from '../../models/catalogue';
-import { MAX_SKILL, PET_KINDS, PET_LOOKS, PETS, PRIORITY, type AnimalClip, type GameEvent, type Item, type PetKind, type Skill } from '../../shared';
+import { GRADES, MAX_SKILL, MOB_KINDS, MOB_LOOKS, MOBS, PRIORITY, type AnimalClip, type GameEvent, type Item, type MobKind, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { article, rollLoot } from '../sim/loot';
 import { between, makeRng, pick, pickWeighted, type Rng } from '../sim/rng';
 import { turnTo } from '../sim/turn';
 import { FIELD, WILDS, type Point } from './meadow';
-import { gradeOf, newPet, petOf } from './pets';
+import { newMob } from './mobs';
+import { catchMob } from './summons';
 
 /**
  * Training Taming in the meadow. People take turns to creep up on an animal with a carrot. If it likes them it goes home
@@ -35,7 +36,7 @@ const CLOSE = 5.5;
 const LOOKS_UP = 0.17;
 
 /** How often each kind turns up. */
-const TURNS_UP: Record<PetKind, number> = { chicken: 5, rabbit: 5, duck: 3, sheep: 5, goat: 5, dog: 2.2, cat: 2, pig: 2, fox: 1.2, bear: 0.4, unicorn: 0 };
+const TURNS_UP: Record<MobKind, number> = { chicken: 5, rabbit: 5, duck: 3, sheep: 5, goat: 5, dog: 2.2, cat: 2, pig: 2, fox: 1.2, bear: 0.4, unicorn: 0 };
 /** Below this the odds never fall, by grade, so that anyone may be lucky. */
 const LUCKY = [0.25, 0.14, 0.06, 0.035, 0.02];
 const BEST_ODDS = 0.93;
@@ -52,14 +53,17 @@ const LESSON = 0.4;
 
 /** What it does when it doesn't like somebody. */
 type Temper = 'butt' | 'chase' | 'bolt' | 'steal' | 'ignore';
-const TEMPER: Record<PetKind, Temper> = { chicken: 'chase', rabbit: 'bolt', duck: 'chase', sheep: 'butt', goat: 'butt', dog: 'steal', cat: 'ignore', pig: 'butt', fox: 'steal', bear: 'butt', unicorn: 'bolt' };
+const TEMPER: Record<MobKind, Temper> = { chicken: 'chase', rabbit: 'bolt', duck: 'chase', sheep: 'butt', goat: 'butt', dog: 'steal', cat: 'ignore', pig: 'butt', fox: 'steal', bear: 'butt', unicorn: 'bolt' };
 /** How far from the middle of it people stop. */
-const REACH: Record<PetKind, number> = { chicken: 0.85, rabbit: 0.85, duck: 0.85, sheep: 1.15, goat: 1.15, dog: 1.05, cat: 0.9, pig: 1.15, fox: 1, bear: 1.2, unicorn: 1.35 };
+const REACH: Record<MobKind, number> = { chicken: 0.85, rabbit: 0.85, duck: 0.85, sheep: 1.15, goat: 1.15, dog: 1.05, cat: 0.9, pig: 1.15, fox: 1, bear: 1.2, unicorn: 1.35 };
+
+/** 0 for Common up to 4 for Legendary. */
+const gradeOf = (kind: MobKind) => GRADES.indexOf(MOBS[kind].grade);
 
 /** One animal in the meadow, as the page needs it to draw it: on its way somewhere, or there already. */
 export interface WildAnimal {
   id: number;
-  kind: PetKind;
+  kind: MobKind;
   look: number;
   /** It leaves the one for the other at a game time, in metres per second. */
   from: Point;
@@ -110,7 +114,7 @@ export interface Tamer {
   until: number;
   beast: Beast | null;
   /** The kind they are after, or last met. For words. */
-  kind: PetKind | null;
+  kind: MobKind | null;
   /** Has it looked up at them yet? */
   seen: boolean;
 }
@@ -203,16 +207,16 @@ export class Meadow {
   }
 
   /** Who turns up next. There is never more than one bear about. */
-  private somebody(): PetKind {
-    const count = (kind: PetKind) => this.beasts.filter((b) => b.kind === kind).length;
-    return pickWeighted(this.r, PET_KINDS.map((k) => [k, k === 'bear' && count(k) ? 0 : TURNS_UP[k] / (1 + count(k))] as const));
+  private somebody(): MobKind {
+    const count = (kind: MobKind) => this.beasts.filter((b) => b.kind === kind).length;
+    return pickWeighted(this.r, MOB_KINDS.map((k) => [k, k === 'bear' && count(k) ? 0 : TURNS_UP[k] / (1 + count(k))] as const));
   }
 
-  private arrive(kind: PetKind, already = false) {
+  private arrive(kind: MobKind, already = false) {
     const { r, host: { time } } = this;
     const { from, into } = pick(r, WILDS), p = already ? this.somewhere() : from;
     const b: Beast = {
-      id: this.nextId++, kind, look: Math.floor(r() * PET_LOOKS), from: p, to: p, at: time, speed: 1, clip: 'idle', face: r() * 6,
+      id: this.nextId++, kind, look: Math.floor(r() * MOB_LOOKS), from: p, to: p, at: time, speed: 1, clip: 'idle', face: r() * 6,
       tamer: null, until: time + (already ? r() * 8 : 0), leavesAt: time + (kind === 'unicorn' ? UNICORN.stays : between(r, ...STAYS)), leaving: false,
     };
     this.beasts.push(b);
@@ -271,12 +275,12 @@ export class Meadow {
   // --- Turns --------------------------------------------------------------
 
   /** How likely someone is to win one over. */
-  private odds(t: Tamer, kind: PetKind) {
-    return Math.min(BEST_ODDS, Math.max(LUCKY[gradeOf(kind)], 0.5 + (this.host.skill(t.c, 'Taming') - PETS[kind].taming) / 280));
+  private odds(t: Tamer, kind: MobKind) {
+    return Math.min(BEST_ODDS, Math.max(LUCKY[gradeOf(kind)], 0.5 + (this.host.skill(t.c, 'Taming') - MOBS[kind].taming) / 280));
   }
   /** Everybody would rather have something new, and something rare. */
-  private wants(t: Tamer, kind: PetKind) {
-    return this.odds(t, kind) * (t.c.pets.some((p) => p.kind === kind) ? 1 : 3 + gradeOf(kind) * 2.5);
+  private wants(t: Tamer, kind: MobKind) {
+    return this.odds(t, kind) * (t.c.mobs.some((p) => p.kind === kind) ? 1 : 3 + gradeOf(kind) * 2.5);
   }
 
   private takeTurns() {
@@ -306,11 +310,11 @@ export class Meadow {
   /** The crowd is too big for everybody to go out there, so something comes to have a look at them. */
   private atTheFence(t: Tamer) {
     const { r } = this;
-    const kind = pickWeighted(r, PET_KINDS.map((k) => [k, gradeOf(k) < 2 ? TURNS_UP[k] * this.wants(t, k) : 0] as const));
+    const kind = pickWeighted(r, MOB_KINDS.map((k) => [k, gradeOf(k) < 2 ? TURNS_UP[k] * this.wants(t, k) : 0] as const));
     t.kind = kind;
     const luck = r() < this.odds(t, kind) * FENCE_ODDS;
     if (luck) {
-      this.reward(t, kind, Math.floor(r() * PET_LOOKS), true);
+      this.reward(t, kind, Math.floor(r() * MOB_LOOKS), true);
       t.c.cheerUntil = this.host.time + 3;
     }
     this.rest(t);
@@ -402,12 +406,12 @@ export class Meadow {
   }
 
   private offer(t: Tamer) {
-    const { c } = t, b = t.beast!, info = PETS[b.kind], grade = gradeOf(b.kind);
+    const { c } = t, b = t.beast!, info = MOBS[b.kind], grade = gradeOf(b.kind);
     t.task = 'offering';
     t.until = this.host.time + between(this.r, 2.6, 3.8);
     this.stay(b, 'idle', facing(b.to, c));
     this.stir++;
-    this.host.moment(c, `${c.name} is offering a carrot to ${a(info.name)}`, 40 + [0, 4, 12, 24, 40][grade] + (c.userId ? 8 : 0) + (c.pets.some((p) => p.kind === b.kind) ? 0 : 4));
+    this.host.moment(c, `${c.name} is offering a carrot to ${a(info.name)}`, 40 + [0, 4, 12, 24, 40][grade] + (c.userId ? 8 : 0) + (c.mobs.some((p) => p.kind === b.kind) ? 0 : 4));
   }
 
   /** It goes home with them. */
@@ -415,25 +419,28 @@ export class Meadow {
     const b = t.beast!, { c } = t;
     this.letGo(t);
     const isNew = this.reward(t, b.kind, b.look);
-    // Whoever goes along with them is theirs to draw from now on. The others trot off to town by themselves.
-    if (isNew && petOf(c)?.kind === b.kind) this.beasts = this.beasts.filter((o) => o !== b);
+    // Into its orb, right where it stands. The others trot off to the farms by themselves.
+    if (isNew) {
+      this.beasts = this.beasts.filter((o) => o !== b);
+      catchMob(c, this.host.time, c.mobs.at(-1)!, { x: b.to.x, z: b.to.z });
+    }
     else this.sendOff(b, WILDS[1].from);
     this.stir++;
   }
 
   /** What they get for winning one over. True if it is theirs to keep. */
-  private reward(t: Tamer, kind: PetKind, look: number, fence = false): boolean {
-    const { r, host } = this, { c } = t, info = PETS[kind], grade = gradeOf(kind);
+  private reward(t: Tamer, kind: MobKind, look: number, fence = false): boolean {
+    const { r, host } = this, { c } = t, info = MOBS[kind], grade = gradeOf(kind);
     const minutes = Math.min(PAY.most, Math.max(PAY.least, (host.time - t.since) / 60)), mastery = host.skill(c, 'Taming') / MAX_SKILL;
     host.gain(c, 'Taming', LESSON);
-    const isNew = !c.pets.some((p) => p.kind === kind) && (!c.pets.length || r() < STAYS_WITH_THEM[grade]);
+    const isNew = !c.mobs.some((p) => p.kind === kind) && (!c.mobs.length || r() < STAYS_WITH_THEM[grade]);
     if (isNew) {
-      const pet = newPet(r, kind, look, c.pets);
-      c.pets.push(pet);
+      const mob = newMob(r, kind, look, c.mobs);
+      c.mobs.push(mob);
       const kindly = grade ? `${article(info.grade)} ${info.grade} ${info.name}` : a(info.name);
-      host.emit(grade >= 3 ? PRIORITY.big : PRIORITY.milestone, 'tame', [c], `won over ${kindly} and named it ${pet.name}`);
-      if (!fence) host.moment(c, `${c.name} has won over ${a(info.name)}. Meet ${pet.name}`, 56 + [0, 4, 14, 24, 34][grade] + (c.userId ? 8 : 0),
-        grade >= 3 ? { text: pet.name, note: `${article(info.grade) === 'an' ? 'An' : 'A'} ${info.grade} ${info.name} for ${c.name}` } : undefined);
+      host.emit(grade >= 3 ? PRIORITY.big : PRIORITY.milestone, 'tame', [c], `won over ${kindly} and named it ${mob.name}`);
+      if (!fence) host.moment(c, `${c.name} has won over ${a(info.name)}. Meet ${mob.name}`, 56 + [0, 4, 14, 24, 34][grade] + (c.userId ? 8 : 0),
+        grade >= 3 ? { text: mob.name, note: `${article(info.grade) === 'an' ? 'An' : 'A'} ${info.grade} ${info.name} for ${c.name}` } : undefined);
     } else {
       const coins = Math.max(1, Math.round(minutes * (PAY.perMinute + PAY.forMastery * mastery) * WORTH[grade] * between(r, 0.7, 1.3)));
       c.coins += coins;
@@ -445,7 +452,7 @@ export class Meadow {
 
   private fail(t: Tamer, early = false) {
     const { r, host } = this, { c } = t, b = t.beast!, { time } = host;
-    const name = PETS[b.kind].name, temper = early && TEMPER[b.kind] === 'butt' && r() < 0.5 ? 'bolt' : TEMPER[b.kind];
+    const name = MOBS[b.kind].name, temper = early && TEMPER[b.kind] === 'butt' && r() < 0.5 ? 'bolt' : TEMPER[b.kind];
     this.letGo(t);
     this.stir++;
     const away = facing(c, b.to), run = ANIMALS[b.kind].run;
@@ -523,7 +530,7 @@ export class Meadow {
 
   /** Reads after "Rook is". */
   describe({ task, kind }: Tamer): string {
-    const it = kind ? a(PETS[kind].name) : '';
+    const it = kind ? a(MOBS[kind].name) : '';
     switch (task) {
       case 'waiting': return 'waiting at the meadow fence with a carrot';
       case 'returning': return 'catching their breath in the meadow';

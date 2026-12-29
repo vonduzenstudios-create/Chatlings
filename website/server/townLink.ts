@@ -1,4 +1,4 @@
-import type { Appearance, ItemId, PetKind, Slot, TownApi } from '../../src/shared';
+import type { Appearance, ItemId, Slot, TownApi } from '../../src/shared';
 import { viewOf, type CharacterView } from '../shared/api';
 
 /** Between two visits to the database: while somebody has the page open, and while nobody does. */
@@ -31,7 +31,6 @@ interface Player {
 type Wish = { id: number; userId: string } & (
   | { part: 'gear'; slot: Slot; item: ItemId | null }
   | { part: 'appearance'; slot: keyof Appearance; item: string }
-  | { part: 'follower'; slot: 'follower'; item: PetKind | null }
 );
 
 /**
@@ -100,7 +99,6 @@ export class TownLink {
         const id = town.profileOfUser(wish.userId)?.id;
         if (id === undefined) continue;
         if (wish.part === 'appearance') town.restyle(id, wish.slot, wish.item);
-        else if (wish.part === 'follower') town.follow(id, wish.item);
         else town.equip(id, wish.slot, wish.item);
       }
       this.done = reply.wishes;

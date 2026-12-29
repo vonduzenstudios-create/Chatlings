@@ -1,4 +1,4 @@
-import type { Appearance, ItemId, PetKind, Slot } from '../../../src/shared';
+import type { Appearance, ItemId, Slot } from '../../../src/shared';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import type { Backend, Watcher } from './backend';
 
@@ -34,10 +34,6 @@ export class HttpBackend implements Backend {
 
   async restyle(part: keyof Appearance, value: string): Promise<ChangeReply> {
     return change('restyle', { part, value });
-  }
-
-  async follow(pet: PetKind | null): Promise<ChangeReply> {
-    return change('follow', { pet });
   }
 
   watch({ onCharacter, onContact, onSignedOut }: Watcher): () => void {

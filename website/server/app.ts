@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LOOKS } from '../../src/models/people/looks';
-import { isPetKind, ITEMS, SLOTS, type Appearance, type ItemId, type Slot, type TownApi } from '../../src/shared';
-import { dress, follow, restyle, viewOf, type DemoPlayer, type Session } from '../shared/api';
+import { ITEMS, SLOTS, type Appearance, type ItemId, type Slot, type TownApi } from '../../src/shared';
+import { dress, restyle, viewOf, type DemoPlayer, type Session } from '../shared/api';
 import { readCookies, seal, setCookie, unseal } from './cookies';
 import { serveFile } from './files';
 
@@ -127,15 +127,6 @@ export function createApp(options: AppOptions): Handler {
         const { part, value } = await readJson(req);
         if (!isLookPart(part) || typeof value !== 'string') throw new HttpError(400, 'bad-request');
         const result = restyle(town, user.id, part, value);
-        return json(res, result.ok ? 200 : 409, result);
-      }
-
-      case 'POST /api/character/follow': {
-        requireSameSite(req);
-        const user = requireUser(req);
-        const { pet } = await readJson(req);
-        if (!(pet === null || isPetKind(pet))) throw new HttpError(400, 'bad-request');
-        const result = follow(town, user.id, pet);
         return json(res, result.ok ? 200 : 409, result);
       }
 

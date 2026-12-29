@@ -1,6 +1,6 @@
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
-import type { Pet, PetKind } from './pets';
+import type { Mob } from './mobs';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
@@ -72,9 +72,7 @@ export interface CharacterProfile {
   /** What they have gathered and not used up. Nobody can take it from them. */
   materials: Materials;
   /** The animals they have won over, in the order that they did. */
-  pets: Pet[];
-  /** Which of them goes along, or null when none does. */
-  follower: PetKind | null;
+  mobs: Mob[];
   temperament: Temperament;
   /** Their overall level, and the experience they have towards the next one, out of what it takes. */
   level: number;
@@ -99,7 +97,6 @@ export interface CharacterProfile {
 }
 
 export type EquipResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'not-owned' | 'wrong-slot' };
-export type FollowResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'no-such-pet' };
 export type RestyleResult = { ok: true } | { ok: false; reason: 'no-such-character' | 'no-such-look' };
 
 /** What the website may ask of the running town. */
@@ -111,8 +108,6 @@ export interface TownApi {
   equip(id: number, slot: Slot, item: ItemId | null): EquipResult;
   /** Change one part of someone's look. Free, and open to everyone. The character changes in the world at once. */
   restyle(id: number, part: keyof Appearance, value: string): RestyleResult;
-  /** Choose which pet goes along with someone, or null for none. */
-  follow(id: number, pet: PetKind | null): FollowResult;
   /** Ids of the characters each camera is showing now. */
   onScreen(): { main: number[]; alt: number[] };
 }

@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
-import { ITEMS, type Appearance, type ItemId, type PetKind, type Slot } from '../../../src/shared';
+import { ITEMS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
 import { awakeLine, born, doing, inBed, LOOK_TABS, number, pastime, USED_SLOTS } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
+import { Mobs } from './Mobs';
 import { Medals } from './Medals';
-import { Pets } from './Pets';
 import { Portrait } from './Portrait';
 import { Level, Skills } from './Skills';
 import { Wardrobe } from './Wardrobe';
@@ -16,13 +16,12 @@ const CONTACT = {
   closed: 'The town is closed right now. This is how it was at closing time.',
 };
 
-export function Character({ character: c, contact, note, onWear, onRestyle, onFollow }: {
+export function Character({ character: c, contact, note, onWear, onRestyle }: {
   character: CharacterView;
   contact: Contact;
   note: string;
   onWear: (slot: Slot, item: ItemId | null) => void;
   onRestyle: (part: keyof Appearance, value: string) => void;
-  onFollow: (pet: PetKind | null) => void;
 }) {
   const [slot, setSlot] = useState<Slot>(USED_SLOTS[0]);
   /** Which shelf of looks is open. Null while choosing clothes. */
@@ -87,7 +86,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle, onFo
         </div>
       </section>
       <Skills character={c} />
-      <Pets character={c} note={note} onFollow={onFollow} />
+      <Mobs character={c} />
       <section class="meadow">
         <div class="wide pair">
           <Diary character={c} />
