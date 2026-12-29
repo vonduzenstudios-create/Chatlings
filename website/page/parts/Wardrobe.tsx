@@ -8,30 +8,37 @@ export function Wardrobe({ character: c, slot, onSlot, onWear }: {
   character: CharacterView;
   slot: Slot;
   onSlot: (slot: Slot) => void;
-  onWear: (slot: Slot, item: ItemId | null) => void;
+  /** Left out when they may only be looked at. */
+  onWear?: (slot: Slot, item: ItemId | null) => void;
 }) {
   const words = SLOT_WORDS[slot];
   const all = itemsFor(slot);
   const rank = (id: ItemId) => GRADES.indexOf(ITEMS[id].grade);
   const found = all.filter((id) => c.owned.includes(id)).sort((a, b) => rank(b) - rank(a));
   const missing = all.length - found.length;
+  const Item = onWear ? 'button' : 'div';
 
   return (
     <>
-      <div class="slots" role="group" aria-label="What to change">
+      <div class="slots" role="group" aria-label="Kind of clothes">
         {USED_SLOTS.map((s) => (
           <button type="button" key={s} aria-pressed={s === slot} onClick={() => onSlot(s)}>{SLOT_WORDS[s].tab}</button>
         ))}
       </div>
       <div class="items">
         {[...found, null].map((id) => (
-          <button type="button" key={id ?? 'own'} class="item" aria-pressed={c.gear[slot] === id} onClick={() => c.gear[slot] !== id && onWear(slot, id)}>
+          <Item
+            key={id ?? 'own'}
+            class={c.gear[slot] === id ? 'item on' : 'item'}
+            {...(onWear && { type: 'button', 'aria-pressed': c.gear[slot] === id, onClick: () => c.gear[slot] !== id && onWear(slot, id) })}
+          >
             <Picture slot={slot} id={id} character={c} />
             <span class="item-name">{id ? capital(ITEMS[id].name) : words.own}</span>
             <span class={`grade ${id ? ITEMS[id].grade.toLowerCase() : ''}`}>{id ? ITEMS[id].grade : 'Always theirs'}</span>
             {id && c.makers[id] && <span class="maker">Made by {c.makers[id]}</span>}
             {id && ITEMS[id].effect && <span class="effect">{ITEMS[id].effect}</span>}
-          </button>
+            {!onWear && c.gear[slot] === id && <span class="worn">{id ? 'Wearing it now' : 'As they are now'}</span>}
+          </Item>
         ))}
         {missing > 0 && (
           <p class="missing">

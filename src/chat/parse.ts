@@ -47,13 +47,20 @@ const LOOKUP = new Map<string, CommandName>([
  */
 const INVISIBLE = /[\p{Cf}\p{Cc}\u034f\u{e0000}-\u{e0fff}]/gu;
 
+const cleaned = (text: string) => text.replace(INVISIBLE, '').normalize('NFKC').trimStart();
+
 /**
  * Finds the command in a chat message, or null if it is just talk. A command has to come
  * first ("!fish please" counts, "try !fish" does not), so people can talk about commands
  * without setting them off. Capitals, a space after the "!" and full-width "！" are all fine.
  */
 export function parseCommand(text: string): CommandName | null {
-  const clean = text.replace(INVISIBLE, '').normalize('NFKC').trimStart();
-  const word = /^!+\s*([a-z]+)(?![\p{L}\p{N}_])/iu.exec(clean)?.[1];
+  const word = /^!+\s*([a-z]+)(?![\p{L}\p{N}_])/iu.exec(cleaned(text))?.[1];
   return (word && LOOKUP.get(word.toLowerCase())) || null;
+}
+
+/** The code in a message like "!sheet 482913", with which a viewer opens their character on the player website. */
+export function parsePageCode(text: string): string | null {
+  const [, start, end] = /^!+\s*sheet\s*(\d{3})[\s-]?(\d{3})(?!\d)/i.exec(cleaned(text)) ?? [];
+  return start && end ? start + end : null;
 }
