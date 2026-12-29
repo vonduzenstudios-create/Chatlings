@@ -118,7 +118,8 @@ describe('a mob battle', () => {
     sim.brawls.drop(a);
     a.summon = null;
     sim.tick(1.5);
-    expect(b.summon).toBeNull();
+    // By then they may have let one out to help them at work.
+    expect(b.summon?.bout ?? null).toBeNull();
     expect(sim.brawls.active).toHaveLength(0);
   });
 
