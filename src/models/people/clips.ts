@@ -221,6 +221,50 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [1.1, 3.4, 3.7]);
     },
   },
+  whee: {
+    seconds: 1.4, mood: 'joy', empty: true,
+    pose(p, u, t) {
+      // Hands up on a rollercoaster. Down below as in \`sit\`.
+      CLIPS.sit.pose(p, 0, t);
+      const b = sin(u, 2);
+      p.footL = { x: 0.12, y: 0.27, z: 0.3 };
+      p.footR = { x: -0.12, y: 0.27, z: 0.3 };
+      p.chest.set(-0.1 + b * 0.03, sin(u) * 0.1, sin(u, 1, 0.2) * 0.05);
+      p.head.set(-0.22 + b * 0.05, sin(u) * 0.15, sin(u, 1, 0.3) * 0.08);
+      p.handL = { x: 0.27 + sin(u) * 0.05, y: 1.5 + b * 0.03, z: 0.02 + sin(u, 2, 0.2) * 0.05 };
+      p.handR = { x: -0.27 + sin(u, 1, 0.3) * 0.05, y: 1.5 - b * 0.03, z: 0.02 + sin(u, 2, 0.5) * 0.05 };
+      p.eyes.sy = 1.1;
+    },
+  },
+  grip: {
+    seconds: 1.8, mood: 'gasp', empty: true,
+    pose(p, u, t) {
+      // Both hands on the bar and shoulders by the ears.
+      CLIPS.sit.pose(p, 0, t);
+      const shake = sin(u, 9) * 0.012;
+      p.footL = { x: 0.1, y: 0.27, z: 0.28 };
+      p.footR = { x: -0.1, y: 0.27, z: 0.28 };
+      p.chest.set(0.12 + shake, shake, 0);
+      p.head.set(0.02 + sin(u) * 0.05, sin(u) * 0.12, shake * 2);
+      p.handL = { x: 0.17, y: 0.81, z: 0.37 };
+      p.handR = { x: -0.17, y: 0.81, z: 0.37 };
+    },
+  },
+  astride: {
+    seconds: 2.4, mood: 'happy', empty: true,
+    pose(p, u, t) {
+      // On a wooden horse: legs down on both sides, one hand on the pole and one out for balance.
+      CLIPS.sit.pose(p, 0, t);
+      const b = sin(u);
+      p.footL = { x: 0.27, y: 0.13, z: 0.1 };
+      p.footR = { x: -0.27, y: 0.13, z: 0.1 };
+      p.chest.set(-0.02 + b * 0.05, 0.08, b * 0.03);
+      p.head.set(-0.05 + b * 0.04, sin(u, 1, 0.2) * 0.3);
+      p.handL = { x: 0.03, y: 0.86, z: 0.3 };
+      p.handR = { x: -0.4, y: 0.95 + b * 0.06, z: 0.05 };
+      blink(p, t, [0.8, 1.9]);
+    },
+  },
   sleep: {
     seconds: 4, mood: 'calm', empty: true,
     pose(p, u) {
@@ -1199,6 +1243,22 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.mouth.sy = 0.85 + 0.45 * pump;
       p.brows.dy = -0.006 + pump * 0.012;
       p.back.set(-0.1 - pump * 0.1);
+    },
+  },
+  /** Both hands on something overhead, about 2 m above the feet, with the legs swinging. */
+  hang: {
+    seconds: 2.4, mood: 'gasp',
+    pose(p, u, t) {
+      p.root.set(sin(u) * 0.07, sin(u, 1, 0.3) * 0.12, cos(u) * 0.05);
+      p.chest.set(-0.08);
+      p.head.set(-0.18 + sin(u, 1, 0.2) * 0.08, sin(u, 1, 0.1) * 0.25);
+      p.arm('L', 0.12, 2.92, 0.12);
+      p.arm('R', 0.12, 2.92, 0.12);
+      p.leg('L', 0.15 + sin(u) * 0.4, 0.06, 0.45 + sin(u, 1, 0.2) * 0.25, -0.4);
+      p.leg('R', 0.15 - sin(u) * 0.4, 0.06, 0.45 - sin(u, 1, 0.2) * 0.25, -0.4);
+      p.brows.dy = 0.014;
+      p.back.set(0.12 + sin(u) * 0.08);
+      blink(p, t, [1.1]);
     },
   },
   float: {

@@ -12,6 +12,7 @@ import { moodOf, type Jukebox } from './jukebox';
 import { ChairsMusic } from './chairs';
 import { StatuesSounds } from './statues';
 import type { Desk } from './desk';
+import { FairSounds } from './fair';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
 import { PullSounds } from './pull';
@@ -167,6 +168,21 @@ it('breaks each floe once, in time, and not too many of them', () => {
   expect(run(2, { breaks: [[4, 303.5]] })).toEqual([['iceCreak', 302.4], ['iceBreak', 303.5]]);
   expect(run(3, { breaks: [[4, 303.5]], bolt: { at: 305, x0: 0, z0: 0, x1: 1, z1: 1 } })).toEqual([['bolt', 305]]);
   expect(run(1, { breaks: Array.from({ length: 20 }, (_, i) => [i, 308]) }).filter(([name]) => name === 'iceBreak').length).toBeLessThan(7);
+});
+
+it('screams when a full train goes over the top, and not when it is empty', () => {
+  const run = (riders: number) => {
+    const heard: string[] = [], loops: Record<string, number> = {};
+    const fair = new FairSounds({ at: (_: unknown, name: string) => heard.push(name), loop: (name: string, level: number) => { loops[name] = Math.max(loops[name] ?? 0, level); }, heard: () => ({ level: 1, pan: 0 }), rested: () => false } as unknown as TownSounds);
+    const people = Array.from({ length: riders }, (_, seat) => ({ seat: { ride: 'coaster', seat } }));
+    for (let time = 610; time < 670; time += 1 / 30) fair.update({ time, people, eye: { x: 280, y: 4, z: 100 } } as unknown as Scene);
+    return { heard, loops };
+  };
+  expect(run(24).heard.filter((name) => name === 'screams')).toHaveLength(3);
+  const { heard, loops } = run(0);
+  expect(heard.filter((name) => name.startsWith('scream'))).toEqual([]);
+  expect(heard.filter((name) => name === 'airBrakes')).toHaveLength(2);
+  for (const name of ['liftChain', 'coasterRush', 'carouselOrgan']) expect(loops[name], name).toBeGreaterThan(0.1);
 });
 
 it('sighs with whoever is found on camera, but not for everybody', () => {

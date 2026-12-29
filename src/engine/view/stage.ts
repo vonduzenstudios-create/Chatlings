@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
 import type { Clip, FigureLook, Models } from '../../shared';
+import { ISLAND } from '../arena/island';
 import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
@@ -22,6 +23,8 @@ import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
+import { seatAt } from '../fair/rides';
+import { FairView } from './fair';
 import { GuardDogView } from './guardDog';
 import { Mobs } from './mobs';
 import { Stretchers } from './stretchers';
@@ -54,6 +57,7 @@ export class Stage {
   private free = 1;
   private age: number | null = null;
   private traffic: Traffic;
+  private fair: FairView;
   readonly wildlife: Wildlife;
   /** Everybody in the stands of the event venues. Views add their own when they are made. */
   readonly audience = new Audience();
@@ -85,12 +89,13 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object, this.audience.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
+    this.fair = new FairView(models.field);
     this.stretchers = new Stretchers(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.projects = new ProjectsView(models.field, this.celebration);
     this.wildlife = new Wildlife(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
-    this.arena = new ArenaView(models.field, this.celebration, this.terrain);
+    this.arena = new ArenaView(models.field, this.celebration);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
     this.scene.add(this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
@@ -146,7 +151,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, airship, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'airship' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -159,9 +164,10 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls' || game?.id === 'tomato');
+    this.fair.update(time);
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
-    this.arena.update(dt, time, battle, people, others);
+    this.arena.update(dt, time, battle, people, others, airship);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.sea.update(dt, time, sea, people, others, this.sky.night);
@@ -207,7 +213,10 @@ export class Stage {
     }
     if (!p.visible) return;
     const lift = this.liftOf(p.id, time);
-    crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    if (p.seat) {
+      const s = seatAt(p.seat, time);
+      crowd.setTransform(f.index, s.x, s.y, s.z, s.yaw, s.tilt, s.tips);
+    } else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
     // Nobody can hold still in deep water.
     const rate = clip === 'statue' ? 0 : clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
@@ -259,7 +268,7 @@ export class Stage {
       camera.aspect = r.width / r.height;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      this.sky.follow(camera, this.arena.island);
+      this.sky.follow(camera, ISLAND);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position);
       this.games.prepare(camera, r.height * ratio);
@@ -331,10 +340,12 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'heave': case 'heave-left': case 'skid': case 'skid-left':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
+    case 'whee': case 'grip': case 'astride':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
     case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;
     case 'down': case 'floored': return 'knocked-down';
+    case 'hoist': case 'glide': case 'balloon': return 'hang';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': case 'stalk': case 'hold-still': return 'sneak';
