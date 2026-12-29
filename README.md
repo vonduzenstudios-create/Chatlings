@@ -154,6 +154,7 @@ Everything a character gets done gives experience, and experience gives them the
 - Every level takes more than the one before, and 99 is the highest. Working without a break, level 10 takes about 14 hours, 20 about 100, 50 about 4,000, and 99 decades. Joining every event halves that.
 - A point in a skill takes 3 minutes at first, an hour from about 160 on, and most of a day near 1,000. So 100 takes about 27 hours of that one thing.
 - Residents never go offline, so they get a tenth of the experience and practice (`PACE.residents`). Without that nobody could keep up with them.
+- `RESIDENTS` in the same file is how many of them live in the town. About two in five take part in an event, so 150 of them make for 50 to 85 in each. Nothing limits the entries, so nobody takes a player's place. A saved town gets the new ones at its next start.
 - `earn` also tells the ticker about each new level of a player, and the cameras about every fifth. For residents it is only every fifth. Don't announce it yourself.
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.

@@ -11,6 +11,9 @@ export const PACE = {
   residents: 0.1,
 };
 
+/** Computer-run people in the live town. About two in five of them take part in an event, next to every player who enters. */
+export const RESIDENTS = 150;
+
 // --- Levels ---------------------------------------------------------------
 
 /** Out of reach for now: it takes decades without a break. */
