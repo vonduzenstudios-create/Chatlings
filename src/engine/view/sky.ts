@@ -72,7 +72,8 @@ export class Sky {
           top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Color() },
           sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 }, cover: { value: 0 }, haze: { value: 0 }, rainbow: { value: 0 },
         },
-        vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        // Always just within the farthest the camera draws, or a large dome would have a black hole where it goes beyond that.
+        vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }`,
         fragmentShader: /* glsl */ `
           uniform vec3 top, low, sun, sunDirection; uniform float night, time, cover, haze, rainbow; varying vec3 way;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }

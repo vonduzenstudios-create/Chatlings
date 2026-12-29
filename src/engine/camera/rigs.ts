@@ -293,9 +293,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
   gauntlet: [
-    // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
-    { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },
-    { from: { eye: V(-152, 7, 60), at: V(-186, 2, 88) }, to: { eye: V(-158, 5, 72), at: V(-188, 2.5, 96) } },
+    // Up the slope to the octopus, which is asleep, then the gate from the coast road, and past the mallets towards the bell.
+    { from: { eye: V(-172, 9, 136), at: V(-186, 19, 188) }, to: { eye: V(-179, 12, 148), at: V(-186, 24, 190) } },
+    { from: { eye: V(-203, 4.5, 39), at: V(-186, 9, 54) }, to: { eye: V(-193, 3.6, 36), at: V(-186, 11, 56) } },
+    { from: { eye: V(-172, 8, 62), at: V(-188, 3, 92) }, to: { eye: V(-178, 7, 70), at: V(-187, 6, 110) } },
   ],
   meadow: [
     // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
