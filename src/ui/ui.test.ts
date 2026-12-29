@@ -76,7 +76,7 @@ describe('the event people can join', () => {
 describe('the arena on the events panel', () => {
   const later = [{ name: 'Fishing derby', command: '!fish', startsIn: 300, joined: null }];
   const live = { name: 'Arena', command: '!arena', endsIn: 0, scores: [], joined: 24 };
-  const arena = { phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
+  const arena = { name: 'Arena', phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
 
   it('counts down to the start, then counts who is left', () => {
     const entries = { live: null, entrants: [], results: null, pool: null, board: null, arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };

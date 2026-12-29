@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ISLAND } from '../arena/island';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME, onIsland } from '../arena/island';
+import { ISLAND_NAME } from '../arena/island';
+import { groundsAt } from '../arena/venues';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
@@ -204,7 +205,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
     }
   }
-  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing']);
+  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing', 'arena-dash']);
   expect(kinds).toContain('duel');
   expect(kinds.filter((k) => k === 'last-two')).toHaveLength(1);
   expect(titles).toContain('The last two');
@@ -224,7 +225,7 @@ it('never puts a camera inside a rock, a tree or a ruin on the arena island', ()
       director.update(STEP, feed.takeMoments(), feed.status());
       if (sim.arena.phase !== 'fight') continue;
       for (const { position: eye } of [director.mainCamera, director.altCamera]) {
-        if (!onIsland(eye.z)) continue;
+        if (!groundsAt(eye.x, eye.z)) continue;
         frames++;
         if (ISLAND.bulky.some((b) => eye.y < b.top + 0.1 && Math.hypot(eye.x - b.x, eye.z - b.z) < b.r + 0.3)) inside++;
       }

@@ -49,16 +49,17 @@ export const floors = (weapon: ItemId | null) => (weapon && HEAVY.has(weapon) ? 
 
 const HELD = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 'held');
 
-export type SupplyKind = 'pile' | 'rack' | 'crate';
+export type SupplyKind = 'pile' | 'rack' | 'armoury' | 'crate';
 
-/** What lies in a heap on the grass, on the racks by the statue, or in a crate from the sky. */
+/** What lies in a heap on the grass, on the racks by the statue, in an armoury by the wall, or in a crate from the sky. */
 export function stock(r: Rng, kind: SupplyKind): ItemId[] {
   const odds: Record<SupplyKind, [Grade, number][]> = {
     pile: [['Common', 50], ['Uncommon', 34], ['Rare', 16]],
     rack: [['Uncommon', 60], ['Rare', 40]],
+    armoury: [['Common', 30], ['Uncommon', 45], ['Rare', 25]],
     crate: [['Rare', 40], ['Epic', 60]],
   };
-  const count = { pile: 3, rack: 5, crate: 3 }[kind];
+  const count = { pile: 3, rack: 5, armoury: 7, crate: 3 }[kind];
   return Array.from({ length: count }, () => {
     const grade = pickWeighted(r, odds[kind]);
     const all = HELD.filter((id) => ITEMS[id].grade === grade);
