@@ -3,10 +3,10 @@ import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
-import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, wayFromGate, type Cover } from './field';
+import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, wayFromGate, type Block, type Cover } from './field';
 
 /**
- * Paintball at Splatter Park. If everybody can be shared out evenly over five teams there are five, or else four, three or two.
+ * Paintball at the Paint Works. If everybody can be shared out evenly over five teams there are five, or else four, three or two.
  * The teams start in a circle round the field, everybody dashes from cover to cover, and one hit puts you out.
  * The last team with somebody left wins. No three.js in here.
  */
@@ -48,8 +48,9 @@ interface Fighter {
   goal: { x: number; z: number };
   /** Where they step out to when they shoot. */
   peek: { x: number; z: number };
-  /** The number of their cover, or -1. */
+  /** The number of their cover, or -1, and which part of it they are behind. */
   cover: number;
+  block: Block | null;
   foe: Fighter | null;
   /** How often they will shoot before they duck, and duck before they move. */
   shots: number; ducks: number;
@@ -134,7 +135,7 @@ export class Paintball implements Game {
     p.inTown = false;
     p.doing = 'waiting for the teams to be drawn';
     const f: Fighter = {
-      p, c: p.c, team: -1, alive: true, x, z, vx: 0, vz: 0, task: 'gather', until: 0, goal: { x, z }, peek: { x, z }, cover: -1, foe: null, shots: 0, ducks: 0,
+      p, c: p.c, team: -1, alive: true, x, z, vx: 0, vz: 0, task: 'gather', until: 0, goal: { x, z }, peek: { x, z }, cover: -1, block: null, foe: null, shots: 0, ducks: 0,
       splats: 0, firedAt: -Infinity, outAt: Infinity, by: null, pace: between(random, ...DASH), side: random() < 0.5 ? 1 : -1, stuck: 0,
       aim: this.host.skill(p.c, 'Weapons') / 1000, sly: this.host.skill(p.c, 'Stealth') / 1000,
     };
@@ -167,8 +168,9 @@ export class Paintball implements Game {
     const { x, z, angle } = baseOf(team, this.teams.length, this.r);
     // Side by side behind the base, in an arc that leaves room for the neighbours, in as many rows as it takes.
     const wide = Math.max(3, Math.min(22, Math.floor((((Math.PI * 2) / this.teams.length) * this.r * 0.62) / 1.05)));
+    // The first row is behind the fort, and any others in front of it.
     const row = Math.floor(i / wide), place = i % wide, along = Math.ceil(place / 2) * (place % 2 ? 1 : -1) * 1.05;
-    const turn = angle + along / this.r, out = Math.hypot(x - PARK.x, z - PARK.z) + 1 - row * 1.1;
+    const turn = angle + along / this.r, out = Math.hypot(x - PARK.x, z - PARK.z) + 1.5 - row * 1.1;
     f.goal = settle(PARK.x + Math.sin(turn) * out, PARK.z + Math.cos(turn) * out);
   }
 
@@ -406,13 +408,13 @@ export class Paintball implements Game {
 
   /** Finds a place on the far side of a cover from somebody, and where to step out from there to shoot at them. */
   private behind(f: Fighter, c: Cover, foe: Fighter) {
-    const { random } = this.host, block = c.blocks[Math.floor(random() * c.blocks.length)];
+    const { random } = this.host, block = (f.block = c.blocks[Math.floor(random() * c.blocks.length)]);
     const dx = block.x - foe.x, dz = block.z - foe.z, d = Math.hypot(dx, dz) || 1, room = block.r + 0.42;
     const aside = (random() - 0.5) * 0.9;
     const x = block.x + (dx / d) * room - (dz / d) * aside, z = block.z + (dz / d) * room + (dx / d) * aside;
     f.goal = settle(x, z);
     f.peek = f.goal;
-    if (c.h < TALL) return;
+    if (block.h < TALL) return;
     // Round the side of it, whichever is free.
     for (const k of random() < 0.5 ? [1, -1] : [-1, 1]) for (const out of [0.45, 1.6, 2.9]) {
       const px = block.x + (dx / d) * 0.35 - (dz / d) * k * (block.r + out), pz = block.z + (dz / d) * 0.35 + (dx / d) * k * (block.r + out);
@@ -462,7 +464,7 @@ export class Paintball implements Game {
       // Step out as far as it takes to get a clear shot at this one.
       if (inTheWay(f.peek.x, f.peek.z, o.x, o.z, TALL)) {
         const own = COVERS[f.cover];
-        if (!own || own.h < TALL) continue;
+        if (!own || f.block!.h < TALL) continue;
         this.behind(f, own, o);
         if (inTheWay(f.peek.x, f.peek.z, o.x, o.z, TALL)) { f.peek = peek; continue; }
       }
@@ -493,7 +495,7 @@ export class Paintball implements Game {
     // Past them on one side or the other, into the ground or whatever is there.
     const wide = safe ? between(random, -0.2, 0.2) : (random() < 0.5 ? 1 : -1) * between(random, 0.55, 1.5), far = d + between(random, 1.5, 7);
     const ex = f.x + ((lead.x - f.x) / d) * far - ((lead.z - f.z) / d) * wide, ez = f.z + ((lead.z - f.z) / d) * far + ((lead.x - f.x) / d) * wide;
-    const own = COVERS[f.cover]?.h < TALL ? 1.4 : 0;
+    const own = f.cover >= 0 && f.block!.h < TALL ? 1.4 : 0;
     // Over their own cover, but not over the one that the other hides behind.
     const sx = f.x + ((ex - f.x) / far) * own, sz = f.z + ((ez - f.z) / far) * own, wall = inTheWay(sx, sz, ex, ez, 0.9);
     const x = wall ? sx + (ex - sx) * wall.at : ex, z = wall ? sz + (ez - sz) * wall.at : ez;

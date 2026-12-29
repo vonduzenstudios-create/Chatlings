@@ -1,15 +1,16 @@
 import { makeRng } from '../../sim/rng';
 
 /**
- * Splatter Park: a round paintball field in the hills past Saltmere. What stands on it is always the same, so the rules,
- * the town plan, the cameras and the pictures can all work it out for themselves. No three.js in here.
+ * The Paint Works: a round paintball field in the yard of a ruined paint factory, in the hills past Saltmere. What stands
+ * on the field is always the same, so the rules, the town plan, the cameras and the pictures can all work it out for
+ * themselves. The factory round it is in sim/places/splatter.ts. No three.js in here.
  */
 
 export const PARK = {
-  name: 'Splatter Park', x: -300, z: -60,
-  /** As far out as anybody can play, and where the fence stands. */
+  name: 'The Paint Works', x: -300, z: -60,
+  /** As far out as anybody can play, and where the wall below the walkways stands. */
   r: 56, fence: 62,
-  /** Half the width of the gap in the fence, in the south. */
+  /** Half the width of the gate, in the south. */
   gap: 5,
 };
 
@@ -20,54 +21,90 @@ export const TEAMS = [
 
 /** Part of something to hide behind: a round piece of it, in the world. */
 export interface Block { x: number; z: number; r: number; h: number; cover: number }
-export interface Cover { model: string; x: number; z: number; yaw: number; h: number; blocks: Block[] }
+export interface Cover { /** Null for part of a fort, which is a single model. */ model: string | null; x: number; z: number; yaw: number; blocks: Block[] }
 
-/** What can stand there: its height, and the round pieces that it is made of, as x, z and radius. */
+/** What can stand there: the round pieces that it is made of, as x, z, radius and height. */
 const KINDS = {
-  paint_can: { h: 4.6, parts: [[0, 0, 1.75]] },
-  splat_bus: { h: 2.9, parts: [[0, -2.6, 1.3], [0, -0.9, 1.3], [0, 0.9, 1.3], [0, 2.6, 1.3]] },
-  wrecked_car: { h: 1.35, parts: [[0, -1, 0.85], [0, 0, 0.85], [0, 1, 0.85]] },
-  bunker_can: { h: 1.9, parts: [[0, 0, 0.7]] },
-  bunker_wedge: { h: 1.9, parts: [[0, 0, 0.85]] },
-  bunker_brick: { h: 1.3, parts: [[-0.6, 0, 0.5], [0, 0, 0.5], [0.6, 0, 0.5]] },
-  bunker_snake: { h: 1.05, parts: [[-1.8, 0, 0.5], [-0.9, 0, 0.5], [0, 0, 0.5], [0.9, 0, 0.5], [1.8, 0, 0.5]] },
-  tyre_stack: { h: 1.2, parts: [[0, 0, 0.5]] },
-  hay: { h: 1.2, parts: [[0, 0, 0.62]] },
-} satisfies Record<string, { h: number; parts: [number, number, number][] }>;
+  paint_can: [[0, 0, 1.75, 4.6]],
+  splat_bus: [[0, -2.6, 1.3, 2.9], [0, -0.9, 1.3, 2.9], [0, 0.9, 1.3, 2.9], [0, 2.6, 1.3, 2.9]],
+  paint_silo: [[0, 0, 1.35, 6.5]],
+  paint_vat: [[0, 0, 1.5, 2.5]],
+  forklift: [[0, -0.75, 0.75, 2.2], [0, 0.35, 0.75, 2.2]],
+  big_pipe: [[-2.2, 0, 1, 2.1], [-1.1, 0, 1, 2.1], [0, 0, 1, 2.1], [1.1, 0, 1, 2.1], [2.2, 0, 1, 2.1]],
+  brick_corner: [[-1.6, 0, 0.48, 2.7], [-0.8, 0, 0.48, 2.3], [0, 0, 0.48, 1.35], [0.8, 0, 0.48, 1.25], [1.6, 0, 0.48, 1.2]],
+  drum_stack: [[0, 0, 0.78, 1.9]],
+  tin_pile: [[-0.55, 0, 0.6, 1.3], [0.55, 0, 0.6, 1.3]],
+  conveyor: [[-2, 0, 0.55, 1.15], [-1, 0, 0.55, 1.15], [0, 0, 0.55, 1.15], [1, 0, 0.55, 1.15], [2, 0, 0.55, 1.15]],
+  tyre_stack: [[0, 0, 0.5, 1.2]],
+} satisfies Record<string, [x: number, z: number, r: number, h: number][]>;
 type Kind = keyof typeof KINDS;
 
 /** Nobody sees over anything higher than this. People crouch behind the rest, and shoot over the top of it. */
 export const TALL = 1.6;
 
-const cover = (model: Kind, x: number, z: number, yaw: number, n: number): Cover => {
-  const { h, parts } = KINDS[model], sin = Math.sin(yaw), cos = Math.cos(yaw);
-  return { model, x, z, yaw, h, blocks: parts.map(([px, pz, r]) => ({ x: x + px * cos + pz * sin, z: z - px * sin + pz * cos, r, h, cover: n })) };
+const cover = (model: Kind | null, parts: readonly (readonly [number, number, number, number])[], x: number, z: number, yaw: number, n: number): Cover => {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  return { model, x, z, yaw, blocks: parts.map(([px, pz, r, h]) => ({ x: x + px * cos + pz * sin, z: z - px * sin + pz * cos, r, h, cover: n })) };
 };
 
-/** Everything to hide behind, from the middle outwards: a landmark in the centre, and rings that get more and more places round it. */
+// --- The forts ---------------------------------------------------------------
+
+/** How far out people play, for more and more of them. Just inside each of these stands a ring of forts. */
+const FIELDS = [22, 31, 42, PARK.r];
+/** How far inside the edge of the field a base is. */
+const INSET = 3;
+
+/** The direction from the centre to a team's base, 0 in the south. They are spread evenly, and turned so that nobody's is in the way of the gate. */
+export const baseAngle = (team: number, teams: number) => (200 / 180 + (team / teams) * 2) * Math.PI;
+export const baseOf = (team: number, teams: number, r: number) => {
+  const angle = baseAngle(team, teams);
+  return { x: PARK.x + Math.sin(angle) * (r - INSET), z: PARK.z + Math.cos(angle) * (r - INSET), angle };
+};
+
+/** Two stacked tins with a wall between them, in the fort's own metres: +z looks at the middle of the field. */
+export const FORT = { tin: { x: 1.6, r: 0.72, h: 3.1 }, wall: { z: 0.35, h: 1.25 } };
+export interface Fort { x: number; z: number; yaw: number }
+/** They stand all year, wherever two, three, four or five teams can have a base. */
+export const FORTS: readonly Fort[] = (() => {
+  const out: Fort[] = [];
+  for (const r of FIELDS) for (const teams of [5, 4, 3, 2]) for (let i = 0; i < teams; i++) {
+    const { x, z, angle } = baseOf(i, teams, r);
+    if (!out.some((f) => Math.hypot(f.x - x, f.z - z) < 0.1)) out.push({ x, z, yaw: angle + Math.PI });
+  }
+  return out;
+})();
+
+/** Everything to hide behind: a landmark in the centre, the forts, and rings that get more and more places round it. */
 export const COVERS: readonly Cover[] = (() => {
   const r = makeRng(55), out: Cover[] = [];
+  const place = (model: Kind | null, parts: readonly (readonly [number, number, number, number])[], x: number, z: number, yaw: number) => out.push(cover(model, parts, x, z, yaw, out.length));
   const add = (model: Kind, x: number, z: number, yaw: number) => {
-    const c = cover(model, x, z, yaw, out.length);
+    const c = cover(model, KINDS[model], x, z, yaw, out.length);
     // The way in from the gate stays open.
     if (z > PARK.z && c.blocks.some((b) => Math.abs(b.x - PARK.x) < b.r + 1.8)) return;
     if (c.blocks.some((b) => out.some((o) => o.blocks.some((k) => Math.hypot(k.x - b.x, k.z - b.z) < k.r + b.r + 1.9)))) return;
     out.push(c);
   };
   add('paint_can', PARK.x, PARK.z, 0.5);
-  add('splat_bus', PARK.x - 15, PARK.z - 9, 0.55);
-  add('splat_bus', PARK.x + 27, PARK.z + 19, -0.9);
-  add('splat_bus', PARK.x + 8, PARK.z - 37, 1.35);
-  add('splat_bus', PARK.x - 34, PARK.z + 23, 2.2);
-  const often: [Kind, number][] = [['bunker_can', 0.2], ['bunker_wedge', 0.2], ['bunker_brick', 0.19], ['bunker_snake', 0.1], ['tyre_stack', 0.12], ['hay', 0.11], ['wrecked_car', 0.08]];
-  for (let ring = 10; ring < PARK.r - 1; ring += 6.4) {
-    const many = Math.round((Math.PI * 2 * ring) / 7), from = r() * 6;
+  const { tin, wall } = FORT;
+  for (const f of FORTS) {
+    for (const side of [-1, 1]) place(null, [[side * tin.x, 0, tin.r, tin.h]], f.x, f.z, f.yaw);
+    place(null, [-0.6, 0, 0.6].map((x) => [x, wall.z, 0.42, wall.h] as const), f.x, f.z, f.yaw);
+  }
+  add('splat_bus', PARK.x - 12, PARK.z - 6.5, 0.55);
+  add('splat_bus', PARK.x + 35, PARK.z + 6, -0.9);
+  add('splat_bus', PARK.x - 21, PARK.z + 41, 2.2);
+  // One tall one in each quarter.
+  for (let i = 0; i < 4; i++) { const a = 0.7 + (i * Math.PI) / 2, d = 23.5 + (i % 2) * 11; add('paint_silo', PARK.x + Math.sin(a) * d, PARK.z + Math.cos(a) * d, a); }
+  const often: [Kind, number][] = [['brick_corner', 0.2], ['big_pipe', 0.12], ['paint_vat', 0.1], ['drum_stack', 0.17], ['tin_pile', 0.17], ['conveyor', 0.1], ['forklift', 0.05], ['tyre_stack', 0.09]];
+  for (let ring = 7; ring < PARK.r - 1; ring += 4.3) {
+    const many = Math.round((Math.PI * 2 * ring) / 6), from = r() * 6;
     for (let i = 0; i < many; i++) {
       const a = from + (i / many) * Math.PI * 2 + (r() - 0.5) * (2 / ring), d = ring + (r() - 0.5) * 2.6;
       let luck = r();
       const model = (often.find(([, share]) => (luck -= share) < 0) ?? often[0])[0];
       // Broad ones lie across the way to the centre, more or less.
-      add(model, PARK.x + Math.sin(a) * d, PARK.z + Math.cos(a) * d, a + (r() - 0.5) * 1.1);
+      add(model, PARK.x + Math.sin(a) * d, PARK.z + Math.cos(a) * d, a + (r() - 0.5) * 1.1 + (r() < 0.5 ? Math.PI : 0));
     }
   }
   return out;
@@ -126,14 +163,10 @@ export const waitingAt = (() => {
   };
 })();
 
-/** How far out this many people play. They need room to run, but should also find each other. */
-export const fieldFor = (players: number) => Math.min(PARK.r, Math.max(22, 3.7 * Math.sqrt(players)));
-
-/** The direction from the centre to a team's base, 0 in the south. They are spread evenly, with the gate between two of them. */
-export const baseAngle = (team: number, teams: number) => ((team + 0.5) / teams) * Math.PI * 2;
-export const baseOf = (team: number, teams: number, r: number) => {
-  const angle = baseAngle(team, teams);
-  return { x: PARK.x + Math.sin(angle) * (r - 3), z: PARK.z + Math.cos(angle) * (r - 3), angle };
+/** How far out this many people play. They need room to run, but should also find each other. It is always a field with a ring of forts at its edge. */
+export const fieldFor = (players: number) => {
+  const wanted = 3.7 * Math.sqrt(players);
+  return FIELDS.find((r, i) => i === FIELDS.length - 1 || wanted < Math.sqrt(r * FIELDS[i + 1]))!;
 };
 
 /** Five teams if everybody can be shared out evenly, or else four, three or two. Null when it doesn't come out even with any of them. */

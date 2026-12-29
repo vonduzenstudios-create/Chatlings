@@ -155,15 +155,31 @@ export const MODELS = {
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
 
-  // Splatter Park, out past Saltmere. The gate has 8.4 m free between its posts. The net stands along x.
+  // The Paint Works, out past Saltmere. On the field: what people hide behind, and the forts of the teams.
   paint_can: { w: 4.6, d: 4.6, h: 4.2, solid: true },
   splat_bus: { w: 2.8, d: 7, h: 2.8, solid: true },
-  bunker_can: { w: 1.5, d: 1.5, h: 2, solid: true },
-  bunker_wedge: { w: 2, d: 2, h: 2.1, solid: true },
-  bunker_brick: { w: 2.1, d: 1, h: 1.3, solid: false },
-  bunker_snake: { w: 4.7, d: 1.1, h: 1.05, solid: false },
-  splat_net: { w: 4.2, d: 0.3, h: 3.7, solid: false },
-  splat_gate: { w: 11.4, d: 1, h: 6.3, solid: false },
+  paint_silo: { w: 2.8, d: 2.8, h: 6.5, solid: true },
+  paint_vat: { w: 3.4, d: 3.4, h: 2.9, solid: true },
+  forklift: { w: 1.5, d: 3.1, h: 2.2, solid: true },
+  big_pipe: { w: 7.3, d: 2.3, h: 2.2, solid: true },
+  brick_corner: { w: 4.1, d: 1.4, h: 2.7, solid: true },
+  drum_stack: { w: 1.7, d: 1.7, h: 1.9, solid: true },
+  tin_pile: { w: 2.4, d: 1.3, h: 1.3, solid: false },
+  conveyor: { w: 5.8, d: 1.1, h: 1.35, solid: false },
+  /** Its mast is much higher than what hides anybody behind it. */
+  fort: { w: 4.7, d: 1.6, h: 6.5, solid: true },
+  // The factory round the field, which is at +z of each of these. The gate faces the road, and has 9.8 m free.
+  works_walk: { w: 9.5, d: 7.4, h: 9.2, solid: true },
+  works_hall: { w: 22, d: 19.5, h: 16, solid: true },
+  works_gate: { w: 33, d: 7.4, h: 25.5, solid: true },
+  works_tin: { w: 32, d: 46, h: 43, solid: true },
+  works_chimney: { w: 7.6, d: 7.6, h: 44.2, solid: true },
+  works_tower: { w: 12.4, d: 12.4, h: 33, solid: true },
+  works_tins: { w: 15, d: 8.6, h: 14.9, solid: true },
+  works_tank: { w: 4.5, d: 4.9, h: 14.8, solid: true },
+  works_lid: { w: 18.8, d: 7, h: 18, solid: true },
+  works_brush: { w: 8.5, d: 9, h: 25, solid: true },
+  splat_net: { w: 4.2, d: 0.3, h: 5.7, solid: false },
   paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
 
   // The harbours and the shipyard. All of them have the water towards +z.
