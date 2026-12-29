@@ -2,28 +2,46 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { BEAT, FIELD, hauled, inWorld, lineup, out, ROPE_Y, SIDES, sway, type Lineup, type PullFacts, type SideId } from '../../games/pull/field';
+import { BEAT, FIELD, hauled, lineup, onField, out, ROPE_Y, SIDES, sway, type Lineup, type PullFacts, type SideId } from '../../games/pull/field';
+import { arcSeats, rowSeats, type Seat } from '../../sim/seats';
+import { BAY, BAYS, FIRST, HIGH, LOW, PIT, PIT_TURN, pitToWorld, ropeOver, STAND_PIECES, WEDGE, WEDGES, worldToPit } from '../../sim/titansPit';
+import { TITAN_EYES } from '../../../models/world/titans';
+import type { Audience } from '../audience';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
 
-/** The mud pit, which is there all year, the rope with its strands, the flags of the two sides, and all the mud that flies about. */
+/** The mud in the Titans' Pit, the rope with its strands, the flags of the two sides, and all the mud that flies about. The titans follow it with their eyes, and so do the stands. */
 
 const C = (hex: string) => new THREE.Color(hex);
 const MUD = [C('#5a3a20'), C('#6b4526'), C('#4a2e18')], SPLASH = [C('#8f6238'), C('#6b4526'), C('#a5784a')], DUST = [C('#a89066'), C('#8e9a5a')];
+const RUBBLE = [C('#c4c2b2'), C('#a3a89c')];
 const HEMP = [C('#ecd3a0'), C('#b98f56')];
 /** The wallow when nobody is using it, and before the first people have come. */
 const AT_REST = { half: 4.4, wide: 5.6 }, FEW = 12;
 /** How far below the hands the rope lies on the ground. */
 const DOWN = ROPE_Y - 0.12;
-/** Flags for each team. They stand along the north side, because the cameras are mostly to the south. */
+/** Flags for each team. They stand along the east side, because the cameras are mostly in the west. */
 const FLAGS = 7;
 /** Splashes a second at the most, and for each person who is dragged. */
 const MOST = 480, EACH = 12, CLODS = 260;
+
+/** How far the mark on the titans' own rope goes to either side when a round is won. */
+const TELLS = 11;
+/** Light in the eyes of a titan while nothing is on: next to none by day, embers at night. */
+const EMBERS = [0.06, 0.4];
 
 const softly = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 
 export class PullView implements GameView {
   readonly object = new THREE.Group();
+  /** Everything that is measured along the rope: x is along it, z across. */
+  private field = new THREE.Group();
+  private sign: THREE.Mesh;
+  private eyes = ([0, 1] as const).map((side) => new Eyes(side));
+  /** The spectators who are for each side. */
+  private stands: number[];
+  private told = 0;
+  private won = -Infinity;
   private mud = new THREE.Mesh(wallow(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true }));
   private rope = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map: twist(), roughness: 0.9 }));
   private marker = new THREE.Mesh(ribbon(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
@@ -40,9 +58,15 @@ export class PullView implements GameView {
   private dusty = 0;
   private inside = new Set<number>();
 
-  constructor() {
-    this.object.add(this.mud, this.rope, this.marker, this.poles, this.cloths, this.puffs.object, this.clods.object);
-    this.mud.position.set(FIELD.x, 0, FIELD.z);
+  constructor(private audience: Audience) {
+    this.field.position.set(FIELD.x, 0, FIELD.z);
+    this.field.rotation.y = PIT_TURN;
+    // The same mark again, many times as large, on the rope between the titans. The whole pit can see from it who is ahead.
+    this.sign = new THREE.Mesh(this.marker.geometry, this.marker.material);
+    this.sign.scale.setScalar(6.6);
+    this.field.add(this.mud, this.rope, this.marker, this.poles, this.cloths, this.sign);
+    this.object.add(this.field, this.puffs.object, this.clods.object, ...this.eyes.map((e) => e.object));
+    this.stands = ([0, 1] as const).map((side) => audience.add(seatsOf(side), { full: 0.82, colors: [SIDES[side].color, SIDES[side].color, SIDES[side].dark, '#f3ead6'], seed: 40 + side }));
     this.mud.receiveShadow = this.poles.castShadow = this.cloths.castShadow = this.rope.castShadow = this.rope.receiveShadow = this.marker.castShadow = true;
     this.cloths.frustumCulled = this.poles.frustumCulled = false;
     for (let i = 0; i < FLAGS * 2; i++) this.cloths.setColorAt(i, C(SIDES[(i % 2) as SideId].color));
@@ -64,6 +88,7 @@ export class PullView implements GameView {
     const facts = game?.facts as PullFacts | null | undefined;
     if (!!game !== this.rope.visible) {
       this.show(!!game);
+      for (const stand of this.stands) this.audience.fill(stand, game ? 1 : 0);
       this.along = 0;
       this.height = -DOWN;
       this.inside.clear();
@@ -76,10 +101,38 @@ export class PullView implements GameView {
     this.mud.scale.set(this.size.half, 1, this.size.wide);
     this.puffs.update(time, night);
     this.clods.update(dt);
+    this.react(dt, time, game, facts ?? null, night);
     if (!game) return;
     this.pull(dt, time, game, facts ?? null);
     this.fly(time);
     if (facts) this.spray(dt, time, game, people);
+  }
+
+  /** The titans and the stands take sides. */
+  private react(dt: number, time: number, game: GameStatus | null, facts: PullFacts | null, night: number) {
+    const need = this.plan!.need, part = game?.part, lost = facts?.drag && (part === 'drag' || part === 'mud') ? facts.drag.loser : null;
+    // From -1, when the north is winning, to 1.
+    const ahead = lost !== null ? -out(lost) : facts && part === 'pull' ? Math.min(1, Math.max(-1, this.along / need)) : 0;
+    this.told += (ahead - this.told) * softly(dt, 0.7);
+    const at = this.told * TELLS;
+    this.sign.position.set(at, ropeOver(at), 0);
+    this.sign.rotation.x = 0.07 * Math.sin(time * 1.3);
+    for (const side of [0, 1] as const) {
+      const mine = ahead * out(side), wins = lost !== null && lost !== side;
+      const excited = !game || game.stage === 'gathering' ? 0.16 : wins ? 1 : lost === side ? 0.08 : part === 'pull' ? 0.5 + 0.45 * mine : part === 'ready' ? 0.55 : 0.34;
+      this.audience.cheer(this.stands[side], excited);
+      const idle = EMBERS[0] + (EMBERS[1] - EMBERS[0]) * night;
+      this.eyes[side].update(dt, time, !game ? idle : wins ? 1.5 : lost === side ? 0 : part === 'pull' ? Math.max(0.06, 0.45 + 0.9 * mine) : 0.45);
+    }
+    // The one that has won shakes the dust of ages off its shoulders.
+    if (lost !== null && part === 'drag' && this.won !== game!.partAt) {
+      this.won = game!.partAt;
+      const way = -out(lost);
+      for (let i = 0; i < 90; i++) {
+        const { x, z } = pitToWorld(way * (PIT.titan + 14 + Math.random() * 6), (Math.random() - 0.5) * 27);
+        this.puffs.add({ x, y: 25 + Math.random() * 12, z }, { x: (Math.random() - 0.5) * 2, y: -1 - Math.random() * 2, z: -way * Math.random() * 3 }, RUBBLE[i % 2], 0.55, time + Math.random() * 1.6, 1.8 + Math.random() * 1.6, 2 + Math.random() * 3, 1.5);
+      }
+    }
   }
 
   /** Puts the rope where people's hands are. On the stream's page news comes twice a second, so it is worked out in between. */
@@ -95,8 +148,8 @@ export class PullView implements GameView {
     this.height += ((held ? 0 : -DOWN) - this.height) * softly(dt, held ? 0.25 : 0.18);
     // It hums when both sides are on it.
     const hum = part === 'pull' ? 0.012 * Math.sin(time * 47) : 0;
-    this.rope.position.set(FIELD.x + this.along, this.height + hum, FIELD.z);
-    this.marker.position.set(FIELD.x + this.along, ROPE_Y + this.height + hum, FIELD.z);
+    this.rope.position.set(this.along, this.height + hum, 0);
+    this.marker.position.set(this.along, ROPE_Y + this.height + hum, 0);
     this.marker.scale.setScalar(1 + this.plan!.lanes * 0.05);
     this.marker.rotation.x = 0.12 * Math.sin(time * 3.1) + 0.1 * Math.sin((time / BEAT) * Math.PI * 2);
   }
@@ -105,7 +158,7 @@ export class PullView implements GameView {
     const { front, deep, mud } = this.plan!;
     for (let i = 0; i < FLAGS * 2; i++) {
       const side = (i % 2) as SideId, n = i >> 1;
-      const { x, z } = inWorld(out(side) * (front + ((n + 0.5) / FLAGS) * Math.max(8, deep + 2)), -(mud.wide + 1.2));
+      const x = out(side) * (front + ((n + 0.5) / FLAGS) * Math.max(8, deep + 2)), z = -(mud.wide + 1.2);
       this.poles.setMatrixAt(i, PLACE.makeTranslation(x, -0.05, z));
       this.cloths.setMatrixAt(i, PLACE.makeRotationY(0.35 * Math.sin(time * 2.3 + i * 1.9) + 0.15 * Math.sin(time * 5.7 + i)).setPosition(x, -0.05, z));
     }
@@ -117,7 +170,7 @@ export class PullView implements GameView {
     const { half, wide } = this.plan!.mud, going: Person[] = [], digging: Person[] = [];
     for (const p of people) {
       if (!p.inEvent || !p.visible) continue;
-      const a = Math.abs(p.x - FIELD.x), inMud = a < half - 0.2 && Math.abs(p.z - FIELD.z) < wide;
+      const at = onField(p.x, p.z), inMud = Math.abs(at.along) < half - 0.2 && Math.abs(at.across) < wide;
       const falls = p.pose === 'slide' || p.pose === 'tumble';
       if (inMud && falls && p.speed > 0.8) going.push(p);
       if (inMud && falls && !this.inside.has(p.id)) {
@@ -130,8 +183,8 @@ export class PullView implements GameView {
     for (; going.length && this.owed >= 1; this.owed--) this.splash(going[Math.floor(Math.random() * going.length)], time, 1, 0.75);
     this.dusty = Math.min(20, this.dusty + dt * Math.min(90, digging.length * (part === 'drag' ? 3 : 0.7)));
     for (; digging.length && this.dusty >= 1; this.dusty--) {
-      const p = digging[Math.floor(Math.random() * digging.length)], way = p.yaw > 0 ? 1 : -1;
-      this.puffs.add({ x: p.x + way * 0.3, y: 0.1, z: p.z }, { x: way * (0.4 + Math.random()), y: 0.5 + Math.random() * 0.6, z: Math.random() - 0.5 }, DUST[Math.floor(Math.random() * 2)], 0.4, time, 0.7 + Math.random() * 0.5, 0.5 + Math.random() * 0.4);
+      const p = digging[Math.floor(Math.random() * digging.length)], ahead = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) }, speed = 0.4 + Math.random(), aside = Math.random() - 0.5;
+      this.puffs.add({ x: p.x + ahead.x * 0.3, y: 0.1, z: p.z + ahead.z * 0.3 }, { x: ahead.x * speed + ahead.z * aside, y: 0.5 + Math.random() * 0.6, z: ahead.z * speed - ahead.x * aside }, DUST[Math.floor(Math.random() * 2)], 0.4, time, 0.7 + Math.random() * 0.5, 0.5 + Math.random() * 0.4);
     }
   }
 
@@ -144,6 +197,71 @@ export class PullView implements GameView {
       else this.clods.throw(at, go, 0.05 + Math.random() * 0.1 * size);
     }
   }
+}
+
+/** The two eyes of a titan, with a glow round them. */
+class Eyes {
+  readonly object = new THREE.Group();
+  private light: THREE.MeshBasicMaterial;
+  private glow: THREE.SpriteMaterial;
+  private color: THREE.Color;
+  private strength = 0;
+
+  constructor(side: SideId) {
+    this.color = C(side ? '#8ec2ff' : '#ffb45e');
+    this.light = new THREE.MeshBasicMaterial({ fog: false });
+    this.glow = new THREE.SpriteMaterial({ map: halo(), color: C(SIDES[side].color), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+    const { x, z } = pitToWorld(out(side) * PIT.titan, 0);
+    this.object.position.set(x, 0, z);
+    this.object.rotation.y = side ? Math.PI : 0;
+    for (const [ex, ey, ez] of TITAN_EYES) {
+      const eye = new THREE.Mesh(EYE, this.light), glow = new THREE.Sprite(this.glow);
+      eye.position.set(ex, ey, ez);
+      glow.position.set(ex, ey, ez + 0.9);
+      glow.scale.setScalar(7);
+      this.object.add(eye, glow);
+    }
+  }
+
+  update(dt: number, time: number, wanted: number) {
+    this.strength += (wanted - this.strength) * softly(dt, wanted > this.strength ? 0.3 : 0.9);
+    const s = this.strength * (1 + 0.08 * Math.sin(time * 5.3));
+    this.light.color.set('#20292b').lerp(this.color, Math.min(1, s * 1.8));
+    this.glow.opacity = Math.min(1, Math.max(0, s - 0.1) * 0.95);
+  }
+}
+const EYE = new THREE.SphereGeometry(1, 12, 8).scale(0.72, 0.4, 0.3);
+
+/** A soft round spot of light. */
+function halo(): THREE.DataTexture {
+  const S = 64, data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const k = Math.max(0, 1 - Math.hypot(x - S / 2 + 0.5, y - S / 2 + 0.5) / (S / 2));
+    data.set([255, 255, 255, 255 * k ** 2.6], (y * S + x) * 4);
+  }
+  const map = new THREE.DataTexture(data, S, S);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+/** Every seat on one side's half of the stands, but not the steps between them. */
+function seatsOf(side: SideId): Seat[] {
+  const seats: Seat[] = [];
+  for (const [tier, way] of [[HIGH, -1], [LOW, 1]] as const) {
+    const rows = { y: tier.y, rows: tier.rows, rise: tier.rise, deep: tier.deep }, yaw = STAND_PIECES.find((p) => p.end === 0 && p.across * way > 0)!.yaw;
+    for (let i = 0; i < BAYS; i++) {
+      const middle = -PIT.straight + (i + 0.5) * BAY - way * 0.55;
+      seats.push(...rowSeats({ ...pitToWorld(middle, way * (PIT.half + FIRST - 0.1)), yaw, wide: BAY - 1.4, ...rows }));
+    }
+    for (const end of [-1, 1]) {
+      // The middle of the bend, and the angles in the world that it goes between.
+      const from = Math.atan2(-way, 0), to = Math.atan2(-way * Math.cos(WEDGE * WEDGES), end * Math.sin(WEDGE * WEDGES)), turn = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+      seats.push(...arcSeats({ ...pitToWorld(end * PIT.straight, 0), r: PIT.half + FIRST - 0.1, from: Math.min(from, from + turn) + 0.02, to: Math.max(from, from + turn) - 0.02, ...rows }));
+    }
+  }
+  const reach = PIT.straight + PIT.half + 20;
+  return seats.map((s) => ({ s, along: worldToPit(s.x, s.z).along })).filter(({ along }) => along * out(side) > 0).map(({ s, along }) => ({ ...s, along: (along + reach) / (reach * 2) }));
 }
 
 /** Lumps of mud that fly up and come down again. */

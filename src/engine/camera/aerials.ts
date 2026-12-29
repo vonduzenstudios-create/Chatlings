@@ -37,6 +37,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-harbour', seconds: 13, fov: 46, eye: [V(204, 15, 122), V(176, 13, 108), V(146, 16, 104), V(104, 26, 100)], at: [V(158, 3, 60), V(142, 4, 62), V(122, 3, 62), V(106, 2, 54)] },
   // Over the bulls' field, with the town behind it.
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
+  // In from the harbour towards the two titans and the rope between them, and along the pit.
+  { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(118, 24, 62), V(122, 27, 22), V(130, 32, -16), V(140, 40, -56)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
   // Along the railway to the mine, high up, with the town far below at the end.
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
 ];

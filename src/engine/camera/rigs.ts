@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POST } from '../sim/crowField';
 import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
+import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
 import { BRIDGE, SITES } from '../sim/sites';
@@ -217,8 +218,8 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
 /** Measured from the middle of Gramophone Green. */
 const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.green.y + y, PLOTS.green.z + z);
 
-/** Measured from the middle of the mud pit. */
-const U = (x: number, y: number, z: number): Vec3 => V(PLOTS.pit.x + x, PLOTS.pit.y + y, PLOTS.pit.z + z);
+/** In the Titans' Pit: metres to the south of its middle, up, and to the west. */
+const U = (along: number, y: number, across: number): Vec3 => ({ ...pitToWorld(along, across), y });
 
 /** Measured from the middle of the meadow. */
 const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
@@ -348,8 +349,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
   ],
   pit: [
-    { from: { eye: U(-26, 11, 27), at: U(0, 0, 0) }, to: { eye: U(-12, 5, 15), at: U(0, 0, -1) } },
-    { from: { eye: U(20, 8, 20), at: U(0, 0, 0) }, to: { eye: U(10, 3.5, 11), at: U(-1, 0, -2) } },
+    // Over the low side with both titans in the picture, up at the one in the north from between the feet of the other, and out of the mud.
+    { from: { eye: U(14, 34, 82), at: U(0, 15, 0) }, to: { eye: U(4, 25, 60), at: U(0, 15, 0) } },
+    { from: { eye: U(47, 3, 2), at: U(-54, 16, 0) }, to: { eye: U(34, 4, 4), at: U(-54, 22, 0) } },
+    { from: { eye: U(-4, 3, 16), at: U(40, 14, -4) }, to: { eye: U(-10, 6, 15), at: U(54, 23, 0) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

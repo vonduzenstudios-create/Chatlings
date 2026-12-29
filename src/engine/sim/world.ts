@@ -8,6 +8,7 @@ import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { PASTURE } from './pasture';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
+import { pitBlockers } from './titansPit';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
@@ -439,7 +440,7 @@ export function makeWorld(seed = 7): World {
   link(east[7], toShipyard);
   // And, in the west, the obstacle course.
   for (const n of [westwards[7], westwards[8]]) link(n, toGauntlet);
-  link(east[8], toPit);
+  for (const n of [east[8], east[9]]) link(n, toPit);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
@@ -600,6 +601,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
 const steepAt = (x: number, z: number) => Math.hypot(groundHeight(x + 1, z) - groundHeight(x - 1, z), groundHeight(x, z + 1) - groundHeight(x, z - 1)) / 2;
 
 function toBlocker(p: Placement): Blocker[] {
+  if (p.model.startsWith('titan_') || p.model.startsWith('pit_stand')) return pitBlockers(p);
   const m = MODELS[p.model as ModelId];
   const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
   // Miners stand close to all sides of the front, so only its middle counts.

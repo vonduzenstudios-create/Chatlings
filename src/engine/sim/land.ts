@@ -6,6 +6,7 @@ import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
+import { PIT, pitGround } from './titansPit';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -27,7 +28,6 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
-const PIT = onItsOwn(PLOTS.pit, 26);
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
@@ -41,13 +41,12 @@ const FLATS: Flat[] = [
   onItsOwn(PLOTS.crowfield, 22),
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
-  PIT,
 ];
 
 /** Peaks: where, how high, and how far they reach. */
 const PEAKS: [x: number, z: number, h: number, r: number][] = [
   [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [186, -214, 70, 78], [-52, -262, 48, 80],
-  [206, -146, 52, 66], [-124, -236, 34, 84], [214, -78, 34, 62], [-204, -152, 26, 78], [250, -262, 60, 90], [-226, -58, 20, 70],
+  [206, -146, 52, 66], [-124, -236, 34, 84], [214, -78, 19, 62], [-204, -152, 26, 78], [250, -262, 60, 90], [-226, -58, 20, 70],
 ];
 
 const outside = (f: Flat, x: number, z: number) => Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
@@ -92,6 +91,7 @@ function mainland(x: number, z: number): number {
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   const hill = hillAt(x, z);
   if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
+  h = pitGround(x, z, h, GRASS);
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
@@ -101,7 +101,7 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
-  // It passes close to the mud pit, which has to stay level right up to its corner.
-  if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
+  // It passes close to the Titans' Pit, whose floor has to stay level.
+  if (rail && x > PIT.x - PIT.half - 8) h = lerp(GRASS, h, smooth(0, 6, PIT.x - PIT.half - x));
   return h;
 }
