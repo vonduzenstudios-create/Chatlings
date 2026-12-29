@@ -1,6 +1,6 @@
 import { MODELS } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
-import type { GameHost, Player } from '../games/game';
+import type { GameHost, GameRules, Player } from '../games/game';
 import type { Character } from '../sim/character';
 import { SEAT } from '../sim/world';
 import { BUS_STOPS, FLEET, type BusStopId } from './roads';
@@ -45,11 +45,13 @@ export class Buses {
   private booked = 0;
   private aboard: number[] = [];
   private spread = 0;
+  private inside: NonNullable<GameRules['way']> = () => [];
 
   constructor(private host: Pick<GameHost, 'time' | 'random' | 'send' | 'stride' | 'put' | 'wayTo' | 'world'>) {}
 
   /** Buses that get people to this stop in time for an event that starts at `start`. */
-  open(stop: BusStopId, start: number) {
+  open(stop: BusStopId, start: number, inside: GameRules['way'] = () => []) {
+    this.inside = inside;
     this.trip = planTrip(stop, start - BUS_TIMING.early);
     this.seats = Array.from({ length: FLEET }, () => SEATS.map(() => null));
     this.aboard = Array.from({ length: FLEET }, () => 0);
@@ -106,8 +108,10 @@ export class Buses {
     p.place = '';
     p.visible = true;
     if (this.host.time < trip!.there) this.board(p, false);
-    else this.host.send(p, null, [...[...BUS_STOPS[trip!.stop].way].reverse(), this.doorOf(p.bus!.bus)], RUN / p.c.walkSpeed);
+    else this.host.send(p, null, [...[...BUS_STOPS[trip!.stop].way, ...this.past(p.c.x, p.c.z)].reverse(), this.doorOf(p.bus!.bus)], RUN / p.c.walkSpeed);
   }
+
+  private past(x: number, z: number): Vec3[] { return this.inside(x, z).map((at) => ({ ...at, y: 0 })); }
 
   private board(p: Player, upstairs: boolean) {
     const b = p.bus!, row = this.seats[b.bus];
@@ -154,7 +158,7 @@ export class Buses {
         b.phase = 'off';
         if (b.home) return true;
         const { x, y, z } = p.meet, way = BUS_STOPS[trip.stop].way.map((w) => ({ ...w, x: w.x + (host.random() - 0.5) * 3 }));
-        host.send(p, null, [...way, { x, y, z }], (RUN / p.c.walkSpeed) * (0.92 + host.random() * 0.16));
+        host.send(p, null, [...way, ...this.past(x, z), { x, y, z }], (RUN / p.c.walkSpeed) * (0.92 + host.random() * 0.16));
         return false;
       }
       case 'off': {

@@ -23,9 +23,13 @@ const ALIASES: Record<string, CommandName> = {
   healing: 'heal', medic: 'heal', doctor: 'heal', nurse: 'heal', clinic: 'heal', heals: 'heal',
   sleep: 'home', rest: 'home',
   fight: 'arena',
+  paint: 'paintball', paintballs: 'paintball', paintballing: 'paintball', splat: 'paintball', splatter: 'paintball',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   bull: 'bulls', bullrun: 'bulls', stampede: 'bulls',
+  gauntlets: 'gauntlet', gantlet: 'gauntlet', guantlet: 'gauntlet', obstacle: 'gauntlet', obstacles: 'gauntlet', wallop: 'gauntlet',
+  tomatoes: 'tomato', tomatina: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
+  statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 
 const LOOKUP = new Map<string, CommandName>([

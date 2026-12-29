@@ -5,6 +5,7 @@ import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
 import * as A from './arena';
 import * as Air from './airship';
+import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
 import * as Q from './harbour';
@@ -17,6 +18,7 @@ import * as N from './nature';
 import * as T from './projects';
 import * as P from './props';
 import * as Y from './scrapyard';
+import * as Splat from './splatter';
 import * as S from './square';
 import * as Trade from './trade';
 import * as V from './vehicles';
@@ -42,6 +44,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
+const inflated = (r: Rng) => ({ primary: r.pick(Splat.INFLATED) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
 
 /** How to build and colour each model in the catalogue. */
@@ -115,6 +118,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stump_big: { build: F.bigStump },
   log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy },
+  hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }) },
+  pumpkin: { build: Crow.pumpkin, variants: 2 },
   rock: { build: N.rock, variants: 4 },
   boulder: { build: N.boulder, variants: 3 },
   ore_rock: { build: N.oreRock, variants: 4 },
@@ -157,6 +162,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   yard_ground: { build: Y.yardGround, shadow: false },
   scrap_heap: { build: Y.scrapHeap },
+  paint_can: { build: Splat.paintCan },
+  splat_bus: { build: Splat.splatBus, variants: 2, tints: (r) => ({ primary: r.pick([0xf0b63a, 0xe9e2cf]) }) },
+  bunker_can: { build: Splat.bunkerCan, variants: 4, tints: inflated },
+  bunker_wedge: { build: Splat.bunkerWedge, variants: 4, tints: inflated },
+  bunker_brick: { build: Splat.bunkerBrick, variants: 4, tints: inflated },
+  bunker_snake: { build: Splat.bunkerSnake, variants: 3, tints: inflated },
+  splat_net: { build: Splat.splatNet, variants: 5, shadow: false },
+  splat_gate: { build: Splat.splatGate },
+  paint_splat: { build: Splat.paintSplat, variants: 4, tints: (r) => ({ primary: r.pick(Splat.DRIED) }), shadow: false },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
   wrecked_car: { build: Y.wreckedCar, variants: 2, tints: (r) => ({ primary: r.pick([0x5f8f96, 0xc48a3f, 0x8a9c6b]) }) },
   scrap_fence: { build: Y.scrapFence, variants: 4 },

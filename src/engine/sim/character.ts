@@ -5,7 +5,7 @@ import type { Care } from '../heal/clinic';
 import type { Cooking } from './cooking';
 import type { Sailor } from '../sea/sailor';
 import type { Work } from './smithing';
-import type { Player } from '../games/game';
+import type { Dress, Player } from '../games/game';
 import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
 import type { Summon } from '../taming/summons';
@@ -152,6 +152,8 @@ export interface Character {
   show: ShowOff | null;
   /** Celebrating something that just happened. */
   cheerUntil: number;
+  /** What a game has left on them, such as mud. It isn't saved. */
+  stained: (Dress & { until: number }) | null;
   /** Set while they are away in the arena. Their life in town waits, and the battle moves them. */
   arena: Fighter | null;
   /** Set while they take part in a game such as hide and seek, which moves them. */

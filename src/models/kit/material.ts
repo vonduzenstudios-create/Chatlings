@@ -35,6 +35,7 @@ uniform float uNight;
 varying vec4 vPaint;
 varying vec3 vLit;
 varying float vFlash;
+varying vec4 vStain;
 ${DATA_GLSL}
 mat3 turnY( float a ) { float s = sin( a ), c = cos( a ); return mat3( c, 0., -s, 0., 1., 0., s, 0., c ); }
 `;
@@ -109,7 +110,7 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), unused
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), how much tomato is on them
 mat4x3 skin;
 {
   #ifdef FAR
@@ -214,6 +215,35 @@ varying float vFlash;
 uniform float uNight;
 `;
 
+/** Splats stay where they are on the body, however it moves, and are different for everybody. Eyes and mouths stay clear. */
+const STAINED = /* glsl */ `
+{ int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), b >= 16 && b <= 18 ? 0. : iBody.w ); }`;
+
+/** Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1. */
+const SPLATS = /* glsl */ `
+float pulp = 0.;
+if ( vStain.w > .01 ) {
+  vec3 at = vStain.xyz * vec3( 5.2, 5.2, 5.2 ), cell = floor( at - .5 );
+  float seeds = 0., thick = 0.;
+  for ( int i = 0; i < 8; i++ ) {
+    vec3 c = cell + vec3( i & 1, ( i >> 1 ) & 1, ( i >> 2 ) & 1 );
+    vec3 h = fract( sin( vec3( dot( c, vec3( 127.1, 311.7, 74.7 ) ), dot( c, vec3( 269.5, 183.3, 246.1 ) ), dot( c, vec3( 113.5, 271.9, 124.6 ) ) ) ) * 43758.5453 );
+    float own = fract( h.x * 7.3 + h.y * 3.1 );
+    if ( own > vStain.w * .95 ) continue;
+    vec3 off = at - c - .25 - h * .5;
+    float round = length( off ) + .09 * sin( atan( off.y, off.x + off.z ) * 5. + h.z * 30. );
+    float size = .36 + .42 * vStain.w * ( .6 + .4 * h.z );
+    float here = 1. - smoothstep( size - .05, size + .03, round );
+    thick = max( thick, here * ( 1. - round / size ) );
+    pulp = max( pulp, here );
+    seeds = max( seeds, here * ( 1. - smoothstep( .05, .08, length( off - ( h.zxy - .5 ) * .34 ) ) ) );
+    seeds = max( seeds, here * ( 1. - smoothstep( .05, .08, length( off - ( h.yzx - .5 ) * .5 ) ) ) );
+  }
+  vec3 red = mix( vec3( .8, .075, .024 ), vec3( .62, .03, .014 ), thick );
+  diffuseColor.rgb = mix( diffuseColor.rgb, mix( red, vec3( .95, .62, .16 ), seeds * .85 ), pulp );
+}
+`;
+
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
 const WEATHER = /* glsl */ `
 vSnow = -1.;
@@ -255,14 +285,14 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       .replace(
         '#include <beginnormal_vertex>',
         `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * ( mTurn * normal ) )'};
-        vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};\n${PAINT}${kind === 'world' ? WEATHER : ''}`,
+        vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};${kind === 'people' ? STAINED : ''}\n${PAINT}${kind === 'world' ? WEATHER : ''}`,
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     sh.fragmentShader =
-      FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : '') +
+      FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : 'varying vec4 vStain;\n') +
       sh.fragmentShader
-        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : 'diffuseColor.rgb = vPaint.rgb;')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( roughness, .28, vPaint.a );')
+        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix( roughness, .28, ${kind === 'people' ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} );`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));
   };

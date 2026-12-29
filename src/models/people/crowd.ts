@@ -132,7 +132,7 @@ export class PeopleCrowd implements Crowd {
       ...BEARD_STYLES.map((beard) => ({ beard })), ...GLASSES_STYLES.map((glasses) => ({ glasses })),
     ].map((one) => ({ appearance: { ...plain, ...one }, gear: none }));
     for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
-    for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box', 'medic-bag'] as const) looks.push({ appearance: plain, gear: none, tool });
+    for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat'] as const) looks.push({ appearance: plain, gear: none, tool });
     for (const pack of GOODS_IDS) looks.push({ appearance: plain, gear: none, pack });
     // Every way that a hat can press on every kind of hair.
     const hats = new Map((Object.keys(SHAPES.hat) as ItemId[]).map((id) => [hatRim(id), id]));
@@ -164,6 +164,7 @@ export class PeopleCrowd implements Crowd {
     const i = this.free.pop() ?? this.people.length;
     this.place.ensure(i + 1);
     this.look.ensure(i + 1);
+    this.setStain(i, 0);
     // Everybody starts somewhere else in the animation, so crowds never move in step.
     const start = ((i * 0.618034) % 1) * CLIPS.idle.seconds;
     this.people[i] = { outfit: this.dress(i, look), visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
@@ -186,6 +187,12 @@ export class PeopleCrowd implements Crowd {
   setFlash(i: number, flash: number) {
     const o = this.place.offset(i, 2);
     this.place.data[o + 1] = flash;
+    this.place.touch(i);
+  }
+
+  /** Changes how much tomato is on someone, 0 to 1. */
+  setStain(i: number, stain: number) {
+    this.place.data[this.place.offset(i, 2) + 3] = stain;
     this.place.touch(i);
   }
 
@@ -227,7 +234,7 @@ export class PeopleCrowd implements Crowd {
     paint(1, a.hairColor);
     paint(2, a.topColor);
     paint(3, a.legsColor);
-    paint(4, 0xf2bd3e);
+    paint(4, look.paint ?? 0xf2bd3e);
     // Slots for the far-away body: the main colour of each garment.
     paint(5, gear.top ? mainColour('top', gear.top) : a.topColor);
     paint(6, gear.legs ? mainColour('legs', gear.legs) : a.legsColor);
@@ -235,7 +242,7 @@ export class PeopleCrowd implements Crowd {
     const o = this.place.offset(i, 1);
     this.place.data[o + 3] = size(HEIGHTS, a.height, 1);
     // A cardboard box is the same whoever is in it.
-    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), 0);
+    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), this.place.data[o + 7]);
 
     const held = worn('held');
     return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };

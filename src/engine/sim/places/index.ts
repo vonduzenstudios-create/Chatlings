@@ -2,14 +2,18 @@ import { PLOTS, type Plot } from '../plots';
 import { buildBusStation, buildGreen } from './buses';
 import { buildForge } from './forge';
 import { buildForest } from './forest';
+import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
 import { buildClinic } from './clinic';
+import { buildCrowField } from './crowField';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
+import { buildPit } from './pit';
 import { buildScrapyard } from './scrapyard';
+import { buildSplatterPark } from './splatter';
 import { buildShipyard } from './shipyard';
 import { buildTradePost } from './tradePost';
 import { buildBarleywick, buildSaltmere } from './villages';
@@ -36,4 +40,8 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.skytower, build: buildSkyTower },
   { plot: PLOTS.busstation, build: buildBusStation },
   { plot: PLOTS.green, build: buildGreen },
+  { plot: PLOTS.gauntlet, build: buildGauntlet },
+  { plot: PLOTS.crowfield, build: buildCrowField },
+  { plot: PLOTS.splatter, build: buildSplatterPark },
+  { plot: PLOTS.pit, build: buildPit },
 ];

@@ -71,6 +71,11 @@ export type Clip =
   | 'quench'
   /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
+  /**
+   * In the tomato fight. `slump` sits on the ground with the legs out, and `lob` throws from there: it leaves the hand after 0.42 s.
+   * `scoop` picks things up with both hands, over and over, and `scrub` is a wash while standing in water.
+   */
+  | 'slump' | 'lob' | 'scoop' | 'scrub'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
   /** Walking bent forward under a trade pack, with both hands on its straps. Speed 1 is 1.3 m/s. */
@@ -92,6 +97,8 @@ export type Clip =
    * goes off at 1 s. `found` (once, 1.2 s) is a jump with fright, then slumped shoulders. `net` (once, 1 s) lands at 0.55 s.
    */
   | 'count' | 'sneeze' | 'found' | 'net'
+  /** Statues: `STATUES` silly positions, a second each, with no way from one to the next. Hold it in the middle of one, at speed 0. */
+  | 'statue'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
   /**
@@ -108,10 +115,20 @@ export type Clip =
    */
   | 'strut' | 'plop' | 'bumped'
   /**
+   * Tug of war, facing the other side, with a rope 0.92 m up and 0.34 m to their right, or to their left. `heave` leans back into
+   * it once every 1.6 s, hardest at 0.8 s. `skid` is being pulled along with the heels dug in.
+   */
+  | 'heave' | 'heave-left' | 'skid' | 'skid-left'
+  /**
    * Medics. `tend` kneels and works on something 0.45 m ahead. `bear` (1.5 m/s at speed 1) and `bear-run` (3.3 m/s) hold the
    * poles of a stretcher at the hips, 0.27 m to either side. `limp` is out cold like `out-cold`, but lies as narrow as a stretcher.
    */
   | 'tend' | 'bear' | 'bear-run' | 'limp'
+  /**
+   * Paintball, with the paint gun tool. `aim` stands with the gun at the shoulder, `fire` (once, 0.34 s) is its kick and begins and
+   * ends as `aim`. `hands-up` walks off the field with both arms up, 2.3 m/s at speed 1.
+   */
+  | 'aim' | 'fire' | 'hands-up'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 
@@ -121,7 +138,9 @@ export interface FigureLook {
   /** The trade pack on their back, over whatever they wear there. */
   pack?: GoodsId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | null;
+  /** The colour of the paint on them, for `paint-splat`. */
+  paint?: string;
 }
 
 /** Draws all the people, from a handful to thousands. */
@@ -141,6 +160,8 @@ export interface Crowd {
   playing(i: number): { clip: Clip; time: number } | null;
   /** Flashes someone white, 0 to 1, as when a blow lands. */
   setFlash(i: number, flash: number): void;
+  /** How much tomato is on someone, 0 to 1. */
+  setStain(i: number, stain: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
   /** As in Field. */
