@@ -133,8 +133,8 @@ export class Sky {
       p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
-    // Out at sea and overseas it has to come along.
-    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130));
+    // Out at sea, overseas and in the far west it has to come along, or its other side would be too far away to be drawn.
+    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130));
     this.dome.position.set(eye.x * k, 0, eye.z * k);
     // Clearer air over a large island, or the far side of it would never be seen.
     const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;

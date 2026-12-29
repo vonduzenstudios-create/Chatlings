@@ -190,13 +190,14 @@ Any game can use what was made for this one: `dress` on a player puts them in ot
 
 ### Paintball
 
-`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at Splatter Park, a field in the hills past Saltmere that is there all year.
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at the Paint Works, a ruined paint factory in the hills past Saltmere that is there all year.
 
-- `src/engine/games/paintball/field.ts` has the park: everything to hide behind, the teams, the bases, and how far out people play. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
+- `src/engine/games/paintball/field.ts` has the field: everything to hide behind, the teams, the bases, and how far out people play. That is one of four distances (`FIELDS`), and at each of them ten forts stand all the time, so that two, three, four or five teams always find one at their base. What a team adds to its fort is in `base()` in `view/games/paintball.ts`. A cover is made of round parts, each with its own height, and shots pass over the low ones: keep them in step with the model. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
 - `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
-- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the park.
+- People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the field.
 - The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
-- The park has a plot in `plots.ts` and is built by `places/splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
+- The factory has a plot in `plots.ts` and is put together by `buildPaintWorks` in `places/splatter.ts`, from the models in `models/world/paintWorks.ts` and `splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
+- Each team has a fifth of the walkway for its supporters, and a chimney that smokes in its colour until the last of the team is out. At night, `view/fightLight.ts` lights the field with the lamp that otherwise hangs over street fights.
 
 ## Prizes
 

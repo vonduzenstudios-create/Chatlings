@@ -39,6 +39,12 @@ const KINDS = {
 } satisfies Record<string, [x: number, z: number, r: number, h: number][]>;
 type Kind = keyof typeof KINDS;
 
+/** The radius and height of something that is a single round piece. */
+export const roundOf = (model: string): { r: number; h: number } | null => {
+  const parts: readonly number[][] | undefined = (KINDS as Record<string, number[][]>)[model];
+  return parts?.length === 1 ? { r: parts[0][2], h: parts[0][3] } : null;
+};
+
 /** Nobody sees over anything higher than this. People crouch behind the rest, and shoot over the top of it. */
 export const TALL = 1.6;
 

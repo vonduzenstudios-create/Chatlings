@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../sim/sim';
 import { groundHeight } from '../../sim/land';
-import { baseOf, blocksNear, COVERS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt, wayFromGate } from './field';
+import { baseOf, blocksNear, COVERS, fieldFor, FORT, FORTS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt, wayFromGate } from './field';
 import type { Paintball } from './paintball';
 
 /** Everybody types !paintball, and the game begins. */
@@ -16,7 +16,7 @@ function play(players: number, seed = 1, residents = 10) {
   return { sim, game: sim.games.game as Paintball, began: sim.time };
 }
 
-describe('Splatter Park', () => {
+describe('the field of the Paint Works', () => {
   it('is level, and leaves room between the things on it', () => {
     for (let a = 0; a < 6.28; a += 0.4) for (const d of [0, 20, 40, PARK.fence]) expect(Math.abs(groundHeight(PARK.x + Math.sin(a) * d, PARK.z + Math.cos(a) * d))).toBeLessThan(0.1);
     expect(COVERS.length).toBeGreaterThan(120);
@@ -30,6 +30,19 @@ describe('Splatter Park', () => {
     expect(inTheWay(can.x - 6, can.z, can.x + 6, can.z, TALL)?.block.cover).toBe(0);
     expect(inTheWay(can.x - 6, can.z + 6, can.x - 5, can.z + 6, TALL)).toBeNull();
     expect(blocksNear(can.x, can.z)).toContain(can.blocks[0]);
+  });
+
+  it('has a fort for every base, which hides people without shutting them in', () => {
+    for (const players of [10, 60, 200, 1000]) for (const teams of [2, 3, 4, 5]) for (let i = 0; i < teams; i++) {
+      const { x, z, angle } = baseOf(i, teams, fieldFor(players));
+      expect(FORTS.some((f) => Math.hypot(f.x - x, f.z - z) < 0.2), `${teams} teams, ${players} players`).toBe(true);
+      const beside = (side: number, out: number) => ({ x: x + Math.cos(angle) * side + Math.sin(angle) * out, z: z - Math.sin(angle) * side + Math.cos(angle) * out });
+      // Nobody sees through the tins. Over the wall between them, people can shoot.
+      const shot = (side: number) => { const a = beside(side, 1.6), b = beside(side, -1.6); return inTheWay(a.x, a.z, b.x, b.z, TALL); };
+      expect(shot(FORT.tin.x)).not.toBeNull();
+      expect(shot(0)).toBeNull();
+      for (const side of [-2.9, 2.9]) { const p = beside(side, 0); expect(isFree(p.x, p.z, 0.25)).toBe(true); }
+    }
   });
 });
 

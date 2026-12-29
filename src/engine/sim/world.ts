@@ -1,6 +1,7 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { PlaceId, Placement, Vec3 } from '../../shared';
 import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
+import { roundOf } from '../games/paintball/field';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
@@ -613,6 +614,9 @@ function toBlocker(p: Placement): Blocker[] {
     // Low basin, slim column.
     return [ring(m.w * 0.42, 1), ring(0.7, m.h)];
   }
+  // Somebody close to a round thing on the paintball field would otherwise be inside a corner of its box, and hidden from all sides.
+  const round = roundOf(p.model);
+  if (round) return [ring(round.r * 0.78, round.h)];
   // Only the two stacks of a fort and the bridge between them hide anybody, not its mast.
   if (p.model === 'fort') return [{ ...ring(Math.abs(Math.cos(p.yaw)) * m.w / 2 + 0.4, 3.4), z0: p.z - Math.abs(Math.sin(p.yaw)) * m.w / 2 - 0.4, z1: p.z + Math.abs(Math.sin(p.yaw)) * m.w / 2 + 0.4, askew: { x: p.x, z: p.z, sin: Math.sin(p.yaw), cos: Math.cos(p.yaw), w: m.w + 0.2, d: 1.7 } }];
   // The way in is open below the arch.

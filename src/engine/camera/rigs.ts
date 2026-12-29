@@ -356,7 +356,8 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(POST.x - 16, 7, POST.z + 46), at: V(POST.x, 5, POST.z) }, to: { eye: V(POST.x - 7, 3, POST.z + 27), at: V(POST.x, 6.5, POST.z) } },
   ],
   splatter: [
-    { from: { eye: V(PARK.x + 30, 26, PARK.z + 92), at: V(PARK.x, 0, PARK.z + 14) }, to: { eye: V(PARK.x + 9, 13, PARK.z + 78), at: V(PARK.x, 1, PARK.z + 6) } },
+    // Over the wall, towards the giant tin and what came out of it.
+    { from: { eye: V(PARK.x - 34, 27, PARK.z + 74), at: V(PARK.x, 6, PARK.z - 20) }, to: { eye: V(PARK.x - 15, 14, PARK.z + 46), at: V(PARK.x, 11, PARK.z - 50) } },
     { from: { eye: V(PARK.x - 19, 7, PARK.z + 13), at: V(PARK.x, 2, PARK.z) }, to: { eye: V(PARK.x - 9, 5, PARK.z + 15), at: V(PARK.x, 2, PARK.z) } },
   ],
   pit: [
