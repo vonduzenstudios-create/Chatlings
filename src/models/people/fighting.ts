@@ -209,6 +209,8 @@ export const FIGHTING = {
       const b = through('dojo', t, 1.4, [
         [0.24, { sink: 0.15, chest: [0, 0.4, 0], L: [-0.05, 0.9, 0.26], R: [-0.1, 0.86, 0.22] }],
         [0.52, { step: 0.14, sink: 0.03, watch: 0.2, hips: [-0.15, 0, 0.25], footL: [0.03, 0.12, 0.05], toesL: 0.3, footR: [-0.12, 0.72, -0.34], looseR: 1, L: [0.3, 1.02, 0.08], R: [-0.3, 0.98, 0.05] }],
+        // Around the side: straight through, the foot would pass the hip and the knee would flip over.
+        [0.585, { step: 0.24, hop: 0.05, sink: 0.01, watch: 0.4, hips: [-0.28, 0, 0.18], chest: [0.05, 0, 0], footL: [0.025, 0.17, 0.12], toesL: 0.35, footR: [-0.5, 0.76, 0.2], looseR: 1, L: [0.32, 1.0, 0.02], R: [-0.32, 0.95, -0.01] }, 'line'],
         [0.66, { step: 0.34, hop: 0.12, sink: 0, watch: 0.6, hips: [-0.42, 0, 0.1], chest: [0.1, 0, 0], footL: [0.02, 0.24, 0.2], toesL: 0.4, footR: [-0.02, 1.14, 0.9], looseR: 1, L: [0.34, 0.98, -0.04], R: [-0.34, 0.92, -0.08] }, 'line'],
         [0.8, { step: 0.26, hop: 0.05, sink: 0.02, watch: 0.6, hips: [-0.2, 0, -0.1], footL: [0.03, 0.17, 0.16], toesL: 0.3, footR: [0.1, 0.8, 0.6], looseR: 1, L: [0.32, 1.0, 0.02], R: [-0.3, 0.94, 0] }, 'line'],
         [1.05, { step: 0.08, sink: 0.12, footR: [-0.12, 0.12, -0.05], toesR: 0.2 }],
@@ -280,11 +282,13 @@ export const FIGHTING = {
     [0.34, { step: 0.16, hop: 0.24, sink: 0, hips: [-0.3, 0.1, 0], chest: [0.15, 0, 0], footL: [0.07, 0.5, 0.2], looseL: 1, footR: [-0.08, 0.36, 0.1], looseR: 1, L: [0.32, 0.98, 0.0], R: [-0.32, 0.94, 0.0] }],
     [0.44, { step: 0.42, hop: 0.38, sink: 0, hips: [-0.7, 0.1, 0], chest: [0.25, 0, 0], footL: [0.07, 0.6, 0.36], looseL: 1, footR: [-0.02, 1.36, 0.78], looseR: 1, L: [0.36, 0.98, -0.1], R: [-0.36, 0.92, -0.12] }, 'fast'],
     [0.56, { step: 0.42, hop: 0.36, sink: 0, hips: [-0.75, 0.1, 0], chest: [0.25, 0, 0], footL: [0.07, 0.5, 0.34], looseL: 1, footR: [-0.02, 1.4, 0.66], looseR: 1, L: [0.36, 0.98, -0.1], R: [-0.36, 0.92, -0.12] }],
+    [0.66, { step: 0.32, hop: 0.2, sink: 0.05, hips: [-0.4, 0, 0], chest: [0.22, 0, 0], footL: [0.09, 0.3, 0.28], looseL: 0.6, footR: [-0.06, 0.72, 0.6], looseR: 1, L: [0.3, 0.9, 0], R: [-0.3, 0.88, 0] }],
     [0.8, { step: 0.18, sink: 0.16, chest: [0.2, 0, 0], footL: [0.1, 0.1, 0.22], footR: [-0.1, 0.12, 0.04], toesL: 0, toesR: 0.1, L: [0.26, 0.82, 0.14], R: [-0.24, 0.82, 0.1] }],
   ]),
   'heel-drop': blow('kicks', 1.45, [
     // Straight up past the ear, and down like an axe.
     [0.26, { sink: 0.1, step: 0.02, hips: [0, -0.4, 0], footR: [-0.1, 0.12, -0.2] }],
+    [0.39, { step: 0.06, sink: 0.05, hips: [-0.35, 0, 0], chest: [0.15, 0, 0], footL: [0.07, 0.1, 0.02], footR: [-0.09, 0.56, 0.44], looseR: 1 }, 'line'],
     [0.52, { step: 0.12, hop: 0.12, sink: 0, hips: [-0.75, 0.1, 0], chest: [0.35, 0, 0], footL: [0.05, 0.22, 0.1], toesL: 0.8, footR: [-0.05, 1.16, 0.34], looseR: 1, L: [0.34, 1.02, -0.02], R: [-0.34, 0.96, -0.06] }],
     [0.62, { step: 0.2, hop: 0.24, sink: 0, hips: [-0.75, 0.1, 0], chest: [0.3, 0, 0], footL: [0.05, 0.34, 0.14], toesL: 0.9, footR: [-0.04, 1.32, 0.42], looseR: 1, L: [0.36, 1.06, -0.02], R: [-0.36, 1.0, -0.06] }],
     [0.74, { step: 0.3, hop: 0.18, sink: 0, hips: [-0.5, 0.1, 0], chest: [0.35, 0, 0], footL: [0.05, 0.28, 0.16], toesL: 0.8, footR: [-0.02, 1.02, 0.72], looseR: 1, L: [0.34, 0.9, -0.12], R: [-0.34, 0.86, -0.14] }, 'slow'],
@@ -393,7 +397,7 @@ export const FIGHTING = {
     pose(p, _, t) {
       // Down on one bent leg and once round, with the other one at the ankles.
       const low: Partial<Body> = { step: 0.1, sink: 0.33, watch: 0.3, hips: [0.1, 0, 0], chest: [0.35, 0, 0], footL: [0.1, 0.13, 0.06], toesL: 0.4, footR: [-0.12, 0.13, 0.62], toesR: -0.9, L: [0.24, 0.5, 0.2], R: [-0.3, 0.62, 0.05] };
-      const b = through('sly', t, 1.35, [[0.3, { ...low, footR: [-0.2, 0.12, -0.2] }], [0.5, low], [0.72, low], [1.0, { sink: 0.24 }]]);
+      const b = through('sly', t, 1.35, [[0.3, { ...low, footR: [-0.2, 0.15, -0.2], toesR: 0.8 }], [0.5, low], [0.72, low], [1.0, { sink: 0.24 }]]);
       b.turn = key(t, [[0.14, 0], [0.56, TAU, 'slow'], [0.74, TAU * 1.1, 'fast'], [1.05, TAU], [1.35, TAU]]);
       put(p, b);
     },

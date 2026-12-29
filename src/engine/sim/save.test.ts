@@ -28,6 +28,7 @@ function busyTown() {
   sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
   sim.byUser.get('11')!.banked = 120;
   sim.byUser.get('11')!.fightsWon = 3;
+  sim.byUser.get('11')!.walked = 60 * 3600;
   sim.earn(sim.byUser.get('11')!, 1234);
   sim.gather(sim.byUser.get('11')!, 'oak-log', 7);
   return sim;
@@ -58,6 +59,8 @@ describe('a town that opens again', () => {
     }
     expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
     expect(next.profileOfUser('11')!.banked).toBe(120);
+    expect(next.profileOfUser('11')!.fights).toBe('kicks');
+    expect(next.profileOfUser('22')!.fights).toBe('box');
     expect(next.byUser.get('11')!.fightsWon).toBe(3);
     expect(next.byUser.get('11')!.xp).toBeGreaterThan(1234 * PACE.experience);
     expect(next.profileOfUser('11')!.materials).toEqual({ ...sim.profileOfUser('11')!.materials, 'oak-log': 7 });

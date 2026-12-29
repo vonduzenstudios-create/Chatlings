@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOOKS } from '../../models/people/looks';
+import { FIGHT_STYLES, minutesForNext } from '../../shared';
 import type { Appearance, CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
@@ -240,5 +241,22 @@ describe('the bank', () => {
     for (let i = 0; i < 4; i++) { sim.tick(15 * 60); say(sim, 'Dan', null); }
     expect(c.banked).toBe(0);
     expect(sim.characters.filter((x) => x.banked > before[x.id]).length).toBeGreaterThan(5);
+  });
+});
+
+describe('the way somebody fights', () => {
+  it('comes from how they spend their days, and the town hears about it once', () => {
+    const sim = new Sim({ residents: 0 }), seen: string[] = [];
+    sim.onEvent((e) => seen.push(e.text));
+    const c = say(sim, 'Dan', 'birth')!;
+    sim.tick(5);
+    say(sim, 'Dan', 'train');
+    sim.tick(60);
+    expect(sim.profile(c.id)!.fights).toBe('box');
+    c.skills['Self-defense'] = 29;
+    c.progress['Self-defense'] = minutesForNext(29) - 0.1;
+    sim.tick(10 * 60);
+    expect(sim.profile(c.id)!.fights).toBe('dojo');
+    expect(seen.filter((t) => t === FIGHT_STYLES.dojo.now)).toHaveLength(1);
   });
 });
