@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { RING } from '../games/bulls/ring';
 import { FLOOR } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
@@ -7,7 +8,7 @@ import { PARK } from '../games/paintball/field';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works or the floor of the Colosseum. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works, the floor of the Colosseum, the home straight, or the sand of the Bullring. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -32,6 +33,9 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
+  // The floodlights of the Town Stadium, and all the lamps in the arches of the Bullring.
+  { from: new THREE.Vector3(112, 62, -26), at: new THREE.Vector3(114, 4, -30), color: '#fff0d8', power: 1.7, cone: 0.72, seen: [112, 80], own: 30, night: true, aside: 24 },
+  { from: new THREE.Vector3(RING.x, 52, RING.z), at: new THREE.Vector3(RING.x, 3, RING.z), color: '#ffc98a', power: 2, cone: 0.7, seen: [130, 80], own: 34, night: true, aside: 20 },
   // The fires and the lit arches of the Colosseum.
   { from: new THREE.Vector3(ISLAND.x, 104, ISLAND.z), at: new THREE.Vector3(ISLAND.x, FLOOR.y, ISLAND.z), color: '#ffd2a0', power: 2.1, cone: 0.92, seen: [270, 170], own: 120, night: true, aside: 40 },
 ];

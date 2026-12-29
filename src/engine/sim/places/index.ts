@@ -16,6 +16,8 @@ import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildPit } from './pit';
 import { buildScrapyard } from './scrapyard';
+import { buildBullring } from './bullring';
+import { buildStadium } from './stadium';
 import { buildPaintWorks } from './splatter';
 import { buildShipyard } from './shipyard';
 import { buildTradePost } from './tradePost';
@@ -48,5 +50,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.crowfield, build: buildCrowField },
   { plot: PLOTS.splatter, build: buildPaintWorks },
   { plot: PLOTS.pit, build: buildPit },
+  { plot: PLOTS.stadium, build: buildStadium },
+  { plot: PLOTS.bullring, build: buildBullring },
   { plot: PLOTS.cablecar, build: buildCableCar },
 ];

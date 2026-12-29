@@ -34,7 +34,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/lift/` | The cable car to the Frozen Crown: its line, its cabins, and the people on it. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `cabinAt` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
-| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
+| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
 | `src/engine/fair/` | The amusement park, Whirligig Pier: the rollercoaster's track (`coaster.ts`), all rides, seats and timetables (`rides.ts`), and the people in line and on board (`fair.ts`). No three.js. The rides are drawn in `src/models/world/fair.ts` and `view/fair.ts`, and filmed in `camera/rideShots.ts` | `Fair`, `RIDES`, `seatAt` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
@@ -229,12 +229,13 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The bull run
 
-`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and down to the beach. People get tossed, trip, dive into bushes and climb lamp posts, and the last one still running wins.
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and up a lane to the Bullring. People get tossed, trip, dive into bushes and climb lamp posts. The last few burst into a full ring with the herd behind them, and run round and round in it until only the winner is left.
 
-- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall for just long enough that no train is on the crossing when they get there.
+- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall. The route ends in circles round the ring: from `LOOP` on, every `ROUND` metres is one more time round.
+- `ring.ts` says where everything in the Bullring is: the sand, the fence, the alley behind it, the seats, the gate with the giant bull on it, and what a camera can't look through. `src/engine/sim/places/bullring.ts` puts it up, and `src/models/world/bullring.ts` has its two models: one slice of the ring, and the gate.
 - `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
 - `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
-- Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
+- Keep the streets on the route and the lane to the ring (`BULL_LANE`) clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
 
 ### The tomato fight
 
@@ -263,6 +264,12 @@ Any game can use what was made for this one: `dress` on a player puts them in ot
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
+
+It starts and finishes in the Town Stadium, which stands at the eastern end of town all year:
+
+- `src/engine/run/stadium.ts` says where everything in it is: the straight stand and the curved one, the gates over the track, the arch over the line, the tower with the golden shoe, the seats, and what a camera can't look through. `src/engine/sim/places/stadium.ts` puts it up from the models in `src/models/world/stadium.ts`.
+- `src/engine/view/stadium.ts` has what moves: the flame, the spectators, and the board over the line. A few people always watch the training. Another event that comes through the stadium calls `hostInStadium({ mood, lines, racing })` every frame from its `GameView`, which fills the stands and writes on the board, and `hostInStadium(null)` when it isn't being played.
+- Cameras on the track have to stay under 5 m at the arch and under 8 m at the gates.
 
 ### Paintball
 
@@ -385,9 +392,9 @@ When you change any of it:
 
 ## Running
 
-`!run` sends someone to the start by the beach, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
+`!run` sends someone to the start in the stadium, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
 
-- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
+- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). It is twice as wide in the stadium: `halfAt(s)` has the distance to its edge. Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
 - Practice makes people walk faster everywhere: `strideOf` turns the skill into a stride, up to six tenths longer, and `Sim.hasten` applies it. In the arena it gives a small edge to whoever flees or gives chase (`FLEET` in `battle.ts`).
 - Where the track crosses the railway, `pack.ts` stops people in time. Nobody may ever fall or dawdle on the rails.
 - While the town race is on, whoever trains steps onto the grass and cheers.

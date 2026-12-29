@@ -1,6 +1,8 @@
 import { cheeseArch } from './cheese';
 import * as Mountain from './cheeseMountain';
-import { hurdle, trackArch } from './track';
+import { hurdle } from './track';
+import * as Stadium from './stadium';
+import { bullGate, ringBay } from './bullring';
 import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
@@ -238,7 +240,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   mousetrap: { build: Mountain.cheeseTrap },
   mousetrap_bar: { build: Mountain.trapBar },
   hurdle: { build: hurdle },
-  track_arch: { build: trackArch },
+  stadium_bay: { build: Stadium.stadiumBay },
+  stadium_stairs: { build: Stadium.stadiumStairs, shadow: false },
+  stadium_end: { build: Stadium.stadiumEnd },
+  stadium_west: { build: Stadium.stadiumWest },
+  stadium_west_stairs: { build: Stadium.stadiumWestStairs, shadow: false },
+  stadium_west_end: { build: Stadium.stadiumWestEnd },
+  stadium_gate: { build: Stadium.stadiumGate },
+  finish_arch: { build: Stadium.finishArch },
+  flame_tower: { build: Stadium.flameTower },
+  ring_bay: { build: ringBay },
+  bull_gate: { build: bullGate },
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },

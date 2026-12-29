@@ -10,10 +10,12 @@ import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/c
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
+import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
+import { EAST, FLAME } from '../run/stadium';
+import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { CROWN, crownAt } from '../sim/crown';
-import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
@@ -322,11 +324,11 @@ class Paint {
   }
 
   /** A strip along a line, `width` wide. A ragged one looks trodden rather than built. */
-  ribbon(points: readonly Vec3[], width: number, top: number, hex: string, ragged = 0) {
+  ribbon(points: readonly Vec3[], width: number | ((i: number) => number), top: number, hex: string, ragged = 0) {
     const corners: number[] = [];
     const edge = points.map((p, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, half = width / 2;
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, half = (typeof width === 'number' ? width : width(i)) / 2;
       const [l1, l2] = [half + ragged * noise(p.x * 9, p.z * 9), half + ragged * noise(p.z * 9 + 40, p.x * 9)];
       const nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l;
       return [p.x + nx * l1, p.y + top, p.z + nz * l1, p.x - nx * l2, p.y + top, p.z - nz * l2];
@@ -410,10 +412,13 @@ function streets(): THREE.BufferGeometry[] {
 /** The running track, with its lanes and the line where a lap begins. Boards lead it over the railway. */
 function runningTrack(): THREE.BufferGeometry[] {
   const [red, line] = [new Paint(), new Paint()], chalk = '#f1e6d2';
-  red.ribbon(TRACK.points, HALF * 2, ROAD + 0.004, '#c4684a');
-  for (const [u, width] of [[-HALF + 0.12, 0.1], [-0.72, 0.06], [0.72, 0.06], [HALF - 0.12, 0.1]])
-    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, u), y: 0 })), width, ROAD + 0.01, chalk);
-  const n = 12, w = (HALF * 2 - 0.3) / n;
+  red.ribbon(TRACK.points, (i) => halfAt(TRACK.points[i].s) * 2, ROAD + 0.004, '#c4684a');
+  // The lanes grow wider in the stadium, and there each is parted in two.
+  for (const [k, width] of [[-1, 0.1], [-0.31, 0.06], [0.31, 0.06], [1, 0.1]])
+    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, k * (halfAt(s) - 0.12)), y: 0 })), width, ROAD + 0.01, chalk);
+  const straight = [...TRACK.points.filter(({ s }) => s > TRACK.length - 48), ...TRACK.points.filter(({ s }) => s > 0 && s < 7)];
+  for (const k of [-0.65, 0, 0.65]) line.ribbon(straight.map(({ s }) => ({ ...onTrack(s, k * (halfAt(s) - 0.12)), y: 0 })), 0.06, ROAD + 0.01, chalk);
+  const n = 22, w = (STADIUM_HALF * 2 - 0.3) / n;
   for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
     const { x, z, heading } = onTrack((j - 0.5) * w, (i - (n - 1) / 2) * w);
     line.add(new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2).rotateY(heading).translate(x, ROAD + 0.014, z), (i + j) % 2 ? chalk : '#2b3138');
@@ -471,6 +476,28 @@ function places(): THREE.BufferGeometry {
   const p = new Paint();
   townSquare(p);
   cathedralFloor(p);
+  // The stadium: grass in stripes in the middle of it, and paving round the foot of the flame and out to the gate.
+  const flat = (g: THREE.BufferGeometry, x: number, top: number, z: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(x, top, z), hex);
+  /** A piece of a disc, from the angle `from` on, by the angles that everything else goes by. */
+  const slice = (r0: number, r1: number, from: number, wide: number, n: number) => new THREE.RingGeometry(r0, r1, n, 1, from - Math.PI / 2, wide);
+  flat(slice(EAST.wall - 1.5, EAST.wall + 0.2, EAST.from, EAST.to - EAST.from, 30), EAST.x, 0.012, EAST.z, '#e6d8b8');
+  for (let i = 0; i < 12; i++) {
+    const z = EAST.z - 12 + (i + 0.5) * 2, x1 = EAST.x + Math.sqrt((EAST.wall - 1.5) ** 2 - (Math.abs(z - EAST.z) + 1) ** 2), x0 = 114.5;
+    if (x1 > x0) p.slab((x0 + x1) / 2, z, x1 - x0, 2, 0.008, i % 2 ? '#86bf62' : '#75ad54');
+  }
+  flat(new THREE.CircleGeometry(FLAME.half + 3, 28), FLAME.x, 0.012, FLAME.z, '#d9ccb0');
+  flat(new THREE.RingGeometry(FLAME.half + 2.3, FLAME.half + 2.6, 28), FLAME.x, 0.018, FLAME.z, '#c4684a');
+  p.slab(98.3, 3.6, 10, 9.6, 0.012, '#d9ccb0');
+  p.slab(114, 5.5, 5.4, 2.4, 0.012, '#d9ccb0');
+  // The sand of the Bullring, raked in circles, with chalk lines and a daisy in the middle.
+  flat(new THREE.CircleGeometry(RING.front + 0.2, 48), RING.x, 0.03, RING.z, '#e2bd7c');
+  flat(new THREE.RingGeometry(RING.fence + 0.1, RING.front + 0.2, 48), RING.x, 0.036, RING.z, '#d0a563');
+  // It is strewn through the gate as well, and a little way out into the lane.
+  p.ribbon([-GATEHOUSE.to - 5, -GATEHOUSE.to, -GATEHOUSE.from, -RING.fence].map((ahead) => ({ ...inRing(ahead, 0), y: 0 })), (i) => (i === 3 ? 10 : i ? 7.1 : 5.6), 0.032, '#e2bd7c', 0.1);
+  for (const r of [4.6, 10.6]) flat(new THREE.RingGeometry(r - 0.09, r + 0.09, 48), RING.x, 0.038, RING.z, '#f6efdb');
+  for (const r of [6.3, 7.6, 9, 12, 13.2]) flat(new THREE.RingGeometry(r - 0.05, r + 0.05, 40), RING.x, 0.035, RING.z, '#cfa765');
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; flat(new THREE.CircleGeometry(0.62, 10).scale(0.75, 1.5, 1).translate(0, 1.6, 0).rotateZ(a), RING.x, 0.04, RING.z, '#fbf7ea'); }
+  flat(new THREE.CircleGeometry(0.95, 18), RING.x, 0.044, RING.z, '#f2bb3f');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);

@@ -77,10 +77,10 @@ export const COUNTDOWN = 8;
 
 const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 
-/** From high up over the town to where people gather. `seconds` is how long it takes. */
-export function comeDown({ eye, at }: GameCamera['meets'], seconds: number): Rig {
+/** From high up over the town to where people gather. `seconds` is how long it takes. `way` is where it comes from and what it bends towards, if something tall stands behind the place. */
+export function comeDown({ eye, at }: GameCamera['meets'], seconds: number, way?: { from: Vec3; by: Vec3 }): Rig {
   const to = vector(eye), out = vector(eye).sub(vector(at)).setY(0).normalize();
-  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(at.y + 56), to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
+  const curve = new THREE.QuadraticBezierCurve3(way ? vector(way.from) : to.clone().addScaledVector(out, 90).setY(at.y + 56), way ? vector(way.by) : to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
   const aim = vector(at);
   return {
     move(t, _dt, pose) {

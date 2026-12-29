@@ -12,6 +12,7 @@ import { hideView } from './hide';
 import { IceView } from './ice';
 import { PaintballView } from './paintball';
 import { PullView } from './pull';
+import { RaceView } from './race';
 import { CheeseView } from './cheese';
 import { TomatoView } from './tomato';
 import { StatuesView } from './statues';
@@ -27,7 +28,7 @@ export interface GameView {
 
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration, audience: Audience) => GameView>> = {
   beast: () => new BeastView(),
-  bulls: (models) => new BullsView(models),
+  bulls: (models, _celebration, audience) => new BullsView(models, audience),
   chairs: (models, celebration, audience) => new ChairsView(models, celebration, audience),
   gauntlet: (_models, celebration, audience) => new GauntletView(celebration, audience),
   hide: hideView,
@@ -37,6 +38,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   tomato: () => new TomatoView(),
   statues: (_models, _celebration, audience) => new StatuesView(audience),
   pull: (_models, _celebration, audience) => new PullView(audience),
+  race: (_models, _celebration, audience) => new RaceView(audience),
 };
 
 /** Has a view for every game, and keeps it up to date. */

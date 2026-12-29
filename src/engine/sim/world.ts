@@ -21,6 +21,9 @@ import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
 import { treeBlockers } from './places/forest';
+import { BULL_LANE } from '../games/bulls/herd';
+import { nearBullring, ringBlockers } from '../games/bulls/ring';
+import { inStadium, stadiumBlockers } from '../run/stadium';
 import type { TreePlan } from './woodland';
 
 export { findPath } from './paths';
@@ -96,7 +99,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -109,7 +112,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], cablecar: [], crown: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], crowfield: [], splatter: [], pit: [], park: [], cablecar: [], crown: [], bullring: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -413,7 +416,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toCableCar] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toCableCar] = gates;
   // Past the last houses in the east and over the running track to the cable car.
   link(track(streetAt(80.5, -36), [{ x: 86.4, z: -42 }, { x: 89.6, z: -50 }, { x: 92, z: -58 }, { x: 96.4, z: -64.6 }, { x: 101.4, z: -69 }, { x: 105, z: -70.6 }], 0).at(-1)!, toCableCar);
   // Up behind the last houses to the forest.
@@ -464,7 +467,14 @@ export function makeWorld(seed = 7): World {
   link(streetAt(PLOTS.busstation.gate.x, 26), toBuses);
   // On foot it is a long way round the village to the green.
   link(track(toBarleywick, [{ x: 236, z: 24 }, { x: 238, z: 13 }, { x: 252, z: 9.5 }], 0).at(-1)!, toGreen);
-  link(track(streetAt(-57, -28), [{ x: -57, z: -41 }, { x: -63, z: -51 }, { x: -73, z: -59.5 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
+  // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
+  link(track(corners.east, [{ x: 88.5, z: -1.2 }, { x: 94, z: 1.8 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
+  const along: number[] = [];
+  for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, z } = BULL_LANE.at(s); along.push(node(x, z)); }
+  [streetAt(BULL_LANE.points[0].x, BULL_LANE.points[0].z), ...along, toBullring].forEach((n, i, all) => i && link(all[i - 1], n));
+  tracks.push({ points: BULL_LANE.points.map(({ x, z }) => ({ x, y: 0, z })), width: 6.6 });
+  const turn = along.reduce((a, b) => (Math.hypot(nodes[b].x + 66, nodes[b].z + 62) < Math.hypot(nodes[a].x + 66, nodes[a].z + 62) ? b : a));
+  link(track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
   for (const n of westwards) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
   let deck = toBridge;
   for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
@@ -519,7 +529,7 @@ export function makeWorld(seed = 7): World {
   buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id])] };
+  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers()] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */
@@ -527,7 +537,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   const taken: { x: number; z: number; room: number }[] = [];
   const paths = [...tracks.map((t) => t.points), ...homes.map((h) => [nodes[h], nodes[nodes[h].links[0].to]])];
   const isFree = (x: number, z: number, room: number) => {
-    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || onPlatform(x, z, 1.5 + room)) return false;
+    if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || BULL_LANE.nearest(x, z, 4.4 + room) || nearBullring(x, z, room + 1) || onPlatform(x, z, 1.5 + room)) return false;
     // The square with the hall behind it, the dojo and its yard, and the bus stop.
     if ((Math.abs(x) < 20.4 && z > -17 && z < 26) || (Math.abs(x - 36) < 9.8 && z > 1 && z < 26) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
     for (const [, model, hx, hz, yaw] of HOUSES) {

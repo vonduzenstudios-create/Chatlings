@@ -3,20 +3,27 @@ import type { AnimalClip, Models, PlaceOptions } from '../../../shared';
 import { ANIMALS } from '../../../models/catalogue';
 import type { Person, Pose } from '../../feed';
 import type { BullFacts } from '../../games/bulls/bullRun';
-import { BULLS, bullAt, FLOWERS, groundAt, onRoute, PEN, ROUTE, STOPS } from '../../games/bulls/herd';
+import { BULLS, bullAt, FLOWERS, herdAt, LOOP, onRoute, PEN, RING_GATE, STOPS } from '../../games/bulls/herd';
+import { GATEHOUSE, inRing, RING, ringSeats } from '../../games/bulls/ring';
 import type { GameStatus } from '../../games/game';
 import { STREETS } from '../../sim/streets';
 import { grazing } from '../../sim/pasture';
+import type { Audience } from '../audience';
 import { groundHeight } from '../terrain';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
 
-/** The herd at home in its field, and on the day of the bull run its pen, the fences across the side streets, and the dust that they all kick up. */
+/** The herd at home in its field, and on the day of the bull run its pen, the fences across the side streets, and the dust that they all kick up.
+ * The stands of the Bullring fill up for it, and whoever sits where the herd comes past jumps up. */
 
 const DUST = ['#cdbb98', '#bfae8c', '#d8c9a8'].map((c) => new THREE.Color(c));
 const DOWN = new Set<Pose>(['tumble', 'out-cold', 'get-up']);
 /** Seconds between two clouds of dust from one bull. */
 const PUFF = 0.16;
+
+/** Steam, and where it comes out: metres from the middle of the ring towards town, up, and to either side. */
+const STEAM = new THREE.Color('#f3efe6');
+const GATE_NOSE = { out: GATEHOUSE.to + 0.9, y: 17.8, apart: 1.35 };
 
 interface Seen { handle: number; yaw: number; hop: number; puffAt: number }
 
@@ -28,9 +35,14 @@ export class BullsView implements GameView {
   private flowers: number[] = [];
   private gate: number[] = [];
   private shown = false;
-  private wet = new Set<number>();
+  private stands: number[];
+  /** Seconds that the ring still goes wild for somebody, and who that was for. */
+  private wild = 0;
+  private seen = 0;
+  private snorts = 0;
 
-  constructor(private models: Models) {
+  constructor(private models: Models, private audience: Audience) {
+    this.stands = ringSeats().map((seats, i) => audience.add(seats, { full: 0.9, colors: ['#c8402c', '#f2bb3f', '#f6e7c6', '#d9693b'], seed: 40 + i }));
     this.object.add(this.puffs.object);
     this.bulls = BULLS.map((_, i) => {
       const handle = models.animals.add('bull', i);
@@ -41,6 +53,8 @@ export class BullsView implements GameView {
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     if (!!game !== this.shown) this.setUp(!!game);
     this.puffs.update(time, night);
+    this.crowd(dt, time, game);
+    this.snort(time);
     if (!game) return this.graze(dt, time, night);
     const facts = game.facts as BullFacts | null, { animals, field } = this.models;
     const legs = facts?.legs ?? [], charges = facts?.charges ?? [], count = facts?.bulls ?? 5;
@@ -68,7 +82,7 @@ export class BullsView implements GameView {
         if (across < 1.1 && Math.abs(along) < 2.6) hop = Math.max(hop, (1 - (along / 2.6) ** 2) * Math.min(1, (v - 2) / 2));
       }
       b.hop += (hop - b.hop) * (1 - Math.exp(-dt * 14));
-      animals.setTransform(b.handle, p.x, groundAt(p.z) + b.hop * 1.05, p.z, b.yaw);
+      animals.setTransform(b.handle, p.x, b.hop * 1.05, p.z, b.yaw);
       const stays = charges.find((c) => c.bull === i && c.stays), calm = stays && time > stays.at + stays.takes;
       const clip: AnimalClip = v > 2.6 ? 'run' : v > 0.35 ? 'walk'
         : calm ? (time > stays.at + stays.takes + 1.6 ? 'sit' : 'idle')
@@ -78,14 +92,35 @@ export class BullsView implements GameView {
       animals.play(b.handle, clip, { speed: pace, fade: 0.2 });
       if (clip !== 'run' || time < b.puffAt || b.hop > 0.3) return;
       b.puffAt = time + PUFF * (0.8 + Math.random() * 0.5);
-      this.puffs.add({ x: p.x - sin * 0.8 + (Math.random() - 0.5) * 0.8, y: groundAt(p.z) + 0.15, z: p.z - cos * 0.8 + (Math.random() - 0.5) * 0.8 }, { x: -sin * 0.6, y: 0.5 + Math.random() * 0.6, z: -cos * 0.6 }, DUST[i % 3], 0.34, time, 0.9 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
+      this.puffs.add({ x: p.x - sin * 0.8 + (Math.random() - 0.5) * 0.8, y: 0.15, z: p.z - cos * 0.8 + (Math.random() - 0.5) * 0.8 }, { x: -sin * 0.6, y: 0.5 + Math.random() * 0.6, z: -cos * 0.6 }, DUST[i % 3], 0.34, time, 0.9 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
     });
-    // Whoever comes down in the sea.
-    for (const p of people) {
-      if (p.pose !== 'swim' || !p.inEvent) { if (this.wet.size) this.wet.delete(p.id); continue; }
-      if (this.wet.has(p.id)) continue;
-      this.wet.add(p.id);
-      this.puffs.splash(p.x, p.z, time, 1.5, 34);
+  }
+
+  /** The people in the stands. They hear the herd long before it is there, and each quarter of the ring gets up as it comes past. */
+  private crowd(dt: number, time: number, game: GameStatus | null) {
+    const { audience, stands } = this, facts = game?.facts as BullFacts | null | undefined;
+    for (const stand of stands) audience.fill(stand, game && game.stage !== 'won' ? 1 : 0);
+    if (!facts) { for (const stand of stands) audience.cheer(stand, game ? 0.12 : 0); this.seen = 0; return; }
+    const out = facts.tossed.length + (facts.winner === null ? 0 : 50), herd = herdAt(facts.legs, time).s;
+    if (out > this.seen && herd > RING_GATE - 10) this.wild = facts.winner === null ? 2.2 : 9;
+    this.seen = out;
+    this.wild = Math.max(0, this.wild - dt);
+    const near = Math.min(1, Math.max(0, (herd - RING_GATE + 90) / 80)), p = onRoute(herd + 2, 0);
+    stands.forEach((stand, i) => {
+      // Where the middle of this quarter is, seen from the middle of the ring.
+      const a = RING.gate + 0.36 + ((i + 0.5) / stands.length) * (Math.PI * 2 - 0.72), side = herd > LOOP - 12 ? Math.max(0, Math.cos(Math.atan2(p.x - RING.x, p.z - RING.z) - a)) : 0;
+      audience.cheer(stand, this.wild > 0 ? 1 : 0.15 + near * 0.4 + side * 0.45);
+    });
+  }
+
+  /** Every now and then the giant on the gate breathes out. */
+  private snort(time: number) {
+    if (time < this.snorts) return;
+    this.snorts = time + 5.5;
+    const sin = Math.sin(RING.gate), cos = Math.cos(RING.gate);
+    for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+      const from = inRing(-GATE_NOSE.out, side * GATE_NOSE.apart), v = 1.6 + i * 0.35;
+      this.puffs.add({ x: from.x, y: GATE_NOSE.y, z: from.z }, { x: sin * v + cos * side * 0.9, y: -0.9 + i * 0.12, z: cos * v - sin * side * 0.9 }, STEAM, 0.3, time + i * 0.09, 2.2 + i * 0.12, 1.5 + i * 0.16);
     }
   }
 
@@ -103,7 +138,6 @@ export class BullsView implements GameView {
 
   private setUp(on: boolean) {
     this.shown = on;
-    this.wet.clear();
     const { field, animals } = this.models;
     for (const i of [...this.props, ...this.gate, ...this.flowers]) field.remove(i);
     this.props = [];
@@ -121,12 +155,15 @@ export class BullsView implements GameView {
     STOPS.forEach((corner, i) => {
       for (const street of STREETS) {
         const other = street.from === corner ? street.to : street.to === corner ? street.from : null;
-        if (!other || other === STOPS[i - 1] || other === STOPS[i + 1] || (i === STOPS.length - 1 && other === 'pier') || (!i && other === 'south')) continue;
+        if (!other || other === STOPS[i - 1] || other === STOPS[i + 1] || (i === STOPS.length - 1 && other === 'farWest') || (!i && other === 'west')) continue;
         const p = street.line.at(street.from === corner ? 6.5 : street.line.length - 6.5);
         for (const u of [-1.7, 0, 1.7]) this.props.push(put('fence', p.x - Math.cos(p.heading) * u, p.z + Math.sin(p.heading) * u, p.heading, { scale: 0.95 }));
       }
     });
-    for (let s = 34; s < ROUTE.length - 40; s += 46) if (Math.abs(s - FLOWERS) > 14) beside('bunting', s, 0, 0);
+    // The last street goes on, past where they turn off into their lane.
+    const last = STREETS.find((s) => s.from === 'hillWest' && s.to === 'farWest')!.line, past = last.at(last.nearest(-60, -26.5, 9)!.s);
+    for (const u of [-1.7, 0, 1.7]) this.props.push(put('fence', past.x - Math.cos(past.heading) * u, past.z + Math.sin(past.heading) * u, past.heading, { scale: 0.95 }));
+    for (let s = 34; s < RING_GATE - 60; s += 46) if (Math.abs(s - FLOWERS) > 14) beside('bunting', s, 0, 0);
     // What the bulls like best.
     for (let i = 0; i < 16; i++) { const p = onRoute(FLOWERS + 0.6 + ((i * 7) % 5) * 0.5, -2.6 + (i % 8) * 0.75); this.flowers.push(put('flowers', p.x, p.z, i, { scale: 1 + (i % 3) * 0.2, y: 0.02 })); }
   }
