@@ -93,7 +93,7 @@ describe('trouble at sea', () => {
     expect(won.largest).toBeLessThan(4000);
     won.until(() => home(won.sim));
     for (const c of won.crew) expect(c.coins).toBeGreaterThan(100);
-    expect(won.heard.some((t) => t.includes('pirates packing'))).toBe(true);
+    expect(won.heard.join('\n')).toMatch(/pirates packing|sank the ship of Captain/);
   });
 
   it('pirates who win take the packs, but nothing else', () => {

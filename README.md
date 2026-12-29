@@ -31,6 +31,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
+| `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -249,7 +250,20 @@ When you change any of it:
 - Someone with a pack walks slower, less so with a high Hauling skill. Nobody can rob them on the coast road.
 - A land pays less for a kind of pack when it gets too many of them, and more for the others. That wears off by half every 20 minutes and isn't saved.
 - To add a pack: a row in `GOODS` and a model in `src/models/people/packs.ts`. To add a land by road: a row in `LANDS` and a place, as in `places/villages.ts`.
-- For lands overseas, a ship does the carrying: `best(c, true)` and `start` and `finish` at the trade post, then `deliver` over there, or `lose` if the pack goes down with the ship.
+- For Farhaven overseas, a ship does the carrying, with `!sail`: see Ships and the sea. `best(c, true)`, `start` and `finish` work as on land, then `deliver` over there, or `lose` when the pack is robbed or goes down with the ship.
+
+## Ships and the sea
+
+`!sail` sends someone to sea and `!ship` to the shipyard. Nobody steers anything: whoever is in the harbour together is a crew, and a crew is the party that defends the ship.
+
+- **A voyage** (`src/engine/sea/sea.ts`): people who have something to sell tie up a pack for overseas first, the others come along as guards. The first one aboard is the captain. The ship waits up to a minute or so for more, residents help out until there are eight, and then it crosses to Farhaven, sells, and comes home. Everybody is paid wages and gets experience, and practises Sailing.
+- **Trouble**: three voyages in four meet pirates or, for a ship worth its while, the kraken. How strong they are follows from the number of people aboard and the packs, with a part that is always there. So somebody alone mostly loses, and a crew of eight or more mostly wins. The numbers are at the top of `sea.ts`, `pirates.ts` and `kraken.ts`: play a few hundred fights again after changing them.
+- **What is lost**: pirates take the packs and leave the ship. The kraken takes the ship down with its packs, and everybody swims home. Nobody loses skills, gear or coins.
+- **The shipyard** (`yard.ts`): everybody who works there lays logs on the same ship, their own ones or driftwood. When there are enough it is launched, named after whoever did the most, and joins the harbour. There are always places on the Old Tub, so nobody has to wait for a ship to be built. Ships are saved in `SavedTown`. Whoever is at sea when the town stops wakes up on land with their pack.
+- **Where a ship is** follows from its last order and the time alone (`Motion` in `ships.ts`), and the same goes for the pirates' ship and the arms of the kraken. The town only sends orders, and the picture, the cameras and the sound work out the rest. A `Sailor` has a place on deck in the ship's own terms: x to its left, z towards the bow. `onShip` turns that into a place in the world.
+- **Pirates** are drawn like everybody else, but they are no `Character`. They travel as `strangers` with ids from a million on, and appear in `feed.others`.
+- **Cameras**: a fight with players in it gets the main camera, from the first sight of the enemy to the end, unless an event is on. A fight among residents only now and then.
+- To see one at once: `town.sim.sea.expects = 'pirates'` (or `'kraken'`, or `'nothing'`) on the console, and then `town.say('Dan', '!sail')`.
 
 ## What the town builds
 

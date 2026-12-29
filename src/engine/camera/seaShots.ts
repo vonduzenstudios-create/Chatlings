@@ -158,8 +158,9 @@ export function sceneRig(chart: Chart, id: number, what: Scene): { rig: Rig; sec
           if (now) at.lerp(put(out.at, now), 1 - Math.exp(-dt / 0.5));
           const k = ease(t / 12);
           out.eye.set(SLIP.x - l * (0.95 - 0.3 * k), SEA_LEVEL + 3 + l * 0.12 + 2 * k, SLIP.z1 + 9 + l * (0.75 + 0.35 * k));
-          out.at.copy(at).setY(at.y + l * 0.17);
-          out.fov = 44;
+          // The ship stays above its name on the screen.
+          out.at.copy(at).setY(at.y - l * 0.02);
+          out.fov = 54;
         },
       },
     };

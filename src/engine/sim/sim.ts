@@ -1382,6 +1382,8 @@ export class Sim {
     const cells = new Map<string, Character[]>();
     for (const c of this.characters) {
       if (!this.isFree(c) || this.time <= c.socialReadyAt || (isBusy(c) && this.isTakingPart(c))) continue;
+      // Nobody stops for a chat between the rails, or right in front of them.
+      if (c.route.length && Math.abs(c.baseZ - RAIL_Z) < 4) continue;
       const key = `${Math.floor(c.x / 3)}:${Math.floor(c.z / 3)}`;
       const cell = cells.get(key);
       if (cell) cell.push(c);
