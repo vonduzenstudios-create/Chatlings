@@ -1,4 +1,5 @@
 import type { Activity, PlaceId } from '../../shared';
+import type { VenueId } from '../arena/venues';
 import type { GameId } from '../games/game';
 
 interface EventBase {
@@ -23,8 +24,14 @@ export interface Contest extends EventBase {
   wonWith: (n: number) => string;
 }
 
-/** The battle in src/engine/arena. It begins with an airship over the town square, and lasts until one fighter is left. */
-export interface ArenaEvent extends EventBase { kind: 'arena' }
+/** A battle in src/engine/arena. It begins with an airship over the town square, and lasts until one fighter is left. */
+export interface ArenaEvent extends EventBase {
+  kind: 'arena';
+  /** Where it is fought, and how: see arena/venues.ts. */
+  venue: VenueId;
+  /** Reads after "finished 4th in the". */
+  prize: string;
+}
 
 /** A game with rules of its own, from src/engine/games. Its id is the game's. It lasts until somebody has won. */
 export interface GameEventDef extends EventBase {
@@ -49,7 +56,7 @@ export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, a
 
 /** They come round in this order, contests and games in turn. There are too many games for that, so from the town race on, games follow each other. */
 export const EVENTS: EventDef[] = [
-  { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },
+  { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'arena' },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
   { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'hide', name: 'Hide and seek', command: '!hide', places: ['square'], prize: 'game of hide and seek' },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
@@ -64,6 +71,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
   { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'bullring'], gathers: EVENT_TIMING.gameGathers },
+  { kind: 'arena', id: 'melee', name: 'Grand Melee', command: '!melee', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'Grand Melee' },
   // Out along the coast road, so that most of the town has time to walk there.
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },
   { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },

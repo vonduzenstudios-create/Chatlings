@@ -21,6 +21,8 @@ export interface ScoreRow { name: string; player: boolean; score: string }
 
 /** The arena battle, from the moment entries close until the winner has had their cheer. */
 export interface ArenaState {
+  /** The name of the event. */
+  name: string;
   phase: 'lift-off' | 'drop' | 'fight' | 'won';
   /** How many are still standing, out of how many went up. */
   left: number;

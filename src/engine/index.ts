@@ -1,4 +1,4 @@
-import type { BrawlState, ChatSource, Models, StreamSource, StreamState, StreamUi, TickerLine } from '../shared';
+import { RESIDENTS, type BrawlState, type ChatSource, type Models, type StreamSource, type StreamState, type StreamUi, type TickerLine } from '../shared';
 import { Director } from './camera/director';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
@@ -18,7 +18,7 @@ export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/cli
 
 /** A town living inside this page. */
 export class LocalTown {
-  readonly sim = new Sim({ seed: Date.now() });
+  readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
   readonly feed = new LocalFeed(this.sim);
 
   constructor(private chat: ChatSource) {}

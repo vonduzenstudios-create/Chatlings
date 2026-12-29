@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AVENUE, FLOOR, landAt, PLAZA, ROAD as ARENA_ROAD, type Land } from '../arena/colosseum';
+import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
@@ -209,43 +209,38 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   return g;
 }
 
-/** What the four landscapes on the colosseum's floor are made of, and how much of it is grass and holds snow. */
-const FLOORS: Record<Land, { colors: THREE.Color[]; lie: readonly [number, number] }> = {
-  sands: { colors: [C('#ecc879'), C('#f5d88f'), C('#dfb465')], lie: [0, 0.8] },
-  wilds: { colors: [C('#6ba64c'), C('#83bb57'), C('#4f8d42')], lie: [1, 1.35] },
-  frost: { colors: [C('#dcecf5'), C('#f2f8fb'), C('#bcdcec')], lie: [0, 1] },
-  ashes: { colors: [C('#675c5d'), C('#776a68'), C('#524a4f')], lie: [0, 0.24] },
-};
-const FLAGSTONES = [C('#d9c69c'), C('#cbb68a'), C('#e4d4ae')], KERBSTONE = C('#a8926a');
-
-/** The floor of the colosseum: four landscapes, two roads and a paved circle. A little above the island, whose triangles are larger. */
+/** The floor of the colosseum: a circle of dirt, trodden darker where people fight most. A little above the island, whose triangles are larger. */
+const ARENA_DIRT = [C('#b88f64'), C('#c8a176'), C('#a27c55')], ARENA_TRODDEN = C('#8f6c47'), ARENA_EDGE = C('#cdab7f');
 function arenaFloor(): THREE.BufferGeometry {
   const { x: X, z: Z } = ISLAND, positions: number[] = [], colors: number[] = [], lies: number[] = [];
-  const color = new THREE.Color(), edge = ARENA_ROAD + 0.55, reach = FLOOR.r + 3.6;
-  // Lines fall on the edges of the roads, so those are straight.
-  const half = [0, ARENA_ROAD / 2, ARENA_ROAD, edge];
-  for (let v = edge + 2; v < reach; v += 2.35) half.push(v);
-  half.push(reach);
-  const lines = [...half.slice(1).reverse().map((v) => -v), ...half];
+  const color = new THREE.Color(), reach = FLOOR.r + 3.6, rings = 42, step = reach / rings;
+  const corner = (ring: number, part: number, parts: number) => { const a = (part / parts) * Math.PI * 2, d = ring * step; return [Math.sin(a) * d, Math.cos(a) * d] as const; };
   const triangle = (...corners: (readonly [number, number])[]) => {
     const dx = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, dz = (corners[0][1] + corners[1][1] + corners[2][1]) / 3, d = Math.hypot(dx, dz);
-    if (d > reach) return;
-    const way = Math.min(Math.abs(dx), Math.abs(dz)), n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), land = FLOORS[landAt(dx, dz)];
-    const paved = way < ARENA_ROAD || d < PLAZA, set = paved ? FLAGSTONES : land.colors;
-    color.copy(set[0]).lerp(n > 0 ? set[1] : set[2], Math.min(1, Math.abs(n) * 1.3));
-    if (!paved && way < edge) color.copy(KERBSTONE);
-    // Trodden sand along the wall, all the way round.
-    if (!paved && way >= edge) color.lerp(FLOORS.sands.colors[0], smooth(93, 97, d + n * 2.5) * 0.9);
+    const n = noise(dx * 0.83 + dz * 0.31, dz * 1.07 - dx * 0.23), patch = noise(dx * 0.09 + 7, dz * 0.08 - dx * 0.03);
+    color.copy(ARENA_DIRT[0]).lerp(n > 0 ? ARENA_DIRT[1] : ARENA_DIRT[2], Math.min(1, Math.abs(n) * 0.9));
+    color.lerp(ARENA_TRODDEN, 0.55 * Math.max(0, 1 - d / 46) + 0.6 * Math.max(0, patch));
+    // Lighter along the wall, where nobody stays for long.
+    color.lerp(ARENA_EDGE, smooth(86, 97, d + n * 3) * 0.75);
     for (const [cx, cz] of corners) {
       positions.push(X + cx, ISLAND.heightAt(X + cx, Z + cz) + 0.03, Z + cz);
       colors.push(color.r, color.g, color.b);
-      lies.push(...(paved ? [0, 0.6] : land.lie));
+      // Dirt soaks the rain up, so no puddles.
+      lies.push(0, 0.24);
     }
   };
-  for (let i = 1; i < lines.length; i++) for (let j = 1; j < lines.length; j++) {
-    const [x0, x1, z0, z1] = [lines[i - 1], lines[i], lines[j - 1], lines[j]];
-    if ((i + j) % 2) { triangle([x0, z0], [x0, z1], [x1, z0]); triangle([x1, z0], [x0, z1], [x1, z1]); }
-    else { triangle([x0, z0], [x0, z1], [x1, z1]); triangle([x0, z0], [x1, z1], [x1, z0]); }
+  // Rings of triangles, with twice as many in a ring wherever they would get too long.
+  let parts = 8;
+  for (let i = 0; i < parts; i++) triangle([0, 0], corner(1, i, parts), corner(1, i + 1, parts));
+  for (let ring = 1; ring < rings; ring++) {
+    const split = (Math.PI * 2 * ring * step) / parts > step * 1.5;
+    for (let i = 0; i < parts; i++) {
+      const [a, b] = [corner(ring, i, parts), corner(ring, i + 1, parts)], [c, e] = [corner(ring + 1, i, parts), corner(ring + 1, i + 1, parts)];
+      if (split) { const m = corner(ring + 1, i * 2 + 1, parts * 2); triangle(a, c, m); triangle(a, m, b); triangle(b, m, e); }
+      else if ((i + ring) % 2) { triangle(a, c, e); triangle(a, e, b); }
+      else { triangle(a, c, b); triangle(b, c, e); }
+    }
+    if (split) parts *= 2;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
