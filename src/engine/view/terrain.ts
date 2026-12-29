@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
+import { ROYALE } from '../arena/royale/land';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { royaleGround } from './royaleGround';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
@@ -523,6 +525,11 @@ const SEA_FRAGMENT = /* glsl */ `
     // The coast east of the mountains, and open sea beyond it.
     out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
     out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    off = spot.xz - vec2(${ROYALE.x.toFixed(1)}, ${ROYALE.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
+    float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
+    out_ = min(out_, inland < -25. ? 5. : inland);
     off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
     way = atan(off.x, off.y);
     // And farShoreAt in src/engine/sea/charts.ts.
@@ -718,7 +725,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
@@ -737,8 +744,10 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 60, wide - 20, 120, 4);
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 120 - (bay - 120) / 2, wide - 20, bay - 120, 20, SEA_LEVEL - 0.12);
   water(lanes.x1 + 199, (north - bay + lanes.z1) / 2, 398, lanes.z1 - north + bay, 20, SEA_LEVEL - 0.12);
-  water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  // Round Last Laugh Island in the west, and north of it.
+  water(-968, north + 360, 1300, 720, 20, SEA_LEVEL - 0.12);
+  water(-998, north - 300, 1240, 600, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
-  water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
+  water(-200, north + 1118, 2836, 800, 20, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms };
 }

@@ -4,11 +4,11 @@ import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { airshipAt, MOORED, OVER_SQUARE } from './airship';
-import { FLOOR } from './colosseum';
-import { battleRadius, ISLAND } from './island';
+import { royaleRadius } from './royale/grounds';
 import { groundsAt, VENUES } from './venues';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
+const ISLAND = VENUES.royale.grounds;
 const OPENS = EVENT_TIMING.first - EVENT_TIMING.arenaGathers;
 
 /** Runs the first battle from sign-up to the end. `watch` is called for every step of it. */
@@ -34,8 +34,8 @@ describe('the arena', () => {
       expect(arena.left).toBeLessThanOrEqual(left);
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
-        // Nobody ends up in the stands.
-        expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThanOrEqual(FLOOR.r);
+        // Nobody ends up in the sea.
+        expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThanOrEqual(ISLAND.r);
       }
     });
     expect(sim.arena.left).toBe(1);
@@ -59,7 +59,7 @@ describe('the arena', () => {
     const sim = new Sim({ seed: 3, residents: 20 });
     for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
     for (const c of sim.characters) c.mobs = [{ kind: 'bear', name: 'Gus', look: 0 }];
-    battle(sim, () => { for (const c of sim.characters) if (c.arena?.stage === 'fighting') expect(c.summon?.charge ?? null).toBeNull(); });
+    battle(sim, () => { for (const c of sim.characters) if (c.arena) expect(c.summon).toBeNull(); });
   });
 
   it('costs a loser nothing', () => {
@@ -109,7 +109,7 @@ describe('the arena', () => {
     expect(sim.arena.left).toBe(1);
   });
 
-  it('fits the field to a crowd that enters late, and to the floor of the colosseum', () => {
+  it('fits the field to a crowd that enters late, and to the island', () => {
     const sim = new Sim({ seed: 6 });
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
     sim.tick(EVENT_TIMING.first + 1 - sim.time);
@@ -117,8 +117,8 @@ describe('the arena', () => {
     sim.tick(EVENT_TIMING.forgives);
     expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
     const { x, z, r } = sim.arena.field;
-    expect(r).toBe(battleRadius(sim.arena.entered));
-    expect(Math.hypot(x - ISLAND.x, z - ISLAND.z) + r).toBeLessThan(FLOOR.r);
+    expect(r).toBe(royaleRadius(sim.arena.entered));
+    expect(Math.hypot(x - ISLAND.x, z - ISLAND.z) + r).toBeLessThanOrEqual(ISLAND.r);
   });
 
   it('takes people from the square to the island by airship, and back', () => {
@@ -140,7 +140,7 @@ describe('the arena', () => {
     battle(sim, () => {
       // Nobody jumps from one place to another while they can be seen, and neither does the airship.
       const now = ship();
-      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(12);
+      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(16);
       before = now;
       for (const c of sim.characters) {
         const f = c.arena, last = was.get(c.id);
@@ -215,11 +215,8 @@ describe('the arena', () => {
     expect(seen.shots).toBeGreaterThan(40);
     expect(seen.hits).toBeGreaterThan(10);
     expect(seen.escapes.size).toBeGreaterThan(8);
-    // Hiding takes a place with something to hide behind, and the colosseum is bare.
-    if (sim.arena.venue.grounds !== ISLAND) {
-      expect(seen.gotAway).toBeGreaterThan(0);
-      expect(seen.rested).toBeGreaterThan(0);
-    }
+    expect(seen.gotAway).toBeGreaterThan(0);
+    expect(seen.rested).toBeGreaterThan(0);
     expect(seen.floored).toBeGreaterThan(0);
     expect(seen.dodged).toBeGreaterThan(4);
     feed.sync();
@@ -252,10 +249,12 @@ describe('the arena', () => {
     let won = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const sim = new Sim({ seed, residents: 0 });
-      for (let i = 0; i < 16; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+      // In the colosseum, where a battle takes half as long to work out.
+      sim.schedule.bringForward('melee', sim.time + 1);
+      for (let i = 0; i < 16; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'melee'); }
       const masters = sim.characters.filter((_, i) => i % 2);
       for (const c of masters) for (const skill of ['Self-defense', 'Weapons', 'Toughness'] as const) c.skills[skill] = 1000;
-      battle(sim);
+      for (let i = 0; i < 6000 && !(sim.arena.phase === 'closed' && sim.arena.winner); i++) sim.tick(0.1);
       if (masters.some((c) => c.name === sim.arena.winner)) won++;
     }
     // Half of the fighters are masters, so 20 would be no help at all.

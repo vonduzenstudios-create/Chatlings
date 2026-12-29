@@ -2,7 +2,7 @@ import type { Vec3 } from '../../shared';
 import { FOUNTAIN, SQUARE } from '../sim/world';
 import type { Circle } from './storm';
 import { ISLAND } from './island';
-import type { Grounds } from './venues';
+import type { Crossing, Grounds } from './venues';
 
 /**
  * The airship that takes fighters to the arena. It is moored at the island, where people can see it from the beach. Before a
@@ -12,7 +12,15 @@ import type { Grounds } from './venues';
 
 /** Where the hatch at the bottom of the gondola is, and which way the nose points. */
 export interface Berth extends Vec3 { yaw: number }
-export interface Leg { from: Berth; to: Berth; /** Game times. */ at: number; until: number }
+export interface Leg {
+  from: Berth; to: Berth;
+  /** Game times. */
+  at: number; until: number;
+  /** Metres per second at the start and at the end, where it doesn't come from a standstill or to one. */
+  begins?: number; ends?: number;
+  /** It keeps its height and its course. */
+  level?: boolean;
+}
 
 /** Seconds before the start that it casts off, and that it takes to the square. */
 export const COMES = { before: 25, takes: 21 };
@@ -34,10 +42,22 @@ export const AT_REST: Leg = { from: MOORED, to: MOORED, at: 0, until: 0 };
 const ease = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
 const turned = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-export function airshipAt({ from, to, at, until }: Leg, time: number): Berth {
+/** The straight line over a field, coming from the town: both ends, and where on it somebody would jump out for a place. */
+export function crossingOf({ x, z, r }: Circle, { height, seconds }: Pick<Crossing, 'height' | 'seconds'>) {
+  const yaw = Math.atan2(x - OVER_SQUARE.x, z - OVER_SQUARE.z) + 0.3, half = r * 0.92, sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const at = (share: number): Berth => { const d = (share * 2 - 1) * half; return { x: x + sin * d, y: height, z: z + cos * d, yaw }; };
+  const share = (p: { x: number; z: number }) => Math.min(1, Math.max(0, (((p.x - x) * sin + (p.z - z) * cos) / half + 1) / 2));
+  return { from: at(0), to: at(1), at, share, speed: (half * 2) / seconds };
+}
+
+export function airshipAt({ from, to, at, until, begins = 0, ends = 0, level }: Leg, time: number): Berth {
   if (time >= until) return to;
-  const u = Math.max(0, (time - at) / (until - at)), k = ease(u);
-  const dx = to.x - from.x, dz = to.z - from.z, course = Math.atan2(dx, dz);
+  const u = Math.max(0, (time - at) / (until - at));
+  const dx = to.x - from.x, dz = to.z - from.z, course = Math.atan2(dx, dz), far = Math.hypot(dx, dz) || 1;
+  // The speed at both ends, as a share of the whole way in the whole time.
+  const m0 = (begins * (until - at)) / far, m1 = (ends * (until - at)) / far;
+  const k = ease(u) + m0 * u * (1 - u) ** 2 - m1 * u * u * (1 - u);
+  if (level) return { x: from.x + dx * k, y: to.y, z: from.z + dz * k, yaw: to.yaw };
   return {
     x: from.x + dx * k, z: from.z + dz * k,
     y: from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * CLIMB,
