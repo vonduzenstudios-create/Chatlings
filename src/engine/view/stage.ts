@@ -281,7 +281,7 @@ function lookOf(p: Person): FigureLook {
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'leap', 'haul-out', 'plop', 'bumped']);
+const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'leap', 'haul-out', 'plop', 'bumped', 'lob']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor({ pose, id, speed }: Person, time: number): Clip {
@@ -311,6 +311,7 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
+    case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.

@@ -12,7 +12,7 @@ export function powerOf(weapon: ItemId | null): number {
   return BY_GRADE[ITEMS[weapon].grade];
 }
 
-export type Missile = 'arrow' | 'stone' | 'bolt' | 'spear';
+export type Missile = 'arrow' | 'stone' | 'bolt' | 'spear' | 'tomato';
 
 /** A way to hurt someone from a distance. */
 export interface Aim {

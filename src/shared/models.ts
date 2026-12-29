@@ -71,6 +71,11 @@ export type Clip =
   | 'quench'
   /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
+  /**
+   * In the tomato fight. `slump` sits on the ground with the legs out, and `lob` throws from there: it leaves the hand after 0.42 s.
+   * `scoop` picks things up with both hands, over and over, and `scrub` is a wash while standing in water.
+   */
+  | 'slump' | 'lob' | 'scoop' | 'scrub'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
   /** Walking bent forward under a trade pack, with both hands on its straps. Speed 1 is 1.3 m/s. */

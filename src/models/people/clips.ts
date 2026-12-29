@@ -107,6 +107,16 @@ function hipsAt(p: Pose, y: number, z: number, lean: number) {
   p.root.dz = z - HIP_Y * Math.sin(lean);
 }
 
+/** On the ground, with both legs out in front. */
+function onTheSeat(p: Pose) {
+  p.hips.dy = 0.17 - HIP_Y;
+  p.hips.x = -0.06;
+  p.footL = { x: 0.2, y: 0.09, z: 0.47 };
+  p.footR = { x: -0.17, y: 0.09, z: 0.49 };
+  p.flatL = -1.05;
+  p.flatR = -1.2;
+}
+
 /** The clips the game asks for, plus a few used only for portraits. */
 const tester = new Solver(), nowhere = new Float32Array(BONES * 12);
 /** Moves the whole body up or down until its lowest part just touches the ground, however it is turned. */
@@ -801,6 +811,63 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handR = hand(p.handR!, to.R, 0.06);
       p.brows.dy = 0.002;
       p.eyes.sy = 1 - 0.6 * key(u, [[0.1, 0], [0.3, 1], [0.6, 1], [0.75, 0]]);
+    },
+  },
+  slump: {
+    seconds: 4, mood: 'sad', empty: true,
+    pose(p, u, t) {
+      const b = sin(u, 2);
+      onTheSeat(p);
+      p.chest.set(0.16 - b * 0.025);
+      // They look down at the mess, and slowly shake their head at it.
+      p.head.set(0.2 - b * 0.02, sin(u, 2, 0.1) * 0.22 * key(u, [[0, 0], [0.15, 1], [0.55, 1], [0.7, 0], [1, 0]]), 0.04);
+      p.handL = { x: 0.3, y: 0.09, z: 0.1, bend: [0.9, 0.1, -0.6] };
+      p.handR = { x: -0.3, y: 0.09, z: 0.1, bend: [-0.9, 0.1, -0.6] };
+      blink(p, t, [0.9, 2.7]);
+    },
+  },
+  lob: {
+    seconds: 0.95, once: true, mood: 'angry', empty: true,
+    pose(p, _u, t) {
+      // Over the head, and it leaves the hand at 0.42 s.
+      const back = key(t, [[0, 0], [0.24, 1], [0.3, 1], [0.4, 0, 'slow'], [0.95, 0]]), out = key(t, [[0.28, 0], [0.42, 1, 'slow'], [0.55, 1.1], [0.95, 0]]);
+      onTheSeat(p);
+      p.chest.set(0.16 - back * 0.36 + out * 0.4, -back * 0.45 + out * 0.4);
+      p.head.set(0.05 - out * 0.3, back * 0.4 - out * 0.35);
+      p.handL = { x: 0.3, y: 0.09, z: 0.1 - out * 0.1, bend: [0.9, 0.1, -0.6] };
+      p.handR = { x: -0.3 + out * 0.16, y: 0.09 + back * 0.95 + out * 0.6, z: 0.1 - back * 0.26 + out * 0.34, bend: [-0.9, -0.2 - out * 0.3, -0.3] };
+      p.brows.dy = -0.012 * (back + out);
+    },
+  },
+  scoop: {
+    seconds: 1.1, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // One hand goes down while the other tucks something under the chin.
+      const l = (1 + cos(u)) / 2, r = 1 - l;
+      p.hips.dy = -0.2 - 0.03 * Math.abs(sin(u));
+      p.hips.x = 0.55;
+      p.hips.y = (l - r) * 0.12;
+      p.stand(0.17, { z: 0.1 }, { z: -0.08 });
+      p.chest.set(0.5, (r - l) * 0.35, 0);
+      p.head.set(-0.35, (l - r) * 0.2, 0);
+      p.handL = { x: 0.2 - r * 0.12, y: 0.16 + r * 0.42, z: 0.52 - r * 0.2 };
+      p.handR = { x: -0.2 + l * 0.12, y: 0.16 + l * 0.42, z: 0.52 - l * 0.2 };
+      p.brows.dy = 0.01;
+    },
+  },
+  scrub: {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      // One hand on the head, the other under the arm, and then the other way round.
+      const s = soft(0.5 + 0.9 * sin(u)), rub = sin(u, 4);
+      p.hips.dy = -0.12 + 0.02 * sin(u, 2);
+      p.stand(0.15, { z: 0.04 }, { z: -0.04 });
+      p.hips.y = sin(u) * 0.2;
+      p.chest.set(0.1, sin(u) * 0.25, (s - 0.5) * 0.2);
+      p.head.set(0.05, rub * 0.1, (0.5 - s) * 0.35);
+      p.handL = { x: 0.05 + s * 0.12, y: 0.72 + s * 0.8 + rub * 0.03, z: 0.24 - s * 0.12 + rub * 0.02, bend: [0.9, s - 0.6, 0.2] };
+      p.handR = { x: -0.05 - (1 - s) * 0.12, y: 0.72 + (1 - s) * 0.8 - rub * 0.03, z: 0.24 - (1 - s) * 0.12 - rub * 0.02, bend: [-0.9, 0.4 - s, 0.2] };
+      p.eyes.sy = 0.1;
     },
   },
   strut: {

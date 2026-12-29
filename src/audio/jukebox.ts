@@ -17,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!ice': 'ice', '!chairs': 'chairs' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
@@ -27,7 +27,7 @@ const WOUND = 2 ** (2 / 12);
 /** By measurement: as loud as any other event's tune. */
 const RECORD = 0.86;
 /** Games in which people drop out one by one. For the last two, only the pulse is left. */
-const THINS = new Set(['hide', 'ice']);
+const THINS = new Set(['hide', 'ice', 'tomato']);
 /** Tunes don't come back until this many others have been played. */
 const REST = 6;
 

@@ -9,7 +9,8 @@ import { MAGIC, type Celebration } from './celebration';
 const MOST = 400;
 /** How long an arrow that missed stays in the ground, in seconds. */
 const STICKS = 9;
-type Missile = Shot['missile'];
+/** The tomato fight draws its own tomatoes. */
+type Missile = Exclude<Shot['missile'], 'tomato'>;
 /** How high each one rises on the way, as a share of the distance. */
 const ARC: Record<Missile, number> = { arrow: 0.06, stone: 0.11, bolt: 0.015, spear: 0.1 };
 const TRAIL: Record<Missile, { length: number; width: number; color: THREE.Color }> = {
@@ -19,7 +20,9 @@ const TRAIL: Record<Missile, { length: number; width: number; color: THREE.Color
   spear: { length: 2.4, width: 0.07, color: new THREE.Color('#fff6dd').multiplyScalar(0.4) },
 };
 
-interface Flying { shot: Shot; from: THREE.Vector3; to: THREE.Vector3; landed: boolean }
+interface Flying { shot: Shot & { missile: Missile }; from: THREE.Vector3; to: THREE.Vector3; landed: boolean }
+
+const isOurs = (shot: Shot): shot is Flying['shot'] => shot.missile !== 'tomato';
 
 export class Missiles {
   readonly object = new THREE.Group();
@@ -51,7 +54,7 @@ export class Missiles {
   update(time: number, people: readonly Person[]) {
     for (const p of people) {
       const { shot } = p;
-      if (!shot || this.known.get(p.id) === shot.at || time < shot.at) continue;
+      if (!shot || !isOurs(shot) || this.known.get(p.id) === shot.at || time < shot.at) continue;
       this.known.set(p.id, shot.at);
       if (time > shot.lands || !p.visible) continue;
       const from = new THREE.Vector3(p.x + Math.sin(p.yaw) * 0.6, p.y + 1.25, p.z + Math.cos(p.yaw) * 0.6);
