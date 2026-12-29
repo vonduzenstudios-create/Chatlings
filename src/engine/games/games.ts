@@ -2,6 +2,7 @@ import { BEAST_ATTACK } from './beast/beast';
 import { CHAIRS } from './chairs/chairs';
 import { cheeseRoll } from './cheese/cheeseRoll';
 import type { GameId, GameRules } from './game';
+import { GAUNTLET } from './gauntlet/gauntlet';
 import { HIDE } from './hide/hide';
 import { ICE } from './ice/ice';
 import { RACE } from './race/race';
@@ -11,6 +12,7 @@ export const GAMES: Partial<Record<GameId, GameRules>> = {
   beast: BEAST_ATTACK,
   chairs: CHAIRS,
   cheese: cheeseRoll,
+  gauntlet: GAUNTLET,
   hide: HIDE,
   ice: ICE,
   race: RACE,

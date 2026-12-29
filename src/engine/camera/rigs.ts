@@ -272,6 +272,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
+  gauntlet: [
+    // In from the sea along the course to the beach, then past the mallets with the whole of it behind them.
+    { from: { eye: V(-146, 15, 176), at: V(-186, 5, 150) }, to: { eye: V(-150, 11, 118), at: V(-186, 1, 108) } },
+    { from: { eye: V(-152, 7, 60), at: V(-186, 2, 88) }, to: { eye: V(-158, 5, 72), at: V(-188, 2.5, 96) } },
+  ],
   meadow: [
     // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
     { from: { eye: H(-8, 9, 27), at: H(0, 0, -4) }, to: { eye: H(2, 5.5, 19), at: H(2, 0.4, -6) } },

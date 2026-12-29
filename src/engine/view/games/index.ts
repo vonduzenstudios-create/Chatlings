@@ -5,6 +5,7 @@ import type { GameId, GameStatus } from '../../games/game';
 import type { Celebration } from '../celebration';
 import { BeastView } from './beast';
 import { ChairsView } from './chairs';
+import { GauntletView } from './gauntlet';
 import { hideView } from './hide';
 import { IceView } from './ice';
 import { CheeseView } from './cheese';
@@ -21,6 +22,7 @@ export interface GameView {
 export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Celebration) => GameView>> = {
   beast: () => new BeastView(),
   chairs: (models, celebration) => new ChairsView(models, celebration),
+  gauntlet: (_models, celebration) => new GauntletView(celebration),
   hide: hideView,
   ice: (_models, celebration) => new IceView(celebration),
   cheese: (models) => new CheeseView(models),

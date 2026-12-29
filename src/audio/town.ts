@@ -635,6 +635,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (game === 'chairs' && y > 20) return 'wood';
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
+  // The course at Wallop Bay.
+  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
   if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';

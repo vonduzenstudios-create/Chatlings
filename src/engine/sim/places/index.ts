@@ -1,6 +1,7 @@
 import { PLOTS, type Plot } from '../plots';
 import { buildForge } from './forge';
 import { buildForest } from './forest';
+import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
 import { buildClinic } from './clinic';
 import type { BuildPlace } from './kit';
@@ -33,4 +34,5 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.watchtower, build: buildWatchtower },
   { plot: PLOTS.library, build: buildLibrary },
   { plot: PLOTS.skytower, build: buildSkyTower },
+  { plot: PLOTS.gauntlet, build: buildGauntlet },
 ];
