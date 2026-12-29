@@ -25,6 +25,8 @@ interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height peop
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
+  // The two villages at the ends of the coast road.
+  ...[PLOTS.saltmere, PLOTS.barleywick].map((p) => ({ x0: p.x - p.w / 2 - 6, x1: p.x + p.w / 2 + 6, z0: p.z - p.d / 2 - 6, z1: 42, y: 0, edge: 40 })),
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
 ];
 

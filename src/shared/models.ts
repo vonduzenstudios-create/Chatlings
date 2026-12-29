@@ -1,6 +1,7 @@
 import type { Camera, Object3D } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
+import type { GoodsId } from './packs';
 import type { Appearance } from './people';
 
 /**
@@ -66,6 +67,8 @@ export type Clip =
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
   /** With the crate tool: `carry` walks with it, `load` stands still and lowers and lifts it. */
   | 'load'
+  /** Walking bent forward under a trade pack, with both hands on its straps. Speed 1 is 1.3 m/s. */
+  | 'haul'
   /** Standing, with a bowl and spoon that come by themselves. */
   | 'eat'
   /** Tiptoeing like a cartoon burglar. Speed 1 is 0.8 m/s. */
@@ -102,6 +105,8 @@ export type Clip =
 export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
+  /** The trade pack on their back, over whatever they wear there. */
+  pack?: GoodsId | null;
   /** Something the activity puts in their hands, shown instead of the held item. */
   tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | null;
 }

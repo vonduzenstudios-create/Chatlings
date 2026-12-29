@@ -56,12 +56,12 @@ interface PersonOptions extends SheetOptions {
   /** Moment in the clip, 0 to 1. */
   u?: number;
 }
-interface Figure { clip?: Clip; gear?: Partial<Gear>; hair?: string; tool?: FigureLook['tool']; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
+interface Figure { clip?: Clip; gear?: Partial<Gear>; hair?: string; tool?: FigureLook['tool']; pack?: FigureLook['pack']; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
 
 export function randomLook(seed: number, f: Figure = {}): FigureLook {
   const r = rng(seed * 7919 + 13);
   const appearance = { ...withFeatures({ skin: r.pick(SKIN_COLORS), hair: f.hair ?? r.pick(HAIR_STYLES), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS) }), ...f.look };
-  return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool };
+  return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool, pack: f.pack };
 }
 
 /** One person per cell. */

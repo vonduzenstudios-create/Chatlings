@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
 import { later } from './backend/online';
-import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, pastime, portrait } from './words';
+import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, names, packLine, packShown, pastime, portrait } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
@@ -26,6 +26,15 @@ describe('words on the page', () => {
     expect(pastime({ ...c, now: 'is fishing off the pier' })).toEqual({ clip: 'fish', tool: 'fishing-rod' });
     expect(pastime({ ...c, now: 'is walking to the pier' })).toEqual({ clip: 'idle', tool: null });
     expect(pastime(kiki)).toEqual({ clip: 'idle', tool: null });
+  });
+
+  it('shows a trade pack only while it is on their back', () => {
+    const c = { ...jorm, asleep: false, now: 'is carrying a timber pack to Saltmere', pack: { goods: 'timber', value: 40, to: 'saltmere' } as const };
+    expect(packShown(c)).toBe('timber');
+    expect(packShown({ ...c, now: 'is fishing off the pier' })).toBeNull();
+    expect(packShown({ ...c, pack: null })).toBeNull();
+    expect(packLine(c)).toMatch(/^A timber pack for Saltmere, worth about \d+ coins there\.$/);
+    expect(commandFor('Hauling')).toBe('!pack');
   });
 
   it('counts ages', () => {

@@ -10,6 +10,8 @@ export interface Plot {
   y: number;
   /** Where the way in meets its edge. */
   gate: { x: number; z: number };
+  /** It stands on posts, above whatever is under it. */
+  raised?: true;
 }
 
 export const PLOTS = {
@@ -17,7 +19,15 @@ export const PLOTS = {
   mine: { place: 'mine', x: 80, z: -186, w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: 80, z: -175 } },
   kitchen: { place: 'kitchen', x: 62, z: 13, w: 22, d: 18, y: 0, gate: { x: 62, z: 22 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
+  /** The trade post is a quay at the water's edge. */
+  depot: { place: 'depot', x: 77, z: 53.2, w: 22, d: 11, y: 0, gate: { x: 77, z: 47.7 }, raised: true },
+  // Far-off lands, at either end of the coast road.
+  saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
+  barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
 } as const satisfies Record<string, Plot>;
+
+/** Is this on the deck of the trade post? People step onto it from the sand in the north. */
+export const onQuay = (x: number, z: number, margin = 0) => isOn(PLOTS.depot, x, z, margin);
 
 /** Where miners sleep, beside the mine. */
 export const BOARDING_HOUSE: Vec3 = { x: 50, y: MOUNTAIN_Y, z: -181 };

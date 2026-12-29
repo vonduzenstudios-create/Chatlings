@@ -1009,6 +1009,19 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       if (u > 0.7 && u < 0.95) p.eyes.sy = 0.12;
     },
   },
+  haul: {
+    seconds: 0.8, mood: 'calm', empty: true,
+    pose(p, u) {
+      walk(p, u, 0.95);
+      // The load swings a little behind every step.
+      p.chest.set(0.3 + 0.025 * cos(u, 2), -sin(u, 1, 0.25) * 0.07, -sin(u) * 0.06);
+      p.head.set(-0.24, sin(u, 1, 0.25) * 0.04, sin(u) * 0.03);
+      p.back.set(0.03 * cos(u, 2, 0.12), 0, sin(u, 1, 0.1) * 0.035);
+      const y = 0.86 + p.root.dy;
+      p.handL = { x: 0.14, y, z: 0.33, bend: [0.9, -0.6, -0.3] };
+      p.handR = { x: -0.14, y, z: 0.33, bend: [-0.9, -0.6, -0.3] };
+    },
+  },
   carry: {
     seconds: 1, mood: 'calm', empty: true,
     pose(p, u) {

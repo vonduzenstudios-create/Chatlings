@@ -1,5 +1,5 @@
 import { levelAt } from '../shared';
-import type { Appearance, ArenaState, BrawlState, Gear, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, BrawlState, Gear, GoodsId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
@@ -19,6 +19,8 @@ import type { Felled } from './sim/woodland';
 /** What a body is doing, for whoever draws it. */
 export type Pose =
   | 'stand' | 'walk' | 'fish' | 'train' | 'mine' | 'chop' | 'sell' | 'carry' | 'chat' | 'argue' | 'cheer' | 'sit' | 'show-off' | 'sleep' | 'cook' | 'eat'
+  /** Walking with a trade pack on the back, and tying one up. */
+  | 'haul' | 'pack'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
   | FighterPose
   /** In street fights. */
@@ -59,6 +61,8 @@ export interface Person {
   gear: Gear;
   /** What they are holding up for everyone to see. It floats over their head. */
   show: ShowOff | null;
+  /** The trade pack on their back. */
+  pack: GoodsId | null;
   place: string;
   /** Reads on from their name: "is fishing off the pier". */
   doing: string;
@@ -143,7 +147,7 @@ export class LocalFeed implements TownFeed {
       const p = (this.people[i] ??= newPerson(c));
       p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.heading;
       const f = c.arena, m = c.game;
-      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace : 0;
+      p.speed = f ? f.speed : m ? m.speed : c.brawl ? c.brawl.speed : c.sneak && !c.social ? c.sneak.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -153,7 +157,7 @@ export class LocalFeed implements TownFeed {
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
-      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}`;
+      const key = `${level}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -162,6 +166,8 @@ export class LocalFeed implements TownFeed {
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
+      // Whoever is called away to an event leaves their pack somewhere safe.
+      p.pack = c.pack && !f && !m && !b && this.sim.packs.carries(c) ? c.pack.goods : null;
       p.appearance = { ...c.appearance };
       p.place = this.sim.placeOf(c);
       p.doing = `is ${this.sim.describe(c)}`;
@@ -250,11 +256,11 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0,
-    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, place: '', doing: '', rev: 0,
+    pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
-function poseOf(c: Character, { time, woodland }: Sim): Pose {
+function poseOf(c: Character, { time, woodland, packs }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
   if (c.brawl) return c.brawl.pose;
@@ -262,7 +268,7 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
   if (c.ride && !c.moving) return c.ride.phase === 'aboard' ? 'sit' : 'stand';
   // People on a bench stay seated for a chat.
   if (c.social) return c.social.kind === 'chat' && isSeated(c) ? 'sit' : c.social.kind;
-  if (c.moving) return 'walk';
+  if (c.moving) return packs.carries(c) ? 'haul' : 'walk';
   if (sleepsRough(c)) return 'sleep';
   // Whoever has just brought something out may cheer. Whoever is still inside had better not.
   if (c.sneak && (time >= c.cheerUntil || c.sneak.speed || c.sneak.task !== 'waiting')) return c.sneak.pose;
@@ -276,6 +282,7 @@ function poseOf(c: Character, { time, woodland }: Sim): Pose {
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
     case 'cook': return 'cook';
+    case 'pack': return c.spot?.place === 'depot' ? 'pack' : c.pack ? 'sell' : 'stand';
     case 'eat': return c.spot?.sit ? 'sit' : 'eat';
     default: return c.spot?.sit ? 'sit' : 'stand';
   }

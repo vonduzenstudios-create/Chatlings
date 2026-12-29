@@ -195,6 +195,11 @@ const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.m
 /** Measured from the middle of the kitchen's plot. */
 const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
 
+/** Measured from the middle of the trade post, and of the two villages. */
+const T = (x: number, y: number, z: number): Vec3 => V(PLOTS.depot.x + x, PLOTS.depot.y + y, PLOTS.depot.z + z);
+const S = (x: number, y: number, z: number): Vec3 => V(PLOTS.saltmere.x + x, PLOTS.saltmere.y + y, PLOTS.saltmere.z + z);
+const W = (x: number, y: number, z: number): Vec3 => V(PLOTS.barleywick.x + x, PLOTS.barleywick.y + y, PLOTS.barleywick.z + z);
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   pier: [
@@ -248,6 +253,20 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     // Over the heap, with the dog's back in front and everybody it is about to see beyond.
     { from: { eye: yard(10.5, 9.5, -14), at: yard(0, 0.4, 0) }, to: { eye: yard(6.5, 7.6, -10.5), at: yard(-0.5, 0.8, 1.5) } },
     { from: { eye: yard(-15, 8, 12), at: yard(0, 0.5, 0) }, to: { eye: yard(-14, 6.5, 2), at: yard(1, 0.5, -1.5) } },
+  ],
+  depot: [
+    // From the beach over the tables, with the sea behind, and from the water along the faces.
+    { from: { eye: T(9, 7.5, -14), at: T(0, 0.8, 0) }, to: { eye: T(1.5, 4.4, -10.6), at: T(-1, 1, 0) } },
+    { from: { eye: T(9, 2.7, -5.4), at: T(4.5, 1.2, 1.4) }, to: { eye: T(1.6, 2.3, -5.2), at: T(-3, 1.2, 1.2) } },
+    { from: { eye: T(18, 8, 14), at: T(0, 0.6, -1) }, to: { eye: T(11.5, 5.6, 13), at: T(-1, 0.8, -1) } },
+  ],
+  saltmere: [
+    { from: { eye: S(26, 12, 26), at: S(0, 1, 0) }, to: { eye: S(13, 6, 18), at: S(0, 1.4, 0) } },
+    { from: { eye: S(-8.5, 3.2, 9), at: S(0, 1.3, 3) }, to: { eye: S(-4, 2.6, 10), at: S(1, 1.4, 2) } },
+  ],
+  barleywick: [
+    { from: { eye: W(-26, 13, 25), at: W(2, 2, -1) }, to: { eye: W(-13, 6.5, 17), at: W(1, 2, -1) } },
+    { from: { eye: W(6, 3.2, 5.4), at: W(-1, 1.3, 2.6) }, to: { eye: W(-1, 2.8, 10.5), at: W(0, 1.5, 2) } },
   ],
 };
 

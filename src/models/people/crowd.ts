@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noGear, SLOTS, type Clip, type Crowd, type FigureLook, type ItemId, type Slot } from '../../shared';
+import { GOODS_IDS, noGear, SLOTS, type Clip, type Crowd, type FigureLook, type ItemId, type Slot } from '../../shared';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
@@ -9,6 +9,7 @@ import { CLIPS, type AnyClip } from './clips';
 import { buildHair } from './hair';
 import { BEARD_STYLES, BODIES, BUILDS, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, HEIGHTS, withFeatures, type HairStyle } from './looks';
 import { motion, type Track } from './motion';
+import { PACKS } from './packs';
 import { HAND_TOOLS, hatRim, PLAIN, SHAPES } from './wardrobe';
 
 /** Distances, through a normal lens, at which people get simpler. */
@@ -132,6 +133,7 @@ export class PeopleCrowd implements Crowd {
     ].map((one) => ({ appearance: { ...plain, ...one }, gear: none }));
     for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
     for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box'] as const) looks.push({ appearance: plain, gear: none, tool });
+    for (const pack of GOODS_IDS) looks.push({ appearance: plain, gear: none, pack });
     // Every way that a hat can press on every kind of hair.
     const hats = new Map((Object.keys(SHAPES.hat) as ItemId[]).map((id) => [hatRim(id), id]));
     for (const hat of hats.values()) for (const hair of HAIR_STYLES) looks.push({ appearance: { ...plain, hair }, gear: { ...none, hat } });
@@ -212,7 +214,8 @@ export class PeopleCrowd implements Crowd {
     };
     for (const slot of SLOTS) {
       if (slot === 'held' || (boxed && slot !== 'feet' && slot !== 'legs')) continue;
-      const item = worn(slot);
+      // A trade pack goes where their own bag or cape would be.
+      const item = slot === 'back' && look.pack ? this.part(`pack_${look.pack}`, PACKS[look.pack]) : worn(slot);
       const plain = PLAIN[slot];
       if (item) parts.push(item);
       else if (plain) parts.push(this.part(`plain_${slot}`, plain));

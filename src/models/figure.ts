@@ -25,6 +25,8 @@ export interface Figure {
   restyle(appearance: Appearance): void;
   /** Something their activity puts in their hands. */
   carry(tool: FigureLook['tool']): void;
+  /** Puts a trade pack on their back, or takes it off. */
+  load(pack: FigureLook['pack']): void;
   /** Plays any animation. They start out idle. */
   play(clip: AnyClip): void;
   /** Nods off on their feet, or wakes up. */
@@ -59,6 +61,11 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
     },
     carry(tool) {
       look.tool = tool ?? null;
+      crowd.setLook(me, look);
+      pose(last);
+    },
+    load(pack) {
+      look.pack = pack ?? null;
       crowd.setLook(me, look);
       pose(last);
     },

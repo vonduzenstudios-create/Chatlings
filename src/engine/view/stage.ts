@@ -20,7 +20,7 @@ import { WoodlandView } from './woodland';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -250,7 +250,7 @@ function climateAt(before: number, age: number, opened: number, free: number): C
 }
 
 function lookOf(p: Person): FigureLook {
-  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null };
+  return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack };
 }
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box' };
@@ -263,6 +263,8 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
   const moving = speed > 0;
   switch (pose) {
     case 'walk': return 'walk';
+    case 'haul': return 'haul';
+    case 'pack': return 'hammer';
     case 'fish': return 'fish';
     case 'chop': return 'chop';
     case 'mine': return 'mine';

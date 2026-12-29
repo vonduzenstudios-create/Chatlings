@@ -124,6 +124,7 @@ export class Stage {
       this.figure.object.scale.setScalar(SCALE);
       this.scene.add(this.figure.object);
       this.figure.carry(look.tool);
+      this.figure.load(look.pack);
       this.setNight(look.asleep);
       if (!look.asleep) this.figure.play(look.clip);
     } else {
@@ -133,6 +134,7 @@ export class Stage {
       if (restyled) this.figure.restyle(look.appearance);
       if (changed.length > 0 || restyled) this.hopStarted = performance.now();
       if (before.tool !== look.tool) this.figure.carry(look.tool);
+      if (before.pack !== look.pack) this.figure.load(look.pack);
       if (before.asleep !== look.asleep) this.setNight(look.asleep);
       if (!look.asleep && (before.asleep || before.clip !== look.clip)) this.figure.play(look.clip);
     }
