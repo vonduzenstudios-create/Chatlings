@@ -923,7 +923,7 @@ export class Director {
       if (which === ALT && !subjects.includes(p.id) && subjects.length) continue;
       const t = this.tag(op, p);
       if (!t) continue;
-      const w = (which === MAIN ? 1 : 3) * (0.02 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
+      const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
       if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;
       boxes.push({ x: t.x, y: t.y, w });

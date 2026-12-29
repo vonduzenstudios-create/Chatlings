@@ -50,7 +50,7 @@ export function Skills({ character: c }: { character: CharacterView }) {
 }
 
 /** The number gives a small jump when it goes up while someone is watching. */
-function Level({ value }: { value: number }) {
+export function Level({ value }: { value: number }) {
   const before = useRef(value);
   const [rises, setRises] = useState(0);
   useEffect(() => {
