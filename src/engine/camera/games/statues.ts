@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import { HEAD, seesAt, type StatuesFacts } from '../../games/statues/gaze';
-import { CROW_FIELD, onField } from '../../sim/crowField';
+import { AISLE, bayAt, BAYS, CROW_FIELD, middleOfBay, onField, STOREY } from '../../sim/crowField';
 import { glide, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera, GamePart } from './index';
+
 
 /**
  * How statues is filmed. While the scarecrow has its back turned the director cuts from one creeping person to the next.
@@ -22,6 +23,8 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const factsOf = (g: GameStatus) => g.facts as StatuesFacts;
 const people = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
+/** Seconds that the invitation takes, as in index.ts. */
+const CALL = 7;
 /** Seconds that the picture stays on the scarecrow after it has turned round. */
 const GLARES = 0.75;
 /** Seconds after the win that belong to the scarecrow and its hat. The winner has the picture after that. */
@@ -68,7 +71,7 @@ function turning(g: GameStatus, s: Surroundings): Rig {
   if (look === 'double') return overShoulders(s, side);
   if (look === 'feint' || count % 3 === 1) return face(side);
   // From behind its hat, over its shoulder, at everybody.
-  if (count % 3 === 2) return glide({ eye: at(LENGTH + 7.4, side * 4.6, 13.4), at: at(LENGTH - 15, -side * 1.5, 3.2) }, { eye: at(LENGTH + 6.4, side * 4.1, 12.8), at: at(LENGTH - 16, -side * 1.5, 3) }, 50, 3);
+  if (count % 3 === 2) return glide({ eye: at(LENGTH + 10, side * 7.6, 20.6), at: at(LENGTH - 17, -side * 1.5, 3.4) }, { eye: at(LENGTH + 8.8, side * 6.8, 19.8), at: at(LENGTH - 18, -side * 1.5, 3) }, 50, 3);
   return overShoulders(s, side);
 }
 
@@ -77,7 +80,7 @@ function overShoulders(s: Surroundings, side: number): Rig {
   const all = s.people.filter((p) => p.inEvent && p.visible).map((p) => place(s, p.id)).filter((p) => p.y < 0.5 && Math.abs(p.u) < HALF && p.s > -20).sort((a, b) => b.s - a.s);
   const near = all.slice(0, Math.max(3, Math.min(14, Math.ceil(all.length * 0.4)))), last = near.at(-1)?.s ?? 0, u = near.reduce((a, p) => a + p.u, 0) / Math.max(1, near.length);
   const back = clamp(last - 4.5, -19, LENGTH - 19);
-  return glide({ eye: at(back, u + side * 2.6, 3.1), at: at(LENGTH, 0, 5.6) }, { eye: at(back + 1.4, u + side * 1.8, 2.8), at: at(LENGTH, 0, 6.2) }, 42, 3);
+  return glide({ eye: at(back, u + side * 2.6, 3.1), at: at(LENGTH, 0, 8.2) }, { eye: at(back + 1.4, u + side * 1.8, 2.8), at: at(LENGTH, 0, 9) }, 48, 3);
 }
 
 /** Up at its face, closer and closer. */
@@ -85,7 +88,7 @@ function face(side: number): Rig {
   return {
     move(t, _dt, out) {
       const k = ease(t / 1.9);
-      set(out.eye, at(LENGTH - mix(15, 11.5, k), -side * 2.4, mix(6.4, 7.6, k)));
+      set(out.eye, at(LENGTH - mix(23, 17.5, k), -side * 3.6, mix(9, 11, k)));
       set(out.at, at(LENGTH, 0, HEAD.y - 0.2));
       out.fov = mix(38, 31, k);
     },
@@ -101,9 +104,9 @@ function noseToNose(g: GameStatus, s: Surroundings): Rig {
   return {
     move(t, dt, out) {
       const k = ease(t / 2.4), now = place(s, id), moved = Math.hypot(now.s - who.s, now.u - who.u) > 1;
-      set(out.eye, at(who.s + mix(2.4, 1.7, k), who.u + side * mix(10.5, 7.6, k), mix(3.4, up, k)));
+      set(out.eye, at(who.s + mix(1.4, 0.4, k), clamp(who.u + side * mix(12.5, 9.6, k), 1.5 - HALF, HALF - 1.5), mix(3.8, up + 0.3, k)));
       y += ((moved ? Math.min(now.y, 2.2) : 0) - y) * softly(dt, 0.4);
-      set(out.at, at(who.s + mix(5, 1.5, k), who.u, mix(4.2, 1.1, k) + y));
+      set(out.at, at(who.s + mix(5, 1.9, k), who.u, mix(5, 1.75, k) + y));
       out.fov = 42;
     },
   };
@@ -121,6 +124,38 @@ function crowned(g: GameStatus, s: Surroundings): Rig {
       y += (Math.min(now.y, 5) - y) * softly(dt, 0.2);
       set(out.at, at(who.s, who.u, mix(1.3, 1.05, k) + y));
       out.fov = 40;
+    },
+  };
+}
+
+/** From the aisle, over the heads of the people in the pews and between two pillars. */
+function throughAnArch(s: number, side: number): Rig {
+  const middle = middleOfBay(s - 2);
+  return glide({ eye: at(middle - 2.4, side * (AISLE.pews + 1.2), 4), at: at(s - 3, side * 2, 1.4) }, { eye: at(middle + 1.8, side * (AISLE.pews + 0.2), 3.7), at: at(s, side * 2, 1.4) }, 40, 7);
+}
+
+/** Bays that have lost their upper wall, so that crows sit on the arch and one can see over it. */
+const LEDGES = ([-1, 1] as const).flatMap((side) => BAYS[side].flatMap((bay, i) => (i && bay.arch === 'whole' && bay.upper === 'gone' ? [{ side, s: bayAt(i) }] : [])));
+/** Up on the arches behind a row of crows, who look down at everybody as well. */
+function besideTheCrows(s: number): Rig {
+  const ahead = LEDGES.filter((l) => l.s > s - 4).sort((a, b) => a.s - b.s), { side, s: from } = ahead[0] ?? LEDGES.reduce((a, b) => (b.s > a.s ? b : a)), y = STOREY.arcade + 2.3, u = AISLE.pillars;
+  return glide({ eye: at(from + 8.4, side * (u + 0.5), y + 0.5), at: at(Math.min(s - 1, from - 5), side * 9, 0) }, { eye: at(from + 7.4, side * u, y), at: at(Math.min(s, from - 4), side * 8, 0) }, 52, 7);
+}
+
+/** The countdown: in through the front, over everybody's heads towards the scarecrow, and round to their faces. */
+function flyIn(): Rig {
+  const curve = new THREE.CatmullRomCurve3(([[-43, 8, 25], [-24, 2.5, 12.5], [-6, -3, 10.5], [10, -9, 8], [9, -7.5, 4.4]] as const).map(([s, u, y]) => set(new THREE.Vector3(), at(s, u, y))), false, 'centripetal');
+  const ahead = new THREE.Vector3(), them = new THREE.Vector3();
+  return {
+    move(t, _dt, out) {
+      const k = ease(t / 7.6), round = ease((t - 4.1) / 2.9), { eye } = out;
+      curve.getPoint(k, eye);
+      set(ahead, at(LENGTH, 0, mix(20, 13, k)));
+      set(them, at(-6, 0, 1.2));
+      const from = Math.atan2(ahead.x - eye.x, ahead.z - eye.z), to = Math.atan2(them.x - eye.x, them.z - eye.z), way = Math.atan2(Math.sin(to - from), Math.cos(to - from)), a = from + way * round;
+      const far = mix(Math.hypot(ahead.x - eye.x, ahead.z - eye.z), Math.hypot(them.x - eye.x, them.z - eye.z), round);
+      out.at.set(eye.x + Math.sin(a) * far, mix(ahead.y, them.y, round), eye.z + Math.cos(a) * far);
+      out.fov = mix(62, 46, round);
     },
   };
 }
@@ -146,6 +181,10 @@ function dash(g: GameStatus, s: Surroundings): Rig {
 
 export const STATUES_CAMERA: GameCamera = {
   meets: { eye: at(9, -7.5, 4.4), at: at(-6, 0, 1.2), place: PLACE },
+
+  // All of it from over the coast road, towers and window and all, while people are called.
+  call: () => glide({ eye: at(-46, 104, 50), at: at(16, 2, 19) }, { eye: at(-50, 74, 36), at: at(14, 3, 23) }, 50, CALL),
+  arrive: flyIn,
 
   opening(g, time) {
     const facts = factsOf(g);
@@ -180,13 +219,13 @@ export const STATUES_CAMERA: GameCamera = {
             // Everybody comes down from the sky or stands ready. Then round to what they are up against, and close to its back.
             move(t, _dt, out) {
               const age = t + since, round = ease((age - 1.9) / 1.5), near = ease((age - 3) / 2.6);
-              set(out.eye, at(mix(15 + age * 0.5, 44, near), mix(-9, 1.8, near), mix(6, 8.4, near)));
-              const { x, z } = out.eye, crowd = at(-6, 1, 1.5), post = at(LENGTH, 0, mix(6, HEAD.y - 0.1, near));
+              set(out.eye, at(mix(15 + age * 0.5, 35, near), mix(-9, 2.6, near), mix(6, 9.5, near)));
+              const { x, z } = out.eye, crowd = at(-6, 1, 1.5), post = at(LENGTH, 0, mix(9, HEAD.y - 0.8, near));
               // It turns on the spot, because there is nothing to see in between.
               const from = Math.atan2(crowd.x - x, crowd.z - z), to = Math.atan2(post.x - x, post.z - z), way = Math.atan2(Math.sin(to - from), Math.cos(to - from)), a = from + (way < 0 ? way : way - 2 * Math.PI) * round;
               const far = mix(Math.hypot(crowd.x - x, crowd.z - z), Math.hypot(post.x - x, post.z - z), round);
               out.at.set(x + Math.sin(a) * far, mix(crowd.y, post.y, round), z + Math.cos(a) * far);
-              out.fov = mix(52, 36, near);
+              out.fov = mix(52, 40, near);
             },
           },
         };
@@ -206,7 +245,7 @@ export const STATUES_CAMERA: GameCamera = {
           ...own, subjects: [id], caption: () => 'Fair is fair',
           title: () => ({ text: name(id), note: 'touched the scarecrow first' }),
           // Up with the winner, whom it lifts onto its arm.
-          rig: glide({ eye: at(LENGTH - 12, -5, 2.4), at: at(LENGTH, 0, 4.6) }, { eye: at(LENGTH - 12.5, -5.5, 8), at: at(LENGTH, -1, 8.7) }, 52, BOWS),
+          rig: glide({ eye: at(LENGTH - 17, -7, 2.6), at: at(LENGTH, 0, 7) }, { eye: at(LENGTH - 19, -8.5, 12), at: at(LENGTH, -1.6, 13.8) }, 52, BOWS),
         };
       }
     }
@@ -214,13 +253,15 @@ export const STATUES_CAMERA: GameCamera = {
 
   wide(g, s) {
     const lead = leads(g, s), side = s.random() < 0.5 ? -1 : 1, kind = s.random();
-    const rig = kind < 0.4
-      // Along the hedge, with the whole field from the last to the first.
-      ? glide({ eye: at(lead.s - 13, side * (HALF + 3), 8.5), at: at(lead.s * 0.6 + 8, -side * 3, 0) }, { eye: at(lead.s - 6, side * (HALF + 2), 8), at: at(lead.s * 0.6 + 14, -side * 2, 0.5) }, 50, 7)
-      : kind < 0.75
-        // What it would see, if it looked.
-        ? glide({ eye: at(LENGTH + 9, side * 6, 14.5), at: at(mix(lead.s, LENGTH, 0.3) - 12, 0, 0) }, { eye: at(LENGTH + 7.5, side * 4.6, 13.6), at: at(mix(lead.s, LENGTH, 0.3) - 9, 0, 0) }, 48, 7)
-        : glide({ eye: at(clamp(lead.s - 24, -19, LENGTH - 30), side * 9, 6.5), at: at(LENGTH - 14, 0, 2.6) }, { eye: at(clamp(lead.s - 17, -13, LENGTH - 26), side * 7, 6), at: at(LENGTH - 10, 0, 3.2) }, 40, 7);
+    const rig = kind < 0.22
+      // Along the pillars, with the whole field from the last to the first.
+      ? glide({ eye: at(lead.s - 14, side * (HALF - 2.5), 8.5), at: at(lead.s * 0.6 + 8, -side * 3, 0) }, { eye: at(lead.s - 7, side * (HALF - 3), 8), at: at(lead.s * 0.6 + 14, -side * 2, 0.5) }, 52, 7)
+      : kind < 0.45 && lead.s > 5 ? throughAnArch(lead.s, side)
+        : kind < 0.66
+          // What it would see, if it looked.
+          ? glide({ eye: at(LENGTH + 10.4, side * 9, 21.5), at: at(mix(lead.s, LENGTH, 0.3) - 14, 0, 0) }, { eye: at(LENGTH + 9.4, side * 7.4, 20.4), at: at(mix(lead.s, LENGTH, 0.3) - 10, 0, 0) }, 50, 7)
+          : kind < 0.85 ? besideTheCrows(lead.s)
+            : glide({ eye: at(clamp(lead.s - 24, -19, LENGTH - 34), side * 9, 6.5), at: at(LENGTH - 10, 0, 6.4) }, { eye: at(clamp(lead.s - 17, -13, LENGTH - 30), side * 7, 6), at: at(LENGTH - 6, 0, 7.4) }, 46, 7);
     return {
       rig, seconds: 5 + s.random() * 1.5, place: PLACE, tagRange: 60,
       caption: (now) => { const { front, toGo } = factsOf(now); return front.length ? `${s.people[front[0]].name} is in front, with ${Math.max(1, Math.round(toGo))} metres to go` : 'Its back is turned'; },
@@ -241,13 +282,15 @@ export const STATUES_CAMERA: GameCamera = {
 /** Stays where it is and turns after somebody in the air. */
 function after(s: Surroundings, id: number, eye: Vec3): Rig {
   const look = new THREE.Vector3(), goal = new THREE.Vector3();
-  let ready = false;
+  let ready = false, up = 0;
   return {
     move(_t, dt, out) {
       const p = s.people[id];
+      // High enough to look over the hedge, for whoever comes down behind it.
+      up += ((Math.abs(p.x - CROW_FIELD.x) > HALF - 1.5 ? 1 : 0) - up) * softly(dt, 0.45);
       goal.set(p.x, p.y + 0.9, p.z);
       if (!ready) { look.copy(goal); ready = true; }
-      out.eye.set(eye.x, eye.y, eye.z);
+      out.eye.set(eye.x, eye.y + 5.5 * up, eye.z);
       out.at.copy(look.lerp(goal, softly(dt, 0.12)));
       out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(3.4 / Math.max(4, out.eye.distanceTo(out.at)))), 17, 46);
     },

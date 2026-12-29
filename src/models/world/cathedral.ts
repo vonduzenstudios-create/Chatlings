@@ -8,7 +8,7 @@ import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
  * bays of 9 m that repeat. How they are put together is in src/engine/sim/places/crowField.ts.
  */
 
-const STONE = 0xe0d0ad, PALE = 0xf2e8d0, SHADE = 0xbda983, DARK = 0x8c7b63, MOSS = 0x86a04e, IVY = 0x4f8a48, THATCH = 0xc99a45, BAND = 0x8f3f38, PUMPKIN = 0xf09a3a;
+const STONE = 0xf2dcae, PALE = 0xfff2d6, SHADE = 0xd2b684, DARK = 0x9a8260, MOSS = 0x86a04e, IVY = 0x4f8a48, THATCH = 0xc99a45, BAND = 0x8f3f38, PUMPKIN = 0xf09a3a;
 /** Half the thickness of the walls over the pillars. */
 const THICK = 0.8;
 const STONES = [PALE, SHADE, mix(STONE, SHADE, 0.5), mix(STONE, PALE, 0.5), mix(STONE, MOSS, 0.3)];
@@ -28,30 +28,31 @@ function stones(s: Sculpt, seed: number, many: number, x0: number, x1: number, y
   const r = rng(seed);
   for (let i = 0; i < (s.fine ? many : many / 2.5); i++) {
     const w = (0.7 + r() * 0.7) * big, tall = 0.46 * big, course = 0.5 * big, y = y0 + Math.floor((r() * (y1 - y0)) / course) * course, x = x0 + w / 2 + r() * (x1 - x0 - w), c = r.pick(STONES), face = r.pick(faces);
-    if (on(x - w / 2, y) && on(x + w / 2, y) && on(x - w / 2, y + tall) && on(x + w / 2, y + tall)) s.box(x, y, face * z, w, tall, 0.1 * big, c, { bevel: big > 1 ? 0 : 0.03 });
+    if (on(x - w / 2, y) && on(x + w / 2, y) && on(x - w / 2, y + tall) && on(x + w / 2, y + tall)) s.box(x, y, face * z, w, tall, 0.1 * big, c, { bevel: 0 });
   }
 }
 
 /** A border of stones along a pointed arch, by turns light and dark, on both sides of a wall. */
-function border(s: Sculpt, a: number, y: number, z: number, wide: number, from = 0, to = 1, x = 0) {
+function border(s: Sculpt, a: number, y: number, z: number, wide: number, from = 0, to = 1, x = 0, small = false) {
+  if (!s.mid && small) return;
   if (!s.mid) { for (const f of [1, -1]) s.tube(pointed(a + wide / 2, 2, y, x).map(([px, py]): V3 => [px, py, f * z]), wide / 2, PALE, { seg: 4, caps: 'none' }); return; }
   const n = Math.max(4, Math.round((a * 2.1) / 0.62)), turn = Math.PI / 3;
   for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
     const k = (i + 0.5) / n, whole = side < 0 ? k / 2 : 1 - k / 2;
     if (whole < from || whole > to) continue;
     const t = k * turn, R = 2 * a + wide / 2, px = x + side * (-a + R * Math.cos(t)), py = y + R * Math.sin(t);
-    for (const f of s.fine ? [1, -1] : [0]) s.at(px, py, f * z, () => s.box(0, 0, 0, wide, (R * turn) / n - 0.04, f ? 0.3 : z * 2 + 0.28, i % 2 ? PALE : SHADE, { centre: true, bevel: 0.04 }), { rz: side * t });
+    for (const f of s.fine && !small ? [1, -1] : [0]) s.at(px, py, f * z, () => s.box(0, 0, 0, wide, (R * turn) / n - 0.04, f ? 0.3 : z * 2 + 0.28, i % 2 ? PALE : SHADE, { centre: true, bevel: s.fine && !small ? 0.04 : 0 }), { rz: side * t });
   }
 }
 
 /** Leaves that climb up something, in tufts. */
 function ivy(s: Sculpt, seed: number, many: number, at: (r: () => number) => V3, size = 0.45) {
-  const r = rng(seed), leaves = s.fine ? 4 : s.mid ? 2 : 1;
+  const r = rng(seed), leaves = s.fine ? 4 : s.mid ? 2 : 1, round = s.fine && size < 0.7;
   for (let i = 0; i < (s.mid ? many : many / 2); i++) {
     const [x, y, z] = at(r), c = r.pick([IVY, IVY, mix(IVY, MOSS, 0.5), darker(IVY, 0.12)]);
     for (let q = 0; q < leaves; q++) {
       const k = size * (0.55 + r() * 0.45) * (s.fine ? 0.95 : s.mid ? 1.25 : 1.7), far = q ? size * 1.5 : 0;
-      s.blob(x + (r() - 0.5) * far, y - r() * far * 1.4, z + (r() - 0.5) * far * 0.3, [k, k * 0.9, k * 0.5], q % 2 ? lighter(c, 0.08) : c, { seed: seed + i * 7 + q, detail: s.fine ? 1 : 0, shade: [0.68, 1.12] });
+      s.blob(x + (r() - 0.5) * far, y - r() * far * 1.4, z + (r() - 0.5) * far * 0.3, [k, k * 0.9, k * 0.5], q % 2 ? lighter(c, 0.08) : c, { seed: seed + i * 7 + q, detail: round ? 1 : 0, shade: [0.68, 1.12] });
     }
   }
 }
@@ -87,7 +88,7 @@ export function cathedralPier(s: Sculpt, v: number) {
   }
   // A capital of leaves, with ears of wheat between them.
   s.lathe(0, 8, 0, [[1, 0], [1.05, 0.14], [0.96, 0.24], [1.02, 0.4], [1.34, 0.76], [1.34, 0.98], [0, 1]], PALE, { seg: 8 });
-  if (s.mid) for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; s.ball(Math.sin(a) * 1.12, 8.45, Math.cos(a) * 1.12, [0.2, 0.36, 0.2], i % 2 ? SHADE : THATCH, { seg: 6 }); }
+  if (s.mid) for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; s.ball(Math.sin(a) * 1.12, 8.45, Math.cos(a) * 1.12, [0.2, 0.36, 0.2], i % 2 ? SHADE : THATCH, { seg: 5 }); }
   if (v === 1) ivy(s, 5, 26, (r) => { const y = r() ** 1.5 * 7.6, a = r() * 6.3; return [Math.sin(a) * 1.02, y + 0.3, Math.cos(a) * 1.02]; });
   if (v === 2) s.blob(0.3, 0.6, 1.5, [0.6, 0.4, 0.5], STONE, { facet: true, detail: 1, seed: 4 });
 }
@@ -261,12 +262,12 @@ export function cathedralFront(s: Sculpt) {
     for (const f of s.mid ? [1, -1] : [1]) for (const dx of [-2.6, 0, 2.6]) s.at(X + dx, 13.4, f * 0.95, () => {
       s.box(0, 0, 0, 1.7, 3.4, 0.14, DARK, { bevel: 0.02 });
       s.slab(0, 3.4, 0, [[-0.85, 0], ...pointed(0.85, 4).slice(1, -1), [0.85, 0]], 0.14, DARK, { bevel: 0.02 });
-      border(s, 0.85, 3.4, 0.1, 0.26);
+      border(s, 0.85, 3.4, 0.1, 0.26, 0, 1, 0, true);
       s.box(0, -0.3, f * 0.35, 1.3, 0.3, 0.8, PALE, { bevel: 0.05 });
       if (s.mid && (dx + k + f) % 2) stoneCrow(s, 0, 0, f * 0.35, 1.5, f > 0 ? 0 : Math.PI);
     });
     // A low blind arcade that is as high as people.
-    if (s.mid) for (let i = 0; i < 5; i++) for (const f of [1, -1]) s.at(X - 4 + i * 2, 1.2, f * 0.95, () => { s.box(0, 0, 0, 1.3, 2.6, 0.1, SHADE, { bevel: 0.02 }); s.slab(0, 2.6, 0, [[-0.65, 0], ...pointed(0.65, 4).slice(1, -1), [0.65, 0]], 0.1, SHADE, { bevel: 0.02 }); border(s, 0.65, 2.6, 0.06, 0.2); });
+    if (s.mid) for (let i = 0; i < 5; i++) for (const f of [1, -1]) s.at(X - 4 + i * 2, 1.2, f * 0.95, () => { s.box(0, 0, 0, 1.3, 2.6, 0.1, SHADE, { bevel: 0.02 }); s.slab(0, 2.6, 0, [[-0.65, 0], ...pointed(0.65, 4).slice(1, -1), [0.65, 0]], 0.1, SHADE, { bevel: 0.02 }); border(s, 0.65, 2.6, 0.06, 0.2, 0, 1, 0, true); });
   });
   stones(s, 301, 420, -23, 23, 0.3, 26, 0.95, (x, y) => (Math.abs(x) > a + 3.3 || y > up + Math.sqrt(Math.max(0, (2 * (a + 2.8)) ** 2 - (Math.abs(x) + a + 2.8) ** 2)) + 0.8) && (y < 10.8 || y > 12.4) && (y < 12.6 || y > 19) && (x < 8 || y < 20.5) && (x < 2 || y < 27) && y > 5.2, [1, -1], 1.5);
   ivy(s, 307, 60, (r) => { const right = r() < 0.6; return [right ? 13 + r() * 10 : -23 + r() * 5, r() ** 1.4 * (right ? 20 : 12), (r() < 0.6 ? 1 : -1) * 1]; }, 0.75);
@@ -296,13 +297,13 @@ function towerFoot(s: Sculpt, seed: number) {
   for (let i = 0; i < 4; i++) s.at(0, 0, 0, () => {
     const z = W / 2;
     // Tall blind windows, two on each side, and one that light falls through.
-    for (const dx of [-1.6, 1.6]) { s.box(dx, 13.6, z, 1.9, 7, 0.14, DARK, { bevel: 0.02 }); s.slab(dx, 20.6, z, [[-0.95, 0], ...pointed(0.95, steps(s, 5)).slice(1, -1), [0.95, 0]], 0.14, DARK, { bevel: 0.02 }); if (s.mid) { border(s, 0.95, 20.6, z + 0.05, 0.3, 0, 1, dx); s.box(dx, 13.6, z + 0.08, 0.18, 7.6, 0.18, PALE, { bevel: 0.02 }); } }
+    for (const dx of [-1.6, 1.6]) { s.box(dx, 13.6, z, 1.9, 7, 0.14, DARK, { bevel: 0.02 }); s.slab(dx, 20.6, z, [[-0.95, 0], ...pointed(0.95, steps(s, 5)).slice(1, -1), [0.95, 0]], 0.14, DARK, { bevel: 0.02 }); if (s.mid) { s.at(0, 0, z, () => border(s, 0.95, 20.6, 0.05, 0.3, 0, 1, dx, true)); s.box(dx, 13.6, z + 0.08, 0.18, 7.6, 0.18, PALE, { bevel: 0.02 }); } }
     if (i !== 0) return;
     if (s.mid) {
       s.box(0, 0, z + 0.7, 2.6, 0.24, 1.6, PALE, { bevel: 0.04 });
       s.box(0, 0.2, z + 0.42, 1.25, 2.1, 0.2, C.woodDark, { bevel: 0.03 });
       s.slab(0, 2.3, z + 0.42, [[-0.62, 0], ...pointed(0.62, 5).slice(1, -1), [0.62, 0]], 0.2, C.woodDark, { bevel: 0.03 });
-      border(s, 0.62, 2.3, z + 0.5, 0.28);
+      s.at(0, 0, z + 0.45, () => border(s, 0.62, 2.3, 0.05, 0.28));
       s.both(() => s.box(0.78, 0.2, z + 0.5, 0.3, 2.1, 0.3, PALE, { bevel: 0.04 }));
       s.box(1.5, 2.3, z + 0.7, 0.24, 0.4, 0.24, lit(C.lampLight), { bevel: 0.04 });
     }
@@ -321,7 +322,7 @@ export function cathedralTower(s: Sculpt) {
   for (let i = 0; i < 4; i++) s.at(0, 0, 0, () => {
     const a = (W - 3) / 2;
     s.slab(0, y + 4, W / 2 - 0.5, [...pointed(a, steps(s, 6)), [a + 0.01, 5.6], [-a - 0.01, 5.6]], 1, STONE, { bevel: 0.05 });
-    border(s, a, y + 4, W / 2 - 0.5, 0.36);
+    s.at(0, 0, W / 2 - 0.5, () => border(s, a, y + 4, 0.5, 0.36));
   }, { ry: (i * Math.PI) / 2 });
   s.box(0, y + 9.2, 0, W + 0.02, 0.6, W + 0.02, STONE, { bevel: 0.05 });
   s.box(0, y + 6.55, 0, W, 2.7, W, STONE, { bevel: 0.05 });
@@ -386,7 +387,7 @@ export function cathedralRose(s: Sculpt) {
   }
   // A row of blind arches under it, and a ledge.
   s.box(0, 6.4, 0, W * 2, 0.5, 2.7, PALE, { bevel: 0.08 });
-  for (let i = 0; i < 14; i++) for (const f of s.mid ? [1, -1] : [1]) s.at(-22.1 + i * 3.4, 0.9, f * 1, () => { s.box(0, 0, 0, 2.2, 3.1, 0.12, DARK, { bevel: 0.02 }); s.slab(0, 3.1, 0, [[-1.1, 0], ...pointed(1.1, steps(s, 5)).slice(1, -1), [1.1, 0]], 0.12, DARK, { bevel: 0.02 }); if (s.mid) { border(s, 1.1, 3.1, 0.08, 0.3); s.box(1.7, -0.9, f * 0.1, 0.5, 4.2, 0.5, PALE, { bevel: 0.05 }); } });
+  for (let i = 0; i < 14; i++) for (const f of s.mid ? [1, -1] : [1]) s.at(-22.1 + i * 3.4, 0.9, f * 1, () => { s.box(0, 0, 0, 2.2, 3.1, 0.12, DARK, { bevel: 0.02 }); s.slab(0, 3.1, 0, [[-1.1, 0], ...pointed(1.1, steps(s, 5)).slice(1, -1), [1.1, 0]], 0.12, DARK, { bevel: 0.02 }); if (s.mid) { border(s, 1.1, 3.1, 0.08, 0.3, 0, 1, 0, true); s.box(1.7, -0.9, f * 0.1, 0.5, 4.2, 0.5, PALE, { bevel: 0.05 }); } });
   // Buttresses at the corners and what crowns them.
   s.both((k) => {
     s.box(W - 1, 0, 0, 3, 27, 4.2, STONE, { bevel: 0.1, shade: [0.78, 1.02] });

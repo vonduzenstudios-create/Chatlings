@@ -173,7 +173,7 @@ export class Stage {
     this.sea.update(dt, time, sea, people, others, this.sky.night);
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
-    this.audience.update(dt, time);
+    this.audience.update(dt);
     for (const p of people) this.dress(p, time, dt);
     for (const p of others) this.dress(p, time, dt);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);

@@ -18,7 +18,7 @@ export const CROW_FIELD = {
   /** How far behind the line people can stand. */
   back: 20,
   /** How far the ground is level in front of the line, behind the post, and beyond the hedges. */
-  front: 29, behind: 16, beside: 12.5,
+  front: 37, behind: 16, beside: 12.5,
 } as const;
 
 export const POST = { x: CROW_FIELD.x, z: CROW_FIELD.z - CROW_FIELD.length };
@@ -27,6 +27,9 @@ export const POST = { x: CROW_FIELD.x, z: CROW_FIELD.z - CROW_FIELD.length };
 export const GIANT = 1.6;
 
 export const onField = (s: number, u: number): Vec3 => ({ x: CROW_FIELD.x + u, y: 0, z: CROW_FIELD.z - s });
+
+/** Just inside the front, where the ways through the building meet. */
+export const INSIDE = onField(-20.6, 0);
 
 // --- The building -----------------------------------------------------------
 

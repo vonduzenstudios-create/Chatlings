@@ -38,7 +38,7 @@ export const buildSplatterPark: BuildPlace = (b, plot, gate) => {
   for (let i = 0; i < 420; i++) {
     const a = r() * Math.PI * 2, out = PARK.fence + 4 + r() ** 1.3 * 34, p = at(a, out);
     // Not on the road, nor where the bus turns, nor on Crow Field and the way round it, nor in the sea of hills beyond the edge of the ground.
-    if (p.z > 0 || p.x < -374 || p.x > CROW_FIELD.x - CROW_FIELD.half - 10 || (Math.abs(Math.abs(a > Math.PI ? a - Math.PI * 2 : a) - 0.72) < 0.14 && out < PARK.fence + 10)) continue;
+    if (p.z > 0 || p.x < -374 || p.x > CROW_FIELD.x - CROW_FIELD.half - CROW_FIELD.beside - 2 || (Math.abs(Math.abs(a > Math.PI ? a - Math.PI * 2 : a) - 0.72) < 0.14 && out < PARK.fence + 10)) continue;
     b.put(r() < 0.72 ? 'tree_pine' : 'tree_oak', p.x, p.z, { y: groundHeight(p.x, p.z) - 0.05, yaw: r() * 6.3, scale: 0.9 + r() * 0.9 });
   }
 };
