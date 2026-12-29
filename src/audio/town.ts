@@ -63,7 +63,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
-const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull' };
+const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', rabbit: 'squeak', sheep: 'baa', goat: 'bleat', pig: 'oink', fox: 'yip', bear: 'cub', unicorn: 'whinny' };
 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];

@@ -56,6 +56,10 @@ export const TOOLS = {
     if (s.mid) for (const y of [0.186, 0.216]) s.at(0.036, y, 0.02, () => s.cyl(0, 0, 0, 0.012, 0.011, 0.007, metal(C.steelDark), { seg: 10 }), { rx: Math.PI / 2 });
     s.ball(-0.022, 0.2, 0.014, [0.013, 0.013, 0.006], lit(0xfff6d8, Glow.always), { seg: 8 });
   }),
+  carrot: (s) => inHand(s, () => {
+    s.tube([[0, -0.05, 0], [0, 0.08, 0], [0, 0.25, 0.012]], [0.03, 0.027, 0.004], C.orange, { seg: 9, smooth: 6 });
+    if (s.mid) for (const a of [-0.5, 0, 0.5]) s.at(0, -0.045, 0, () => s.tube([[0, 0, 0], [0, -0.07, 0.012], [0, -0.13, 0.035]], [0.008, 0.013, 0.003], C.green, { seg: 5 }), { rz: a });
+  }),
   /** Spoon in the right hand, bowl in the left. The bowl goes with the chest, so it never spills. */
   bowl: (s) => {
     inHand(s, () => { s.tube([[0, -0.05, 0], [0, 0.13, 0]], 0.009, metal(C.steel), { seg: 6 }); s.ball(0, 0.155, 0.006, [0.026, 0.036, 0.013], metal(C.steel), { seg: 8 }); });

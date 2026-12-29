@@ -27,7 +27,7 @@ const FRESH = 8;
 const TICKS = 5;
 
 /** What people do when the scrapyard dog mustn't hear them. */
-const QUIET = new Set<Scene['people'][number]['pose']>(['sneak', 'freeze', 'hide', 'box']);
+const QUIET = new Set<Scene['people'][number]['pose']>(['sneak', 'freeze', 'hide', 'box', 'stalk', 'hold-still']);
 
 export class Sound {
   readonly ctx = new AudioContext({ latencyHint: 'playback' });

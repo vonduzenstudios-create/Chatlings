@@ -195,6 +195,9 @@ const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.m
 /** Measured from the middle of the kitchen's plot. */
 const K = (x: number, y: number, z: number): Vec3 => V(PLOTS.kitchen.x + x, PLOTS.kitchen.y + y, PLOTS.kitchen.z + z);
 
+/** Measured from the middle of the meadow. */
+const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   pier: [
@@ -241,6 +244,12 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(-6, 9, 25), at: M(0, 1.5, -3) }, to: { eye: M(3, 5, 15), at: M(-1, 1.6, -5) } },
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
+  ],
+  meadow: [
+    // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
+    { from: { eye: H(-8, 9, 27), at: H(0, 0, -4) }, to: { eye: H(2, 5.5, 19), at: H(2, 0.4, -6) } },
+    { from: { eye: H(-15, 1.7, 5), at: H(-4, 0.7, -3) }, to: { eye: H(-9, 1.3, 4), at: H(3, 0.6, -5) } },
+    { from: { eye: H(13, 7, -22), at: H(0, 0.4, 2) }, to: { eye: H(6, 5, -17), at: H(-1, 0.6, 4) } },
   ],
   scrapyard: [
     // In through the gate, under the sign.

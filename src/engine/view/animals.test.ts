@@ -12,6 +12,7 @@ class FakeHerd implements Animals {
   clips: AnimalClip[] = [];
   add(_: AnimalKind) { return this.clips.push('idle') - 1; }
   setTransform() {}
+  setVisible() {}
   play(i: number, clip: AnimalClip) { this.clips[i] = clip; }
   setNight() {}
   update() {}

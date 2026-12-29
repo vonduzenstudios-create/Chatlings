@@ -1,11 +1,10 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { CLIPS, type AnyClip } from './clips';
+import { BONE_CELLS as WIDTH, boneTexture } from '../kit/boneTexture';
 import { BONES, Pose, Solver } from './rig';
 
 /** Frames per second that animations are stored at. The shader blends between frames. */
 const FPS = 30;
-/** Cells reserved per frame: three for each bone. Must be at least BONES * 3. */
-const WIDTH = 72;
 
 export interface Track { first: number; frames: number; seconds: number; once: boolean }
 
@@ -34,8 +33,6 @@ export function motion(): Motion {
       solver.solve(pose, data, (k.first + f) * WIDTH * 4);
     }
   }
-  const texture = new THREE.DataTexture(data, WIDTH, rows, THREE.RGBAFormat, THREE.FloatType);
-  texture.needsUpdate = true;
-  shared = { texture, tracks };
+  shared = { texture: boneTexture(data), tracks };
   return shared;
 }

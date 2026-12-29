@@ -4,7 +4,7 @@ import type { Medal } from './people';
 /** What the engine tells the stream screen. Everything is ready to show; the screen does no game logic. */
 
 /** x and y run from 0 to 1 across the camera view, from its top left. They mark the point just above the head. */
-export interface NameTag { id: number; name: string; player: boolean; /** Their chat colour, if they have one. */ color: string | null; x: number; y: number }
+export interface NameTag { id: number; name: string; player: boolean; /** Their chat colour, if they have one. */ color: string | null; level: number; x: number; y: number }
 
 export interface CameraInfo {
   /** Changes with every new shot. */
@@ -56,6 +56,7 @@ export interface BrawlFighter {
   player: boolean;
   /** Their chat colour, if they have one. */
   color: string | null;
+  level: number;
   /** 1 is unhurt, 0 is knocked out. */
   health: number;
   selfDefense: number;

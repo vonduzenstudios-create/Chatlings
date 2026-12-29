@@ -4,6 +4,7 @@ import type { Person, Pose, TownStatus } from '../feed';
 import type { Climate } from '../scene';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { World } from '../sim/world';
+import { Ground } from '../brawl/ground';
 import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Celebration } from './celebration';
@@ -14,6 +15,7 @@ import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { GuardDogView } from './guardDog';
+import { Pets } from './pets';
 import { WeatherView } from './weather';
 import { WoodlandView } from './woodland';
 
@@ -47,6 +49,7 @@ export class Stage {
   private arena: ArenaView;
   private woodland: WoodlandView;
   private dog = new GuardDogView();
+  private pets: Pets;
   private finds: Finds;
   private games: GameViews;
   private fightLight = new FightLight();
@@ -67,6 +70,7 @@ export class Stage {
     this.traffic = new Traffic(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.wildlife = new Wildlife(models.animals, world);
+    this.pets = new Pets(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration, this.terrain);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration);
@@ -107,7 +111,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
-  get animals() { return this.wildlife.all; }
+  get animals() { return [...this.wildlife.all, ...this.pets.all]; }
 
   clipOf(id: number) {
     const f = this.figures[id];
@@ -122,7 +126,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { battle, game, brawls, event, opened, felled, dog, meadow }: Pick<TownStatus, 'battle' | 'game' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'meadow'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -135,6 +139,7 @@ export class Stage {
     this.models.field.setNight(this.sky.night);
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls);
+    this.pets.update(dt, time, people, meadow, eyes, this.sky.night);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people);
     this.games.update(dt, time, game, people, this.sky.night);
@@ -253,7 +258,7 @@ function lookOf(p: Person): FigureLook {
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null };
 }
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { fish: 'fishing-rod', carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot' };
 
 const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'leap', 'haul-out', 'plop', 'bumped']);
 
@@ -284,7 +289,8 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'down': case 'floored': return 'knocked-down';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
-    case 'sneak': case 'freeze': return 'sneak';
+    case 'sneak': case 'freeze': case 'stalk': case 'hold-still': return 'sneak';
+    case 'offer': return 'offer';
     case 'box': return moving ? 'shuffle' : 'crouch';
     case 'count': case 'sneeze': case 'found': case 'net': return pose;
     case 'box-sneeze': return 'sneeze';

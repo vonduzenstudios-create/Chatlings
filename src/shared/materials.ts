@@ -1,9 +1,9 @@
 /**
- * Everything people gather to make something of later, such as wood, ore and raw fish. Unlike an item it can't be worn, and it is only counted.
+ * Everything people gather to make something of later, such as wood, stone and raw fish. Unlike an item it can't be worn, and it is only counted.
  * No three.js in here, so the simulation and the website both use this one list.
  */
 
-export const MATERIAL_KINDS = ['wood', 'fish', 'ore', 'gem'] as const;
+export const MATERIAL_KINDS = ['wood', 'fish', 'stone', 'ore', 'gem'] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 
 export interface MaterialInfo {
@@ -37,6 +37,9 @@ export const MATERIALS = {
   cod: { kind: 'fish', name: 'cod', level: 40, value: 5, most: 10 },
   pike: { kind: 'fish', name: 'pike', level: 70, value: 8, most: 10 },
   halibut: { kind: 'fish', name: 'halibut', level: 120, value: 19, most: 10 },
+
+  /** Comes loose with every load of ore, and the pay for the ore covers it. */
+  stone: { kind: 'stone', name: 'blocks of stone', one: 'block of stone', level: 0, value: 1 },
 
   coal: { kind: 'ore', name: 'lumps of coal', one: 'lump of coal', level: 0, value: 1 },
   copper: { kind: 'ore', name: 'copper ore', level: 0, value: 2 },

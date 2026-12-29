@@ -72,6 +72,8 @@ export type Clip =
   | 'sneak'
   /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
   | 'shuffle'
+  /** Down on one knee with an arm held out, for the `carrot` tool. */
+  | 'offer'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
   /** After `knocked-down`: lie there for as long as needed, then `get-up` (once, 2.4 s). */

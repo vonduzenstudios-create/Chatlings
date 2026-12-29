@@ -39,6 +39,7 @@ function localTown(): Source {
       profileOfUser: (userId) => town.sim.profileOfUser(userId),
       equip: (id, slot, item) => town.sim.equip(id, slot, item),
       restyle: (id, part, value) => town.sim.restyle(id, part, value),
+      follow: (id, pet) => town.sim.follow(id, pet),
       onScreen: () => show.onScreen(),
     }, panel.viewer);
   });
