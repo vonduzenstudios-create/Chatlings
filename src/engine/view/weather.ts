@@ -1,3 +1,4 @@
+import { CROWN } from '../sim/crown';
 import * as THREE from 'three';
 import type { Climate } from '../scene';
 
@@ -135,6 +136,13 @@ class Air {
     uniforms.light.value.copy(light);
   }
 
+  /** Another amount for the camera that comes next. */
+  only(amount: number) {
+    const n = Math.round(this.most * Math.min(1, amount));
+    this.mesh.visible = n > 0;
+    this.mesh.geometry.instanceCount = n;
+  }
+
   /** Before each camera is drawn. */
   follow(eye: THREE.Vector3, ahead: THREE.Vector3) {
     const m = this.uniforms.middle.value as THREE.Vector3;
@@ -144,6 +152,9 @@ class Air {
 }
 
 const between = (from: number, to: number, soft: number, v: number) => Math.min(1, Math.max(0, Math.min((v - from) / soft, (to - v) / soft)));
+
+/** The share of a snowfall that is always in the air at the Frozen Crown. */
+const FLURRIES = 0.09;
 
 export class WeatherView {
   readonly object = new THREE.Group();
@@ -155,6 +166,7 @@ export class WeatherView {
   private fireflies = new Air(130, new THREE.Vector3(36, 3, 36), FIREFLIES, 'glow', {}, 1.7);
   private all = [this.rain, this.snow, this.leaves, this.petals, this.fireflies];
   private v = new THREE.Vector3();
+  private falls = { rain: 0, snow: 0 };
 
   constructor() { this.object.add(...this.all.map((a) => a.mesh)); }
 
@@ -163,7 +175,9 @@ export class WeatherView {
     const blow = (along: number, down: number) => this.v.copy(WIND).multiplyScalar(along).setY(-down);
     this.speed.value.copy(blow(1 + wind * 9, 21));
     this.rain.update(dt, rain, this.speed.value, light);
-    this.snow.update(dt, snow, blow(0.3 + wind * wind * 9, 1.3 + wind * 1.2), light);
+    this.falls = { rain, snow };
+    // Never quite still, because it also snows up at the Frozen Crown when nothing falls down here.
+    this.snow.update(dt, Math.max(snow, FLURRIES), blow(0.3 + wind * wind * 9, 1.3 + wind * 1.2), light);
     const calm = Math.min(1, 0.35 + wind) * (1 - rain * 0.7);
     this.leaves.update(dt, between(2.12, 3.02, 0.12, year) * calm, blow(0.4 + wind * 5, 0.8), light);
     this.petals.update(dt, between(0.16, 0.85, 0.12, year) * calm, blow(0.4 + wind * 5, 0.6), light);
@@ -171,7 +185,11 @@ export class WeatherView {
   }
 
   follow(camera: THREE.Camera) {
-    const ahead = camera.getWorldDirection(this.v);
+    const ahead = camera.getWorldDirection(this.v), { x, y, z } = camera.position, { rain, snow } = this.falls;
+    // High up in the mountains rain falls as snow, and there are always a few flakes in the air.
+    const high = y > CROWN.y - 8 && Math.hypot(x - CROWN.x, z - CROWN.z) < 125;
+    this.rain.only(high ? 0 : rain);
+    this.snow.only(high ? Math.max(rain, snow, FLURRIES) : snow);
     for (const a of this.all) a.follow(camera.position, ahead);
   }
 }

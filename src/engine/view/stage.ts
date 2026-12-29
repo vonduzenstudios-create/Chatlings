@@ -25,6 +25,7 @@ import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { seatAt } from '../fair/rides';
 import { FairView } from './fair';
+import { LiftView } from './lift';
 import { GuardDogView } from './guardDog';
 import { Mobs } from './mobs';
 import { Stretchers } from './stretchers';
@@ -58,6 +59,7 @@ export class Stage {
   private age: number | null = null;
   private traffic: Traffic;
   private fair: FairView;
+  private lift: LiftView;
   readonly wildlife: Wildlife;
   /** Everybody in the stands of the event venues. Views add their own when they are made. */
   readonly audience = new Audience();
@@ -90,6 +92,7 @@ export class Stage {
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.fair = new FairView(models.field);
+    this.lift = new LiftView(models.field);
     this.stretchers = new Stretchers(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.projects = new ProjectsView(models.field, this.celebration);
@@ -98,7 +101,7 @@ export class Stage {
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
-    this.scene.add(this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
+    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -165,6 +168,7 @@ export class Stage {
     this.fightLight.update(dt, brawls, this.sky.night);
     this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls' || game?.id === 'tomato');
     this.fair.update(time);
+    this.lift.update(time);
     this.mobs.update(dt, time, people, meadow, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others, airship);

@@ -3,6 +3,7 @@ import { onIsland, type Island } from '../arena/island';
 import { SEA_LEVEL } from '../sea/charts';
 import type { BattleStatus } from '../feed';
 import type { Climate } from '../scene';
+import { CROWN } from '../sim/crown';
 import { groundHeight } from '../sim/land';
 import type { Terrain } from './terrain';
 
@@ -107,6 +108,8 @@ export class Sky {
   }
 
   /** How far one sees in this weather: where the haze starts, and where it hides everything. */
+  /** How close the camera is to the Frozen Crown, 0 to 1. The ice there gives light at night. */
+  private crown = 0;
   private reach: readonly [near: number, far: number] = CLEAR_VIEW;
 
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
@@ -134,12 +137,15 @@ export class Sky {
       p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
-    // Out at sea, overseas and in the far west it has to come along, or its other side would be too far away to be drawn.
-    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130));
+    // Out at sea, overseas, in the far west and up at the crown it has to come along, or its other side would be too far away to be drawn.
+    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130, (-eye.z - 170) / 130));
     this.dome.position.set(eye.x * k, 0, eye.z * k);
     // Clearer air over a large island, or the far side of it would never be seen.
-    const clear = 1 + (Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k;
-    this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2));
+    // The same up at the crown, where it's all about what stands round the lake.
+    const crown = this.crown = Math.max(0, Math.min(1, 2.2 - Math.hypot(eye.x - CROWN.x, eye.z - CROWN.z) / 100));
+    const clear = 1 + Math.max((Math.min(2, Math.max(1, island.r / 110, eye.y / 160)) - 1) * k, 1.6 * crown);
+    // Never so large that its far side is out of sight, which leaves a black hole in the sky.
+    this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2, (870 - Math.hypot(eye.x, eye.z) * (1 - k)) / 560));
     Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
   }
 
@@ -176,7 +182,7 @@ export class Sky {
     mix(this.sun.color, 'sun');
     mix(this.fill.color, 'fill');
     mix(this.fill.groundColor, 'ground');
-    this.fill.intensity = num('fillPower') * (1 - omen * 0.12) * (1 + cloud * 0.12 - rain * 0.3) + flash * 2.2;
+    this.fill.intensity = num('fillPower') * (1 - omen * 0.12) * (1 + cloud * 0.12 - rain * 0.3) * (1 + 0.35 * this.crown * this.night) + flash * 2.2;
 
     const u = this.dome.material.uniforms;
     mix(u.top.value, 'top');
