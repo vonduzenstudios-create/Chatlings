@@ -252,8 +252,8 @@ export class Race implements Game {
     p.pose = poseOf(r);
     if (r.place !== null && r.task === 'off') {
       if (speed < 0.4) {
-        // Back towards the line.
-        c.heading = turnTo(heading, onTrack(r.s, 0).heading + Math.PI, 0.25);
+        // Back towards the line, except for the winner, who looks into the camera.
+        c.heading = r.place === 1 ? onTrack(r.s, 0).heading : turnTo(heading, onTrack(r.s, 0).heading + Math.PI, 0.25);
         p.pose = 'cheer';
       }
       p.doing = r.place === 1 ? 'the winner of the town race' : 'cheering at the finish of the town race';
@@ -271,7 +271,7 @@ export class Race implements Game {
     if (this.part === 'race' && a) {
       const toGo = LAP - a.s, gap = b ? a.s - b.s : 0;
       if (home.length) add('line', [home[0]], 96, `${home[0].c.name} is first over the line`);
-      else if (toGo < HOME_STRAIGHT - 8) add('sprint', b && gap < 7 ? [a, b] : [a], 92, b && gap < 7 ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The home straight', note: b && gap < 12 ? 'Anybody can still win this' : `${a.c.name} is ${Math.round(gap)} metres ahead` });
+      else if (toGo < 46) add('sprint', b && gap < 7 ? [a, b] : [a], 92, b && gap < 7 ? `${a.c.name} or ${b.c.name}?` : `${a.c.name} is nearly there`, { text: 'The home straight', note: b && gap < 12 ? 'Anybody can still win this' : `${a.c.name} is ${Math.round(gap)} metres ahead` });
       else if (a.held) add('train', b?.held ? [a, b] : [a], 84, `${a.c.name} has to wait for the train`, { text: 'Mind the train!', note: 'And the others are catching up' });
       else if (b && gap < 2.5) add('lead', [a, b], 54, `${a.c.name} and ${b.c.name} are neck and neck`);
       else add('lead', [a], 46, b ? `${a.c.name} leads by ${Math.round(gap)} metres` : `${a.c.name} leads`);

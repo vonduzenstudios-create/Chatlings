@@ -6,6 +6,7 @@ import { BEAST_CAMERA } from './beast';
 import { CHAIRS_CAMERA } from './chairs';
 import { HIDE_CAMERA } from './hide';
 import { ICE_CAMERA } from './ice';
+import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
 
 /**
@@ -46,6 +47,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   chairs: CHAIRS_CAMERA,
   hide: HIDE_CAMERA,
   ice: ICE_CAMERA,
+  race: RACE_CAMERA,
   cheese: cheeseCamera,
 };
 

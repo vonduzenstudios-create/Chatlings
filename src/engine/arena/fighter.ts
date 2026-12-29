@@ -84,6 +84,8 @@ export interface Fighter {
   slideUntil: number;
   /** Seconds spent hidden with somebody close by. Good practice. */
   lurked: number;
+  /** Seconds spent running away, or after somebody who does. Good practice as well. */
+  raced: number;
   knockouts: number;
   armed: boolean;
   cell: number;

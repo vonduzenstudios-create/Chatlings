@@ -9,6 +9,7 @@ import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { RaceSounds } from './race';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -41,6 +42,7 @@ export class Sound {
   private beast: BeastSounds;
   private hide: HideMusic;
   private cheese: CheeseSounds;
+  private race: RaceSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -64,6 +66,7 @@ export class Sound {
     this.beast = new BeastSounds(this.desk, this.jukebox, this.town);
     this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
+    this.race = new RaceSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -118,6 +121,7 @@ export class Sound {
     this.beast.update(scene);
     this.hide.update(scene);
     this.cheese.update(scene);
+    this.race.update(scene);
     this.town.update(scene, dt);
   }
 
