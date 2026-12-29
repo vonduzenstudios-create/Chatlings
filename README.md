@@ -121,6 +121,15 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - The music is a record, as in musical chairs. It stops at `stopsAt`, and then there is silence (`src/audio/statues.ts`).
 - The silly poses are the clip `statue` in `src/models/people/clips.ts`. For another one, raise `STATUES` in `catalogue.ts` and add a case.
 
+### The bull run
+
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and down to the beach. People get tossed, trip, dive into bushes and climb lamp posts, and the last one still running wins.
+
+- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall for just long enough that no train is on the crossing when they get there.
+- `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
+- `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
+- Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
