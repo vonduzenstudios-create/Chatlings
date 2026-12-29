@@ -73,6 +73,8 @@ Hide and seek (`games/hide/`) finds its hiding places from whatever stands in to
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
+No later event can start while a game is on. So whoever walks somewhere in a game needs a way out if they can't get there, and the runner stops any round after `LONGEST` (7 minutes): everybody gets the prize for taking part, nobody wins, and the town's log says which game it was.
+
 **Thin ice** (`!ice`) is played on the lake of the Frozen Crown, see below. `src/engine/games/ice/field.ts` cuts the middle of the lake into floes, from a seed and the number of players, so the simulation, the camera and the drawing all get the same ones and only the state of each floe is sent. Round the floes a ring of ice breaks away early on, and the rest of the lake stays solid: whoever falls in swims there, gets a blanket and cheers for the others. After the winner the hole freezes over, and people walk home across it. `ice.ts` draws lots for the floes that break next, at a pace that depends on how many people should be left by then, so it takes two to three minutes with any crowd. The numbers are at the top.
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.

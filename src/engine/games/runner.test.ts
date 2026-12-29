@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS, type EventDef } from '../sim/events';
 import { Sim } from '../sim/sim';
 import type { Game, GameRules, Player } from './game';
 import { GAMES } from './games';
-import { WON_FOR } from './runner';
+import { LONGEST, WON_FOR } from './runner';
 
 /** The dullest game there is: whoever has the lowest number wins after 30 seconds. */
 const dull = (home: GameRules['home']): GameRules => ({
@@ -95,4 +95,28 @@ describe.each(['walk', 'beam'] as const)('a game that sends people home by %s', 
     sim.tick(60 + EVENT_TIMING.forgives + 26 + WON_FOR + 6);
     expect(sim.schedule.open).toBeNull();
   });
+});
+
+it('ends a game that never gets a winner, so that the next events can start', () => {
+  const rules = dull('walk'), complain = vi.spyOn(console, 'error').mockImplementation(() => {});
+  GAMES.chairs = { ...rules, start: (host, players) => Object.assign(rules.start(host, players), { step() {} }) };
+  const sim = new Sim({ residents: 12 });
+  const ada = say(sim, 'Ada', 'birth');
+  for (const e of sim.schedule.upcoming) e.start += 10_000;
+  sim.schedule.bringForward('chairs', sim.time + 1);
+  sim.tick(2);
+  say(sim, 'Ada', 'chairs');
+  while (sim.games.stage !== 'playing') sim.tick(1);
+  const { coins } = ada, heard: string[] = [];
+  sim.onEvent((e) => { if (e.kind === 'event-end') heard.push(e.text); });
+  sim.tick(LONGEST - 5);
+  expect(sim.games.stage).toBe('playing');
+  sim.tick(10 + WON_FOR);
+  expect(sim.schedule.open).toBeNull();
+  expect(sim.characters.every((c) => c.game === null)).toBe(true);
+  expect(ada.coins).toBeGreaterThan(coins);
+  expect(heard).toHaveLength(1);
+  expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(0);
+  expect(complain).toHaveBeenCalledOnce();
+  complain.mockRestore();
 });
