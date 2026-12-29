@@ -1,11 +1,13 @@
-import { AuthClient } from '@supabase/auth-js';
 import { isToolMetal, GOODS, ITEMS, LANDS, MATERIALS, MOBS, SLOTS, TOOL_KINDS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import { withFeatures } from '../../../src/models/people/looks';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
-import type { Backend, Watcher } from './backend';
+import { whileVisible } from '../whileVisible';
+import type { Backend, CodeAsker, Watcher } from './backend';
 
 const LOOK_EVERY = 5000;
+/** Somebody who just typed their code is waiting for this. */
+const ASK_EVERY = 2000;
 
 /** What the database answers. `view` is missing when it is still the one with the hash we sent. */
 interface Answer {
@@ -21,36 +23,69 @@ type Refusal = { refused: Extract<ChangeReply, { ok: false }>['reason'] };
 
 class SignedOut extends Error {}
 
-/** The public site: signs in with Twitch through Supabase, and reads the characters that the town leaves there. */
+/** What this browser keeps: the secret key of the page that opens its player's own character. */
+interface Mine {
+  key: string;
+  name: string;
+}
+/** A page whose code nobody has typed yet, and whose character it is for. */
+interface Asked extends Mine {
+  code: string;
+}
+
+/** The last character that came, to work out what it is like now. */
+interface Seen {
+  hash: string;
+  view: CharacterView | null;
+}
+
+/**
+ * The public site. It reads the characters that the town leaves in Supabase. Anybody can look at them; players show
+ * that one is theirs by typing a code from this page in chat. The database decides who may change what.
+ */
 export class OnlineBackend implements Backend {
-  private auth = new AuthClient({
-    url: `${SUPABASE_URL}/auth/v1`,
-    headers: { apikey: SUPABASE_KEY },
-    storageKey: 'chatlings',
-    flowType: 'pkce',
-    detectSessionInUrl: true,
-    persistSession: true,
-    autoRefreshToken: true,
-  });
-  private last: { hash: string; view: CharacterView | null } | null = null;
+  private mine: { last?: Seen } = {};
   /** Counts changes, to ignore answers that were on their way before one. */
   private changes = 0;
 
   async session(): Promise<Session> {
-    const { data, error } = await this.auth.getSession();
-    if (error) throw error;
-    const about = data.session?.user.user_metadata;
-    // Only for greeting them. Which character is theirs is decided by the database.
-    const name = about ? String(about.nickname || about.name || 'you') : null;
-    return { name, signIn: { by: 'twitch' }, channelUrl: `https://www.twitch.tv/${TWITCH_CHANNEL}` };
+    return { name: kept.mine.get()?.name ?? null, signIn: { by: 'code' }, channelUrl: `https://www.twitch.tv/${TWITCH_CHANNEL}` };
   }
 
-  async signIn(): Promise<void> {
-    const { error } = await this.auth.signInWithOAuth({
-      provider: 'twitch',
-      options: { redirectTo: location.origin + location.pathname },
+  hasCode(name: string): boolean {
+    return kept.asked.get()?.name === name;
+  }
+
+  askCode(name: string, { onCode, onOpened }: CodeAsker): () => void {
+    let code: string | null = null;
+    const stop = whileVisible(ASK_EVERY, async (stopped) => {
+      try {
+        // Another tab may have asked for a newer code meanwhile.
+        let asked = kept.asked.get();
+        if (asked?.name !== name) asked = null;
+        const now = asked && (await this.call<{ open: boolean; waiting?: true; name?: string }>('my_page', {}, asked.key));
+        if (stopped()) return;
+        if (asked && now?.name) {
+          kept.mine.set({ key: asked.key, name: now.name });
+          kept.asked.set(null);
+          this.mine = {};
+          stop();
+          return onOpened();
+        }
+        if (!asked || !now?.waiting) {
+          const fresh = await this.call<{ key: string; code: string } | { refused: 'too-many' | 'no-such-character' }>('ask_page', { who: name }, kept.asked.get()?.key);
+          if (stopped()) return;
+          if ('refused' in fresh) return onCode((code = null), fresh.refused);
+          asked = { ...fresh, name };
+          kept.asked.set(asked);
+        }
+        code = asked.code;
+        onCode(code, now && !now.open ? 'closed' : 'waiting');
+      } catch {
+        if (!stopped()) onCode(code, 'lost');
+      }
     });
-    if (error) throw error;
+    return stop;
   }
 
   async signInAsDemo(): Promise<void> {}
@@ -59,9 +94,16 @@ export class OnlineBackend implements Backend {
     return false;
   }
 
-  async signOut(): Promise<void> {
-    this.last = null;
-    await this.auth.signOut({ scope: 'local' });
+  async signOut(everywhere = false): Promise<void> {
+    const left = this.call('leave_page', { everywhere });
+    // On this page alone, forgetting the key is enough.
+    await (everywhere ? left : left.catch(() => {}));
+    this.forget();
+  }
+
+  private forget(): void {
+    this.mine = {};
+    kept.mine.set(null);
   }
 
   async equip(slot: Slot, item: ItemId | null): Promise<ChangeReply> {
@@ -77,61 +119,79 @@ export class OnlineBackend implements Backend {
     const answer = await this.call<Answer | Refusal>(name, body);
     if ('refused' in answer) return { ok: false, reason: answer.refused };
     this.changes++;
-    const character = this.read(answer);
+    const character = read(this.mine, answer);
     return character ? { ok: true, character } : { ok: false, reason: 'no-such-character' };
   }
 
-  watch({ onCharacter, onContact, onSignedOut }: Watcher): () => void {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
-    const look = async () => {
-      clearTimeout(timer);
+  watch({ onCharacter, onPrivate, onContact, onSignedOut }: Watcher, name?: string): () => void {
+    const seen = name === undefined ? this.mine : {};
+    const stop = whileVisible(LOOK_EVERY, async (stopped) => {
       try {
         const { changes } = this;
-        const answer = await this.call<Answer>('my_character', { known: this.last?.hash ?? null });
-        if (stopped) return;
+        const known = seen.last?.hash ?? null;
+        const answer =
+          name === undefined
+            ? await this.call<Answer>('my_character', { known })
+            : await this.call<Answer | { refused: 'no-such-character' | 'private' }>('look_up', { who: name, known });
+        if (stopped()) return;
+        if ('refused' in answer) {
+          onContact('live');
+          return answer.refused === 'private' ? onPrivate() : onCharacter(null);
+        }
         onContact(answer.open ? 'live' : 'closed');
-        if (changes === this.changes) onCharacter(this.read(answer));
+        if (changes === this.changes) onCharacter(read(seen, answer));
       } catch (error) {
-        if (stopped) return;
-        if (error instanceof SignedOut) return onSignedOut();
-        onContact('lost');
+        if (stopped()) return;
+        if (!(error instanceof SignedOut)) return onContact('lost');
+        stop();
+        this.forget();
+        onSignedOut();
       }
-      // A page nobody is looking at stays quiet, and catches up when they come back.
-      clearTimeout(timer);
-      if (!document.hidden) timer = setTimeout(look, LOOK_EVERY);
-    };
-    const wake = () => void (document.hidden ? clearTimeout(timer) : look());
-    document.addEventListener('visibilitychange', wake);
-    void look();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange', wake);
-    };
+    });
+    return stop;
   }
 
-  private read({ hash, view, seconds, open }: Answer): CharacterView | null {
-    if (view !== undefined) this.last = { hash, view: view && known(view) };
-    const now = this.last?.view;
-    return now ? later(now, seconds, open) : null;
-  }
-
-  private async call<T>(name: string, body: object): Promise<T> {
-    const { data, error } = await this.auth.getSession();
-    if (error) throw error;
-    if (!data.session) throw new SignedOut();
+  private async call<T>(name: string, body: object, key = kept.mine.get()?.key): Promise<T> {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
       method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' },
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(key && { 'x-page-key': key }) },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
     if (response.status === 401) throw new SignedOut();
     if (!response.ok) throw new Error(`${name}: ${response.status}`);
-    return response.json();
+    // Nothing comes back from leaving.
+    return response.status === 204 ? (undefined as T) : response.json();
   }
 }
+
+function read(seen: { last?: Seen }, { hash, view, seconds, open }: Answer): CharacterView | null {
+  if (view !== undefined) seen.last = { hash, view: view && known(view) };
+  const now = seen.last?.view;
+  return now ? later(now, seconds, open) : null;
+}
+
+/** Something the browser keeps between visits, or only until the page closes when it isn't allowed to. */
+function keeper<T>(place: string) {
+  let text: string | null = null;
+  return {
+    get(): T | null {
+      try {
+        text = localStorage.getItem(place);
+      } catch {}
+      return text === null ? null : (JSON.parse(text) as T);
+    },
+    set(value: T | null): void {
+      text = value && JSON.stringify(value);
+      try {
+        if (text === null) localStorage.removeItem(place);
+        else localStorage.setItem(place, text);
+      } catch {}
+    },
+  };
+}
+
+const kept = { mine: keeper<Mine>('chatlings-mine'), asked: keeper<Asked>('chatlings-asked') };
 
 /**
  * Makes up for a town that runs another version of the game: leaves out items and materials this page doesn't know,

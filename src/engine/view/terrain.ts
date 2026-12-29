@@ -10,6 +10,7 @@ import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
+import { CROWN, crownAt } from '../sim/crown';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
@@ -40,6 +41,9 @@ const MOWN = [C('#93cc67'), C('#74b04f'), C('#84be5b')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
+/** Rock, ice and snow on the mountain of the Frozen Crown. */
+const SLATES = [C('#66758a'), C('#526175'), C('#7d8ea3')];
+const BLUE_ICE = C('#8fc6e2');
 const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
@@ -108,6 +112,16 @@ function ground(): THREE.BufferGeometry {
     // The coast in the east.
     color.lerp(SAND, smooth(EAST_COAST - 16, EAST_COAST - 9, x + n * 3));
     color.lerp(WET_SAND, smooth(EAST_COAST - 6, EAST_COAST - 2, x));
+    // The Frozen Crown is white all year, with bare rock where it is steep and blue ice in the cracks.
+    const crown = crownAt(x, z);
+    if (crown) {
+      const ice = smooth(0.12, 0.42, crown.share + n * 0.12), bare = crown.r < 100 && steep < 3 ? 0 : smooth(0.85, 1.35, steep + n * 0.35);
+      this_.copy(SNOW_CAP).lerp(SLATES[0], bare);
+      if (bare > 0.3) this_.lerp(noise(x * 9, z * 9) > 0.2 ? BLUE_ICE : n > 0 ? SLATES[1] : SLATES[2], 0.7 * bare);
+      if (crown.r < 63.5) this_.copy(SLATES[1]).lerp(BLUE_ICE, 0.25);
+      color.lerp(this_, ice);
+      rock = lerp(rock, 0.55 + bare * 0.45, ice);
+    }
     const hill = hillAt(x, z);
     if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
     // Cheese Mountain is mown in bands, light and dark.
@@ -140,7 +154,10 @@ function ground(): THREE.BufferGeometry {
   // People run down Cheese Mountain, the cliffs round it are steep, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
   const PARTS = 4;
   const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
+  /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
+  const onCrown = (i: number, j: number) => [xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => Math.hypot(x - CROWN.x, z - CROWN.z) < 126));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+    if (onCrown(i, j)) continue;
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {
       square((i + j) % 2 === 1, [x0, corner(0, 0), z0], [x1, corner(1, 0), z0], [x0, corner(0, 1), z1], [x1, corner(1, 1), z1]);
@@ -153,6 +170,24 @@ function ground(): THREE.BufferGeometry {
       return [x, straight ? lerp(lerp(corner(0, 0), corner(1, 0), k), lerp(corner(0, 1), corner(1, 1), k), l) : groundHeight(x, z), z];
     };
     for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) square((a + b) % 2 === 1, at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b));
+  }
+  // The top of the Frozen Crown and its cliffs go round the lake in rings, down to where the squares begin.
+  const RINGS = [52, 58, 61, 63, 64.6, 65.8, 67, 69.5, 71.5, 73.4, 74.2, 77, 80, 83, 86, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107.5, 110, 113, 116, 119, 122, 125, 128, 131, 134], AROUND = 264;
+  const point = (i: number, k: number): number[] => {
+    const a = ((k + (i % 2) / 2) / AROUND) * Math.PI * 2, x = CROWN.x + Math.sin(a) * RINGS[i], z = CROWN.z + Math.cos(a) * RINGS[i];
+    return [x, groundHeight(x, z) - (i === RINGS.length - 1 ? 1.5 : 0), z];
+  };
+  const slope = (a: number[], b: number[], c: number[]) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    return Math.hypot(u[1] * v[2] - u[2] * v[1], u[0] * v[1] - u[1] * v[0]) / Math.abs(u[2] * v[0] - u[0] * v[2]);
+  };
+  const facet = (a: number[], b: number[], c: number[]) => triangle(slope(a, b, c), a, b, c);
+  for (let i = 1; i < RINGS.length; i++) {
+    const inner = Array.from({ length: AROUND + 2 }, (_, k) => point(i - 1, k)), outer = Array.from({ length: AROUND + 2 }, (_, k) => point(i, k));
+    for (let k = 0; k < AROUND; k++) {
+      if (i % 2) { facet(inner[k], outer[k], inner[k + 1]); facet(outer[k], outer[k + 1], inner[k + 1]); }
+      else { facet(inner[k], outer[k], outer[k + 1]); facet(inner[k], outer[k + 1], inner[k + 1]); }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

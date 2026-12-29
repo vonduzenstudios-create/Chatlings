@@ -64,6 +64,7 @@ startWebsite(town.api, town.admin);
 if (saves) {
   const link = connectOnline(town.api, database, town.run);
   const desk = connectAdmin(town.admin, database, town.run, () => (chat instanceof TwitchChat ? chat.ownerId : null));
+  if (chat instanceof TwitchChat) chat.onPageCode = (typed) => link.openPage(typed);
   saves.start(() => {
     console.error('Another computer runs this town now, so this one stops. Its latest changes are not saved.');
     process.exit(1);

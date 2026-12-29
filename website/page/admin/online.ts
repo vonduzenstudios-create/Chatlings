@@ -1,7 +1,8 @@
 import { AuthClient } from '@supabase/auth-js';
 import type { AdminOrder, AdminState } from '../../../src/shared';
 import { SUPABASE_KEY, SUPABASE_URL } from '../../shared/online';
-import { whileVisible, type Contact, type Desk } from './desk';
+import { whileVisible } from '../whileVisible';
+import type { Contact, Desk } from './desk';
 
 type Refusal = 'not-owner' | 'town-closed' | 'too-much';
 const SAYS: Record<Refusal, string> = {

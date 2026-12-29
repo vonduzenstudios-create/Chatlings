@@ -6,7 +6,13 @@ const RETRY_AFTER = 5000;
 
 /** For the site that the town program serves to its own computer. */
 export class HttpBackend implements Backend {
-  async signIn(): Promise<void> {}
+  hasCode(): boolean {
+    return false;
+  }
+
+  askCode(): () => void {
+    return () => {};
+  }
 
   async session(): Promise<Session> {
     const response = await fetch('/api/session');

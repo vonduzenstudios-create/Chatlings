@@ -1,6 +1,7 @@
-import type { ChatInput, ChatSource } from '../shared';
+import type { ChatInput, ChatSource, TypedCode } from '../shared';
 import { ChatInbox } from './inbox';
 import { parseIrcLine, toChatMessage } from './irc';
+import { parsePageCode } from './parse';
 
 export type ChatStatus = 'connecting' | 'live' | 'reconnecting' | 'stopped';
 
@@ -54,6 +55,9 @@ export class TwitchChat implements ChatSource {
   status: ChatStatus = 'stopped';
   /** Called on every status change. `detail` is a short reason, when there is one. */
   onStatus?: (status: ChatStatus, detail?: string) => void;
+
+  /** Called when a viewer types the code that the player website shows them. */
+  onPageCode?: (typed: TypedCode) => void;
 
   readonly channel: string;
   /** The Twitch user id of whoever owns the channel, once it has been joined. */
@@ -125,7 +129,10 @@ export class TwitchChat implements ChatSource {
     switch (line.command) {
       case 'PRIVMSG': {
         const message = toChatMessage(line);
-        if (message) this.inbox.add(message);
+        if (!message) break;
+        this.inbox.add(message);
+        const code = parsePageCode(message.text);
+        if (code) this.onPageCode?.({ code, userId: message.userId });
         break;
       }
       case 'PING':

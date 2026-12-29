@@ -209,6 +209,8 @@ const PAINT = /* glsl */ `
     vLit = c * ( .75 + uNight * .5 );
   } else if ( glow == ${Glow.pulse} ) {
     vLit = c * ( .5 + .3 * sin( uTime * 2.6 + position.y * 5. ) + uNight * .25 );
+  } else if ( glow == ${Glow.ice} ) {
+    vLit = c * c * uNight * ( .95 + .22 * sin( uTime * .7 + position.y * .16 + SEED * 40. ) ) / ( 1. + max( 0., position.y ) * .035 );
   } else if ( glow == ${Glow.flood} ) {
     vLit = c * vec3( 1., .74, .46 ) * smoothstep( .3, .45, uNight ) * ( .1 + .5 * exp( - max( 0., position.y ) * .11 ) );
   }
@@ -254,7 +256,7 @@ if ( vStain.w > .01 ) {
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
 const WEATHER = /* glsl */ `
 vSnow = -1.;
-if ( aMat.y < .5 || aMat.y > ${Glow.flood}. - .5 ) {
+if ( aMat.y < .5 || abs( aMat.y - ${Glow.flood}. ) < .5 ) {
   float up = objectNormal.y;
   vSnow = uSnow > 0. ? up + .1 * sin( position.x * 5. + position.z * 7. + iMore.z * 9. ) - .75 * ( 1. - uSnow ) : -1.;
   float damp = uWet * ( .35 + .65 * max( 0., up ) );
