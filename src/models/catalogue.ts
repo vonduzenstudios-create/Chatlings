@@ -334,7 +334,7 @@ export const MODELS = {
   // The triathlon. The deck, the ramp out of the water, the whale with its tail and the penny-farthing are big, and people get close to them.
   bay_deck: { w: 63, d: 34, h: 1.4, solid: false },
   bay_stand: { w: 36, d: 9, h: 8, solid: false },
-  bay_ramp: { w: 11.4, d: 9, h: 1.2, solid: false },
+  bay_ramp: { w: 16, d: 9, h: 5.2, solid: false },
   bay_whale: { w: 24, d: 40, h: 11.5, solid: false },
   whale_tail: { w: 12.6, d: 4.6, h: 12, solid: false },
   bay_arch: { w: 6.4, d: 1.4, h: 6.6, solid: false },
