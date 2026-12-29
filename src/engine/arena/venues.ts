@@ -137,7 +137,7 @@ export const VENUES = {
   /** Battle royale on an island of its own, with a mountain, valleys and seven landscapes. */
   royale: {
     grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, weapons: royaleWeapons,
-    storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [36, 16, 12, 10, 9], suits: openness, hurts: [2, 3] },
+    storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [34, 14, 11, 9, 8], suits: openness, hurts: [2, 3] },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 12, drop: 17 }, dash: () => 0,
   },
   /** Last one standing on a part of the colosseum's floor, dropped all over it. */

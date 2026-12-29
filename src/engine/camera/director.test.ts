@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ISLAND } from '../arena/island';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME } from '../arena/island';
+import { VENUES } from '../arena/venues';
 import { groundsAt } from '../arena/venues';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
@@ -199,7 +199,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     if (kinds.includes('winner') && status.battle) expect(kind).toBe('winner');
     if (status.battle?.phase === 'fight') {
       expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
-      expect(main.place).toBe(ISLAND_NAME);
+      expect(main.place).toBe(VENUES.royale.grounds.name);
       const { subjects: other } = director.showing('alt');
       expect(other.some((id) => subjects.includes(id)), `${kind} and ${director.showing('alt').kind} at ${feed.time}`).toBe(false);
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
