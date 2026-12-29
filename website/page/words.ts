@@ -1,7 +1,7 @@
 /** Turns what the town knows into the words on the page. */
 import {
-  amountOf, COMMANDS, ITEMS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, SLOTS, TEACHES,
-  type Appearance, type Clip, type CommandName, type FigureLook, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament,
+  amountOf, COMMANDS, ITEMS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, PETS, SLOTS, TEACHES,
+  type Appearance, type Clip, type CommandName, type FigureLook, type ItemId, type MaterialId, type Materials, type PetKind, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../src/models/people/looks';
 import type { CharacterView } from '../shared/api';
@@ -31,6 +31,8 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
   if (!c.asleep && c.now.startsWith('is mining')) return { clip: 'mine', tool: null };
   if (!c.asleep && c.now.includes('cardboard box')) return { clip: 'crouch', tool: 'cardboard-box' };
   if (!c.asleep && /^is (tiptoeing|sneaking)/.test(c.now)) return { clip: 'sneak', tool: null };
+  if (!c.asleep && c.now.startsWith('is offering a carrot')) return { clip: 'offer', tool: 'carrot' };
+  if (!c.asleep && c.now.startsWith('is creeping up')) return { clip: 'sneak', tool: 'carrot' };
   return { clip: 'idle', tool: null };
 }
 
@@ -99,6 +101,13 @@ export const optionName = (part: LookPart, value: string) => OPTION_WORDS[`${par
 export const isColor = (part: LookPart) => LOOKS[part][0]!.startsWith('#');
 
 export const restyled = (name: string, part: LookPart, value: string) => `${name} has a new look. ${LOOK_WORDS[part]}: ${optionName(part, value).toLowerCase()}.`;
+
+/** What the page says once another pet comes along. */
+export function leaves(c: CharacterView, kind: PetKind | null): string {
+  const name = (k: PetKind) => c.pets.find((p) => p.kind === k)?.name ?? `The ${PETS[k].name}`;
+  if (kind) return `${name(kind)} now goes everywhere with ${c.name}.`;
+  return c.follower ? `${name(c.follower)} stays at home for now.` : '';
+}
 
 const ALL_MATERIALS = Object.keys(MATERIALS) as MaterialId[];
 

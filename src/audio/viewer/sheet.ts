@@ -28,7 +28,7 @@ const SOUNDS: Record<OneShot, string> = {
   wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over',
   scratch: 'Record scratch', skip: 'The record sticks', needle: 'Needle down', chair: 'A chair pops up', sit: 'Sitting down', trapdoor: 'Trapdoor', umbrella: 'Umbrella opens',
   dogSnore: 'Guard dog snores', dogGrunt: 'Guard dog stirs', dogBark: 'Guard dog barks', chain: 'Its chain', tin: 'Treading on a tin', scrap: 'Going through scrap', box: 'Moving in a cardboard box',
-  bark: 'Dog', meow: 'Cat', cluck: 'Chicken', quack: 'Duck', peep: 'Chicks and ducklings', coo: 'Pigeon',
+  bark: 'Dog', meow: 'Cat', cluck: 'Chicken', quack: 'Duck', peep: 'Chicks and ducklings', coo: 'Pigeon', baa: 'Sheep', bleat: 'Goat', oink: 'Pig', yip: 'Fox', cub: 'Bear cub', whinny: 'Unicorn foal', rabbit: 'Rabbit',
   bird: 'Bird', gull: 'Seagull', owl: 'Owl', frog: 'Frog', trainWhistle: 'Train whistle', shipHorn: 'Ferry horn', hiss: 'Train brakes', thunder: 'Thunder',
 };
 const ALWAYS: Record<LoopName, string> = { sea: 'Sea, far away', shore: 'Waves on the beach', breeze: 'Breeze', highWind: 'High above the town', crickets: 'Crickets', murmur: 'Busy market', rain: 'Light rain', downpour: 'Pouring rain', howl: 'Strong wind', campfire: 'Campfire', stove: 'Stove', growl: 'Guard dog growls', vinyl: 'Dust on a record', wheel: 'The rolling cheese', beastBreath: 'The beast breathes', leaves: 'Wind in the leaves', ringside: 'Ring round a street fight', storm: 'Arena storm', train: 'Train', bus: 'Bus', car: 'Car', beam: 'Beams of light' };

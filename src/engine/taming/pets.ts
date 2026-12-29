@@ -1,4 +1,4 @@
-import { GRADES, PET_KINDS, PETS, type Pet, type PetGift, type PetKind, type Skill } from '../../shared';
+import { GRADES, PETS, type Pet, type PetGift, type PetKind, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { pick, type Rng } from '../sim/rng';
 
@@ -41,4 +41,3 @@ export function lessonsWith(c: Owner, skill: Skill): number {
   return gift && (gift.skills === 'all' || gift.skills.includes(skill)) ? 1 + gift.share : 1;
 }
 
-export const isPetKind = (kind: unknown): kind is PetKind => PET_KINDS.includes(kind as PetKind);

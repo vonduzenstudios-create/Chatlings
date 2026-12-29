@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { ItemId, Slot } from '../../src/shared';
+import type { ItemId, PetKind, Slot } from '../../src/shared';
 import { ask, testDatabase, uuid } from '../../supabase/testDatabase';
 import { DemoTown } from '../shared/demoTown';
 import { TownLink } from './townLink';
@@ -19,6 +19,8 @@ const wear = (person: number, slot: Slot | 'tail', item: ItemId | null) => as('a
 
 const restyle = (person: number, part: string | null, value: string | null) =>
   as('authenticated', person, 'public.restyle(wanted_part => $1, wanted_value => $2)', [part, value]);
+
+const follow = (person: number, pet: PetKind | 'dragon' | null) => as('authenticated', person, 'public.follow($1)', [pet]);
 
 function link(town: DemoTown, run = 'first') {
   const calls: { characters: Record<string, unknown>; done: number[] }[] = [];
@@ -84,7 +86,17 @@ describe('what a signed-in player can do', () => {
     expect(await restyle(1, 'skin', '#5d3823')).toEqual({ refused: 'no-such-look' });
   });
 
+  it('chooses only a pet they have, in a town that knows pets', async () => {
+    await link(new DemoTown()).link.sync();
+    expect(await follow(1, 'dragon')).toEqual({ refused: 'no-such-pet' });
+    expect(await follow(1, 'unicorn')).toEqual({ refused: 'no-such-pet' });
+    expect(await follow(3, null)).toEqual({ refused: 'no-such-character' });
+    await db.exec("update private.characters set view = view - 'pets' - 'follower'");
+    expect(await follow(1, null)).toEqual({ refused: 'no-such-pet' });
+  });
+
   it.each([
+    ['anon', 'public.follow(null)'],
     ['authenticated', "public.town_sync('mine')"],
     ['anon', "public.restyle('hair', 'bob')"],
     ['authenticated', '(select count(*) from private.characters)'],
@@ -128,6 +140,22 @@ describe('the town', () => {
     }
     expect(town.profileOfUser('demo-jorm')!.appearance).toMatchObject({ hair: 'pigtails', body: 'curvy' });
     expect(town.profileOfUser('demo-kiki')!.appearance.hair).toBe(new DemoTown().profileOfUser('demo-kiki')!.appearance.hair);
+  });
+
+  it('sends another pet along as asked, or none, without the page ever going back', async () => {
+    const town = new DemoTown();
+    const { link: l } = link(town);
+    await l.sync();
+    expect((await look(1)).view.follower).toBe('fox');
+    for (const pet of ['duck', null, 'goat'] as const) {
+      await wear(1, 'hat', pet ? 'top-hat' : null);
+      await follow(1, pet);
+      for (let i = 0; i < 3; i++) {
+        expect((await look(1)).view).toMatchObject({ follower: pet, gear: { hat: pet ? 'top-hat' : null }, name: 'Jorm' });
+        await l.sync();
+      }
+      expect(town.profileOfUser('demo-jorm')!.follower).toBe(pet);
+    }
   });
 
   it('leaves a look alone when it does not know the wish, and the page follows', async () => {

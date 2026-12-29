@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ANIMALS } from '../../models/catalogue';
-import { PET_KINDS, type AnimalClip, type Animals, type PetKind } from '../../shared';
+import { PET_KINDS, PET_LOOKS, type AnimalClip, type Animals, type PetKind } from '../../shared';
 import type { Ground } from '../brawl/ground';
 import type { Person, Pose, TownStatus } from '../feed';
 import { whereIs, type WildAnimal } from '../taming/taming';
@@ -13,7 +13,7 @@ import { groundHeight } from './terrain';
  * The town says where the wild ones go. It only says who has which pet: each page walks the pets itself, and only near its cameras.
  */
 
-/** Pets farther from every camera than this aren't there at all, and never more than this many. */
+/** Pets farther from every camera than this aren't there at all. In a crowd with more than so many of them, it is nearer. */
 const NEAR = 85, MOST = 220;
 /** Farther behind than this, it catches up at once, unseen. */
 const LOST = 14;
@@ -21,8 +21,8 @@ const LOST = 14;
 const WAITS = new Set<Pose>(['stalk', 'hold-still', 'offer', 'floored', 'get-up', 'panic', 'sneak', 'freeze', 'hide', 'box', 'run', 'rummage']);
 /** How far behind its owner it walks. */
 const gapOf = (kind: PetKind) => 0.95 + ANIMALS[kind].h * 0.35;
-/** The coats that are made ready before anybody needs them. All the looks of a kind are among them. */
-const LOOKS = 6;
+/** Enough coats of each kind to have every shape ready before anybody needs it. */
+const READY = 6;
 
 const turnBetween = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -43,10 +43,11 @@ export class Pets {
   /** Animals that nobody needs now, by kind and coat. */
   private spare = new Map<string, number[]>();
   private hearts = -Infinity;
+  private near = NEAR;
 
   constructor(private herd: Animals, private celebration: Celebration, private ground: Ground) {
     // One of each, so that their shapes are ready before the first one walks into the picture.
-    for (const kind of PET_KINDS) for (let look = 0; look < LOOKS; look++) this.putAway(`${kind} ${look}`, herd.add(kind, look));
+    for (const kind of PET_KINDS) for (let look = 0; look < READY; look++) this.putAway(keyOf(kind, look), herd.add(kind, look));
   }
 
   /** Everything there is to hear. */
@@ -89,11 +90,11 @@ export class Pets {
   // --- Pets ---------------------------------------------------------------
 
   private walkPets(people: readonly Person[], eyes: readonly THREE.Vector3[], time: number, dt: number, night: number) {
+    const { near } = this;
     let count = 0;
     for (const p of people) {
       if (!p.pet || !p.visible) continue;
-      if (count >= MOST) break;
-      if (!eyes.some((e) => Math.abs(e.x - p.x) < NEAR && Math.abs(e.z - p.z) < NEAR)) continue;
+      if (!eyes.some((e) => Math.abs(e.x - p.x) < near && Math.abs(e.z - p.z) < near)) continue;
       count++;
       const { kind, look } = p.pet;
       let a = this.pets.get(p.id);
@@ -111,6 +112,8 @@ export class Pets {
       a.seen = true;
       this.follow(a, p, time, dt, night);
     }
+    if (count > MOST) this.near *= 0.96;
+    else if (count < MOST * 0.75) this.near = Math.min(NEAR, this.near + 8 * dt);
   }
 
   private follow(a: Shown, p: Person, time: number, dt: number, night: number) {
@@ -183,7 +186,7 @@ export class Pets {
   }
 
   private take(kind: PetKind, look: number, x: number, z: number, yaw: number): Shown {
-    const key = keyOf(kind, look), handle = this.spare.get(key)?.pop() ?? this.herd.add(kind, look % LOOKS);
+    const key = keyOf(kind, look), handle = this.spare.get(key)?.pop() ?? this.herd.add(kind, look % PET_LOOKS);
     this.herd.setVisible(handle, true);
     return { kind, key, handle, x, y: groundHeight(x, z), z, yaw, clip: 'idle', speed: 0, seen: true, rest: null, until: 0 };
   }
@@ -196,4 +199,4 @@ export class Pets {
   }
 }
 
-const keyOf = (kind: PetKind, look: number) => `${kind} ${look % LOOKS}`;
+const keyOf = (kind: PetKind, look: number) => `${kind} ${look % PET_LOOKS}`;

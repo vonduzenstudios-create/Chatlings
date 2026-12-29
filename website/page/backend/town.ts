@@ -1,5 +1,5 @@
-import type { Appearance, ItemId, Slot, TownApi } from '../../../src/shared';
-import { dress, restyle, viewOf, type ChangeReply, type Session } from '../../shared/api';
+import type { Appearance, ItemId, PetKind, Slot, TownApi } from '../../../src/shared';
+import { dress, follow, restyle, viewOf, type ChangeReply, type Session } from '../../shared/api';
 import type { Backend, Watcher } from './backend';
 
 const LOOK_EVERY = 1000;
@@ -30,6 +30,10 @@ export abstract class TownBackend<Town extends TownApi = TownApi> implements Bac
 
   async restyle(part: keyof Appearance, value: string): Promise<ChangeReply> {
     return restyle(this.town, this.userId!, part, value);
+  }
+
+  async follow(pet: PetKind | null): Promise<ChangeReply> {
+    return follow(this.town, this.userId!, pet);
   }
 
   watch({ onCharacter, onContact }: Watcher): () => void {

@@ -93,7 +93,7 @@ const whinny = (r: Rng) => {
   return layer(2.2, [mouth(voice, 1100, 2500), 0, 0.9], ...[1568, 2093, 2637, 3136].map((hz, i): [Sound, number, number] => [tone(0.9, () => hz, (t) => decay(t, 0.28, 0.004)), 0.25 + i * 0.13, 0.09]));
 };
 
-const squeak = (r: Rng) => layer(0.4, ...[0, 0.11].map((at): [Sound, number, number] => [tone(0.07, (t) => 1500 + r() * 6 + 700 * (t / 0.07), (t) => swell(t, 0, 0.07)), at, 0.45]));
+const rabbit = (r: Rng) => layer(0.4, ...[0, 0.11].map((at): [Sound, number, number] => [tone(0.07, (t) => 1500 + r() * 6 + 700 * (t / 0.07), (t) => swell(t, 0, 0.07)), at, 0.45]));
 
 export const ANIMAL_SOUNDS = {
   /** The scrapyard's guard dog. */
@@ -113,5 +113,5 @@ export const ANIMAL_SOUNDS = {
   yip: { versions: 3, make: yip },
   cub: { versions: 3, make: cub },
   whinny: { versions: 2, make: whinny },
-  squeak: { versions: 3, make: squeak },
+  rabbit: { versions: 3, make: rabbit },
 } satisfies Record<string, { versions: number; make: (r: Rng) => Sound }>;

@@ -37,6 +37,9 @@ export const PETS: Record<PetKind, PetInfo> = {
   unicorn: { name: 'unicorn foal', grade: 'Legendary', taming: 700, gift: { kind: 'teach', skills: 'all', share: 0.12 } },
 };
 export const PET_KINDS = Object.keys(PETS) as PetKind[];
+export const isPetKind = (kind: unknown): kind is PetKind => PET_KINDS.includes(kind as PetKind);
+/** How many looks a kind can have, at most. */
+export const PET_LOOKS = 12;
 
 /** One animal that somebody owns. Nobody has two of a kind. */
 export interface Pet {

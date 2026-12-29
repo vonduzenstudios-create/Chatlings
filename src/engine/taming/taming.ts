@@ -1,5 +1,5 @@
 import { ANIMALS } from '../../models/catalogue';
-import { MAX_SKILL, PET_KINDS, PETS, PRIORITY, type AnimalClip, type GameEvent, type Item, type PetKind, type Skill } from '../../shared';
+import { MAX_SKILL, PET_KINDS, PET_LOOKS, PETS, PRIORITY, type AnimalClip, type GameEvent, type Item, type PetKind, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { article, rollLoot } from '../sim/loot';
 import { between, makeRng, pick, pickWeighted, type Rng } from '../sim/rng';
@@ -40,7 +40,10 @@ const TURNS_UP: Record<PetKind, number> = { chicken: 5, rabbit: 5, duck: 3, shee
 const LUCKY = [0.25, 0.14, 0.06, 0.035, 0.02];
 const BEST_ODDS = 0.93;
 
-/** What an animal that everybody has already is worth to the farms, by grade, next to a Common one. */
+/** Most animals that let themselves be tamed go to live on the farms. This is how often one won't leave, by grade. Somebody's very first always stays. */
+const STAYS_WITH_THEM = [0.12, 0.05, 0.05, 0.08, 1];
+
+/** What an animal is worth to the farms, by grade, next to a Common one. */
 const WORTH = [1, 1.2, 2, 5, 15];
 /** Counts the time since their last try, so waiting costs nobody anything. */
 const PAY = { perMinute: 5, forMastery: 9, most: 5, least: 0.7, lootPerMinute: 0.08 };
@@ -209,7 +212,7 @@ export class Meadow {
     const { r, host: { time } } = this;
     const { from, into } = pick(r, WILDS), p = already ? this.somewhere() : from;
     const b: Beast = {
-      id: this.nextId++, kind, look: Math.floor(r() * 60), from: p, to: p, at: time, speed: 1, clip: 'idle', face: r() * 6,
+      id: this.nextId++, kind, look: Math.floor(r() * PET_LOOKS), from: p, to: p, at: time, speed: 1, clip: 'idle', face: r() * 6,
       tamer: null, until: time + (already ? r() * 8 : 0), leavesAt: time + (kind === 'unicorn' ? UNICORN.stays : between(r, ...STAYS)), leaving: false,
     };
     this.beasts.push(b);
@@ -288,7 +291,9 @@ export class Meadow {
       this.setOut(t, pickWeighted(r, free.map((b) => [b, this.wants(t, b.kind) / (1 + Math.hypot(b.to.x - t.c.x, b.to.z - t.c.z) / 15)] as const)));
       room--;
     }
-    for (const t of waiting) if (t.task === 'waiting' && time - t.since > (t.c.userId ? AT_THE_FENCE.player : AT_THE_FENCE.resident)) this.atTheFence(t);
+    // Not all at once, for in a crowd that came together that would be thousands.
+    let most = Math.ceil(waiting.length / 30);
+    for (const t of waiting) if (t.task === 'waiting' && time - t.since > (t.c.userId ? AT_THE_FENCE.player : AT_THE_FENCE.resident) && most-- > 0) this.atTheFence(t);
   }
 
   private setOut(t: Tamer, b: Beast) {
@@ -305,7 +310,7 @@ export class Meadow {
     t.kind = kind;
     const luck = r() < this.odds(t, kind) * FENCE_ODDS;
     if (luck) {
-      this.reward(t, kind, Math.floor(r() * 60), true);
+      this.reward(t, kind, Math.floor(r() * PET_LOOKS), true);
       t.c.cheerUntil = this.host.time + 3;
     }
     this.rest(t);
@@ -421,7 +426,7 @@ export class Meadow {
     const { r, host } = this, { c } = t, info = PETS[kind], grade = gradeOf(kind);
     const minutes = Math.min(PAY.most, Math.max(PAY.least, (host.time - t.since) / 60)), mastery = host.skill(c, 'Taming') / MAX_SKILL;
     host.gain(c, 'Taming', LESSON);
-    const isNew = !c.pets.some((p) => p.kind === kind);
+    const isNew = !c.pets.some((p) => p.kind === kind) && (!c.pets.length || r() < STAYS_WITH_THEM[grade]);
     if (isNew) {
       const pet = newPet(r, kind, look, c.pets);
       c.pets.push(pet);

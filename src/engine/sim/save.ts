@@ -1,9 +1,8 @@
-import { ITEMS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pet, type PetKind, type Skill, type Slot, type Temperament } from '../../shared';
+import { isPetKind, ITEMS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Pet, type PetKind, type Skill, type Slot, type Temperament } from '../../shared';
 import { LOOKS } from '../../models/people/looks';
 import type { Character } from './character';
 import { xpFromSkills } from './skills';
 import { gearAfter } from './loot';
-import { isPetKind } from '../taming/pets';
 
 /**
  * What is kept of a character while the town is off. Times count from when the town first opened, over all its runs,
