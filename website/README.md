@@ -1,6 +1,6 @@
 # Player website
 
-Where a player sees their own character: what they are doing, their clothes, skills, diary and personality. Commands stay in chat; the only things this page can change are what the character wears and how they look. Every look is free and open to everyone; `src/models/people/looks.ts` lists them.
+Where players see their characters: what they are doing, their clothes, skills, diary and personality. Commands stay in chat; the only things this page can change are what the character wears and how they look. Everybody can look at everybody's character, by name; only its own player can change it. Every look is free and open to everyone; `src/models/people/looks.ts` lists them.
 
 ```
 npm run dev:website          # http://localhost:5174, with a small real town and pretend players
@@ -26,9 +26,11 @@ player's browser ── GitHub Pages (the page itself)
 
 The page and the town never talk to each other directly, so nobody connects to the computer that runs the town, and the page keeps working while the town is closed.
 
-- **Sign-in** is Supabase's Twitch provider. The database finds a player's character by the Twitch id in `auth.identities`, never by `user_metadata`, which players can edit.
+- **Looking** takes only a name: the page calls `look_up`. `https://…/Chatlings/#Name` is a link to someone's character. To make characters private, add a migration that has `private.anyone_may_look()` return false, and change the line under the name field in `Welcome.tsx`. Players then still open their own.
+- **Changing** takes proof, without a sign-in at Twitch and the email address that asks for. The page shows a code (`ask_page`), the player types `!sheet 482913` in the channel's chat, and the town hands it on with the Twitch id of who typed it (`town_pages`). The code is for one character, so it does nothing when anybody else types it. It only opens the page that asked for it, because that page also got a secret key, which it sends along as the header `x-page-key`. The database keeps only a fingerprint of that key, and checks it for every change.
+- **What a code can't prevent:** someone may talk a player into typing a code from *their* page. The page warns about that, and "Sign out on every device" undoes it.
 - **The town** calls `town_sync`: it hands over characters and gets back who is watching and which changes were asked for. Someone who has the page open gets news every 3 seconds, everybody else every 5 minutes.
-- **The page** calls `my_character` every 5 seconds while it is visible, and `wear` or `restyle` to change clothes or looks. The town has the last word on both.
+- **The page** calls `my_character` or `look_up` every 5 seconds while it is visible, and `wear` or `restyle` to change clothes or looks. The town has the last word on both.
 - **Restarts:** pages keep showing the characters while the town is off. When it starts again, `town_load` drops the pages of characters that were never saved. Saving itself is in `server/saves.ts`.
 - **Publishing:** `.github/workflows/player-website.yml` publishes every change on the main branch.
 
@@ -36,11 +38,9 @@ Set up once:
 
 1. A Supabase project, with every file in `supabase/migrations/` applied in order.
 2. Its address and publishable key in `shared/online.ts`. Both are public.
-3. An application at https://dev.twitch.tv/console with `https://<project>.supabase.co/auth/v1/callback` as its OAuth redirect URL. Its id and secret go in Supabase under Authentication, Sign In / Providers, Twitch.
-4. The address of the site in Supabase, under Authentication, URL Configuration, as both the Site URL and a redirect URL.
-5. The secret key on the town's computer: "Connect the website.cmd", or `npm run connect:website`. It is kept in `town.env`, which git ignores.
+3. The secret key on the town's computer: "Connect the website.cmd", or `npm run connect:website`. It is kept in `town.env`, which git ignores.
 
-The town only connects when it reads a real Twitch channel, since made-up viewers can't sign in.
+The town only connects when it reads a real Twitch channel, since nobody could show that they are a made-up viewer.
 
 ## On the town's own computer
 

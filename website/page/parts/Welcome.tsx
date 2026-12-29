@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { noGear, type Appearance, type Gear } from '../../../src/shared';
 import type { Session } from '../../shared/api';
 import { Portrait } from './Portrait';
+import { Finder } from './Visit';
 
 const MODEL: Appearance = {
   body: 'straight', build: 'medium', height: 'average', skin: '#8a5a3c', face: 'oval', eyes: 'bright', beard: 'none', glasses: 'none',
@@ -16,10 +17,9 @@ const OUTFITS: Partial<Gear>[] = [
   { hat: 'top-hat', top: 'long-coat' },
 ];
 
-export function Welcome({ session, notice, onSignIn, onDemo, onName }: {
+export function Welcome({ session, notice, onDemo, onName }: {
   session: Session;
   notice: string;
-  onSignIn: () => void;
   onDemo: (userId: string) => void;
   onName: (name: string) => void;
 }) {
@@ -54,7 +54,7 @@ export function Welcome({ session, notice, onSignIn, onDemo, onName }: {
               <label for="name">Your name in chat</label>
               <input id="name" name="name" maxLength={50} required autocomplete="off" spellcheck={false} />
               <button class="button">Open my character</button>
-              <p>The town is running on this computer, so there is no Twitch sign-in here.</p>
+              <p>The town is running on this computer, so a name is all it takes.</p>
             </form>
           ) : signIn.by === 'demo' ? (
             <div class="demo">
@@ -67,10 +67,10 @@ export function Welcome({ session, notice, onSignIn, onDemo, onName }: {
               ))}
             </div>
           ) : (
-            <>
-              <button type="button" class="button twitch" onClick={onSignIn}>Sign in with Twitch</button>
-              <p>Twitch gives us your name, your public profile and your email address. We cannot post, follow or read anything as you.</p>
-            </>
+            <div class="finder">
+              <Finder label="Your name in chat" button="Open my character" />
+              <p>No sign-in and no email address. You can look at anybody’s character this way, but only you can change yours.</p>
+            </div>
           )}
           <p>
             No character yet? Type <code>!birth</code> in <ChatPlace session={session} />.
