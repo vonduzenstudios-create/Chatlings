@@ -135,3 +135,9 @@ export const item = (id: ItemId): Item => ({ id, ...ITEMS[id] });
 /** What someone is wearing. An empty slot shows their own plain clothes. */
 export type Gear = Record<Slot, ItemId | null>;
 export const noGear = (): Gear => ({ hat: null, top: null, legs: null, feet: null, back: null, held: null });
+
+/** Weapons that can be seen on somebody who isn't using them, and where. Everything else that is held goes out of sight. */
+export const SLUNG: Partial<Record<ItemId, 'hip' | 'back'>> = {
+  'wooden-sword': 'hip', 'iron-sword': 'hip', katana: 'hip', slingshot: 'hip',
+  spear: 'back', bow: 'back', 'war-hammer': 'back', 'battle-axe': 'back', 'wizard-staff': 'back', trident: 'back', 'tide-hook': 'back', 'sun-blade': 'back',
+};

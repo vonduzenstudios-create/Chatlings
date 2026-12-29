@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { PIER, SHORE_Z } from '../../sim/world';
+import { CROWN } from '../../sim/crown';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
-import { edgeOf, floesFor, ICE_TOP, iceField } from './field';
+import { CLOSES_FOR, CRACKS_FOR, edgeOf, floesFor, holeAt, ICE_TOP, iceField } from './field';
 import type { ThinIce } from './ice';
 
-describe('the frozen bay', () => {
-  it.each([2, 40, 1000, 10000])('has room for %i people between the beach, the pier and the arena', (players) => {
+describe('the ice on the lake', () => {
+  it.each([2, 40, 1000, 10000])('has room for %i people, with solid ice all round it', (players) => {
     const field = iceField(7, players);
     expect(field.count).toBeGreaterThan(floesFor(players) * 0.75);
+    // Enough of the lake stays frozen for the ones who are out to stand on.
+    expect(field.hole).toBeLessThan(CROWN.lake - 4);
     for (const f of field.floes) {
-      for (const c of f.corners) {
-        expect(f.x + c.x).toBeLessThan(PIER.x - 14);
-        expect(f.z + c.z).toBeGreaterThan(SHORE_Z);
-        expect(f.z + c.z).toBeLessThan(180);
-      }
+      for (const c of f.corners) expect(Math.hypot(f.x + c.x - CROWN.x, f.z + c.z - CROWN.z)).toBeLessThan(field.hole + 0.5);
       if (f.shelf) continue;
       expect(f.room).toBeGreaterThan(0.6);
       // Everybody can get away from everywhere, and back.
@@ -24,6 +22,14 @@ describe('the frozen bay', () => {
       const e = edgeOf(f, f.x + 5, f.z);
       expect(Math.hypot(e.x + e.outX - f.x, e.z + e.outZ - f.z)).toBeGreaterThan(Math.hypot(e.x - f.x, e.z - f.z));
     }
+  });
+
+  it('opens from the middle and freezes over again', () => {
+    const facts = { cracksAt: 10, closesAt: 200 };
+    expect(holeAt(facts, 20, 10)).toBe(0);
+    expect(holeAt(facts, 20, 10 + CRACKS_FOR)).toBe(20);
+    expect(holeAt(facts, 20, 200)).toBe(20);
+    expect(holeAt(facts, 20, 200 + CLOSES_FOR)).toBe(0);
   });
 });
 
@@ -64,10 +70,17 @@ describe('thin ice', () => {
     expect(winner.game!.pose).toBe('cheer');
     expect(winner.y).toBeCloseTo(ICE_TOP);
     expect(JSON.stringify(game.facts()).length).toBeLessThan(4000);
-    sim.tick(WON_FOR + 4);
+    // Whoever fell in has got out, and has a blanket.
+    sim.tick(WON_FOR - 8.5);
+    for (const id of ids.slice(1)) {
+      const { game: p, y } = sim.characters[id];
+      expect(p!.dress?.blanket).toBe(true);
+      expect(y).toBeCloseTo(ICE_TOP);
+    }
+    // Then everybody goes down by cable car, and nobody is left up there.
+    sim.tick(90);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
-    // Nobody was left in the water.
-    expect(sim.characters.every((c) => c.voyage || c.z < SHORE_Z + 25 && c.y > -1.4)).toBe(true);
+    expect(sim.characters.every((c) => c.voyage || c.y < 30)).toBe(true);
   });
 
   it('is all over the ice before the way back breaks up', () => {

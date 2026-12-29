@@ -1,25 +1,28 @@
-import type { GameBoard } from '../../../shared';
+import { PLACE_NAMES, type GameBoard } from '../../../shared';
 import type { Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
-import { sandHeight, SHORE_Z, type World } from '../../sim/world';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
-import { BOLT_SPEED, edgeOf, FREEZES_FOR, GIVES_WAY, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
+import { CROWN } from '../../sim/crown';
+import { lineFor, type Dress, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { BOLT_SPEED, CRACKS_FOR, edgeOf, GIVES_WAY, holeAt, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
 
 /**
- * Thin ice. The bay freezes and everybody runs out onto it. Ice wears away under people's feet, faster the more of them
- * stand on it, so nobody can stay where they are for long. Whoever falls in swims ashore. The last one dry wins.
+ * Thin ice, on the lake of the Frozen Crown. Everybody waits in the middle until the ice cracks into floes, and spreads out over
+ * them. Ice wears away under people's feet, faster the more of them stand on it, so nobody can stay where they are for long.
+ * Whoever falls in swims to the solid ice round the hole, climbs out and gets a blanket. The last one dry wins.
  */
 
 /** `wobble` is on ice that is about to go, `cling` hangs on to the edge of a floe. */
 export type IcePose = 'wobble' | 'leap' | 'cling' | 'haul-out' | 'swim' | 'shiver';
 
-export type IcePart = 'freeze' | 'run' | 'shelf' | 'ice' | 'bolt';
+export type IcePart = 'crack' | 'run' | 'shelf' | 'ice' | 'bolt';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // --- How long everything takes, in seconds --------------------------------
 
-const FREEZE = FREEZES_FOR + 1.6;
+const CRACK = CRACKS_FOR + 1.6;
+/** After somebody has won. The lake has to be frozen over before people go home, which they do WON_FOR seconds later. */
+const CLOSES_AFTER = 2.5;
 const SHELF_SHOWS = 3.6;
 /** A bolt is seen coming for this long, and then it gets the camera a little longer. */
 const BOLT_WARNS = 1.3;
@@ -42,7 +45,7 @@ const WORN = 0.3;
  * Besides, one floe after another starts to crack and is gone after this many seconds. They are drawn by lot, at an even pace,
  * so a game takes as long with ten people as with a thousand, and a camera has time to get there.
  */
-const CRACKS_FOR: [number, number] = [3, 6.5];
+const DOOMED_FOR: [number, number] = [3, 6.5];
 /** How much of the ice should be left, `u` being the share of the time that has passed. */
 const iceAt = (u: number) => clamp(1 - u, 0, 1) ** 0.85;
 /** How many people should be. A big crowd has to thin out sooner. While there are more, the lot falls on crowded floes, and while there are fewer, on empty ones. */
@@ -71,15 +74,15 @@ const GETS_UP = 2.4;
 const GRABS = 0.36;
 const HAULS_OUT = 0.6;
 /** Feet, when only head and shoulders are above the water. */
-const SWIM_Y = -1.62;
-export const DIVE_Y = -2.5;
+const SWIM_Y = ICE_TOP - 1.52;
+export const DIVE_Y = ICE_TOP - 2.4;
 const CLING_Y = ICE_TOP - 1.25;
 const SWIMS = 1.9;
 
 /** The last floe doesn't break. It tips people off, one at a time, after so many seconds. */
 const TIPS: [number, number] = [2.5, 5];
 
-type Mode = 'beach' | 'run' | 'still' | 'move' | 'leap' | 'down' | 'cling' | 'haul' | 'fall' | 'swim' | 'ashore' | 'dry';
+type Mode = 'waits' | 'run' | 'still' | 'move' | 'leap' | 'down' | 'cling' | 'haul' | 'fall' | 'swim' | 'climb' | 'ashore' | 'dry';
 
 interface Skater {
   p: Player;
@@ -115,7 +118,7 @@ const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}
 const share = (skill: number) => skill / (skill + 400);
 
 export class ThinIce implements Game {
-  part: IcePart = 'freeze';
+  part: IcePart = 'crack';
   partAt: number;
   spots: GameSpot[] = [];
   result: GameResult | null = null;
@@ -129,6 +132,9 @@ export class ThinIce implements Game {
   private readonly beganAt: number;
   private runsAt: number;
   private goesAt = Infinity;
+  private closesAt = Infinity;
+  /** Where the ones who are out stand and watch, in rows round the hole: how many are in each place. */
+  private watching = new Map<string, number>();
   private health: Float32Array;
   private wears: Float32Array;
   /** How much stands on each floe, and how many. */
@@ -153,7 +159,7 @@ export class ThinIce implements Game {
   constructor(private host: GameHost, players: Player[]) {
     const { time, random } = host;
     this.beganAt = this.partAt = time;
-    this.runsAt = time + FREEZE;
+    this.runsAt = time + CRACK;
     this.seed = Math.floor(random() * 1e6);
     this.field = iceField(this.seed, players.length);
     const { x, z, r, count } = this.field;
@@ -176,16 +182,16 @@ export class ThinIce implements Game {
   add(p: Player) {
     const { host } = this, { random } = host;
     const s: Skater = {
-      p, mode: 'beach', since: host.time, until: 0, floe: -1, to: p.meet, toFloe: -1, from: p.meet, speed: 0, thinksAt: 0, slipsAt: -1,
+      p, mode: 'waits', since: host.time, until: 0, floe: -1, to: p.meet, toFloe: -1, from: p.meet, speed: 0, thinksAt: 0, slipsAt: -1,
       nerve: between(random, ...NERVE), feet: share(host.skill(p.c, 'Stealth')), grit: share(host.skill(p.c, 'Toughness')), grabbed: false, dropsAt: Infinity, out: false,
     };
     p.held = null;
     p.place = PLACE;
-    p.doing = 'waiting for the bay to freeze';
+    p.doing = 'waiting on the ice';
     this.all.push(s);
     this.dry.push(s);
     this.byId.set(p.c.id, s);
-    if (this.part !== 'freeze') this.sendOut([s]);
+    if (this.part !== 'crack') this.sendOut([s]);
   }
 
   // --- The ice ------------------------------------------------------------
@@ -233,7 +239,7 @@ export class ThinIce implements Game {
       lots.push({ i, key: host.random() ** (1 / Math.max(1e-6, weight)) });
     }
     lots.sort((a, b) => b.key - a.key);
-    for (const { i } of lots.slice(0, due)) dooms[i] = Math.max(0.05, health[i]) / between(host.random, ...CRACKS_FOR);
+    for (const { i } of lots.slice(0, due)) dooms[i] = Math.max(0.05, health[i]) / between(host.random, ...DOOMED_FOR);
   }
 
   private wear(dt: number) {
@@ -262,7 +268,7 @@ export class ThinIce implements Game {
     const { host, hold, field } = this, { random } = host;
     const a = random() * Math.PI, off = between(random, -0.35, 0.35) * hold.r, reach = field.r * 2.1;
     const x = hold.x + Math.cos(a) * off, z = hold.z - Math.sin(a) * off, dx = Math.sin(a), dz = Math.cos(a);
-    // Clip it to the field, so that it starts at one shore and ends at the other.
+    // Clip it to the field, so that it starts at one end and ends at the other.
     const inside = (k: number) => Math.hypot(x + dx * k - field.x, z + dz * k - field.z) < field.r * 1.04;
     let k0 = 0, k1 = 0;
     while (k0 > -reach && inside(k0 - 1)) k0--;
@@ -298,12 +304,13 @@ export class ThinIce implements Game {
     s.p.speed = 0;
   }
 
-  /** Everybody gets a floe of their own if there are enough, and runs more or less straight ahead to reach it. */
+  /** Everybody gets a floe of their own if there are enough, and runs more or less straight out from the middle to reach it. */
   private sendOut(who: Skater[]) {
     const { random } = this.host, { field } = this;
+    const way = ({ x, z }: Point) => Math.atan2(x - field.x, z - field.z);
     const floes = Array.from({ length: field.count }, (_, i) => ({ i, key: random() })).sort((a, b) => a.key - b.key);
-    const theirs = who.map((_, k) => floes[k % floes.length].i).sort((a, b) => field.floes[a].x - field.floes[b].x);
-    [...who].sort((a, b) => a.p.c.x - b.p.c.x).forEach((s, k) => {
+    const theirs = who.map((_, k) => floes[k % floes.length].i).sort((a, b) => way(field.floes[a]) - way(field.floes[b]));
+    [...who].sort((a, b) => way(a.p.c) - way(b.p.c)).forEach((s, k) => {
       s.toFloe = theirs[k];
       s.to = this.roomOn(s.toFloe);
       const far = Math.hypot(s.to.x - s.p.c.x, s.to.z - s.p.c.z);
@@ -438,22 +445,22 @@ export class ThinIce implements Game {
   private move(s: Skater, dt: number) {
     const { host } = this, { time, random } = host, { p } = s, { c } = p;
     switch (s.mode) {
-      case 'beach':
+      case 'waits':
         p.pose = Math.sin(time * 1.3 + c.id * 2.4) > 0.7 ? 'cheer' : 'stand';
-        if (this.part !== 'freeze' && s.toFloe >= 0) {
+        if (this.part !== 'crack' && s.toFloe >= 0) {
           this.set(s, 'run');
-          this.act(s, 'run', 'running out onto the ice');
+          this.act(s, 'run', 'spreading out over the ice');
         }
         return;
       case 'run': {
         const far = Math.hypot(s.to.x - c.x, s.to.z - c.z);
-        // Everybody has to be off the shelf before it goes.
+        // Everybody has to be on their floe before the ring goes.
         const left = this.go(s, Math.max(s.speed, Math.min(14, far / Math.max(0.3, this.goesAt - time - 0.8))), dt);
-        c.y = groundY(c.z);
+        c.y = ICE_TOP;
         if (left === 0) {
           s.floe = s.toFloe;
           this.stand(s);
-        } else if (left < s.slipsAt && c.z > SHORE_Z + 2) {
+        } else if (left < s.slipsAt) {
           s.slipsAt = -1;
           this.set(s, 'down', time + LIES);
           this.act(s, 'floored', 'flat on the ice');
@@ -496,7 +503,7 @@ export class ThinIce implements Game {
           else {
             // On the way out they slide on towards their floe.
             const k = Math.min(1, dt * 3);
-            host.put(p, c.x + (s.from.x - c.x) * k, groundY(c.z), c.z + (s.from.z - c.z) * k);
+            host.put(p, c.x + (s.from.x - c.x) * k, ICE_TOP, c.z + (s.from.z - c.z) * k);
           }
           if (time < s.until) return;
           p.pose = 'get-up';
@@ -504,7 +511,7 @@ export class ThinIce implements Game {
         } else if (time >= s.until) {
           if (s.floe >= 0) return this.stand(s);
           this.set(s, 'run');
-          this.act(s, 'run', 'running out onto the ice');
+          this.act(s, 'run', 'spreading out over the ice');
         }
         return;
       }
@@ -530,22 +537,45 @@ export class ThinIce implements Game {
         host.put(p, c.x, s.from.x + (SWIM_Y - 0.35 - s.from.x) * u * u, c.z);
         if (u === 1) {
           this.set(s, 'swim');
-          this.act(s, 'swim', 'swimming ashore');
+          this.act(s, 'swim', 'swimming for the edge');
         }
         return;
       }
       case 'swim': return this.swim(s, dt);
+      case 'climb':
+        if (time < s.until) return;
+        host.put(p, c.x + Math.sin(c.heading) * HAULS_BY, ICE_TOP, c.z + Math.cos(c.heading) * HAULS_BY);
+        p.dress = BLANKET;
+        this.set(s, 'ashore');
+        this.act(s, 'walk', 'getting wrapped in a blanket');
+        s.to = this.placeToWatch(c);
+        return;
       case 'ashore':
-        if (this.go(s, 1.5, dt) === 0) {
-          this.set(s, 'dry');
-          c.heading = 0;
-          this.act(s, 'shiver', 'shivering on the beach');
-        }
-        c.y = groundY(c.z);
+        if (this.go(s, 1.5, dt) > 0) return;
+        this.set(s, 'dry');
+        c.heading = Math.atan2(this.field.x - c.x, this.field.z - c.z);
+        this.act(s, 'shiver', 'shivering in a blanket');
         return;
       case 'dry': {
         const warm = time - s.since > 9 && Math.sin(time * 0.5 + c.id * 1.7);
-        this.act(s, warm && warm > 0.3 ? 'cheer' : 'shiver', warm && warm > 0.3 ? 'cheering on the ones still on the ice' : 'shivering on the beach');
+        this.act(s, warm && warm > 0.3 ? 'cheer' : 'shiver', warm && warm > 0.3 ? 'cheering on the ones still on the ice' : 'shivering in a blanket');
+      }
+    }
+  }
+
+  /** The nearest free place in the rows round the hole. The front one fills up first. */
+  private placeToWatch({ x, z }: Point): Point {
+    const { field, watching, host } = this, a = Math.atan2(x - field.x, z - field.z);
+    for (let full = 0; ; full++) for (let row = 0; row < 12; row++) {
+      const r = field.hole + 1.9 + row * WATCH_APART;
+      if (r > CROWN.lake - 0.9) break;
+      const n = Math.floor((Math.PI * 2 * r) / WATCH_APART), k0 = Math.round((a / (Math.PI * 2)) * n);
+      for (let j = 0; j < 9; j++) {
+        const k = (k0 + (j % 2 ? 1 : -1) * ((j + 1) >> 1) + n) % n, key = `${row}/${k}`;
+        if ((watching.get(key) ?? 0) > full) continue;
+        watching.set(key, full + 1);
+        const at = ((k + (row % 2) / 2) / n) * Math.PI * 2, d = r + between(host.random, -0.12, 0.12);
+        return { x: field.x + Math.sin(at) * d, z: field.z + Math.cos(at) * d };
       }
     }
   }
@@ -554,21 +584,22 @@ export class ThinIce implements Game {
     const { time } = this.host, { c } = s.p;
     // They need a moment to come up and get their breath back.
     const started = time - s.since > 1.3;
-    s.to = { x: s.p.meet.x, z: SHORE_Z - 0.4 };
+    const { x, z, hole } = this.field, a = Math.atan2(c.x - x, c.z - z), out = Math.hypot(c.x - x, c.z - z);
+    s.to = { x: x + Math.sin(a) * (hole + 1), z: z + Math.cos(a) * (hole + 1) };
     const floe = this.field.at(c.x, c.z);
     // Whoever has ice over their head goes under it, and comes up on the far side.
     const under = floe !== null && !floe.shelf && !this.gone(floe.i);
     const ahead = this.field.at(c.x + Math.sin(c.heading) * 0.9, c.z + Math.cos(c.heading) * 0.9);
     const dives = under || (ahead !== null && !ahead.shelf && !this.gone(ahead.i));
-    const seabed = sandHeight(c.z), wades = seabed > SWIM_Y + 0.45;
-    if (started) this.go(s, wades ? 1.5 : under ? SWIMS * 1.7 : SWIMS, dt);
-    if (wades) this.act(s, 'walk', 'wading ashore');
-    const y = Math.max(seabed, dives && started ? DIVE_Y : SWIM_Y);
+    if (started) this.go(s, under ? SWIMS * 1.7 : SWIMS, dt);
+    const y = dives && started ? DIVE_Y : SWIM_Y;
     c.y += clamp(y - c.y, -2.6 * dt, 2.6 * dt);
-    if (c.z > SHORE_Z) return;
-    s.to = s.p.meet;
-    this.set(s, 'ashore');
-    this.act(s, 'walk', 'dripping up the beach');
+    // Out where the solid ice begins, which comes to meet them once the lake freezes over again.
+    const edge = holeAt({ cracksAt: this.beganAt, closesAt: this.closesAt }, hole, time) - 0.35;
+    if (out < edge) return;
+    this.host.put(s.p, x + Math.sin(a) * Math.max(0, edge), CLING_Y, z + Math.cos(a) * Math.max(0, edge), a);
+    this.set(s, 'climb', time + HAULS_FOR);
+    this.act(s, 'haul-out', 'climbing out of the water');
   }
 
   // --- Falling in ----------------------------------------------------------
@@ -617,6 +648,7 @@ export class ThinIce implements Game {
       places: [s, ...[...this.wet].reverse()].map((o) => [o.p.c]),
       won: 'was the last one dry on the thin ice', note: 'The last one dry',
     };
+    this.closesAt = this.host.time + CLOSES_AFTER;
     this.bolt = null;
     this.struck = [];
     if (this.part === 'bolt') this.setPart('ice');
@@ -655,10 +687,9 @@ export class ThinIce implements Game {
 
   private direct() {
     const { time } = this.host;
-    if (this.part === 'freeze' && time >= this.runsAt) {
+    if (this.part === 'crack' && time >= this.runsAt) {
       this.setPart('run');
-      const { z, r } = this.field;
-      this.goesAt = time + clamp(5 + (z + r - SHORE_Z) / 9, 8, 14);
+      this.goesAt = time + clamp(5 + (7 + 2 * this.field.r) / 9, 8, 14);
       this.sendOut(this.all);
     } else if (this.part === 'run' && time >= this.goesAt) this.setPart('shelf');
     else if (this.part === 'shelf' && time >= this.partAt + SHELF_SHOWS) this.setPart('ice');
@@ -680,11 +711,15 @@ export class ThinIce implements Game {
     this.tip();
     for (const s of this.all) if (s.p.task === 'playing') {
       this.move(s, dt);
-      s.p.inTown = s.p.c.z < SHORE_Z;
+      s.p.inTown = false;
     }
     if (this.result) {
       const [winner] = this.dry;
-      if (winner.mode === 'still') this.act(winner, 'cheer', 'the last one dry');
+      if (winner.mode === 'still') {
+        this.act(winner, 'cheer', 'the last one dry');
+        // With the palace behind them, for the camera.
+        winner.p.c.heading = CROWN.gate;
+      }
     }
     if (time < this.looksAt) return;
     this.looksAt = time + 0.25;
@@ -701,8 +736,8 @@ export class ThinIce implements Game {
   private look() {
     const { host, dry } = this, { time } = host;
     // Where they still are, for a camera that wants them all in the picture.
-    const near = dry.filter((s) => s.p.c.z > SHORE_Z);
-    if (time > this.goesAt && near.length) {
+    const near = dry;
+    if (time > this.goesAt) {
       const x = near.reduce((a, s) => a + s.p.c.x, 0) / near.length, z = near.reduce((a, s) => a + s.p.c.z, 0) / near.length;
       const r = Math.max(5, ...near.map((s) => Math.hypot(s.p.c.x - x, s.p.c.z - z)));
       const k = 0.15;
@@ -739,7 +774,7 @@ export class ThinIce implements Game {
     const { left, all, part } = this, over = this.result !== null;
     const name = (s: Skater) => ({ name: s.p.c.name, player: s.p.c.userId !== null });
     const blocks: GameBoard['blocks'] = [];
-    if (part === 'freeze' || part === 'run') return { name: 'Thin ice', value: COUNT.format(all.length), note: part === 'run' ? 'Everybody onto the ice' : 'The bay is freezing over', until: 'players', blocks };
+    if (part === 'crack' || part === 'run') return { name: 'Thin ice', value: COUNT.format(all.length), note: part === 'run' ? 'Everybody onto the ice' : 'The ice is cracking', until: 'players', blocks };
     if (over) blocks.push({ heading: 'Best three', rows: this.result!.places.slice(0, 3).map(([c], i) => ({ rank: String(i + 1), name: c.name, player: c.userId !== null, text: i ? '' : 'stayed dry' })) });
     else if (left <= 5) blocks.push({ heading: 'Still on the ice', rows: this.dry.map((s) => ({ ...name(s), text: s.mode === 'cling' ? 'hanging on' : s.floe >= 0 && this.health[s.floe] < 0.34 ? 'cracking ice' : '' })) });
     const latest = this.wet.slice(-4).reverse();
@@ -757,48 +792,27 @@ export class ThinIce implements Game {
       if (at < Infinity && time - at < 4) breaks.push([i, +at.toFixed(2)]);
     }
     const { x, z, r } = this.hold;
-    return { seed: this.seed, players: this.field.players, health, breaks, freezesAt: this.beganAt, shelfGoesAt: this.goesAt === Infinity ? 1e9 : this.goesAt, bolt: this.bolt, hold: { x: +x.toFixed(1), z: +z.toFixed(1), r: +r.toFixed(1) } };
+    return { seed: this.seed, players: this.field.players, health, breaks, cracksAt: this.beganAt, shelfGoesAt: Math.min(1e9, this.goesAt), closesAt: Math.min(1e9, this.closesAt), bolt: this.bolt, hold: { x: +x.toFixed(1), z: +z.toFixed(1), r: +r.toFixed(1) } };
   }
 }
 
-export const PLACE = 'The frozen bay';
-
-/** Up from the sand onto the shelf. */
-function groundY(z: number) {
-  const k = clamp((z - SHORE_Z + 0.3) / 1, 0, 1);
-  return z < SHORE_Z + 1.2 ? sandHeight(Math.min(z, SHORE_Z)) * (1 - k) + ICE_TOP * k : ICE_TOP;
-}
-
-// --- Where people wait ------------------------------------------------------
-
-const ROWS = 7;
-const APART = 0.76;
-const WAITS_FROM = 47.7;
-let waiting: { world: World; places: Point[] } | null = null;
-
-/** Along the waterline, nearest to the middle of the bay first, round the boats and whoever sleeps by the campfire. */
-function placesIn(world: World): Point[] {
-  if (waiting?.world === world) return waiting.places;
-  const inTheWay = world.placements.filter((p) => p.z > 45.5 && p.z < 54 && p.model !== 'pier').map((p) => ({ x: p.x, z: p.z, r: p.model === 'rowboat' ? 2.2 : p.model === 'campfire' ? 2.4 : 0.9 }));
-  for (const s of world.camp) inTheWay.push({ x: s.x, z: s.z, r: 0.8 });
-  const places: Point[] = [];
-  for (let k = 0; k < 170; k++) for (let row = 0; row < ROWS; row++) {
-    const x = 10 - k * APART - (row % 2) * APART * 0.5, z = WAITS_FROM + row * APART;
-    if (!inTheWay.some((o) => Math.hypot(o.x - x, o.z - z) < o.r)) places.push({ x, z });
-  }
-  places.sort((a, b) => Math.abs(a.x) + Math.abs(a.z - 51) * 0.8 - Math.abs(b.x) - Math.abs(b.z - 51) * 0.8);
-  waiting = { world, places };
-  return places;
-}
+export const PLACE = PLACE_NAMES.crown;
+/** Metres between the people who watch. */
+const WATCH_APART = 0.84;
+const BLANKET: Dress = { look: {}, off: [], blanket: true };
 
 export const ICE: GameRules = {
   id: 'ice',
   fewest: 12,
-  meet(i, { world, random, nodeBy }): Meeting {
-    const places = placesIn(world), spot = places[i % places.length], squeeze = i < places.length ? 0.1 : 0.4;
-    const x = spot.x + between(random, -squeeze, squeeze), z = spot.z + between(random, -squeeze, squeeze);
-    return { x, y: sandHeight(z), z, node: nodeBy(x, z), heading: between(random, -0.35, 0.35) };
+  /** In the middle of the lake, close together, like the seeds of a sunflower. */
+  meet(i, { world, random }): Meeting {
+    const a = i * 2.39996, d = 0.45 * Math.sqrt(i + 0.6);
+    return {
+      x: CROWN.x + Math.sin(a) * d + between(random, -0.08, 0.08), y: ICE_TOP, z: CROWN.z + Math.cos(a) * d + between(random, -0.08, 0.08),
+      node: world.spots.cablecar[0].node, heading: CROWN.gate + between(random, -0.6, 0.6),
+    };
   },
-  home: (p) => (p.c.z < SHORE_Z ? 'walk' : 'beam'),
+  home: 'walk',
+  lift: true,
   start: (host, players) => new ThinIce(host, players),
 };
