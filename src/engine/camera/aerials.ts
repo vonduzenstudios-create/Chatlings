@@ -49,6 +49,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
   // In from the harbour towards the two titans and the rope between them, and along the pit.
   { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(128, 30, 66), V(146, 33, 34), V(153, 38, -4), V(152, 46, -46)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
+  // Up along Cheese Mountain, from the mousetrap past the arches and the fall of milk to the castle.
+  { kind: 'aerial-cheese', seconds: 14, fov: 50, eye: [V(-206, 48, -124), V(-140, 52, -128), V(-76, 70, -142), V(-14, 90, -178)], at: [V(-150, 14, -200), V(-98, 32, -222), V(-32, 60, -245), V(46, 86, -257)] },
   // Between the giants on Arena Island, and over the gate into the colosseum.
   { kind: 'aerial-colosseum', seconds: 14, fov: 50, eye: [V(-104, 14, 222), V(-116, 40, 262), V(-92, 74, 318), V(-62, 70, 376)], at: [V(-40, 26, 320), V(-40, 32, 330), V(-40, 10, 420), V(-36, 0, 500)] },
   // Along the railway to the mine, high up, with the town far below at the end.

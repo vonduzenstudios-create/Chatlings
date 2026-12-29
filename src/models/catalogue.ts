@@ -216,6 +216,22 @@ export const MODELS = {
   banner: { w: 2.1, d: 0.6, h: 4.4, solid: false },
   /** The finish of the cheese roll: 14 m free between the towers, and 4 m below the cloth. */
   cheese_arch: { w: 17.3, d: 1.8, h: 6, solid: false },
+  // Cheese Mountain. See places/cheeseMountain.ts.
+  cheese_keep: { w: 21, d: 22, h: 55, solid: true },
+  /** Four of them. Each goes 6 m down into the rock. */
+  cheese_tower: { w: 10, d: 10, h: 42, solid: true },
+  cheese_wall: { w: 8.1, d: 3.4, h: 8.2, solid: true },
+  /** 27 m free between the gatehouses, and 8 m or more under the slab across. */
+  cheese_gate: { w: 44, d: 10, h: 33, solid: false },
+  /** Spans 32 m along x, with 15 m under it. */
+  cheese_span: { w: 42, d: 6.6, h: 20.2, solid: false },
+  cheese_stand: { w: 7.4, d: 16.2, h: 14, solid: false },
+  cheese_benches: { w: 8, d: 6, h: 4.2, solid: false },
+  cheese_lamp: { w: 1.7, d: 0.8, h: 4.2, solid: false },
+  cheese_mouse: { w: 9.4, d: 5, h: 8, solid: false },
+  mousetrap: { w: 18, d: 20, h: 25.5, solid: false },
+  /** It stands up from its hinge. */
+  mousetrap_bar: { w: 14.6, d: 0.7, h: 11.8, solid: false },
   /** Three side by side reach across the running track. */
   hurdle: { w: 1.36, d: 0.65, h: 0.67, solid: false },
   /** Over its start line: 5.4 m free between the posts, and 2.8 m under the board. */

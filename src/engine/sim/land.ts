@@ -1,7 +1,7 @@
 import { ISLAND } from '../arena/island';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
-import { hillAt, hillShare } from './cheeseHill';
+import { cheeseMountain } from './cheeseHill';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
@@ -92,8 +92,7 @@ function mainland(x: number, z: number): number {
   const wild = 1 - smooth(-18, 26, z);
   h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
-  const hill = hillAt(x, z);
-  if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
+  h = cheeseMountain(x, z, h - GRASS) + GRASS;
   h = pitGround(x, z, h, GRASS);
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);

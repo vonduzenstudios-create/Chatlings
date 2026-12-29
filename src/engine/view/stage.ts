@@ -158,7 +158,7 @@ export class Stage {
     this.climate = climateAt(this.age ?? age, age, opened, this.free);
     this.age = age;
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0), this.climate);
-    dressGround(this.terrain, this.climate);
+    dressGround(this.terrain, this.climate, this.sky.night);
     this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);
