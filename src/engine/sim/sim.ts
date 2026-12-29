@@ -24,7 +24,7 @@ import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS
 import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
 import { plotAt } from './plots';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
-import { keyOf, pack, unpack, type SavedCharacter } from './save';
+import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
 import { dig, type Diggings } from './mining';
 import { minutesForNext, xpFromSkills } from './skills';
 import { ON_TRAIN, Riders } from './riders';
@@ -1547,11 +1547,19 @@ export class Sim {
     return { key: keyOf(c), data: pack(c, this.opened, this.time, bonds) };
   }
 
+  /** What to keep of the town itself. */
+  saveTown(): SavedTown {
+    return { age: Math.round(this.age) };
+  }
+
+  /** Puts the town back as it was. Call this before `restore`, so that people find everything where they left it. */
+  restoreTown({ age = 0 }: Partial<SavedTown>) { this.skipTo(age); }
+
   /**
    * Brings everyone back who was saved, busy with what they were doing. For a town that has only just been made.
    * Residents take up the life of the resident who has their name now.
    */
-  restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age: number) {
+  restore(saves: ReadonlyMap<string, Partial<SavedCharacter>>, age = this.age) {
     // Should the age have been lost, then nobody can have been born later than now.
     for (const { bornAt } of saves.values()) age = Math.max(age, bornAt ?? 0);
     this.skipTo(age);
