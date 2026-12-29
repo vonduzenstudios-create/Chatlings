@@ -101,6 +101,15 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 - Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
 - Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
 
+
+
+## Full stands
+
+`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
+
+- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
+- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+
 ## Levels
 
 Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for.

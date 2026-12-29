@@ -10,6 +10,7 @@ import type { World } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Wildlife } from './animals';
 import { ArenaView } from './arena';
+import { Audience } from './audience';
 import { Celebration } from './celebration';
 import { Finds } from './finds';
 import { ForgeView } from './forge';
@@ -58,6 +59,8 @@ export class Stage {
   private traffic: Traffic;
   private fair: FairView;
   readonly wildlife: Wildlife;
+  /** Everybody in the stands of the event venues. Views add their own when they are made. */
+  readonly audience = new Audience();
   private arena: ArenaView;
   private woodland: WoodlandView;
   private projects: ProjectsView;
@@ -83,7 +86,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object, this.audience.object);
     for (const p of world.placements) models.field.add(p.model, p);
     this.traffic = new Traffic(models.field);
     this.fair = new FairView(models.field);
@@ -94,7 +97,7 @@ export class Stage {
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration);
     this.finds = new Finds(models, this.celebration);
-    this.games = new GameViews(this.scene, models, this.celebration);
+    this.games = new GameViews(this.scene, models, this.celebration, this.audience);
     this.scene.add(this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
@@ -170,6 +173,7 @@ export class Stage {
     this.sea.update(dt, time, sea, people, others, this.sky.night);
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
+    this.audience.update(dt, time);
     for (const p of people) this.dress(p, time, dt);
     for (const p of others) this.dress(p, time, dt);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
@@ -272,6 +276,7 @@ export class Stage {
       this.models.crowd.prepare(camera, r.height * ratio);
       this.models.animals.prepare(camera, r.height * ratio);
       this.dog.prepare(camera);
+      this.audience.prepare(camera);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);
