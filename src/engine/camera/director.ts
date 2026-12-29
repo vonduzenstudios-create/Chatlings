@@ -506,10 +506,14 @@ export class Director {
   private winnerShot(m: Moment): Shot {
     const p = this.feed.people[m.subjects[0]];
     let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
-    let angle = bestAngle(this.around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
+    // Winners who are still running come to a stop soon.
+    const people = [...this.feed.people];
+    people[p.id] = { ...p, speed: Math.min(p.speed, 1.2) };
+    const around = { ...this.around, people };
+    let angle = bestAngle(around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
     if (angle === null) {
       [radius, height] = [6, 6];
-      angle = bestAngle(this.around, m.subjects, radius, height) ?? p.yaw;
+      angle = bestAngle(around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
       kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,

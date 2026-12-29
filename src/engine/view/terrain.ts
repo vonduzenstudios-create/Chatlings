@@ -409,7 +409,8 @@ function places(): THREE.BufferGeometry {
   }
   flat(new THREE.CircleGeometry(FLAME.half + 3, 28), FLAME.x, 0.012, FLAME.z, '#d9ccb0');
   flat(new THREE.RingGeometry(FLAME.half + 2.3, FLAME.half + 2.6, 28), FLAME.x, 0.018, FLAME.z, '#c4684a');
-  p.slab(97.8, 3.6, 9, 9.6, 0.012, '#d9ccb0');
+  p.slab(98.3, 3.6, 10, 9.6, 0.012, '#d9ccb0');
+  p.slab(114, 5.5, 5.4, 2.4, 0.012, '#d9ccb0');
   // The sand of the Bullring, raked in circles, with chalk lines and a daisy in the middle.
   flat(new THREE.CircleGeometry(RING.front + 0.2, 48), RING.x, 0.03, RING.z, '#e2bd7c');
   flat(new THREE.RingGeometry(RING.fence + 0.1, RING.front + 0.2, 48), RING.x, 0.036, RING.z, '#d0a563');

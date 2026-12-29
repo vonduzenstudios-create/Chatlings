@@ -114,6 +114,8 @@ export class BullRun implements Game {
   /** Everybody who is out, the latest last. */
   private out: Runner[] = [];
   private winner: Runner | null = null;
+  /** Which way the winner looks once they have come to a stop: towards the camera, which found its place while they were still running round the ring. */
+  private faces = 0;
   private lamps: Lamp[];
   private tossed: { id: number; at: number }[] = [];
   private cells = new Map<number, Runner[]>();
@@ -476,6 +478,7 @@ export class BullRun implements Game {
     r.s += s * dt;
     r.u += u * dt;
     if (r.until === 0) r.until = time + 1.4;
+    if (time < r.until) this.faces = onRoute(r.s, r.u).heading;
     // One of them comes and stands beside them. It was never about the horns.
     if (time > r.until && !this.charges.some((c) => c.stays) && herd.v < 0.2) this.charge(r, herd.s, true);
   }
@@ -562,7 +565,7 @@ export class BullRun implements Game {
       case 'dive': return [r.out!.how === 'fence' ? 'panic' : 'run', r.out!.how === 'fence' ? 'jumping over the fence' : 'diving into a doorway', way];
       case 'reach': return ['panic', 'looking for a lamp post', way];
       case 'cling': return ['cling', 'up a lamp post', Math.atan2(r.lamp!.x - r.c.x, r.lamp!.z - r.c.z)];
-      case 'won': return speed > 0.7 ? ['run', 'the last one running', way] : ['cheer', 'side by side with a bull', back + Math.PI];
+      case 'won': return speed > 0.7 ? ['run', 'the last one running', way] : ['cheer', 'side by side with a bull', this.faces];
       default: {
         // Against the wall, looking at whatever goes by.
         const across = back + (r.u > 0 ? -1 : 1) * (Math.PI / 2);

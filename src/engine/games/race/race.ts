@@ -293,6 +293,8 @@ export class Race implements Game {
     for (const { r, at, by } of this.wipeouts.slice(0, 12)) {
       if (time - at > 2.2 || r.place !== null || spots.length > 9) continue;
       const pile = this.wipeouts.filter((w) => time - w.at < 2.2 && Math.abs(w.r.s - r.s) < 6).length;
+      // Nobody should miss the first one over the line for it.
+      if (a && LAP - a.s < 24) continue;
       add('tumble', [r], 44 + Math.min(4, pile) * 6 + (r.rank < 5 ? 16 : 0) + (r.c.userId ? 6 : 0), pile > 2 ? `${pile} people went down together` : by ? `${r.c.name} fell over ${by.c.name}` : `${r.c.name} didn't quite clear that hurdle`);
     }
     this.spots = spots.sort((x, y) => y.score - x.score);

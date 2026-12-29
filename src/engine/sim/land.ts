@@ -104,6 +104,8 @@ function mainland(x: number, z: number): number {
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
+  // Where it climbs beside the running track, that stays level all the same.
+  if (rail && track) h = lerp(GRASS, h, smooth(VERGE, 10, track.d));
   // It passes close to the stadium and the mud pit, which have to stay level right up to their corners.
   if (rail && x > 85 && x < 127) h = lerp(GRASS, h, smooth(0, 5, outside(STADIUM, x, z)));
   if (rail && x > PIT.x0 - 8) h = lerp(GRASS, h, smooth(0, 5, outside(PIT, x, z)));
