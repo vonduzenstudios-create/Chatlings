@@ -19,6 +19,7 @@ import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons
 import { Meadow } from '../taming/taming';
 import { Clinic } from '../heal/clinic';
 import { Games } from '../games/runner';
+import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
 import { isAboard, isAway, type Character, type Find, type Social } from './character';
 import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
@@ -283,6 +284,7 @@ export class Sim {
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       moment: (c, caption, score, title) => this.moment({ kind: 'run', score: score + (c.userId ? 6 : 0), subjects: [c.id], caption, title, place: PLACE_NAMES.track }),
       find: (c, item) => this.find(c, item, 'beside the running track'),
+      busesCross: (seconds) => trackClosedAt(this.games.buses.trip, this.time, seconds),
     });
     this.projects = new Projects({
       get time() { return sim.time; },
@@ -482,6 +484,7 @@ export class Sim {
     this.clinic.step(dt);
     this.projects.step();
     this.crowd.sort(this.time);
+    this.lookOutForBuses();
     for (const c of this.characters) {
       if (c.summon && this.time >= c.summon.until) c.summon = null;
       if (!isAway(c) && !c.brawl && !c.care && !isAboard(c)) this.live(c, dt);
@@ -800,6 +803,7 @@ export class Sim {
   private stride(c: Character, dt: number): boolean {
     this.crowd.look(c, this.time);
     if (this.trainInTheWay(c) || this.games.game?.blocks?.(c, this.aheadOf(c))) c.queues = true;
+    if (this.busWay.length && !c.game?.bus) this.makeWay(c);
     if (c.queues) {
       // Shuffle up sideways to make room, and otherwise stand still.
       const { x, z } = c.route[0], d = Math.hypot(x - c.baseX, z - c.baseZ) || 1;
@@ -954,6 +958,38 @@ export class Sim {
     c.offX += x * k;
     c.offZ += z * k;
     return far;
+  }
+
+  /** Where the buses are, and where the first of them will be in the next few seconds. */
+  private busWay: BusPlace[] = [];
+
+  private lookOutForBuses() {
+    this.busWay = [];
+    const { trip } = this.games.buses, { time } = this;
+    if (!trip) return;
+    for (let i = 0; i < trip.buses; i++) this.busWay.push(busAt(trip, i, time));
+    for (const later of [0.6, 1.2, 1.8, 2.4]) this.busWay.push(busAt(trip, 0, time + later));
+    this.busWay = this.busWay.filter((b) => b.speed > 0);
+  }
+
+  /** People let buses pass before they cross a road, and step to the side of it when they are on it. */
+  private makeWay(c: Character) {
+    const next = c.route[0], along = Math.hypot(next.x - c.baseX, next.z - c.baseZ);
+    if (along < 0.01) return;
+    const ux = (next.x - c.baseX) / along, uz = (next.z - c.baseZ) / along;
+    for (const b of this.busWay) {
+      const x = c.x - b.x, z = c.z - b.z;
+      if (Math.abs(x) + Math.abs(z) > 10) continue;
+      const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), across = z * fx - x * fz;
+      if (Math.abs(x * fx + z * fz) > 6.5 || Math.abs(across) > 2.6) continue;
+      if (Math.abs(ux * fx + uz * fz) > 0.6) {
+        if (Math.abs(across) > 2.1) continue;
+        // How far to the right of the road's middle their own line runs, and how far they have to be from it.
+        const line = (c.baseZ - b.z) * fx - (c.baseX - b.x) * fz, to = across < 0 ? -2.3 : 2.3;
+        c.aside = (to - line) * Math.sign(ux * fx + uz * fz);
+      } else if (Math.abs(across) > 1.6 && (uz * fx - ux * fz) * across < 0) c.queues = true;
+      return;
+    }
   }
 
   /** Stop at the level crossing when the train is there or about to be. */

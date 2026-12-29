@@ -3,6 +3,7 @@ import { HALF, trackAt } from '../engine/run/track';
 import type { Person } from '../engine/feed';
 import { FIRST_ISLAND, islandOf, type Island } from '../engine/arena/island';
 import { circleAt } from '../engine/arena/storm';
+import { DECK } from '../engine/fair/rides';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { PLOTS } from '../engine/sim/plots';
@@ -631,8 +632,8 @@ const onPlot = (p: { x: number; z: number; w: number; d: number }, x: number, z:
 
 /** What someone is walking on. */
 export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: number; z: number; aboard?: number | null }, game?: string): 'iceStep' | 'grass' | 'sand' | 'wood' | 'stone' | 'dirt' {
-  // The stage of musical chairs, high over the square.
-  if (game === 'chairs' && y > 20) return 'wood';
+  // The stage of musical chairs.
+  if (game === 'chairs' && y > 0.2) return 'wood';
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
   if (z > 150) return 'grass';
@@ -640,7 +641,7 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (game === 'ice' && z > ICE_FROM && y > -0.3) return 'iceStep';
-  if (onPlatform(x, z)) return 'wood';
+  if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';
   const track = trackAt(x, z);
   if (track && Math.abs(track.u) < HALF) return 'dirt';
   if (z > 41) return 'sand';

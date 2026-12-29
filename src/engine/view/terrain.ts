@@ -5,6 +5,7 @@ import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { HILL, hillAt } from '../sim/cheeseHill';
+import { STATION_LANE } from '../coach/roads';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
@@ -46,7 +47,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-380, 0], [-188, 16], [-160, 7], [168, 4], [260, 7], [404, 16]);
+  const xs = steps([-380, 0], [-348, 16], [-160, 7], [168, 4], [341, 7], [404, 16]);
   const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -263,6 +264,11 @@ function streets(): THREE.BufferGeometry[] {
       const at = way.at(start + 2 + (i + 0.5) * (room / dashes));
       if (!onCrossing(at.x, at.z, 1)) stripe(at, 0, 0.14, 1.5);
     }
+  }
+  // The lane where the buses out of town stand.
+  for (const lane of STATION_LANE) {
+    kerb.ribbon(lane.points, 3.9, KERB + 0.004, '#aea692');
+    asphalt.ribbon(lane.points, 3.6, ROAD, '#73777d');
   }
   for (const [corner, [x, z]] of Object.entries(CORNERS)) {
     if (corner === 'sand' || corner === 'pier') continue;

@@ -9,6 +9,7 @@ import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighte
 import type { Spot } from './arena/report';
 import type { Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
+import type { Trip } from './coach/trips';
 import type { GameStatus } from './games/game';
 import type { IcePose } from './games/ice/ice';
 import type { CarePose, StretcherStatus } from './heal/clinic';
@@ -132,6 +133,8 @@ export interface BattleStatus {
 export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 'entrants' | 'arena' | 'board' | 'pool' | 'results'> & {
   battle: BattleStatus | null;
   game: GameStatus | null;
+  /** The buses to a game out of town, from the moment that people can enter until they are back. See coach/trips.ts. */
+  trip: Trip | null;
   brawls: BrawlStatus[];
   /** What the town is building, and the plaques of what it has built. Null until the town has been heard from. */
   project: ProjectStatus | null;
@@ -265,6 +268,7 @@ export class LocalFeed implements TownFeed {
         supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
       },
       game: games.status(),
+      trip: games.buses.trip && { ...games.buses.trip },
       board: games.board(),
       brawls: brawls.active.map((b) => this.brawlStatus(b)),
       event: open && { name: open.def.name, command: open.def.command, places: open.def.places, startsAt: open.start },

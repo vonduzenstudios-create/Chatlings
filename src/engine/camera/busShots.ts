@@ -1,0 +1,68 @@
+import type { Vec3 } from '../../shared';
+import { PLACE_NAMES } from '../../shared';
+import { BUS_STOPS, PITCH, STATION } from '../coach/roads';
+import { busAt, type Trip } from '../coach/trips';
+import { aboveGround, type Rig, type Surroundings } from './rigs';
+import { COUNTDOWN } from './games';
+
+/** How the way to an event out of town is filmed: people getting on, the buses leaving, a piece of the road, and everybody pouring out. */
+
+export type BusPart = 'bus-board' | 'bus-off' | 'bus-road' | 'bus-there';
+
+/** Seconds of each. In between, the camera is free for whatever goes on in town. */
+const BOARDS = 9, LEAVES = 7, ROAD = 9, ARRIVES = 6;
+
+export function busPart(trip: Trip | null, startsAt: number, time: number): BusPart | null {
+  if (!trip || time > startsAt - COUNTDOWN) return null;
+  if (time >= trip.there - ARRIVES) return 'bus-there';
+  if (time >= trip.there - ARRIVES - ROAD) return 'bus-road';
+  if (time >= trip.off) return time < trip.off + LEAVES ? 'bus-off' : null;
+  return time >= trip.off - BOARDS ? 'bus-board' : null;
+}
+
+const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+
+/** Along with the row of buses. `from` is where the camera is: 0 ahead of them, a quarter turn to their left. */
+function along(s: Surroundings, trip: Trip, o: { from: number; to: number; seconds: number; radius: number; height: number; fov: number }): Rig {
+  let way: number | null = null;
+  return {
+    move(t, dt, out) {
+      const { x, y, z, yaw } = busAt(trip, 0, s.time());
+      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * Math.min(1, dt * 1.3);
+      const a = way + o.from + (o.to - o.from) * ease(t / o.seconds), back = PITCH * (trip.buses - 1) * 0.35;
+      const [cx, cz] = [x - Math.sin(way) * back, z - Math.cos(way) * back];
+      out.eye.set(cx + Math.sin(a) * o.radius, y + o.height, cz + Math.cos(a) * o.radius);
+      aboveGround(out.eye, 2);
+      out.at.set(cx, y + 2.2, cz);
+      out.fov = o.fov;
+    },
+  };
+}
+
+const glide = (from: { eye: Vec3; at: Vec3 }, to: { eye: Vec3; at: Vec3 }, seconds: number, fov: number): Rig => ({
+  move(t, _dt, out) {
+    const k = ease(t / seconds), mix = (a: Vec3, b: Vec3) => [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k] as const;
+    out.eye.set(...mix(from.eye, to.eye));
+    out.at.set(...mix(from.at, to.at));
+    out.fov = fov;
+  },
+});
+const P = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+
+export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig; place: string; caption: string } {
+  const { name, stand } = BUS_STOPS[trip.stop], long = PITCH * trip.buses, side = s.random() < 0.5 ? 1 : -1;
+  switch (part) {
+    case 'bus-board': return {
+      // From across the street, past the open top decks, towards the front of the row.
+      rig: glide({ eye: P(STATION.x + long + 5, 6.4, STATION.z - 8), at: P(STATION.x + long - 6, 2, STATION.z) }, { eye: P(STATION.x - 5, 4.6, STATION.z - 7), at: P(STATION.x + 6, 2.2, STATION.z) }, BOARDS + 1, 46),
+      place: PLACE_NAMES.busstation, caption: `Next stop: ${name}`,
+    };
+    case 'bus-off': return { rig: along(s, trip, { from: 0.75, to: 1.35, seconds: LEAVES, radius: 17, height: 7.5, fov: 46 }), place: PLACE_NAMES.busstation, caption: `Off to ${name}` };
+    case 'bus-road': return { rig: along(s, trip, { from: side * 2.5, to: side * 1.4, seconds: ROAD, radius: 20, height: 15, fov: 46 }), place: 'Out of town', caption: `On the way to ${name}` };
+    case 'bus-there': return {
+      // From the event's side of the buses, where people run past the camera.
+      rig: glide({ eye: P(stand.x - 9, 7, stand.z - 15), at: P(stand.x + long * 0.6, 1.6, stand.z) }, { eye: P(stand.x - 3, 4.2, stand.z - 13), at: P(stand.x + long * 0.4, 1.4, stand.z - 1) }, 12, 50),
+      place: name, caption: `Everybody off at ${name}`,
+    };
+  }
+}
