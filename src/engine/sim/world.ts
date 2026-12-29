@@ -5,6 +5,7 @@ import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
+import { PASTURE } from './pasture';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
@@ -352,7 +353,11 @@ export function makeWorld(seed = 7): World {
   // Lying with their feet to the fire, between the path along the sand and the water.
   for (const column of [0, 1, 2]) for (const dz of [0, 1.45, -1.3]) for (const side of [-1, 1])
     campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
-  for (let i = 0; i < 40; i++) put(pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), -75 + r() * 160, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  for (let i = 0; i < 40; i++) {
+    const what = pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), x = -75 + r() * 160;
+    // Nothing to stumble over where the street comes out on the sand.
+    put(what === 'rock' && Math.abs(x - 24) < 5 ? 'shell' : what, x, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+  }
 
   // Waiting for the bus, and goods beside the platform.
   put('bus_stop', 9, 31.2, { yaw: Math.PI });
@@ -538,6 +543,19 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 193, 49.5, -2.4]] as const) {
     put(model, x, z, { y: z > 40 ? -0.2 : groundHeight(x, z) + 0.05, yaw });
     taken.push({ x, z, room: 6 });
+  }
+  // The bulls' field, with a fence all round, hay for the winter and a tree beside it.
+  {
+    const { x, z, w, d } = PASTURE, across = w / 8, deep = d / 7;
+    const stand = (model: ModelId, px: number, pz: number, yaw: number, scale: number) => put(model, px, pz, { y: groundHeight(px, pz) + 0.05, yaw, scale });
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) stand('fence', x - w / 2 + (i + 0.5) * across, z + side * (d / 2), 0, across / 2);
+      for (let i = 0; i < 7; i++) stand('fence', x + side * (w / 2), z - d / 2 + (i + 0.5) * deep, Math.PI / 2, deep / 2);
+    }
+    for (const [px, pz] of [[-8.6, -7.6], [-7.2, -7.9], [-8.5, -6.2]]) stand('hay', x + px, z + pz, px, 1);
+    stand('tree_oak', x - 12, z + 5.5, 1, 1);
+    stand('barrel', x + 8.6, z + 7.6, 0, 1);
+    for (const px of [-6, 0, 6]) taken.push({ x: x + px, z, room: 10 });
   }
   // Out past the houses there is grass and trees, on this side there are gardens.
   for (let i = 0; i < 4200; i++) {

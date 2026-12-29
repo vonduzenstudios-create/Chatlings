@@ -25,6 +25,7 @@ const ALIASES: Record<string, CommandName> = {
   fight: 'arena',
   paint: 'paintball', paintballs: 'paintball', paintballing: 'paintball', splat: 'paintball', splatter: 'paintball',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
+  bull: 'bulls', bullrun: 'bulls', stampede: 'bulls',
   defence: 'defend', defense: 'defend', beast: 'defend',
 };
 

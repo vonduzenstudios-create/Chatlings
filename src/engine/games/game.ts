@@ -13,7 +13,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'aim' | 'fire' | 'hands-up';
@@ -64,6 +64,8 @@ export interface GameSpot {
   caption: string;
   /** A large title. The main camera turns to a spot with a title at once, and shows each title only once. */
   title?: { text: string; note: string };
+  /** For something that is soon over: how long to look at it at most. */
+  seconds?: number;
 }
 
 /** What the town lends to a game. */
@@ -111,6 +113,8 @@ export interface Game {
   readonly result: GameResult | null;
   /** Somebody who typed the command as the countdown reached the viewers. Only in the first EVENT_TIMING.forgives seconds. */
   add(p: Player): void;
+  /** Whether somebody in town who isn't playing should wait before they walk on from one point to the next, because of what is coming. */
+  blocks?(from: { x: number; z: number }, to: { x: number; z: number }): boolean;
   /** Moves the round on. Goes on being called while the winner is cheered. */
   step(dt: number): void;
   /** What the events panel shows. */
