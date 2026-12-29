@@ -4,7 +4,8 @@ import type { Activity } from './people';
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat'
   | 'mine' | 'chop' | 'build' | 'explore' | 'arena' | 'defend'
-  | 'hide' | 'cheese' | 'ice' | 'chairs';
+  | 'hide' | 'cheese' | 'ice' | 'chairs'
+  | 'run' | 'race';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -34,6 +35,8 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
+  run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
+  race: { ready: true, activity: null, help: 'Run in the next town race' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

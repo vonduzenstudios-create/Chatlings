@@ -242,6 +242,13 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
+  track: [
+    // Past the line with the sea behind it, and along the home straight.
+    { from: { eye: V(24, 5.5, 34), at: V(10, 1.6, 42) }, to: { eye: V(17.5, 3, 37.8), at: V(6, 1.7, 42) } },
+    { from: { eye: V(3, 3.2, 37.6), at: V(14, 1.4, 43) }, to: { eye: V(9, 2.4, 37.4), at: V(18, 1.3, 43.6) } },
+    // Over the houses in the north, where the track goes round behind them.
+    { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
+  ],
   scrapyard: [
     // In through the gate, under the sign.
     { from: { eye: yard(2.2, 3.4, 24), at: yard(0, 1.4, 0) }, to: { eye: yard(0, 2.1, 15.5), at: yard(0, 1, -2) } },

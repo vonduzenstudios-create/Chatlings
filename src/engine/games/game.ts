@@ -13,7 +13,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';

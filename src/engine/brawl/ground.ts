@@ -20,7 +20,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'hurdle', 'track_arch']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 

@@ -16,6 +16,7 @@ const ALIASES: Record<string, CommandName> = {
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
   sleep: 'home', rest: 'home',
   fight: 'arena',
+  running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   defence: 'defend', defense: 'defend', beast: 'defend',
 };
 

@@ -1,4 +1,5 @@
 import { cheeseArch } from './cheese';
+import { hurdle, trackArch } from './track';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
@@ -130,6 +131,8 @@ export const RECIPES: Record<ModelId, Recipe> = {
   anvil: { build: P.anvil },
   banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
   cheese_arch: { build: cheeseArch },
+  hurdle: { build: hurdle },
+  track_arch: { build: trackArch },
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },

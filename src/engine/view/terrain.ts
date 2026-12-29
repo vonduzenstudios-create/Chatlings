@@ -4,6 +4,7 @@ import type { Island } from '../arena/island';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { HILL, hillAt } from '../sim/cheeseHill';
+import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { Curve } from '../sim/curve';
 import { groundHeight, islandNow, lerp, noise, placeIsland, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
@@ -22,7 +23,7 @@ export const ROAD = 0.02;
 const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
-const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62 };
+const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62, '#c4684a': 0.5, '#f1e6d2': 0.45 };
 const HILLSIDE = C('#5f9358');
 /** Cheese Hill, in bands. */
 const MOWN = [C('#93cc67'), C('#74b04f')];
@@ -265,6 +266,25 @@ function streets(): THREE.BufferGeometry[] {
   return [pavement, kerb, asphalt, line].map((p) => p.join());
 }
 
+/** The running track, with its lanes and the line where a lap begins. Boards lead it over the railway. */
+function runningTrack(): THREE.BufferGeometry[] {
+  const [red, line] = [new Paint(), new Paint()], chalk = '#f1e6d2';
+  red.ribbon(TRACK.points, HALF * 2, ROAD + 0.004, '#c4684a');
+  for (const [u, width] of [[-HALF + 0.12, 0.1], [-0.72, 0.06], [0.72, 0.06], [HALF - 0.12, 0.1]])
+    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, u), y: 0 })), width, ROAD + 0.01, chalk);
+  const n = 12, w = (HALF * 2 - 0.3) / n;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
+    const { x, z, heading } = onTrack((j - 0.5) * w, (i - (n - 1) / 2) * w);
+    line.add(new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2).rotateY(heading).translate(x, ROAD + 0.014, z), (i + j) % 2 ? chalk : '#2b3138');
+  }
+  for (const { rail } of RAILWAY) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
+    red.ribbon(Array.from({ length: 13 }, (_, i) => {
+      const { x, y, z, heading } = RAIL.at(rail - 6 + i);
+      return { x: x + Math.cos(heading) * aside, y, z: z - Math.sin(heading) * aside };
+    }), width, 0.17, '#8b6f52');
+  return [red, line].map((p) => p.join());
+}
+
 /** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
 function townSquare(p: Paint) {
   const { x0, x1, z0, z1, y } = SQUARE;
@@ -471,7 +491,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     object.add(m);
   };
   for (const g of [ground(), places(), railway(), trails(tracks)]) lay(g);
-  streets().forEach((g, i) => lay(g, i + 1));
+  [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = new THREE.ShaderMaterial({
     vertexShader: SEA_VERTEX,
     fragmentShader: SEA_FRAGMENT,
