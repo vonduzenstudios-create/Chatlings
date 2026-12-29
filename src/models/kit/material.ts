@@ -209,6 +209,8 @@ const PAINT = /* glsl */ `
     vLit = c * ( .75 + uNight * .5 );
   } else if ( glow == ${Glow.pulse} ) {
     vLit = c * ( .5 + .3 * sin( uTime * 2.6 + position.y * 5. ) + uNight * .25 );
+  } else if ( glow == ${Glow.ice} ) {
+    vLit = c * c * uNight * ( .95 + .22 * sin( uTime * .7 + position.y * .16 + SEED * 40. ) ) / ( 1. + max( 0., position.y ) * .035 );
   }
 }
 `;

@@ -9,7 +9,7 @@ import { CROWN, onWay, STEPS } from '../sim/crown';
 const TOP_AT = 104;
 const top = onWay(TOP_AT, 0, CROWN.terrace);
 /** The middles of the big wheels that the cable goes round, on the floor of each station. */
-export const BASE: Vec3 = { x: 110, y: 0, z: -68 };
+export const BASE: Vec3 = { x: 115, y: 0, z: -78 };
 export const TOP: Vec3 = top;
 
 const dx = TOP.x - BASE.x, dz = TOP.z - BASE.z;
@@ -29,6 +29,8 @@ export const HANGS = 5.1, FLOOR = 0.3;
 const LEVEL = 8;
 /** Where the masts stand, in metres from the lower wheel. The rails are at about 66. */
 export const MASTS = [30, 88];
+/** Height of a mast. As much of it as it takes is underground. */
+export const MAST = 34;
 /** How far the cable hangs down between two of them. */
 const SAG = 1.6;
 
@@ -68,7 +70,7 @@ function onCable(s: number): Vec3 & { yaw: number; t: number } {
 }
 
 /** Metres per second past the platforms and out on the line, and how quickly cabins change from one to the other. */
-const CREEP = 1.5, CRUISE = 7, PULL = 2.4;
+const CREEP = 1.8, CRUISE = 7, PULL = 2.4;
 export const CABINS = 12;
 
 const STEP = 0.25;

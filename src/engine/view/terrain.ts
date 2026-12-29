@@ -8,6 +8,7 @@ import { PARK } from '../games/paintball/field';
 import { HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
 import { CROW_FIELD } from '../sim/crowField';
+import { crownAt } from '../sim/crown';
 import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
@@ -35,6 +36,9 @@ const MOWN = [C('#93cc67'), C('#74b04f')];
 const FOREST_FLOOR = C('#57834a');
 const ROCKS = [C('#8f8d88'), C('#a39c90'), C('#7b7d80')];
 const GRAVEL = [C('#a59b89'), C('#8d8577')];
+/** Rock, ice and snow on the mountain of the Frozen Crown. */
+const SLATES = [C('#66758a'), C('#526175'), C('#7d8ea3')];
+const BLUE_ICE = C('#8fc6e2');
 const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
@@ -82,6 +86,16 @@ function ground(): THREE.BufferGeometry {
     // The coast in the east.
     color.lerp(SAND, smooth(EAST_COAST - 16, EAST_COAST - 9, x + n * 3));
     color.lerp(WET_SAND, smooth(EAST_COAST - 6, EAST_COAST - 2, x));
+    // The Frozen Crown is white all year, with bare rock where it is steep and blue ice in the cracks.
+    const crown = crownAt(x, z);
+    if (crown) {
+      const ice = smooth(0.12, 0.42, crown.share + n * 0.12), bare = crown.r < 100 && steep < 3 ? 0 : smooth(0.85, 1.35, steep + n * 0.35);
+      this_.copy(SNOW_CAP).lerp(SLATES[0], bare);
+      if (bare > 0.3) this_.lerp(noise(x * 9, z * 9) > 0.2 ? BLUE_ICE : n > 0 ? SLATES[1] : SLATES[2], 0.7 * bare);
+      if (crown.r < 63.5) this_.copy(SLATES[1]).lerp(BLUE_ICE, 0.25);
+      color.lerp(this_, ice);
+      rock = lerp(rock, 0.55 + bare * 0.45, ice);
+    }
     const hill = hillAt(x, z);
     if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
     // Cheese Hill is mown in bands, light and dark.
@@ -107,9 +121,13 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Hill, so its squares are cut up into smaller ones.
+  // People run down Cheese Hill and stand round the Frozen Crown, so squares there are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && !!hillAt((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)));
+  const fine = xs.map((x, i) => zs.map((z, j) => {
+    if (!i || !j) return false;
+    const [mx, mz] = [(x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2], r = crownAt(mx, mz)?.r ?? 0;
+    return !!hillAt(mx, mz) || (r > 55 && r < 134);
+  }));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {

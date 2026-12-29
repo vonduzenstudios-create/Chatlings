@@ -56,7 +56,7 @@ export const PLOTS = {
   // Events. The lane where the buses stand, and the green north of Barleywick where musical chairs is played.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
   /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
-  cablecar: { place: 'cablecar', x: 110, z: -69, w: 24, d: 24, y: 0, gate: { x: 105.5, z: -57.6 } },
+  cablecar: { place: 'cablecar', x: 114.6, z: -77.4, w: 22, d: 22, y: 0, gate: { x: 108.6, z: -70.4 } },
   crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
   green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */

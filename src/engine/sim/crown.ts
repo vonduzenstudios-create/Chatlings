@@ -48,6 +48,8 @@ export const STANDS = [
 ];
 /** Their rows: metres from the middle to the first, how high that is above the ice, and what each further one adds. */
 export const ROWS = { r: 68.2, y: 0.85, rows: 8, rise: 0.55, deep: 1 };
+/** How far round one piece of the stands goes, in radians. */
+export const STAND_ARC = 0.17;
 
 const ease = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bump = (off: number, wide: number) => 1 - ease(wide * 0.6, wide, Math.abs(off));
