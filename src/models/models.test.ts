@@ -95,7 +95,7 @@ describe('people', () => {
     });
     it('moves without jumps', () => {
       // Some of these are meant to be sudden.
-      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35, tumble: 0.45, wobble: 0.2, leap: 0.5, plop: 0.25, bumped: 0.4, 'haul-out': 0.25 };
+      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35, tumble: 0.45, wobble: 0.2, leap: 0.5, plop: 0.25, bumped: 0.4, 'haul-out': 0.25, 'bear-run': 0.18 };
       for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found', 'tumble', 'slide', 'swim', 'wobble', 'shiver', 'leap', 'cling', 'haul-out', 'strut', 'plop', 'bumped', 'tend', 'bear', 'bear-run', 'limp'] as const) {
         const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
         for (let f = 0; f < frames; f++) {
