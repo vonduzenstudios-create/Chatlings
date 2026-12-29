@@ -46,8 +46,8 @@ export class ProjectsView {
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 8;
-      // All of them exist from the start, so that the shader is ready when the first one is needed.
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FACE.w, FACE.h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.7 }));
+      // The letters shine a little, or nobody could read them in the shade. All of them exist from the start, so that the shader is ready when the first one is needed.
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FACE.w, FACE.h), new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.45, transparent: true, roughness: 0.7 }));
       mesh.position.set(x + Math.sin(yaw) * FACE.out, y + FACE.y, z + Math.cos(yaw) * FACE.out);
       mesh.rotation.y = yaw;
       mesh.visible = false;

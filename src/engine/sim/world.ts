@@ -403,7 +403,7 @@ export function makeWorld(seed = 7): World {
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
 
   // What the town builds together. The sand gets longer in the west, to where the footbridge will start.
-  link(track(streetAt(-69, 16), [PLOTS.guesthouse.gate], 0).at(-1)!, toGuestHouse);
+  link(streetAt(-69, 16), toGuestHouse);
   const bedroom = MODELS.boarding_house.anchors.door[0];
   const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
   link(toGuestHouse, guestHouse);

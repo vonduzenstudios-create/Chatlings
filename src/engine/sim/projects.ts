@@ -205,7 +205,7 @@ export class Projects {
 
   status(): ProjectStatus {
     let builders = 0;
-    for (const c of this.host.characters) if (c.activity === 'build' && c.phase === 'doing') builders++;
+    for (const c of this.host.characters) if (c.activity === 'build' && c.phase === 'doing' && c.spot?.place === this.plan.place) builders++;
     const { plan, floor, built, wood, stone, share, plaques } = this;
     return { id: plan.id, title: floor ? `${capital(plan.name)}, floor ${floor}` : capital(plan.name), built, wood, stone, share, builders, plaques };
   }

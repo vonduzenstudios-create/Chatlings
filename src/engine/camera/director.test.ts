@@ -5,18 +5,20 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
+import { PLANS } from '../sim/projects';
+import { BUILT_SHOT } from './projectShots';
 import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
 import { Director } from './director';
 
 const STEP = 0.1;
+const world = makeWorld();
 
 function film(seed: number) {
   const sim = new Sim({ seed });
   const feed = new LocalFeed(sim);
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const world = makeWorld();
   const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random, placements: world.placements });
   return { sim, feed, director };
 }
@@ -268,4 +270,30 @@ it('names someone only when the main camera has them in view, also after flying 
   }
   expect(named).toBeGreaterThan(500);
   expect(flights).toBeGreaterThan(0);
+});
+
+it('turns to what the town has just finished building, and stays until everybody could read the plaque', () => {
+  for (const id of ['guesthouse', 'footbridge', 'watchtower', 'library', 'skytower'] as const) {
+    const { sim, feed, director } = film(5);
+    sim.projects.built = id === 'skytower' ? 9 : PLANS.findIndex((p) => p.id === id);
+    const run = (seconds: number, each?: () => void) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        sim.tick(STEP);
+        feed.sync();
+        director.update(STEP, feed.takeMoments(), feed.status());
+        each?.();
+      }
+    };
+    run(12);
+    sim.projects.wood = sim.projects.stone = 1;
+    let shown = 0;
+    run(20, () => {
+      if (director.showing('main').kind !== 'built') return;
+      shown += STEP;
+      const { x, y, z } = director.mainCamera.position;
+      expect(world.blockers.some((b) => !b.askew && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < b.h && y > (b.from ?? -1)), `${id} after ${shown}`).toBe(false);
+    });
+    expect(shown, id).toBeCloseTo(BUILT_SHOT, 0);
+    expect(director.showing('alt').kind).not.toBe('built');
+  }
 });
