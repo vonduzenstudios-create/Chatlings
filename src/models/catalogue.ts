@@ -58,10 +58,23 @@ export const MODELS = {
   monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.6, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.6 })) } },
   /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
   string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
-  /** On Gramophone Green, scaled up to four times this. */
-  gramophone: { w: 3.4, d: 3, h: 5.4, solid: true },
+  /** The Grand Gramophone. Its parts are measured from the middle of the record, and most of them move: see view/games/gramophone.ts. */
+  gramophone_case: { w: 63.4, d: 83.4, h: 6.4, solid: true },
+  gramophone_record: { w: 54, d: 54, h: 0.1, solid: false },
+  gramophone_horn: { w: 32, d: 34, h: 41, solid: true },
+  gramophone_shell: { w: 98, d: 128, h: 49, solid: true },
+  gramophone_tower: { w: 6.6, d: 6.6, h: 6, solid: false },
+  gramophone_arm: { w: 3.2, d: 76, h: 3, solid: false },
+  gramophone_rest: { w: 2.2, d: 2, h: 4, solid: false },
+  gramophone_crank: { w: 13, d: 3, h: 4, solid: false },
+  /** One bay of the seats round it. */
+  gramophone_tiers: { w: 8.4, d: 15, h: 14.7, solid: true },
+  gramophone_tiers_end: { w: 2.3, d: 15.5, h: 16.4, solid: true },
   /** People walk over it. */
-  record_stage: { w: 8.2, d: 8.2, h: 0.35, solid: false },
+  gramophone_forecourt: { w: 46, d: 18.4, h: 0.1, solid: false },
+  piano_steps: { w: 21.8, d: 11.6, h: 7.4, solid: false },
+  tuning_fork: { w: 3.8, d: 3.8, h: 15.1, solid: true },
+  note_lamp: { w: 1.7, d: 0.8, h: 5.1, solid: false },
 
   // The arena and the town's defence.
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },

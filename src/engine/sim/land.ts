@@ -37,7 +37,7 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
-  onItsOwn(PLOTS.green, 30),
+  onItsOwn(PLOTS.green, 24),
   onItsOwn(PLOTS.crowfield, 22),
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },

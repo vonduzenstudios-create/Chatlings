@@ -7,6 +7,7 @@ import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
 import { PASTURE } from './pasture';
+import { CASE } from '../games/chairs/venue';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
@@ -620,6 +621,10 @@ function toBlocker(p: Placement): Blocker[] {
     { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 1, h: p.y + 7.2 },
     { x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - 1, z1: p.z + 3, from: p.y + 3.2, h: p.y + 6 },
   ];
+  // Under the horn there is room for a camera, and the shell is a wall that leans over.
+  if (p.model === 'gramophone_horn') return [[2.5, 18, -2, 2], [15, 38, -5, 21]].map(([r, h, z0, z1], i) => ({ x0: p.x - r, x1: p.x + r, z0: p.z + z0, z1: p.z + z1, from: p.y + i * 11, h: p.y + h }));
+  if (p.model === 'gramophone_shell') return [{ x0: p.x - 46, x1: p.x + 46, z0: p.z - 59, z1: p.z - 50, h: p.y + 38 }];
+  if (p.model === 'gramophone_case') return [{ x0: p.x - CASE.half, x1: p.x + CASE.half, z0: p.z + CASE.back, z1: p.z + CASE.front, h: p.y + CASE.top - 0.2 }];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
     return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];

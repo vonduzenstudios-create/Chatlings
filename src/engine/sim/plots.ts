@@ -3,6 +3,7 @@ import { HALF, inWorld } from '../games/gauntlet/course';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
@@ -49,9 +50,9 @@ export const PLOTS = {
   watchtower: { place: 'watchtower', x: 91.3, z: 24.2, w: 8.6, d: 12.2, y: -0.1, gate: { x: 88.4, z: 19.2 } },
   library: { place: 'library', x: 45.5, z: -8.1, w: 17, d: 6, y: 0, gate: { x: 45.5, z: -4.4 } },
   skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
-  // Events. The lane where the buses stand, and the green north of Barleywick where musical chairs is played.
+  // Events. The lane where the buses stand, and the green north of Barleywick with the Grand Gramophone.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
-  green: { place: 'green', x: 292, z: -40, w: 80, d: 76, y: 0, gate: { x: 277, z: 4.6 } },
+  green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
   /** The mud pit and the grass round it, where the tug of war is held. Wide enough for a thousand people. */

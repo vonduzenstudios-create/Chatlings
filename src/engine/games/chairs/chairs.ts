@@ -4,12 +4,13 @@ import { PLOTS } from '../../sim/plots';
 import { between } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { Scramble } from './scramble';
-import { chairsFor, DAIS, DAIS_TOP, deckAt, hornAt, LAWN, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
+import { below, chairsFor, deckAt, labelFor, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
+import { inHorn, LABEL, LYING, STALLS, STEPS_END, wayTo, type Stall } from './venue';
 
 /**
- * Musical chairs, on Gramophone Green. A round stage goes up with everybody on it, and they circle rings of chairs
- * for as long as the gramophone plays. When it stops, they scramble (scramble.ts). Whoever has no chair drops
- * through a trapdoor and floats down to the lawn under an umbrella, where they watch the rest until the bus goes home.
+ * Musical chairs, on the record of the Grand Gramophone. People circle rings of chairs for as long as it plays. When it stops,
+ * they scramble (scramble.ts). Whoever has no chair drops through a trapdoor into the works, is blown out of the horn, and floats
+ * down to a seat in the stalls under an umbrella, where they watch the rest until the bus goes home.
  */
 
 export type Part = 'rise' | 'set' | 'music' | 'scramble' | 'out';
@@ -35,7 +36,7 @@ export interface Dancer {
   story: string;
 }
 
-interface Faller { p: Player; opensAt: number; from: { x: number; z: number }; to: { x: number; z: number }; landing: number }
+interface Faller { p: Player; opensAt: number; to: Stall; /** Seconds in the air, and how far to the side of the horn's middle. */ flies: number; aside: number; landed: boolean }
 
 const PLACE = PLACE_NAMES.green;
 const TURN = Math.PI * 2;
@@ -48,11 +49,8 @@ const MUSIC = 78;
 const FALLS_AT = 15;
 /** Letters that fit on one line of the board. */
 const ROOM = 28;
-/** They fall this far before the umbrella opens, and then sink this fast. */
-const FREE_FALL = 7;
-const SINKS = 3.6;
-/** The winner comes down as well, this long after the last chair. */
-const BOWS = 7.5;
+/** They come out of the horn this deep inside it, and rise this much before they sink. */
+const DEEP = 7, RISES = 6;
 /** Share of people who fall for a false stop, and of those, who sit down. */
 const FOOLED = 0.45, SITS_DOWN = 0.3;
 const smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
@@ -82,9 +80,10 @@ class MusicalChairs implements Game {
   private way = 1;
   private scramble: Scramble | null = null;
   private losers: Dancer[] = [];
-  /** Out of the game and down on the lawn. */
-  private watching: Player[] = [];
-  private wonAt = Infinity;
+  /** Out of the game and in the stalls. */
+  private watching: { p: Player; to: Stall; up: number }[] = [];
+  /** How many seats have been given away. */
+  private seated = 0;
   private spotsAt = 0;
 
   constructor(private host: GameHost, players: Player[]) {
@@ -107,8 +106,8 @@ class MusicalChairs implements Game {
     p.inTown = false;
     p.held = null;
     p.doing = 'getting on the stage for musical chairs';
-    // Whoever is late runs no further than the edge of the lawn, and goes up from there.
-    if (p.task === 'dropping') p.meet = { ...p.meet, x: PLOTS.green.gate.x + between(host.random, -9, 9), y: LAWN, z: PLOTS.green.gate.z - between(host.random, 3, 6), heading: Math.PI };
+    // Whoever is late runs no further than the foot of the steps, and goes up from there.
+    if (p.task === 'dropping') p.meet = { ...p.meet, x: PLOTS.green.gate.x + between(host.random, -9, 9), y: 0, z: PLOTS.green.gate.z - between(host.random, 2, 5), heading: Math.PI };
     else d.from = { x: p.c.x, y: p.c.y, z: p.c.z, at: host.time + host.random() * 0.5 };
   }
 
@@ -202,17 +201,18 @@ class MusicalChairs implements Game {
       p.doing = 'left without a chair';
       p.pose = d.story.startsWith('lost') ? 'sob' : 'panic';
       p.speed = 0;
-      const { x, z } = p.c;
-      this.fallers.push({ p, opensAt: host.time + TIMES.opens + (i / out.length) * Math.min(0.8, out.length * 0.12), from: { x, z }, to: this.landing(), landing: 0 });
+      this.fallers.push({ p, opensAt: host.time + TIMES.opens + (i / out.length) * Math.min(0.8, out.length * 0.12), to: this.seat(), flies: between(host.random, 3.9, 4.7), aside: between(host.random, -1, 1), landed: false });
       host.tell(lineFor(p.c), [p.c], `came ${ordinal(at)} of ${this.entered.toLocaleString('en')} in musical chairs${d.story ? `, and ${d.story}` : ''}`, { group: 'chairs-out', plural: 'dropped out of musical chairs' });
     });
     this.go('out');
   }
 
-  /** Somewhere on the lawn with a view of the stage, on the side towards the buses. */
-  private landing() {
-    const { random: r } = this.host, a = between(r, -1.25, 1.25), d = Math.min(34, between(r, 9, 15 + Math.sqrt(this.entered) * 0.7));
-    return { x: STAGE.x + Math.sin(a) * d * 1.15, z: STAGE.z + Math.cos(a) * d };
+  /** The next free seat in the stalls. Once they are full, there is room to stand in front of the steps. */
+  private seat(): Stall {
+    const free = STALLS[this.seated++];
+    if (free) return free;
+    const { random: r } = this.host, x = STAGE.x + between(r, -26, 26), z = STAGE.z + STEPS_END + between(r, 0.5, 8);
+    return { x, y: 0, z, yaw: Math.PI, row: -1, stand: { x, z } };
   }
 
   // --- Time ---------------------------------------------------------------
@@ -242,7 +242,6 @@ class MusicalChairs implements Game {
         this.sitTight(dt);
         if (this.dancers.length > 1) { if (age >= TIMES.out) this.setUp(); }
         else if (!this.result && age >= TIMES.opens + 1.3) this.finish();
-        if (time > this.wonAt + BOWS && this.dancers.length) this.jump();
     }
     if (time < this.spotsAt) return;
     this.spotsAt = time + 0.25;
@@ -250,7 +249,7 @@ class MusicalChairs implements Game {
   }
 
   private rise() {
-    const { time } = this.host, age = time - this.partAt, deck = deckAt('rise', age);
+    const { time } = this.host, age = time - this.partAt, deck = deckAt('rise', age), label = this.labelAt(age);
     for (const d of this.dancers) {
       const { p } = d, { c } = p;
       if (p.task !== 'playing') continue;
@@ -263,10 +262,10 @@ class MusicalChairs implements Game {
       const { from } = d;
       if (!from) {
         this.waits(d);
-        c.y = deck;
+        c.y = deck - below(d.r, label);
         continue;
       }
-      const t = (time - from.at) / (d.late ? LIFT_TAKES : TIMES.lifts - 0.7);
+      const t = (time - from.at) / (d.late ? LIFT_TAKES : TIMES.spreads);
       if (d.late) {
         // Up first, and then across to their place, from above.
         p.pose = 'stand';
@@ -278,11 +277,11 @@ class MusicalChairs implements Game {
         c.y = from.y + (deck + 1.6 - from.y) * smooth(t * 1.5) - 1.6 * smooth(t * 5 - 4);
         this.face(c, Math.atan2(to.x - from.x, to.z - from.z), 1);
       } else {
-        // A few steps to where there is room for everybody, while the stage rolls out under their feet.
-        const k = smooth(t), way = Math.hypot(to.x - from.x, to.z - from.z), rolled = this.radius[1] * smooth(age / TIMES.unrolls);
+        // To where there is room for everybody, while the label spreads out under their feet.
+        const k = smooth(t), way = Math.hypot(to.x - from.x, to.z - from.z);
         [c.x, c.z] = [from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k];
-        c.y = Math.hypot(c.x - STAGE.x, c.z - STAGE.z) < rolled ? deck : from.y;
-        p.speed = t > 0 && t < 1 && way > 0.4 ? Math.max(0.6, way / 2) : 0;
+        c.y = deck - below(Math.hypot(c.x - STAGE.x, c.z - STAGE.z), label);
+        p.speed = t > 0 && t < 1 && way > 0.4 ? Math.max(0.6, way / 3) : 0;
         p.pose = p.speed > 2.4 ? 'run' : p.speed ? 'walk' : 'cheer';
         if (p.speed) this.face(c, Math.atan2(to.x - from.x, to.z - from.z), 0.4);
       }
@@ -294,6 +293,9 @@ class MusicalChairs implements Game {
       p.doing = 'waiting for the music';
     }
   }
+
+  /** Radius of the label, some seconds into the first part. */
+  private labelAt(age: number) { return LABEL + (labelFor(this.radius[1]) - LABEL) * smooth(age / TIMES.unrolls); }
 
   private waits({ p }: Dancer) {
     p.doing = 'waiting for the music';
@@ -381,11 +383,11 @@ class MusicalChairs implements Game {
     }
   }
 
-  /** Down through the trapdoor: a moment on thin air, a short fall, and then the umbrella. */
+  /** Down through the trapdoor: a moment on thin air, a short fall into the works, out of the horn, and then the umbrella. */
   private fall(dt: number) {
     const { host } = this, { time } = host;
     for (const f of this.fallers) {
-      const { p } = f, { c } = p, t = time - f.opensAt;
+      const { p, to } = f, { c } = p, t = time - f.opensAt;
       if (t < 0) continue;
       const falls = t - TIMES.hangs;
       if (falls < 0) {
@@ -394,52 +396,60 @@ class MusicalChairs implements Game {
         p.speed = 5;
         continue;
       }
-      const drop = Math.min(FREE_FALL, (FALLS_AT * falls * falls) / 2), opened = Math.sqrt((2 * FREE_FALL) / FALLS_AT);
-      const ground = LAWN;
-      if (falls < opened) c.y = STAGE.y - drop;
-      else {
-        if (!p.held) {
+      if (falls < TIMES.blown) {
+        c.y = STAGE.y - (FALLS_AT * falls * falls) / 2;
+        p.visible = falls < TIMES.gone;
+        if (!p.visible) p.doing = 'somewhere inside the gramophone';
+        continue;
+      }
+      const flown = (falls - TIMES.blown) / f.flies, opens = (TIMES.opened - TIMES.blown) / f.flies, from = inHorn(DEEP);
+      from.x += STAGE.x + f.aside * 2;
+      from.z += STAGE.z;
+      if (flown < 1) {
+        const far = 1 - (1 - flown) ** 1.5, top = from.y + RISES;
+        [c.x, c.z] = [from.x + (to.x - from.x) * far, from.z + (to.z - from.z) * far];
+        p.visible = true;
+        if (flown < opens) {
+          c.y = from.y + RISES * (1 - (1 - flown / opens) ** 2);
+          p.pose = 'tumble';
+          p.speed = 5;
+          p.doing = 'blown out of the horn';
+        } else {
+          // The umbrella brakes, and then they glide to their seat.
+          const down = (flown - opens) / (1 - opens);
+          c.y = top + (to.y + 0.4 - top) * smooth(down);
+          c.x += Math.sin(time * 1.7 + c.id) * 0.5 * down * (1 - down) * 4;
           p.held = 'umbrella';
           p.pose = 'stand';
           p.speed = 0;
-          p.doing = 'floating down to the lawn under an umbrella';
+          p.doing = 'floating down to the stalls under an umbrella';
         }
-        // The umbrella brakes, and then they glide to where they will land.
-        const glide = falls - opened, slow = SINKS + (Math.sqrt(2 * FALLS_AT * FREE_FALL) - SINKS) * Math.exp(-3 * glide);
-        c.y = Math.max(ground, c.y - slow * dt);
-        const u = smooth((STAGE.y - FREE_FALL - c.y) / (STAGE.y - FREE_FALL - ground));
-        const sway = Math.sin(time * 1.7 + c.id) * 0.5 * (1 - u);
-        c.x = f.from.x + (f.to.x - f.from.x) * u + sway;
-        c.z = f.from.z + (f.to.z - f.from.z) * u;
-        this.face(c, Math.atan2(f.to.x - f.from.x, f.to.z - f.from.z) + Math.sin(time * 0.9 + c.id) * 0.5, dt * 2);
+        this.face(c, Math.atan2(to.x - from.x, to.z - from.z) + (flown > 0.75 ? Math.PI : 0), flown > opens ? dt * 5 : 9);
+        continue;
       }
-      if (c.y > ground) continue;
-      host.put(p, f.to.x, ground, f.to.z);
+      host.put(p, to.x, to.y, to.z, to.yaw);
       p.held = undefined;
       p.speed = 0;
+      p.pose = 'plop';
       p.doing = this.result ? 'waiting for the bus home from musical chairs' : 'watching the rest of musical chairs';
-      this.watching.push(p);
-      f.landing = time;
+      this.watching.push({ p, to, up: 0 });
+      f.landed = true;
     }
-    if (this.fallers.some((f) => f.landing)) this.fallers = this.fallers.filter((f) => !f.landing);
+    if (this.fallers.some((f) => f.landed)) this.fallers = this.fallers.filter((f) => !f.landed);
   }
 
-  /** Those on the lawn look up, and feel with whoever drops next. */
+  /** Those in the stalls sit and watch, and jump up when somebody else drops. */
   private watch(dt: number) {
     const { time } = this.host;
-    for (const p of this.watching) {
+    for (const w of this.watching) {
+      const { p, to } = w, { c } = p;
       if (p.task !== 'playing') continue;
-      const { c } = p, mood = Math.sin(time * 0.6 + c.id * 2.4);
-      p.pose = this.result || (this.part === 'out' && mood > -0.2) || mood > 0.8 ? 'cheer' : c.id % 6 === 0 ? 'film' : 'stand';
-      this.face(c, Math.atan2(STAGE.x - c.x, STAGE.z - c.z), dt * 3);
+      const mood = Math.sin(time * 0.6 + c.id * 2.4), stands = to.row < 0 || !!this.result || (this.part === 'out' && mood > -0.2) || mood > 0.9;
+      w.up += Math.sign(Number(stands) - w.up) * Math.min(dt * 4, Math.abs(Number(stands) - w.up));
+      [c.x, c.z] = [to.x + (to.stand.x - to.x) * w.up, to.z + (to.stand.z - to.z) * w.up];
+      p.pose = w.up < 0.5 ? 'sit' : this.result || this.part === 'out' || mood > 0.9 ? (c.id % 6 === 0 ? 'film' : 'cheer') : 'stand';
+      this.face(c, Math.atan2(STAGE.x - c.x, STAGE.z - c.z), dt * 5);
     }
-  }
-
-  /** The winner has seen enough of the throne, and takes the umbrella too. */
-  private jump() {
-    const { p } = this.dancers.pop()!, { x, z } = p.c;
-    p.doing = 'coming down in style';
-    this.fallers.push({ p, opensAt: this.host.time - TIMES.hangs, from: { x, z }, to: { x: STAGE.x + between(this.host.random, -3, 3), z: STAGE.z + this.radius[1] + 5 }, landing: 0 });
   }
 
   private face(c: Character, to: number, most: number) {
@@ -449,7 +459,6 @@ class MusicalChairs implements Game {
 
   private finish() {
     const [winner] = this.dancers;
-    this.wonAt = this.host.time;
     winner.p.doing = 'the last one with a chair';
     const seconds = this.out[0];
     this.result = {
@@ -505,23 +514,24 @@ class MusicalChairs implements Game {
   facts(): ChairsFacts {
     return {
       round: this.round, chairs: this.chairs, people: this.people, before: this.before, radius: this.radius, playsFrom: this.playsFrom, stopsAt: this.stopsAt, hiccup: this.hiccup,
-      final: this.round > 0 && this.final, horn: hornAt(this.radius[1]), free: this.scramble?.free ?? 0, eyeOn: this.scramble?.eyeOn ?? null,
+      final: this.round > 0 && this.final, free: this.scramble?.free ?? 0, eyeOn: this.scramble?.eyeOn ?? null,
     };
   }
 }
 
 // --- Where people gather ----------------------------------------------------
 
-/** On the lawn, from the middle outwards, about where their place on the stage will be. */
-function lawnAt(i: number): Meeting {
-  const r = 0.4 + 0.64 * Math.sqrt(i + 0.6), a = i * 2.39996, x = STAGE.x + Math.sin(a) * r, z = STAGE.z + Math.cos(a) * r;
-  return { x, y: r < DAIS - 0.2 ? DAIS_TOP : LAWN, z, node: -1, heading: Math.atan2(PLOTS.green.gate.x - x, PLOTS.green.gate.z - z) };
+/** On the record, a little closer to the steps than its middle. */
+function placeAt(i: number): Meeting {
+  const r = 0.3 + 0.52 * Math.sqrt(i + 0.6), a = i * 2.39996, dx = Math.sin(a) * r, dz = Math.cos(a) * r + Math.min(12, Math.max(0, r - 4));
+  return { x: STAGE.x + dx, y: LYING - below(Math.hypot(dx, dz), LABEL), z: STAGE.z + dz, node: -1, heading: Math.PI + (i % 7 - 3) * 0.2 };
 }
 
 export const CHAIRS: GameRules = {
   id: 'chairs',
   fewest: 12,
   bus: 'green', home: 'walk',
-  meet: (i) => lawnAt(i),
+  meet: (i) => placeAt(i),
+  way: wayTo,
   start: (host, players) => new MusicalChairs(host, players),
 };
