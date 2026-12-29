@@ -42,7 +42,7 @@ function patch(s: Sculpt, x: number, y: number, z: number, w: number, color: num
 /** The post, the crossbar and the coat, 9 m tall and facing +z. The head comes on top of the collar at 8.3 m. */
 export function scarecrowBody(s: Sculpt) {
   s.cyl(0, -0.3, 0, 0.36, 0.3, 9, C.wood, { seg: 10, shade: [0.72, 1] });
-  s.blob(0, 0.05, 0, [1.5, 0.45, 1.5], C.dirt, { seed: 3, detail: 1 });
+  s.blob(0, 0.05, 0, [1.1, 0.4, 1.1], C.dirt, { seed: 3, detail: 1 });
   // The crossbar sags a little to one side.
   s.at(0, 7.25, 0, () => s.at(-6, 0, 0, () => s.cyl(0, 0, 0, 0.2, 0.2, 12, C.wood, { seg: 8 }), { rz: -Math.PI / 2 }), { rz: 0.035 });
   // The coat, wider at the bottom, with a ragged hem.

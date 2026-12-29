@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
-import { BELL } from '../../games/gauntlet/gauntlet';
 import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
+import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
 import type { GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
 import type { GameCamera, GamePart, GameWide } from './index';
 
 /**
- * How the gauntlet is filmed: mostly from the platform that people are trying to reach, looking back at them with whatever is about to hit them
+ * How the gauntlet is filmed. It opens with the whole Sea Fortress: past it over the sea, in through its gate, and off the face of the
+ * octopus as it wakes up. After that mostly from the platform that people are trying to reach, looking back at them with whatever is about to hit them
  * and the coast behind. Never from between the mallets. On the slope from the top, down into their faces.
  */
 
@@ -98,7 +99,13 @@ function fromFoot(s: Surroundings, id: number, wide: number): Rig {
 }
 
 export const GAUNTLET_CAMERA: GameCamera = {
-  meets: { eye: at(2, HALF + 5, 6.2), at: at(-8, 4, 1), place: PLACE },
+  meets: { eye: at(4, 9, 7.6), at: at(-9, 2, 1), place: PLACE },
+  // Over the sea in the west, until all of the fortress is in the picture, with the octopus asleep on it.
+  invites: (seconds) => fly([[at(74, -72, 13), at(104, 0, 17)], [at(34, -78, 24), at(72, 0, 12)], [at(-6, -66, 30), at(56, 0, 9)]], [44, 50], seconds + 1.5),
+  // Down over the beach and in through the gate, over the heads of everybody waiting there.
+  arrives: (seconds) => fly([
+    [at(-10, 80, 38), at(60, 4, 10)], [at(-27, 34, 31), at(54, 0, 12)], [at(-32.4, 4, 15), at(30, 0, 10)], [at(-30.5, 0, 6), at(20, 0, 9)], [at(-18.4, 0, 3.8), at(20, 0, 8)], [at(-9.5, 0, 6.8), at(40, 0, 7.5)],
+  ], [50, 52], seconds),
 
   opening(g, time) {
     if (g.stage !== 'playing') return null;
@@ -115,16 +122,16 @@ export const GAUNTLET_CAMERA: GameCamera = {
         const [id] = factsOf(g).front, name = s.people[id].name;
         return { place: PLACE, subjects: [id], caption: () => `${name} rang the bell`, title: () => ({ text: 'Ding!', note: `${name} is at the top` }), rig: watch(s, id, at(SLOPE.to - 1.5, 2.6, TOP + 2.4), 3.6, { up: 1.9, drift: -0.25 }) };
       }
-      // Off the bell and back over everything that they will have to get past, while it comes to life.
+      // The octopus opens its eyes. Then back over everything that they will have to get past, while it comes to life.
       case 'wake': return {
-        place: PLACE, caption: () => 'The machines are waking up', title: () => ({ text: 'The gauntlet', note: 'First to ring the bell at the top wins' }),
+        place: PLACE, caption: () => 'The octopus is waking up', title: () => ({ text: 'The gauntlet', note: 'First to ring the bell at the top wins' }),
         rig: fly([
-          [at(97, side * 4, TOP + 3.4), at(BELL.s, 0, TOP + 3.6)],
-          [at(103, side * 15, TOP + 7), at(88, 0, 4)],
-          [at(66, side * 25, 13), at(56, 0, 1)],
-          [at(29, side * 20, 10.5), at(12, 0, 2)],
+          [at(83, side * 5, 16), at(118, 0, 25)],
+          [at(79, side * 8, 17), at(114, 0, 23)],
+          [at(62, side * 17, 17), at(64, -side * 12, 5)],
+          [at(34, side * 18, 14), at(12, 0, 2)],
           [at(21, side * 8, 7.8), at(-6, 0, 1)],
-        ], [44, 46], 6.4),
+        ], [48, 46], 6.4),
       };
       // Low behind the first mallets, with everybody on the other side of them.
       case 'ready': return {
@@ -141,17 +148,22 @@ export const GAUNTLET_CAMERA: GameCamera = {
 
   wide(g, s): GameWide {
     const side = s.random() < 0.5 ? -1 : 1, kind = s.random(), { lead } = factsOf(g), seconds = 6 + s.random() * 1.5;
-    const rig = lead > 86 && kind > 0.35
+    /** Beside the course, over the heads of the people in the stands, and never behind a tower. */
+    const beside = (s: number) => (s < MIDDLE.s ? clamp(s, 33, 48) : clamp(s, 69, 91));
+    const rig = lead > 76 && kind > 0.6
+      // The slope, the bell, and the octopus over it.
+      ? fly([[at(64, side * 9, 6.5), at(108, side * 1.5, 18)], [at(69, side * 5, 8), at(108, 0, 19)]], [50, 48], seconds + 2)
+      : lead > 86 && kind > 0.3
       // Later on nearly everybody is at the slope: from over the bouncers, up to the bell.
       ? fly([[at(63, side * 13, 15), at(90, 0, 3)], [at(68, side * 7, 12), at(93, 0, 4.5)]], [48, 46], seconds + 2)
       : kind < 0.4
-      // All of it, from out over the sea.
-      ? fly([[at(30, side * 66, 30), at(48, side * 2, 1)], [at(50, side * 62, 25), at(52, 0, 1.5)]], [42, 42], seconds + 2)
+      // All of it, from out over the sea, with the octopus at the far end.
+      ? fly([[at(6, side * 72, 34), at(60, side * 2, 6)], [at(22, side * 66, 30), at(66, 0, 8)]], [46, 46], seconds + 2)
       : kind < 0.7
-        // From over the beach, out along the course.
-        ? fly([[at(-26, side * 12, 17), at(34, 0, 0)], [at(-8, side * 9, 15), at(48, 0, 1)]], [48, 44], seconds + 2)
+        // From over the wall on the beach, out along the course to the octopus.
+        ? fly([[at(-24, side * 19, 16), at(48, 0, 4)], [at(-7, side * 14, 14), at(62, 0, 6)]], [50, 46], seconds + 2)
         // Beside whoever is in front.
-        : fly([[at(clamp(lead + 8, 30, 92), side * (HALF + 13), 11), at(clamp(lead - 14, 10, 80), 0, 1)], [at(clamp(lead, 24, 84), side * (HALF + 15), 13), at(clamp(lead - 18, 8, 76), 0, 1)]], [46, 46], seconds + 2);
+        : fly([[at(beside(lead + 6), side * (STAND.u + 3), 11.4), at(clamp(lead - 14, 10, 80), 0, 1)], [at(beside(lead - 3), side * (STAND.u + 5), 13), at(clamp(lead - 18, 8, 76), 0, 1)]], [46, 46], seconds + 2);
     return {
       rig, seconds, place: PLACE, tagRange: 60,
       caption: (now) => { const f = factsOf(now); return f.wonAt !== null ? 'Somebody has rung the bell' : `${people(now.left)} on the course, the first of them ${Math.max(1, Math.round(100 - f.lead))} m from the bell`; },

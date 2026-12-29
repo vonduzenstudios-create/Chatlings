@@ -8,7 +8,7 @@ import type { TownSounds } from './town';
 
 /**
  * Statues. There is music while the scarecrow has its back turned, and it stops dead as soon as its head begins to move.
- * After that there is only the creaking of its neck, now and then a crow, and whoever has to sneeze.
+ * After that there is only the creaking of its neck, the wings of a hundred crows, and whoever has to sneeze.
  */
 
 /** Seconds that sounds are handed to the audio clock ahead of time. Longer than a slow frame. */
@@ -67,6 +67,8 @@ export class StatuesSounds {
         if (next[0] - from > 1.6) town.announce('neck', 0.4, wait(from) + (next[0] - from) * 0.55);
       }
     });
+    // All the crows on the walls take off at once.
+    if (facts.stopsAt !== null && due(facts.stopsAt + 0.15)) for (const [side, late] of [[-1, 0], [1, 0.25]] as const) town.at(scene, 'flutter', { x: POST.x + side * 18, y: 16, z: POST.z + 24 }, 0.6, 60, wait(facts.stopsAt + 0.15 + late));
     const { close, crow, caught } = facts;
     if (close) for (const moment of [close.from, close.from + 0.7, close.until]) if (due(moment)) town.at(scene, 'neck', head, 0.8, 24, wait(moment));
     const who = crow && people[crow.id];

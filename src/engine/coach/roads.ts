@@ -79,7 +79,7 @@ const TO_GREEN: At[] = [[238, 39.8], [250, 43], [275, 43.4], [291, 41], [301, 33
 const FROM_GREEN: At[] = [[251, 8], [243, 9.4], [238.2, 16], [237.4, 26], [233.6, 34]];
 
 export const BUS_STOPS: Record<BusStopId, BusStop> = {
-  splatter: stop('Splatter Park', SPLATTER, [[-300, 4]], {
+  splatter: stop('The Paint Works', SPLATTER, [[-300, 4]], {
     out: OUT_WEST,
     there: TO_SPLATTER,
     home: [...FROM_SPLATTER, ...HOME_FROM_WEST],

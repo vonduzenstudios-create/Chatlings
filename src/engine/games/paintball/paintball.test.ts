@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../sim/sim';
 import { groundHeight } from '../../sim/land';
-import { baseOf, blocksNear, COVERS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt, wayFromGate } from './field';
+import { baseOf, blocksNear, COVERS, fieldFor, FORT, FORTS, inTheWay, isFree, PARK, TALL, teamsFor, waitingAt, wayFromGate } from './field';
 import type { Paintball } from './paintball';
 
 /** Everybody types !paintball, and the game begins. */
@@ -16,7 +16,7 @@ function play(players: number, seed = 1, residents = 10) {
   return { sim, game: sim.games.game as Paintball, began: sim.time };
 }
 
-describe('Splatter Park', () => {
+describe('the field of the Paint Works', () => {
   it('is level, and leaves room between the things on it', () => {
     for (let a = 0; a < 6.28; a += 0.4) for (const d of [0, 20, 40, PARK.fence]) expect(Math.abs(groundHeight(PARK.x + Math.sin(a) * d, PARK.z + Math.cos(a) * d))).toBeLessThan(0.1);
     expect(COVERS.length).toBeGreaterThan(120);
@@ -30,6 +30,19 @@ describe('Splatter Park', () => {
     expect(inTheWay(can.x - 6, can.z, can.x + 6, can.z, TALL)?.block.cover).toBe(0);
     expect(inTheWay(can.x - 6, can.z + 6, can.x - 5, can.z + 6, TALL)).toBeNull();
     expect(blocksNear(can.x, can.z)).toContain(can.blocks[0]);
+  });
+
+  it('has a fort for every base, which hides people without shutting them in', () => {
+    for (const players of [10, 60, 200, 1000]) for (const teams of [2, 3, 4, 5]) for (let i = 0; i < teams; i++) {
+      const { x, z, angle } = baseOf(i, teams, fieldFor(players));
+      expect(FORTS.some((f) => Math.hypot(f.x - x, f.z - z) < 0.2), `${teams} teams, ${players} players`).toBe(true);
+      const beside = (side: number, out: number) => ({ x: x + Math.cos(angle) * side + Math.sin(angle) * out, z: z - Math.sin(angle) * side + Math.cos(angle) * out });
+      // Nobody sees through the tins. Over the wall between them, people can shoot.
+      const shot = (side: number) => { const a = beside(side, 1.6), b = beside(side, -1.6); return inTheWay(a.x, a.z, b.x, b.z, TALL); };
+      expect(shot(FORT.tin.x)).not.toBeNull();
+      expect(shot(0)).toBeNull();
+      for (const side of [-2.9, 2.9]) { const p = beside(side, 0); expect(isFree(p.x, p.z, 0.25)).toBe(true); }
+    }
   });
 });
 
@@ -68,15 +81,33 @@ describe('the teams', () => {
 });
 
 describe('paintball', () => {
+  it('lets nobody walk against something for ever, on the way out of their cover', () => {
+    const { sim, game } = play(60, 3);
+    while (game.part !== 'fight') sim.tick(0.5);
+    // Inside a block, where nobody can get to.
+    const peek = COVERS[2].blocks[0], alive = game.fighters.filter((f) => f.alive);
+    for (const f of alive) Object.assign(f, { task: 'aim', peek, foe: alive.find((o) => o.team !== f.team), until: 0, shots: 1 });
+    // Some of them come from the far end of the field.
+    sim.tick(40);
+    expect(alive.filter((f) => f.alive && f.task === 'aim' && f.peek === peek)).toHaveLength(0);
+  });
+
   it.each([[3, 1], [23, 2], [60, 3], [200, 4], [1000, 5]])('with %i players has one team left at the end, and everybody ranked', (players, seed) => {
     const { sim, game, began } = play(players, seed, 30);
     let before = Infinity, fought = 0;
+    const steppingOut = new Map<object, number>();
     while (!game.result) {
       sim.tick(0.1);
       if (game.part === 'fight') {
         fought ||= sim.time;
         expect(game.left).toBeLessThanOrEqual(before);
         before = game.left;
+        // Nobody keeps trying to step out behind something that is in the way. They used to do so forever.
+        for (const f of game.fighters) {
+          if (f.alive && f.task === 'aim') steppingOut.set(f, steppingOut.get(f) ?? sim.time);
+          else steppingOut.delete(f);
+          if (sim.time - (steppingOut.get(f) ?? sim.time) > 6) throw new Error(`${f.c.name} is stuck`);
+        }
       }
       expect(sim.time - began).toBeLessThan(240);
     }
