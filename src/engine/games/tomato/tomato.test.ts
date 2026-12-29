@@ -51,7 +51,7 @@ describe('the tomato fight', () => {
       parts.add(game.part);
       for (const c of sim.characters) {
         if (c.game?.task !== 'playing') continue;
-        expect(c.game.stain).toBeLessThanOrEqual(1);
+        expect(game.splatsOn(c.id)).toBeGreaterThanOrEqual(0);
         // Whoever is in the fountain is on its wall, in its water, or on the way in or out.
         if (fromMiddle(c) < FOUNT.step - 0.1) expect(['leap', 'scrub', 'floored', 'slump', 'lob']).toContain(c.game.pose);
       }

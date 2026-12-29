@@ -127,6 +127,8 @@ export class Field {
   readonly places: Point[] = [];
   /** The same, in the order in which people gather: near the fountain, on the side of the sea. */
   readonly waits: Point[];
+  /** Where those sit who are out: at the edge, the outermost first. */
+  readonly sides: Point[];
 
   constructor(private ground: Ground) {
     for (let row = 0; SQUARE.z0 + 0.6 + row * APART < SQUARE.z1 - 0.5; row++) for (let x = SQUARE.x0 + 0.6 + (row % 2) * (APART / 2); x < SQUARE.x1 - 0.6; x += APART) {
@@ -136,6 +138,7 @@ export class Field {
     // Clear of where the lorries come in, and of where they tip.
     const open = this.places.filter((p) => !(Math.abs(p.z - YARD.z) < 1.8 && Math.abs(p.x) > 8.6) && Math.hypot(Math.abs(p.x) - HEAP.x, p.z - YARD.z) > HEAP.r + 1);
     const late = new Map(open.map((p, i) => [p, Math.abs(fromMiddle(p) - 9.4) + (p.z < YARD.z ? 2.4 : 0) + ((i * 0.618) % 1) * 1.6]));
+    this.sides = open.filter((p) => fromMiddle(p) > 12.6).sort((a, b) => fromMiddle(b) - fromMiddle(a));
     this.waits = open.sort((a, b) => late.get(a)! - late.get(b)!);
   }
 

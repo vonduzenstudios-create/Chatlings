@@ -64,7 +64,7 @@ export class Stage {
   private fightLight = new FightLight();
   /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
   private strangers: Stage['figures'] = [];
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -161,8 +161,8 @@ export class Stage {
     this.sea.update(dt, time, sea, people, others, this.sky.night);
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
-    for (const p of people) this.dress(p, time);
-    for (const p of others) this.dress(p, time);
+    for (const p of people) this.dress(p, time, dt);
+    for (const p of others) this.dress(p, time, dt);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.forge.update(time, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.projects.update(time, project, people, (id) => this.clipOf(id), eyes, this.sky.night);
@@ -184,12 +184,12 @@ export class Stage {
     this.models.crowd.update(dt);
   }
 
-  private dress(p: Person, time: number) {
+  private dress(p: Person, time: number, dt: number) {
     const { crowd } = this.models;
     const [list, i] = p.id < STRANGERS ? [this.figures, p.id] : [this.strangers, p.id - STRANGERS];
     let f = list[i];
     if (!f && !p.visible && list === this.strangers) return;
-    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose };
+    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -221,6 +221,11 @@ export class Stage {
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
     f.pose = p.pose;
+    if (f.stain !== p.stain) {
+      // A splat is there at once. Washing takes a moment.
+      f.stain = p.stain > f.stain ? Math.min(p.stain, f.stain + dt * 5) : Math.max(p.stain, f.stain - dt * 0.7);
+      crowd.setStain(f.index, f.stain);
+    }
     const sinceHit = time - f.hitAt;
     if (sinceHit < Infinity) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);

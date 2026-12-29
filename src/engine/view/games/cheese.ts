@@ -91,8 +91,8 @@ export class CheeseView implements GameView {
   }
 }
 
-/** Clods of turf and crumbs of cheese: small lumps that fly up and fall down again. */
-class Bits {
+/** Clods of turf, crumbs of cheese, bits of tomato: small lumps that fly up and fall down again. */
+export class Bits {
   readonly mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), BITS);
   private lumps = Array.from({ length: BITS }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), size: 0, age: FLIES }));
   private next = 0;

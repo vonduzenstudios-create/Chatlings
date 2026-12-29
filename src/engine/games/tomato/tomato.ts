@@ -37,6 +37,8 @@ const TOO_FEW = 4;
 
 /** This many put somebody out. */
 export const LIVES = 3;
+/** How much of somebody is red after so many splats. Whoever is still in it can be told from those who are out. */
+const REDNESS = [0, 0.34, 0.6, 1];
 /**
  * How many splats everybody left should still be able to take, all together, `u` being the share of the time that has passed.
  * While there are more, throws hit more often, and while there are fewer, less often. That is what makes a round as long with
@@ -44,10 +46,17 @@ export const LIVES = 3;
  */
 const livesAt = (players: number, u: number) => Math.max(1.5, LIVES * players * clamp(1 - u) ** (1.1 + 0.36 * Math.log10(players)));
 const HITS = { usual: 0.27, least: 0.05, most: 0.75 };
+/** Nobody is out before this many seconds have passed. */
+const SPARED = 12;
 /** A throw that misses may still get somebody next to them. */
 const STRAY = 0.12;
 /** Whoever is out throws too, but not nearly as well, and all of them together less often than the ones who are in. */
 const SITTING = { share: 0.35, aim: 0.55, every: [7, 18] as [number, number] };
+/**
+ * In a crowd, whoever is out soon goes to sit at the edge of the square, so that the middle belongs to those who are still in it.
+ * With fewer people than this there is room for everybody, and they stay where they fell.
+ */
+const CROWD = 50, RESTS: [number, number] = [2.5, 7];
 /** Quick feet help a little. It has to be very little, because it counts for every single throw. */
 const NIMBLE = 0.12;
 
@@ -75,7 +84,7 @@ type Mode =
   | 'wait' | 'stand' | 'run' | 'scoop' | 'throw' | 'reel' | 'dodge' | 'down' | 'rise' | 'duck'
   /** Into the fountain, in it, and out again. */
   | 'leap-in' | 'scrub' | 'leap-out'
-  | 'out' | 'lob' | 'duel';
+  | 'out' | 'lob' | 'off' | 'duel';
 
 interface Thrower {
   p: Player;
@@ -95,10 +104,14 @@ interface Thrower {
   /** What their umbrella can still take. */
   umbrella: number;
   bathed: boolean;
+  /** That bath has taken its splat off. */
+  rinsed: boolean;
   /** 0 to 1. */
   nimble: number;
   /** Next time that they throw something from where they sit. */
   lobsAt: number;
+  /** When they get up and go to sit at the side. */
+  goesAt: number;
   /** The giant tomato has been over them. */
   flat: boolean;
   /** Their angle on the step of the fountain in the duel. */
@@ -127,6 +140,8 @@ export class TomatoFight implements Game {
   /** In the order they went out. */
   private outs: Thrower[] = [];
   private lorries: Lorry[];
+  /** How many have gone to sit at the side. */
+  private aside = 0;
   private giant: Giant | null = null;
   private burstAt = Infinity;
   /** The page goes on needing it for a while after it has burst, to draw the mess. */
@@ -165,11 +180,13 @@ export class TomatoFight implements Game {
 
   get left() { return this.fresh.length; }
 
+  splatsOn(id: number) { return this.byId.get(id)?.splats ?? 0; }
+
   add(p: Player) {
     const { host } = this;
     const t: Thrower = {
-      p, mode: 'wait', since: host.time, until: 0, splats: 0, ammo: 0, way: [], goal: 'spot', speed: 0, from: { ...p.meet }, to: { ...p.meet }, foe: null, hits: 0, umbrella: 0, bathed: false,
-      nimble: share(Math.max(host.skill(p.c, 'Running'), host.skill(p.c, 'Stealth'))), lobsAt: 0, flat: false, angle: 0,
+      p, mode: 'wait', since: host.time, until: 0, splats: 0, ammo: 0, way: [], goal: 'spot', speed: 0, from: { ...p.meet }, to: { ...p.meet }, foe: null, hits: 0, umbrella: 0, bathed: false, rinsed: false,
+      nimble: share(Math.max(host.skill(p.c, 'Running'), host.skill(p.c, 'Stealth'))), lobsAt: 0, goesAt: Infinity, flat: false, angle: 0,
     };
     p.held = null;
     p.stain = 0;
@@ -407,10 +424,10 @@ export class TomatoFight implements Game {
       return this.stand(t, 1);
     }
     const last = t.splats === LIVES - 1;
-    // The last few stay in for as long as something big is going on.
-    if (last && ((this.busy && this.left <= 3) || this.left < 2)) return;
+    // Everybody gets to throw a few first, and the last few stay in for as long as something big is going on.
+    if (last && ((this.busy && this.left <= 3) || this.left < 2 || this.from === null || host.time < this.from + SPARED)) return;
     t.splats++;
-    t.p.stain = t.splats / LIVES;
+    t.p.stain = REDNESS[t.splats];
     if (by) {
       const back = by.foe === t && by.splats < LIVES;
       by.hits++;
@@ -448,6 +465,7 @@ export class TomatoFight implements Game {
     this.set(t, 'out', host.time + DOWN);
     this.act(t, 'floored', 'red from head to toe');
     t.lobsAt = host.time + between(host.random, ...SITTING.every);
+    if (!inDuel && this.all.length > CROWD) t.goesAt = host.time + DOWN + between(host.random, ...RESTS);
     if (inDuel) {
       // Backwards into the soup.
       this.stay(t);
@@ -572,9 +590,10 @@ export class TomatoFight implements Game {
         this.act(t, 'scrub', 'having a bath in the fountain');
         return this.scene('bath', [t], 72, `${c.name} is washing the tomato off`, 4);
       case 'scrub':
-        if (p.stain! > (t.splats - 1) / LIVES && age > BATHS.scrubs * 0.6) {
+        if (!t.rinsed && age > BATHS.scrubs * 0.6) {
+          t.rinsed = true;
           t.splats--;
-          p.stain = t.splats / LIVES;
+          p.stain = REDNESS[t.splats];
           host.tell(lineFor(c), [c], 'jumped into the fountain and is cleaner than before', { group: 'tomato-bath', plural: 'jumped into the fountain to get clean' });
         }
         if (time < t.until) return;
@@ -590,17 +609,42 @@ export class TomatoFight implements Game {
           if (time < t.until) return;
           this.act(t, 'slump', 'sitting in the pulp');
         }
-        if (this.part === 'duel' || this.result || time < t.lobsAt) return;
+        if (this.result) return;
+        if (time > t.goesAt && this.part !== 'refill') return this.stepAside(t);
+        if (this.part === 'duel' || time < t.lobsAt) return;
         t.lobsAt = time + between(random, ...SITTING.every);
         // All of them together never throw more than a part of what the others do.
         if (random() < (this.left * SITTING.share * 4) / Math.max(1, this.outs.length)) this.lob(t);
         return;
+      case 'off':
+        if (!this.go(t, dt)) return;
+        this.set(t, 'out', 0);
+        this.stay(t);
+        c.heading = Math.atan2(YARD.x - c.x, YARD.z - c.z) + between(random, -0.4, 0.4);
+        return this.act(t, 'slump', 'sitting in the pulp');
       case 'lob':
         if (time < t.until) return;
         this.set(t, 'out', 0);
         this.stay(t);
         return this.act(t, 'slump', 'sitting in the pulp');
     }
+  }
+
+  /** To the next free place at the edge, if there still is one. */
+  private stepAside(t: Thrower) {
+    t.goesAt = Infinity;
+    const { sides } = this.field, from = this.aside;
+    // The nearest of the next few, so that hardly anybody has to cross the whole square.
+    let best = -1, bestD = Infinity;
+    for (let k = from; k < Math.min(sides.length, from + 40); k++) { const d = gap(sides[k], t.p.c); if (d < bestD) [best, bestD] = [k, d]; }
+    if (best < 0) return;
+    const to = sides[best];
+    [sides[best], sides[from]] = [sides[from], sides[best]];
+    this.aside++;
+    this.set(t, 'off');
+    t.way = this.field.route(t.p.c, to);
+    t.speed = between(this.host.random, 1.3, 1.8);
+    this.act(t, 'walk', 'out, and dripping');
   }
 
   private lob(t: Thrower) {
@@ -617,7 +661,7 @@ export class TomatoFight implements Game {
   private spread() {
     const cells = new Map<number, Thrower[]>(), key = (x: number, z: number) => Math.floor(x) * 4096 + Math.floor(z);
     for (const t of this.all) {
-      if (t.p.task !== 'playing' || t.mode === 'leap-in' || t.mode === 'leap-out' || t.mode === 'scrub' || t.mode === 'duel') continue;
+      if (t.p.task !== 'playing' || t.mode === 'leap-in' || t.mode === 'leap-out' || t.mode === 'scrub' || t.mode === 'duel' || t.mode === 'off') continue;
       const k = key(t.p.c.x, t.p.c.z), list = cells.get(k);
       if (list) list.push(t); else cells.set(k, [t]);
     }

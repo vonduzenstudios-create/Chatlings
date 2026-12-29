@@ -1026,6 +1026,7 @@ export class Director {
     return { id: p.id, name: p.name, player: p.player, color: p.color, level: p.level, x, y };
   }
 
+  /** Whoever is out of the tomato fight comes after everybody who is still in it. */
   private chooseTags(op: Operator, which: number): number[] {
     const { shot, pose, camera, tagged } = op;
     const subjects = shot!.subjects;
@@ -1035,7 +1036,7 @@ export class Director {
       const main = subjects.includes(p.id);
       const d = Math.hypot(p.x - pose.eye.x, p.y - pose.eye.y, p.z - pose.eye.z);
       if (!main && (d > shot!.tagRange || (shot!.kind === 'city' && !p.player))) continue;
-      near.push({ p, order: (main ? 0 : p.player ? 1000 : 2000) + d - (tagged.includes(p.id) ? 6 : 0) });
+      near.push({ p, order: (main ? 0 : p.player ? 1000 : 2000) + (p.pose === 'slump' ? 1500 : 0) + d - (tagged.includes(p.id) ? 6 : 0) });
     }
     near.sort((a, b) => a.order - b.order);
     const boxes: { x: number; y: number; w: number }[] = [];

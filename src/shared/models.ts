@@ -146,6 +146,8 @@ export interface Crowd {
   playing(i: number): { clip: Clip; time: number } | null;
   /** Flashes someone white, 0 to 1, as when a blow lands. */
   setFlash(i: number, flash: number): void;
+  /** How much tomato is on someone, 0 to 1. */
+  setStain(i: number, stain: number): void;
   update(dt: number): void;
   prepare(camera: Camera, pixels?: number): void;
   /** As in Field. */
