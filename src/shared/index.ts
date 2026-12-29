@@ -1,6 +1,7 @@
 export * from './layout';
 export * from './items';
 export * from './materials';
+export * from './packs';
 export * from './people';
 export * from './mobs';
 export * from './levels';
@@ -8,3 +9,4 @@ export * from './chat';
 export * from './gameEvents';
 export * from './stream';
 export * from './models';
+export * from './tools';

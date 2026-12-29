@@ -1,5 +1,7 @@
 import { FIRST_ISLAND, islandOf, type Island } from '../arena/island';
+import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
+import { isleAt } from './isle';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
@@ -27,6 +29,9 @@ const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w /
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
+  // The two villages at the ends of the coast road.
+  ...[PLOTS.saltmere, PLOTS.barleywick].map((p) => ({ x0: p.x - p.w / 2 - 6, x1: p.x + p.w / 2 + 6, z0: p.z - p.d / 2 - 6, z1: 42, y: 0, edge: 40 })),
+  { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
 ];
@@ -62,6 +67,8 @@ export const placeIsland = (next: Island) => { island = next; };
 export function groundHeight(x: number, z: number): number {
   const isle = island.heightAt(x, z);
   if (isle > -4) return isle;
+  const gulls = isleAt(x, z);
+  if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
   const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
   let h = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
   if (z > 41.5) return h;
@@ -71,6 +78,9 @@ export function groundHeight(x: number, z: number): number {
   for (const f of FLATS) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   const hill = hillAt(x, z);
   if (hill) h = lerp(h, hill.y + GRASS, hillShare(hill.d));
+  // The running track is level all the way round.
+  const track = TRACK.nearest(x, z, 15);
+  if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));

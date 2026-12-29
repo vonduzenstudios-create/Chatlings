@@ -2,7 +2,10 @@ import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
 import { fromLine } from '../sim/curve';
 import { groundHeight } from '../sim/land';
+import { onQuay, PLOTS } from '../sim/plots';
+import { ISLE, isleAt } from '../sim/isle';
 import { RAIL } from '../sim/rail';
+import { BRIDGE, STANDING } from '../sim/sites';
 import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
@@ -10,7 +13,7 @@ import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type
 export type Point = { x: number; z: number };
 
 const CELL = 0.5;
-const X0 = -130, Z0 = -204, X1 = 130, Z1 = 72;
+const X0 = -130, Z0 = -204, X1 = 130, Z1 = 118;
 const COLUMNS = Math.ceil((X1 - X0) / CELL), ROWS = Math.ceil((Z1 - Z0) / CELL);
 /** Half the width of a person. */
 const BODY = 0.35;
@@ -20,7 +23,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'hurdle', 'track_arch', 'bridge_span', 'bridge_ramp']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -35,7 +38,8 @@ export class Ground {
   private solid = new Uint8Array(COLUMNS * ROWS);
 
   constructor(world: Pick<World, 'placements'>) {
-    for (const p of world.placements) if (!NO_OBSTACLE.has(p.model)) this.block(p);
+    // Where the town builds together, the ground is kept free from the start.
+    for (const p of [...world.placements, ...STANDING]) if (!NO_OBSTACLE.has(p.model)) this.block(p);
   }
 
   private block(p: Placement) {
@@ -146,8 +150,16 @@ export class Ground {
 function height(x: number, z: number): number | null {
   const besidePier = Math.abs(x - PIER.x);
   if (z > PIER.z0 && besidePier < PIER.halfWidth + BODY) return besidePier < PIER.halfWidth - BODY && z < PIER.z1 - BODY ? 0.5 : null;
+  if (z > 47.8 && Math.abs(x - ISLE.x) < 20) {
+    const beside = Math.abs(x - BRIDGE.x);
+    if (z > BRIDGE.z0 - 0.5 && z < BRIDGE.z1 && beside < BRIDGE.halfWidth + BODY) return beside < BRIDGE.halfWidth - BODY ? BRIDGE.y : null;
+    const isle = isleAt(x, z);
+    if (isle !== null && isle > -0.45) return isle;
+  }
   // The level middle of town, where nearly everybody is.
   if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
+  // The deck of the trade post. Only its north side is low enough to step onto.
+  if (onQuay(x, z, BODY) && z > PLOTS.depot.gate.z) return onQuay(x, Math.max(z, PLOTS.depot.z), -BODY) ? PLOTS.depot.y : null;
   if (z > SHORE_Z + 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;
   // The edge of a platform is too high to step on or off.
   if (onPlatform(x, z, BODY)) return onPlatform(x, z, -BODY)?.y ?? null;

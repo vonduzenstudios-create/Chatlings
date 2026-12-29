@@ -40,7 +40,7 @@ export interface Summon {
 export const gradeOf = ({ kind }: Pick<Mob, 'kind'>) => GRADES.indexOf(MOBS[kind].grade);
 
 /** Work that a mob can come along to. The rest is too short, too quiet, or has animals enough. */
-const WORK = new Set<Activity>(['fish', 'train', 'mine', 'chop', 'cook', 'work']);
+const WORK = new Set<Activity>(['fish', 'train', 'mine', 'chop', 'cook', 'work', 'smith', 'build']);
 
 const isUseful = (mob: Mob, activity: Activity) => {
   const { gift } = MOBS[mob.kind];

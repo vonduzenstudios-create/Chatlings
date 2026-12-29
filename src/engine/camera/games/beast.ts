@@ -286,6 +286,7 @@ export const BEAST_CAMERA: GameCamera = {
       case 'flying': return beforeTheBeast(s, id, { radius: 11, height: 1.2, lift: 0.6, fov: 50, quick: 0.16 });
       case 'danger': return beforeTheBeast(s, id, { radius: 9.5, height: -0.4, lift: 2.6, fov: 56, quick: 0.2 });
       case 'splash': return beforeTheBeast(s, id, { radius: 7, height: 1.2, lift: 0.4, fov: 44 });
+      case 'medic': return beforeTheBeast(s, id, { radius: 5.5, height: 0.5, lift: 1.5, fov: 50 });
       case 'shoot': return overTheShoulder(s, id);
       default: return doing.startsWith('riding') ? onItsBack(s, id) : beforeTheBeast(s, id, { radius: 6.5, height: -0.3, lift: 1.7, fov: 54, quick: 0.25 });
     }

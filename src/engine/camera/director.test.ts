@@ -5,18 +5,20 @@ import { ISLAND_NAME, onIsland } from '../arena/island';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
+import { PLANS } from '../sim/projects';
+import { BUILT_SHOT } from './projectShots';
 import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
 import { Director } from './director';
 
 const STEP = 0.1;
+const world = makeWorld();
 
 function film(seed: number) {
   const sim = new Sim({ seed });
   const feed = new LocalFeed(sim);
   let state = 1;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const world = makeWorld();
   const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random, placements: world.placements });
   return { sim, feed, director };
 }
@@ -78,6 +80,25 @@ it('stays with hide and seek from the counting to the winner', () => {
   expect(on).toBeGreaterThan(0);
   expect(away).toBe(0);
   expect(kinds.size).toBeGreaterThan(5);
+});
+
+it('films the town race from the start line to the winner, and always sees whom it is about', () => {
+  const { sim, feed, director } = film(6);
+  sim.schedule.bringForward('race', sim.time);
+  const kinds = new Set<string>(), titles: string[] = [];
+  while (sim.time < 60 || sim.games.stage !== 'closed') {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status();
+    director.update(STEP, feed.takeMoments(), status);
+    const { kind, subjects } = director.showing('main'), title = director.title();
+    if (title && titles.at(-1) !== title.text) titles.push(title.text);
+    if (status.game?.stage !== 'playing') continue;
+    kinds.add(kind);
+    expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
+  }
+  for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
+  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'game-sprint']) expect(kinds).toContain(kind);
 });
 
 it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
@@ -242,7 +263,7 @@ it('stays with a find from its reveal until its owner wears it', () => {
 });
 
 it('names someone only when the main camera has them in view, also after flying down from an aerial', () => {
-  const { sim, feed, director } = film(5);
+  const { sim, feed, director } = film(6);
   let named = 0, flights = 0, before = '';
   const point = new THREE.Vector3();
   while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {
@@ -268,4 +289,30 @@ it('names someone only when the main camera has them in view, also after flying 
   }
   expect(named).toBeGreaterThan(500);
   expect(flights).toBeGreaterThan(0);
+});
+
+it('turns to what the town has just finished building, and stays until everybody could read the plaque', () => {
+  for (const id of ['guesthouse', 'footbridge', 'watchtower', 'library', 'skytower'] as const) {
+    const { sim, feed, director } = film(5);
+    sim.projects.built = id === 'skytower' ? 9 : PLANS.findIndex((p) => p.id === id);
+    const run = (seconds: number, each?: () => void) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        sim.tick(STEP);
+        feed.sync();
+        director.update(STEP, feed.takeMoments(), feed.status());
+        each?.();
+      }
+    };
+    run(12);
+    sim.projects.wood = sim.projects.stone = 1;
+    let shown = 0;
+    run(20, () => {
+      if (director.showing('main').kind !== 'built') return;
+      shown += STEP;
+      const { x, y, z } = director.mainCamera.position;
+      expect(world.blockers.some((b) => !b.askew && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < b.h && y > (b.from ?? -1)), `${id} after ${shown}`).toBe(false);
+    });
+    expect(shown, id).toBeCloseTo(BUILT_SHOT, 0);
+    expect(director.showing('alt').kind).not.toBe('built');
+  }
 });

@@ -9,7 +9,7 @@ import { makeWorld } from './world';
 
 describe('the land', () => {
   it('is level on every plot, all the way to its corners', () => {
-    for (const { plot } of PLACES) for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) {
+    for (const { plot } of PLACES) if (!plot.raised) for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) {
       const h = groundHeight(plot.x + (i * plot.w) / 2, plot.z + (j * plot.d) / 2);
       expect(Math.abs(h - plot.y), `${plot.place} ${i} ${j}`).toBeLessThan(0.11);
     }

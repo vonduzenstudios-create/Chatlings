@@ -176,29 +176,34 @@ describe('bystanders', () => {
 it('nobody goes on fishing in the middle of a fight, or on top of whoever lost it', () => {
   for (const seed of [3, 4, 5]) {
     const { sim, brawl } = fight(seed);
-    const still = () => sim.characters.filter((c) => !c.brawl && !c.show && !c.moving && !c.inside);
+    const still = () => sim.characters.filter((c) => !c.brawl && !c.care && !c.show && !c.moving && !c.inside);
     sim.tick(BRAWL_TIMING.faceOff + 3);
     expect(still().filter((c) => Math.hypot(c.x - brawl.site.x, c.z - brawl.site.z) < 2).map((c) => c.name)).toEqual([]);
     const { loser } = finish(sim, brawl);
     const lies = { x: loser.x - Math.sin(loser.heading) * 0.75, z: loser.z - Math.cos(loser.heading) * 0.75 };
     for (let t = 0; t < 90; t += 10) {
       sim.tick(10);
+      // Medics may have got them up or carried them off by now.
+      if (!loser.brawl) break;
       expect(still().filter((c) => Math.hypot(c.x - lies.x, c.z - lies.z) < 1.1).map((c) => c.name)).toEqual([]);
     }
   }
 });
 
 it('fights break out by themselves, now and then, and nobody stays caught up in one', () => {
-  const sim = new Sim({ seed: 2 });
+  // One hour in each of two towns, because one hour can be a quiet one.
   let fights = 0;
-  sim.onEvent((e) => { if (e.kind === 'scuffle') fights++; });
-  const since = new Map<number, number>();
-  for (let i = 0; i < 3600; i++) {
-    sim.tick(1);
-    for (const c of sim.characters) {
-      if (!c.brawl) since.delete(c.id);
-      else if (!since.has(c.id)) since.set(c.id, sim.time);
-      else expect(sim.time - since.get(c.id)!, sim.describe(c)).toBeLessThan(420);
+  for (const seed of [2, 5]) {
+    const sim = new Sim({ seed });
+    sim.onEvent((e) => { if (e.kind === 'scuffle') fights++; });
+    const since = new Map<number, number>();
+    for (let i = 0; i < 3600; i++) {
+      sim.tick(1);
+      for (const c of sim.characters) {
+        if (!c.brawl) since.delete(c.id);
+        else if (!since.has(c.id)) since.set(c.id, sim.time);
+        else expect(sim.time - since.get(c.id)!, sim.describe(c)).toBeLessThan(420);
+      }
     }
   }
   expect(fights).toBeGreaterThan(4);

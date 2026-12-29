@@ -1,11 +1,12 @@
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
 import type { Mob } from './mobs';
+import type { Pack } from './packs';
+import type { Tools } from './tools';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Luck',
-  'Taming',
+  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Running', 'Taming',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 export const MAX_SKILL = 1000;
@@ -20,7 +21,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'run' | 'heal' | 'smith' | 'shop' | 'build';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -36,6 +37,13 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   eat: [],
   sneak: [{ skill: 'Stealth', pace: 1 }],
   tame: [{ skill: 'Taming', pace: 1 }],
+  /** Also on the road, for as long as they have a pack on their back. */
+  pack: [{ skill: 'Hauling', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
+  run: [{ skill: 'Running', pace: 1 }, { skill: 'Toughness', pace: 0.25 }],
+  heal: [{ skill: 'Healing', pace: 1 }],
+  smith: [{ skill: 'Smithing', pace: 1 }],
+  shop: [],
+  build: [{ skill: 'Building', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */
@@ -73,6 +81,12 @@ export interface CharacterProfile {
   materials: Materials;
   /** The animals they have won over, in the order that they did. */
   mobs: Mob[];
+  /** The trade pack they have tied up and not delivered yet. */
+  pack: Pack | null;
+  /** Made by smiths, for gathering faster. */
+  tools: Tools;
+  /** Who made the things they own that came from the forge, by name. */
+  makers: Partial<Record<ItemId, string>>;
   temperament: Temperament;
   /** Their overall level, and the experience they have towards the next one, out of what it takes. */
   level: number;

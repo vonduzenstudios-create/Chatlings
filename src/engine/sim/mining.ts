@@ -12,6 +12,8 @@ export interface Diggings {
   readonly time: number;
   random: Rng;
   skill(c: Character): number;
+  /** How much faster than with bare hands and a borrowed pickaxe: 1 for no faster. */
+  pace(c: Character): number;
   gather(c: Character, id: MaterialId, n: number): number;
   find(c: Character, item: Item, where: string): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
@@ -35,7 +37,7 @@ const GRAVEL_LINES = ['dug up a boot. It matches the one from the pier', 'dug fo
 export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
   const r = town.random;
   const level = town.skill(c);
-  c.nextResult = town.time + between(r, ...LOAD) / (1 + level / TWICE_AS_FAST_AT);
+  c.nextResult = town.time + between(r, ...LOAD) / (1 + level / TWICE_AS_FAST_AT) / town.pace(c);
   const within = <T extends readonly (readonly [MaterialId, number])[]>(list: T) => list.filter(([id]) => MATERIALS[id].level <= level);
 
   if (r() < LOOT) return town.find(c, rollLoot(r), 'under the rubble');

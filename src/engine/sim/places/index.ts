@@ -1,10 +1,15 @@
 import { PLOTS, type Plot } from '../plots';
+import { buildForge } from './forge';
 import { buildForest } from './forest';
+import { buildClinic } from './clinic';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
+import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildScrapyard } from './scrapyard';
+import { buildTradePost } from './tradePost';
+import { buildBarleywick, buildSaltmere } from './villages';
 
 /** Every place that has a plot, and who builds it. Add new ones at the end. */
 export const PLACES: { plot: Plot; build: BuildPlace }[] = [
@@ -13,4 +18,15 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.kitchen, build: buildKitchen },
   { plot: PLOTS.scrapyard, build: buildScrapyard },
   { plot: PLOTS.meadow, build: buildMeadow },
+  { plot: PLOTS.depot, build: buildTradePost },
+  { plot: PLOTS.saltmere, build: buildSaltmere },
+  { plot: PLOTS.barleywick, build: buildBarleywick },
+  { plot: PLOTS.clinic, build: buildClinic },
+  { plot: PLOTS.forge, build: buildForge },
+  { plot: PLOTS.guesthouse, build: buildGuestHouse },
+  { plot: PLOTS.bridge, build: buildBridge },
+  { plot: PLOTS.island, build: buildIsland },
+  { plot: PLOTS.watchtower, build: buildWatchtower },
+  { plot: PLOTS.library, build: buildLibrary },
+  { plot: PLOTS.skytower, build: buildSkyTower },
 ];

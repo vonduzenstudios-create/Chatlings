@@ -9,6 +9,7 @@ import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { RaceSounds } from './race';
 import { mountMixPanel } from './panel';
 import { TownSounds } from './town';
 import type { StingerId } from './band/tunes';
@@ -41,6 +42,7 @@ export class Sound {
   private beast: BeastSounds;
   private hide: HideMusic;
   private cheese: CheeseSounds;
+  private race: RaceSounds;
   private waiting: { moment: Moment; since: number }[] = [];
   private now = 0;
   private shot = -1;
@@ -64,6 +66,7 @@ export class Sound {
     this.beast = new BeastSounds(this.desk, this.jukebox, this.town);
     this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
+    this.race = new RaceSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
     wake();
     for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, wake, { capture: true });
@@ -79,7 +82,7 @@ export class Sound {
 
   private async rehearse() {
     try {
-      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted', 'dish', 'found']);
+      await this.jukebox.rehearse(['eventStart', 'winner', 'Common', 'Uncommon', 'level', 'Rare', 'born', 'Epic', 'Legendary', 'arenaCall', 'lastTwo', 'brawlWon', 'strike', 'spotted', 'dish', 'forge', 'found']);
     } catch (error) {
       console.warn('The fanfares could not be loaded', error);
     }
@@ -118,6 +121,7 @@ export class Sound {
     this.beast.update(scene);
     this.hide.update(scene);
     this.cheese.update(scene);
+    this.race.update(scene);
     this.town.update(scene, dt);
   }
 
@@ -238,13 +242,13 @@ export class Sound {
   /** Good news gets a few notes, but only when the main camera is on the person it is about. */
   private moments({ moments, shot }: Scene) {
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
-    this.waiting = this.waiting.filter((w) => this.now - w.since < (w.moment.kind === 'winner' ? 20 : FRESH));
+    this.waiting = this.waiting.filter((w) => this.now - w.since < (w.moment.kind === 'winner' || w.moment.kind === 'built' ? 27 : FRESH));
     const fresh = shot.number !== this.shot;
     this.shot = shot.number;
     this.waiting = this.waiting.filter(({ moment, since }) => {
       if (!moment.subjects.every((id) => shot.subjects.includes(id))) return true;
-      // The winner's fanfare comes with the winner's title, and a birth is told from the first frame.
-      if ((moment.kind === 'winner' || moment.kind === 'birth') && shot.kind !== moment.kind) return true;
+      // The winner's fanfare comes with the winner's title, what the town has built has one too, and a birth is told from the first frame.
+      if ((moment.kind === 'winner' || moment.kind === 'birth' || moment.kind === 'built') && shot.kind !== moment.kind) return true;
       if (!fresh && moment.kind === 'winner') return true;
       this.tell(moment, this.now - since);
       return false;
@@ -257,6 +261,7 @@ export class Sound {
     const good = (id: StingerId, level: number, wait: number) => { if (this.rested('good news', 6)) sting(id, level, wait); };
     switch (m.kind) {
       case 'winner':
+      case 'built':
         this.desk.duck(0, this.jukebox.sting('winner'));
         // Nothing else over this one. They show off their prize later, and that has a fanfare of its own.
         this.rests.set('good news', this.now + 8);
@@ -277,6 +282,7 @@ export class Sound {
         break;
       case 'strike': good('strike', m.score >= 70 ? 1 : 0.8, 0.2); break;
       case 'dish': good('dish', 0.85, 0.2); break;
+      case 'forge': good('forge', 0.85, 0.2); break;
       case 'loot': good(ITEMS[m.item!].grade, 0.85, 0.2); break;
       case 'level': good('level', 0.75, 0.2); break;
     }

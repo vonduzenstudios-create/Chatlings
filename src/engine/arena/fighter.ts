@@ -1,5 +1,6 @@
 import type { ItemId } from '../../shared';
 import type { Character } from '../sim/character';
+import type { Arm } from '../sim/smithing';
 import type { Aim, Missile, SupplyKind } from './weapons';
 
 export type Stage = 'rising' | 'dropping' | 'fighting' | 'down' | 'leaving' | 'returning';
@@ -36,6 +37,8 @@ export interface Fighter {
   speed: number;
   health: number;
   weapon: ItemId | null;
+  /** The smith who made it, if it came from the forge. */
+  maker: Arm['maker'];
   /** A good day or a bad one. Bold people hit a little harder, which makes up for the trouble they run into. */
   form: number;
   /** Likely to hide until the crowd thins out. */
@@ -84,6 +87,8 @@ export interface Fighter {
   slideUntil: number;
   /** Seconds spent hidden with somebody close by. Good practice. */
   lurked: number;
+  /** Seconds spent running away, or after somebody who does. Good practice as well. */
+  raced: number;
   knockouts: number;
   /** Their mob has had its turn, or they have none. */
   charged: boolean;
@@ -93,7 +98,7 @@ export interface Fighter {
   faced: number;
 }
 
-export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: ItemId[] }
+export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: Arm[] }
 
 export const HEALTH = 100;
 export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);

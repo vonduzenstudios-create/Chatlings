@@ -5,6 +5,7 @@ import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
 import { callBack, landsCharge, summonToCharge, THROW_TAKES } from '../taming/summons';
 import type { Moment } from '../sim/sim';
+import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
 import { turnTo } from '../sim/turn';
 import { gap, HEALTH, type Fighter, type Stage, type Supply } from './fighter';
@@ -41,6 +42,10 @@ export interface Host {
   moment(m: Moment): void;
   /** Pays someone what their place is worth. Returns what they got: "a silver medal and 126 coins". */
   award(c: Character, place: number, entered: number): string;
+  /** A smith's weapon in place of an ordinary one, if there is one that is just as good. */
+  arm(like: ItemId): Arm;
+  /** Somebody won with this in their hands. */
+  wonWith(c: Character, arm: Arm): void;
 }
 
 export interface Knockout { name: string; player: boolean; by: string | null; at: number }
@@ -68,6 +73,8 @@ export const CRATE_FALLS_FOR = 8;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
 const WINDED = 2.8;
+/** The most that Running does, at 1000: this much faster while fleeing, and while after somebody who flees. */
+const FLEET = 0.08;
 /** Swing lengths, and when in the swing the blow lands. They match the clips in src/models/people/clips.ts. */
 export const BLOWS = { swing: { takes: 1.15, lands: 0.62 }, punch: { takes: 1.5, lands: 0.69 }, kick: { takes: 1.4, lands: 0.65 } } as const;
 /** Knocked off your feet: how long you lie there, and how long it takes to get up. */
@@ -206,12 +213,12 @@ export class Arena {
     c.moving = false;
     return (c.arena = {
       c, stage: 'rising', since: time, delay: c.id === this.star ? 0.2 : random() * 2.4, visible: true, pose: 'float', speed: 0,
-      health: HEALTH, weapon: null, form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
+      health: HEALTH, weapon: null, maker: null, form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
       nerve: random() < 0.78 - bold / 260 ? between(random, 22, 46) : 0,
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
       hitBy: null, hitAt: -99, answered: -99, windedAt: 0, restedAt: 0, leash: 0, chaseUntil: 0, bored: null, boredUntil: 0,
-      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
+      surpriseUntil: 0, upAt: 0, slideX: 0, slideZ: 0, slideUntil: 0, lurked: 0, raced: 0, knockouts: 0, charged: c.mobs.length === 0, armed: false, cell: 0, faced: c.heading,
     });
   }
 
@@ -358,7 +365,7 @@ export class Arena {
   }
 
   private supply(kind: SupplyKind, x: number, z: number, yaw: number, landsAt: number) {
-    this.supplies.push({ id: this.nextSupply++, kind, x, z, yaw, landsAt, weapons: stock(this.host.random, kind) });
+    this.supplies.push({ id: this.nextSupply++, kind, x, z, yaw, landsAt, weapons: stock(this.host.random, kind).map((id) => this.host.arm(id)) });
   }
 
   /** A random open point around somewhere. */
@@ -720,6 +727,11 @@ export class Arena {
     const scared = f.mode === 'escape';
     f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : f.mode === 'roam' ? 1.7 : 3.1 + f.form * 0.4;
     f.pose = scared ? 'panic' : f.mode === 'roam' ? 'walk' : 'run';
+    // Good runners get away a little easier, and are a little harder to get away from.
+    if (scared || (f.mode === 'hunt' && foe?.mode === 'escape')) {
+      f.speed *= 1 + FLEET * (this.host.skill(c, 'Running') / MAX_SKILL);
+      f.raced += dt;
+    }
     c.heading = turnTo(c.heading, Math.atan2(f.goal.x - c.x, f.goal.z - c.z), dt * 9);
     const go = Math.min(left, f.speed * dt);
     c.x += Math.sin(c.heading) * go;
@@ -753,10 +765,11 @@ export class Arena {
     f.supply = null;
     f.mode = 'roam';
     f.thinkAt = time + 0.5;
-    const best = s.weapons.reduce<ItemId | null>((a, b) => (powerOf(b) > powerOf(a) ? b : a), null);
-    if (!best || powerOf(best) <= powerOf(f.weapon)) return;
+    const best = s.weapons.reduce<Arm | null>((a, b) => (powerOf(b.item) > powerOf(a?.item ?? null) ? b : a), null);
+    if (!best || powerOf(best.item) <= powerOf(f.weapon)) return;
     s.weapons.splice(s.weapons.indexOf(best), 1);
-    f.weapon = best;
+    f.weapon = best.item;
+    f.maker = best.maker;
     f.armed = true;
     f.pose = 'hide';
     f.busyUntil = time + 0.45;
@@ -899,7 +912,7 @@ export class Arena {
     c.heading = Math.atan2(x - c.x, z - c.z);
     f.shot = { missile: aim.missile, at: time, lands, x, z, y: this.island.heightAt(x, z), hits: hit ? o.c.id : null };
     this.flights.push({ by: f, to: o, aim, lands, hit, x, z });
-    if (aim.missile === 'spear') f.weapon = null;
+    if (aim.missile === 'spear') f.weapon = f.maker = null;
   }
 
   /** Whatever comes down now either hurts someone or doesn't. */
@@ -953,6 +966,7 @@ export class Arena {
     host.gain(f.c, 'Self-defense', minutes);
     host.gain(f.c, 'Toughness', minutes);
     if (f.armed) host.gain(f.c, 'Weapons', minutes);
+    if (f.raced > 0) host.gain(f.c, 'Running', (f.raced / 60) * 3);
     if (f.lurked > 0) host.gain(f.c, 'Stealth', (f.lurked / 60) * 3);
   }
 
@@ -967,7 +981,9 @@ export class Arena {
     this.spots = [];
     this.setPhase('won');
     const others = entered - 1;
-    host.emit(PRIORITY.event, 'event-end', [c], `won the arena, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
+    const arm = f.weapon && f.maker ? { item: f.weapon, maker: f.maker } : null;
+    if (arm) host.wonWith(c, arm);
+    host.emit(PRIORITY.event, 'event-end', [c], `won the arena${arm ? ` with ${signed(arm, c)}` : ''}, the last of ${entered.toLocaleString('en')}, and got ${host.award(c, 1, entered)}`);
     const { name } = c;
     host.moment({
       kind: 'winner', score: 95, subjects: [c.id], place: ISLAND_NAME, caption: `${name} is the last one standing`,

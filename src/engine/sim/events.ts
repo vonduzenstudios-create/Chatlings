@@ -47,7 +47,7 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
  */
 export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, forgives: 5 };
 
-/** They come round in this order, contests and games in turn. There is one game too many for that, so the cheese roll and the arena are next to each other. */
+/** They come round in this order, contests and games in turn. There are two games too many for that, so the town race, the cheese roll and the arena follow each other. */
 export const EVENTS: EventDef[] = [
   { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
@@ -60,6 +60,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['beach'], prize: 'thin ice contest' },
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
+  // The whole field walks to the start, right by the town.
+  { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
 ];
 

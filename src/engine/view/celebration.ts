@@ -8,20 +8,21 @@ const ROOM = 6000;
 const COLORS = ['#ff5a4d', '#ffc23d', '#4fd08a', '#4aa8ff', '#ff7ad1', '#fff1c4'].map((c) => new THREE.Color(c));
 export const MAGIC = ['#b48cff', '#f0e6ff'].map((c) => new THREE.Color(c));
 const LOVE = new THREE.Color('#ff5c84');
+const SPARK = new THREE.Color('#ffa63d');
 const FUSE = 0.9;
 
 const VERTEX = /* glsl */ `
   uniform float time, zoom;
   attribute vec3 velocity, tint;
-  /** Launch time, life in seconds, size in metres, and 0 for sparks, 1 for confetti, 2 for chips of wood, 3 for dust or 4 for hearts. */
+  /** Launch time, life in seconds, size in metres, and 0 for sparks, 1 for confetti, 2 for chips of wood, 3 for dust, 4 for sparks off an anvil, 5 for steam or 6 for hearts. */
   attribute vec4 facts;
   varying vec3 color;
   varying float fade, paper, turn, puff, heart;
   void main() {
     float age = time - facts.x;
     paper = facts.w == 1. || facts.w == 2. ? 1. : 0.;
-    puff = facts.w == 3. ? 1. : 0.;
-    heart = facts.w == 4. ? 1. : 0.;
+    puff = facts.w == 3. || facts.w == 5. ? 1. : 0.;
+    heart = facts.w == 6. ? 1. : 0.;
     float k = age / facts.y;
     vec3 p = position;
     // Sparks burst and slow down in the air. Paper drifts and sways.
@@ -36,8 +37,8 @@ const VERTEX = /* glsl */ `
     if (puff > .5) fade = .45 * smoothstep(0., .08, k) * (1. - k) * (1. - k);
     color = tint;
     vec4 seen = modelViewMatrix * vec4(p, 1.);
-    // Sparks right in front of the lens would hide the fight.
-    fade *= mix(smoothstep(1.5, 4.5, -seen.z), 1., paper);
+    // Sparks right in front of the lens would hide the fight. The ones from an anvil are tiny.
+    fade *= mix(facts.w > 3.5 ? smoothstep(.5, 1.2, -seen.z) : smoothstep(1.5, 4.5, -seen.z), 1., paper);
     gl_Position = age < 0. || k > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * seen;
     gl_PointSize = facts.z * (puff > .5 ? .5 + k : heart > .5 ? smoothstep(0., .12, k) : 1.) * zoom / max(.1, -seen.z);
   }`;
@@ -156,7 +157,7 @@ export class Celebration {
   hearts(at: Vec3, time: number, count: number, color: THREE.Color) {
     for (let k = 0; k < count; k++) {
       const turn = Math.random() * Math.PI * 2, speed = 0.4 + Math.random() * 0.9;
-      this.launch(at, { x: Math.cos(turn) * speed, y: 0.8 + Math.random() * 0.8, z: Math.sin(turn) * speed }, k % 4 ? LOVE : color, time + Math.random() * 1.3, 1.5 + Math.random() * 0.6, 0.2 + Math.random() * 0.12, 4);
+      this.launch(at, { x: Math.cos(turn) * speed, y: 0.8 + Math.random() * 0.8, z: Math.sin(turn) * speed }, k % 4 ? LOVE : color, time + Math.random() * 1.3, 1.5 + Math.random() * 0.6, 0.2 + Math.random() * 0.12, 6);
     }
     this.sent();
   }
@@ -167,6 +168,25 @@ export class Celebration {
     for (let k = 0; k < 7; k++) {
       const side = (Math.random() - 0.5) * 3.4, back = 0.4 + Math.random() * 1.2;
       this.launch(at, { x: ahead.z * side - ahead.x * back, y: 1 + Math.random() * 2, z: -ahead.x * side - ahead.z * back }, color, time, 0.55 + Math.random() * 0.2, 0.07 + Math.random() * 0.07, 2);
+    }
+    this.sent();
+  }
+
+  /** From under a hammer on glowing iron: a flat spray to all sides. */
+  sparks(at: Vec3, time: number) {
+    for (let k = 0; k < 16; k++) {
+      const turn = Math.random() * Math.PI * 2, speed = 1.2 + Math.random() * 3;
+      this.launch(at, { x: Math.cos(turn) * speed, y: 0.4 + Math.random() * 2.2, z: Math.sin(turn) * speed }, k % 3 ? SPARK : COLORS[5], time, 0.25 + Math.random() * 0.35, 0.03 + Math.random() * 0.035, 4);
+    }
+    this.sent();
+  }
+
+  /** A cloud off something hot in cold water, for a second and a half. */
+  steam(at: Vec3, time: number, night: number) {
+    const color = shaded(0xf2f6f8, night * 0.7);
+    for (let k = 0; k < 34; k++) {
+      const turn = Math.random() * Math.PI * 2, out = Math.random() * 0.5;
+      this.launch(at, { x: Math.cos(turn) * out, y: 1 + Math.random() * 1.8, z: Math.sin(turn) * out }, color, time + (k / 34) * 1.4, 0.9 + Math.random() * 0.9, 0.4 + Math.random() * 0.5, 5);
     }
     this.sent();
   }

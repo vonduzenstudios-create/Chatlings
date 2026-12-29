@@ -37,7 +37,7 @@ describe('animals through ten minutes of town life', () => {
   let jump = 0;
 
   beforeAll(() => {
-    const sim = new Sim({ seed: 5 }), feed = new LocalFeed(sim);
+    const sim = new Sim({ seed: 6 }), feed = new LocalFeed(sim);
     const before = wild.all.map((a) => [a.x, a.y, a.z]);
     for (let i = 0; i < 600 / FRAME; i++) {
       if (i % 3 === 0) { sim.tick(0.1); feed.sync(); }

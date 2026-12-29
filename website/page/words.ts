@@ -1,7 +1,7 @@
 /** Turns what the town knows into the words on the page. */
 import {
-  amountOf, COMMANDS, ITEMS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, SLOTS, TEACHES,
-  type Appearance, type Clip, type CommandName, type FigureLook, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament,
+  amountOf, aPack, COMMANDS, ITEMS, LANDS, material, MATERIAL_KINDS, MATERIALS, minutesForNext, payFor, SLOTS, TEACHES, TOOL_KINDS, toolBoost, toolName,
+  type Appearance, type Clip, type CommandName, type FigureLook, type GoodsId, type ItemId, type MaterialId, type Materials, type Skill, type Slot, type Temperament,
 } from '../../src/shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS } from '../../src/models/people/looks';
 import type { CharacterView } from '../shared/api';
@@ -28,11 +28,16 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
   if (!c.asleep && c.now.startsWith('is fishing')) return { clip: 'fish', tool: 'fishing-rod' };
   if (!c.asleep && c.now.startsWith('is training')) return { clip: 'punch', tool: null };
   if (!c.asleep && c.now.startsWith('is cooking')) return { clip: 'cook', tool: null };
+  if (!c.asleep && c.now.startsWith('is grinding medicine')) return { clip: 'cook', tool: null };
+  if (!c.asleep && /^is (practising on a dummy|patching up|helping .* patch up)/.test(c.now)) return { clip: 'tend', tool: null };
   if (!c.asleep && c.now.startsWith('is mining')) return { clip: 'mine', tool: null };
+  if (!c.asleep && c.now.startsWith('is forging')) return { clip: 'forge', tool: null };
+  if (!c.asleep && c.now.startsWith('is building')) return { clip: 'hammer', tool: null };
   if (!c.asleep && c.now.includes('cardboard box')) return { clip: 'crouch', tool: 'cardboard-box' };
   if (!c.asleep && /^is (tiptoeing|sneaking)/.test(c.now)) return { clip: 'sneak', tool: null };
   if (!c.asleep && c.now.startsWith('is offering a carrot')) return { clip: 'offer', tool: 'carrot' };
   if (!c.asleep && c.now.startsWith('is creeping up')) return { clip: 'sneak', tool: 'carrot' };
+  if (!c.asleep && c.now.startsWith('is running')) return { clip: 'run', tool: null };
   return { clip: 'idle', tool: null };
 }
 
@@ -115,10 +120,29 @@ export function gathered(have: Materials): { kind: string; amounts: string[] }[]
   });
 }
 
+const TOOL_WORK = { rod: 'fishing', axe: 'woodcutting', pick: 'mining' };
+
+/** "Silver pickaxe by Fern", "15% faster mining", for each tool they have. */
+export function toolLines({ tools }: CharacterView): { name: string; does: string }[] {
+  return TOOL_KINDS.flatMap((kind) => {
+    const t = tools[kind];
+    return t ? [{ name: `${capital(`${t.fine ? 'masterwork ' : ''}${toolName(t)}`)} by ${t.maker}`, does: `${Math.round(toolBoost(t) * 100)}% faster ${TOOL_WORK[kind]}` }] : [];
+  });
+}
+
 export function commandFor(skill: Skill): string | null {
   for (const [name, info] of Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
     if (info.ready && info.activity && TEACHES[info.activity].some((t) => t.skill === skill)) return `!${name}`;
   return null;
+}
+
+/** The trade pack on their back, while they are on the way with it. */
+export const packShown = (c: CharacterView): GoodsId | null => (c.pack && !c.asleep && /^is (carrying|selling)/.test(c.now) ? c.pack.goods : null);
+
+/** Where the pack they made is going, and what it fetches there on an ordinary day. */
+export function packLine({ pack }: CharacterView): string | null {
+  if (!pack) return null;
+  return `${capital(aPack(pack.goods))} for ${LANDS[pack.to].name}, worth about ${plural(payFor(pack, pack.to), 'coin')} there.`;
 }
 
 /** What a meal does for them. */
@@ -229,6 +253,29 @@ function cooking(): Run {
   };
 }
 
+function smithing(): Run {
+  let forged = 0, cracked = 0, sold = 0, arena = 0;
+  return {
+    add(text) {
+      // Masterworks are rare enough to stand on their own, and so is everything that smiths keep.
+      if (/^forged (?!a masterwork ).+ for the (shop|arena)$/.test(text)) { forged++; if (text.endsWith('arena')) arena++; }
+      else if (/^hammered out /.test(text)) forged++;
+      else if (/^cracked .+ on the anvil$/.test(text)) cracked++;
+      else if (/^sold .+ to /.test(text)) sold++;
+      else return false;
+      return true;
+    },
+    text() {
+      const did = [
+        ...(forged ? [`forged ${plural(forged, 'piece')}${arena ? `, ${number(arena)} for the arena` : ''}`] : []),
+        ...(cracked ? [`cracked ${forged ? number(cracked) : plural(cracked, 'piece')}`] : []),
+        ...(sold ? [`sold ${forged || cracked ? number(sold) : plural(sold, 'piece')}`] : []),
+      ];
+      return did.length > 1 ? `${did.slice(0, -1).join(', ')} and ${did.at(-1)}` : did[0];
+    },
+  };
+}
+
 /** A morning at the same work fills a diary with near-identical lines, so those in a row become one. */
 export function foldDiary(diary: Entry[]): Entry[] {
   const out: Entry[] = [];
@@ -243,7 +290,7 @@ export function foldDiary(diary: Entry[]): Entry[] {
       continue;
     }
     close();
-    const run = [fishing(), cooking(), gathering('cut'), gathering('dug up')].find((r) => r.add(text));
+    const run = [fishing(), cooking(), smithing(), gathering('cut'), gathering('dug up')].find((r) => r.add(text));
     if (run) open = { run, first: { ago, text }, count: 1 };
     else out.push({ ago, text });
   }

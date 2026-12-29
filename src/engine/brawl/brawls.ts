@@ -35,6 +35,8 @@ const NOTICED = 26;
 const TOO_CLOSE = 12;
 /** Nobody walks further than this to see it. */
 const LONGEST_WALK = 40;
+/** Once this many people in one look round have found no way to the ring, the others don't try. In a crowd of thousands they would hold up the town. */
+const MOST_MISSES = 60;
 /** Around here, people look for a place in the ring. */
 const AT_THE_RING = 6.6;
 const LOOK_EVERY = 0.7;
@@ -79,6 +81,8 @@ export interface Role {
   /** When this task began, and when it ends. */
   since: number;
   until: number;
+  /** When they would have come round by themselves, once a medic is with them. */
+  wakes?: number;
   /** Which way they faced before all this. */
   faced: number;
 }
@@ -218,6 +222,20 @@ export class Brawls {
     if (role.task === 'fighter' && brawl.phase !== 'over' && brawl.phase !== 'done') this.disperse(brawl);
   }
 
+  // --- For the medics -----------------------------------------------------
+
+  /** Everyone who lies knocked out after a fight that is over, and until when. */
+  get lying() { return this.roles.filter((r) => r.task === 'out' && r.brawl.phase === 'done' && r.c.brawl === r); }
+
+  /** Somebody is with them now, so they won't get up by themselves. */
+  hold(c: Character) { if (c.brawl?.task === 'out') [c.brawl.wakes, c.brawl.until] = [c.brawl.until, Infinity]; }
+
+  /** Nobody is with them any more. */
+  letGo(c: Character) { if (c.brawl?.task === 'out' && c.brawl.wakes) c.brawl.until = c.brawl.wakes; }
+
+  /** Brings them round. They get up, and go back to where they were. */
+  wake(c: Character) { if (c.brawl?.task === 'out') c.brawl.until = this.host.time; }
+
   // --- Time ---------------------------------------------------------------
 
   step(dt: number) {
@@ -262,6 +280,7 @@ export class Brawls {
       if (d < IN_THE_WAY || (d < NOTICED && !b.noticed.has(c.id))) near.push({ c, d });
     }
     near.sort((m, n) => m.d - n.d);
+    let misses = 0;
     for (const { c, d } of near) {
       b.noticed.add(c.id);
       const knows = host.bond(c, p) >= FRIENDS || host.bond(c, q) >= FRIENDS;
@@ -272,7 +291,8 @@ export class Brawls {
         if (away || d >= IN_THE_WAY) continue;
       }
       if (d >= IN_THE_WAY && !knows && random() < NOT_THEIR_BUSINESS) continue;
-      const way = this.wayToRing(b, c);
+      const way = misses < MOST_MISSES ? this.wayToRing(b, c) : null;
+      if (!way) misses++;
       if (way && reaction === 'flee') this.send(this.involve(c, b, 'watch'), way);
       else if (way) this.send(this.involve(c, b, reaction), way);
     }

@@ -43,6 +43,9 @@ export function drive(...corners: Corner[]): Point[] {
   return path;
 }
 
+/** The long loop that a fishing boat makes off the pier, between the island in the west and the harbour in the east. */
+const TRAWLS = { x: 10, z: 92, along: 75, across: 8, speed: 1.1 };
+
 class Vehicle {
   private lengths: number[] = [];
   private total = 0;
@@ -109,11 +112,12 @@ export class Traffic {
   private vehicles: Vehicle[] = [];
 
   private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
+  private trawler: number;
 
   constructor(private field: Field) {
     const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
     boat('fishing_boat', 52, 72, 0, 2.4);
-    boat('fishing_boat', -20, 88, 1.1, Math.PI / 2);
+    this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
     boat('rowboat', 41, 62, 0, 0.7);
     boat('ferry', -150, 128, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
@@ -144,6 +148,11 @@ export class Traffic {
       const x = b.speed ? ((((b.x + b.speed * time + 260) % 520) + 520) % 520) - 260 : b.x;
       const y = SEA_LEVEL + Math.sin(time * 0.9 + i * 2) * 0.07;
       this.field.move(b.handle, { x, y, z: b.z, yaw: b.yaw + Math.sin(time * 0.3 + i) * 0.03 });
+    });
+    const round = (time * TRAWLS.speed) / TRAWLS.along;
+    this.field.move(this.trawler, {
+      x: TRAWLS.x + Math.sin(round) * TRAWLS.along, y: SEA_LEVEL + Math.sin(time * 0.9 + 2) * 0.07, z: TRAWLS.z + Math.cos(round) * TRAWLS.across,
+      yaw: Math.atan2(Math.cos(round) * TRAWLS.along, -Math.sin(round) * TRAWLS.across),
     });
     for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls);
   }

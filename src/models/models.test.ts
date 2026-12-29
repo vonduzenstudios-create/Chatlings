@@ -14,6 +14,10 @@ import { motion } from './people/motion';
 import { B, BONES, Pose, Solver } from './people/rig';
 import { BEARD_STYLES, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, LOOKS, withFeatures } from './people/looks';
 import { SHAPES } from './people/wardrobe';
+import { PLANS } from '../engine/sim/projects';
+import { SITES, towerFloor } from '../engine/sim/sites';
+import { buildModel, WorldField } from './world/field';
+import { Growing } from './world/growing';
 import { RECIPES } from './world/registry';
 
 const someone = withFeatures({ skin: '#c68642', hair: 'bob', hairColor: '#4a2f1d', topColor: '#d9483b', legsColor: '#3a4a63' });
@@ -95,8 +99,8 @@ describe('people', () => {
     });
     it('moves without jumps', () => {
       // Some of these are meant to be sudden.
-      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35, tumble: 0.45, wobble: 0.2, leap: 0.5, plop: 0.25, bumped: 0.4, 'haul-out': 0.25 };
-      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found', 'tumble', 'slide', 'swim', 'wobble', 'shiver', 'leap', 'cling', 'haul-out', 'strut', 'plop', 'bumped'] as const) {
+      const sudden: Partial<Record<AnyClip, number>> = { sneeze: 0.42, found: 0.35, tumble: 0.45, wobble: 0.2, leap: 0.5, plop: 0.25, bumped: 0.4, 'haul-out': 0.25, 'bear-run': 0.18 };
+      for (const clip of ['film', 'sob', 'egg-on', 'out-cold', 'get-up', 'load', 'count', 'sneeze', 'found', 'tumble', 'slide', 'swim', 'wobble', 'shiver', 'leap', 'cling', 'haul-out', 'strut', 'plop', 'bumped', 'tend', 'bear', 'bear-run', 'limp'] as const) {
         const { seconds, once } = CLIPS[clip], frames = Math.round(seconds * 30);
         for (let f = 0; f < frames; f++) {
           const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
@@ -167,7 +171,7 @@ it('has every shape of a crowd ready after its rehearsal, so that none is made i
   const any = <T,>(list: readonly T[]) => list[Math.floor(r() * list.length)];
   for (let i = 0; i < 400; i++) {
     const gear = Object.fromEntries(SLOTS.map((slot) => [slot, r() < 0.3 ? null : any(items.filter(([, i]) => i.slot === slot))[0]])) as Gear;
-    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box'] as const) });
+    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box', 'medic-bag'] as const) });
     crowd.setTransform(p, (i % 20) * 2 - 20, 0, -3 - Math.floor(i / 20) * 5, 0);
     crowd.play(p, any(Object.keys(CLIPS) as AnyClip[]));
   }
@@ -179,4 +183,51 @@ it('has every shape of a crowd ready after its rehearsal, so that none is made i
     expect(crowd.object.children.some((m) => m.visible)).toBe(true);
     expect(crowd.object.children.length).toBe(made);
   }
+});
+
+describe('buildings that rise piece by piece', () => {
+  const parts = [...PLANS.flatMap(({ id }) => SITES[id].parts), towerFloor(1), towerFloor(2)];
+  const models = [...new Set(parts.map((p) => p.model))];
+
+  it('show nothing above the height that is built, and everything in the end', () => {
+    for (const id of models) for (const lod of [0, 2] as Lod[]) {
+      const whole = buildModel(id, 0, lod), { min, max } = whole.boundingBox!, count = whole.index!.count;
+      const shape = whole.clone(), g = new Growing(shape, min.y, max.y);
+      const y = shape.getAttribute('position');
+      let before = 0;
+      for (const share of [0, 0.25, 0.5, 0.9]) {
+        g.set(share);
+        const { count: drawn } = shape.drawRange, height = min.y + (max.y - min.y) * share;
+        expect(drawn, id).toBeGreaterThanOrEqual(before);
+        before = drawn;
+        for (let i = 0; i < drawn; i++) expect(y.getY(shape.index!.getX(i))).toBeLessThan(height + 0.03);
+      }
+      expect(before, id).toBeGreaterThan(0);
+      g.set(1);
+      expect(shape.drawRange.count, id).toBe(count);
+      expect(Array.from(y.array), id).toEqual(Array.from(whole.getAttribute('position').array));
+    }
+  });
+
+  it('leave nothing behind when they are finished or taken away', () => {
+    const field = new WorldField(), camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 5, 30);
+    const at = { x: 0, y: 0, z: 0, yaw: 0 }, house = field.add('library', at);
+    field.grow(house, 0.5);
+    field.prepare(camera);
+    const open = field.object.children.length;
+    expect(open).toBe(1);
+    field.grow(house, 0.6);
+    field.prepare(camera);
+    expect(field.object.children.length).toBe(open);
+    field.remove(house);
+    expect(field.object.children.length).toBe(0);
+    const other = field.add('library', at);
+    field.grow(other, 0.5);
+    field.prepare(camera);
+    field.grow(other, 1);
+    field.prepare(camera);
+    expect(field.object.children.length).toBe(1);
+    expect(field.live.length).toBe(1);
+  });
 });

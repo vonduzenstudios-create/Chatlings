@@ -28,6 +28,15 @@ export const MODELS = {
   bank: { w: 7, d: 5.1, h: 8.7, solid: true, anchors: { door: [{ x: 0, y: 0.04, z: 2.95 }], stand: [-2.72, -1.47, 1.47, 2.72].map((x) => ({ x, y: 0.04, z: 3 })) } },
   /** Open in front, so a camera can look in. `stand` is behind the six stoves, facing +z. `counter` is where customers stand, facing -z. */
   kitchen: { w: 12, d: 6, h: 8.4, solid: false, anchors: { stand: [0, 1, 2, 3, 4, 5].map((i) => ({ x: (i - 2.5) * 1.35, y: 0.2, z: 1.18 })), counter: [-5.35, -4.6, 4.6, 5.35].map((x) => ({ x, y: 0, z: 3.25 })) } },
+  /**
+   * Open in front, so a camera can look in. `bed` is where the feet of somebody lying on their back in one of the five beds stand,
+   * with the head towards the back wall. `bench` is behind the two benches at the front corners, facing +z.
+   */
+  clinic: { w: 13.2, d: 6, h: 6, solid: false, anchors: { bed: [-2, -1, 0, 1, 2].map((i) => ({ x: i * 2.3, y: 0.62, z: -0.72 })), bench: [-5.4, -4.5, 4.5, 5.4].map((x) => ({ x, y: 0.2, z: 1.42 })) } },
+  /** Open in front. `stand` is behind the five anvils, facing +z. `counter` is where customers stand, facing -z. */
+  forge: { w: 14.1, d: 7, h: 9, solid: false, anchors: { stand: [0, 1, 2, 3, 4].map((i) => ({ x: -5.35 + i * 1.75, y: 0.2, z: 0.92 })), counter: [4.1, 5.05, 6].map((x) => ({ x, y: 0, z: 3.35 })) } },
+  /** An anvil in the open. Two people work at it, each facing the middle. */
+  forge_post: { w: 3.8, d: 1, h: 0.9, solid: false, anchors: { stand: [{ x: 0, y: 0, z: -0.58 }, { x: 0, y: 0, z: 0.58 }] } },
   lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
   windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
   boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },
@@ -86,6 +95,10 @@ export const MODELS = {
   stump: { w: 0.8, d: 0.8, h: 0.4, solid: false, anchors: { seat: [{ x: 0, y: 0.4, z: 0 }] } },
   log_pile: { w: 1.5, d: 1.8, h: 1.3, solid: false },
   /** Four people can cook at it, each facing the middle. */
+  /** The medics' own things. Out in the town the stretcher is where the medics are, so it is no part of the town plan. */
+  stretcher: { w: 0.7, d: 2.72, h: 0.2, solid: false },
+  /** `stand` is where medics kneel, on either side of a dummy that lies along z. */
+  practice_mat: { w: 1.1, d: 2.1, h: 0.45, solid: false, anchors: { stand: [-1, 1].flatMap((side) => [-0.45, 0.4].map((z) => ({ x: side * 0.76, y: 0, z }))) } },
   cook_pot: { w: 1.4, d: 1.4, h: 0.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.9 }, { x: 0.9, y: 0, z: 0 }, { x: 0, y: 0, z: -0.9 }, { x: -0.9, y: 0, z: 0 }] } },
   shell: { w: 0.3, d: 0.3, h: 0.2, solid: false },
   hay: { w: 1.2, d: 1.2, h: 1.2, solid: false },
@@ -115,6 +128,10 @@ export const MODELS = {
   banner: { w: 2.1, d: 0.6, h: 4.4, solid: false },
   /** The finish of the cheese roll: 14 m free between the towers, and 4 m below the cloth. */
   cheese_arch: { w: 17.3, d: 1.8, h: 6, solid: false },
+  /** Three side by side reach across the running track. */
+  hurdle: { w: 1.36, d: 0.65, h: 0.67, solid: false },
+  /** Over its start line: 5.4 m free between the posts, and 2.8 m under the board. */
+  track_arch: { w: 7.4, d: 0.85, h: 5.7, solid: false },
   bunting: { w: 6.1, d: 0.2, h: 3.4, solid: false },
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
@@ -127,6 +144,11 @@ export const MODELS = {
   scrap_fence: { w: 2, d: 0.25, h: 2, solid: true },
   yard_gate: { w: 4.4, d: 1.8, h: 3.75, solid: false },
   dog_house: { w: 3.4, d: 3.4, h: 3.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 1.7 }] } },
+
+  // Trade. People walk on top of the quay. `stand` at a table is where two of them tie up their packs, facing -z.
+  quay: { w: 22, d: 11, h: 2.2, solid: false },
+  trade_shed: { w: 8.8, d: 4.2, h: 4.6, solid: true },
+  pack_table: { w: 2.2, d: 0.8, h: 1, solid: false, anchors: { stand: [{ x: -0.52, y: 0, z: 0.82 }, { x: 0.52, y: 0, z: 0.82 }] } },
 
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
@@ -141,6 +163,20 @@ export const MODELS = {
   fishing_boat: { w: 2.9, d: 8, h: 5.1, solid: false, anchors: { stand: [{ x: -0.6, y: 0.43, z: 1.2 }, { x: 0.6, y: 0.43, z: 2.2 }] } },
   ferry: { w: 6.2, d: 18.6, h: 6.2, solid: false },
   handcart: { w: 1.4, d: 3.1, h: 1.1, solid: false },
+
+  // What the town builds together, and what stands around while it does.
+  library: { w: 11, d: 5.4, h: 8.6, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 2.9 }] } },
+  /** Its deck is at height 0, and people walk along z. */
+  bridge_span: { w: 2.9, d: 5.5, h: 1.2, solid: false },
+  /** Climbs one metre towards +z, up to height 0. */
+  bridge_ramp: { w: 3.7, d: 3.4, h: 3.7, solid: false },
+  sky_tower_base: { w: 10, d: 10, h: 5, solid: true },
+  sky_tower_floor: { w: 8.6, d: 8.6, h: 3.4, solid: true },
+  sky_tower_top: { w: 7.6, d: 7.6, h: 5, solid: false },
+  scaffold: { w: 2.4, d: 0.9, h: 2, solid: false },
+  trestle: { w: 1.7, d: 0.6, h: 0.9, solid: false },
+  stone_blocks: { w: 1.8, d: 1.5, h: 0.9, solid: false },
+  plaque: { w: 2.7, d: 0.8, h: 2.2, solid: false },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
