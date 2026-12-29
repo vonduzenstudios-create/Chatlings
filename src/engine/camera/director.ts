@@ -19,7 +19,7 @@ import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
 import { ElbowRoom } from './elbowRoom';
-import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, type ArenaPart } from './arenaShots';
+import { archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
@@ -394,7 +394,7 @@ export class Director {
     if (this.status.game) return this.gameOpening(part);
     if (battle) {
       const star = part === 'arena-taken' || part === 'arena-landing' ? this.feed.people[battle.star!] : null;
-      const there = battle.phase === 'drop';
+      const there = battle.phase === 'drop' || part === 'arena-call';
       const coming = part === 'arena-ship';
       return {
         kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
@@ -832,10 +832,11 @@ export class Director {
     const { random } = this.around;
     const { storm } = this.status.battle!;
     const circle = storm ? circleAt(storm, this.feed.time + 3) : { x: 0, z: 0, r: 40 };
-    const above = op.shot?.kind !== 'island-above' && random() < 0.4;
+    const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind && (k !== 'island-stands' || circle.r > 24));
+    const kind = kinds[Math.floor(random() * kinds.length)];
     return {
-      kind: above ? 'island-above' : 'aerial-island', subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,
-      rig: islandRig(random, circle, above), place: () => ISLAND_NAME,
+      kind, subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,
+      rig: kind === 'island-stands' ? standsRig(random, circle) : islandRig(random, circle, kind === 'island-above'), place: () => ISLAND_NAME,
       caption: () => {
         const { battle } = this.status;
         return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still standing` : '';
