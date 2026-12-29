@@ -127,6 +127,8 @@ const rough = (x: number, z: number) => (Math.sin(x * 0.31 + 1) * Math.cos(z * 0
 
 /** The ground of the mountain, where `h` is what it would be without the hill. Everything near the run is made here. */
 export function cheeseMountain(x: number, z: number, h: number): number {
+  // The rest of the world asks as well, and very often.
+  if (z > BOX.z1 || x < BOX.x0 || x > BOX.x1) return h;
   const top = Math.hypot(x - CASTLE.x, z - CASTLE.z), low = Math.hypot(x - BOWL.x, z - BOWL.z), n = rough(x, z);
   if (top < CASTLE.r + 22) h = mix(72, h, smooth(CASTLE.r, CASTLE.r + 13, top + n * 3));
   if (low < BOWL.outer + 30) h = mix(8, h, smooth(BOWL.outer + 4, BOWL.outer + 28, low + n * 3));

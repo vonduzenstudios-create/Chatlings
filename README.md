@@ -91,14 +91,6 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 
 **The gauntlet** (`!gauntlet`) is an obstacle course in the sea at Wallop Bay, on the coast road between town and Saltmere. It stands there all the time, and people walk there: giant mallets, slapping fish, bridges that turn over, giant bouncers, and a slope full of butter with a bell at the top. `src/engine/games/gauntlet/course.ts` has the measurements and works out from the time alone where every moving part is, so the simulation, the camera and the drawing agree on what hits whom. Three, five or seven of its lanes are open, depending on the crowd. `gauntlet.ts` has the rules, with the numbers at the top. How long a round takes goes mostly by the butter: it wears off as people slide down (`BUTTERY`, `WIPED` and `WIPES_OFF`), so sooner or later somebody gets up there.
 
-## Full stands
-
-`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
-
-- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
-- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
-- `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
-
 ## The arena
 
 `!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
@@ -111,6 +103,14 @@ An event that is too far away to walk to is reached by bus. Those who enter walk
 - Whoever is knocked out leaves under balloons and lands in town by parachute.
 - Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
 - Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+
+## Full stands
+
+`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
+
+- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
+- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
+- `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
 
 ## Levels
 

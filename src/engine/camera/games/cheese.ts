@@ -111,7 +111,7 @@ function atTheLine(s: Surroundings, ids: number[]): Rig {
     move(t, dt, out) {
       lead += (place() - lead) * softly(dt, 0.5);
       const near = Math.min(HILL.finish - 3, lead);
-      const eye = Math.min(HILL.finish + 12.5, Math.max(HILL.finish - 12, lead + 21));
+      const eye = Math.min(HILL.finish + 12.5, lead + 15);
       set(out.eye, at(eye, -3.2 + t * 0.12, 2.2));
       set(out.at, at(near, -0.4, 1.9));
       out.fov = mix(46, 40, Math.min(1, (HILL.finish - 3 - near) / 20));
@@ -143,7 +143,18 @@ function helicopter(g: GameStatus, s: Surroundings, behind: boolean): Rig {
   };
 }
 
-/** Stands below an arch, or down in the bowl, and lets the whole race come through. */
+/** From behind, through the lower arch into the bowl, with the mousetrap at the end of it. The way below that arch is too steep to see anybody coming from there. */
+function intoTheBowl(gate: number): Rig {
+  return {
+    move(t, _dt, out) {
+      set(out.eye, at(gate - 25 + t * 1.3, -4 + t * 0.3, 8.5 - t * 0.2));
+      set(out.at, at(gate + 28, 0, 5));
+      out.fov = 50;
+    },
+  };
+}
+
+/** Stands below the upper arch, and lets the whole race come through. */
 function through(g: GameStatus, s: Surroundings, gate: number, below: number): Rig {
   const { front, lead } = factsOf(g);
   let look = Math.min(gate, lead);
@@ -287,7 +298,7 @@ export const cheeseCamera: GameCamera = {
   wide(g, s) {
     const { lead } = factsOf(g), arch = SPANS.find((o) => o.s - lead > 6 && o.s - lead < 32);
     return {
-      rig: arch && s.random() < 0.75 ? through(g, s, arch.s, 21) : lead > HILL.finish - 34 ? bowl() : helicopter(g, s, s.random() < 0.4), seconds: 6 + s.random() * 1.5, place: HILL.name, tagRange: 60,
+      rig: arch && s.random() < 0.75 ? (arch === SPANS[0] ? through(g, s, arch.s, 21) : intoTheBowl(arch.s)) : lead > HILL.finish - 34 ? bowl() : helicopter(g, s, s.random() < 0.4), seconds: 6 + s.random() * 1.5, place: HILL.name, tagRange: 60,
       caption: (now) => {
         const [first] = factsOf(now).front;
         const { name } = s.people[first], left = Math.round(HILL.finish - factsOf(now).lead);
