@@ -21,6 +21,7 @@ import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
+import { closeCallRig, valleyRig } from './royaleShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
@@ -135,7 +136,7 @@ class Operator {
     this.pose.up!.set(0, 1, 0);
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
-    if (groundsAt(pose.eye.x, pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, bulky, fresh, dt);
+    if (groundsAt(pose.eye.x, pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, pose.at, bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
     camera.up.copy(pose.up!);
@@ -163,6 +164,9 @@ export class Director {
   /** What is on it that a camera could end up inside of. */
   private bulky: readonly Bulk[] = [];
   private crates = '';
+  /** Everything in the way of a camera, and which part of it `around` holds now. */
+  private all: Blocker[] = [];
+  private near = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
   /** Titles that a game has already had on screen, and when that game began. */
@@ -224,12 +228,22 @@ export class Director {
     const key = big.map((s) => s.id).join();
     if (key === this.crates) return;
     this.crates = key;
-    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
-    this.around.blockers = [...this.blockers, ...this.scenery, ...big.map(({ kind, x, z }) => {
-      const h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
+    this.near = '';
+    this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2.4 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
+    const racks = big.map(({ kind, x, z }) => {
+      const wide = kind === 'armoury' ? 1.4 : 0.8, h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
       // Smaller than they are, or everyone reaching into one would count as hidden.
-      return { x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, h: groundHeight(x, z) + h };
-    })];
+      return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
+    });
+    this.around.blockers = this.all = [...this.blockers, ...this.scenery, ...racks];
+  }
+
+  /** Among the thousands of rocks and trees of a large island, only those near the subject are worth asking about. */
+  private lookNear(at: { x: number; z: number } | undefined) {
+    const cell = 12, key = at && this.grounds.cliffs ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
+    if (key === this.near && this.around.blockers !== this.blockers) return;
+    this.near = key;
+    this.around.blockers = !key ? this.all : this.all.filter((b) => b.x1 > at!.x - 58 && b.x0 < at!.x + 58 && b.z1 > at!.z - 58 && b.z0 < at!.z + 58);
   }
 
   // --- When to cut --------------------------------------------------------
@@ -281,6 +295,7 @@ export class Director {
   private watchTheView(op: Operator, dt: number) {
     const { shot, pose } = op;
     if (!shot!.subjects.length) return;
+    this.lookNear(this.feed.people[shot!.subjects[0]]);
     op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
   }
 
@@ -427,6 +442,7 @@ export class Director {
       const star = part === 'arena-taken' || part === 'arena-landing' ? this.feed.people[battle.star!] : null;
       const there = battle.phase === 'drop' || part === 'arena-call';
       const coming = part === 'arena-ship';
+      if (star) this.lookNear(battle.mark ?? star);
       return {
         kind: part, subjects: star ? [star.id] : [], seconds: 99, weight: 100, wide: !star, tagRange: there ? 90 : 60, opening: part,
         rig: arenaRig(part as ArenaPart, this.around, battle, () => airshipAt(this.status.airship, this.feed.time)),
@@ -722,7 +738,7 @@ export class Director {
     const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
     const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
     // These two are filmed in a way that only suits what they were doing.
-    if ((shot!.story === 'shoot' || shot!.story === 'chase') && mine?.kind !== shot!.story) return true;
+    if ((shot!.story === 'shoot' || shot!.story === 'chase' || shot!.story === 'close-call') && mine?.kind !== shot!.story) return true;
     return !!best && best.score > (mine?.score ?? 0) + BETTER;
   }
 
@@ -751,6 +767,8 @@ export class Director {
       // Neither of them likes the same thing twice in a row.
       .map((s) => ({ s, worth: s.score * (which === ALT && s.kind === 'duel' ? 0.6 : 1) - (s.kind === op.shot?.story ? 16 : 0) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + random() * 10 }))
       .sort((a, b) => b.worth - a.worth);
+    // Nothing much is going on yet, so there is time for the land.
+    if (which === MAIN && this.grounds.cliffs && left > 12 && !op.shot?.wide && (ranked[0]?.s.score ?? 0) < 44 && random() < 0.4) return this.islandShot(op);
     for (const { s } of ranked.slice(0, 5)) {
       const shot = this.pairShot(s) ?? this.personShot(op, s.subjects.slice(0, 1), () => this.latest(s), s.score);
       if (shot) return { ...shot, story: s.kind };
@@ -761,6 +779,11 @@ export class Director {
   /** Two people in one picture, in the way that suits what they are up to. */
   private pairShot(s: Spot): Shot | null {
     if (s.subjects.length < 2) return null;
+    this.lookNear(this.feed.people[s.subjects[0]]);
+    if (s.kind === 'close-call') {
+      const rig = closeCallRig(this.around, s.subjects);
+      return rig && { kind: 'close-call', subjects: s.subjects, rig, seconds: 7 + this.around.random() * 3, weight: s.score, place: () => this.grounds.name, caption: () => this.latest(s), tagRange: 70, wide: false };
+    }
     const rig = s.kind === 'shoot' ? archerRig(this.around, s.subjects) : s.kind === 'chase' ? chaseRig(this.around, s.subjects) : null;
     const caption = () => this.latest(s);
     if (!rig) return this.duelShot(s.subjects, caption, s.score);
@@ -775,6 +798,7 @@ export class Director {
   }
 
   private duelShot(ids: number[], caption: () => string, weight: number, always = false): Shot | null {
+    this.lookNear(this.feed.people[ids[0]]);
     const rig = duelRig(this.around, ids, always);
     return rig && { kind: 'duel', subjects: ids, rig, seconds: 9 + this.around.random() * 4, weight, place: () => this.grounds.name, caption, tagRange: 26, wide: false };
   }
@@ -867,20 +891,35 @@ export class Director {
     return which === MAIN ? wide() : null;
   }
 
+  /** The circle that most of the fighters are in. */
+  private crowded(): Circle {
+    const all = this.feed.people.filter((p) => p.health !== null && p.inEvent && p.visible && p.pose !== 'down');
+    if (!all.length) return this.status.battle!.field;
+    const x = all.reduce((sum, p) => sum + p.x, 0) / all.length, z = all.reduce((sum, p) => sum + p.z, 0) / all.length;
+    const far = all.map((p) => Math.hypot(p.x - x, p.z - z)).sort((a, b) => a - b);
+    return { x, z, r: Math.max(12, far[Math.floor((far.length - 1) * 0.8)] + 4) };
+  }
+
   /** All of the battlefield, so people can see who is left and where the storm is. */
   private islandShot(op: Operator): Shot {
     const { random } = this.around;
     const { storm } = this.status.battle!;
-    const circle = storm ? circleAt(storm, this.feed.time + 3) : { x: 0, z: 0, r: 40 };
+    const circle = storm ? circleAt(storm, this.feed.time + 3) : this.crowded();
+    const standing = () => {
+      const { battle } = this.status;
+      return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still standing` : '';
+    };
+    const { wild } = venueOf(this.status.battle!.venue);
+    if (wild && circle.r > 40 && op.shot?.kind !== 'island-flight' && random() < 0.6) {
+      const seconds = 7 + random() * 2, flight = valleyRig(random, this.grounds, wild, circle, seconds);
+      if (flight) return { kind: 'island-flight', subjects: [], seconds, weight: 20, wide: true, tagRange: 60, rig: flight, place: () => this.grounds.name, caption: () => `${standing()}. This is ${wild.nameOf(op.pose.at)}` };
+    }
     const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind && (k !== 'island-stands' || (circle.r > 24 && this.grounds === ISLAND)));
     const kind = kinds[Math.floor(random() * kinds.length)];
     return {
       kind, subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,
-      rig: kind === 'island-stands' ? standsRig(random, circle) : islandRig(random, circle, kind === 'island-above'), place: () => this.grounds.name,
-      caption: () => {
-        const { battle } = this.status;
-        return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still standing` : '';
-      },
+      rig: kind === 'island-stands' ? standsRig(random, circle) : islandRig(random, circle, kind === 'island-above', this.grounds.cliffs ? 240 : 140), place: () => this.grounds.name,
+      caption: standing,
     };
   }
 
@@ -908,6 +947,7 @@ export class Director {
     const s = this.around;
     const { random } = s;
     const p = this.feed.people[ids[0]];
+    this.lookNear(p);
     const seconds = 8 + random() * 5;
     if (p.aboard !== null) {
       const rig = deckRig(s, this.chart, p.id, this.feed.others, { seconds });

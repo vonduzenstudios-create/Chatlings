@@ -1,44 +1,9 @@
 import type { Clip } from '../../shared';
 import { SNEAK, STATUES } from '../catalogue';
-import type { Mood } from './body';
+import { clamp, type ClipInfo, cos, type Key, key, sin, soft, TAU } from './clipKit';
+import { FIGHTING } from './fighting';
 import { BOWL, ROD_TILT } from './held';
 import { B, BONES, HIP_Y, Pose, Solver } from './rig';
-
-/**
- * Every animation, written as a pose for each moment. `u` runs from 0 to 1 over the clip and `t` is seconds.
- * Looping clips must end where they start. Hands and feet given as points are in metres from the person's feet.
- */
-export interface ClipInfo {
-  seconds: number;
-  /** Plays once and holds the last frame. */
-  once?: boolean;
-  mood: Mood;
-  /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs';
-  /** The hands are busy or the item would look wrong, so what they hold is put away. */
-  empty?: boolean;
-  pose(p: Pose, u: number, t: number): void;
-}
-
-const TAU = Math.PI * 2;
-const sin = (u: number, turns = 1, shift = 0) => Math.sin((u * turns + shift) * TAU);
-const cos = (u: number, turns = 1, shift = 0) => Math.cos((u * turns + shift) * TAU);
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const soft = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
-
-type Key = readonly [at: number, value: number, how?: 'fast' | 'slow' | 'line'];
-/** Value at u along a list of moments. `fast` arrives with a snap, `slow` starts gently and speeds up. */
-function key(u: number, ks: readonly Key[]): number {
-  if (u <= ks[0][0]) return ks[0][1];
-  for (let i = 1; i < ks.length; i++) {
-    const [b, vb, how] = ks[i], [a, va] = ks[i - 1];
-    if (u > b) continue;
-    let x = (u - a) / (b - a);
-    x = how === 'fast' ? 1 - (1 - x) ** 3 : how === 'slow' ? x ** 2.4 : how === 'line' ? x : soft(x);
-    return va + (vb - va) * x;
-  }
-  return ks[ks.length - 1][1];
-}
 
 /** Eyes close for a moment at each of these times. */
 function blink(p: Pose, t: number, at: number[]) {
@@ -152,6 +117,7 @@ function handsIn(clip: AnyClip, u: number) {
 export type AnyClip = Clip | 'doze';
 
 export const CLIPS: Record<AnyClip, ClipInfo> = {
+  ...FIGHTING,
   doze: {
     seconds: 4, mood: 'calm',
     pose(p, u) {
@@ -300,41 +266,6 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       // Hold the rod at a fixed slope whatever the arm does.
       aimHeld(p, ROD_TILT - nibble * 0.07 + sin(u, 2) * 0.008, 0);
       blink(p, t, [1.6, 3.8, 6.9]);
-    },
-  },
-  punch: {
-    seconds: 1.5, mood: 'angry', empty: true,
-    pose(p, u) {
-      stance(p, 0.13, 0.075, 0.13);
-      const bounce = Math.abs(sin(u, 1.5)) * 0.018;
-      p.hips.dy += bounce;
-      const jab = key(u, [[0.02, 0], [0.09, 1, 'fast'], [0.16, 1], [0.3, 0], [1, 0]]);
-      const cross = key(u, [[0.3, 0], [0.38, -0.25], [0.46, 1, 'fast'], [0.54, 1], [0.72, 0], [1, 0]]);
-      p.hips.y = 0.32 - jab * 0.2 - cross * -0.1 + cross * 0.5;
-      p.chest.set(0.1 + cross * 0.08, 0.1 - jab * 0.42 + cross * 0.55, 0);
-      p.head.set(0.02, -0.4 + jab * 0.5 - cross * 1.0, 0);
-      const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-      p.handL = { x: mix(0.13, 0.03, jab), y: mix(1.06, 1.1, jab), z: mix(0.27, 0.56, jab), bend: [0.8, -0.8, -0.2] };
-      p.handR = { x: mix(-0.13, -0.02, cross), y: mix(1.04, 1.08, cross), z: mix(0.2, 0.55, Math.max(0, cross)) + Math.min(0, cross) * 0.15, bend: [-0.8, -0.8, -0.2] };
-      p.brows.dy = -0.012;
-    },
-  },
-  kick: {
-    seconds: 1.4, mood: 'angry', empty: true,
-    pose(p, u) {
-      const k = key(u, [[0.12, 0], [0.32, 0.45], [0.46, 1, 'fast'], [0.56, 1], [0.78, 0], [1, 0]]);
-      p.hips.dy = -0.05 + k * 0.03;
-      p.hips.set(-0.32 * k, 0.35 - 0.5 * k, 0);
-      p.chest.set(0.12 + 0.1 * k, -0.1 + 0.25 * k, 0);
-      p.head.set(0.1 * k, -0.25 + 0.3 * k);
-      p.stand(0.12, { z: 0.1 }, {});
-      const up = soft(k * 1.6);
-      p.footR = { x: -0.12 + 0.08 * up, y: 0.1 + 0.72 * up, z: -0.12 + (k < 0.45 ? 0.32 * (k / 0.45) : 0.32 + 0.32 * ((k - 0.45) / 0.55)) };
-      p.flatR = up > 0.05 ? null : 0;
-      p.t[B.footR].set(-0.5 * up);
-      p.arm('L', 0.9, 0.35, 1.9, 0.3);
-      p.arm('R', 0.7 - k * 0.9, 0.35 + k * 0.3, 1.7 - k * 0.7, 0.2);
-      p.brows.dy = -0.012;
     },
   },
   hammer: {
@@ -1105,19 +1036,6 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   'heave-left': { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, 1) },
   skid: { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, -1) },
   'skid-left': { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, 1) },
-  hit: {
-    seconds: 0.55, once: true, mood: 'gasp',
-    pose(p, u) {
-      const k = key(u, [[0, 0], [0.18, 1, 'fast'], [1, 0]]);
-      stance(p, 0.13, 0.03 + k * 0.05, 0.04 + k * 0.08);
-      p.root.dz = -k * 0.09;
-      p.chest.set(-0.42 * k + 0.05, 0.35 * k, 0.1 * k);
-      p.head.set(-0.35 * k, -0.3 * k, 0.12 * k);
-      p.arm('L', 0.3 + k * 0.6, 0.2 + k * 0.7, 0.6);
-      p.arm('R', 0.2 + k * 0.4, 0.2 + k * 0.8, 0.7);
-      p.eyes.sy = 1 - k * 0.8;
-    },
-  },
   'knocked-down': {
     seconds: 1.1, once: true, mood: 'gasp', empty: true,
     pose(p, u) {

@@ -1,8 +1,9 @@
 import { MAX_SKILL, PLACE_NAMES, PRIORITY, type GameBoard, type Skill } from '../../../shared';
 import { BEAST, type BeastClip } from '../../../models/catalogue';
-import { BLOWS } from '../../arena/battle';
+import { SWING } from '../../arena/battle';
+import { fistsOf, MOVES, nextMove } from '../../fight/moves';
 import { SHOTS } from '../../arena/weapons';
-import { between, pick, pickWeighted } from '../../sim/rng';
+import { between, pickWeighted } from '../../sim/rng';
 import { landsCharge, summonToCharge, THROW_TAKES } from '../../taming/summons';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
@@ -528,9 +529,9 @@ export class BeastAttack implements Game {
         if (off > LIMB_R + 0.75) this.go(d, limb.x, limb.z, d.legs, dt, LIMB_R + 0.6);
         if (far(c, limb) <= LIMB_R + 0.95) {
           p.speed = 0;
-          const how = !p.held ? pick(random, ['punch', 'kick'] as const) : 'swing';
-          this.set(d, 'strike', time + BLOWS[how].takes);
-          d.landsAt = time + BLOWS[how].lands;
+          const how = !p.held ? nextMove(fistsOf(c), random) : 'swing';
+          this.set(d, 'strike', time + (how === 'swing' ? SWING : MOVES[how]).takes);
+          d.landsAt = time + (how === 'swing' ? SWING.lands : MOVES[how].lands.at(-1)!);
           p.pose = how;
         } else if (time >= d.until) this.set(d, 'ready', time + random());
         break;
@@ -663,7 +664,7 @@ export class BeastAttack implements Game {
         }
         if (time < d.until) break;
         p.pose = p.pose === 'cheer' || random() < 0.7 ? (p.held ? 'swing' : 'punch') : 'cheer';
-        const { takes, lands } = p.pose === 'cheer' ? { takes: 1.2, lands: 0 } : BLOWS[p.pose as 'swing' | 'punch'];
+        const { takes, lands } = p.pose === 'cheer' ? { takes: 1.2, lands: 0 } : p.pose === 'swing' ? SWING : { takes: MOVES.punch.takes, lands: MOVES.punch.lands[1] };
         // A new swing starts only when the pose changes, so they catch their breath in between.
         d.until = time + takes;
         d.landsAt = lands ? time + lands : 0;

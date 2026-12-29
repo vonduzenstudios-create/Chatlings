@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
+import type { Activity, Appearance, FightStyle, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
@@ -90,6 +90,10 @@ export interface Character {
   /** Metres per second. It grows with Running: `Sim.hasten` works it out from the pace they were born with. */
   walkSpeed: number;
   stroll: number;
+  /** Seconds they have walked in their life. Good for the legs, see `legsOf`. */
+  walked: number;
+  /** How they fight, as everybody can see. `Sim.settleStyle` works it out from what they do all day. */
+  style: FightStyle;
   /** What the people around them make them do: a part of their normal speed, metres to the right of their route, and waiting behind someone. */
   pace: number;
   /** How many times faster than their normal walk they are going. */

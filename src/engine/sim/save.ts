@@ -60,7 +60,7 @@ export interface SavedTown {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor', 'walked'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
 const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true, ride: true };

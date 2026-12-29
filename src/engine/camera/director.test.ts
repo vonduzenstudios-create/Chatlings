@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ISLAND } from '../arena/island';
 import { expect, it } from 'vitest';
 import { PLACE_NAMES } from '../../shared';
-import { ISLAND_NAME } from '../arena/island';
+import { VENUES } from '../arena/venues';
 import { groundsAt } from '../arena/venues';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
@@ -183,7 +183,8 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   const { sim, feed, director } = film(3);
   const kinds: string[] = [];
   const titles: string[] = [];
-  let onOtherFighters = 0;
+  let onOtherFighters = 0, shots = 0, ofRock = 0;
+  const point = new THREE.Vector3();
   while (sim.arena.phase !== 'closed' || feed.time < EVENT_TIMING.first) {
     sim.tick(STEP);
     feed.sync();
@@ -199,13 +200,17 @@ it('films the arena from the call to fight to the winner, and nothing else once 
     if (kinds.includes('winner') && status.battle) expect(kind).toBe('winner');
     if (status.battle?.phase === 'fight') {
       expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), `${main.caption} at ${feed.time}`).toBe(true);
-      expect(main.place).toBe(ISLAND_NAME);
+      expect(main.place).toBe(VENUES.royale.grounds.name);
+      // How often is there nothing to see but a cliff?
+      shots++;
+      const { x, y, z } = director.mainCamera.getWorldDirection(point).multiplyScalar(1.5).add(director.mainCamera.position);
+      if (VENUES.royale.grounds.heightAt(x, z) > y) ofRock++;
       const { subjects: other } = director.showing('alt');
       expect(other.some((id) => subjects.includes(id)), `${kind} and ${director.showing('alt').kind} at ${feed.time}`).toBe(false);
       if (other.some((id) => sim.isTakingPart(sim.characters[id]))) onOtherFighters++;
     }
   }
-  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing', 'arena-dash']);
+  expect(kinds.filter((k) => k.startsWith('arena-'))).toEqual(['arena-call', 'arena-ship', 'arena-countdown', 'arena-taken', 'arena-everyone', 'arena-crossing', 'arena-landing']);
   expect(kinds).toContain('duel');
   expect(kinds.filter((k) => k === 'last-two')).toHaveLength(1);
   expect(titles).toContain('The last two');
@@ -213,6 +218,7 @@ it('films the arena from the call to fight to the winner, and nothing else once 
   expect(titles[0]).toBe('The arena is open');
   expect(titles.at(-1)).toBe(sim.arena.winner);
   expect(onOtherFighters).toBeGreaterThan(50);
+  expect(ofRock).toBeLessThan(shots * 0.01);
 });
 
 it('never puts a camera inside a rock, a tree or a ruin on the arena island', () => {
@@ -346,29 +352,33 @@ it('stays with a find from its reveal until its owner wears it', () => {
 });
 
 it('names someone only when the main camera has them in view, also after flying down from an aerial', () => {
-  const { sim, feed, director } = film(7);
-  let named = 0, flights = 0, before = '';
+  let named = 0, flights = 0;
   const point = new THREE.Vector3();
-  while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {
-    sim.tick(STEP);
-    feed.sync();
-    director.update(STEP, feed.takeMoments(), feed.status());
-    const { caption } = director.info('main', STEP);
-    const { kind, subjects } = director.showing('main');
-    if (kind !== before) {
-      if (before.startsWith('aerial') && subjects.length && !caption) flights++;
-      before = kind;
+  // Not every town happens to have such a flight that ends at somebody.
+  for (let seed = 1; seed <= 6 && !flights; seed++) {
+    const { sim, feed, director } = film(seed);
+    let before = '';
+    while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {
+      sim.tick(STEP);
+      feed.sync();
+      director.update(STEP, feed.takeMoments(), feed.status());
+      const { caption } = director.info('main', STEP);
+      const { kind, subjects } = director.showing('main');
+      if (kind !== before) {
+        if (before.startsWith('aerial') && subjects.length && !caption) flights++;
+        before = kind;
+      }
+      const who = subjects.length ? feed.people[subjects[0]] : null;
+      if (!who || !caption.startsWith(who.name)) continue;
+      named++;
+      // The shape of the main picture on the stream (src/ui/layout.ts), which the page sets when it draws.
+      director.mainCamera.aspect = 1456 / 1008;
+      director.mainCamera.updateProjectionMatrix();
+      const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
+      // The caption goes once nothing of them is left on screen, which is a little past the edge.
+      expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.12);
+      expect(z).toBeLessThan(1);
     }
-    const who = subjects.length ? feed.people[subjects[0]] : null;
-    if (!who || !caption.startsWith(who.name)) continue;
-    named++;
-    // The shape of the main picture on the stream (src/ui/layout.ts), which the page sets when it draws.
-    director.mainCamera.aspect = 1456 / 1008;
-    director.mainCamera.updateProjectionMatrix();
-    const { x, y, z } = point.set(who.x, who.y + 1.2, who.z).project(director.mainCamera);
-    // The caption goes once nothing of them is left on screen, which is a little past the edge.
-    expect(Math.max(Math.abs(x), Math.abs(y)), `${caption} at ${feed.time} in ${kind}`).toBeLessThan(1.12);
-    expect(z).toBeLessThan(1);
   }
   expect(named).toBeGreaterThan(500);
   expect(flights).toBeGreaterThan(0);

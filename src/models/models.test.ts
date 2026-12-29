@@ -14,6 +14,8 @@ import { motion } from './people/motion';
 import { B, BONES, Pose, Solver } from './people/rig';
 import { BEARD_STYLES, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, LOOKS, withFeatures } from './people/looks';
 import { PUT_AWAY, SHAPES } from './people/wardrobe';
+import { FIGHTING, type FightClip } from './people/fighting';
+import { MOVES, type Move, type MoveId } from '../engine/fight/moves';
 import { PLANS } from '../engine/sim/projects';
 import { SITES, towerFloor } from '../engine/sim/sites';
 import { buildModel, WorldField } from './world/field';
@@ -120,6 +122,42 @@ describe('people', () => {
         for (let f = 0; f < frames; f++) {
           const next = once ? (f + 1) / frames : ((f + 1) % frames) / frames;
           expect(furthest(joints(clip, f / frames), joints(clip, next)), `${clip} at frame ${f}`).toBeLessThan(sudden[clip] ?? 0.14);
+        }
+      }
+    });
+    it('touches the other one at the moment that a blow lands', () => {
+      const up = new THREE.Vector3(0, 1, 0);
+      // How far ahead of somebody's middle their chin, belly and toes are, on guard.
+      const front = { head: 0.2, gut: 0.12, legs: 0.2 }, height = { head: [1, 1.6], gut: [0.55, 1.1], legs: [0, 0.2] };
+      for (const [id, move] of Object.entries(MOVES) as [MoveId, Move][]) {
+        expect(FIGHTING[id].seconds, id).toBe(move.takes);
+        for (const at of move.lands) {
+          const p = joints(id, at / move.takes);
+          const past = (b: number, by: number) => p[b].clone().addScaledVector(up.clone().applyQuaternion(solver.rot[b]), by);
+          const tips = id === 'headbutt' ? [past(B.head, 0.29).add(new THREE.Vector3(0, 0, 0.27))] : move.with === 'body' ? [p[B.armL].clone().add(new THREE.Vector3(0, 0, 0.1))]
+            : move.with === 'foot' ? [past(B.footL, -0.1), past(B.footR, -0.1)] : [past(B.handL, -0.1), past(B.handR, -0.1)];
+          const tip = tips.reduce((a, b) => (a.z > b.z ? a : b));
+          expect(Math.abs(tip.z + front[move.at] - move.near), `${id} at ${at} s reaches ${tip.z.toFixed(2)} m`).toBeLessThan(0.07);
+          expect(Math.abs(tip.x), id).toBeLessThan(0.2);
+          expect(tip.y, id).toBeGreaterThan(height[move.at][0]);
+          expect(tip.y, id).toBeLessThan(height[move.at][1]);
+        }
+      }
+    });
+    it('begins and ends every blow on guard', () => {
+      for (const id of Object.keys(MOVES) as FightClip[]) expect(furthest(joints(id, 0), joints(id, 1)), id).toBeLessThan(0.02);
+    });
+    it('never bends a knee or an ankle the wrong way', () => {
+      const x = new THREE.Vector3(), z = new THREE.Vector3(), q = new THREE.Quaternion();
+      for (const clip of [...Object.keys(FIGHTING), 'walk', 'run', 'haul-out', 'sneak'] as AnyClip[]) for (let u = 0; u <= 1; u += 0.02) {
+        joints(clip, u);
+        for (const [hip, thigh, shin, foot] of [[B.hips, B.thighL, B.shinL, B.footL], [B.hips, B.thighR, B.shinR, B.footR]]) {
+          // Seen from the hips, the front of the thigh is what faces ahead when the leg swings back down.
+          const own = q.copy(solver.rot[hip]).invert().multiply(solver.rot[thigh]), leg = z.set(0, -1, 0).applyQuaternion(own);
+          const knee = x.set(0, 0, 1).applyQuaternion(own).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(leg.clone(), new THREE.Vector3(0, -1, 0)));
+          expect(knee.z, `${clip} at ${u.toFixed(2)}, the knee`).toBeGreaterThan(0);
+          const toes = z.set(0, 0, 1).applyQuaternion(solver.rot[foot]), leaning = toes.dot(x.set(0, 0, 1).applyQuaternion(solver.rot[shin]));
+          expect(leaning, `${clip} at ${u.toFixed(2)}, the foot`).toBeGreaterThan(-0.45);
         }
       }
     });

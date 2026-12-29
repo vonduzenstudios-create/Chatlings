@@ -52,6 +52,29 @@ describe('events', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['going up', 2], ['flying to the island', 14], ['jumping out over it', 21], ['coming down', 26], ['landing', 28],
+  ])('ends a battle on the island while people are %s', { timeout: 60_000 }, (_, seconds) => {
+    const errors = vi.spyOn(console, 'error');
+    const { sim, live, order } = town(60);
+    order({ do: 'add-testers', count: 20 });
+    order({ do: 'event', id: 'arena' });
+    live(1);
+    order({ do: 'skip' });
+    live(400, () => !!sim.schedule.live);
+    live(seconds);
+    expect(sim.arena.phase).not.toBe('fight');
+    order({ do: 'stop' });
+    live(120, () => sim.arena.phase === 'won');
+    expect(sim.arena.left).toBe(1);
+    expect(sim.arena.winner).not.toBeNull();
+    live(60, () => !sim.schedule.open);
+    expect(sim.schedule.open).toBeNull();
+    live(60);
+    expect(sim.characters.filter((c) => c.arena)).toEqual([]);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('gives way to another one while people gather', () => {
     const { sim, live, order } = town();
     for (const id of ['chairs', 'arena', 'hide', 'market', 'ice']) {

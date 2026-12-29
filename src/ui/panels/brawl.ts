@@ -1,4 +1,4 @@
-import type { BrawlFighter, BrawlState, MobTeam } from '../../shared';
+import { FIGHT_STYLES, type BrawlFighter, type BrawlState, type MobTeam } from '../../shared';
 import { el, setText } from '../dom';
 import { count } from '../format';
 import { LevelBadge } from './levelBadge';
@@ -51,6 +51,7 @@ class Side {
   private readonly dot = el('span', 'tag-dot');
   private readonly badge = new LevelBadge(1);
   private readonly name = el('span', 'br-name');
+  private readonly style = el('span', 'br-style');
   private readonly numbers = [el('span', 'br-number'), el('span', 'br-number'), el('span', 'br-number')];
   private readonly stats: HTMLElement;
   private readonly orbs = new Orbs();
@@ -69,7 +70,7 @@ class Side {
     this.node = el(
       'div', `br-side is-${side}`,
       el('div', 'br-bar', this.lost, this.fill),
-      el('div', 'br-plate', el('div', 'br-who', this.badge.node, this.dot, this.name), this.mob, this.stats, this.mobStats),
+      el('div', 'br-plate', el('div', 'br-who', this.badge.node, this.dot, this.name, this.style), this.mob, this.stats, this.mobStats),
       this.move,
     );
   }
@@ -92,6 +93,8 @@ class Side {
     this.dot.style.backgroundColor = f.color ?? '';
     this.badge.show(f.level, !fresh);
     setText(this.name, f.name);
+    setText(this.style, FIGHT_STYLES[f.style].name);
+    this.style.hidden = !!m;
     [f.selfDefense, f.toughness, f.won].forEach((n, i) => setText(this.numbers[i], count(n)));
   }
 

@@ -22,10 +22,8 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far from the middle people land, and so how large the first safe circle is. */
-export const battleRadius = (entered: number) => Math.min(LARGEST, 26 + 3.4 * Math.sqrt(entered));
-/** The storm begins a little outside of that, and still in front of the wall. */
-export const LARGEST = FLOOR.r - 7;
+/** How far from the middle a weapon stand can be with its back against the wall. */
+export const AT_THE_WALL = FLOOR.r - 1.6;
 
 /** Something people walk round. */
 export interface Obstacle { x: number; z: number; r: number }

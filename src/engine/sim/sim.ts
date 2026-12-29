@@ -1,6 +1,6 @@
 import {
   amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
-  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3,
+  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -840,6 +840,9 @@ export class Sim {
     }
     let left = c.walkSpeed * c.pace * c.hurry * dt;
     c.moving = true;
+    const minute = Math.floor(c.walked / 60);
+    c.walked += dt;
+    if (Math.floor(c.walked / 60) > minute) this.settleStyle(c);
     while (left > 0 && c.route.length) {
       const next = c.route[0];
       const dx = next.x - c.baseX, dz = next.z - c.baseZ;
@@ -1526,6 +1529,7 @@ export class Sim {
     // Also from a skill that can't go any higher.
     this.earn(c, learned * XP_PER_MINUTE);
     let level = this.skill(c, s);
+    const before = level;
     if (level >= MAX_SKILL) return;
     let have = (c.progress[s] ?? 0) + learned * lessonsWith(c, s) * (c.userId ? 1 : PACE.residents);
     while (level < MAX_SKILL && have >= minutesForNext(level)) {
@@ -1538,8 +1542,18 @@ export class Sim {
       }
     }
     c.skills[s] = level;
-    if (s === 'Running') this.hasten(c);
     c.progress[s] = have;
+    if (level === before) return;
+    if (s === 'Running') this.hasten(c);
+    this.settleStyle(c);
+  }
+
+  /** What somebody does all day shows in the way they fight. Players hear about it when that changes. */
+  private settleStyle(c: Character, tell = true) {
+    const { style } = fightStyleOf((s) => this.skill(c, s), c.walked, c.userId !== null);
+    if (style === c.style) return;
+    c.style = style;
+    if (tell && c.userId && style !== 'box') this.emit(PRIORITY.milestone, 'level', [c], FIGHT_STYLES[style].now, { group: `style ${style}` });
   }
 
   /** Runners walk faster, wherever they go. */
@@ -2024,6 +2038,7 @@ export class Sim {
   profile(id: number): CharacterProfile | null {
     const c = this.characters[id];
     if (!c) return null;
+    this.settleStyle(c, false);
     const level = levelAt(c.xp);
     const known = (test: (bond: number) => boolean) => [...this.bonds[id]].filter(([, bond]) => test(bond)).map(([other]) => this.characters[other].name);
     return {
@@ -2037,7 +2052,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals },
+      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, fights: c.style,
     };
   }
 
@@ -2056,7 +2071,7 @@ export class Sim {
       temperament: { bold: roll(), patient: roll(), kind: roll(), sociable: roll() },
       skills: {}, progress: {}, xp: 0, coins: 0, banked: 0, materials: {}, pack: null, packing: null, tools: {}, makers: {},
       x: 0, y: 0, z: 0, heading: 0, habit: r(), offX: 0, offZ: 0,
-      walkSpeed: 0, stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
+      walkSpeed: 0, walked: 0, style: 'box', stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
       social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, care: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
@@ -2091,6 +2106,7 @@ export class Sim {
     }
     c.xp = residentXp(c);
     this.hasten(c);
+    this.settleStyle(c, false);
     // They have been round the town before.
     if (c.skills.Running! > 8) c.bestLap = (LAP / paceOf(c.skills.Running!)) * 1.08;
     for (const f of FISH) if (f.level <= c.skills.Fishing! && r() < 0.6) this.gather(c, f.name, 1 + Math.floor(r() * 5));
@@ -2190,6 +2206,7 @@ export class Sim {
       const before = c.home;
       const { activity, ordered } = unpack(c, saved, this.opened);
       this.hasten(c);
+      this.settleStyle(c, false);
       if (!this.world.homes.includes(c.home)) c.home = before;
       if (c.userId) c.homeless = this.time - c.bornAt <= HOUSE_AFTER;
       this.release(c);

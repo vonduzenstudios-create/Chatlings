@@ -5,16 +5,19 @@ import { Island, ISLAND } from './island';
 import { VENUES } from './venues';
 
 describe('the island', () => {
-  it('has room on the floor of the colosseum for every battle, and gives larger ones more of it', () => {
-    const r = makeRng(4);
-    let last = 0;
+  it('has weapon stands all along the wall, however many people fight', () => {
+    const field = VENUES.colosseum.field();
     for (const n of [2, 30, 100, 1000, 10_000]) {
-      const field = VENUES.colosseum.field(r, n);
-      expect(field.r).toBeGreaterThanOrEqual(last);
-      last = field.r;
-      expect(Math.hypot(field.x - ISLAND.x, field.z - ISLAND.z) + field.r, `${n} fighters`).toBeLessThan(FLOOR.r);
+      const stands = VENUES.colosseum.weapons(makeRng(4), field, n), round = stands.map((s) => Math.atan2(s.x - ISLAND.x, s.z - ISLAND.z)).sort((a, b) => a - b);
+      expect(stands.length).toBeGreaterThanOrEqual(30);
+      for (const s of stands) {
+        const d = Math.hypot(s.x - ISLAND.x, s.z - ISLAND.z);
+        expect(d, `${n} fighters`).toBeGreaterThan(FLOOR.r - 9);
+        expect(d).toBeLessThan(FLOOR.r);
+      }
+      // No large gap anywhere.
+      for (const [i, a] of round.entries()) expect((i ? a - round[i - 1] : a + Math.PI * 2 - round.at(-1)!) * FLOOR.r).toBeLessThan(45);
     }
-    expect(last).toBeGreaterThan(90);
   });
 
   it('is always the same', () => {
