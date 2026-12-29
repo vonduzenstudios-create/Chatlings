@@ -3,6 +3,7 @@ import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { hillAt, hillShare } from './cheeseHill';
 import { isleAt } from './isle';
+import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 
@@ -35,6 +36,7 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.meadow, 24),
+  onItsOwn(PLOTS.green, 30),
 ];
 
 /** Peaks: where, how high, and how far they reach. */
@@ -88,6 +90,9 @@ function mainland(x: number, z: number): number {
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
+  // So are the roads that the buses take.
+  const road = busRoadAt(x, z, 14);
+  if (road) h = lerp(road.y + GRASS, h, smooth(ROADSIDE + 1.4, 14, road.d));
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));

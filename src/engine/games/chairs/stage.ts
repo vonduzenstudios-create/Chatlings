@@ -1,10 +1,24 @@
+import { PLOTS } from '../../sim/plots';
+
 /**
- * The round stage that floats over the town square for musical chairs, and how chairs and people are laid out on it.
+ * The round stage for musical chairs, and how chairs and people are laid out on it. It lies on the lawn of Gramophone Green
+ * like a record, rolls out under everybody's feet as the game begins, and goes up like a lift with all of them on it.
  * All of it follows from two numbers, so that the rules, the cameras and the view work it out for themselves.
  */
 
-/** The middle of the stage. The top of the monument and the clock tower are well below it. */
-export const STAGE = { x: 0, y: 26, z: 8.75 };
+/** The middle of the stage, and the height that the game is played at: high enough for a fall and an umbrella. */
+export const STAGE = { x: PLOTS.green.x, y: 15, z: PLOTS.green.z + 2 };
+/** The lawn, and the stage while it lies on it. */
+export const LAWN = 0;
+const LYING = 0.35;
+/** Radius of the little round platform that always lies there. The stage rolls out over it. */
+export const DAIS = 4, DAIS_TOP = 0.3;
+
+/** How high the stage is, some seconds into a part of the game. */
+export function deckAt(part: string, age: number): number {
+  const t = part === 'rise' ? Math.min(1, Math.max(0, (age - TIMES.lifts) / TIMES.lifting)) : part ? 1 : 0;
+  return LYING + (STAGE.y - LYING) * t * t * (3 - 2 * t);
+}
 
 export interface Seat {
   /** Measured from the middle of the stage. */
@@ -134,8 +148,11 @@ export interface ChairsFacts {
 
 /** Seconds. */
 export const TIMES = {
-  /** From the ground up to the stage, with time for latecomers. */
-  rise: 9.6,
+  /** Rolling out, going up, and time for latecomers to follow under an umbrella. */
+  rise: 13.4,
+  unrolls: 1.5,
+  lifts: 2.8,
+  lifting: 5.6,
   /** Old chairs sink, people take their places, new chairs pop up. */
   set: 3.4,
   sinks: 0.45,

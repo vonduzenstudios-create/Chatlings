@@ -1,6 +1,8 @@
 import { PRIORITY, type GameBoard, type ItemId, type Skill, type Vec3 } from '../../shared';
 import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
+import type { BusRide } from '../coach/buses';
+import type { BusStopId } from '../coach/roads';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
@@ -21,7 +23,10 @@ export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net';
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
   c: Character;
-  /** The runner moves people while they are on their way there or back. The game moves whoever is `playing`. */
+  /**
+   * The runner moves people while they are on their way there or back. The game moves whoever is `playing`. `dropping` is on the
+   * last stretch after the start: down from the sky, or off a bus and running, which can take many seconds.
+   */
   task: 'coming' | 'waiting' | 'dropping' | 'playing' | 'leaving' | 'returning';
   /** When they began this task. */
   since: number;
@@ -41,6 +46,8 @@ export interface Player {
   shot?: Shot | null;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
+  /** On their way by bus, to a game out of town or back. */
+  bus?: BusRide | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
@@ -145,6 +152,11 @@ export interface GameRules {
   /** How people get back afterwards: on foot from where they are, or on a beam of light. It may depend on where each of them ended up. */
   home: 'walk' | 'beam' | ((p: Player) => 'walk' | 'beam');
   start(host: GameHost, players: Player[]): Game;
+  /**
+   * A game out of town: people come by bus and go home by bus, whatever `home` says. Everybody gets off at this stop and runs
+   * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
+   */
+  bus?: BusStopId;
 }
 
 /** What the cameras, the view and the sound need to know about a game. */

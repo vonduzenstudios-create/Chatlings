@@ -68,7 +68,7 @@ for (const c of RAILWAY) {
  * How far round the hurdles are. None stand on the last stretch, where the field lines up and sprints home, nor where
  * the railway, a street or a footpath crosses the track.
  */
-export const HURDLES = [38, 62, 108, 140, 172, 204, 256, 316, 346, 376, 406, 438, 498, 526];
+export const HURDLES = [38, 62, 97, 140, 172, 204, 256, 316, 346, 376, 406, 450, 498, 526];
 /** Metres before the line that the last of them stands. From there it is a sprint. */
 export const HOME_STRAIGHT = LAP - HURDLES[HURDLES.length - 1];
 
