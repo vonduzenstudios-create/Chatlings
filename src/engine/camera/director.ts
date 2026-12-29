@@ -831,7 +831,7 @@ export class Director {
     const { random } = this.around;
     const { storm } = this.status.battle!;
     const circle = storm ? circleAt(storm, this.feed.time + 3) : { x: 0, z: 0, r: 40 };
-    const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind);
+    const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind && (k !== 'island-stands' || circle.r > 24));
     const kind = kinds[Math.floor(random() * kinds.length)];
     return {
       kind, subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,

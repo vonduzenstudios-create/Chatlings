@@ -48,8 +48,8 @@ export function bowlEdge(up: number): number {
   return Infinity;
 }
 
-/** Where a camera sees the floor over the heads of the lower stands: how far from the middle, and how high above the floor. */
-export const seatsTop = { d: upper.r + 1.2, up: upper.y + 6.9 };
+/** Where a camera sees the floor from the last row of the lower stands: how far from the middle, and how high above the floor. */
+export const seatsTop = { d: upper.r - 1.4, up: bowlAt(upper.r - 1.4) + 0.65 };
 
 /** The ring, what guards it and what lines the avenue, for a middle at x, z. */
 export function buildColosseum(x: number, z: number, groundAt: (x: number, z: number) => number) {

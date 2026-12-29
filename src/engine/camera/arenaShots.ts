@@ -254,17 +254,18 @@ export function islandRig(random: () => number, circle: Circle, above: boolean):
   };
 }
 
-/** From among the spectators, over their heads and down to where the fight is. */
+/** From the last row of the lower stands, over everybody's heads and down to where the fight is. */
 export function standsRig(random: () => number, circle: Circle): Rig {
   const dx = circle.x - X, dz = circle.z - Z;
   const start = Math.atan2(dx, dz) + (random() - 0.5) * 1.6, turn = (random() < 0.5 ? -1 : 1) * 0.022;
   return {
     move(t, _dt, out) {
-      const a = start + turn * t, d = seatsTop.d;
-      out.eye.set(X + Math.sin(a) * d, FLOOR.y + seatsTop.up, Z + Math.cos(a) * d);
-      out.at.set(circle.x, FLOOR.y + 1, circle.z);
-      const wide = Math.atan((circle.r * 1.15) / out.eye.distanceTo(out.at)) * (360 / Math.PI);
-      out.fov = Math.min(50, Math.max(24, wide));
+      const a = start + turn * t, { d, up } = seatsTop;
+      out.eye.set(X + Math.sin(a) * d, FLOOR.y + up, Z + Math.cos(a) * d);
+      // Down far enough to have the people in the rows below in the picture.
+      const far = Math.hypot(circle.x - out.eye.x, circle.z - out.eye.z);
+      out.at.set(circle.x, out.eye.y - far * 0.27, circle.z);
+      out.fov = 52;
     },
   };
 }

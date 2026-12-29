@@ -181,7 +181,7 @@ const FLOORS: Record<Land, { colors: THREE.Color[]; lie: readonly [number, numbe
   sands: { colors: [C('#ecc879'), C('#f5d88f'), C('#dfb465')], lie: [0, 0.8] },
   wilds: { colors: [C('#6ba64c'), C('#83bb57'), C('#4f8d42')], lie: [1, 1.35] },
   frost: { colors: [C('#dcecf5'), C('#f2f8fb'), C('#bcdcec')], lie: [0, 1] },
-  ashes: { colors: [C('#4d4548'), C('#5e5353'), C('#39343a')], lie: [0, 0.3] },
+  ashes: { colors: [C('#675c5d'), C('#776a68'), C('#524a4f')], lie: [0, 0.24] },
 };
 const FLAGSTONES = [C('#d9c69c'), C('#cbb68a'), C('#e4d4ae')], KERBSTONE = C('#a8926a');
 
