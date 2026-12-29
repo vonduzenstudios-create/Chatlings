@@ -1,4 +1,5 @@
 import type { TickerLine } from '../shared';
+import { seatAt } from './fair/rides';
 import type { Person, TownFeed, TownStatus } from './feed';
 import { type Attitude, onShip } from './sea/charts';
 import { attitudeById, STRANGERS } from './sea/fight';
@@ -112,8 +113,12 @@ export class RemoteFeed implements TownFeed {
     return Math.max(0, this.time - before);
   }
 
-  /** Ships take everybody along who is aboard. */
+  /** Ships take everybody along who is aboard, and so do the rides at Whirligig Pier. */
   private carry() {
+    for (const p of this.people) if (p?.seat) {
+      const { x, y, z, yaw } = seatAt(p.seat, this.time);
+      Object.assign(p, { x, y, z, yaw });
+    }
     const { sea } = this.latest, where = new Map<number, Attitude | null>();
     if (!sea.ships.length) return;
     for (const list of [this.people, this.others]) for (const p of list) {

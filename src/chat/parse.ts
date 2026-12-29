@@ -24,6 +24,7 @@ const ALIASES: Record<string, CommandName> = {
   sleep: 'home', rest: 'home',
   fight: 'arena',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
+  rides: 'ride', riding: 'ride', coaster: 'ride', rollercoaster: 'ride', park: 'ride', themepark: 'ride', amusementpark: 'ride', carousel: 'ride', ferriswheel: 'ride', whirligig: 'ride', fair: 'ride',
   defence: 'defend', defense: 'defend', beast: 'defend',
 };
 

@@ -22,6 +22,8 @@ import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
 import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim } from './sim/sim';
+import { seatOf } from './fair/fair';
+import type { Seat } from './fair/rides';
 import { QUENCH } from './sim/smithing';
 import type { ProjectStatus } from './sim/projects';
 import type { Felled } from './sim/woodland';
@@ -52,7 +54,9 @@ export type Pose =
   /** In games. */
   | GamePose
   /** In the cheese roll: head over heels, and on the belly. */
-  | 'tumble' | 'slide';
+  | 'tumble' | 'slide'
+  /** On the rides at Whirligig Pier: hands up, holding on tight, and on a wooden horse. */
+  | 'whee' | 'grip' | 'astride';
 
 /** One person as the cameras and the renderer see them. */
 export interface Person {
@@ -67,6 +71,8 @@ export interface Person {
   /** The ship they are on, and where on it, in the ship's own terms. Null on land and in the water. */
   aboard: number | null;
   deck: { x: number; y: number; z: number; yaw: number } | null;
+  /** Their seat on a ride at Whirligig Pier, which says where they are at any time. */
+  seat: Seat | null;
   /** Metres per second right now. */
   speed: number;
   pose: Pose;
@@ -185,7 +191,7 @@ export class LocalFeed implements TownFeed {
       const f = c.arena, m = c.game, v = f || m ? null : c.voyage;
       p.aboard = v?.aboard ? v.ship.id : null;
       p.deck = v?.aboard ? { x: v.x, y: v.y, z: v.z, yaw: v.yaw } : null;
-      p.speed = f ? f.speed : m ? m.speed : v ? v.speed : c.brawl ? c.brawl.speed : c.care ? c.care.speed : c.sneak && !c.social ? c.sneak.speed : c.run && !c.social ? c.run.speed : c.taming && !c.social && !c.show ? c.taming.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
+      p.speed = f ? f.speed : m ? m.speed : v ? v.speed : c.brawl ? c.brawl.speed : c.care ? c.care.speed : c.sneak && !c.social ? c.sneak.speed : c.run && !c.social ? c.run.speed : c.taming && !c.social && !c.show ? c.taming.speed : c.fun && !c.moving && !c.social ? c.fun.speed : c.moving ? c.walkSpeed * c.pace * c.hurry : 0;
       // Putting words together is slow for a crowd, so only do it when something has changed.
       const g = c.gear;
       const pose = poseOf(c, this.sim);
@@ -196,7 +202,7 @@ export class LocalFeed implements TownFeed {
       const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.shot?.at}`;
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
-      const key = `${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${g.held}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
       p.name = c.name; p.color = c.color; p.level = level; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c); p.inEvent = inEvent;
@@ -205,6 +211,7 @@ export class LocalFeed implements TownFeed {
       // Fighters hold what they found on the island. Their own things wait at home.
       p.gear = f ? { ...g, held: f.weapon } : m && m.held !== undefined ? { ...g, held: m.held } : b?.task === 'fighter' ? { ...g, held: null } : { ...g };
       p.show = c.show;
+      p.seat = seatOf(c);
       // Whoever is called away to an event leaves their pack somewhere safe.
       p.pack = c.pack && !f && !m && !b && (v ? v.task !== 'aboard' || this.sim.sea.fight?.ship !== v.ship : !c.care && this.sim.packs.carries(c)) ? c.pack.goods : null;
       p.appearance = { ...c.appearance };
@@ -318,7 +325,7 @@ function arenaState({ phase, left, entered, storm, knockouts, winner }: Arena, t
 
 function newPerson(c: Character): Person {
   return {
-    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, speed: 0,
+    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, speed: 0,
     pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: { ...c.appearance }, gear: { ...c.gear }, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
@@ -333,7 +340,7 @@ function stranger(id: number): Person {
   };
 }
 
-function poseOf(c: Character, { time, woodland, packs, sea }: Sim): Pose {
+function poseOf(c: Character, { time, woodland, packs, sea, fair }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
   if (c.voyage) return c.voyage.pose;
@@ -350,6 +357,7 @@ function poseOf(c: Character, { time, woodland, packs, sea }: Sim): Pose {
   if (c.sneak && (time >= c.cheerUntil || c.sneak.speed || c.sneak.task !== 'waiting')) return c.sneak.pose;
   if (c.taming && (time >= c.cheerUntil || c.taming.task !== 'waiting')) return c.taming.pose;
   if (c.run && (time >= c.cheerUntil || c.run.stage !== 'rest')) return c.run.pose;
+  if (c.fun && (time >= c.cheerUntil || c.fun.stage !== 'line')) return fair.poseOf(c.fun);
   if (time < c.cheerUntil) return 'cheer';
   if (c.summon && !c.summon.caught && c.summon.until > time + 1 && time < c.summon.at + THROW_TAKES) return 'throw';
   if (c.phase === 'going') return 'stand';

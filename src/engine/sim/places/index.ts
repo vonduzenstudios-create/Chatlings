@@ -7,6 +7,7 @@ import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
 import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
+import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildScrapyard } from './scrapyard';
 import { buildShipyard } from './shipyard';
@@ -33,4 +34,5 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.watchtower, build: buildWatchtower },
   { plot: PLOTS.library, build: buildLibrary },
   { plot: PLOTS.skytower, build: buildSkyTower },
+  { plot: PLOTS.park, build: buildPark },
 ];

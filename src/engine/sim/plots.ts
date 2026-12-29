@@ -1,4 +1,5 @@
 import type { PlaceId, Vec3 } from '../../shared';
+import { DECK } from '../fair/rides';
 import { QUAY, SLIP } from '../sea/charts';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
@@ -38,6 +39,8 @@ export const PLOTS = {
   watchtower: { place: 'watchtower', x: 91.3, z: 24.2, w: 8.6, d: 12.2, y: -0.1, gate: { x: 88.4, z: 19.2 } },
   library: { place: 'library', x: 45.5, z: -8.1, w: 17, d: 6, y: 0, gate: { x: 45.5, z: -4.4 } },
   skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
+  /** The amusement park, on a boardwalk over the sea. The rollercoaster goes out further than this. */
+  park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: 240, z: 49.6 }, raised: true },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */
