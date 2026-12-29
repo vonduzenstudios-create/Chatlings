@@ -84,12 +84,19 @@ describe('paintball', () => {
   it.each([[3, 1], [23, 2], [60, 3], [200, 4], [1000, 5]])('with %i players has one team left at the end, and everybody ranked', (players, seed) => {
     const { sim, game, began } = play(players, seed, 30);
     let before = Infinity, fought = 0;
+    const steppingOut = new Map<object, number>();
     while (!game.result) {
       sim.tick(0.1);
       if (game.part === 'fight') {
         fought ||= sim.time;
         expect(game.left).toBeLessThanOrEqual(before);
         before = game.left;
+        // Nobody keeps trying to step out behind something that is in the way. They used to do so forever.
+        for (const f of game.fighters) {
+          if (f.alive && f.task === 'aim') steppingOut.set(f, steppingOut.get(f) ?? sim.time);
+          else steppingOut.delete(f);
+          if (sim.time - (steppingOut.get(f) ?? sim.time) > 6) throw new Error(`${f.c.name} is stuck`);
+        }
       }
       expect(sim.time - began).toBeLessThan(240);
     }

@@ -277,7 +277,7 @@ export class Paintball implements Game {
         this.stop(f);
         return this.turn(f, PARK.x, PARK.z, dt);
       case 'run':
-        if (!this.walk(f, f.goal, f.pace, dt) && f.stuck < 1.2) return;
+        if (!this.walk(f, f.goal, f.pace, dt) && f.stuck < 1.2 && time < f.until) return;
         f.task = 'duck';
         f.until = time + between(random, 0.35, 1.3);
         f.ducks = 1 + Math.floor(random() * 3);
@@ -297,7 +297,8 @@ export class Paintball implements Game {
       case 'aim': {
         if (!f.foe?.alive || this.winner !== null) return this.duck(f);
         const out = this.walk(f, f.peek, 2.6, dt);
-        if (!out && f.stuck > 1.2) return this.advance(f);
+        // Something is in between, and they can also sway in front of it without ever counting as stuck.
+        if (!out && (f.stuck > 1.2 || time > f.until + 2)) return this.advance(f);
         if (out) this.stop(f);
         this.turn(f, f.foe.x, f.foe.z, dt * 2);
         if (!out || time < f.until) return;
@@ -404,6 +405,8 @@ export class Paintball implements Game {
     }
     f.foe = foe;
     f.task = 'run';
+    // Nowhere is further away than this.
+    f.until = time + 9;
     f.stuck = 0;
   }
 
@@ -648,6 +651,7 @@ export class Paintball implements Game {
       f.goal = settle(spot.x + Math.sin(a) * d, spot.z + Math.cos(a) * d);
       f.cover = -1;
       f.task = 'run';
+      f.until = this.host.time + 15;
     }
   }
 
