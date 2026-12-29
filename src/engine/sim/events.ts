@@ -63,7 +63,7 @@ export const EVENTS: EventDef[] = [
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
-  { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'beach'], gathers: EVENT_TIMING.gameGathers },
+  { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'bullring'], gathers: EVENT_TIMING.gameGathers },
   // Out along the coast road, so that most of the town has time to walk there.
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },
   { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },
