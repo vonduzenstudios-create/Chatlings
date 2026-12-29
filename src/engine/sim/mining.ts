@@ -51,6 +51,8 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
   const isNew = c.materials[id] === undefined && MATERIALS[id].level > 0;
   town.gather(c, id, n);
   c.coins += n * MATERIALS[id].value;
+  // Building stone comes loose along with it. It is no news, and doesn't count in the gold rush.
+  town.gather(c, 'stone', 1 + Math.floor(r() * 2));
   if (rush && score(town, c, rush, n)) return;
 
   const strike = (text: string, points: number) => {
