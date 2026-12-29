@@ -53,7 +53,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World 
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride';
   score: number;
   subjects: number[];
   caption: string;
@@ -270,7 +270,7 @@ export class Sim {
       isFree: (c) => this.isFree(c),
       earn: (c, minutes) => this.earn(c, minutes * this.keenness(c) * XP_PER_MINUTE),
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
-      moment: (who, caption, score) => this.moments.push({ kind: 'ride', who: who.map((c) => c.id), caption, score, at: this.time }),
+      moment: (who, caption, score) => this.moment({ kind: 'ride', score, subjects: who.map((c) => c.id), caption, place: PLACE_NAMES.park }),
       find: (c, thing) => this.find(c, thing, 'at the prize stall'),
       seated: (c) => { if (c.spot) this.standing.release(c.spot); c.spot = null; },
       done: (c) => this.leavePark(c),
@@ -718,10 +718,10 @@ export class Sim {
   private leavePark(c: Character) {
     this.findFeet(Object.assign(c, { lastNode: -1 }));
     if (c.activity !== 'ride' || c.phase !== 'doing') return this.resumeLife(c);
-    if (c.ordered || c.userId || this.r() > ONCE_MORE) return this.backToIt(c);
     c.phase = 'going';
     c.route = [];
-    this.assign(c, 'ride', false);
+    if (c.ordered || c.userId || this.r() > ONCE_MORE) this.backToIt(c);
+    else this.assign(c, 'ride', false);
   }
 
   private release(c: Character) {
@@ -859,9 +859,12 @@ export class Sim {
     c.summon = null;
     if (c.run) this.leaveTrack(c);
     if (c.fun) {
+      const aboard = isAboard(c);
       this.fair.leave(c);
       c.lastNode = -1;
-      this.findFeet(c);
+      // Whoever was on a ride has no place in the line to go back to.
+      if (aboard) this.resumeLife(c);
+      else this.findFeet(c);
     }
     if (c.show) this.endShow(c);
   }
@@ -1805,6 +1808,7 @@ export class Sim {
     if (c.game?.place) return c.game.place;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? ON_TRAIN : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
+    if (c.fun) return PLACE_NAMES.park;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
     if (c.phase === 'doing' && c.spot && !c.game && !c.care) return PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
@@ -1933,7 +1937,7 @@ export class Sim {
       walkSpeed: 0, stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, care: null, fightsWon: 0, fightsLost: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, care: null, fightsWon: 0, fightsLost: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);

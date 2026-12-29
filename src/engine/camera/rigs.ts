@@ -14,7 +14,7 @@ import { groundHeight } from '../view/terrain';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
 
-export interface Pose { eye: THREE.Vector3; at: THREE.Vector3; fov: number }
+export interface Pose { eye: THREE.Vector3; at: THREE.Vector3; fov: number; /** Which way is up in the picture. It is set upright again before every move. */ up?: THREE.Vector3 }
 
 export interface Rig {
   /** `t` is seconds since the shot began. Writes into `out`. */
@@ -37,6 +37,7 @@ export interface Surroundings {
   random(): number;
 }
 
+const UPRIGHT = new THREE.Vector3(0, 1, 0.001);
 const HEAD = 1.35;
 const LYING = 0.5;
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
@@ -185,6 +186,7 @@ export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
       out.eye.lerpVectors(start.eye, out.eye, k);
       out.at.lerpVectors(start.at, out.at, ease(t / (seconds * 0.8)));
       out.fov = start.fov + (out.fov - start.fov) * k;
+      out.up?.lerp(UPRIGHT, 1 - k).normalize();
     },
   };
 }
@@ -224,6 +226,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   beach: [
     { from: { eye: V(-10, 4.5, 60), at: V(10, 0, 50) }, to: { eye: V(4, 3.4, 58.5), at: V(20, 0.4, 51) } },
     { from: { eye: V(62, 7, 63), at: V(44, 0, 50) }, to: { eye: V(54, 4.5, 60), at: V(38, 0.4, 51) } },
+  ],
+  park: [
+    // In from the sea over the last bend, to the wheel and the loop behind it.
+    { from: { eye: V(206, 26, 122), at: V(262, 8, 74) }, to: { eye: V(222, 15, 108), at: V(268, 9, 76) } },
+    // Through the gate at the height of whoever walks in.
+    { from: { eye: V(240, 3.4, 33), at: V(243, 5, 62) }, to: { eye: V(240.4, 2.6, 45), at: V(248, 7, 70) } },
+    // Along the promenade, past the stalls.
+    { from: { eye: V(221, 4.2, 57.5), at: V(246, 3, 62) }, to: { eye: V(236, 3, 57.4), at: V(262, 6, 68) } },
+    // Below the loop.
+    { from: { eye: V(304, 5, 104), at: V(288, 7, 90) }, to: { eye: V(296, 3, 107), at: V(286, 8.5, 90) } },
   ],
   dojo: [
     { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },

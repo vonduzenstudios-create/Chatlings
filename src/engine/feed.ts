@@ -335,7 +335,7 @@ const RUNS = 3;
 
 function stranger(id: number): Person {
   return {
-    id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, speed: 0,
+    id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, speed: 0,
     pose: 'stand', inEvent: false, visible: false, health: null, shot: null, appearance: withFeatures({ skin: '#dca679', hair: 'short', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }

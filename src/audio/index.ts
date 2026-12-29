@@ -9,6 +9,7 @@ import { ChairsMusic } from './chairs';
 import { CheeseSounds } from './cheese';
 import { HideMusic } from './hide';
 import { IceSounds } from './ice';
+import { FairSounds } from './fair';
 import { SeaSounds } from './sea';
 import { BullSounds } from './bulls';
 import { RaceSounds } from './race';
@@ -45,6 +46,7 @@ export class Sound {
   private hide: HideMusic;
   private cheese: CheeseSounds;
   private sea: SeaSounds;
+  private fair: FairSounds;
   private race: RaceSounds;
   private bulls: BullSounds;
   private waiting: { moment: Moment; since: number }[] = [];
@@ -71,6 +73,7 @@ export class Sound {
     this.hide = new HideMusic(this.desk, this.jukebox);
     this.cheese = new CheeseSounds(this.jukebox, this.town);
     this.sea = new SeaSounds(this.desk, this.jukebox, this.town);
+    this.fair = new FairSounds(this.town);
     this.race = new RaceSounds(this.jukebox, this.town);
     this.bulls = new BullSounds(this.jukebox, this.town);
     const wake = () => void this.ctx.resume();
@@ -128,6 +131,7 @@ export class Sound {
     this.hide.update(scene);
     this.cheese.update(scene);
     this.sea.update(scene);
+    this.fair.update(scene);
     this.race.update(scene);
     this.bulls.update(scene);
     this.town.update(scene, dt);

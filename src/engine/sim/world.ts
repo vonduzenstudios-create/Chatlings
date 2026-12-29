@@ -433,8 +433,9 @@ export function makeWorld(seed = 7): World {
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.6], [94, 43], [101, 42.4], [109, 43], [121, 44.2], [136, 44.6], [151, 44.2], [166, 43.2], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
   // From Barleywick straight to the boardwalk.
-  link(track(toBarleywick, [{ x: 240, z: 39.6 }], PLOTS.barleywick.y)[0], node(240, 44.6, groundHeight(240, 44.6) + 0.05));
-  link(nodes.length - 1, toPark);
+  const down = track(toBarleywick, [{ x: 240, z: 40 }, { x: 240, z: 45 }], PLOTS.barleywick.y)[1];
+  nodes[down].y = groundHeight(240, 45) + 0.05;
+  link(down, toPark);
   link(east[4], toHarbour);
   link(east[7], toShipyard);
 

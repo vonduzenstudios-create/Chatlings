@@ -15,7 +15,7 @@ import { DECK, EXITS, platformOf, reaches, RIDE_IDS, RIDES, seatAt, serpentAt, u
 /** How fast people hurry to their seat, and stroll away from it. */
 const HURRY = 2.7, STROLL = 1.8;
 /** Seconds to step from the boards into a seat, or back. */
-const STEP_TAKES = 1;
+const STEP_TAKES: Record<RideId, number> = { coaster: 1, wheel: 0.9, carousel: 1.7 };
 /** So many seconds before people may get on, the first in line are called forward. */
 const CALLS: Record<RideId, number> = { coaster: 14, wheel: 9, carousel: 14 };
 /** Not everybody moves at the same moment. */
@@ -142,10 +142,11 @@ export class Fair {
       if (opens > CALLS[ride]) continue;
       for (let k = 0; k < each && line.length; k++) {
         const seat = unit * each + k;
-        if (booked[seat]) continue;
+        // Not if whoever has just sat down in it is here for this trip too.
+        if (booked[seat] || Math.abs((this.taken[ride][seat]?.visit ?? 0) - visit) < 1) continue;
         const { on } = platformOf({ ride, seat });
         // The first in line who can be there before it leaves.
-        const i = line.findIndex(({ c }) => Math.hypot(c.x - on.x, c.z - on.z) / HURRY < visit + stays - time - STEP_TAKES - 1);
+        const i = line.findIndex(({ c }) => Math.hypot(c.x - on.x, c.z - on.z) / HURRY < visit + stays - time - STEP_TAKES[ride] - 1);
         if (i < 0) break;
         const [g] = line.splice(i, 1);
         booked[seat] = g;
@@ -163,7 +164,7 @@ export class Fair {
       case 'called': case 'ready': {
         const { on } = platformOf({ ride, seat: g.seat });
         // Too late after all: back into line, at the front of it.
-        if (time > g.visit + stays - STEP_TAKES - 0.2) {
+        if (time > g.visit + stays - STEP_TAKES[ride] - 0.2) {
           this.booked[ride][g.seat] = null;
           g.stage = 'line';
           return;
@@ -180,7 +181,7 @@ export class Fair {
         return;
       }
       case 'on': {
-        const k = Math.min(1, (time - g.at) / STEP_TAKES), to = seatAt({ ride, seat: g.seat }, time);
+        const k = Math.min(1, (time - g.at) / STEP_TAKES[ride]), to = seatAt({ ride, seat: g.seat }, time);
         hop(c, g.from, to, k);
         c.heading = turnTo(c.heading, to.yaw, dt * 7);
         if (k >= 1) g.stage = 'riding';
@@ -196,7 +197,7 @@ export class Fair {
         return;
       }
       case 'off': {
-        const k = Math.min(1, (time - g.at) / STEP_TAKES), { off } = platformOf({ ride, seat: g.seat });
+        const k = Math.min(1, (time - g.at) / STEP_TAKES[ride]), { off } = platformOf({ ride, seat: g.seat });
         hop(c, g.from, off, k);
         c.heading = turnTo(c.heading, Math.atan2(off.x - g.from.x, off.z - g.from.z), dt * 7);
         if (k >= 1) Object.assign(g, { stage: 'leaving', way: [...EXITS[ride]] });

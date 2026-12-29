@@ -18,6 +18,7 @@ import * as Y from './scrapyard';
 import * as S from './square';
 import * as Trade from './trade';
 import * as V from './vehicles';
+import * as W from './fair';
 
 export interface Tints { primary: number; secondary: number; accent: number }
 export interface Recipe {
@@ -186,4 +187,19 @@ export const RECIPES: Record<ModelId, Recipe> = {
   trestle: { build: T.trestle },
   stone_blocks: { build: T.stoneBlocks },
   plaque: { build: T.plaque },
+
+  pier_deck: { build: W.pierDeck },
+  park_gate: { build: W.parkGate },
+  coaster_track: { build: W.coasterTrack },
+  coaster_car: { build: W.coasterCar },
+  coaster_front: { build: W.coasterFront },
+  coaster_station: { build: W.coasterStation },
+  ferris_wheel: { build: W.ferrisWheel },
+  ferris_stand: { build: W.ferrisStand },
+  ferris_cabin: { build: W.ferrisCabin, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4, 0x4fa35a, 0xf0913a, 0x2f8f93, 0x7d55b8, 0xf7cf4d, 0xee8fa9]) }) },
+  carousel_base: { build: W.carouselBase },
+  carousel_top: { build: W.carouselTop },
+  carousel_horse: { build: W.carouselHorse, tints: (r) => ({ primary: r.pick([0xf7f4ea, 0xf7f4ea, 0x8a5a3c, 0x3f3a44, 0xe9b5c0, 0xa9cdd2, 0xd9b27c]), secondary: r.pick([0xf2bd3e, 0xff7a59, 0x2f8f93, 0x7d55b8, 0x5a3b2a]) }) },
+  prize_stall: { build: W.prizeStall },
+  popcorn_cart: { build: W.popcornCart },
 };

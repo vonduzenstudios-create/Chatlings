@@ -132,7 +132,8 @@ export interface Crowd {
   add(look: FigureLook): number;
   remove(i: number): void;
   setLook(i: number, look: FigureLook): void;
-  setTransform(i: number, x: number, y: number, z: number, yaw: number): void;
+  /** `tilt` is how far they lean over in all, up to upside down, and `tips` which way, measured from their front. */
+  setTransform(i: number, x: number, y: number, z: number, yaw: number, tilt?: number, tips?: number): void;
   setVisible(i: number, visible: boolean): void;
   /**
    * Speed 1 is normal. For walk, speed 1 matches 1.5 m/s. Playing the current clip again does nothing.

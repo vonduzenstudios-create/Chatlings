@@ -109,7 +109,7 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), unused
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), how they are tilted (0 when upright)
 mat4x3 skin;
 {
   #ifdef FAR
@@ -158,6 +158,11 @@ vec3 fat = mPos;
   if ( b == 20 ) fat.z -= g * .14;
 }
 mat3 iTurn = turnY( iPlace.w );
+if ( iBody.w > .5 ) {
+  // Two numbers in one, as Crowd.setTransform packs them: how far over, and which way from their front.
+  float over = floor( iBody.w / 4096. ), a = over * ${Math.PI} / 4095., way = ( iBody.w - over * 4096. ) * ${2 * Math.PI} / 4096.;
+  iTurn = turnY( iPlace.w + way ) * mat3( 1., 0., 0., 0., cos( a ), sin( a ), 0., -sin( a ), cos( a ) ) * turnY( -way );
+}
 vec3 placed = iTurn * ( ( skin * vec4( fat, 1. ) ) * iClip.w ) + iPlace.xyz;
 `;
 

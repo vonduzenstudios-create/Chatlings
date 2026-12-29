@@ -241,8 +241,10 @@ export class PeopleCrowd implements Crowd {
     return { look, parts, solid: parts.filter((q) => !/^(eyes|glasses)_/.test(q.name)), far, held, heldFor: gear.held, tool: tool ? this.part(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };
   }
 
-  setTransform(i: number, x: number, y: number, z: number, yaw: number) {
+  setTransform(i: number, x: number, y: number, z: number, yaw: number, tilt = 0, tips = 0) {
     this.place.set(i, 0, x, y, z, yaw);
+    const over = Math.round((Math.min(Math.PI, tilt) / Math.PI) * 4095);
+    this.place.data[this.place.offset(i, 2) + 3] = over && over * 4096 + (Math.round((tips / (Math.PI * 2)) * 4096) & 4095);
   }
 
   setVisible(i: number, visible: boolean) {

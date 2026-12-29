@@ -6,6 +6,7 @@ import type { Cooking } from './cooking';
 import type { Sailor } from '../sea/sailor';
 import type { Work } from './smithing';
 import type { Player } from '../games/game';
+import type { Guest } from '../fair/fair';
 import type { Runner } from '../run/running';
 import type { Sneaker } from '../sneak/sneaking';
 import type { Summon } from '../taming/summons';
