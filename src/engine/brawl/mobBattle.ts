@@ -135,7 +135,9 @@ export class MobBattle {
     const faints = hits && theirs.health <= harm;
     this.act(side, { kind: 'strike', at: time, lands, style: move.style, color: move.color ?? null, hits, hard: special });
     this.act(foe, hits ? { kind: faints ? 'faint' : 'hurt', at: lands } : { kind: 'dodge', at: lands - DODGES });
-    if (faints) this.sides[foe].c.summon!.until = lands + FAINTS + ORB.back;
+    // Its owner may have been called away this very moment, and their mob with them.
+    const { summon } = this.sides[foe].c;
+    if (faints && summon) summon.until = lands + FAINTS + ORB.back;
     this.turn = foe;
     this.nextAt = lands + between(random, ...BREATHER);
   }
