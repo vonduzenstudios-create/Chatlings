@@ -24,6 +24,9 @@ import { STATUES_CAMERA } from './statues';
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
   meets: { eye: Vec3; at: Vec3; place: string };
+  /** Own shots for the invitation and for the countdown, where there is something to show off. Each says how many seconds it has. */
+  invites?(seconds: number): Rig;
+  arrives?(seconds: number): Rig;
   /**
    * The part of the opening that belongs on the main camera now, once the game has begun, or null as soon as it is free.
    * Any later part that everybody should see may be shown in the same way.

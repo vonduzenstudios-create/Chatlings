@@ -146,6 +146,17 @@ export const MODELS = {
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
 
+  // The Sea Fortress round the gauntlet. All of it stands in the sea and counts from the water.
+  /** Two towers, 11 m free between them, and 6 m under the arch. */
+  sea_gate: { w: 26.5, d: 11.2, h: 23.8, solid: false },
+  sea_turret: { w: 9.6, d: 9.6, h: 21.2, solid: true },
+  sea_tower: { w: 16, d: 16, h: 42.2, solid: true },
+  sea_engine: { w: 21, d: 9.6, h: 15.7, solid: true },
+  sea_wall: { w: 9.6, d: 4.7, h: 4.9, solid: false },
+  sea_keep: { w: 55, d: 8, h: 14.6, solid: true },
+  sea_stand: { w: 9.2, d: 7.2, h: 8.2, solid: false },
+  duck_boat: { w: 2.2, d: 4.1, h: 2.7, solid: false },
+
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
   yard_ground: { w: 26, d: 30, h: 0.46, solid: false },
   scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },

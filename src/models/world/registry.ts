@@ -7,6 +7,7 @@ import * as A from './arena';
 import * as Crow from './crowField';
 import * as M from './clinic';
 import * as F from './forest';
+import * as Sea from './fortress';
 import * as Q from './harbour';
 import * as G from './gramophone';
 import * as H from './houses';
@@ -149,6 +150,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   anvil: { build: P.anvil },
   banner: { build: P.banner, tints: (r) => ({ accent: r.pick([0x2f8fb0, 0xd9693b, 0x8a5bb5]) }) },
   cheese_arch: { build: cheeseArch },
+  sea_gate: { build: Sea.fortressGate },
+  sea_turret: { build: Sea.turret },
+  sea_tower: { build: Sea.keepTower },
+  sea_engine: { build: Sea.engineTower },
+  sea_wall: { build: Sea.seaWall },
+  sea_keep: { build: Sea.keepWall },
+  sea_stand: { build: Sea.seaStand, variants: 2 },
+  duck_boat: { build: Sea.duckBoat },
   hurdle: { build: hurdle },
   track_arch: { build: trackArch },
   bunting: { build: P.bunting },
