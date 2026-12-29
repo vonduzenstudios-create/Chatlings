@@ -111,6 +111,16 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
 - `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
 
+### Statues
+
+`!statues`: a giant scarecrow stands in Crow Field with its back to everybody, and they creep up on it. When it looks round they freeze. Whoever moves is thrown back to the start, and the second time over the hedge and out. The first to touch it wins.
+
+- Crow Field (`src/engine/sim/crowField.ts`) is a real place off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places on it are metres from the starting line (`s`) and metres to the right of its middle (`u`).
+- `src/engine/games/statues/statues.ts` has the rules, with the numbers to play with at the top. `CATCHES` is the share of people that each kind of look catches, by lot. The pace of the creeping is worked out before every stretch, so that a round takes about two minutes with any crowd.
+- `gaze.ts` works out where the scarecrow's head is from a few moments that are planned ahead, for the drawing, the cameras and the sound alike.
+- The music is a record, as in musical chairs. It stops at `stopsAt`, and then there is silence (`src/audio/statues.ts`).
+- The silly poses are the clip `statue` in `src/models/people/clips.ts`. For another one, raise `STATUES` in `catalogue.ts` and add a case.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.

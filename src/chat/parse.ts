@@ -25,6 +25,7 @@ const ALIASES: Record<string, CommandName> = {
   fight: 'arena',
   running: 'run', jog: 'run', jogging: 'run', lap: 'run', laps: 'run', track: 'run', racing: 'race', marathon: 'race',
   defence: 'defend', defense: 'defend', beast: 'defend',
+  statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 
 const LOOKUP = new Map<string, CommandName>([

@@ -39,13 +39,13 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
- * The gold rush needs time for a train ride.
+ * The gold rush needs time for a train ride, and Crow Field for a walk out of town.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
  * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, forgives: 5 };
+export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, rushGathers: 170, fieldGathers: 110, forgives: 5 };
 
 /** They come round in this order, contests and games in turn. There are two games too many for that, so the town race, the cheese roll and the arena follow each other. */
 export const EVENTS: EventDef[] = [
@@ -63,6 +63,8 @@ export const EVENTS: EventDef[] = [
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
+  // Crow Field is a good walk along the coast road.
+  { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: EVENT_TIMING.fieldGathers, prize: 'game of statues' },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

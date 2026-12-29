@@ -36,7 +36,7 @@ function follow(s: Surroundings, id: number, seconds: number) {
 }
 
 /** Rises over the heads of a crowd that it would otherwise be stuck in. */
-function overHeads(s: Surroundings) {
+export function overHeads(s: Surroundings) {
   let more = 0;
   return (eye: THREE.Vector3, dt: number) => {
     let near = 0;

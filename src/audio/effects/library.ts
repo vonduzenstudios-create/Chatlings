@@ -71,6 +71,26 @@ function gull(r: Rng): Sound {
   return finish(filter(out, 'band', 1900, 0.6), 0.7);
 }
 
+/** A crow with an opinion, once or twice. */
+function caw(r: Rng): Sound {
+  const caws = 1 + Math.floor(r() * 2.4), out = silence(0.44 * caws + 0.3);
+  for (let i = 0; i < caws; i++) {
+    const long = 0.27 + r() * 0.07, hz = 415 * (0.94 + r() * 0.12);
+    const cry = tone(long, (t) => hz * (1.12 - 0.3 * (t / long)), (t) => swell(t, 0, long) ** 0.45 * (0.6 + 0.4 * Math.sin(t * TAU * 71)), (p) => (p < 0.32 ? 1 : -0.5));
+    add(out, cry, i * 0.41, 0.8);
+    add(out, shape(noise(long, r), (t) => swell(t, 0, long)), i * 0.41, 0.35);
+  }
+  return finish(filter(out, 'band', 1450, 1.1), 0.7);
+}
+
+/** A neck of old wood and rope that turns a little at a time. */
+function neck(r: Rng): Sound {
+  const seconds = 0.9, out = silence(seconds + 0.3);
+  for (let at = 0; at < seconds; at += 0.022 + 0.03 * Math.abs(Math.sin(at * 11)) + r() * 0.012)
+    add(out, knock(r, 0.12, 330 + 170 * Math.sin((at / seconds) * Math.PI) + r() * 30, 0.016, 16), at, 4 * (0.4 + 0.6 * Math.abs(Math.sin(at * 11 + 0.6))));
+  return add(out, thump(130, 70, 0.04), seconds, 0.6);
+}
+
 function crickets(r: Rng): Sound {
   const seconds = 9, out = silence(seconds);
   for (let c = 0; c < 5; c++) {
@@ -309,6 +329,9 @@ export const ONE_SHOTS = {
   wheelHit: { versions: 4, make: (r) => layer(0.6, [tone(0.35, (t) => (330 + r() * 5) * (1 - t * 0.7), (t) => decay(t, 0.05)), 0, 1], [knock(r, 0.2, 560, 0.03, 5), 0, 2.2], [filter(shape(noise(0.25, r), (t) => swell(t, 0, 0.2)), 'band', (t) => mix(500, 1900, t / 0.2), 3), 0.03, 0.8], [thump(150, 60, 0.05), 0, 0.8]) },
   /** Like a coin on a table, if the coin were two metres across. */
   wheelTopples: { versions: 1, make: wheelTopples },
+  /** The scarecrow turns its head, or the stuff that its neck is made of runs out. */
+  neck: { versions: 3, make: neck },
+  caw: { versions: 4, make: caw },
   /** A needle across a record. */
   scratch: { versions: 2, make: (r) => scratch(r, 0.42) },
   /** It only sticks for a moment. */

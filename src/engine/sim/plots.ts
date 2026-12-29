@@ -1,5 +1,6 @@
 import type { PlaceId, Vec3 } from '../../shared';
 import { QUAY, SLIP } from '../sea/charts';
+import { CROW_FIELD } from './crowField';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 
@@ -31,6 +32,11 @@ export const PLOTS = {
   saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
   barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
+  /** The field of the scarecrow, off the coast road in the west, with some level ground round it. */
+  crowfield: {
+    place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.back + 2 - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.back + 2, y: 0,
+    gate: { x: CROW_FIELD.x, z: 36 },
+  },
   // What the town builds together. What stands on these, and when, is in sites.ts.
   guesthouse: { place: 'guesthouse', x: -75.5, z: 26.4, w: 17, d: 12.2, y: 0, gate: { x: -72.5, z: 19.6 } },
   bridge: { place: 'bridge', x: -108, z: 48.4, w: 14, d: 5.6, y: -0.3, gate: { x: -108, z: 46.8 } },
