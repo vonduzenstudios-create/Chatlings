@@ -78,6 +78,7 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },
   { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['cheese'], gathers: EVENT_TIMING.busGathers },
+  { kind: 'game', id: 'skate', name: 'The big shred', command: '!shred', places: ['deepend'], gathers: EVENT_TIMING.busGathers, prize: 'big shred' },
   // Crow Field is a good walk along the coast road.
   { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: EVENT_TIMING.fieldGathers, prize: 'game of statues' },
   // It is out in the country, so people get time to walk there along the coast road.

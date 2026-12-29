@@ -5,6 +5,7 @@ import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
 import { RING } from '../games/bulls/ring';
 import { PARK } from '../games/paintball/field';
+import { POOL } from '../skate/pool';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
@@ -43,6 +44,9 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(RING.x, 52, RING.z), at: new THREE.Vector3(RING.x, 3, RING.z), color: '#ffc98a', power: 2, cone: 0.7, seen: [130, 80], own: 34, night: true, aside: 20 },
   // The fires and the lit arches of the Colosseum.
   { from: new THREE.Vector3(ISLAND.x, 104, ISLAND.z), at: new THREE.Vector3(ISLAND.x, FLOOR.y, ISLAND.z), color: '#ffd2a0', power: 2.1, cone: 0.92, seen: [270, 170], own: 120, night: true, aside: 40 },
+  // The lamps under the water line of the Deep End, and those round its rim.
+  // It hangs low, so that people high up in the air have some of it on them.
+  { from: new THREE.Vector3(POOL.x, 46, POOL.z), at: new THREE.Vector3(POOL.x, 16, POOL.z), color: '#e6f1ff', power: 3.2, cone: 1.25, seen: [170, 115], own: 60, night: true, aside: 34 },
 ];
 
 /** Last Laugh Island is far too large for one lamp, so there the moon shines on whatever is in front of the camera. */

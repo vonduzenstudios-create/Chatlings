@@ -669,6 +669,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
   // The deck of Whale Bay, where the triathlon begins.
   if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
+  // Tiles, paving and planks round the pool of the Deep End.
+  if (onPlot(PLOTS.deepend, x, z)) return 'stone';
   if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';

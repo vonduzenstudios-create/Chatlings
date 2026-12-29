@@ -18,8 +18,10 @@ export const B = {
   off: 21,
   /** Same grip as `held`, but upright while they stand or walk. For staffs, spears, lanterns and umbrellas. */
   staff: 22,
+  /** What they ride on, such as a skateboard. Drawn standing on the ground under them. A clip that rides it sets `Pose.ride`; in every other clip it is carried under the left arm. */
+  ride: 23,
 } as const;
-export const BONES = 23;
+export const BONES = 24;
 
 export const HIP_Y = 0.6;
 export const HEAD_Y = 1.36;
@@ -49,11 +51,14 @@ const JOINTS: Record<number, { at: V3; parent: number }> = {
   [B.back]: { at: [0, 1.02, -0.17], parent: B.chest },
   [B.off]: { at: [0.245, 0.54, 0.015], parent: B.handL },
   [B.staff]: { at: [-0.245, 0.54, 0.015], parent: B.handR },
+  [B.ride]: { at: [0, 0, 0], parent: B.root },
 };
+/** Under the left arm: on its edge along the body, wheels out. */
+const CARRIED = { at: new THREE.Vector3(0.36, 0.66, 0.04), turn: new THREE.Euler(-0.12, 0, -Math.PI / 2, 'YXZ') };
 export const joint = (b: number): V3 => JOINTS[b].at;
 
 /** Order in which bones are worked out: right arm and its tool first, so the left hand can reach for it. */
-const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.armR, B.foreR, B.handR, B.held, B.staff, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
+const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.ride, B.armR, B.foreR, B.handR, B.held, B.staff, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
 
 /** One joint's turn. All angles are in radians. */
 class Turn {
@@ -95,11 +100,13 @@ export class Pose {
   /** How far a flat foot lets go of the ground and points along with the shin instead, from 0 to 1. For kicks. */
   looseL = 0;
   looseR = 0;
+  /** Where whatever they ride on is, and how it is turned, measured from the person's feet and turning with `root`. */
+  ride: { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number } | null = null;
 
   reset() {
     for (const t of this.t) t.reset();
     this.handL = this.handR = this.footL = this.footR = null;
-    this.aim = null;
+    this.aim = this.ride = null;
     this.grip = this.flatL = this.flatR = null;
     this.looseL = this.looseR = 0;
     // Swords and rods are carried pointing up a little.
@@ -138,6 +145,7 @@ export class Pose {
   }
 }
 
+const CHEST = new THREE.Vector3(...JOINTS[B.chest].at);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 const basis = new THREE.Matrix4();
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -162,6 +170,13 @@ export class Solver {
         this.v.set(j.at[0] - p[0] + t.dx, j.at[1] - p[1] + t.dy, j.at[2] - p[2] + t.dz).applyQuaternion(this.rot[j.parent]);
         this.pos[b].copy(this.pos[j.parent]).add(this.v);
         this.rot[b].copy(this.rot[j.parent]).multiply(this.q.setFromEuler(this.e.set(t.x, t.y, t.z, 'YXZ')));
+      }
+      if (b === B.ride) {
+        const { ride } = pose, from = ride ? B.root : B.chest;
+        if (ride) this.v.set(ride.x ?? 0, ride.y ?? 0, ride.z ?? 0);
+        else this.v.copy(CARRIED.at).sub(CHEST);
+        this.pos[b].copy(this.v.applyQuaternion(this.rot[from])).add(this.pos[from]);
+        this.rot[b].copy(this.rot[from]).multiply(this.q.setFromEuler(ride ? this.e.set(ride.rx ?? 0, ride.ry ?? 0, ride.rz ?? 0, 'YXZ') : CARRIED.turn));
       }
       if (b === B.held && pose.aim) this.rot[b].setFromEuler(this.e.set(-pose.aim.tilt, pose.aim.turn, 0, 'YXZ'));
       if (b === B.staff) {

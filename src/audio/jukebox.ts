@@ -17,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!melee': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!triathlon': 'cheese', '!bulls': 'cheese', '!gauntlet': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese', '!statues': 'statues', '!pull': 'pull' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!melee': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!triathlon': 'cheese', '!bulls': 'cheese', '!gauntlet': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese', '!statues': 'statues', '!pull': 'pull', '!shred': 'skate' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */
@@ -62,6 +62,9 @@ export function moodOf(scene: Pick<Scene, 'status' | 'time' | 'shot'>): Mood {
   // The band may start, but the tune waits for the cheese.
   if (game?.id === 'cheese' && (game.part === 'land' || game.part === 'ready')) return { kind: 'event', tune: 'cheese', part: 'waiting' };
   if (game?.id === 'pull' && (game.part === 'line-up' || game.part === 'ready')) return { kind: 'event', tune: 'pull', part: 'waiting' };
+  // Everybody holds their breath: on the edge, when the tap creaks, and on the way down from the tower.
+  if (game?.id === 'skate' && game.part === 'tap') return { kind: 'hush' };
+  if (game?.id === 'skate' && /^(wake|ready|lift|drop-|air-)/.test(game.part)) return { kind: 'event', tune: 'skate', part: 'waiting' };
   if (game?.id === 'hide' && game.part === 'count') return { kind: 'event', tune: 'hide', part: 'waiting' };
   const lastTwo = game?.stage === 'playing' && THINS.has(game.id) && game.left <= 2 && game.entered > 2;
   return { kind: 'event', tune: EVENT_TUNES[event.command] ?? 'market', part: lastTwo ? 'last-two' : 'whole' };

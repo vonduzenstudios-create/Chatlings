@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { POST } from '../sim/crowField';
+import { POOL } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
@@ -408,6 +409,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: U(14, 34, 82), at: U(0, 15, 0) }, to: { eye: U(4, 25, 60), at: U(0, 15, 0) } },
     { from: { eye: U(47, 3, 2), at: U(-54, 16, 0) }, to: { eye: U(34, 4, 4), at: U(-54, 22, 0) } },
     { from: { eye: U(-4, 3, 16), at: U(40, 14, -4) }, to: { eye: U(-10, 6, 15), at: U(54, 23, 0) } },
+  ],
+  deepend: [
+    { from: { eye: V(POOL.x + 62, 34, POOL.z - 74), at: V(POOL.x - 8, 9, POOL.z) }, to: { eye: V(POOL.x + 34, 25, POOL.z - 62), at: V(POOL.x - 10, 7, POOL.z + 4) } },
+    { from: { eye: V(POOL.x + 30, 14.5, POOL.z - 26), at: V(POOL.x - 14, 5, POOL.z + 10) }, to: { eye: V(POOL.x + 14, 13, POOL.z - 36), at: V(POOL.x - 12, 5, POOL.z + 8) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

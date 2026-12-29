@@ -14,6 +14,7 @@ import { PULL_CAMERA } from './pull';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
 import { TRIATHLON_CAMERA } from './triathlon';
+import { SKATE_CAMERA } from './skate';
 import { TOMATO_CAMERA } from './tomato';
 import { STATUES_CAMERA } from './statues';
 
@@ -70,6 +71,7 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   triathlon: TRIATHLON_CAMERA,
   paintball: PAINTBALL_CAMERA,
   cheese: cheeseCamera,
+  skate: SKATE_CAMERA,
   tomato: TOMATO_CAMERA,
   statues: STATUES_CAMERA,
 };

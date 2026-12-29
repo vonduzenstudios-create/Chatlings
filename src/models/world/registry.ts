@@ -17,6 +17,7 @@ import * as M from './clinic';
 import * as F from './forest';
 import * as Sea from './fortress';
 import * as Q from './harbour';
+import * as Deep from './deepEnd';
 import * as G from './gramophone';
 import * as H from './houses';
 import * as Forge from './forge';
@@ -123,6 +124,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   balloons: { build: Air.balloons, tints: (r) => ({ primary: r.pick([0xe8604c, 0x4f9ad6, 0xf2bd3e, 0xf08bb0]) }) },
   beam_pad: { build: A.beamPad },
   light_beam: { build: A.lightBeam, shadow: false },
+  deep_end_stand: { build: Deep.stand },
+  deep_end_open: { build: Deep.open },
+  deep_end_huts: { build: Deep.huts },
+  deep_end_landing: { build: Deep.landing },
+  deep_end_bare: { build: Deep.bare },
+  deep_end_tower: { build: Deep.tower },
+  deep_end_ramp: { build: Deep.ramp },
+  deep_end_stairs: { build: Deep.stairs },
+  deep_end_gateway: { build: Deep.gateway },
+  deep_end_yard: { build: Deep.yard },
+  judge_chair: { build: Deep.chair },
   colosseum_bay: { build: Col.bay },
   colosseum_ruin: { build: Col.ruinBay, variants: 3 },
   colosseum_gate: { build: Col.gateBay },

@@ -17,7 +17,7 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon' | 'skate';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up'
@@ -56,6 +56,8 @@ export interface Player {
   paint?: { team: number; by: number | null } | null;
   /** Their bike in the triathlon. */
   bike?: Bike | null;
+  /** Has a skateboard, under the feet or under an arm. */
+  board?: boolean;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
   /** On their way by bus, to a game out of town or back. */

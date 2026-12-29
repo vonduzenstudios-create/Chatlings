@@ -22,6 +22,17 @@ export const COLOSSEUM = {
   origin: 124,
 } as const;
 
+/** The skatepark in the drained pool: what its models, its seats and its cameras share, on top of engine/skate/pool.ts. */
+export const DEEP_END = {
+  stands: { r: 51.2, y: 10.8, rows: 6, rise: 0.8, deep: 1.05 },
+  /** Which of the pieces of the ring have what on them. Number 0 is in the south, behind the tap, 6 in the east and 12 in the north. */
+  pieces: ['bare', 'open', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'open', 'huts', 'open', 'landing', 'open', 'huts', 'huts', 'open', 'open', 'bare', 'open', 'stand', 'stand', 'stand', 'open'],
+  /** Height of a judge's seat over the deck. */
+  chair: 3.6,
+} as const;
+/** The rim of that pool is a ring of this many pieces. The origin of each is this far from the middle. */
+export const BAY = { count: 24, origin: 50 } as const;
+
 /**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
  * The town plan depends on the sizes, so keep houses within 7 x 6.2 m. Steps and awnings may stick out a little more.
@@ -112,6 +123,18 @@ export const MODELS = {
   balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
+  /** The drained pool: pieces of its rim, facing the middle, then the diving tower with its ramp, the stairs, the sign over them, and the yard in front. */
+  deep_end_stand: { w: 16, d: 18, h: 27, solid: true },
+  deep_end_open: { w: 16, d: 18, h: 17, solid: true },
+  deep_end_huts: { w: 16, d: 18, h: 15, solid: true },
+  deep_end_landing: { w: 14, d: 10, h: 11, solid: false },
+  deep_end_bare: { w: 16, d: 18, h: 12, solid: true },
+  deep_end_tower: { w: 28, d: 17, h: 52, solid: true },
+  deep_end_ramp: { w: 44, d: 9, h: 37, solid: false },
+  deep_end_stairs: { w: 18, d: 36, h: 12, solid: false },
+  deep_end_gateway: { w: 24, d: 4, h: 16, solid: false },
+  deep_end_yard: { w: 116, d: 56, h: 4, solid: false },
+  judge_chair: { w: 4.4, d: 4.4, h: 8.2, solid: false },
   /** One of the pieces that make the ring of the colosseum, facing its middle. The second kind has lost its top. */
   colosseum_bay: { w: 19, d: 44, h: 46, solid: true },
   colosseum_ruin: { w: 19, d: 44, h: 33, solid: true },

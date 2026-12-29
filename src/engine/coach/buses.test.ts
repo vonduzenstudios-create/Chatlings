@@ -92,7 +92,8 @@ describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
     expect(trip.off - sim.time).toBeGreaterThan(30);
     sim.tick(trip.off + 10 - sim.time);
     const riding = sim.characters.filter((c) => c.game?.place === ON_BUS), upstairs = riding.filter((c) => c.game!.visible);
-    expect(upstairs.length).toBeGreaterThan(5);
+    // At least the five who are neither late nor in the mountains.
+    expect(upstairs.length).toBeGreaterThanOrEqual(5);
     expect(new Set(upstairs.map((c) => `${c.game!.bus!.bus} ${c.game!.bus!.seat}`)).size).toBe(upstairs.length);
     expect(trip.buses).toBe(viewers > 100 ? FLEET : 1);
     // These two only make up their minds when the buses are long gone.

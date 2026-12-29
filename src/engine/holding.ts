@@ -39,8 +39,8 @@ export function holding(c: Character, pose: Pose, { sea }: Pick<Sim, 'sea'>, out
   // Fighters hold what they found on the island. Their own things wait at home.
   if (f && !inTown(f)) return { held: f.weapon, slung: null };
   if (m?.held) return { held: m.held, slung: null };
-  // On the way to a game or back they are still themselves. In it, and in a street fight, there is no weapon to be seen.
-  if (!own || c.brawl || (m && m.task !== 'coming' && m.task !== 'returning')) return { held: null, slung: null };
+  // On the way to a game or back they are still themselves. In it, in a street fight and with a skateboard, there is no weapon to be seen.
+  if (!own || c.brawl || c.skating || (m && m.task !== 'coming' && m.task !== 'returning')) return { held: null, slung: null };
   if (!f && !m && v?.aboard && sea.fight?.ship === v.ship && !sea.fight.done) return { held: own, slung: null };
   if (isUseful(own, c, pose, out)) return { held: own, slung: null };
   const place = SLUNG[own];

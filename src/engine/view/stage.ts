@@ -24,6 +24,7 @@ import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { seatAt } from '../fair/rides';
+import { leanAt, POOL, TOWER } from '../skate/pool';
 import { FairView } from './fair';
 import { LiftView } from './lift';
 import { GuardDogView } from './guardDog';
@@ -220,7 +221,12 @@ export class Stage {
     if (p.seat) {
       const s = seatAt(p.seat, time);
       crowd.setTransform(f.index, s.x, s.y, s.z, s.yaw, s.tilt, s.tips);
-    } else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    } else {
+      // On the walls of the skatepark, everybody stands at right angles to the wall.
+      const lean = p.x < POOL.x + POOL.r + 1 && p.x > POOL.x - TOWER.x && p.z > POOL.z - POOL.r - 1 && p.pose !== 'swim' ? leanAt(p.x, p.y, p.z) : null;
+      if (lean) crowd.setTransform(f.index, p.x, p.y, p.z, p.yaw, lean.tilt, lean.toward - p.yaw);
+      else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    }
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
     // Nobody can hold still in deep water.
     const rate = clip === 'statue' ? 0 : clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
@@ -307,15 +313,19 @@ function lookOf(p: Person): FigureLook {
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
   }
+  if (p.board && !(p.pose in TOOLS)) return { appearance: p.appearance, gear: p.gear, tool: 'skateboard', paint: DECKS[(p.id * 7) % DECKS.length], pack: p.pack, slung: p.slung };
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack, slung: p.slung };
 }
+
+/** Colours of skateboards. */
+const DECKS = ['#ff5d73', '#ffc83d', '#3ec6e0', '#8f6bff', '#5fd068', '#ff8a3d', '#ff77c8', '#f4f1e8'];
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
 const onTheBeat = (p: Person, time: number) => (((time + (Math.cos(p.yaw) > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
 
-const BLOWS = new Set<Pose>(['swing', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'dive', 'plop', 'bumped', 'lob']);
+const BLOWS = new Set<Pose>(['swing', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'dive', 'plop', 'bumped', 'lob', 'skate-flip']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
 function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
@@ -366,6 +376,7 @@ function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
     case 'medic-run': return 'run';
     case 'tend': case 'bear': case 'bear-run': case 'limp': return pose;
     case 'count': case 'sneeze': case 'found': case 'net': case 'statue': case 'aim': case 'fire': case 'hands-up': return pose;
+    case 'skate': case 'skate-low': case 'skate-cool': case 'skate-wobble': case 'skate-grab': case 'skate-spread': case 'skate-kick': case 'skate-flip': case 'skate-sofa': return pose;
     case 'box-sneeze': return 'sneeze';
     case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';

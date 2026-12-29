@@ -6,6 +6,7 @@ import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
 import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
+import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { CROWN, onWay } from './crown';
 import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
@@ -71,6 +72,11 @@ export const PLOTS = {
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The skatepark: a round pool out in the water, with its forecourt up to the road. How high people stand differs, see skate/pool.ts. */
+  deepend: {
+    place: 'deepend', x: POOL.x, z: (FORECOURT.z0 + POOL.z + POOL.wall) / 2, w: (POOL.wall + 1) * 2, d: POOL.z + POOL.wall - FORECOURT.z0, y: FORECOURT.y,
+    gate: { x: POOL.x, z: STAIRS.foot - 1 }, raised: true,
+  },
   /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
   pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */

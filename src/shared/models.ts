@@ -106,6 +106,12 @@ export type Clip =
   | 'count' | 'sneeze' | 'found' | 'net'
   /** Statues: `STATUES` silly positions, a second each, with no way from one to the next. Hold it in the middle of one, at speed 0. */
   | 'statue'
+  /**
+   * On a skateboard, which has to be the tool: rolling along, with bent knees, with the arms folded, and about to fall off.
+   * Then in the air: a hand on the board, arms and legs flung out, the board spinning under the feet, two somersaults backwards
+   * (once, 2.6 s), and lying on one side as on a sofa.
+   */
+  | 'skate' | 'skate-low' | 'skate-cool' | 'skate-wobble' | 'skate-grab' | 'skate-spread' | 'skate-kick' | 'skate-flip' | 'skate-sofa'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
   /** In the triathlon. `dive` (once, 0.9 s) is head first, and `crawl` is as deep in the water as `swim`, 2.6 m/s at speed 1. `pedal` and `no-hands` sit on a bicycle, and `push-bike` runs with one on their left. */
@@ -149,8 +155,8 @@ export interface FigureLook {
   /** A weapon that is put away where it can be seen, on the hip or the back. See SLUNG in items.ts. */
   slung?: ItemId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | null;
-  /** The colour of the paint on them, for `paint-splat`. */
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | 'skateboard' | null;
+  /** The colour of the paint on them, for `paint-splat`, and of a skateboard. */
   paint?: string;
 }
 

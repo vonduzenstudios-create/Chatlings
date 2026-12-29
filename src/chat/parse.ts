@@ -32,6 +32,8 @@ const ALIASES: Record<string, CommandName> = {
   tomatoes: 'tomato', tomatina: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
   tri: 'triathlon', triathalon: 'triathlon', triatlon: 'triathlon', triathlete: 'triathlon', ironman: 'triathlon', swim: 'triathlon', bike: 'triathlon', cycle: 'triathlon',
+  skating: 'skate', skateboard: 'skate', skateboarding: 'skate', skatepark: 'skate', sk8: 'skate', deepend: 'skate',
+  shredding: 'shred', bigshred: 'shred', shredder: 'shred', halfpipe: 'shred',
   statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 

@@ -1,4 +1,5 @@
 import { trackAt } from '../run/track';
+import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { Curve, type CurvePoint, type Near } from '../sim/curve';
 import { RAIL } from '../sim/rail';
 
@@ -9,7 +10,7 @@ import { RAIL } from '../sim/rail';
  */
 
 /** Places out of town with a stand for buses. */
-export type BusStopId = 'splatter' | 'green';
+export type BusStopId = 'splatter' | 'green' | 'deepend';
 
 type At = readonly [x: number, z: number, y?: number];
 
@@ -44,7 +45,7 @@ export interface BusStop {
   name: string;
   out: Curve;
   back: Curve;
-  /** The straight piece where they stand, from the first nose to the last tail. */
+  /** The straight piece where they stand, from the first nose to the last tail. They may face either way. */
   stand: { x: number; z: number; end: number };
   /** Points that people pass between the buses and the place itself, such as its gate. */
   way: { x: number; y: number; z: number }[];
@@ -54,18 +55,23 @@ export interface BusStop {
 
 const curve = (...points: At[]) => new Curve(points.map(([x, z, y = 0]) => ({ x, y, z })));
 /** A line that ends exactly where the first bus has its nose. */
-const stop = (name: string, stand: BusStop['stand'], way: At[], { out, there, back }: { out: At[]; there: At[]; back: At[] }, roads: At[][]): BusStop => {
-  const row: At[] = [[stand.end + 2, stand.z], [(stand.end + stand.x) / 2, stand.z]];
+const stop = (name: string, stand: BusStop['stand'], way: At[], { out, there, home }: { out: At[]; there: At[]; home: At[] }, roads: At[][]): BusStop => {
+  const back = Math.sign(stand.end - stand.x), row: At[] = [[stand.end + 2 * back, stand.z], [(stand.end + stand.x) / 2, stand.z]];
   return {
     name, stand, way: way.map(([x, z, y = 0]) => ({ x, y, z })),
     out: curve(...PULL_OUT, ...out, ...there, ...row, [stand.x, stand.z]),
-    back: curve([stand.end + 4, stand.z], [stand.end - 8, stand.z], [stand.x + 6, stand.z], [stand.x - 4, stand.z], ...back),
+    back: curve([stand.end + 4 * back, stand.z], [stand.end - 8 * back, stand.z], [stand.x + 6 * back, stand.z], [stand.x - 4 * back, stand.z], ...home),
     roads: roads.map((r) => curve(...r)),
   };
 };
 
 const SPLATTER = { x: -317, z: 13.4, end: -317 + ROW }, GREEN = { x: 262, z: 8, end: 262 + ROW };
+/** On the south side of Saltmere, facing east, with their doors to the pool. */
+const DEEP_END = { x: -290, z: 43, end: -290 - ROW };
 const WEST_COAST = COAST_WEST.slice(7), EAST_COAST_ROAD = COAST_EAST.slice(4);
+/** Through the town and along the coast to the west, and back. */
+const OUT_WEST: At[] = [[27, 27.6], [18, 24.9], [2, 24.8], [-22, 24.8], [-42, 24.4], [-61, 19.8], [-70, 12.6], [-75, 3.4], [-79.6, -1.2], ...FORGE_LANE, ...WEST_COAST];
+const HOME_FROM_WEST: At[] = [...reverse(WEST_COAST), ...reverse(FORGE_LANE), [-78, -0.6], [-73, 4.6], [-67.6, 14.4], [-60, 22.2], [-40, 27.2], [-22, 27.2], [2, 27.2], ...TURN_IN, ...PARK];
 /** Round behind Saltmere, clockwise, and round Barleywick the other way about. */
 const TO_SPLATTER: At[] = [[-232, 28], [-240, 16], [-251, 10.8], [-268, 10.6], [-280, 12.8]];
 const FROM_SPLATTER: At[] = [[-329, 16], [-335.5, 25], [-333, 36], [-322, 42], [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4]];
@@ -74,14 +80,20 @@ const FROM_GREEN: At[] = [[251, 8], [243, 9.4], [238.2, 16], [237.4, 26], [233.6
 
 export const BUS_STOPS: Record<BusStopId, BusStop> = {
   splatter: stop('The Paint Works', SPLATTER, [[-300, 4]], {
-    out: [[27, 27.6], [18, 24.9], [2, 24.8], [-22, 24.8], [-42, 24.4], [-61, 19.8], [-70, 12.6], [-75, 3.4], [-79.6, -1.2], ...FORGE_LANE, ...WEST_COAST],
+    out: OUT_WEST,
     there: TO_SPLATTER,
-    back: [...FROM_SPLATTER, ...reverse(WEST_COAST), ...reverse(FORGE_LANE), [-78, -0.6], [-73, 4.6], [-67.6, 14.4], [-60, 22.2], [-40, 27.2], [-22, 27.2], [2, 27.2], ...TURN_IN, ...PARK],
+    home: [...FROM_SPLATTER, ...HOME_FROM_WEST],
   }, [[[-73, 1], [-79, -1.8], ...FORGE_LANE, WEST_COAST[0]], [WEST_COAST.at(-1)!, ...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], ...FROM_SPLATTER, WEST_COAST.at(-1)!]]),
+  // The same loop round Saltmere, but they stop on the other side of it.
+  deepend: stop('the Deep End', DEEP_END, [[POOL.x, STAIRS.foot - 1.6, FORECOURT.y]], {
+    out: OUT_WEST,
+    there: [...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], [-329, 16], [-335.5, 25], [-333.5, 35]],
+    home: [[-272, 43], [-250, 42.8], [-235, 39.4], ...HOME_FROM_WEST],
+  }, []),
   green: stop('Gramophone Green', GREEN, [], {
     out: [[29.4, 30], [25, 25], [23, 17], [23, 8], [25, 2.2], [31, -0.1], [37, 0], [51, 0.2], [66, -2.2], [75, -0.8], [81.4, 2.2], [84.4, 9.4], [87, 15.2], ...HARBOUR_LANE, ...EAST_COAST_ROAD],
     there: TO_GREEN,
-    back: [...FROM_GREEN, ...reverse(EAST_COAST_ROAD.slice(0, -1)), ...reverse(HARBOUR_LANE), [86.6, 17.8], [82.6, 22.6], [77.6, 29], [70, LANE], ...PARK],
+    home: [...FROM_GREEN, ...reverse(EAST_COAST_ROAD.slice(0, -1)), ...reverse(HARBOUR_LANE), [86.6, 17.8], [82.6, 22.6], [77.6, 29], [70, LANE], ...PARK],
   }, [[[85.4, 15.4], ...HARBOUR_LANE, EAST_COAST_ROAD[0]], [EAST_COAST_ROAD.at(-1)!, ...TO_GREEN, [GREEN.end, GREEN.z], [GREEN.x, GREEN.z], ...FROM_GREEN, EAST_COAST_ROAD.at(-2)!]]),
 };
 

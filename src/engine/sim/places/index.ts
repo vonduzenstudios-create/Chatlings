@@ -15,6 +15,7 @@ import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
 import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
+import { buildDeepEnd } from './deepEnd';
 import { buildPit } from './pit';
 import { buildScrapyard } from './scrapyard';
 import { buildBullring } from './bullring';
@@ -56,6 +57,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.bullring, build: buildBullring },
   { plot: PLOTS.whalebay, build: buildWhaleBay },
   { plot: PLOTS.bikeyard, build: buildBikeYard },
+  { plot: PLOTS.deepend, build: buildDeepEnd },
   { plot: PLOTS.cablecar, build: buildCableCar },
   { plot: PLOTS.cheeselift, build: buildCheeseLift },
 ];
