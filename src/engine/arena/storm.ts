@@ -58,10 +58,11 @@ export function nextStorm(r: Rng, from: Circle, time: number, round: number, pac
   let d = end ? Math.min(room, Math.hypot(end.x - from.x, end.z - from.z)) : between(r, 0.2, 0.9) * room * (radius ? 1 : 0);
   if (pace.suits && radius) {
     const like = () => pace.suits!({ x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius });
+    d = Math.min(d, 0.4 * room);
     let best = [a, d], score = like();
     for (let k = 0; k < 14; k++) {
       a = r() * Math.PI * 2;
-      d = between(r, 0, 0.6) * room;
+      d = between(r, 0, 0.4) * room;
       const now = like();
       if (now > score) { best = [a, d]; score = now; }
     }

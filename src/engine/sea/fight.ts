@@ -286,14 +286,14 @@ export abstract class Fight {
     const { body, s } = h, dx = to.x - body.x, dz = to.z - body.z, d = Math.hypot(dx, dz);
     if (!s?.c.mobs.length || h.charged || d < CHARGES[0] || d > CHARGES[1] || this.r() > dt * LETS_OUT) return false;
     h.charged = true;
-    summonToCharge(s.c, this.time, to, null);
+    summonToCharge(s.c, this.time, to);
     Object.assign(body, { yaw: Math.atan2(dx, dz), speed: 0, pose: 'throw' });
     h.until = this.time + THROW_TAKES;
     return true;
   }
 
-  /** A mob gets to where it was sent. */
-  protected abstract pounce(h: Hand, at: Vec3, harm: number): void;
+  /** A mob gets to where it was sent. Only in a fight with a beast: mobs don't fight people, and pirates are people. */
+  protected pounce(_h: Hand, _at: Vec3, _harm: number) {}
 
   /** Hits with whatever they hold. */
   protected strike(h: Hand, yaw: number) {

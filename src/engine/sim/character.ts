@@ -184,6 +184,8 @@ export interface Character {
   /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
   care: Care | null;
   fightsWon: number;
+  mobWins: number;
+  mobLosses: number;
   fightsLost: number;
   /** Latest last. Only players have one. */
   diary: { at: number; text: string; minor: boolean }[];

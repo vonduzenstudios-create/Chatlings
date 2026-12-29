@@ -30,14 +30,14 @@ const party = { burst() {}, hearts() {} } as unknown as Celebration;
 const FRAME = 1 / 30;
 
 describe('mobs on the page', () => {
-  it('run at whoever they are sent at, are there when the blow lands, and go back into the orb', () => {
+  it('run at whatever they are sent at, are there when the blow lands, and go back into the orb', () => {
     const sim = new Sim({ residents: 0, seed: 2 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld()));
     const [c, foe] = ['Ana', 'Bo'].map((n) => say(sim, n, 'birth'));
     c.mobs = [{ kind: 'goat', name: 'Kevin', look: 1 }];
     sim.tick(8);
     for (const [who, x] of [[c, 0], [foe, 5]] as const) Object.assign(who, { x, y: 0, z: 20 });
     const start = sim.time;
-    summonToCharge(c, start, foe, foe.id);
+    summonToCharge(c, start, foe);
     feed.sync();
     const lands = c.summon!.charge!.lands;
     let jump = 0, near = Infinity, before: { x: number; z: number } | null = null;
@@ -57,10 +57,10 @@ describe('mobs on the page', () => {
     expect(herd.shown.filter(Boolean)).toHaveLength(0);
   });
 
-  it.each(['pirates', 'kraken'] as const)('stay on the deck of a ship that sails on, in a fight with %s', (kind) => {
+  it('stay on the deck of a ship that sails on, in a fight with the kraken', () => {
     const sim = new Sim({ residents: 0, seed: 4 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld())), { sea } = sim;
     sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
-    sea.expects = kind;
+    sea.expects = 'kraken';
     const crew = Array.from({ length: 8 }, (_, i) => say(sim, `P${i}`, 'birth'));
     for (const c of crew) { c.mobs = [{ kind: 'goat', name: 'Kevin', look: 1 }]; say(sim, c.name, 'sail'); }
     while (sea.fight?.phase !== 'fight' && sim.time < 700) sim.tick(0.1);
@@ -91,7 +91,7 @@ describe('mobs on the page', () => {
     const sim = new Sim({ residents: 0, seed: 2 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld()));
     for (let i = 0; i < 300; i++) say(sim, `P${i}`, 'birth');
     sim.tick(60);
-    for (const c of sim.characters) c.summon = { mob: { kind: 'duck', name: 'Gus', look: c.id % 3 }, at: sim.time - 3, until: sim.time + 20, charge: null, caught: null };
+    for (const c of sim.characters) c.summon = { mob: { kind: 'duck', name: 'Gus', look: c.id % 3 }, at: sim.time - 3, until: sim.time + 20, charge: null, caught: null, bout: null };
     feed.sync();
     const show = (x: number) => { for (let i = 0; i < 20; i++) mobs.update(FRAME, sim.time, feed.people, { herd: [], won: [] }, [new Vector3(x, 2, 0)]); };
     show(0);

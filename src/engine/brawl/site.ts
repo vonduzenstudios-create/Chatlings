@@ -23,15 +23,22 @@ const ROWS = [3.4, 4.4, 5.4];
 const ELBOW_ROOM = 0.95;
 /** Half the width of the ring's open side. */
 const OPENING = 0.95;
+/** Who has to fit in: how far from the middle the two stand, how far the picture reaches, and how much wider the ring is. */
+export interface Room { stand: number; wide: number; ring: number }
+export const FISTS: Room = { stand: 1.8, wide: WIDTH, ring: 0 };
+/** With two mobs between them. */
+export const MOBS_BETWEEN: Room = { stand: 2.7, wide: 2.9, ring: 0.5 };
 /** The furthest the two of them move to find room. Then they take it outside. */
 const FURTHEST = 12.6;
 const FRONTS = 12;
 
 const from = (p: Point, angle: number, distance: number): Point => ({ x: p.x + Math.sin(angle) * distance, z: p.z + Math.cos(angle) * distance });
+/** Where along that line the camera has to see all of them. Two mobs stand half-way between the middle and their owners. */
+export const acrossOf = (wide: number) => (wide > WIDTH ? [-wide, -wide / 2, 0, wide / 2, wide] : [-wide, 0, wide]);
 /** Towards the right of the picture, seen from the front. */
 export const across = (front: number) => front + Math.PI / 2;
 
-export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point): Site | null {
+export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point, room: Room = FISTS): Site | null {
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   const wayTo = ground.waysTo(middle, FURTHEST + 1);
   if (!wayTo(a) || !wayTo(b)) return null;
@@ -44,18 +51,18 @@ export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point
     // Close by, but only by a long way round.
     if (!way || way.length * 0.6 > d + 6) continue;
     // A rough count of the room all round it, before looking at each side.
-    const room = Array.from({ length: FRONTS }, (_, i) => stands(ground, { ...at, y }, from(at, (i / FRONTS) * Math.PI * 2, ROWS[0])));
+    const free = Array.from({ length: FRONTS }, (_, i) => stands(ground, { ...at, y }, from(at, (i / FRONTS) * Math.PI * 2, ROWS[0])));
     for (let i = 0; i < FRONTS; i++) {
       const front = (i / FRONTS) * Math.PI * 2;
-      const behind = room.filter((free, j) => free && Math.cos(front - (j / FRONTS) * Math.PI * 2) < Math.cos(OPENING)).length;
+      const behind = free.filter((is, j) => is && Math.cos(front - (j / FRONTS) * Math.PI * 2) < Math.cos(OPENING)).length;
       // Out of the traffic if possible, and with the light behind the camera, which comes from the sea.
       const score = behind * 1.5 - d * 0.55 - (onRoad(at.x, at.z) ? 7 : 0) + Math.cos(front) + 10;
-      if (score <= bestScore || !roomToFight(ground, { ...at, y }, front) || !roomToFilm(ground, blockers, { ...at, y }, front)) continue;
+      if (score <= bestScore || !roomToFight(ground, { ...at, y }, front, room) || !roomToFilm(ground, blockers, { ...at, y }, front, room)) continue;
       best = { ...at, y, front };
       bestScore = score;
     }
   }
-  return best && { ...best, ring: ringAround(ground, best) };
+  return best && { ...best, ring: ringAround(ground, best, room) };
 }
 
 function stands(ground: Ground, centre: Place, p: Point): boolean {
@@ -63,11 +70,11 @@ function stands(ground: Ground, centre: Place, p: Point): boolean {
   return y !== null && Math.abs(y - centre.y) < 0.3 && ground.clear(centre, p);
 }
 
-const roomToFight = (ground: Ground, centre: Place, front: number) => [-1.8, 1.8].every((s) => stands(ground, centre, from(centre, across(front), s)));
+const roomToFight = (ground: Ground, centre: Place, front: number, { stand }: Room) => [-stand, stand].every((s) => stands(ground, centre, from(centre, across(front), s)));
 
-function roomToFilm(ground: Ground, blockers: Blocker[], centre: Place, front: number): boolean {
+function roomToFilm(ground: Ground, blockers: Blocker[], centre: Place, front: number, { wide }: Room): boolean {
   // Both of them in full view, also when the camera moves to the side and one of them is on the ground.
-  const ends = [-WIDTH, 0, WIDTH].map((s) => from(centre, across(front), s));
+  const ends = acrossOf(wide).map((s) => from(centre, across(front), s));
   for (const turn of [-0.42, -0.2, 0, 0.2, 0.42]) if (!ends.every((p) => ground.inView(p, from(centre, front + turn, CAMERA.away), !turn))) return false;
   return [-0.45, 0, 0.45].every((turn) => {
     const eye = { ...from(centre, front + turn, CAMERA.away), y: centre.y + CAMERA.up };
@@ -75,9 +82,10 @@ function roomToFilm(ground: Ground, blockers: Blocker[], centre: Place, front: n
   });
 }
 
-function ringAround(ground: Ground, centre: Omit<Site, 'ring'>): Place[] {
+function ringAround(ground: Ground, centre: Omit<Site, 'ring'>, room: Room): Place[] {
   const ring: Place[] = [];
-  ROWS.forEach((r, row) => {
+  ROWS.forEach((row0, row) => {
+    const r = row0 + room.ring;
     const places = Math.floor(((Math.PI - OPENING) * 2 * r) / ELBOW_ROOM);
     for (let i = 0; i <= places; i++) {
       // The second row looks between the heads of the first.

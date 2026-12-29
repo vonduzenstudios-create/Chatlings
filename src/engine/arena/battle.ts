@@ -283,7 +283,7 @@ export class Arena {
   private call(c: Character): Fighter {
     const { random, time } = this.host;
     this.host.freeUp(c);
-    // Mobs are not allowed in the arena.
+    // Mobs are not allowed in the arena, so one that is out goes back into its orb.
     callBack(c, time);
     const { bold, patient } = c.temperament;
     // Whoever is better at sneaking than at fighting is a little likelier to hide.
