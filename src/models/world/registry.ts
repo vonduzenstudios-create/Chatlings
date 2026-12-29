@@ -12,6 +12,7 @@ import * as N from './nature';
 import * as P from './props';
 import * as Y from './scrapyard';
 import * as S from './square';
+import * as T from './trade';
 import * as V from './vehicles';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -143,12 +144,15 @@ export const RECIPES: Record<ModelId, Recipe> = {
   yard_gate: { build: Y.yardGate },
   dog_house: { build: Y.dogHouse },
 
-  quay: { build: Q.quay },
+  harbour_quay: { build: Q.quay },
   jetty: { build: Q.jetty },
   slipway: { build: Q.slipway },
   timber_stack: { build: Q.timberStack },
   harbour_crane: { build: Q.harbourCrane },
   harbour_office: { build: Q.harbourOffice, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f6f73 }) },
+  quay: { build: T.quay },
+  trade_shed: { build: T.tradeShed, tints: (r) => ({ primary: r.pick([0xe9d9b4, 0xcfe0dc, 0xe8cdb0]), secondary: r.pick([0x3f6f8a, 0xb84a36, 0x5a7d4a]), accent: r.pick([0xd9693b, 0x2f8fb0]) }) },
+  pack_table: { build: T.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
   car: { build: V.car, variants: 3, tints: painted },

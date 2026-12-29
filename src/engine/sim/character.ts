@@ -1,4 +1,4 @@
-import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Skill, Slot, Temperament } from '../../shared';
+import type { Activity, Appearance, Gear, ItemId, Materials, Medal, Medals, Pack, Skill, Slot, Temperament } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Cooking } from './cooking';
@@ -65,6 +65,10 @@ export interface Character {
   banked: number;
   /** Wood and the like that they gathered. Use `Sim.gather` and `Sim.spend`. */
   materials: Materials;
+  /** Their trade pack. It is on their back while they are on the way with it, and otherwise waits at the trade post. */
+  pack: Pack | null;
+  /** What they are tying up at the trade post. */
+  packing: Pack | null;
 
   x: number; y: number; z: number;
   heading: number;

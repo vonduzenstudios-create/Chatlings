@@ -12,7 +12,7 @@ const APART = 1.55;
  */
 export const buildHarbour: BuildPlace = (b, plot, gate) => {
   const { x, z, y } = plot;
-  b.put('quay', x, z, { y: 0 });
+  b.put('harbour_quay', x, z, { y: 0 });
   for (const j of JETTIES) b.put('jetty', j, (QUAY.z1 + JETTY.z1) / 2, { y: 0 });
 
   // Along the middle of the quay from end to end, so that everybody has a short way to their place.
@@ -40,7 +40,7 @@ export const buildHarbour: BuildPlace = (b, plot, gate) => {
     const px = FARHAVEN.x + dx, pz = FARHAVEN.z + dz;
     return b.put(model, px, pz, { y: Math.max(-0.2, farHeight(px, pz)), yaw, ...more });
   };
-  b.put('quay', mirrored(x), z, { y: 0 });
+  b.put('harbour_quay', mirrored(x), z, { y: 0 });
   for (const j of JETTIES) b.put('jetty', mirrored(j), (QUAY.z1 + JETTY.z1) / 2, { y: 0 });
   b.put('harbour_crane', mirrored(140), 57, { y });
   for (const at of [101, 111, 124.5, 135]) b.put('street_lamp', mirrored(at), 59.3, { y, yaw: Math.PI });

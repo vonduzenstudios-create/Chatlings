@@ -14,6 +14,7 @@ const ALIASES: Record<string, CommandName> = {
   deposit: 'bank', banking: 'bank',
   adventure: 'explore', exploring: 'explore',
   stealth: 'sneak', sneaking: 'sneak', scrapyard: 'sneak',
+  packs: 'pack', packing: 'pack', haul: 'pack', hauling: 'pack', deliver: 'pack', delivery: 'pack',
   sleep: 'home', rest: 'home',
   fight: 'arena',
   defence: 'defend', defense: 'defend', beast: 'defend',

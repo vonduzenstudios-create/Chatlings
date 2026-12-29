@@ -1,6 +1,7 @@
 export * from './layout';
 export * from './items';
 export * from './materials';
+export * from './packs';
 export * from './people';
 export * from './levels';
 export * from './chat';

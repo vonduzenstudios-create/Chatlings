@@ -31,6 +31,8 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(88, 34, 34), V(84, 30, -8), V(62, 30, -48), V(22, 34, -76)], at: [V(22, 0, 8), V(14, 2, 4), V(6, 3, 2), V(0, 3, 4)] },
   // From the last houses over the sawmill and the tree tops, until the mountains stand behind the giant tree.
   { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(2, 22, -40), V(-8, 19, -62), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(20, 26, -178)] },
+  // Out along the coast road, over whoever carries their pack, to the village in the west.
+  { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-132, 15, 66), V(-164, 13, 64), V(-198, 13, 60), V(-226, 14, 52)], at: [V(-164, 1, 38), V(-198, 1, 34), V(-236, 2, 28), V(-262, 2, 25)] },
   // Along the railway to the mine, high up, with the town far below at the end.
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [V(8, 52, -128), V(38, 50, -138), V(70, 52, -148), V(98, 58, -170)], at: [V(60, 26, -180), V(72, 26, -182), V(66, 22, -164), V(14, 0, -62)] },
 ];

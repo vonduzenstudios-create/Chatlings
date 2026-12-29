@@ -7,10 +7,10 @@ import { onChest } from './topKit';
 import { B } from './rig';
 
 /** Things worn on the back. The cloth of a shirt ends at about z = -0.15 between the shoulders. */
-const onBack = (s: Sculpt, fn: () => void) => s.bone(B.back, fn);
+export const onBack = (s: Sculpt, fn: () => void) => s.bone(B.back, fn);
 
 /** Straps over both shoulders. */
-function straps(s: Sculpt, paint: Paint, low = 0.7) {
+export function straps(s: Sculpt, paint: Paint, low = 0.7) {
   s.bone(trunk, () => s.both(() => s.tube([[0.08, 1.0, -0.15], [0.112, 1.055, -0.05], [0.118, 1.045, 0.05], onChest(0.118, 0.94, 0.012), onChest(0.128, 0.82, 0.014), [0.168, low, 0.03], [0.13, low, -0.12]], 0.0165, paint, { seg: 6, smooth: 16, flat: 0.6 })));
 }
 /** One strap from the left shoulder to the right hip. */

@@ -5,7 +5,7 @@ import { HOUSES } from './houses';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
-import { BOARDING_HOUSE, onPlot, PLOTS } from './plots';
+import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
@@ -95,7 +95,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], depot: [], saltmere: [], barleywick: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -322,7 +322,8 @@ export function makeWorld(seed = 7): World {
   for (const row of [0, 1]) for (const n of byPier) {
     const { x } = nodes[n], z = SHORE_Z + 1.5 + row * 1.9;
     if (Math.abs(x - PIER.x) < 3.5) continue;
-    for (const dx of [-1.33, 0, 1.33]) spots.beach.push({ x: x + dx + row * 0.66, y: sandHeight(z), z, node: n, heading: 0, place: 'beach' });
+    // The trade post stands in the water at one end of the beach.
+    for (const dx of [-1.33, 0, 1.33]) if (!onQuay(x + dx + row * 0.66, z, 1.2)) spots.beach.push({ x: x + dx + row * 0.66, y: sandHeight(z), z, node: n, heading: 0, place: 'beach' });
   }
 
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
@@ -393,19 +394,26 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toDepot, toSaltmere, toBarleywick] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
-  // On along the sand to the harbour and the shipyard.
-  let beach = sand[sand.length - 1];
-  for (let x = nodes[beach].x + 4; x <= PLOTS.shipyard.gate.x; x += 4) {
-    const next = node(x, 46.8, -0.3);
-    link(beach, next);
-    beach = next;
-    for (const gate of [toHarbour, toShipyard]) if (Math.abs(nodes[gate].x - x) <= 2) link(next, gate);
-  }
+  // The coast road: along the sand to the trade post, and from both ends of the beach to the lands far away.
+  const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
+  link(sand.at(-1)!, beforeDepot);
+  link(beforeDepot, toDepot);
+  const coastRoad = (from: number, to: number, through: [x: number, z: number][]) => {
+    const made = through.map(([x, z]) => node(x, z, groundHeight(x, z) + 0.05));
+    [...made, to].forEach((n, i) => link(i ? made[i - 1] : from, n));
+    tracks.push({ points: [from, ...made, to].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+    return made;
+  };
+  coastRoad(sand[0], toSaltmere, [[-76, 46.6], [-90, 46.2], [-103, 45.4], [-117, 43], [-131, 40.2], [-146, 39], [-161, 40.6], [-176, 41.2], [-191, 39], [-206, 36.6], [-222, 36.2]]);
+  // On the way it passes the harbour and the shipyard.
+  const east = coastRoad(beforeDepot, toBarleywick, [[86, 45.8], [95, 43.9], [107, 43.4], [118, 44], [133, 44.6], [148, 44.4], [162, 43.4], [181, 41], [196, 38.4], [211, 37.4], [226, 36.4]]);
+  link(east[3], toHarbour);
+  link(east[6], toShipyard);
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const { town, mountain } = WAITING;
