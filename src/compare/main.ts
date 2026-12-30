@@ -235,7 +235,7 @@ function table(rows: Row[]) {
     row.className = 'row'; b.textContent = r.name; s.textContent = r.note; left.append(b, s);
     ['Today', 'Better models', 'Better models and light'].forEach((n, i) => {
       const line = document.createElement('div'), fill = document.createElement('i'), text = document.createElement('div');
-      line.className = i ? 'bar n' : 'bar'; fill.style.width = `${(r.ms[i] / most) * 100}%`;
+      line.className = i ? 'bar n' : 'bar'; fill.style.width = `calc((100% - 5em) * ${(r.ms[i] / most).toFixed(4)})`;
       text.textContent = `${r.ms[i].toFixed(1)} ms`;
       const label = document.createElement('span'); label.textContent = `${n}, ${(r.triangles[i] / 1e6).toFixed(1)} million triangles`;
       line.append(fill, text); right.append(label, line);
