@@ -244,34 +244,14 @@ export function sees(from: Point, to: Point, ducked: boolean): boolean {
   return true;
 }
 
-// --- Outside the wall -----------------------------------------------------------
-
-/** Places on the walk above the wall, for the i-th to come out of a dishwasher. Those closest to it first. */
-export const WALK: readonly (readonly { x: number; y: number; z: number; a: number }[])[] = DOORS.map((door) => {
-  const out: { x: number; y: number; z: number; a: number; d: number }[] = [];
-  for (let row = 0; row < 5; row++) {
-    const r = KITCHEN.wall + 1.1 + row * 0.95, n = Math.floor((TAU * r) / 0.92);
-    for (let i = 0; i < n; i++) {
-      const a = wrap(((i + (row % 2) / 2) / n) * TAU);
-      // Not in the way in, nor where the dishwashers and the lid's machinery stand.
-      if (Math.abs(a) * r < 9 || Math.sin(a) * Math.sin(door) < 0.02 || DOORS.some((d) => Math.abs(wrap(a - d)) * r < 4.2)) continue;
-      out.push({ ...polar(r, a), y: KITCHEN.up, a, d: Math.abs(wrap(a - door)) * r + row * 5 });
-    }
-  }
-  return out.sort((a, b) => a.d - b.d).map(({ x, y, z, a }) => ({ x, y, z, a }));
-});
+// --- Coming in ------------------------------------------------------------------
 
 /** Just inside the way in, and in front of it. */
 export const INSIDE = polar(LANES[5], 0), GATE = { x: KITCHEN.x, z: KITCHEN.z + 47 };
 /** What people run past between the gate and a place in the stadium. */
-export function wayFromGate(x: number, z: number): { x: number; z: number; y?: number }[] {
-  const to = { x, z }, r = outOf(to);
-  if (r < KITCHEN.wall) return [INSIDE, ...(r < KITCHEN.pass ? route(INSIDE, polar(LANES[0], angleOf(to))) : route(INSIDE, to).slice(0, -1))];
-  // Up the steps beside the way in, and along the walk.
-  const a = angleOf(to), side = Math.sign(a) || 1, from = 8 / KITCHEN.walk, back = KITCHEN.walk - 0.7;
-  const way: { x: number; z: number; y?: number }[] = [{ x: KITCHEN.x + side * 2.4, z: KITCHEN.z + back }, { ...polar(back, side * from), y: KITCHEN.up }];
-  for (let b = from + 0.12; b < Math.abs(a); b += 0.12) way.push({ ...polar(back, side * b), y: KITCHEN.up });
-  return way;
+export function wayFromGate(x: number, z: number): Point[] {
+  const to = { x, z };
+  return [INSIDE, ...(outOf(to) < KITCHEN.pass ? route(INSIDE, polar(LANES[0], angleOf(to))) : route(INSIDE, to).slice(0, -1))];
 }
 
 const near = new Map<number, Spot[]>();

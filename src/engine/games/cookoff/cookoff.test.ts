@@ -98,10 +98,12 @@ describe('the cook-off', () => {
     expect(ducks).toBeGreaterThan(shields);
     expect(bytes).toBeLessThan(5000);
     for (const kind of ['stone', 'duck', 'dish', 'cook', 'taste']) expect(kinds, kind).toContain(kind);
-    // Everybody is soft again before they go home, and gets there.
-    sim.tick(10);
-    expect(game.all.every((r) => !r.p.stone)).toBe(true);
-    sim.tick(150);
+    // Whoever was turned to stone comes back in front of the clinic, and only they.
+    const out = game.all.filter((r) => r.outAt < Infinity), back = new Set<number>();
+    sim.tick(1);
+    expect(game.all.filter((r) => r.p.task === 'dead')).toHaveLength(out.length);
+    for (let i = 0; i < 160; i++) { sim.tick(1); for (const c of sim.characters) if (c.fallen) back.add(c.id); }
+    expect([...back].sort()).toEqual(out.map((r) => r.c.id).sort());
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
   }, 120_000);
 });

@@ -5,7 +5,7 @@ import { between, pick } from '../../sim/rng';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { TEAMS, teamsFor } from '../paintball/field';
 import { CART, cartAt, cartLength, floorAt, glareAt, HALF, HISS, hitsAt, inGlare, onCart, stepAt, THRONE, type CookoffFacts, type Glare, type Haul, type Step, type Taste } from './gaze';
-import { across, angleOf, chefDoor, DOORS, INSIDE, KITCHEN, laneOf, LANES, lengthOf, outOf, PASS, passAngle, polar, RINGS, ringsFor, route, sees, SPOTS, spotsBy, WALK, wayFromGate, wrap, type Job, type Point, type Spot } from './kitchen';
+import { across, angleOf, chefDoor, INSIDE, KITCHEN, laneOf, LANES, lengthOf, outOf, PASS, passAngle, polar, RINGS, ringsFor, route, sees, SPOTS, spotsBy, wayFromGate, wrap, type Job, type Point, type Spot } from './kitchen';
 import { dishName, MISTAKES, VERDICTS } from './menu';
 
 /**
@@ -49,7 +49,7 @@ const SHINY = 0.6, STIFF = 4.2;
 const JUDGE = { walk: 6.6, runs: 6.4, each: 3.9, verdict: 1.6 };
 const STEPS: Job[] = ['fetch', 'chop', 'cook'];
 
-type Mode = 'wait' | 'walk' | 'work' | 'serve' | 'flee' | 'hop' | 'duck' | 'rooted' | 'stone' | 'cart' | 'climb' | 'out' | 'stop' | 'crowd' | 'show' | 'won';
+type Mode = 'wait' | 'walk' | 'work' | 'serve' | 'flee' | 'hop' | 'duck' | 'rooted' | 'stone' | 'cart' | 'out' | 'stop' | 'crowd' | 'show' | 'won';
 
 interface Cook {
   p: Player;
@@ -76,7 +76,6 @@ interface Cook {
   shiny: boolean;
   outAt: number;
   haul: Haul | null;
-  y0: number;
 }
 interface Team { cooks: Cook[]; left: number; dishes: number; good: number }
 
@@ -115,7 +114,6 @@ export class Cookoff implements Game {
   private taken = new Uint16Array(SPOTS.length);
   private hits = 0;
   private glared = 0;
-  private walked = [0, 0];
   private tastes: Taste[] = [];
   private finalists: Cook[] = [];
   private served: { r: Cook; at: number; dish: string }[] = [];
@@ -146,7 +144,7 @@ export class Cookoff implements Game {
     const tilt = (s: 'Stealth' | 'Luck' | 'Cooking') => TILT[s] * share(host.skill(p.c, s));
     const r: Cook = {
       p, c: p.c, team: -1, mode: 'wait', since: host.time, until: 0, way: [], aside: between(random, -0.85, 0.85), v: between(random, ...PACE), spot: null, step: 0, togo: 0, dish: dishName(random), dishes: 0,
-      best: { dish: '', good: 0 }, nimble: tilt('Stealth') + tilt('Luck'), hand: tilt('Cooking'), cover: null, hop: null, slow: null, shiny: false, outAt: Infinity, haul: null, y0: 0,
+      best: { dish: '', good: 0 }, nimble: tilt('Stealth') + tilt('Luck'), hand: tilt('Cooking'), cover: null, hop: null, slow: null, shiny: false, outAt: Infinity, haul: null,
     };
     this.all.push(r);
     if (this.teams.length) this.assign(r, this.teams.reduce((a, t, i) => (t.cooks.length < this.teams[a].cooks.length ? i : a), 0));
@@ -472,20 +470,16 @@ export class Cookoff implements Game {
       this.on(h.home, () => {
         this.hauls = this.hauls.filter((o) => o !== h);
         this.free.push(h.n);
-        if (!this.result) for (const o of group) this.climbOut(o);
       });
     }
   }
 
-  /** Fresh out of the dishwasher, and up to the others who watch. */
-  private climbOut(r: Cook) {
-    const h = r.haul!, list = WALK[h.door], n = this.walked[h.door]++, to = list[n % list.length], door = DOORS[h.door];
+  /** Off to the clinic. The runner looks after them from here on. */
+  private away(r: Cook, stands: number, hidden: boolean) {
+    r.mode = 'out';
     r.haul = null;
-    r.p.stone = 0;
-    const out = KITCHEN.walk - 0.4, from = angleOf(r.c), by = wrap(to.a - from), steps = Math.ceil(Math.abs(by) / 0.1);
-    r.way = [polar(out, door + Math.sign(wrap(to.a - door)) * 0.11), ...Array.from({ length: steps }, (_, i) => polar(out, from + (by * (i + 1)) / steps)).filter((p) => Math.abs(wrap(angleOf(p) - door)) > 0.11), { x: to.x, z: to.z }];
-    r.y0 = KITCHEN.up;
-    this.set(r, 'climb', 'run', 'fresh out of the dishwasher');
+    if (hidden) r.p.visible = false;
+    this.host.die(r.p, stands);
   }
 
   // --- The end --------------------------------------------------------------------
@@ -556,17 +550,15 @@ export class Cookoff implements Game {
     this.result = this.teamPlay
       ? { places: [mates.map((r) => r.c), ...rest.map((r) => [r.c])], won: `won the cook-off with ${this.name(winners)}`, note: `With ${COUNT.format(dishes)} dishes`, team: `The ${TEAMS[winners].name} team` }
       : { places: [...finalists, ...mates.filter((r) => !finalists.includes(r)).sort((a, b) => b.outAt - a.outAt)].map((r) => [r.c]), won: 'won the cook-off', note: 'The last one standing with the most dishes' };
-    // Water from above washes everybody who is still a statue.
-    const { time, random } = host;
+    // Whoever is still a statue comes apart where they stand.
+    const { random } = host;
     this.hauls = [];
     for (const r of this.all) {
       if (r.outAt === Infinity) host.gain(r.c, 'Cooking', 2 + r.dishes * 0.5), host.gain(r.c, 'Stealth', 1);
-      if (r.mode === 'stone' || r.mode === 'cart') this.on(time + between(random, 0.6, 2.6), () => {
-        r.p.stone = 0;
-        const inside = outOf(r.c) < KITCHEN.wall - 0.5;
-        host.put(r.p, r.c.x, inside ? 0 : KITCHEN.up, r.c.z);
-        this.set(r, 'won', 'cheer', 'soft again');
-      });
+      if (r.mode === 'stone' || r.mode === 'cart') {
+        if (r.mode === 'cart') host.put(r.p, r.c.x, 0, r.c.z);
+        this.away(r, between(random, 0.6, 2.4), false);
+      }
     }
   }
 
@@ -582,7 +574,7 @@ export class Cookoff implements Game {
       if (d <= left) { [x, z] = [to.x, to.z]; left -= d; r.way.shift(); } else { x += ((to.x - x) * left) / d; z += ((to.z - z) * left) / d; left = 0; }
     }
     p.speed = v;
-    this.host.put(p, x, r.mode === 'climb' ? r.y0 : r.mode === 'show' ? floorAt(x, z) : 0, z, c.heading);
+    this.host.put(p, x, r.mode === 'show' ? floorAt(x, z) : 0, z, c.heading);
     if (r.way.length) return false;
     p.speed = 0;
     return true;
@@ -635,14 +627,7 @@ export class Cookoff implements Game {
         if (r.mode === 'stone') { r.mode = 'cart'; r.way = [{ x: c.x, z: c.z }]; p.doing = 'on the way out as a statue'; }
         const [from] = r.way;
         host.put(p, from.x + (on.x - from.x) * k, on.y * k + Math.sin(k * Math.PI) * 0.7, from.z + (on.z - from.z) * k, k < 1 ? c.heading : cart.yaw);
-        const stone = 1 - Math.round(cart.washed * 5) / 5;
-        if (stone !== p.stone) { p.stone = stone; if (stone < 0.5) p.pose = 'shiver'; }
-        return;
-      }
-      case 'climb': if (this.follow(r, 3, dt)) { host.put(p, c.x, KITCHEN.up, c.z, angleOf(c) + Math.PI); this.set(r, 'out', 'stand', 'watching from above the wall'); } return;
-      case 'out': {
-        const mood = Math.sin(time * 0.6 + c.id * 1.9);
-        p.pose = this.result ? 'cheer' : mood > 0.72 ? 'cheer' : mood < -0.8 ? 'film' : 'stand';
+        if (cart.hidden) this.away(r, 0, true);
         return;
       }
       case 'crowd': if (this.follow(r, Math.max(r.v, 4.4), dt)) this.set(r, 'stop', 'cheer', 'cheering for their team'); return;
