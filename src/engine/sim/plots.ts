@@ -9,6 +9,7 @@ import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
 import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { CROWN, onWay } from './crown';
 import { GROUNDS } from '../games/chairs/venue';
+import { GATE as GATE_OF_KITCHEN, KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
@@ -86,6 +87,8 @@ export const PLOTS = {
   // The triathlon: the deck over the water where it starts, and the yard beside the coast road with the jump.
   whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
   bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
+  /** The Gorgon's Kitchen, a round stadium past the Paint Works, with a yard in front of it for the bus. */
+  cookoff: { place: 'cookoff', x: KITCHEN.x, z: -32, w: 116, d: 116, y: 0, gate: GATE_OF_KITCHEN },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

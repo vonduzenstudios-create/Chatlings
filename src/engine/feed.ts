@@ -108,6 +108,10 @@ export interface Person {
   health: number | null;
   /** 0 to 1: how much of them is covered in tomato. */
   stain: number;
+  /** 0 to 1: how much of them is stone. */
+  stone: number;
+  /** Cooks for this team. See Player.crew in games/game.ts. */
+  crew: number | null;
   /** The last thing they shot or threw in the arena. */
   shot: Shot | null;
   appearance: Appearance;
@@ -254,7 +258,7 @@ export class LocalFeed implements TownFeed {
       const b = c.brawl;
       const brawl = b && `${b.brawl.id}|${b.brawl.phase}|${b.task}`;
       const battle = f && `${f.stage}|${f.visible}|${f.mode}|${f.weapon}|${f.foe?.c.id}|${f.supply?.kind}|${f.clear}|${f.shot?.at}|${barOf(f.health)}|${this.sim.arena.phase}`;
-      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.board}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.bike?.how}|${m.dress?.look.topColor}|${m.dress?.blanket}`;
+      const game = m && `${m.task}|${m.visible}|${m.doing}|${m.place}|${m.held}|${m.health}|${m.stain}|${m.stone}|${m.crew}|${m.board}|${m.shot?.at}|${m.paint?.team}|${m.paint?.by}|${m.bike?.how}|${m.dress?.look.topColor}|${m.dress?.blanket}`;
       const level = levelAt(c.xp);
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const carried = carriedOf(c), place = carried && Object.values(carried).join();
@@ -265,6 +269,8 @@ export class LocalFeed implements TownFeed {
       p.name = c.name; p.color = c.color; p.level = level; p.style = c.style; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
       p.stain = m?.stain ?? 0;
+      p.stone = m?.stone ?? 0;
+      p.crew = m?.crew ?? null;
       p.shot = f?.shot ?? m?.shot ?? null;
       p.paint = m?.paint ?? null;
       p.bike = m?.bike ?? null;
@@ -402,7 +408,7 @@ function arenaState({ def, cup, phase, left, entered, storm, knockouts, winner }
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, speed: 0,
-    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -412,7 +418,7 @@ const RUNS = 3;
 function stranger(id: number): Person {
   return {
     id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, speed: 0,
-    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 

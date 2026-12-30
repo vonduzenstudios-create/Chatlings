@@ -10,6 +10,7 @@ export type CommandName =
   | 'pull'
   | 'triathlon'
   | 'shred'
+  | 'cookoff'
   | 'ride' | 'skate';
 
 export interface CommandInfo {
@@ -58,6 +59,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
   skate: { ready: true, activity: 'skate', help: 'Skate a few rounds in the Deep End, then carry on' },
   shred: { ready: true, activity: null, help: 'Drop into the Deep End, and be the last one still on a skateboard' },
+  cookoff: { ready: true, activity: null, help: 'Cook for your team in the Gorgon\u2019s Kitchen, and hide when the chef looks' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
   triathlon: { ready: true, activity: null, help: 'Swim, ride and run in the next triathlon' },
   pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },

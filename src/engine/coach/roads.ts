@@ -1,4 +1,5 @@
 import { trackAt } from '../run/track';
+import { GATE } from '../games/cookoff/kitchen';
 import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { Curve, type CurvePoint, type Near } from '../sim/curve';
 import { RAIL } from '../sim/rail';
@@ -10,7 +11,7 @@ import { RAIL } from '../sim/rail';
  */
 
 /** Places out of town with a stand for buses. */
-export type BusStopId = 'splatter' | 'green' | 'deepend';
+export type BusStopId = 'splatter' | 'green' | 'deepend' | 'cookoff';
 
 type At = readonly [x: number, z: number, y?: number];
 
@@ -68,6 +69,8 @@ const stop = (name: string, stand: BusStop['stand'], way: At[], { out, there, ho
 const SPLATTER = { x: -317, z: 13.4, end: -317 + ROW }, GREEN = { x: 262, z: 8, end: 262 + ROW };
 /** On the south side of Saltmere, facing east, with their doors to the pool. */
 const DEEP_END = { x: -290, z: 43, end: -290 - ROW };
+/** In front of the Gorgon's Kitchen, facing west, with their doors to its gate. */
+const COOKOFF = { x: -449, z: 33, end: -449 + ROW };
 const WEST_COAST = COAST_WEST.slice(7), EAST_COAST_ROAD = COAST_EAST.slice(4);
 /** Through the town and along the coast to the west, and back. */
 const OUT_WEST: At[] = [[27, 27.6], [18, 24.9], [2, 24.8], [-22, 24.8], [-42, 24.4], [-61, 19.8], [-70, 12.6], [-75, 3.4], [-79.6, -1.2], ...FORGE_LANE, ...WEST_COAST];
@@ -75,6 +78,9 @@ const HOME_FROM_WEST: At[] = [...reverse(WEST_COAST), ...reverse(FORGE_LANE), [-
 /** Round behind Saltmere, clockwise, and round Barleywick the other way about. */
 const TO_SPLATTER: At[] = [[-232, 28], [-240, 16], [-251, 10.8], [-268, 10.6], [-280, 12.8]];
 const FROM_SPLATTER: At[] = [[-329, 16], [-335.5, 25], [-333, 36], [-322, 42], [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4]];
+/** On from Saltmere to the west, round, and back along the beach. */
+const TO_COOKOFF: At[] = [[-329, 16], [-335.5, 24.5], [-343, 30.6], [-354, 32.6], [-380, 33], [-405, 33]];
+const FROM_COOKOFF: At[] = [[-458, 32.8], [-464, 32.6], [-468.4, 37], [-464, 41.4], [-450, 41.4], [-420, 41.2], [-385, 41.4], [-350, 42], [-333, 42.8], [-316, 43]];
 const TO_GREEN: At[] = [[238, 39.8], [250, 43], [275, 43.4], [291, 41], [301, 33], [303.5, 22], [300.5, 12]];
 const FROM_GREEN: At[] = [[251, 8], [243, 9.4], [238.2, 16], [237.4, 26], [233.6, 34]];
 
@@ -90,6 +96,12 @@ export const BUS_STOPS: Record<BusStopId, BusStop> = {
     there: [...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], [-329, 16], [-335.5, 25], [-333.5, 35]],
     home: [[-272, 43], [-250, 42.8], [-235, 39.4], ...HOME_FROM_WEST],
   }, []),
+  // Past the Paint Works, and on to the end of the road.
+  cookoff: stop('The Gorgon\u2019s Kitchen', COOKOFF, [[GATE.x, GATE.z]], {
+    out: OUT_WEST,
+    there: [...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], ...TO_COOKOFF],
+    home: [...FROM_COOKOFF, [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4], ...HOME_FROM_WEST],
+  }, [[[SPLATTER.x, SPLATTER.z], ...TO_COOKOFF, [COOKOFF.end, COOKOFF.z], [COOKOFF.x, COOKOFF.z], ...FROM_COOKOFF, [-300, 43]]]),
   green: stop('Gramophone Green', GREEN, [], {
     out: [[29.4, 30], [25, 25], [23, 17], [23, 8], [25, 2.2], [31, -0.1], [37, 0], [51, 0.2], [66, -2.2], [75, -0.8], [81.4, 2.2], [84.4, 9.4], [87, 15.2], ...HARBOUR_LANE, ...EAST_COAST_ROAD],
     there: TO_GREEN,

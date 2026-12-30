@@ -35,6 +35,7 @@ const ALIASES: Record<string, CommandName> = {
   tri: 'triathlon', triathalon: 'triathlon', triatlon: 'triathlon', triathlete: 'triathlon', ironman: 'triathlon', swim: 'triathlon', bike: 'triathlon', cycle: 'triathlon',
   skating: 'skate', skateboard: 'skate', skateboarding: 'skate', skatepark: 'skate', sk8: 'skate', deepend: 'skate',
   shredding: 'shred', bigshred: 'shred', shredder: 'shred', halfpipe: 'shred',
+  gorgon: 'cookoff', ramsay: 'cookoff', gordon: 'cookoff', gorgonramsay: 'cookoff', medusa: 'cookoff', cookingevent: 'cookoff', cookout: 'cookoff', masterchef: 'cookoff', bakeoff: 'cookoff',
   statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 

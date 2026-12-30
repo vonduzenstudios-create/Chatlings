@@ -6,6 +6,7 @@ import { buildForest } from './forest';
 import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
 import { buildClinic } from './clinic';
+import { buildCookoff } from './cookoff';
 import { buildCrowField } from './crowField';
 import { buildCheeseLift } from './cheeseMountain';
 import { buildCableCar } from './crown';
@@ -60,4 +61,5 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.deepend, build: buildDeepEnd },
   { plot: PLOTS.cablecar, build: buildCableCar },
   { plot: PLOTS.cheeselift, build: buildCheeseLift },
+  { plot: PLOTS.cookoff, build: buildCookoff },
 ];
