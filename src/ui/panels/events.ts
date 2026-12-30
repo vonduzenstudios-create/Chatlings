@@ -25,7 +25,7 @@ export function headline(state: Shown): [title: string, value: string, note: str
   if (board) return [board.name, board.value, board.note, board.until];
   if (arena) return battle(arena);
   const results = resultsToShow(state);
-  if (results) return [results.event, 'Over', results.together ?? (results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored'), ''];
+  if (results) return [results.event, 'Over', results.together ?? (results.team ? `${results.team.name} won` : results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored'), ''];
   const next = upcoming[0];
   if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, 'left'];
   if (typeof next?.joined === 'number') return [next.name, clock(next.startsIn), `Type ${next.command} to join in`, 'to start'];
@@ -65,8 +65,9 @@ export function blocks(state: Shown): Block[] {
 
 const coins = (n: number) => `${count(n)} ${n === 1 ? 'coin' : 'coins'}`;
 
-function prizes({ medals, brackets }: EventResults): Block[] {
+function prizes({ team, medals, brackets }: EventResults): Block[] {
   return [
+    { heading: team?.name ?? '', rows: team ? [{ medal: 'gold' as const, who: team.people === 1 ? 'One winner' : `${count(team.people)} winners`, player: false, what: team.people === 1 ? coins(team.coins) : `${coins(team.coins)} each` }] : [] },
     { heading: 'Medals', rows: medals.map((m) => ({ medal: m.medal, who: m.name, player: m.player, what: coins(m.coins) })) },
     { heading: 'More prizes', rows: brackets.map(({ label, people, coins: n }) => ({ who: people === 1 ? label : `${label} (${count(people)})`, player: false, what: people === 1 ? coins(n) : `${coins(n)} each` })) },
   ].filter((b) => b.rows.length);

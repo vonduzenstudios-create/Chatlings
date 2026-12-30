@@ -70,7 +70,7 @@ A game is an event that people join with one command and that then plays by its 
 
 The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
-`result` ranks everyone, best first, and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
+`result` ranks everyone, best first (or names the `team` that won, see "Prizes"), and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
 
 Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
 
@@ -184,7 +184,7 @@ Everything a character gets done gives experience, and experience gives them the
 - **Practice gives it by itself.** `gain` adds experience along with the skill, so an activity in `TEACHES`, an event or a fight that calls `gain` needs nothing more. A minute at pace 1 gives 10 (`XP_PER_MINUTE`). Good food and rest count here too.
 - **Work that teaches no skill** gets a row in `WORK_PACE`, such as `work: 1`.
 - **Something finished**, such as a delivery or a building, calls `sim.earn(c, xp)` once, on top of the above. Think in minutes of ordinary work: ten of them are 100. If the way there teaches no skill, pay for those minutes as well. Code that gets a host instead of the `Sim` needs `earn: (c, xp) => this.earn(c, xp)` in it.
-- **Prizes** give experience by place, 50 for taking part up to 300 for gold, in `prizes.ts`. A new event needs nothing.
+- **Prizes** give experience by place, 50 for taking part up to 300 for gold, and 150 to each member of a winning team, in `prizes.ts`. A new event needs nothing.
 - `gain` and `earn` apply `PACE` themselves, so write all amounts as if it were 1. At the moment people get half of them.
 - Every level takes more than the one before, and 99 is the highest. Working without a break, level 10 takes about 14 hours, 20 about 100, 50 about 4,000, and 99 decades. Joining every event halves that.
 - A point in a skill takes 3 minutes at first, an hour from about 160 on, and most of a day near 1,000. So 100 takes about 27 hours of that one thing.
@@ -254,7 +254,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The tug of war
 
-`!pull`: the town splits into two sides on one enormous rope, in the Titans’ Pit, which is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The winning side is ranked first, and on each side whoever pulled hardest.
+`!pull`: the town splits into two sides on one enormous rope, in the Titans’ Pit, which is there all year (`PLOTS.pit`, off the coast road). Best of three, and the losers go through the mud. The whole winning side shares the prizes, and whoever pulled hardest for it runs to the front for the camera.
 
 - `src/engine/games/pull/field.ts` works out how many lines of people there are and how wide the mud is, from the size of the larger side. The simulation, the cameras and the drawing all use it.
 - `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends, and whoever lost the last round gets a little help. Late entries go to the smaller side.
@@ -303,7 +303,7 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 - `src/engine/games/paintball/field.ts` has the field: everything to hide behind, the teams, the bases, and how far out people play. That is one of four distances (`FIELDS`), and at each of them ten forts stand all the time, so that two, three, four or five teams always find one at their base. What a team adds to its fort is in `base()` in `view/games/paintball.ts`. A cover is made of round parts, each with its own height, and shots pass over the low ones: keep them in step with the model. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
 - `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
 - People come and go by bus. `wayFromGate` in `field.ts` finds the way round everything between the gate and any spot in the field.
-- The winning team comes first in the ranking, those still standing before those who are out, and by splats after that.
+- The whole winning team shares the prizes, also those who are out. The best shot who is still standing steps forward for the camera.
 - The factory has a plot in `plots.ts` and is put together by `buildPaintWorks` in `places/splatter.ts`, from the models in `models/world/paintWorks.ts` and `splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
 - Each team has a fifth of the walkway for its supporters, and a chimney that smokes in its colour until the last of the team is out. At night, `view/fightLight.ts` lights the field with the lamp that otherwise hangs over street fights.
 
@@ -314,6 +314,7 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 - The pool is 400 coins and 15 more for everyone who joins. The first three get a medal and an Epic, a Rare and an Uncommon item. The champion of the arena has a 30% chance of a Legendary instead.
 - After the medals it goes by percentages: 60 coins and an ordinary find for the top 5%, 30 coins for the next 5%, and 10 coins for everyone else who was there. Each part rounds up, so an event with ten people still has somebody in all of them.
 - What is left of the pool goes to the medals, split 50/30/20.
+- **A game between teams** pays by team. Matthew decided that the winning team gets the prizes and that they are split evenly. Everybody on it gets a gold medal, the same coins, 150 experience and an ordinary find, and everybody else the prize for taking part. The game sets `team` in its result to the name of the team, with all of its people in `places[0]`, and `Sim.payTeam` does the rest. Paintball and tug of war do this.
 - Someone without a score, such as an angler who caught nothing, only gets the prize for taking part.
 - `Sim.payOut` ends an event from a list of everyone, best first. `Sim.award` pays one person, `Sim.results` is what the screen shows afterwards, and `Character.medals` counts what they have won. A street fight can take the coins, but never a medal.
 

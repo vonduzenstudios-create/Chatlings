@@ -370,8 +370,8 @@ export class TugOfWar implements Game {
     }
     for (const m of this.sides[winner]) this.set(m, 'cheer');
     if (this.wins[winner] < WINS) return;
-    const ranked = [winner, loser].flatMap((s) => [...this.sides[s as SideId]].sort((a, b) => b.kilos - a.kilos));
-    this.result = { places: ranked.map((m) => [m.c]), won: `pulled hardest of all as ${SIDES[winner].name} won the tug of war`, note: `The strongest of ${SIDES[winner].name}, ${this.wins[winner]} to ${this.wins[loser]}` };
+    const [won, lost] = [winner, loser].map((s) => [...this.sides[s as SideId]].sort((a, b) => b.kilos - a.kilos).map((m) => m.c));
+    this.result = { places: [won, ...lost.map((c) => [c])], team: SIDES[winner].name, won: `won the tug of war with ${SIDES[winner].name}`, note: `${this.wins[winner]} rounds to ${this.wins[loser]}. ${won[0].name} pulled hardest` };
     this.spots = [];
     for (const m of this.all) host.gain(m.c, 'Toughness', 1.5);
   }

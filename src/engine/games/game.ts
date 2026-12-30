@@ -161,11 +161,15 @@ export interface GameResult {
   places: Character[][];
   /** Reads on from the winner's name: "won hide and seek". */
   won: string;
-  /** Under the winner's name in the large title: "The last one hidden". */
+  /** Under the name of the winner, or of the team, in the large title: "The last one hidden". */
   note: string;
   /** When everybody wins together, as against the beast: the large title, instead of one winner's name. */
   together?: string;
-  /** The team that has won, at the start of a sentence: "The Red team". All of it is in the first of `places`, and shares the prizes evenly. */
+  /**
+   * The team that won, in a game between teams, as it reads at the start of a sentence: "The Red team". Then `places[0]` is that whole
+   * team, also those who are out, and they share the prizes evenly. The camera goes to the first of them. Everybody after them gets
+   * the prize for taking part. `won` reads on from the name of anyone on the team: "won the paintball with the Red team".
+   */
   team?: string;
   /** Everybody lost together. Then nobody gets a winner's moment, and the game's own camera part goes on until people go home. */
   lost?: boolean;
