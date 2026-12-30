@@ -4,8 +4,11 @@ import type { Character } from '../sim/character';
 import type { Arm } from '../sim/smithing';
 import type { Aim, Missile, SupplyKind } from './weapons';
 
-/** `coming` and `waiting` are in the town square, before the airship is there. The rest is up in the air and on the island. */
-export type Stage = 'coming' | 'waiting' | 'rising' | 'dropping' | 'fighting' | 'down' | 'leaving' | 'returning';
+/**
+ * `coming` and `waiting` are in the town square, before the airship is there. The rest is up in the air and on the island.
+ * Whoever is `down` lies there and comes apart, and is then `gone` until the battle is over. The winner is the only one to go home by balloon.
+ */
+export type Stage = 'coming' | 'waiting' | 'rising' | 'dropping' | 'fighting' | 'down' | 'gone' | 'leaving' | 'returning';
 /**
  * What a fighter is up to. `flee` is from the storm, `escape` from somebody.
  * Someone with a bow hunts from a distance, and someone in hiding may be getting their breath back.

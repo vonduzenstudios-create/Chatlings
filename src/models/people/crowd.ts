@@ -225,6 +225,9 @@ export class PeopleCrowd implements Crowd {
     this.place.touch(i);
   }
 
+  /** Changes how much of someone has come apart, 0 to 1. It shares a number with the flash, which stops at 1. */
+  setGone(i: number, share: number) { this.setFlash(i, share > 0 ? GONE + Math.min(1, share) : 0); }
+
   /** Changes how much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number) {
     // On a ride this number says how they are tilted, see setTransform.
@@ -392,11 +395,12 @@ export class PeopleCrowd implements Crowd {
       const { outfit } = p, clip = CLIPS[p.clip];
       const inHand = this.inHand(outfit, p.clip);
       inHand?.batch(level)?.push(i);
-      // Shadows come from a simpler shape. Nobody can tell, and it halves the work.
-      if (level < 2) {
+      // Shadows come from a simpler shape. Nobody can tell, and it halves the work. Whoever comes apart has lost theirs half-way.
+      const solid = d[this.place.offset(i, 2) + 1] < GONE + 0.45;
+      if (solid && level < 2) {
         for (const q of outfit.solid) q.shade(2)?.push(i);
         inHand?.shade(2)?.push(i);
-      } else if (dist < SHADOWS) {
+      } else if (solid && dist < SHADOWS) {
         if (!outfit.boxed) far.shade(3)?.push(i);
         for (const q of outfit.far) q.shade(3)?.push(i);
         inHand?.shade(3)?.push(i);
@@ -444,6 +448,8 @@ function* make(parts: (Part | null)[], seen: Level[], shadow: Level[]) {
   }
 }
 
+/** From here on the flash says how much of somebody is gone. The shaders know it too, see DISSOLVE. */
+const GONE = 2;
 const size = (sizes: Record<string, number>, id: string, otherwise: number) => sizes[id] ?? otherwise;
 
 /** Row of the animation texture for a clip at a time. */

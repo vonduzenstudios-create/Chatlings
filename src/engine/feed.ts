@@ -22,6 +22,7 @@ import type { TomatoPose } from './games/tomato/tomato';
 import type { SkatePose } from './skate/skater';
 import type { PullPose } from './games/pull/pull';
 import type { CarePose, StretcherStatus } from './heal/clinic';
+import { FADE, type Fade } from './heal/fallen';
 import type { Dog, SneakPose } from './sneak/sneaking';
 import { isTester, type Character, type ShowOff } from './sim/character';
 import { MOB_TIMING, type MobBattle } from './brawl/mobBattle';
@@ -104,6 +105,8 @@ export interface Person {
   inEvent: boolean;
   /** False while indoors. */
   visible: boolean;
+  /** Coming apart after they died in an event, or together again at the clinic, since a game time. See heal/fallen.ts. */
+  fade: Fade | null;
   /** 0 to 1, for anyone whose health should show in a small bar over their head. */
   health: number | null;
   /** 0 to 1: how much of them is covered in tomato. */
@@ -259,11 +262,13 @@ export class LocalFeed implements TownFeed {
       const voyage = v && `${v.aboard}|${v.visible}|${v.health}|${v.task}|${v.ship.id}|${v.ship.stage}|${this.sim.sea.fight?.phase}`;
       const carried = carriedOf(c), place = carried && Object.values(carried).join();
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
-      const key = `${c.style}|${place}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const w = c.fallen, fadesAt = f ? (f.stage === 'down' ? f.since + FADE.falls : undefined) : m?.task === 'dead' ? m.fadesAt : w?.visible ? w.at : undefined;
+      const key = `${fadesAt}|${w?.visible}|${c.style}|${place}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.level = level; p.style = c.style; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.level = level; p.style = c.style; p.pose = pose; p.visible = f ? f.visible : m ? m.visible : v ? v.visible : w ? w.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
+      p.fade = fadesAt === undefined ? null : { at: fadesAt, back: !!w };
       p.stain = m?.stain ?? 0;
       p.shot = f?.shot ?? m?.shot ?? null;
       p.paint = m?.paint ?? null;
@@ -402,7 +407,7 @@ function arenaState({ def, cup, phase, left, entered, storm, knockouts, winner }
 function newPerson(c: Character): Person {
   return {
     id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, speed: 0,
-    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
@@ -412,13 +417,14 @@ const RUNS = 3;
 function stranger(id: number): Person {
   return {
     id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, speed: 0,
-    pose: 'stand', style: 'box', inEvent: false, visible: false, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
+    pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
 
 function poseOf(c: Character, { time, woodland, packs, sea, fair, skatepark }: Sim): Pose {
   if (c.arena) return c.arena.pose;
   if (c.game) return c.game.pose;
+  if (c.fallen) return 'stand';
   if (c.voyage) return c.voyage.pose;
   if (c.brawl) return c.brawl.pose;
   if (c.care) return c.care.pose;

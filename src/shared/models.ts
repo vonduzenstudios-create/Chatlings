@@ -187,6 +187,8 @@ export interface Crowd {
   playing(i: number): { clip: Clip; time: number } | null;
   /** Flashes someone white, 0 to 1, as when a blow lands. */
   setFlash(i: number, flash: number): void;
+  /** How much of someone has come apart into nothing, 0 to 1. Takes the place of the flash for as long as it lasts. */
+  setGone(i: number, share: number): void;
   /** How much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number): void;
   update(dt: number): void;

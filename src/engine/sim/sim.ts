@@ -23,6 +23,7 @@ import { Wilds } from '../taming/taming';
 import { groundHeight } from './land';
 import { biomeAt, CAMP, EVERY_GLADE, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
+import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
 import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
 import { inTown } from '../arena/fighter';
@@ -42,7 +43,7 @@ import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, teamBrackets, 
 import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
-import { plotAt } from './plots';
+import { plotAt, PLOTS } from './plots';
 import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
@@ -61,7 +62,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNo
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate' | 'revive';
   score: number;
   subjects: number[];
   caption: string;
@@ -100,6 +101,10 @@ const STEP_TAKES = 0.45;
 const PRIZE_WAITS = 11;
 /** Then silver and bronze, each while the one before is putting theirs on, so that the camera goes straight on to them. */
 const NEXT_MEDAL = SHOW_FOR + ADMIRE_FOR - 0.5;
+/** The champion of an arena is on the way home by balloon for this long. */
+const CHAMPION_LANDS = 8;
+/** The cameras look at everybody who died in an event as they come back, and are ready for the medals after this long. */
+const BACK_AT_CLINIC = 6;
 /** The champion of the arena may get a Legendary. */
 const LEGENDARY_CHANCE = 0.3;
 /** How long the screen says who won what. */
@@ -173,6 +178,8 @@ export class Sim {
   readonly fair: Fair;
   readonly skatepark: Skatepark;
   readonly clinic: Clinic;
+  /** Those who died in an event, on their way back. */
+  readonly afterlife: Afterlife;
   readonly projects: Projects;
   private diggings: Diggings;
   /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
@@ -210,6 +217,7 @@ export class Sim {
       freeUp: (c) => this.freeUp(c),
       settle: (c) => this.place(c),
       offIsland: (c) => this.battleOnIsland && this.offIsland(c),
+      revive: (dead) => this.revive(dead, CHAMPION_LANDS),
       meet: (i) => roundTheMonument(i, { world: this.world, ground, nodeBy: (x, z) => this.nodeBy(x, z) }),
       wayTo: (c, node) => this.wayTo(c, node),
       send: (c, node, way, hurry) => this.send(c, node, way, hurry),
@@ -400,6 +408,7 @@ export class Sim {
       nodeBy: (x, z) => this.nodeBy(x, z),
       freeUp: (c) => this.freeUp(c),
       resume: (c) => this.resumeLife(c),
+      revive: (dead) => this.revive(dead),
       announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
       finish: (def, result) => this.finishGame(def, result),
     });
@@ -422,6 +431,19 @@ export class Sim {
       moment: (who, caption, score) => this.moment({ kind: 'rescue', score, subjects: who.map((c) => c.id), caption, place: this.placeOf(who[0]) }),
       find: (c, item, where) => this.find(c, item, where),
     }, this.brawls, this.world.extra['clinic beds'] ?? []);
+    this.afterlife = new Afterlife({
+      get time() { return sim.time; },
+      random: this.r,
+      gate: PLOTS.clinic.gate,
+      floor: (x, z) => this.floorByClinic(x, z),
+      roomAt: (x, z, enough) => this.crowd.roomAt(x, z, enough),
+      put: (c, { x, y, z }, heading) => this.put(c, x, y, z, heading),
+      resume: (c) => this.resumeLife(c),
+      began: (all) => {
+        this.thank(all, `${all.length > 1 ? 'are' : 'is'} back at the clinic, good as new`);
+        this.moment({ kind: 'revive', score: 90, subjects: [], caption: all.length > 1 ? `${all.length.toLocaleString('en')} people are back at the clinic, good as new` : `${all[0].name} is back at the clinic, good as new`, place: PLACE_NAMES.clinic });
+      },
+    });
     this.diggings = {
       get time() { return sim.time; },
       random: this.r,
@@ -533,6 +555,7 @@ export class Sim {
     this.fair.step(dt);
     this.skatepark.step(dt);
     this.clinic.step(dt);
+    this.afterlife.step();
     this.projects.step();
     this.crowd.sort(this.time);
     this.lookOutForBuses();
@@ -694,7 +717,7 @@ export class Sim {
     c.packing = null;
     c.ordered = ordered;
     // They set out for it when the game lets them go, when their patient is up again, or when their ride is over.
-    if (c.game || c.voyage || c.care || isAboard(c)) { c.phase = 'going'; return; }
+    if (c.game || c.voyage || c.care || c.fallen || isAboard(c)) { c.phase = 'going'; return; }
     if (bunk === null && (activity !== 'home' || c.homeless)) this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
     else this.setOut(c, bunk ?? c.home, null);
     c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
@@ -912,6 +935,10 @@ export class Sim {
     if (c.social) this.endSocial(c, false);
     if (c.brawl) this.brawls.drop(c);
     if (c.care) this.clinic.leave(c);
+    if (c.fallen) {
+      this.afterlife.leave(c);
+      this.resumeLife(c);
+    }
     this.riders.putOff(c);
     if (c.voyage) {
       this.sea.drop(c);
@@ -1028,6 +1055,22 @@ export class Sim {
       won: together ? `led the town, which ${won}` : won, ranks,
       title: { text: together ?? star.name, note }, caption: together ? `${star.name} and everybody else ${won}` : `${star.name} ${won}`,
     });
+  }
+
+  /** An event is over, and these people have died in it, the best of them first. The cameras look at the clinic for `seconds`. Then whoever has won a medal holds up their prize, one after another, wherever they are by then. */
+  private revive(dead: Character[], seconds = BACK_AT_CLINIC) {
+    if (!dead.length) return;
+    const prizes = this.characters.flatMap((c) => c.finds.filter((f) => f.medal));
+    prizes.sort((a, b) => MEDALS.indexOf(a.medal!.kind) - MEDALS.indexOf(b.medal!.kind)).forEach((f, i) => { f.after = Math.max(f.after, this.time + seconds + i * NEXT_MEDAL); });
+    this.afterlife.bring(dead);
+  }
+
+  /** Open ground round the clinic, with a way to the streets. Not on the road, in somebody else's yard, or where people practise. */
+  private floorByClinic(x: number, z: number): number | null {
+    const { ground } = this.brawls, y = ground.at(x, z), plot = plotAt(x, z);
+    if (y === null || Math.abs(y) > 0.35 || onRoad(x, z) || Math.abs(z - RAIL_Z) < 4 || (plot && plot.place !== 'clinic')) return null;
+    if (this.world.spots.clinic.some((s) => Math.hypot(s.x - x, s.z - z) < 1)) return null;
+    return ground.clear({ x, z }, this.world.nodes[this.nodeBy(x, z)]) ? y : null;
   }
 
   /** Moves someone sideways, to `aside` metres to the right of a route in this direction. Returns how far they still have to go. */
@@ -2076,6 +2119,7 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && !inTown(c.arena)) return groundsAt(c.x, c.z)?.name ?? 'Up in the air';
     if (c.game?.place) return c.game.place;
+    if (c.fallen) return PLACE_NAMES.clinic;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? (c.ride.line === 'rail' ? ON_TRAIN : ON_RAY) : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
     if (c.fun) return PLACE_NAMES.park;
@@ -2100,6 +2144,7 @@ export class Sim {
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.game) return c.game.doing;
+    if (c.fallen) return 'coming back to life at the clinic';
     if (c.voyage) return this.sea.describe(c.voyage);
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;
@@ -2215,7 +2260,7 @@ export class Sim {
       walkSpeed: 0, walked: 0, style: 'box', stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);

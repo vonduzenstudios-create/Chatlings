@@ -1,3 +1,4 @@
+import { FADE } from '../../heal/fallen';
 import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
@@ -7,7 +8,8 @@ import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEA
 
 /**
  * Paintball at the Paint Works. If everybody can be shared out evenly over five teams there are five, or else four, three or two.
- * The teams start in a circle round the field, everybody dashes from cover to cover, and one hit puts you out.
+ * The teams start in a circle round the field, everybody dashes from cover to cover, and one hit is the end of you, until
+ * the round is over.
  * The last team with somebody left wins. No three.js in here.
  */
 
@@ -25,7 +27,7 @@ const lasts = (players: number) => 78 + 24 * Math.log10(players);
 /** How the numbers go down: slowly at first, and then quicker. */
 const FALLS = 1.8;
 /** Metres per second. */
-const DASH: [number, number] = [4, 4.7], OFF_FIELD = 2.3;
+const DASH: [number, number] = [4, 4.7];
 /** Metres that a paintball reaches with any hope of hitting something, and how fast it goes. */
 const RANGE = 30, FAST = 34;
 /** How much likelier than usual a shot can be to hit, and the most that skills do to that, at 1000. */
@@ -33,7 +35,7 @@ const SURE = 0.8, TILT = 0.1;
 /** Smaller teams shoot a little better, by this power of how much smaller they are. */
 const UNDERDOG = 0.35;
 
-type Task = 'gather' | 'spread' | 'base' | 'run' | 'duck' | 'aim' | 'hit' | 'leave' | 'out';
+type Task = 'gather' | 'spread' | 'base' | 'run' | 'duck' | 'aim' | 'out';
 
 interface Fighter {
   p: Player;
@@ -118,7 +120,6 @@ export class Paintball implements Game {
   private cells = new Map<number, Fighter[]>();
   /** How many people are behind each cover. */
   private crowded = new Map<number, number>();
-  private places = new Set<number>();
   private nextLook = 0;
   private winner: number | null = null;
   private titles: { text: string; note: string; who: Fighter; at: number }[] = [];
@@ -309,18 +310,7 @@ export class Paintball implements Game {
         else f.until = time + between(random, 0.4, 0.75);
         return;
       }
-      case 'hit':
-        this.stop(f);
-        if (time < f.until) return;
-        f.task = 'leave';
-        f.goal = this.placeAtTheEdge(f);
-        return;
-      case 'leave':
-        if (this.walk(f, f.goal, OFF_FIELD, dt) || f.stuck > 8) f.task = 'out';
-        return;
       case 'out':
-        this.stop(f);
-        return this.turn(f, PARK.x, PARK.z, dt);
     }
   }
 
@@ -524,9 +514,14 @@ export class Paintball implements Game {
     f.alive = false;
     f.outAt = time;
     f.by = by;
-    f.task = 'hit';
-    f.until = time + 1.3;
+    f.task = 'out';
     f.cover = -1;
+    this.stop(f);
+    // Over backwards, away from whoever it was. Their paint shows on them until they are gone.
+    f.c.heading = Math.atan2(by.x - f.x, by.z - f.z);
+    f.p.pose = 'down';
+    f.p.paint = { team: f.team, by: by.team };
+    this.host.die(f.p, FADE.falls);
     by.splats++;
     this.teams[by.team].splats++;
     team.left--;
@@ -541,29 +536,13 @@ export class Paintball implements Game {
     this.titles.push({ who: f, at: time, text: `${TEAMS[f.team].name} is out`, note: still.length === 2 ? `${TEAMS[still[0]].name} against ${TEAMS[still[1]].name}` : `${still.length} teams left` });
   }
 
-  /** A place in the line round the field, close to where they are. */
-  private placeAtTheEdge(f: Fighter) {
-    const angle = Math.atan2(f.x - PARK.x, f.z - PARK.z), first = this.r + 1.6;
-    for (let row = 0; ; row++) {
-      const out = first + row * 1.05, many = Math.floor((Math.PI * 2 * out) / 1.15), from = Math.round((angle / (Math.PI * 2)) * many);
-      for (let i = 0; i < many / 5; i++) {
-        const n = ((from + Math.ceil(i / 2) * (i % 2 ? 1 : -1)) % many + many) % many, a = ((n + (row % 2) * 0.5) / many) * Math.PI * 2, key = row * 4096 + n;
-        const x = PARK.x + Math.sin(a) * out, z = PARK.z + Math.cos(a) * out;
-        if (this.places.has(key) || !isFree(x, z, 0.3)) continue;
-        this.places.add(key);
-        return { x, z };
-      }
-    }
-  }
-
   // --- What there is to see -----------------------------------------------
 
   /** Puts somebody where they are, in the right pose. */
   private show(f: Fighter) {
     const { p, c } = f;
-    if (p.paint?.by !== (f.by?.team ?? null) || !p.paint) {
-      if (f.team >= 0 && (this.part !== 'teams' || f.team < this.coloured)) p.paint = { team: f.team, by: f.by?.team ?? null };
-    }
+    if (!f.alive) return;
+    if (!p.paint && f.team >= 0 && (this.part !== 'teams' || f.team < this.coloured)) p.paint = { team: f.team, by: null };
     if (p.task !== 'playing') return;
     c.x = f.x;
     c.y = 0;
@@ -583,9 +562,7 @@ export class Paintball implements Game {
       case 'run': return ['run', `dashing to the next cover ${team}`];
       case 'duck': return [f.cover >= 0 || this.part !== 'fight' ? 'hide' : 'aim', `keeping their head down ${team}`];
       case 'aim': return [time - f.firedAt < 0.34 ? 'fire' : 'aim', f.foe ? `taking aim at ${f.foe.c.name}` : `taking aim ${team}`];
-      case 'hit': return ['found', `hit by ${f.by!.c.name}`];
-      case 'leave': return [runs ? 'hands-up' : 'stand', `out, thanks to ${f.by!.c.name}`];
-      case 'out': return [Math.sin(time * 0.5 + f.c.id * 1.7) > (this.winner === null ? 0.55 : -0.2) ? 'cheer' : 'stand', 'watching the rest of the paintball'];
+      case 'out': return ['down', `hit by ${f.by!.c.name}`];
     }
   }
 

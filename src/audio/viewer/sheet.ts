@@ -31,6 +31,7 @@ const SOUNDS: Record<OneShot, string> = {
   paintGun: 'A paint gun', paintHit: 'Paint on somebody', paintMiss: 'Paint on a wall', paintPop: 'A team gets its color', airHorn: 'The horn at the start of paintball', heave: 'One end of the rope pulls', squelch: 'Somebody goes into the mud', mudSplash: 'A whole side goes into the mud',
   boardLands: 'A skateboard lands', boardClatter: 'A skateboard on its own', tapCreak: 'Somebody turns the giant tap', gurgle: 'The pool runs out', pipePop: 'Out of the overflow', foamPlop: 'Into the foam', verdict: 'A duck gives its mark',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
+  comeApart: 'Whoever died in an event comes apart', comeTogether: 'And is put together again at the clinic',
   neck: 'The scarecrow turns its head', caw: 'Crow',
   tailSlap: 'The whale’s tail comes down', bikeBell: 'Bicycle bell', clatter: 'A bike lands on the heap',
   screams: 'A whole train screams', scream: 'One or two scream', bars: 'Safety bars', airBrakes: 'Rollercoaster brakes',

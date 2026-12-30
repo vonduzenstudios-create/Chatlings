@@ -292,6 +292,9 @@ const gladeShots = (biome: BiomeId) => gladesOf(biome).flatMap(({ x, y, z }, i) 
   ];
 });
 
+/** From across the street, down towards the gate of the clinic. */
+export const BACK_TO_LIFE = { from: { eye: new THREE.Vector3(-15, 12, 31), at: new THREE.Vector3(-30, 0, 13) }, to: { eye: new THREE.Vector3(-20.5, 6.4, 27), at: new THREE.Vector3(-29.5, 0.6, 12.5) } };
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   pier: [
