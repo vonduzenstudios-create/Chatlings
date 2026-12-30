@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Better models compared</title>
-<meta name="claude:search" content="A live 3D comparison of a cartoon town's models: today's on the left, more detailed ones on the right. Drag the divider across the picture, turn the camera, jump between a character, a house and a square, switch the light, and time how much longer the detailed side takes to draw. A before and after viewer.">
+<meta name="claude:search" content="A live 3D comparison of a cartoon town's models: today's on the left, more detailed ones on the right. Drag the divider across the picture, turn the camera, choose between three styles of caricature heads, jump between faces, a house and a square, switch the light, and time how much longer the detailed side takes to draw. A before and after viewer.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700&display=swap">
 <style>
@@ -46,10 +46,10 @@ main>p{max-width:68ch}
 <div id="bar"></div>
 <main>
 <h2>What it costs to draw</h2>
-<p id="lead">Each bar is the time the streaming PC's graphics card (RTX 5070) needed for one picture of 1920 by 1080, measured on December 29, 2026. At 60 pictures a second there are 16.7 thousandths of a second (ms) for everything, and the rest of the game needs its share of that.</p>
+<p id="lead">Each bar is the time the streaming PC's graphics card (RTX 5070) needed for one picture of 1920 by 1080, measured on December 29, 2026, with the first try at the character. The new heads have fewer triangles, but haven't been timed yet. At 60 pictures a second there are 16.7 thousandths of a second (ms) for everything, and the rest of the game needs its share of that.</p>
 <div id="cost"></div>
 <p><button id="go">Time it on this computer</button> <span id="now" role="status"></span></p>
-<p>These are small scenes, not the whole game. Only the character, the house and this bit of the square exist in the better style, so every person wears the same sweater and every house is the same kind. The game itself hasn't changed.</p>
+<p>These are small scenes, not the whole game. The better style has four faces for each kind of head, one outfit, one house and this bit of the square, so people and houses repeat. The game itself hasn't changed.</p>
 </main>
 <script type="module" src="/src/compare/main.ts"></script>
 </body>

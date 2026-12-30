@@ -6,15 +6,15 @@ const files = import.meta.glob<string>('./baked/*.bin', { query: '?url', import:
 /** Fetches every model first. Usually they are part of the page itself. */
 export async function load() {
   await Promise.all(Object.entries(files).sort().map(async ([path, url]) => {
-    const [, name, lod] = path.match(/([a-z]+)_(\d)\.bin$/)!;
-    let b: Uint8Array;
+    const [, name, lod] = path.match(/([a-z_]+)_(\d)\.bin$/)!;
+    let b: Uint8Array<ArrayBuffer>;
     if (url.startsWith('data:')) {
       const text = atob(url.slice(url.indexOf(',') + 1));
       b = new Uint8Array(text.length);
       for (let k = 0; k < b.length; k++) b[k] = text.charCodeAt(k);
     } else b = new Uint8Array(await (await fetch(url)).arrayBuffer());
     if (!shapes.has(name)) shapes.set(name, []);
-    shapes.get(name)![+lod] = unpack(b);
+    shapes.get(name)![+lod] = unpack(new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
   }));
 }
 /** A better model at every level of detail there is. */

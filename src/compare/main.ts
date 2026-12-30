@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { load } from './load';
-import { Better, crowd, Today } from './town-side';
+import { Better, crowd, HEADS, Today, type HeadStyle, type Who } from './town-side';
 import RESULTS from './results.json';
 
 /** The page that shows today's models and better ones side by side. Not part of the game. */
@@ -12,15 +12,16 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const box = $('view'), handle = $('split'), bar = $('bar');
 type Shot = { name: string; at: [number, number, number]; far: number; turn: number; tilt: number; fov: number };
 const SHOTS: Record<string, Shot> = {
-  person: { name: 'Character', at: [0, 0.98, 2], far: 4.1, turn: 0.35, tilt: 0.06, fov: 28 },
-  face: { name: 'Face', at: [0, 1.36, 2], far: 2.2, turn: 0.45, tilt: 0.03, fov: 24 },
+  faces: { name: 'Faces', at: [0, 1.42, 2], far: 4.6, turn: 0.16, tilt: 0.04, fov: 23 },
+  face: { name: 'One face', at: [-1.17, 1.42, 2], far: 2.4, turn: 0.4, tilt: 0.03, fov: 26 },
+  person: { name: 'Whole people', at: [0, 0.95, 2], far: 5.4, turn: 0.2, tilt: 0.07, fov: 30 },
   house: { name: 'House', at: [-3.5, 2.7, -6.5], far: 15, turn: 0.42, tilt: 0.1, fov: 34 },
   square: { name: 'Square', at: [1.6, 1.15, -0.4], far: 9.5, turn: -0.3, tilt: 0.14, fov: 38 },
   stream: { name: 'Usual stream shot', at: [0, 1.25, 1.6], far: 8, turn: 0.32, tilt: 0.16, fov: 46 },
   wide: { name: 'Wide shot', at: [0, 0.5, -4], far: 44, turn: 0.35, tilt: 0.5, fov: 42 },
 };
-const state = { shot: 'stream', light: 'better', time: 'day', busy: 'few', split: 0.5 };
-const orbit = { ...SHOTS.stream, at: new THREE.Vector3(...SHOTS.stream.at) };
+const state = { shot: 'faces', heads: 'bold' as HeadStyle, light: 'better', time: 'day', busy: 'few', split: 0.5 };
+const orbit = { ...SHOTS.faces, at: new THREE.Vector3(...SHOTS.faces.at) };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -216,7 +217,7 @@ export interface Row { name: string; note: string; ms: number[]; triangles: numb
 async function all(say: (s: string) => void, rounds?: number) {
   const was = { ...state }, keep = { ...orbit, at: orbit.at.clone() }, rows: Row[] = [];
   let card = true;
-  for (const [shot, crowded, name, note] of [['stream', 'few', 'Usual stream shot', '6 people, 5 houses, one stall'], ['wide', 'many', 'Wide shot of a full town', `${PEOPLE + 6} people, 33 houses`], ['stream', 'many', 'Packed square, close', `The usual stream shot with ${PEOPLE + 6} people on the square`]] as const) {
+  for (const [shot, crowded, name, note] of [['stream', 'few', 'Usual stream shot', '9 people, 5 houses, one stall'], ['wide', 'many', 'Wide shot of a full town', `${PEOPLE + 9} people, 33 houses`], ['stream', 'many', 'Packed square, close', `The usual stream shot with ${PEOPLE + 9} people on the square`]] as const) {
     say(`Timing: ${name.toLowerCase()}`);
     set('busy', crowded); go(shot, true);
     step(0.01);
@@ -246,13 +247,16 @@ function table(rows: Row[]) {
 }
 
 // ---- controls ------------------------------------------------------------------------------------
-function set(key: 'light' | 'time' | 'busy', value: string) {
+let who: Who[] = [];
+function set(key: 'light' | 'time' | 'busy' | 'heads', value: string) {
   if (state[key] === value) return;
-  state[key] = value;
+  Object.assign(state, { [key]: value });
+  if (key === 'heads') { better.style = state.heads; better.people(who); }
   if (key === 'light') better.better = value === 'better';
-  if (key === 'busy') { const who = crowd(value === 'many' ? PEOPLE : 0); today.people(who); better.people(who); today.district(value === 'many'); better.district(value === 'many'); }
+  if (key === 'busy') { who = crowd(value === 'many' ? PEOPLE : 0); today.people(who); better.people(who); today.district(value === 'many'); better.district(value === 'many'); }
   buttons();
 }
+const HEAD_NAMES: Record<HeadStyle, string> = { clay: 'Clay figures', bold: 'Big features', plain: 'Bold and simple' };
 let glide = 0;
 function go(name: string, now = false) {
   const to = SHOTS[name], from = { ...orbit, at: orbit.at.clone() }, start = performance.now(), mine = ++glide;
@@ -271,6 +275,7 @@ function buttons() {
   };
   bar.replaceChildren(
     group('Look at', Object.entries(SHOTS).map(([k, s]) => [k, s.name]), state.shot, (v) => go(v)),
+    group('Heads on the right', HEADS.map((h) => [h, HEAD_NAMES[h]]), state.heads, (v) => set('heads', v)),
     group('Light on the right', [['today', 'As today'], ['better', 'Better']], state.light, (v) => set('light', v)),
     group('Time', [['day', 'Day'], ['night', 'Night']], state.time, (v) => set('time', v)),
     group('Town', [['few', 'Quiet'], ['many', 'Full']], state.busy, (v) => set('busy', v)),
@@ -307,7 +312,7 @@ setTimeout(async () => {
   try {
     await load();
     today = new Today(); better = new Better();
-    const who = crowd(0); today.people(who); better.people(who);
+    who = crowd(0); today.people(who); better.people(who);
     box.prepend(renderer.domElement);
     buttons();
     if ((RESULTS as Row[]).length) table(RESULTS as Row[]);

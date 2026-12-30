@@ -19,25 +19,30 @@ export class FinePeople {
   private look = new DataTable(LOOK_CELLS);
   private seen: Batch[];
   private shade: Batch[];
-  private all: { track: Track; time: number; x: number; y: number; z: number }[] = [];
+  private heads: { seen: Batch[]; shade: Batch }[];
+  private all: { track: Track; time: number; x: number; y: number; z: number; head: number }[] = [];
   private view = new View();
 
-  constructor(lods: Lods, private reach: readonly number[] = [5, 13, 38]) {
+  /** With `heads`, `lods` is a body without one. */
+  constructor(lods: Lods, heads: readonly Lods[] = [], private reach: readonly number[] = [5, 13, 38]) {
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture } };
     const m = fineMaterials('people', this.uniforms);
     this.seen = lods.map((g) => new Batch(g, m, 'seen', 64));
     // As in the game, a simpler shape throws the shadow.
     this.shade = [2, 3].map((k) => new Batch(lods[Math.min(k, lods.length - 1)], m, 'shadow', 64));
-    this.object.add(...this.seen.map((b) => b.mesh), ...this.shade.map((b) => b.mesh));
+    this.heads = heads.map((h) => ({ seen: h.map((g) => new Batch(g, m, 'seen')), shade: new Batch(h[h.length - 1], m, 'shadow') }));
+    this.batches = [...this.seen, ...this.shade, ...this.heads.flatMap((h) => [...h.seen, h.shade])];
+    this.object.add(...this.batches.map((b) => b.mesh));
   }
-  add(a: Appearance, x: number, y: number, z: number, yaw: number, clip: AnyClip, from = 0): number {
+  private batches: Batch[];
+  add(a: Appearance, x: number, y: number, z: number, yaw: number, clip: AnyClip, from = 0, head = 0, build = 1): number {
     const i = this.all.length;
     this.place.ensure(i + 1);
     this.look.ensure(i + 1);
     [a.skin, a.hairColor, a.topColor, a.legsColor].forEach((hex, c) => { colour.set(hex); this.look.set(i, c, colour.r, colour.g, colour.b, 0); });
     this.place.set(i, 0, x, y, z, yaw);
-    this.place.set(i, 2, 1, 0, 0, 0);
-    this.all.push({ track: motion().tracks[clip], time: from, x, y, z });
+    this.place.set(i, 2, build, 0, 0, 0);
+    this.all.push({ track: motion().tracks[clip], time: from, x, y, z, head });
     return i;
   }
   move(i: number, x: number, z: number, yaw: number) {
@@ -57,15 +62,17 @@ export class FinePeople {
   }
   prepare(camera: THREE.Camera, pixels: number) {
     this.view.set(camera, pixels);
-    for (const b of [...this.seen, ...this.shade]) b.clear();
+    for (const b of this.batches) b.clear();
     this.all.forEach((p, i) => {
       const d = this.view.distance(p.x, p.y + 0.9, p.z, 2.2, 'middle');
       if (d < 0) return;
       const k = this.reach.findIndex((r) => d < r);
       this.seen[Math.min(this.seen.length - 1, k < 0 ? 3 : k)].push(i);
       this.shade[d < 18 ? 0 : 1].push(i);
+      const h = this.heads[p.head];
+      if (h) { h.seen[k < 0 ? h.seen.length - 1 : Math.min(k, h.seen.length - 1)].push(i); h.shade.push(i); }
     });
-    for (const b of [...this.seen, ...this.shade]) b.done();
+    for (const b of this.batches) b.done();
   }
 }
 

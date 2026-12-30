@@ -1,15 +1,17 @@
 /// <reference types="node" />
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { join, pack, points, tidy, type Shape } from './mesh';
 import { FrontSide, BufferAttribute, BufferGeometry, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Fine } from './fine';
 import * as Town from './town';
+import { buildHead, STYLES } from './heads';
 import { PERSON } from './person';
 
-/** Works out the better models and writes them to files: node --import tsx src/compare/bake.ts [name...] [--draft] [--redo=head,hair] */
+/** Works out the better models and writes them to files: node --import tsx src/compare/bake.ts [name...] [--draft] [--redo=sweater] */
 
 const args = process.argv.slice(2), draft = args.includes('--draft') ? 1.8 : 1, only = args.filter((a) => !a.startsWith('--'));
 const dir = new URL('./baked/', import.meta.url);
@@ -24,7 +26,7 @@ function simpler(s: Shape, share: number, error: number): Shape {
   return tidy(s, idx);
 }
 const save = (name: string, s: Shape) => {
-  writeFileSync(new URL(`${name}.bin`, dir), pack(s));
+  writeFileSync(new URL(`${name}.bin`, dir), gzipSync(pack(s), { level: 9 }));
   console.log(name, Math.round(s.idx.length / 3), 'triangles', points(s), 'points');
 };
 
@@ -54,27 +56,25 @@ function model(name: string, build: (s: Fine) => void, ground = true) {
 }
 
 const jobs: Record<string, () => void | Promise<void>> = {
-  async person() {
+  async body() {
     // Every piece on a processor of its own. Pieces that didn't change are kept from last time.
     const keep = process.env.PIECES ?? '/tmp/pieces', redo = args.find((a) => a.startsWith('--redo='))?.slice(7).split(','), names = Object.keys(PERSON);
     mkdirSync(keep, { recursive: true });
     const todo = names.filter((n) => !redo || redo.includes(n) || !existsSync(`${keep}/${n}.json`));
     const work = async () => { for (let n = todo.shift(); n; n = todo.shift()) await new Promise<void>((done, fail) => spawn(process.execPath, ['--import', 'tsx', process.argv[1], `--piece=${n}`, `--to=${keep}/${n}.json`, ...(draft > 1 ? ['--draft'] : [])], { stdio: 'inherit' }).on('exit', (c) => (c ? fail(new Error(n)) : done()))); };
     await Promise.all([work(), work(), work(), work()]);
-    const all = names.map((n) => [n, JSON.parse(readFileSync(`${keep}/${n}.json`, 'utf8')) as Shape] as const);
-    // Faces are looked at most, so they keep the most.
-    const SHARE: Record<string, readonly [number, number]> = { head: [0.42, 0.0012], details: [0.8, 0.0008], hair: [0.36, 0.003] };
-    save('person_0', join(...all.map(([n, s]) => simpler(s, ...(SHARE[n] ?? [0.13, 0.004])))));
-    const full = join(...all.map(([, s]) => s));
-    const MIDDLE: typeof SHARE = { head: [0.14, 0.004], details: [0.3, 0.004], hair: [0.12, 0.01] };
-    save('person_1', join(...all.map(([n, s]) => simpler(s, ...(MIDDLE[n] ?? [0.04, 0.01])))));
-    // From afar the eyes and the smile matter most.
-    const FAR: typeof SHARE = { head: [0.03, 0.02], details: [0.11, 0.02], hair: [0.03, 0.04] };
-    save('person_2', join(...all.map(([n, s]) => simpler(s, ...(FAR[n] ?? [0.012, 0.04])))));
-    save('person_3', simpler(full, 0.004, 0.3));
+    const all = names.map((n) => JSON.parse(readFileSync(`${keep}/${n}.json`, 'utf8')) as Shape);
+    for (const [lod, share, error] of [[0, 0.13, 0.004], [1, 0.04, 0.01], [2, 0.012, 0.04], [3, 0.003, 0.3]] as const) save(`body_${lod}`, join(...all.map((s, i) => simpler(s, names[i] === 'details' ? share * 3 : share, error))));
   },
   house: model('house', Town.house), stall: model('stall', Town.stall), lamp: model('lamp', Town.lamp), bench: model('bench', Town.bench),
   tree: model('tree', Town.tree), paving: model('paving', Town.paving, false), meadow: model('meadow', Town.meadow),
+};
+// Every caricature by itself: head_clay_quiff and so on. The body goes with all of them.
+for (const [style, faces] of Object.entries(STYLES)) for (const [who, face] of Object.entries(faces)) jobs[`head_${style}_${who}`] = () => {
+  const parts = buildHead(face, draft);
+  save(`head_${style}_${who}_0`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.7 : 0.1, i === 2 ? 0.0008 : 0.0025))));
+  save(`head_${style}_${who}_1`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.3 : 0.03, i === 2 ? 0.003 : 0.012))));
+  save(`head_${style}_${who}_2`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.07 : 0.006, i === 2 ? 0.012 : 0.05))));
 };
 const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1];
 if (flag('piece')) writeFileSync(flag('to')!, JSON.stringify(PERSON[flag('piece')!](draft)));
