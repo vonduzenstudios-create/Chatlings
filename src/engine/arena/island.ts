@@ -58,7 +58,7 @@ export class Island implements Grounds {
   private bumpy: Obstacle[][];
 
   constructor(private seed = 11) {
-    this.side = Math.ceil((ISLAND_SHORE.most * 2.2) / CELL);
+    this.side = Math.ceil((this.r * 2.2) / CELL);
     this.grow();
     const { side, obstacles } = this;
     this.bumpy = Array.from({ length: side * side }, () => []);
