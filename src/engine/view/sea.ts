@@ -3,11 +3,12 @@ import { createKraken, createTentacle, HULLS, makeClock, ShipModel, stageAt, typ
 import type { Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { ARM_THICK, armLine, type ArmStatus, headAt } from '../sea/arms';
-import { type Attitude, berthAt, onShip, QUAY, SLIP } from '../sea/charts';
+import { type Attitude, berthAt, onShip, QUAY, SEA_LEVEL, SLIP } from '../sea/charts';
 import { attitudeById, BALL_FLIES, type FightStatus, PIRATE_SHIP, sideBySide, type Volley } from '../sea/fight';
 import type { SeaStatus } from '../sea/sea';
 import { attitudeOf, gangway, travel, underSail } from '../sea/ships';
 import { Puffs } from './games/puffs';
+import { afloat } from './water';
 
 /** Everything on the water: ships and the foam they leave behind, the one at the shipyard, pirates, cannonballs and the kraken. */
 
@@ -132,8 +133,12 @@ export class SeaView {
 
   /** White water at the bow and in its track. */
   private wake(d: Drawn, a: Attitude, type: ShipType, v: number, dt: number, time: number) {
+    const { length, beam } = HULLS[type];
+    // One on the slip or on its way to the bottom isn't at the waterline.
+    const up = a.y - SEA_LEVEL;
+    if (up < 0.9 && up > -2.5) afloat.add(a.x, a.z, length * 0.94, beam * 0.92, a.yaw, v);
     if (Math.abs(v) < 0.8) return;
-    const { length, beam } = HULLS[type], ahead = Math.sign(v), fast = Math.min(1, Math.abs(v) / 9);
+    const ahead = Math.sign(v), fast = Math.min(1, Math.abs(v) / 9);
     d.foam += dt * (6 + 26 * fast);
     for (; d.foam > 1; d.foam--) {
       const side = Math.random() < 0.5 ? -1 : 1, bow = Math.random() < 0.45;
@@ -287,6 +292,7 @@ export class SeaView {
     this.kraken.position.set(at.x, at.y, at.z);
     this.kraken.rotation.set(0.05 * Math.sin(time * 0.8), still.yaw + head.yaw, 0.05 * Math.sin(time * 0.6));
     this.kraken.visible = head.up > 0.01;
+    if (this.kraken.visible) afloat.add(at.x, at.z, 11 * head.up, 11 * head.up, 0, 0, 1.15);
     const age = time - fight.phaseAt, moving = head.up > 0.01 && head.up < 0.99;
     if (moving || fight.phase === 'sighted') {
       this.boil += dt * (moving ? 40 : 6 + age * 4);
@@ -308,6 +314,7 @@ export class SeaView {
     // The suckers are towards the ship.
     const c = Math.cos(ship.yaw), s = Math.sin(ship.yaw);
     l.arm.bend(line, UNDER.set(-arm.side * c, -0.6, arm.side * s));
+    afloat.add(line[0].x, line[0].z, ARM_THICK * 2.4, ARM_THICK * 2.4, 0, 0, 1.1);
     if (!l.up) {
       l.up = true;
       l.health = arm.health;

@@ -8,6 +8,7 @@ import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
 import { STREETS, type Corner } from '../sim/streets';
 import { RAY_LINES, rayAt, type RayLine, rayPlace, raysOn } from '../wilds/rays';
 import { SEA_LEVEL } from './terrain';
+import { afloat } from './water';
 
 /** The train, the bus, the sky rays, a few cars and boats. Only for show, so each page moves its own. */
 
@@ -17,6 +18,8 @@ const LANE = 1.25;
 /** How much of the way before and after a corner goes into turning. */
 const CORNER = 4.5;
 const PATIENCE = 14;
+/** Their size at the waterline. */
+const BOATS: Record<string, { long: number; wide: number }> = { rowboat: { long: 3.6, wide: 1.4 }, fishing_boat: { long: 7.4, wide: 2.7 }, ferry: { long: 17.6, wide: 5.8 } };
 /** How far boats go along the coast. */
 const WEST = -125, EAST = 50;
 const KEEP_AWAY = 9;
@@ -134,13 +137,13 @@ export class Traffic {
   private coaches: number[];
   private running: BusPlace[] = [];
 
-  private boats: { handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
+  private boats: { model: string; handle: number; x: number; z: number; speed: number; yaw: number }[] = [];
   private trawler: number;
   /** No cars or buses while the streets belong to the bulls, or to lorries full of tomatoes. */
   private closed = false;
 
   constructor(private field: Field) {
-    const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
+    const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ model, handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
     this.coaches = Array.from({ length: FLEET }, (_, i) => field.add('tour_bus', { x: 0, y: -50, z: 0, yaw: 0, seed: i + 1, climb: 0 }));
     boat('fishing_boat', 52, 72, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
@@ -186,12 +189,13 @@ export class Traffic {
       const yaw = b.yaw + (back ? Math.PI * turned : -Math.PI * (1 - turned)) * Number(b.speed > 0);
       const y = SEA_LEVEL + Math.sin(time * 0.9 + i * 2) * 0.07;
       this.field.move(b.handle, { x, y, z: b.z, yaw: yaw + Math.sin(time * 0.3 + i) * 0.03 });
+      const { long, wide } = BOATS[b.model];
+      afloat.add(x, b.z, long, wide, yaw, b.speed * (turned === 1 ? 1 : 0.4));
     });
     const round = (time * TRAWLS.speed) / TRAWLS.along;
-    this.field.move(this.trawler, {
-      x: TRAWLS.x + Math.sin(round) * TRAWLS.along, y: SEA_LEVEL + Math.sin(time * 0.9 + 2) * 0.07, z: TRAWLS.z + Math.cos(round) * TRAWLS.across,
-      yaw: Math.atan2(Math.cos(round) * TRAWLS.along, -Math.sin(round) * TRAWLS.across),
-    });
+    const x = TRAWLS.x + Math.sin(round) * TRAWLS.along, z = TRAWLS.z + Math.cos(round) * TRAWLS.across, yaw = Math.atan2(Math.cos(round) * TRAWLS.along, -Math.sin(round) * TRAWLS.across);
+    this.field.move(this.trawler, { x, y: SEA_LEVEL + Math.sin(time * 0.9 + 2) * 0.07, z, yaw });
+    afloat.add(x, z, BOATS.fishing_boat.long, BOATS.fishing_boat.wide, yaw, TRAWLS.speed);
     if (closed && !this.closed) for (const v of this.vehicles) v.park();
     this.closed = closed;
     if (!closed) for (const v of this.vehicles) v.update(dt, people, this.vehicles, brawls, this.running);

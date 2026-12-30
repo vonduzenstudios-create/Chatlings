@@ -224,6 +224,7 @@ export class Sky {
     s.grey.value = Math.max(cloud, cold * 0.5);
     s.light.value.setScalar(1).lerp(this.a.copy(u.low.value).lerp(this.fill.color, 0.4), this.night * 0.85);
     s.sky.value.copy(this.a.copy(u.low.value).lerp(u.top.value, 0.4));
+    s.zenith.value.copy(u.top.value);
     s.sunColor.value.copy(this.sun.color);
     s.sunDirection.value.copy(this.sunDirection);
   }

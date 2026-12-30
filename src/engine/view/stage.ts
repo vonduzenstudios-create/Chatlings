@@ -23,6 +23,7 @@ import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
+import { afloat, basinWater } from './water';
 import { seatAt } from '../fair/rides';
 import { leanAt, POOL, TOWER } from '../skate/pool';
 import { FairView } from './fair';
@@ -92,6 +93,9 @@ export class Stage {
     this.sky = new Sky(this.scene);
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object, this.audience.object);
     for (const p of world.placements) models.field.add(p.model, p);
+    // On top of the plain water that their models have.
+    const basins = world.placements.flatMap(({ model, x, y, z }) => (model === 'monument' ? [{ x, y: y + 0.795, z, r: 5.47 }] : model === 'fountain' ? [{ x, y: y + 0.675, z, r: 2.36 }] : []));
+    this.scene.add(basinWater(this.terrain.sea, basins));
     this.traffic = new Traffic(models.field);
     this.fair = new FairView(models.field);
     this.lift = new LiftView(models.field);
@@ -162,6 +166,7 @@ export class Stage {
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
     this.climate = climateAt(this.age ?? age, age, opened, this.free);
     this.age = age;
+    afloat.clear();
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0), this.climate);
     dressGround(this.terrain, this.climate, this.sky.night);
     this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
@@ -270,6 +275,7 @@ export class Stage {
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);
+    if (views.length) afloat.settle(this.terrain.sea, views[0].camera.position);
     for (const { element, camera, clearing } of views) {
       const r = element.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;

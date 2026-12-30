@@ -7,6 +7,7 @@ import type { GameStatus } from '../../games/game';
 import { SHORE_Z } from '../../sim/world';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
+import { afloat } from '../water';
 
 /** The beast on screen, and everything it throws into the air: spray, dust, and a ring through the ground when it stamps. */
 
@@ -133,6 +134,7 @@ export class BeastView implements GameView {
     }
     // Water breaks round its arms and legs.
     if (at.z > SHORE_Z - 4) {
+      for (const l of LIMBS) { const p = toWorld(at, l.x, l.z); if (p.z > SHORE_Z + 0.5) afloat.add(p.x, p.z, 9, 7.5, at.yaw, 0, 1.15); }
       this.bubbles += dt * 7;
       for (; this.bubbles > 1; this.bubbles--) {
         const l = LIMBS[Math.floor(Math.random() * 4)], p = toWorld(at, l.x, l.z);
