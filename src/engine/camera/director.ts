@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
+import { ITEMS, PLACE_NAMES, type CameraInfo, type Clearing, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
+import { clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
 import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
 import { cupReach, roundName } from '../arena/bouts';
@@ -41,7 +42,7 @@ import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { liftPart, liftShot, type LiftPart } from './liftShots';
-import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_LIFT]);
@@ -193,7 +194,7 @@ export class Director {
   private bulky: readonly Bulk[] = [];
   private crates = '';
   /** Everything in the way of a camera, and which part of it `around` holds now. */
-  private all: Blocker[] = [];
+  private all: Blocker[];
   private near = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
@@ -212,6 +213,7 @@ export class Director {
 
   constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[] }) {
     this.trees = opts.trees ?? [];
+    this.all = blockers;
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
@@ -269,10 +271,10 @@ export class Director {
     this.around.blockers = this.all = [...this.blockers, ...this.scenery, ...racks];
   }
 
-  /** Among the thousands of rocks and trees of a large island, only those near the subject are worth asking about. */
+  /** Among the thousands of rocks and trees of a large island, only those near the subject are worth asking about. Everywhere else all of them count, because the camera may be far away from whoever was filmed last. */
   private lookNear(at: { x: number; z: number } | undefined) {
-    const cell = 12, key = at && this.grounds.cliffs ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
-    if (key === this.near && this.around.blockers !== this.blockers) return;
+    const cell = 12, key = at && this.status.battle && this.grounds.cliffs ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
+    if (key === this.near) return;
     this.near = key;
     this.around.blockers = !key ? this.all : this.all.filter((b) => b.x1 > at!.x - 58 && b.x0 < at!.x + 58 && b.z1 > at!.z - 58 && b.z0 < at!.z + 58);
   }
@@ -921,9 +923,9 @@ export class Director {
 
   private playShot(op: Operator, which: number): Shot | null {
     const { people } = this.feed, { random } = this.around, game = this.play!, camera = this.camera;
-    const wide = (): Shot | null => {
+    const wide = (about?: GameSpot): Shot | null => {
       if (!camera) return null;
-      const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around);
+      const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around, about);
       return { kind: 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
     const film = (s: GameSpot): Shot | null => {
@@ -938,13 +940,14 @@ export class Director {
       return shot && { ...shot, story: s.kind };
     };
     const news = which === MAIN ? this.news : undefined;
+    const holds = which === MAIN && camera?.holds;
     if (news) {
       this.told.titles.add(news.title!.text);
       // With no clear view of them, the title goes over the wide shot.
-      const shot = film(news) ?? wide();
+      const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
-    if (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2)) {
+    if (holds || (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }
@@ -1185,18 +1188,25 @@ export class Director {
     const { random } = this.around;
     const train = rollingTrain(this.feed.time, 8);
     if (train === null || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
-    // Close beside the people on the open carriages, or up on the roof.
-    const riders = this.feed.people.some((p) => p.visible && p.place === ON_TRAIN);
-    const rig = riders && random() < 0.7
-      ? besideTrain(this.around, train, { from: 0.9 + random() * 0.8, radius: 11, height: 4.5, fov: 44 })
-      : onTheTrain(this.around, train, random() < 0.5 ? -1 : 1);
-    return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 30, rig, place: () => ON_TRAIN, caption: () => '' };
+    // From close enough to see who sits on the open carriages, or from higher up.
+    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 }, from = sideOfTrain(this.around, train, look);
+    if (from === null) return null;
+    const rig = besideTrain(this.around, train, { ...look, from });
+    return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
   }
 
   // --- Telling the screen -------------------------------------------------
 
   /** Goes up with every cut on the main camera. */
   get shotNumber() { return this.ops[MAIN].number; }
+
+  /** In a fight, whoever walks between the camera and the fighters isn't drawn in that picture. */
+  clearing(which: 'main' | 'alt'): Clearing { return this.clearingOf(this.ops[which === 'main' ? MAIN : ALT]); }
+  private clearingOf({ shot, camera }: Operator): Clearing {
+    if (!shot || !shot.subjects.length || (shot.brawl === undefined && !(this.fight && this.feed.people[shot.subjects[0]].inEvent))) return NO_CLEARING;
+    // The ring round a street fight is open towards the camera, so whoever is in front of it is only passing by.
+    return clearingRound(camera, shot.subjects.map((id) => this.feed.people[id]), shot.brawl === undefined ? 0 : 0.6);
+  }
 
   onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }
 
@@ -1253,12 +1263,14 @@ export class Director {
     near.sort((a, b) => a.order - b.order);
     const boxes: { x: number; y: number; w: number }[] = [];
     const chosen: number[] = [];
-    const height = which === MAIN ? 0.045 : 0.15;
+    const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op);
     for (const { p } of near.slice(0, 60)) {
       if (chosen.length >= TAG_LIMIT[which]) break;
       if (which === ALT && !subjects.includes(p.id) && subjects.length) continue;
       const t = this.tag(op, p);
       if (!t) continue;
+      // Nobody is there to be seen under this name.
+      if (fadedBy(clearing, camera, p) > 0.5) continue;
       const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
       if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;

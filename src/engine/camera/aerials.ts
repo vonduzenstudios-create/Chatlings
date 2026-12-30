@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import { trainAt, TRAINS } from '../sim/transit';
-import { besideTrain, city, type Rig, type Surroundings } from './rigs';
+import { besideTrain, city, sideOfTrain, type Rig, type Surroundings } from './rigs';
 import { TOWN, type Vistas } from './vistas';
 
 /** Drone flights that show the world rather than one person. All stay well above the rooftops. */
@@ -119,10 +119,10 @@ export function pickAerial(s: Surroundings, lately: string[], vistas: Vistas, vi
   const vista = random() < BY_HAND ? null : vistas.pick(s, lately, view);
   if (vista) return { kind: `aerial-${vista.kind}`, rig: vista.rig, seconds: vista.seconds, place: vista.sight.name, seen: vista.kind === 'world' ? 'world' : vista.sight.name };
   const train = rollingTrain(s.time());
-  // From the inside of the loop, so that the hills are behind it.
-  if (!lately.includes('aerial-train') && train !== null && random() < 0.4) return {
-    kind: 'aerial-train', seen: 'aerial-train', place: TOWN, seconds: TRAIN_FLIGHT, rig: besideTrain(s, train, { from: 0.75 + random() * 0.9, radius: 30, height: 13, fov: 46 }),
-  };
+  if (!lately.includes('aerial-train') && train !== null && random() < 0.4) {
+    const look = { up: 0.45, fov: 46, seconds: TRAIN_FLIGHT }, from = sideOfTrain(s, train, look);
+    if (from !== null) return { kind: 'aerial-train', seen: 'aerial-train', place: TOWN, seconds: TRAIN_FLIGHT, rig: besideTrain(s, train, { ...look, from }) };
+  }
   const options: (() => Aerial)[] = [];
   const add = (kind: string, make: () => { rig: Rig; seconds: number }, place = TOWN) => { if (!lately.includes(kind)) options.push(() => ({ kind, place, seen: kind, ...make() })); };
   for (const f of FLIGHTS) add(f.kind, () => ({ rig: fly(f, EITHER_WAY.has(f.kind) && random() < 0.5), seconds: f.seconds }), vistas.nameAt(f.at[f.at.length - 1]));

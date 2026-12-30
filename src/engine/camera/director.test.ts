@@ -11,7 +11,9 @@ import { PLANS } from '../sim/projects';
 import { BUILT_SHOT } from './projectShots';
 import { Sim } from '../sim/sim';
 import { clearView, makeWorld } from '../sim/world';
+import { beastAt, type BeastFacts } from '../games/beast/moves';
 import { Director } from './director';
+import { openAir } from './rigs';
 
 const STEP = 0.1;
 const world = makeWorld();
@@ -506,4 +508,55 @@ it('opens every round of a cup with a picture of all its rings, and then films d
   }
   expect(all.at(-1)).toContain('last-two');
   expect(titles.slice(-3)).toEqual(['Quarterfinals', 'Semifinals', 'The final']);
+}, 40_000);
+
+it('stays on the beast with the main camera for the whole fight, with the people around it in the picture', () => {
+  const { sim, feed, director } = film(4);
+  sim.schedule.bringForward('beast', sim.time);
+  for (let i = 0; i < 60; i++) for (const command of ['birth', 'defend'] as const) sim.hear({ userId: `u${i}`, name: `Dan${i}`, color: null, command });
+  let steps = 0, whole = 0, crowd = 0, people = 0;
+  const kinds = new Set<string>(), camera = director.mainCamera;
+  // As narrow as the main picture is.
+  camera.aspect = 1.44;
+  const seen = (x: number, y: number, z: number) => { const p = new THREE.Vector3(x, y, z).project(camera); return p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1; };
+  for (let t = 0; t < 400; t += STEP) {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status(), { game } = status;
+    if (game?.stage === 'won') break;
+    director.update(STEP, feed.takeMoments(), status);
+    const { kind, subjects } = director.showing('main');
+    if (game?.stage !== 'playing' || kind.startsWith('game-beast-')) continue;
+    steps++;
+    kinds.add(kind);
+    expect(subjects).toEqual([]);
+    const b = beastAt((game.facts as BeastFacts).acts, feed.time), { position } = camera;
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    expect(seen(b.x, 6, b.z)).toBe(true);
+    if (seen(b.x, 1, b.z) && seen(b.x, 12, b.z)) whole++;
+    expect(openAir(world.blockers, position, 0)).toBe(true);
+    const there = feed.people.filter((p) => p.inEvent && p.visible);
+    people += there.length;
+    crowd += there.filter((p) => seen(p.x, p.y + 1, p.z)).length;
+  }
+  expect(steps).toBeGreaterThan(600);
+  expect([...kinds]).toEqual(['game-wide']);
+  expect(whole / steps).toBeGreaterThan(0.95);
+  expect(crowd / people).toBeGreaterThan(0.75);
+}, 40_000);
+
+it('knows every building of the town from its first shot on, wherever the last person it filmed was', () => {
+  const { sim, feed, director } = film(4);
+  for (const e of sim.schedule.upcoming) e.start += 10_000;
+  let shots = 0, inside = 0;
+  for (let t = 0; t < 300; t += STEP) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    shots++;
+    if (!openAir(world.blockers, director.mainCamera.position, 0)) inside++;
+  }
+  expect(inside / shots).toBeLessThan(0.02);
 }, 40_000);
