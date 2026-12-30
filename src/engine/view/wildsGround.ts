@@ -33,7 +33,7 @@ const SAND = C('#ecd9a6'), WET_SAND = C('#cdb684'), BLACK_SAND = C('#5d555a'), P
 const LAVA = set('#ff8a2b', '#ffb43c', '#e2521c'), SNOW = C('#f3f7fa'), CAMP_FLOOR = set('#a9c878', '#bcd888', '#94b466'), GLINT = C('#9ff0ff'), SPORES = C('#9fe8c4');
 const FIRE = { x: WILDS.x + VOLCANO.x, z: WILDS.z + VOLCANO.z };
 /** Squares in one piece of ground, along each side. The renderer leaves out the pieces that nobody sees. */
-const PIECE = 26;
+const PIECE = 52;
 
 export function wildsGround(): THREE.BufferGeometry[] {
   const color = new THREE.Color(), other = new THREE.Color();

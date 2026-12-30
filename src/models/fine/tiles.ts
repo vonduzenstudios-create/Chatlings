@@ -4,16 +4,16 @@ import * as THREE from 'three';
  * The surfaces of the better models: cloth, wood, stone and so on. Each is a small picture that repeats, worked out
  * when the page opens. Red and green hold the slope of the surface, blue its shade, alpha its roughness.
  */
-export const TILE = { none: 0, skin: 1, knit: 2, denim: 3, leather: 4, hair: 5, wood: 6, plaster: 7, stone: 8, clay: 9, canvas: 10, metal: 11, bark: 12, leaf: 13, fruit: 14, grass: 15, asphalt: 16, sand: 17, soil: 18 } as const;
+export const TILE = { none: 0, skin: 1, knit: 2, denim: 3, leather: 4, hair: 5, wood: 6, plaster: 7, stone: 8, clay: 9, canvas: 10, metal: 11, bark: 12, leaf: 13, fruit: 14, grass: 15, asphalt: 16, sand: 17, soil: 18, fur: 19, feather: 20 } as const;
 export type TileId = (typeof TILE)[keyof typeof TILE];
-export const LAYERS = 19;
+export const LAYERS = 21;
 /** How many metres one repeat covers. Knitting counts stitches instead: 8 across and 8 up. */
-export const TILE_SIZE = [1, 0.12, 1, 0.045, 0.16, 0.09, 0.9, 1.6, 1.1, 0.6, 0.1, 0.4, 0.5, 0.35, 0.12, 2.2, 1.5, 1.9, 1.7];
+export const TILE_SIZE = [1, 0.12, 1, 0.045, 0.16, 0.09, 0.9, 1.6, 1.1, 0.6, 0.1, 0.4, 0.5, 0.35, 0.12, 2.2, 1.5, 1.9, 1.7, 0.3, 0.3];
 
 /** Pixels along each side. */
 let N = 512;
 /** What only houses, plants and the ground are made of. */
-const WORLD_ONLY = new Set<number>([7, 8, 9, 12, 13, 14, 15, 16, 17, 18]);
+const WORLD_ONLY = new Set<number>([7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
 let peopleOnly = false;
 /** For pages that show only people, and have no loading screen to work all of it out behind. Call it before anything is drawn. */
 export function quickTiles() { N = 256; peopleOnly = true; }
@@ -86,6 +86,8 @@ function surfaces(): Surface[] {
     // Sand: grains, and soft ripples left by the wind.
     (u, v) => { const r = tri(v * 7 + (warp(u, v) - 0.5) * 2.4 + (soft(u, v) - 0.5) * 0.8), s = r * r * (3 - 2 * r), g = grit(u, v), b = soft(v, u); return [s * 7 + g * 1.6 + b * 6, 0.42 + s * 0.07 + g * 0.07 + b * 0.05, 0.96]; },
     drawn(pebbles),
+    drawn(strands),
+    drawn(plumes),
   ];
 }
 
@@ -117,6 +119,33 @@ const blades: Parameters<typeof drawn>[0] = (put, random) => {
       const t = d / long, half = 2.1 * k * (1 - t * t) + 0.3;
       px += Math.cos(way) * 0.5; py += Math.sin(way) * 0.5; way += bend * 0.5;
       for (let w = -half; w <= half; w += 0.6) put(px - Math.sin(way) * w, py + Math.cos(way) * w, 4 + level * 9 + t * 9 - Math.abs(w) * 0.5, (0.34 + t * 0.3 + level * 0.12) * tone);
+    }
+  }
+};
+
+/** Fur in small locks that lie on top of each other, with their tips towards low v. */
+const strands: Parameters<typeof drawn>[0] = (put, random) => {
+  const k = N / 512;
+  for (let i = 0; i < 2600; i++) {
+    const x = random() * N, y = N - (i / 2600) * N, long = (46 + random() * 46) * k, wide = (4 + random() * 6) * k, lean = (random() - 0.5) * 0.7, curl = ((random() - 0.5) * 0.02) / k, tone = 0.9 + random() * 0.2, level = random() * 3;
+    for (let d = 0; d < long; d += 0.5) {
+      const t = d / long, half = wide * Math.sqrt(1 - t) * Math.min(1, 0.4 + t * 3), mid = x + lean * d + curl * d * d;
+      for (let w = -half; w <= half; w += 0.5) { const a = w / (half + 0.01); put(mid + w, y - d, 3 + level + t * 9 + (1 - a * a) * 4, (0.36 + t * 0.2 + (1 - a * a) * 0.08 + (Math.sin(w * 2.4 / k + i) > 0.4 ? -0.035 : 0)) * tone); }
+    }
+  }
+};
+
+/** Feathers in rows like roof tiles, with their round ends towards low v. */
+const plumes: Parameters<typeof drawn>[0] = (put, random) => {
+  const rows = 10, across = 8, w = N / across, h = N / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < across; c++) {
+    const x = (c + (r % 2) / 2 + (random() - 0.5) * 0.14) * w, y = r * h, tone = 0.93 + random() * 0.14, turn = (random() - 0.5) * 0.16, long = h * 2.1;
+    for (let b = 0; b < long; b += 0.6) {
+      const t = b / long, half = w * 0.6 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.45) / 0.55) ** 2.4));
+      for (let a = -half; a <= half; a += 0.6) {
+        const e = Math.abs(a) / (w * 0.6), shaft = Math.abs(a) < w * 0.03 ? 1 : 0, barb = Math.sin((b + Math.abs(a) * 0.9) * (0.5 * 512) / N) * 0.5;
+        put(x + a + turn * b, y - b, 4 + t * 16 - e * e * 5 + shaft * 1.5 + barb * 0.6, (0.38 + t * 0.2 - e * 0.05 + shaft * 0.07 + barb * 0.018) * tone);
+      }
     }
   }
 };
