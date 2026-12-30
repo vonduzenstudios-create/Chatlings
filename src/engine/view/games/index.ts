@@ -4,6 +4,7 @@ import type { Person } from '../../feed';
 import type { GameId, GameStatus } from '../../games/game';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
+import { prepareBeast } from '../../../models/beast/shape';
 import { BeastView } from './beast';
 import { BullsView } from './bulls';
 import { ChairsView } from './chairs';
@@ -65,7 +66,13 @@ export class GameViews {
   }
 
   /** Makes every view ahead of its first game, one at each step. */
-  *rehearse() { for (const id of Object.keys(GAME_VIEWS) as GameId[]) yield this.make(id); }
+  *rehearse() {
+    for (const id of Object.keys(GAME_VIEWS) as GameId[]) {
+      // The beast alone takes as long as many of the others together.
+      if (id === 'beast') for (const lod of [1, 0] as const) yield* prepareBeast(lod);
+      yield this.make(id);
+    }
+  }
 
   prepare(camera: THREE.PerspectiveCamera, pixels: number) { for (const view of this.views.values()) view.prepare?.(camera, pixels); }
 }

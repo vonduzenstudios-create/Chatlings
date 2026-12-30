@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { BEAST, type BeastClip } from '../catalogue';
+import { fineMaterials } from '../fine/material';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
-import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS } from '../kit/material';
-import { Sculpt, type Lod } from '../kit/sculpt';
+import { LOOK_CELLS, PEOPLE_MOVE_CELLS } from '../kit/material';
 import { poseOf } from './clips';
 import { BeastPose, solve } from './rig';
-import { beast } from './shape';
+import { beastShape } from './shape';
 
 const WIDTH = 72;
 /** Distance at which the simpler shape is good enough. */
-const NEAR = 110;
+const NEAR = 90;
 
 /** The giant beast that attacks the town. Works like the crowd: update once, then prepare for each camera. */
 export class Beast {
@@ -20,7 +20,8 @@ export class Beast {
   private bones = new Float32Array(WIDTH * 2 * 4);
   private texture = new THREE.DataTexture(this.bones, WIDTH, 2, THREE.RGBAFormat, THREE.FloatType);
   private uniforms;
-  private batches: [Batch, Batch];
+  /** Close by, from afar, and the shadow of the first, which is that of the simpler shape. */
+  private batches: [Batch, Batch, Batch];
   private view = new View();
   private clip: BeastClip = 'idle';
   private time = 0;
@@ -36,9 +37,10 @@ export class Beast {
   constructor() {
     this.object.name = 'beast';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: this.texture as THREE.Texture } };
-    const materials = makeMaterials('people', this.uniforms);
-    const make = (lod: Lod) => { const s = new Sculpt(lod, true); beast(s); const b = new Batch(s.build(), materials); this.object.add(b.mesh); return b; };
-    this.batches = [make(0), make(1)];
+    const materials = fineMaterials('people', this.uniforms);
+    const make = (shape: THREE.BufferGeometry, use: 'both' | 'seen' | 'shadow') => { const b = new Batch(shape, materials, use, 1); this.object.add(b.mesh); return b; };
+    const far = beastShape(1);
+    this.batches = [make(beastShape(0), 'seen'), make(far, 'both'), make(far, 'shadow')];
     this.place.set(0, 1, 0, 0, 0, 1);
     this.place.set(0, 2, 1, 0, 0, 0);
     this.setTransform(0, 0, 0, 0);
@@ -92,7 +94,7 @@ export class Beast {
   prepare(camera?: THREE.Camera) {
     if (camera) this.view.set(camera);
     const d = camera ? this.view.distance(this.at.x, this.at.y + 8, this.at.z, 24) : 0;
-    this.batches.forEach((b, i) => { b.clear(); if (d >= 0 && (d < NEAR ? 0 : 1) === i) b.push(0); b.done(); });
+    this.batches.forEach((b, i) => { b.clear(); if (d >= 0 && (i === 1) === (d >= NEAR)) b.push(0); b.done(); });
   }
 }
 
