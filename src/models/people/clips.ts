@@ -1464,6 +1464,48 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handR = { x: -0.25, y, z: 0.32, bend: [-0.8, -0.7, -0.4] };
     },
   },
+  dice: {
+    // Four quick cuts and a shove to the side.
+    seconds: 1.2, mood: 'calm', tool: 'cleaver',
+    pose(p, u, t) {
+      const cut = u < 0.72 ? Math.abs(sin(u / 0.72, 2)) : 0, push = key(u, [[0, 0], [0.72, 0], [0.84, 1], [1, 0]]);
+      stance(p, 0.13, 0.03, 0.06);
+      p.chest.set(0.24, 0.12 * push - 0.05, 0);
+      p.head.set(0.26 + 0.02 * cut, 0.05 - 0.1 * push);
+      p.handR = { x: -0.13 + 0.12 * push + 0.05 * (u < 0.72 ? u : 0.72 - (u - 0.72) * 2.57), y: 0.88 + cut * 0.12, z: 0.38, bend: [-1, -0.3, -0.3] };
+      aimHeld(p, -0.05 + cut * 0.4, 0);
+      p.handL = { x: 0.13 + 0.03 * push, y: 0.87, z: 0.39, bend: [1, -0.4, -0.3] };
+      p.brows.dy = -0.008;
+      blink(p, t, [1]);
+    },
+  },
+  serve: {
+    // Matches about 3.3 m/s, as `run`. The dish rides high on the right hand, so that everybody sees it.
+    seconds: 0.6, mood: 'happy',  tool: 'dish',
+    pose(p, u, t) {
+      CLIPS.run.pose(p, u, t);
+      p.chest.set(0.04, p.chest.y * 0.35, 0.04);
+      p.head.set(-0.1, 0.12, 0);
+      const y = 1.42 + p.root.dy * 0.6, x = -0.37, z = 0.12;
+      p.handR = { x, y, z, bend: [-0.7, -0.7, -0.2] };
+      p.ride = { x, y: y + 0.075, z: z + 0.02, rx: -0.1, rz: 0.05 * sin(u) };
+    },
+  },
+  present: {
+    seconds: 3, mood: 'joy', tool: 'dish',
+    pose(p, u, t) {
+      const lift = 0.5 + 0.5 * sin(u, 1, -0.25), y = 0.93 + lift * 0.1, z = 0.43 + lift * 0.05;
+      p.hips.dy = -0.03 + lift * 0.02;
+      p.stand(0.13, { z: 0.05 }, { z: -0.05 });
+      p.chest.set(0.12 - lift * 0.06, 0, 0);
+      p.head.set(-0.16 - lift * 0.05, 0.06 * sin(u, 2), 0.05 * sin(u));
+      p.handL = { x: 0.17, y, z: z - 0.02, bend: [0.8, -0.7, -0.4] };
+      p.handR = { x: -0.17, y, z: z - 0.02, bend: [-0.8, -0.7, -0.4] };
+      p.ride = { y: y + 0.03, z: z + 0.06, rx: -0.05 };
+      p.brows.dy = 0.012;
+      blink(p, t, [0.8, 2.1]);
+    },
+  },
   eat: {
     seconds: 3, mood: 'happy', tool: 'bowl',
     pose(p, u, t) {

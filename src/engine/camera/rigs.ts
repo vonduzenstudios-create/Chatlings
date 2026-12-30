@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { POST } from '../sim/crowField';
 import { POOL } from '../skate/pool';
+import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
@@ -483,6 +484,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   deepend: [
     { from: { eye: V(POOL.x + 62, 34, POOL.z - 74), at: V(POOL.x - 8, 9, POOL.z) }, to: { eye: V(POOL.x + 34, 25, POOL.z - 62), at: V(POOL.x - 10, 7, POOL.z + 4) } },
     { from: { eye: V(POOL.x + 30, 14.5, POOL.z - 26), at: V(POOL.x - 14, 5, POOL.z + 10) }, to: { eye: V(POOL.x + 14, 13, POOL.z - 36), at: V(POOL.x - 12, 5, POOL.z + 8) } },
+  ],
+  // Over the gate with its knife and fork, and down into the labyrinth.
+  cookoff: [
+    { from: { eye: V(KITCHEN.x + 22, 24, KITCHEN.z + 74), at: V(KITCHEN.x, 4, KITCHEN.z) }, to: { eye: V(KITCHEN.x + 8, 27, KITCHEN.z + 48), at: V(KITCHEN.x, 2, KITCHEN.z - 4) } },
+    { from: { eye: V(KITCHEN.x - 27, 15, KITCHEN.z + 20), at: V(KITCHEN.x, 1, KITCHEN.z) }, to: { eye: V(KITCHEN.x - 16, 10, KITCHEN.z + 25), at: V(KITCHEN.x + 2, 1, KITCHEN.z - 4) } },
   ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],

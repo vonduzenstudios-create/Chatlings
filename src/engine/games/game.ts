@@ -17,12 +17,14 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon' | 'skate';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon' | 'skate' | 'cookoff';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up'
   /** In the triathlon. `crawl` is swimming fast, and `no-hands` is on a bike in the air. */
-  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike';
+  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike'
+  /** In the cook-off: chopping, running with a dish, and showing it to the chef. */
+  | 'dice' | 'serve' | 'present';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
@@ -52,6 +54,10 @@ export interface Player {
   shot?: Shot | null;
   /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
   stain?: number;
+  /** 0 to 1: how much of them has turned to stone. Left out, nothing. */
+  stone?: number;
+  /** In a cook's hat and apron of this team. See TEAMS in paintball/field.ts. Anything beyond them is white. */
+  crew?: number | null;
   /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
   paint?: { team: number; by: number | null } | null;
   /** Their bike in the triathlon. */

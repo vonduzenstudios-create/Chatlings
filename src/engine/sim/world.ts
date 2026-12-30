@@ -118,7 +118,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -423,7 +423,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift, toCookoff] = gates;
   // Past the last houses in the east and over the running track to the cable car.
   link(track(streetAt(80.5, -36), [{ x: 86.4, z: -42 }, { x: 89.6, z: -50 }, { x: 92, z: -58 }, { x: 96.4, z: -64.6 }, { x: 101.4, z: -69 }, { x: 105, z: -70.6 }], 0).at(-1)!, toCableCar);
   // Up behind the last houses to the forest.
@@ -452,6 +452,8 @@ export function makeWorld(seed = 7): World {
   link(westwards[8], toCrowField);
   // Round behind Saltmere to the paintball field.
   link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -268, z: 6.4 }, { x: -277, z: 7.6 }, { x: -299, z: 7.8 }], 0).at(-1)!, toSplatter);
+  // And on past its gate to the Gorgon's Kitchen.
+  link(track(toSplatter, [{ x: -318, z: 6.6 }, { x: -331, z: 9 }, { x: -341, z: 18 }, { x: -351, z: 25.6 }, { x: -376, z: 27 }, { x: -408, z: 26.4 }], 0).at(-1)!, toCookoff);
   // On the way it passes the harbour and the shipyard.
   const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
   // From Barleywick straight to the boardwalk.

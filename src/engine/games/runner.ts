@@ -282,6 +282,8 @@ export class Games {
       p.held = undefined;
       p.shot = null;
       p.paint = null;
+      p.stone = 0;
+      p.crew = null;
       p.board = false;
       if (bus) {
         p.task = 'leaving';

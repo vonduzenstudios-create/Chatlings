@@ -10,27 +10,27 @@ import { fishShape } from './props';
 const IRON = 0x39424a;
 
 /** A round pot. Its rim is at `h` above its foot. */
-function pot(s: Sculpt, r: number, h: number, c: ReturnType<typeof metal> | number, soup: number) {
+export function pot(s: Sculpt, r: number, h: number, c: ReturnType<typeof metal> | number, soup: number) {
   s.lathe(0, 0, 0, [[0, 0], [r * 0.62, 0], [r * 0.98, h * 0.3], [r, h * 0.62], [r * 0.86, h * 0.9], [r * 0.98, h], [r * 0.82, h], [r * 0.76, h * 0.84], [0, h * 0.84]], c, { seg: 18 });
   s.cyl(0, h * 0.8, 0, r * 0.8, r * 0.8, h * 0.05, { c: soup, shine: 0.4 }, { seg: 16, bevel: 0.005 });
   if (s.mid) s.both(() => s.tube([[r * 0.93, h * 0.82, -r * 0.22], [r * 1.22, h * 0.8, 0], [r * 0.93, h * 0.82, r * 0.22]], r * 0.055, c, { seg: 6, smooth: 6 }));
 }
 
 /** Things floating in the soup. */
-function bits(s: Sculpt, r: number, y: number, seed: number) {
+export function bits(s: Sculpt, r: number, y: number, seed: number) {
   if (!s.fine) return;
   const k = rng(seed);
   for (let i = 0; i < 7; i++) { const a = k() * 6.3, d = Math.sqrt(k()) * r * 0.62; s.ball(Math.sin(a) * d, y, Math.cos(a) * d, r * (0.08 + k() * 0.06), [C.orange, C.green, C.cream, C.red][i % 4], { seg: 6 }); }
 }
 
-function flames(s: Sculpt, r: number, h: number) {
+export function flames(s: Sculpt, r: number, h: number) {
   s.moving(Motion.sway, [0, -4, 0], () => {
     s.lathe(0, 0, 0, [[r * 0.8, 0], [r, h * 0.25], [r * 0.5, h * 0.65], [0, h]], lit(C.orange, Glow.always), { seg: 8 });
     if (s.mid) s.lathe(r * 0.12, 0, r * 0.2, [[r * 0.5, 0], [r * 0.62, h * 0.2], [r * 0.28, h * 0.5], [0, h * 0.74]], lit(C.yellow, Glow.always), { seg: 7 });
   });
 }
 
-function plate(s: Sculpt, x: number, y: number, z: number, what: 'fish' | 'pie' | 'bread' | 'stew' | 'apples') {
+export function plate(s: Sculpt, x: number, y: number, z: number, what: 'fish' | 'pie' | 'bread' | 'stew' | 'apples') {
   s.at(x, y, z, () => {
     s.cyl(0, 0, 0, 0.15, 0.21, 0.035, C.white, { seg: 12, bevel: 0.008 });
     if (!s.mid) return;

@@ -74,6 +74,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'triathlon', name: 'Triathlon', command: '!triathlon', places: ['whalebay'], gathers: 90 },
   { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
   { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'bullring'], gathers: EVENT_TIMING.gameGathers },
+  // A round stadium in the hills beyond Saltmere, by bus.
+  { kind: 'game', id: 'cookoff', name: 'The cook-off', command: '!cookoff', places: ['cookoff'], gathers: EVENT_TIMING.busGathers, prize: 'cook-off' },
   { kind: 'arena', id: 'melee', name: 'Grand Melee', command: '!melee', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'Grand Melee' },
   // Out along the coast road, so that most of the town has time to walk there.
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },

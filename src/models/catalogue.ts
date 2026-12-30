@@ -318,6 +318,29 @@ export const MODELS = {
   sea_stand: { w: 9.2, d: 7.2, h: 8.2, solid: false },
   duck_boat: { w: 2.2, d: 4.1, h: 2.7, solid: false },
 
+  // The Gorgon's Kitchen, placed by engine/games/cookoff/kitchen.ts. People work at both long sides of what they cook at.
+  gk_stove: { w: 2.2, d: 1.1, h: 1.3, solid: true },
+  gk_grill: { w: 2.2, d: 1.1, h: 1, solid: true },
+  gk_fryer: { w: 2.2, d: 1.1, h: 1.4, solid: true },
+  gk_board: { w: 2.2, d: 1.1, h: 1.2, solid: true },
+  gk_sink: { w: 2.2, d: 1.1, h: 1.5, solid: true },
+  gk_bakery: { w: 2.2, d: 1.1, h: 1.4, solid: true },
+  gk_crates: { w: 2.2, d: 1.1, h: 0.9, solid: true },
+  gk_fridge: { w: 2.2, d: 1.1, h: 2.6, solid: true },
+  gk_ovens: { w: 2.2, d: 1.1, h: 2.6, solid: true },
+  gk_shelf: { w: 3.3, d: 0.9, h: 2.6, solid: true },
+  gk_floor: { w: 72, d: 72, h: 0.1, solid: false },
+  gk_stage: { w: 14.2, d: 14.2, h: 1, solid: false },
+  /** Slices of the pot. They stand 45 m out and look at the middle at +z. */
+  gk_bay: { w: 9.2, d: 22, h: 15, solid: false },
+  gk_low: { w: 7.2, d: 11, h: 4.4, solid: false },
+  gk_end: { w: 1, d: 14, h: 15, solid: false },
+  gk_gate: { w: 22, d: 14, h: 22.6, solid: false },
+  gk_washer: { w: 4.6, d: 7.4, h: 6.4, solid: true },
+  gk_handle: { w: 16, d: 6.6, h: 13.5, solid: false },
+  gk_utensil: { w: 4, d: 7.5, h: 30, solid: false },
+  gk_shaker: { w: 2.6, d: 2.6, h: 5.3, solid: true },
+
   // The scrapyard. `scrap_fence` stands along x and faces outwards.
   yard_ground: { w: 26, d: 30, h: 0.46, solid: false },
   scrap_heap: { w: 6, d: 4, h: 2.9, solid: true },
