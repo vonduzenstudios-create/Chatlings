@@ -1,4 +1,5 @@
 import { C, darker, lighter, metal, mix, primary } from '../kit/paint';
+import { TILE } from '../fine/tiles';
 import { rng } from '../kit/rng';
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { barrel } from './houses';
@@ -175,9 +176,9 @@ export function scrapHeap(s: Sculpt) {
 /** The floor of the yard: packed dirt where the grass gave up, with ruts, oil, and a bald ring where the chain drags. */
 export function yardGround(s: Sculpt) {
   const r = rng(41), W = 25.8, D = 29.6, dirt = 0xb79a6c;
-  s.box(0, -0.12, 0, W, 0.125, D, dirt, { bevel: 0.01 });
+  s.of(TILE.soil, () => s.box(0, -0.12, 0, W, 0.125, D, dirt, { bevel: 0.01 }));
   // Patches of other dirt, each a little higher than the last so that they don't flicker.
-  const patch = (x: number, z: number, a: number, b: number, c: number, up: number, turn = 0) => s.at(x, 0.004 + up * 0.004, z, () => s.lathe(0, 0, 0, [[1, 0], [0, 0.0005]], c, { seg: 18 }), { ry: turn, s: [a, 1, b] });
+  const patch = (x: number, z: number, a: number, b: number, c: number, up: number, turn = 0) => s.at(x, 0.004 + up * 0.004, z, () => s.of(TILE.soil, () => s.lathe(0, 0, 0, [[a, 0], [0, 0.0005]], c, { seg: 18 })), { ry: turn, s: [1, 1, b / a] });
   patch(0, 1.6, 6.4, 6.6, 0xc6ab7e, 0);
   patch(0, 12, 9.5, 2.6, 0xc6ab7e, 1);
   for (let i = 0; i < 9; i++) patch((r() - 0.5) * 21, (r() - 0.5) * 24, 1 + r() * 1.8, 0.7 + r() * 1.2, r.pick([0xa88a5e, 0xc0a474, 0xa08058]), 2 + (i % 3), r() * 3);
@@ -186,5 +187,5 @@ export function yardGround(s: Sculpt) {
   if (!s.mid) return;
   for (const [x, z, k] of [[-9.2, 4.6, 0.8], [9.2, -0.8, 0.9], [3.4, 9.6, 0.5], [-4, -13, 0.7]]) patch(x, z, k, k * 0.7, 0x5e5347, 6, x);
   // Where cars were once towed in.
-  for (const x of [-0.85, 0.85]) for (let i = 0; i < 12; i++) s.box(x + Math.sin(i * 0.5) * 0.12, 0.012, 14 - i * 0.62, 0.3, 0.014, 0.66, 0x9c7f55, { bevel: 0.004 });
+  for (const x of [-0.85, 0.85]) for (let i = 0; i < 12; i++) s.of(TILE.soil, () => s.box(x + Math.sin(i * 0.5) * 0.12, 0.012, 14 - i * 0.62, 0.3, 0.014, 0.66, 0x9c7f55, { bevel: 0.004 }));
 }

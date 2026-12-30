@@ -4,29 +4,32 @@ import { ANIMALS } from '../catalogue';
 import { BONE_CELLS as WIDTH, boneTexture } from '../kit/boneTexture';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
-import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { LOOK_CELLS, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { rng } from '../kit/rng';
-import { Sculpt, type Lod } from '../kit/sculpt';
+import type { Lod } from '../kit/sculpt';
+import { fineMaterials } from '../fine/material';
+import { TILE, type TileId } from '../fine/tiles';
 import { birdClips, fourLegClips, type ClipSet } from './clips';
+import { Pelt } from './pelt';
 import { AnimalPose, solve, type Rig } from './rig';
 import { bear, BEAR_RIG, bull, BULL_RIG, fox, FOX_RIG, goat, GOAT_RIG, pig, PIG_RIG, rabbit, RABBIT_RIG, sheep, SHEEP_RIG, unicorn, UNICORN_RIG } from './farm';
 import { cat, CAT_RIG, chick, CHICK_RIG, dog, DOG_RIG, duck, DUCK_RIG, gull, GULL_RIG, hen, HEN_RIG, pigeon, PIGEON_RIG } from './shapes';
 
 /** One look: the shape's variant, then colours for the coat, the markings and the collar. */
 type Coat = readonly [variant: number, coat: number, marks: number, collar: number];
-export interface Species { rig: Rig; clips: ClipSet; build(s: Sculpt, variant: number): void; coats: readonly Coat[] }
+export interface Species { rig: Rig; clips: ClipSet; build(s: Pelt, variant: number): void; coats: readonly Coat[]; /** What covers it, if not fur, and how large its hairs or feathers are next to those of a dog. */ hide?: TileId; grow?: number }
 
 const RED = 0xd9483b, BLUE = 0x3f77c4, GREEN = 0x4fa35a, GOLD = 0xf2bd3e;
 const small = { ...ANIMALS.chick, k: 0.4, hip: 0.05, peck: 0.9, beats: 6, sit: 0.72 };
 export const SPECIES: Record<AnimalKind, Species> = {
-  cat: { rig: CAT_RIG, build: cat, clips: fourLegClips({ ...ANIMALS.cat, k: 0.66, top: 0.24, feline: true }), coats: [[0, 0xe39a4c, 0xb9672b, BLUE], [1, 0x35323c, 0xf3eee2, RED], [0, 0x9a9aa0, 0x5f6069, GREEN], [2, 0xf3ead9, 0xd9b48a, RED], [1, 0x7c6a5c, 0xf3eee2, GOLD]] },
-  dog: { rig: DOG_RIG, build: dog, clips: fourLegClips({ ...ANIMALS.dog, k: 1, top: 0.36, feline: false }), coats: [[0, 0xd9a45c, 0xf0d9b0, RED], [1, 0xd07f3d, 0xf7eeda, BLUE], [2, 0xeee6d6, 0x8d8b90, GOLD], [0, 0xf3eee2, 0x6b4a35, GREEN], [1, 0x4b4650, 0xd9c4a0, RED], [2, 0x7a5238, 0xb98a5a, BLUE]] },
-  chicken: { rig: HEN_RIG, build: hen, clips: birdClips({ ...ANIMALS.chicken, k: 1, hip: 0.15, peck: 1.15, beats: 5, web: false, sit: 0.74 }), coats: [[0, 0xf5efe0, 0xe6dcc6, 0], [0, 0xb9683a, 0x7d3f25, 0], [0, 0x5b5560, 0x35323c, 0], [0, 0xe0a65c, 0xb9683a, 0]] },
-  chick: { rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: false }), coats: [[0, 0xf9d95c, 0xf9d95c, 0]] },
-  duckling: { rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: true }), coats: [[1, 0xf7d64f, 0xa9803a, 0]] },
-  duck: { rig: DUCK_RIG, build: duck, clips: birdClips({ ...ANIMALS.duck, k: 1, hip: 0.11, peck: 1.0, beats: 5, web: true, sit: 0.75 }), coats: [[1, 0xb98f63, 0x8d6844, 0], [0, 0xc9c4b8, 0x9a958c, 0], [1, 0xf7f2e6, 0xeae2d0, 0]] },
-  pigeon: { rig: PIGEON_RIG, build: pigeon, clips: birdClips({ ...ANIMALS.pigeon, k: 0.62, hip: 0.08, peck: 1.05, beats: 6, web: false, sit: 0.74 }), coats: [[0, 0x8f97a8, 0, 0], [0, 0x777f92, 0, 0], [0, 0xa79c97, 0, 0], [0, 0xd8d6d4, 0, 0]] },
-  gull: { rig: GULL_RIG, build: gull, clips: birdClips({ ...ANIMALS.gull, k: 0.9, hip: 0.13, peck: 0.95, beats: 2.2, web: true, sit: 0.82 }), coats: [[0, 0xa9b4c2, 0, 0], [0, 0x98a4b3, 0, 0]] },
+  cat: { grow: 1, rig: CAT_RIG, build: cat, clips: fourLegClips({ ...ANIMALS.cat, k: 0.66, top: 0.24, feline: true }), coats: [[0, 0xe39a4c, 0xb9672b, BLUE], [1, 0x35323c, 0xf3eee2, RED], [0, 0x9a9aa0, 0x5f6069, GREEN], [2, 0xf3ead9, 0xd9b48a, RED], [1, 0x7c6a5c, 0xf3eee2, GOLD]] },
+  dog: { grow: 1.6, rig: DOG_RIG, build: dog, clips: fourLegClips({ ...ANIMALS.dog, k: 1, top: 0.36, feline: false }), coats: [[0, 0xd9a45c, 0xf0d9b0, RED], [1, 0xd07f3d, 0xf7eeda, BLUE], [2, 0xeee6d6, 0x8d8b90, GOLD], [0, 0xf3eee2, 0x6b4a35, GREEN], [1, 0x4b4650, 0xd9c4a0, RED], [2, 0x7a5238, 0xb98a5a, BLUE]] },
+  chicken: { hide: TILE.feather, grow: 0.8, rig: HEN_RIG, build: hen, clips: birdClips({ ...ANIMALS.chicken, k: 1, hip: 0.15, peck: 1.15, beats: 5, web: false, sit: 0.74 }), coats: [[0, 0xf5efe0, 0xe6dcc6, 0], [0, 0xb9683a, 0x7d3f25, 0], [0, 0x5b5560, 0x35323c, 0], [0, 0xe0a65c, 0xb9683a, 0]] },
+  chick: { grow: 0.42, rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: false }), coats: [[0, 0xf9d95c, 0xf9d95c, 0]] },
+  duckling: { grow: 0.42, rig: CHICK_RIG, build: chick, clips: birdClips({ ...small, web: true }), coats: [[1, 0xf7d64f, 0xa9803a, 0]] },
+  duck: { hide: TILE.feather, grow: 0.7, rig: DUCK_RIG, build: duck, clips: birdClips({ ...ANIMALS.duck, k: 1, hip: 0.11, peck: 1.0, beats: 5, web: true, sit: 0.75 }), coats: [[1, 0xb98f63, 0x8d6844, 0], [0, 0xc9c4b8, 0x9a958c, 0], [1, 0xf7f2e6, 0xeae2d0, 0]] },
+  pigeon: { hide: TILE.feather, grow: 0.45, rig: PIGEON_RIG, build: pigeon, clips: birdClips({ ...ANIMALS.pigeon, k: 0.62, hip: 0.08, peck: 1.05, beats: 6, web: false, sit: 0.74 }), coats: [[0, 0x8f97a8, 0, 0], [0, 0x777f92, 0, 0], [0, 0xa79c97, 0, 0], [0, 0xd8d6d4, 0, 0]] },
+  gull: { hide: TILE.feather, grow: 0.8, rig: GULL_RIG, build: gull, clips: birdClips({ ...ANIMALS.gull, k: 0.9, hip: 0.13, peck: 0.95, beats: 2.2, web: true, sit: 0.82 }), coats: [[0, 0xa9b4c2, 0, 0], [0, 0x98a4b3, 0, 0]] },
   rabbit: { rig: RABBIT_RIG, build: rabbit, clips: fourLegClips({ ...ANIMALS.rabbit, k: 0.5, top: 0.13, feline: false, fun: 'beg', wags: 0, calm: true }), coats: [[0, 0xb08a66, 0xf3eadb, 0], [0, 0xf5f1e8, 0xf0d9d4, 0], [0, 0x8b8790, 0xe9e5e0, 0], [0, 0x5a4638, 0xd9c2a4, 0]] },
   sheep: { rig: SHEEP_RIG, build: sheep, clips: fourLegClips({ ...ANIMALS.sheep, k: 1.05, top: 0.36, feline: false, fun: 'butt', wags: 0.4, calm: true }), coats: [[0, 0xf6f0e2, 0x3a343c, 0], [0, 0xefe6d4, 0xe8cdb0, 0], [0, 0x4d454b, 0x2c272d, 0], [0, 0xf6f0e2, 0x8a6a52, 0]] },
   goat: { rig: GOAT_RIG, build: goat, clips: fourLegClips({ ...ANIMALS.goat, k: 1.1, top: 0.42, feline: false, fun: 'butt', wags: 0.7, calm: true }), coats: [[0, 0xf3ece0, 0xd9cdb8, 0], [1, 0xa9744a, 0xf3e6d0, 0], [1, 0x57504f, 0xe9e2d6, 0], [0, 0xcdb393, 0x7a5a42, 0]] },
@@ -34,7 +37,7 @@ export const SPECIES: Record<AnimalKind, Species> = {
   fox: { rig: FOX_RIG, build: fox, clips: fourLegClips({ ...ANIMALS.fox, k: 0.85, top: 0.31, feline: false, fun: 'beg', wags: 0.6, calm: true }), coats: [[0, 0xe07a34, 0xf7efe0, 0], [0, 0xcc6630, 0xf3e4cc, 0], [0, 0xdfe3e8, 0xffffff, 0]] },
   bear: { rig: BEAR_RIG, build: bear, clips: fourLegClips({ ...ANIMALS.bear, k: 1.1, top: 0.32, feline: false, fun: 'butt', wags: 0, calm: true }), coats: [[0, 0x7d5236, 0xd3a878, 0], [0, 0x3d3437, 0xc09a74, 0], [0, 0xa9764a, 0xecd2a8, 0]] },
   unicorn: { rig: UNICORN_RIG, build: unicorn, clips: fourLegClips({ ...ANIMALS.unicorn, k: 1.5, top: 0.68, feline: false, fun: 'rear', wags: 0.8, calm: true }), coats: [[0, 0xfbf7ff, 0xf29ac0, 0x8fc7f2], [0, 0xf4f8ff, 0xb79af0, 0x8fe3cf], [0, 0xfff6f0, 0xffc56e, 0xf28aa8]] },
-  bull: { rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.bull, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0x4a2f28, 0x2b1d1c, 0], [0, 0x2f2a30, 0x1c191e, 0], [1, 0x8a4b2c, 0xf0e4d0, 0], [0, 0xa86a3e, 0x6a3d26, 0], [1, 0x35303a, 0xf3ece0, 0], [0, 0xd9c3a0, 0xa88d6a, 0]] },
+  bull: { grow: 3.4, rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.bull, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0x4a2f28, 0x2b1d1c, 0], [0, 0x2f2a30, 0x1c191e, 0], [1, 0x8a4b2c, 0xf0e4d0, 0], [0, 0xa86a3e, 0x6a3d26, 0], [1, 0x35303a, 0xf3ece0, 0], [0, 0xd9c3a0, 0xa88d6a, 0]] },
 };
 
 /** Frames per second that clips are kept at. The shader blends between them, so slow ones need fewer. */
@@ -67,8 +70,8 @@ export function animalMotion() {
 }
 
 export function buildAnimal(kind: AnimalKind, variant: number, lod: Lod): THREE.BufferGeometry {
-  const s = new Sculpt(lod, true);
-  SPECIES[kind].build(s, variant);
+  const { build, hide, grow } = SPECIES[kind], s = new Pelt(lod, hide, grow);
+  build(s, variant);
   return s.build();
 }
 
@@ -108,7 +111,7 @@ export class Herd implements Animals {
   constructor() {
     this.object.name = 'animals';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: this.motion.texture } };
-    this.materials = makeMaterials('people', this.uniforms);
+    this.materials = fineMaterials('people', this.uniforms);
     nearerTheSun(this.materials.depth);
   }
 

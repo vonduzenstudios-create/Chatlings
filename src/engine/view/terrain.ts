@@ -720,7 +720,8 @@ const SURFACES = /* glsl */ `
       }
       vec3 surface(vec3 color, vec2 place, inout vec2 tilt) {
         int kind = int(vMade + .5);
-        vec4 t;
+        // Half is no change, which is all that plain ground needs.
+        vec4 t = vec4(.5);
         float bumps = 1.6;
         if (kind == ${MADE.ground} || kind >= ${MADE.lawn}) {
           float green = kind == ${MADE.lawn} ? 1. : vLie.x;
@@ -767,8 +768,7 @@ const SURFACES = /* glsl */ `
           color *= mix(1., .9 + .2 * dice(vec2(floor(layer), 9.)) - .16 * smoothstep(.12, .0, fract(layer)), smoothstep(.9, .6, n.y));
           t.xy = vec2(.5) + (t.xy - .5) * smoothstep(.5, .8, n.y);
           t.z *= 1.12;
-        } else if (kind == ${MADE.plain}) return color;
-        else if (kind == ${MADE.asphalt}) {
+        } else if (kind == ${MADE.asphalt}) {
           t = ${tileAt('asphalt', 'place')};
           // Darker where it was mended.
           color *= .94 + .12 * cloudy(place * .17) - .07 * smoothstep(.62, .66, cloudy(place * .24 + 60.));
@@ -778,7 +778,7 @@ const SURFACES = /* glsl */ `
         } else if (kind == ${MADE.soil}) t = ${tileAt('soil', 'place')};
         else if (kind == ${MADE.sand}) t = ${tileAt('sand', 'place')};
         else if (kind == ${MADE.wood}) t = ${tileAt('wood', 'place.yx')}.yxzw;
-        else {
+        else if (kind != ${MADE.plain}) {
           t = ${tileAt('stone', 'place', 1.4)};
           t.z *= 1.1;
           vec3 slabs = kind == ${MADE.slabs} ? slabsAt(place, vec2(.92, .62), .012, .16) : kind == ${MADE.flags} ? slabsAt(place, vec2(1.32, .84), .014, .2) : kind == ${MADE.setts} ? slabsAt(place, vec2(.34, .24), .01, .2) : vec3(0., 0., 1.);

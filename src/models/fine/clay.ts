@@ -17,8 +17,8 @@ export const bell = (x: number, w: number) => Math.exp(-((x / w) ** 2));
 
 export function ellipsoid(x: number, y: number, z: number, c: P3, r: P3): number {
   const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2];
-  const k0 = Math.hypot(a, b, d), k1 = Math.hypot(a / r[0], b / r[1], d / r[2]);
-  return k1 < 1e-9 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1;
+  const e = a / r[0], f = b / r[1], g = d / r[2], k0 = Math.sqrt(a * a + b * b + d * d), k1 = Math.sqrt(e * e + f * f + g * g);
+  return k1 < 1e-9 ? -Math.min(r[0], r[1], r[2]) : (k0 * (k0 - 1)) / k1;
 }
 /** A rod with round ends that can get thinner. Sets `along` (0 to 1). */
 export let along = 0;
@@ -26,7 +26,8 @@ export function rod(x: number, y: number, z: number, a: P3, b: P3, ra: number, r
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
   const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)));
   along = t;
-  return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - ra - (rb - ra) * t;
+  const ex = x - a[0] - dx * t, ey = y - a[1] - dy * t, ez = z - a[2] - dz * t;
+  return Math.sqrt(ex * ex + ey * ey + ez * ez) - ra - (rb - ra) * t;
 }
 export function block(x: number, y: number, z: number, h: P3, r: number): number {
   const a = Math.abs(x) - h[0] + r, b = Math.abs(y) - h[1] + r, c = Math.abs(z) - h[2] + r;
@@ -53,7 +54,7 @@ const BLOCK = 6;
  * form that takes light away from corners; usually everything near by. `wrap`: tiles that go round something meet
  * themselves after this many metres.
  */
-export function carve(form: Form, lo: P3, hi: P3, cell: number, look: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => Look, o: { shade?: Form; wrap?: number; reach?: number } = {}): Shape {
+export function carve(form: Form, lo: P3, hi: P3, cell: number, look: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => Look, o: { shade?: Form; wrap?: number; reach?: number; /** Half the work, for things that are made while the game loads. */ quick?: boolean } = {}): Shape {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / cell / BLOCK) * BLOCK + 1);
   const [nx, ny, nz] = n, field = new Float32Array(nx * ny * nz).fill(1e3);
   const at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
@@ -87,7 +88,7 @@ export function carve(form: Form, lo: P3, hi: P3, cell: number, look: (x: number
       x += (q & 1) + (bit === 1 ? t : 0); y += ((q >> 1) & 1) + (bit === 2 ? t : 0); z += (q >> 2) + (bit === 4 ? t : 0); m++;
     }
     x = lo[0] + (i + x / m) * cell; y = lo[1] + (j + y / m) * cell; z = lo[2] + (k + z / m) * cell;
-    for (let r = 0; r < 2; r++) {
+    for (let r = o.quick ? 1 : 0; r < 2; r++) {
       const g = grad(x, y, z, cell * 0.3), d = Math.max(-0.5 * cell, Math.min(0.5 * cell, form(x, y, z) / Math.max(0.3, g[3])));
       x -= g[0] * d; y -= g[1] * d; z -= g[2] * d;
     }
