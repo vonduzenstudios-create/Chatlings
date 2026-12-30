@@ -18,8 +18,10 @@ export const B = {
   off: 21,
   /** Same grip as `held`, but upright while they stand or walk. For staffs, spears, lanterns and umbrellas. */
   staff: 22,
+  /** What they ride on, such as a skateboard. Drawn standing on the ground under them. A clip that rides it sets `Pose.ride`; in every other clip it is carried under the left arm. */
+  ride: 23,
 } as const;
-export const BONES = 23;
+export const BONES = 24;
 
 export const HIP_Y = 0.6;
 export const HEAD_Y = 1.36;
@@ -49,11 +51,14 @@ const JOINTS: Record<number, { at: V3; parent: number }> = {
   [B.back]: { at: [0, 1.02, -0.17], parent: B.chest },
   [B.off]: { at: [0.245, 0.54, 0.015], parent: B.handL },
   [B.staff]: { at: [-0.245, 0.54, 0.015], parent: B.handR },
+  [B.ride]: { at: [0, 0, 0], parent: B.root },
 };
+/** Under the left arm: on its edge along the body, wheels out. */
+const CARRIED = { at: new THREE.Vector3(0.36, 0.66, 0.04), turn: new THREE.Euler(-0.12, 0, -Math.PI / 2, 'YXZ') };
 export const joint = (b: number): V3 => JOINTS[b].at;
 
 /** Order in which bones are worked out: right arm and its tool first, so the left hand can reach for it. */
-const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.armR, B.foreR, B.handR, B.held, B.staff, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
+const ORDER = [B.root, B.hips, B.chest, B.head, B.eyes, B.brows, B.mouth, B.back, B.ride, B.armR, B.foreR, B.handR, B.held, B.staff, B.armL, B.foreL, B.handL, B.off, B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
 
 /** One joint's turn. All angles are in radians. */
 class Turn {
@@ -92,12 +97,18 @@ export class Pose {
   /** Feet stay flat on the ground (plus this pitch) however the leg is bent. */
   flatL: number | null = null;
   flatR: number | null = null;
+  /** How far a flat foot lets go of the ground and points along with the shin instead, from 0 to 1. For kicks. */
+  looseL = 0;
+  looseR = 0;
+  /** Where whatever they ride on is, and how it is turned, measured from the person's feet and turning with `root`. */
+  ride: { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number } | null = null;
 
   reset() {
     for (const t of this.t) t.reset();
     this.handL = this.handR = this.footL = this.footR = null;
-    this.aim = null;
+    this.aim = this.ride = null;
     this.grip = this.flatL = this.flatR = null;
+    this.looseL = this.looseR = 0;
     // Swords and rods are carried pointing up a little.
     this.held.x = -0.65;
     return this;
@@ -134,8 +145,10 @@ export class Pose {
   }
 }
 
+const CHEST = new THREE.Vector3(...JOINTS[B.chest].at);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 const basis = new THREE.Matrix4();
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** Turns a pose into the matrices that move the body from its resting shape. */
 export class Solver {
@@ -144,6 +157,7 @@ export class Solver {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private v = new THREE.Vector3();
+  private back = new THREE.Quaternion();
 
   solve(pose: Pose, out: Float32Array, offset: number) {
     for (const b of ORDER) {
@@ -156,6 +170,13 @@ export class Solver {
         this.v.set(j.at[0] - p[0] + t.dx, j.at[1] - p[1] + t.dy, j.at[2] - p[2] + t.dz).applyQuaternion(this.rot[j.parent]);
         this.pos[b].copy(this.pos[j.parent]).add(this.v);
         this.rot[b].copy(this.rot[j.parent]).multiply(this.q.setFromEuler(this.e.set(t.x, t.y, t.z, 'YXZ')));
+      }
+      if (b === B.ride) {
+        const { ride } = pose, from = ride ? B.root : B.chest;
+        if (ride) this.v.set(ride.x ?? 0, ride.y ?? 0, ride.z ?? 0);
+        else this.v.copy(CARRIED.at).sub(CHEST);
+        this.pos[b].copy(this.v.applyQuaternion(this.rot[from])).add(this.pos[from]);
+        this.rot[b].copy(this.rot[from]).multiply(this.q.setFromEuler(ride ? this.e.set(ride.rx ?? 0, ride.ry ?? 0, ride.rz ?? 0, 'YXZ') : CARRIED.turn));
       }
       if (b === B.held && pose.aim) this.rot[b].setFromEuler(this.e.set(-pose.aim.tilt, pose.aim.turn, 0, 'YXZ'));
       if (b === B.staff) {
@@ -181,8 +202,8 @@ export class Solver {
       if (b === B.foreL && (pose.handL || pose.grip !== null)) this.rot[b].copy(this.bent[B.foreL]);
       if (b === B.shinL && pose.footL) this.rot[b].copy(this.bent[B.shinL]);
       if (b === B.shinR && pose.footR) this.rot[b].copy(this.bent[B.shinR]);
-      if (b === B.footL && pose.flatL !== null) this.flat(b, pose.flatL, t);
-      if (b === B.footR && pose.flatR !== null) this.flat(b, pose.flatR, t);
+      if (b === B.footL && pose.flatL !== null) this.flat(b, pose.flatL, t, pose.looseL);
+      if (b === B.footR && pose.flatR !== null) this.flat(b, pose.flatR, t, pose.looseR);
     }
     for (let b = 0; b < BONES; b++) {
       const t = pose.t[b], q = this.rot[b], p = this.pos[b], a = JOINTS[b].at;
@@ -202,10 +223,13 @@ export class Solver {
 
   private bent: Record<number, THREE.Quaternion> = { [B.foreL]: new THREE.Quaternion(), [B.foreR]: new THREE.Quaternion(), [B.shinL]: new THREE.Quaternion(), [B.shinR]: new THREE.Quaternion() };
 
-  private flat(b: number, pitch: number, t: Turn) {
+  private flat(b: number, pitch: number, t: Turn, loose: number) {
+    if (loose >= 1) return;
     // Keep the foot pointing where the hips face, level with the ground.
     this.v.set(0, 0, 1).applyQuaternion(this.rot[B.hips]);
-    this.rot[b].setFromEuler(this.e.set(pitch, Math.atan2(this.v.x, this.v.z) + t.y, 0, 'YXZ'));
+    this.q.setFromEuler(this.e.set(pitch, Math.atan2(this.v.x, this.v.z) + t.y, 0, 'YXZ'));
+    if (loose > 0) this.rot[b].slerp(this.q, 1 - loose);
+    else this.rot[b].copy(this.q);
   }
 
   /** Two-joint reach: works out the bend so that the end lands on the goal. */
@@ -220,7 +244,8 @@ export class Solver {
     // Knees point forwards; elbows point down, back and a little out.
     const side = JOINTS[upper].at[0] > 0 ? 1 : -1;
     const pole = new THREE.Vector3(...(goal.bend ?? (hinge === 1 ? [side * 0.15, 0, 1] : [side * 0.6, -0.7, -0.5])));
-    if (hinge === 1 && !goal.bend) pole.applyQuaternion(this.rot[B.hips]);
+    // The front of the thigh goes along as the leg swings up. A knee that always pointed ahead would bend backwards in a high kick.
+    if (hinge === 1 && !goal.bend) pole.applyQuaternion(this.q.setFromUnitVectors(DOWN, this.v.copy(dir).applyQuaternion(this.back.copy(this.rot[B.hips]).invert()))).applyQuaternion(this.rot[B.hips]);
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const along = (a * a - b * b + d * d) / (2 * d);
     const up = Math.sqrt(Math.max(0, a * a - along * along));

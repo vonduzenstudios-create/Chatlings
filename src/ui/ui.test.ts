@@ -83,6 +83,9 @@ describe('the arena on the events panel', () => {
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
+    // A cup goes by its rounds.
+    const round = { name: 'Semifinals', fighting: true, seconds: 9 };
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, storm: null, round } })).toEqual(['Arena', '23 left', 'Semifinals', '00:09']);
   });
 });
 
@@ -102,7 +105,7 @@ describe('the prizes on the events panel', () => {
 });
 
 describe('the words across a street fight', () => {
-  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
+  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, style: 'box' as const, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
   const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0, mobs: null };
 
   it('says what it is about, then calls the fight, the knockout and the winner', () => {

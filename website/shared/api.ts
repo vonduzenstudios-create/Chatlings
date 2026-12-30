@@ -17,7 +17,8 @@ export type Contact = 'live' | 'lost' | 'closed';
 
 /** How someone says which character is theirs. */
 export type SignIn =
-  | { by: 'twitch' }
+  /** Typing a code from the page in the channel's chat. */
+  | { by: 'code' }
   /** Pretend players to try the page as. */
   | { by: 'demo'; players: DemoPlayer[] }
   /** Typing a chat name is enough. Only while nobody but the streamer can open the page. */

@@ -12,8 +12,8 @@ describe('words on the page', () => {
   it('describes what someone is doing', () => {
     expect(doing({ ...jorm, now: 'is fishing off the pier' })).toBe('Fishing off the pier');
     expect(doing({ ...jorm, now: 'has gone missing' })).toBe('Jorm has gone missing');
-    expect(awakeLine({ ...jorm, sleepsIn: 90 })).toBe('Awake for 1 more minute unless you chat.');
-    expect(awakeLine(kiki)).toMatch(/wakes them up/);
+    expect(awakeLine({ ...jorm, sleepsIn: 90 }, true)).toBe('Awake for 1 more minute unless you chat.');
+    expect(awakeLine(kiki, true)).toMatch(/wakes them up/);
   });
 
   it('lists what they gathered by kind, and nothing they have none of', () => {

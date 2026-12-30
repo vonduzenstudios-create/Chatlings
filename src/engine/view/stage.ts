@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
 import type { Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
+import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
@@ -23,6 +24,7 @@ import { omenOf, Sky } from './sky';
 import { dressGround, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { seatAt } from '../fair/rides';
+import { leanAt, POOL, TOWER } from '../skate/pool';
 import { FairView } from './fair';
 import { LiftView } from './lift';
 import { GuardDogView } from './guardDog';
@@ -34,7 +36,7 @@ import { WoodlandView } from './woodland';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -219,7 +221,12 @@ export class Stage {
     if (p.seat) {
       const s = seatAt(p.seat, time);
       crowd.setTransform(f.index, s.x, s.y, s.z, s.yaw, s.tilt, s.tips);
-    } else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    } else {
+      // On the walls of the skatepark, everybody stands at right angles to the wall.
+      const lean = p.x < POOL.x + POOL.r + 1 && p.x > POOL.x - TOWER.x && p.z > POOL.z - POOL.r - 1 && p.pose !== 'swim' ? leanAt(p.x, p.y, p.z) : null;
+      if (lean) crowd.setTransform(f.index, p.x, p.y, p.z, p.yaw, lean.tilt, lean.toward - p.yaw);
+      else crowd.setTransform(f.index, p.x, p.y + lift, p.z, p.yaw);
+    }
     const clip = lift > 0.05 ? 'float' : clipFor(p, time);
     // Nobody can hold still in deep water.
     const rate = clip === 'statue' ? 0 : clip === 'swim' ? Math.max(0.6, p.speed / PACES.swim!) : clip in PACES ? p.speed / PACES[clip]! : 1;
@@ -227,10 +234,10 @@ export class Stage {
     const key = rate ? clip : `${clip}, held`;
     if (key !== f.clip) {
       f.clip = key;
-      const blow = BLOWS.has(p.pose);
+      const blow = BLOWS.has(p.pose) || isSudden(p.pose);
       // The first clip ends exactly as the second begins, but somewhere else.
       const joined = clip === 'crouch' && f.pose === 'haul-out';
-      if (p.pose === 'hit') f.hitAt = time;
+      if (isHurt(p.pose)) f.hitAt = time;
       crowd.play(f.index, clip, {
         fade: joined ? 0 : blow ? 0.08 : 0.25,
         speed: rate,
@@ -273,7 +280,7 @@ export class Stage {
       camera.updateMatrixWorld();
       this.sky.follow(camera);
       this.weather.follow(camera);
-      this.fightLight.follow(camera.position);
+      this.fightLight.follow(camera.position, camera.getWorldDirection(AHEAD));
       this.games.prepare(camera, r.height * ratio);
       this.models.field.prepare(camera, r.height * ratio);
       this.models.crowd.prepare(camera, r.height * ratio);
@@ -306,20 +313,25 @@ function lookOf(p: Person): FigureLook {
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
   }
+  if (p.board && !(p.pose in TOOLS)) return { appearance: p.appearance, gear: p.gear, tool: 'skateboard', paint: DECKS[(p.id * 7) % DECKS.length], pack: p.pack, slung: p.slung };
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack, slung: p.slung };
 }
+
+/** Colours of skateboards. */
+const DECKS = ['#ff5d73', '#ffc83d', '#3ec6e0', '#8f6bff', '#5fd068', '#ff8a3d', '#ff77c8', '#f4f1e8'];
 
 const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
 const onTheBeat = (p: Person, time: number) => (((time + (Math.cos(p.yaw) > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;
 
-const BLOWS = new Set<Pose>(['swing', 'punch', 'kick', 'hit', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'plop', 'bumped', 'lob']);
+const BLOWS = new Set<Pose>(['swing', 'shoot', 'cast', 'throw', 'dodge', 'floored', 'get-up', 'count', 'sneeze', 'box-sneeze', 'found', 'net', 'fire', 'leap', 'haul-out', 'dive', 'plop', 'bumped', 'lob', 'skate-flip']);
 
 /** Mixes clips by person and time, so a crowd doing the same thing isn't doing it in step. */
-function clipFor({ pose, id, speed }: Person, time: number): Clip {
+function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
   const turn = (every: number) => Math.floor((time + id * 1.37) / every) * 7919 + id * 104729;
   const moving = speed > 0;
+  if (isFistPose(pose)) return pose;
   switch (pose) {
     case 'walk': return 'walk';
     case 'haul': return 'haul';
@@ -328,7 +340,10 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'chop': return 'chop';
     case 'mine': return 'mine';
     case 'build': return 'hammer';
-    case 'train': return turn(4) % 3 === 0 ? 'kick' : 'punch';
+    case 'train': {
+      const drills = drillsOf(style);
+      return drills[turn(4) % drills.length];
+    }
     case 'sell': return turn(6) % 3 === 0 ? 'wave' : 'talk';
     case 'carry': return 'load';
     case 'chat': return turn(3) % 2 ? 'talk' : 'idle';
@@ -339,13 +354,14 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';
-    case 'run': case 'guard': case 'swing': case 'punch': case 'kick': case 'hit': case 'float':
+    case 'run': case 'guard': case 'swing': case 'float':
     case 'shoot': case 'cast': case 'throw': case 'dodge': case 'panic': case 'tumble': case 'slide':
     case 'heave': case 'heave-left': case 'skid': case 'skid-left':
     case 'show-off': case 'film': case 'sob': case 'egg-on': case 'out-cold': case 'get-up':
     case 'whee': case 'grip': case 'astride':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
+    case 'dive': case 'crawl': case 'pedal': case 'no-hands': case 'push-bike': return pose;
     case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;
     case 'down': case 'floored': return 'knocked-down';
     case 'hoist': case 'glide': case 'balloon': return 'hang';
@@ -360,12 +376,14 @@ function clipFor({ pose, id, speed }: Person, time: number): Clip {
     case 'medic-run': return 'run';
     case 'tend': case 'bear': case 'bear-run': case 'limp': return pose;
     case 'count': case 'sneeze': case 'found': case 'net': case 'statue': case 'aim': case 'fire': case 'hands-up': return pose;
+    case 'skate': case 'skate-low': case 'skate-cool': case 'skate-wobble': case 'skate-grab': case 'skate-spread': case 'skate-kick': case 'skate-flip': case 'skate-sofa': return pose;
     case 'box-sneeze': return 'sneeze';
     case 'rummage': return 'load';
     case 'stand': return turn(9) % 7 === 0 ? 'wave' : turn(14) % 9 === 0 ? 'dance' : 'idle';
   }
 }
 
+const AHEAD = new THREE.Vector3();
 const BEAM = new THREE.CylinderGeometry(0.75, 1.15, 90, 24, 1, true).translate(0, 45, 0);
 
 function beamMaterial() {

@@ -10,7 +10,13 @@ export abstract class TownBackend<Town extends TownApi = TownApi> implements Bac
 
   abstract session(): Promise<Session>;
 
-  async signIn(): Promise<void> {}
+  hasCode(): boolean {
+    return false;
+  }
+
+  askCode(): () => void {
+    return () => {};
+  }
 
   async signInAsDemo(userId: string): Promise<void> {
     this.userId = userId;

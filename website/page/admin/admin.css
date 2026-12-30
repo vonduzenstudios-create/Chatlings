@@ -1,0 +1,57 @@
+/* On top of styles.css, which has the colours and the fonts. */
+.desk {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start;
+  max-width: 1320px; margin: 0 auto; padding: 16px clamp(12px, 2.5cqw, 32px) 88px;
+}
+.desk .whole { grid-column: 1 / -1; }
+.desk h2 { font-size: 24px; }
+.desk .hint, .desk .label { color: var(--ink-soft); font-size: 15px; line-height: 1.4; }
+.desk .label { margin-bottom: -8px; }
+
+.notice { grid-column: 1 / -1; padding: 10px 14px; border-radius: 8px; background: #fbeecb; font-weight: 600; font-size: 16px; }
+.notice.bad { background: #f9d9d0; }
+
+.status { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: end; justify-content: space-between; padding: clamp(16px, 2.5cqw, 28px); border-radius: 12px; background: var(--sky); }
+.status h1 { font-size: clamp(34px, 5cqw, 54px); }
+.headline { display: grid; gap: 10px; min-width: min(100%, 300px); font-size: 18px; }
+.headline p { font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.facts dt { font-size: 14px; color: var(--ink-soft); }
+.facts dd { font: 700 26px/1.1 var(--narrow); font-variant-numeric: tabular-nums; }
+.facts small { font: 400 16px Barlow, Arial, sans-serif; }
+
+.part { display: grid; gap: 14px; padding: clamp(14px, 2cqw, 20px); border: 1px solid var(--meadow-line); border-radius: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.desk .button { min-height: 44px; padding: 0 16px; font-size: 18px; border-radius: 8px; }
+.desk .button.plain { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.desk .button.sure { background: #a3341a; color: #fff; }
+.desk button:disabled { opacity: .4; cursor: default; filter: none; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.choice {
+  display: grid; gap: 1px; min-height: 56px; padding: 7px 12px; text-align: left; align-content: center;
+  border: 0; border-radius: 8px; background: var(--meadow); font: 600 18px/1.15 var(--narrow);
+}
+.choice small { font: 400 14px Barlow, Arial, sans-serif; color: var(--ink-soft); }
+.choice:hover { background: #d5e4c7; }
+.choice[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
+.choice[aria-pressed='true'] small { color: inherit; }
+.choice.slim { min-height: 44px; min-width: 54px; text-align: center; }
+
+.field { display: grid; gap: 3px; flex: 1 1 130px; min-width: 0; font-size: 15px; color: var(--ink-soft); }
+.field.narrow { flex: 0 1 84px; }
+.stack { display: grid; gap: 16px; }
+.thirds .field { flex-basis: 84px; }
+.field input, .field select {
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--meadow-line); border-radius: 8px;
+  background: #fff; color: var(--ink); font: 400 17px Barlow, Arial, sans-serif;
+}
+.switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); flex: none; }
+
+.log { display: grid; gap: 4px; font-size: 16px; }
+.log li + li { color: var(--ink-soft); }
+.log li.bad { color: #a3341a; }
+
+.said { position: sticky; bottom: 0; z-index: 1; padding: 12px clamp(16px, 2.5cqw, 32px); background: var(--ink); color: var(--cream); font-weight: 600; }
+.said.bad { background: #a3341a; color: #fff; }

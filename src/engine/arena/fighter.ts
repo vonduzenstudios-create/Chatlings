@@ -1,4 +1,5 @@
 import type { ItemId, Vec3 } from '../../shared';
+import type { Fists, FistPose, Move } from '../fight/moves';
 import type { Character } from '../sim/character';
 import type { Arm } from '../sim/smithing';
 import type { Aim, Missile, SupplyKind } from './weapons';
@@ -9,13 +10,15 @@ export type Stage = 'coming' | 'waiting' | 'rising' | 'dropping' | 'fighting' | 
  * What a fighter is up to. `flee` is from the storm, `escape` from somebody.
  * Someone with a bow hunts from a distance, and someone in hiding may be getting their breath back.
  */
-export type Mode = 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
+/** `called` is on the way to the next duel of a cup. */
+export type Mode = 'called' | 'roam' | 'arm' | 'hunt' | 'hide' | 'flee' | 'escape';
 export type FighterPose =
   /** On a rope of the airship, under a parachute, and under a bunch of balloons. */
   | 'hoist' | 'glide' | 'balloon'
   /** On a beam of light, as newborns and latecomers to games in town. */
   | 'float'
-  | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'punch' | 'kick' | 'hit' | 'down' | 'hide' | 'cheer'
+  | FistPose
+  | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'down' | 'hide' | 'cheer'
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up';
 
 /** Something in the air, or that was a moment ago. */
@@ -61,7 +64,14 @@ export interface Fighter {
   /** Can't do anything else until then: mid-swing, or reeling from a blow. */
   busyUntil: number;
   strikeAt: number;
-  /** When the swing under way connects, or 0. */
+  /** How they fight with bare hands, and the blow under way. Null when it is a swing of their weapon. */
+  fists: Fists;
+  move: Move | null;
+  /** Which part of the blow is next, when it began, and whether it gets through. Null until the other one sees it coming. */
+  part: number;
+  startedAt: number;
+  hits: boolean | null;
+  /** When the blow under way connects, or 0. */
   landsAt: number;
   /** When the arrow on the string leaves it, or 0. */
   leavesAt: number;
@@ -85,6 +95,8 @@ export interface Fighter {
   boredUntil: number;
   /** Jumped out of a hiding place: until then their next blow comes as a surprise. */
   surpriseUntil: number;
+  /** Where they were a moment ago, and which way they turn aside because they are still there. */
+  triedAt: number; triedX: number; triedZ: number; aside: number;
   /** Lying on the ground, where nobody hits them, until then. */
   upAt: number;
   /** Still rolling or being thrown: metres per second, until `slideUntil`. */

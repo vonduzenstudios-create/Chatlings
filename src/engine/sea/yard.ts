@@ -1,6 +1,6 @@
 import { material, MATERIALS, PRIORITY, type MaterialId } from '../../shared';
 import { HULLS, type ShipType } from '../../models/ships/hulls';
-import type { Character } from '../sim/character';
+import { isTester, type Character } from '../sim/character';
 import { between, pick } from '../sim/rng';
 import { keyOf } from '../sim/save';
 import type { SeaTown } from './sea';
@@ -68,6 +68,7 @@ export class Yard {
     const { town } = this;
     if (!this.busy || town.time < c.nextResult) return null;
     c.nextResult = town.time + between(town.random, ...PER_LOG) / (1 + town.skill(c, 'Building') / 600);
+    if (isTester(c)) return null;
     const wood = this.cheapest(c);
     if (wood) town.spend(c, wood, 1);
     const done = wood ? 1 : DRIFTWOOD, key = keyOf(c);

@@ -12,7 +12,7 @@ npm start          # the whole thing: asks for a Twitch channel, starts the town
 
 On Windows, double-click `Start the town.cmd` instead of typing `npm start`. It needs [Node.js](https://nodejs.org/en/download).
 
-With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as.
+With `npm run dev`, the chat box has a "My character" button. It opens the player's page beside the game, for whoever the box is typing as. "Admin" opens the admin page there, for this small town.
 
 On the stream page, press **V** for the volumes. "Copy volumes" gives the text to paste into `src/audio/mix.ts`, which sets them for everyone.
 
@@ -26,16 +26,18 @@ Each job stays in its own folder, so work can go on side by side.
 | --- | --- | --- |
 | `src/shared/` | The definitions everybody uses. Small and stable: ask the engine work before changing one. | types, item list, command list |
 | `src/engine/` | The town simulation, its schedule, the world view and the camera director | `StreamSource`, `TownApi` |
-| `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
+| `src/engine/arena/` | The arena battle: Arena Island (`island.ts`), the colosseum on it (`colosseum.ts`), where battles are fought and how they go there (`venues.ts`), Last Laugh Island for the battle royale (`royale/`), the airship that takes people there (`airship.ts`), the fighting (`battle.ts`), weapons, the storm, and what the cameras are told (`report.ts`). No three.js. Its pictures are in `view/arena.ts` and its shots in `camera/arenaShots.ts` | `Arena` |
 | `src/engine/brawl/` | Street fights and mob battles: finding room for one, the blows, the ring of bystanders and what each of them does. No three.js. Its shots are in `camera/brawlShots.ts` and its screen in `src/ui/panels/brawl.ts` | `Brawls` |
+| `src/engine/fight/` | How people fight with their bare hands: every blow, and which ones belong to which style (`moves.ts`). No three.js. The style itself is in `src/shared/fighting.ts` and the animations are in `src/models/people/fighting.ts` | `MOVES`, `fistsOf`, `nextMove` |
 | `src/engine/games/` | Events with rules of their own, such as hide and seek: a folder for each, and the runner they share. No three.js. Their shots are in `camera/games/` and their scenery in `view/games/` | `Games` |
 | `src/engine/coach/` | The buses to events out of town: their roads, their timetable, and the people on them. No three.js. The buses are drawn by `view/traffic.ts` and the shots are in `camera/busShots.ts` | `Buses`, `BUS_STOPS` |
-| `src/engine/lift/` | The cable car to the Frozen Crown: its line, its cabins, and the people on it. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `cabinAt` |
+| `src/engine/lift/` | The cable cars to the Frozen Crown and to Cheese Mountain: their lines, their cabins, and the people on them. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `LINES` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/taming/` | The meadow, its animals, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Meadow`, `summons.ts` |
-| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), and training on it (`running.ts`). No three.js. The town race uses the first two | `RunningTrack`, `Pack` |
+| `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
 | `src/engine/fair/` | The amusement park, Whirligig Pier: the rollercoaster's track (`coaster.ts`), all rides, seats and timetables (`rides.ts`), and the people in line and on board (`fair.ts`). No three.js. The rides are drawn in `src/models/world/fair.ts` and `view/fair.ts`, and filmed in `camera/rideShots.ts` | `Fair`, `RIDES`, `seatAt` |
+| `src/engine/admin/` | What the admin page can do to a town: start and end events, test players, gifts, fights, the calendar, the speed. The page is in `website/page/admin/` | `Admin` |
 | `src/chat/` | Twitch and pretend chat, spellings, cooldowns, flood control | `ChatSource` |
 | `src/ui/` | The stream screen: camera frames, events list, name tags, ticker | `createStreamUi(root, source): StreamUi` |
 | `src/audio/` | Music, fanfares, voices and town sounds, all played by the stream page | `createSound(): Sound`, fed with `Show.scene()` |
@@ -86,8 +88,9 @@ A game that the whole town wins or loses together sets `together` in its result,
 A crater lake in the mountains, frozen all year, in a ring of ice spires up to 40 m tall, with an ice palace, a frozen waterfall and stands. At night the ice glows, and there are northern lights over the palace. It never rains up there, only snows.
 
 - `src/engine/sim/crown.ts` has the shape of it: the lake, the rim, the way in, the stands, and the height of the ground (`crownAt`, which `land.ts` uses). `src/engine/sim/places/crown.ts` puts everything on it, from the models in `src/models/world/crown.ts`.
-- The cable car runs all day. `src/engine/lift/line.ts` works out where every cabin is from the time alone, so the simulation, the drawing and the camera agree. To move a station, change `BASE` or `TOP` there. The way on foot to the lower station is in `sim/world.ts`.
-- A game that people reach by cable car has `lift: true` in its rules and in its camera, and `gathers: EVENT_TIMING.busGathers`. `lift.ts` then takes people up in time and down again afterwards. Eight stand where everybody can see them in a cabin, and the others are further inside, so any crowd fits. Whoever is too far away to catch the last cabin in time gets off at the top with the others all the same. Its shots are in `camera/liftShots.ts`.
+- The cable car runs all day. `src/engine/lift/line.ts` works out where every cabin is from the time alone, so the simulation, the drawing and the camera agree. To move a station, change its line in `LINES` there. The way on foot to the lower station is in `sim/world.ts`.
+- There are two lines, `crown` and `cheese`. For another one, add it to `LINES`, say in `ROUTES` in `lift.ts` where people walk at the top, and in `WAYS` in `liftShots.ts` how it is filmed, and build it with `buildLine` in `places/cableCar.ts`.
+- A game that people reach by cable car has `lift: '<line>'` in its rules and in its camera, and `gathers: EVENT_TIMING.busGathers`. `lift.ts` then takes people up in time, and down again afterwards if the route has a way `down`. Eight stand where everybody can see them in a cabin, and the others are further inside, so any crowd fits. Whoever is too far away to catch the last cabin in time gets off at the top with the others all the same. Its shots are in `camera/liftShots.ts`.
 - `Glow.ice` is a paint that lights up blue from the inside at night.
 - `Dress.blanket` wraps anybody in a game in a blanket.
 
@@ -108,19 +111,59 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 
 ## The arena
 
-`!arena` is a battle in the Colosseum on Arena Island, across the bay south of the beach. Both are always there. The island is 500 m across, the Colosseum 286 m, and people see it from the beach.
+There are three battles, on two islands that are always there. `!arena` is a battle royale on Last Laugh Island, far out in the south-west. `!melee`, the Grand Melee, is a free-for-all in the Colosseum, and `!duel`, the Duel Cup, is a tournament there on Arena Island. How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, where people land, the weapons, the pace of the storm or that there is none, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
 
-- The floor is a bare circle of dirt, 200 m across. People land in the middle with empty hands and run for the weapons, which stand all round the outside (`armoury`). About one in five stays in the middle and starts with their fists. Then the storm drives everybody back together. More fighters get a larger circle of weapons, and from about 400 on it reaches the wall.
-- How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, how far from the middle people land, the weapons, the pace of the storm, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
-- `!melee`, the Grand Melee, is the free-for-all that stays in the Colosseum. `!arena` is fought there too until the battle royale island is ready.
-- Nothing on the island may depend on one battle.
+- Those who enter walk to the town square. The airship leaves its mast on Arena Island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides over the sea, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
+- Whoever is knocked out leaves under balloons and lands in town by parachute.
+- Nobody has a mob with them. One that is out when its owner is called goes back into its orb.
+- From lift-off to the end a battle has 315 seconds, or the next event would have to wait. The tests check it.
+- Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`, unless the venue has its own (`takes`, `crossing`).
+- Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+- Nothing on the islands may depend on one battle.
+
+### Last Laugh Island
+
+The island is 670 m across. In the middle is Mount Punchline, 53 m high, with three ways up and a stone head on the summit that laughs at everybody. The Red Ravines wind around it, and beyond them lie the Laughing Dunes, Tanglewood, Coldshoulder, the Embers, the Glum Marsh and Nobody's Home. The point of it is that people have to look for each other, so that small fights break out here and there.
+
+- `royale/land.ts` makes the ground: a grid of heights with a square every 4 m, always the same. Whatever is steeper than people can walk is a cliff. `royale/plan.ts` puts trees, rocks, ruins and camps on it. Its rules are per landscape (`biomeAt`).
+- `royale/walk.ts` knows which squares are open. `Trail` holds the way to one place from everywhere, and costs about a millisecond. Those to the places worth a look (`haunts`) are kept. For anything else there is `detour`, which only looks around nearby.
+- `Venue.wild` is what turns a battle into a search. With it, fighters only notice whom they can see over the land (`sees`), only go for those they can get to (`reaches`), and otherwise wander from camp to camp and towards the noise of fights (`lookAround` in `battle.ts`). They run from the storm in time for the way they have to go on foot (`metres`).
+- The field grows with the entries (`royaleRadius`): 145 m from the middle to the edge for 20 people, and the whole island from about 600 on. Each battle takes another part of the island, always with the mountain in it.
+- The airship doesn't stop. It crosses the field while people jump one after another (`Crossing`), and the first of them fight before the last have landed.
+- The storm picks open ground for its circles (`openness`), so that the last ones don't end in a cliff.
+- Weapons lie in heaps all over the island. The better ones are at the camps, which have a flag.
+- The camera has more to do between fights here: `valleyRig` flies along the valleys, and the 'search' and 'close-call' spots of `report.ts` show people who look for each other, or don't know how close somebody is. The shots are in `camera/royaleShots.ts`. `ElbowRoom` keeps cameras out of the cliffs.
+- `view/royaleGround.ts` draws the ground in pieces, so that those out of sight cost nothing. The shape of the coast is in `royaleShoreAt`, and again in the sea's shader in `view/terrain.ts`. Change both.
+- After dark one lamp goes along with the camera there (`MOON` in `view/fightLight.ts`).
+
+### The Colosseum
+
+Arena Island is 500 m across, the Colosseum 286 m, and people see it from the beach.
+
+- The floor is a bare circle of dirt, 200 m across. People land in the middle with empty hands and run for the weapons, which stand along the wall all the way round (`armoury`), however many people fight. About one in five stays in the middle and starts with their fists. Then everybody runs back to fight in the middle.
+- There is no storm in the Colosseum: Matthew decided against it. A battle there still ends, because people look for each other closer to the middle the fewer are left (`roams`), the last six go for each other from wherever they are (`FEW`), and blows get harder when it takes long (`LONG`), all in `battle.ts`. No crates fall either.
+- `!duel`, the Duel Cup, is a tournament with bare hands in the same place. `bouts.ts` draws the rounds: everybody is in a duel, all duels of a round are fought at the same time, each in a chalk ring, and the winners go on. Every round halves the crowd, so 18 people take about two minutes and 1,000 take under four. A duel that isn't over in time goes to whoever has more health left. Blows are harder the more people are left (`harm` of the venue), so that the crowded rounds are short and the final is not. The fighting itself is that of every battle, in `battle.ts`.
 - The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
 - The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle.
 - `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
-- Those who enter walk to the town square. The airship leaves its mast on the island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides across the bay, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
-- Whoever is knocked out leaves under balloons and lands in town by parachute.
-- Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`.
-- Fighters used to travel on beams of light. Newborns, and latecomers to games in town, still do: pose `float`, drawn by `shine` in `view/arena.ts`.
+
+## Fighting styles
+
+Nobody picks how they fight. It comes from how they spend their days, and `fightStyleOf` in `src/shared/fighting.ts` works it out.
+
+| Style | Comes from |
+| --- | --- |
+| Fisticuffs | Everybody starts with this |
+| Martial arts | Self-defense |
+| High kicks | Running, and half of all the time they have walked in their life |
+| Heavy hitting | Mining, Woodcutting, Smithing, Building or Hauling |
+| Dirty tricks | Stealth |
+
+- The skill needs level 30 (`STYLE_FROM`), and the highest one counts. From level 60 on (`MASTER_FROM`) the style's best move comes with it.
+- Street fights, the arena, the beast attack and fights at sea all take their blows from `src/engine/fight/moves.ts`. In the arena people with a weapon mostly swing that, and now and then use a move of their own that leaves their hands full.
+- A blow lands at the times in `lands`, from `near` metres away. The clip of the same name has to touch the other one at that moment, and `models.test.ts` checks it. The sounds follow from the same row, so a new blow needs a row in `MOVES`, a clip in `FIGHTING`, and its name in `FightClip` and in a style.
+- No style may win more than another. A slow blow hurts more than a quick one (`weightOf`), and `power` evens out the rest. `moves.test.ts` plays all of them against each other, so change `power` until it passes.
+- In a clip, a foot may never pass close by its own hip on the way up. The knee would flip over. Take it around the front or the side.
 
 ## Full stands
 
@@ -170,6 +213,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 - Cheese Mountain is there all year. `src/engine/sim/cheeseHill.ts` has its shape and all measurements that more than one file needs. Places on it are metres down the run (`s`) and metres to the right of its middle (`u`). Everything on the right is high (crags, the fall of milk), everything on the left is low, because the cameras look in from there.
 - The run itself is `HILL` and `PROFILE`. The race is balanced for it, so measure rounds again when it changes. Keep it free up to 13 m from its middle. `cheeseRoll.test.ts` checks that nothing solid stands there.
+- Runners go up by a cable car of its own, from a station north of the houses over the mine to `LANDING`, on the south side of the castle, and walk through the yard to the gate. Whoever is later than that comes out of the door of the keep. Afterwards everybody walks home from where they are: down the run, out of the bowl and over the railway to the sky tower (`src/engine/sim/cheesePath.ts`).
 - What stands on it is in `src/engine/sim/places/cheeseMountain.ts`, with models from `src/models/world/cheeseMountain.ts`. The ground shader in `view/terrain.ts` paints the cheese, its holes and the stripes of the lawn.
 - `src/engine/view/games/cheese.ts` moves the wheel, which waits in the castle gate between races, fills the stands, and lets the mousetrap go off once somebody has won. `cheeseMilk.ts` is the milk.
 - `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
@@ -189,12 +233,13 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The bull run
 
-`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and down to the beach. People get tossed, trip, dive into bushes and climb lamp posts, and the last one still running wins.
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and up a lane to the Bullring. People get tossed, trip, dive into bushes and climb lamp posts. The last few burst into a full ring with the herd behind them, and run round and round in it until only the winner is left.
 
-- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall for just long enough that no train is on the crossing when they get there.
+- `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall. The route ends in circles round the ring: from `LOOP` on, every `ROUND` metres is one more time round.
+- `ring.ts` says where everything in the Bullring is: the sand, the fence, the alley behind it, the seats, the gate with the giant bull on it, and what a camera can't look through. `src/engine/sim/places/bullring.ts` puts it up, and `src/models/world/bullring.ts` has its two models: one slice of the ring, and the gate.
 - `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
 - `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
-- Keep the streets on the route clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
+- Keep the streets on the route and the lane to the ring (`BULL_LANE`) clear. While a run is on, `Game.blocks` makes people in town wait before they cross, and the cars and the bus stay away.
 
 ### The tomato fight
 
@@ -220,9 +265,35 @@ A game camera can show off its place with a flight of its own: `invites` for the
 
 Any game can use what was made for this one: `dress` on a player puts them in other clothes while it lasts, `stained` on a character keeps them dirty for a while afterwards, and `duel` in `board()` shows two sides across the top of the picture.
 
+### The big shred
+
+The Deep End is a skatepark in a giant drained seaside pool, south of Saltmere (`!shred` enters the event, `!skate` sends somebody there at any other time). Everybody drops in at once. Whoever falls, or is bowled over by somebody who does, slides down the plughole and is spat out of a pipe into a bath of foam. Half way the giant tap opens and those who are left have to keep going round on the wall above the water. After that the tiles are wet. The last four ride down the diving tower for one jump each, and three rubber ducks decide.
+
+- `src/engine/skate/pool.ts` has every measurement: the bowl, the water, the tower and its ramp, the tap, the pipe. The rules, the cameras, the models and the sounds all take them from there. `profile(q)` gives a place on the tiles, `q` metres from the plughole along the surface, and `round(a, r, y)` a place round the middle.
+- `src/engine/skate/skater.ts` moves one skater. The event (`src/engine/games/skate/skate.ts`, numbers at the top) and everyday skating (`src/engine/skate/park.ts`) share it.
+- A round takes about 165 seconds with 16 or with 1,000 people, because the number still rolling follows a curve and only who falls next is left to chance. With Running, Toughness and Luck at 1,000 somebody wins about 1.4 times a fair share. `TILT` sets that.
+- Everything at the pool belongs to its view (`src/engine/view/games/skate.ts`), and stands there all the time. A street camera inside the bowl would end up under the tiles, so the director uses `skaterRig` for anybody in there.
+- Try it: `?event=skate&crowd=200`, or `!skate` in the pretend chat.
+
 ### The town race
 
 `!race`: one lap round the whole town, over the hurdles. The first over the line wins, and whoever is still running is ranked by how far they got. `src/engine/games/race/race.ts` has the rules, with the numbers to play with at the top. Bold people go out fast and fade, patient ones save something for the home straight, leaders trip more often, and whoever is behind gets a little help. When a train comes, everybody who isn't across the rails yet has to wait for it.
+
+It starts and finishes in the Town Stadium, which stands at the eastern end of town all year:
+
+- `src/engine/run/stadium.ts` says where everything in it is: the straight stand and the curved one, the gates over the track, the arch over the line, the tower with the golden shoe, the seats, and what a camera can't look through. `src/engine/sim/places/stadium.ts` puts it up from the models in `src/models/world/stadium.ts`.
+- `src/engine/view/stadium.ts` has what moves: the flame, the spectators, and the board over the line. A few people always watch the training. Another event that comes through the stadium calls `hostInStadium({ mood, lines, racing })` every frame from its `GameView`, which fills the stands and writes on the board, and `hostInStadium(null)` when it isn't being played.
+- Cameras on the track have to stay under 5 m at the arch and under 8 m at the gates.
+
+### The triathlon
+
+`!triathlon`: once round the giant clockwork whale in Whale Bay, by bike along the coast road to Saltmere and back, and on foot round the town into the stadium. The first over the line wins, and whoever is still on the way is ranked by how far they got. It takes about three minutes with any number of people.
+
+- `src/engine/games/triathlon/course.ts` has everything about the course as numbers: the deck, the racks, the whale, the lines that people swim, ride and run along, and where it is easy to fall. The simulation, the models, the cameras, the view and the sounds all use it. `onCourse` and `FROM` turn metres from the start into a place and a part of the race.
+- `triathlon.ts` has the rules, with the numbers to play with at the top. The run is the town race from `run/pack.ts`, with its hurdles and trains. Swimmers and riders get past each other with `flow.ts`, which works along any line. Out in front it is a little harder and behind a little easier, so the lead changes 5 to 20 times in a round. The best trained win about 1.5 times their share.
+- The whale and its tail are there all year (`PLOTS.whalebay`), and the tail comes down every `TAIL.every` seconds whether anybody swims there or not. `tailAt(time)` tells where it is, so nothing has to be sent.
+- Everybody has a bike of their own in the racks, and `bike` on a player says where it is: in the rack, pushed, ridden, on the ground, being mended or on the heap in the bike yard (`PLOTS.bikeyard`). There are places for 896, and with more than that the rest stand in between.
+- Bikes keep to the left of the coast road, because people walk and buses drive there too.
 
 ### Paintball
 
@@ -342,12 +413,14 @@ When you change any of it:
 - Gardens, lamps and meadow trees (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
 - `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+- **Wide shots come by themselves** (`src/engine/camera/vistas.ts`): every plot in `plots.ts` that is at least about 17 m from its middle to its edge gets shots from all round it, from far above and on the way from its neighbours, and so does every island in `venues.ts`. They keep clear of whatever stands there now. A flight in `aerials.ts` is only needed for something that should be seen in one special way.
+- Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
 
 ## Running
 
-`!run` sends someone to the start by the beach, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
+`!run` sends someone to the start in the stadium, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
 
-- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
+- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). It is twice as wide in the stadium: `halfAt(s)` has the distance to its edge. Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
 - Practice makes people walk faster everywhere: `strideOf` turns the skill into a stride, up to six tenths longer, and `Sim.hasten` applies it. In the arena it gives a small edge to whoever flees or gives chase (`FLEET` in `battle.ts`).
 - Where the track crosses the railway, `pack.ts` stops people in time. Nobody may ever fall or dawdle on the rails.
 - While the town race is on, whoever trains steps onto the grass and cheers.
@@ -466,6 +539,15 @@ The page address picks where chat comes from:
 | `?channel=name` | Real Twitch chat from that channel. It is read as a guest, so it needs no account and can't post. |
 
 Alternative spellings such as `!dojo` for `!train` are in `src/chat/parse.ts`. Twitch supports guest reading in practice but doesn't document it, so `TwitchChat` also accepts a login and token as a fallback.
+
+## The admin page
+
+A page for testing that works on the running town: http://localhost:8787/admin.html on the town's own computer. Only that computer can open it: Matthew decided against reaching it from elsewhere (2026-12-29). To try things away from the stream, use the "Admin" button of `npm run dev`, or start a second town with `PORT=18080 WEBSITE_PORT=18787 npm run town` and no channel.
+
+- **Orders** are the `AdminOrder` type in `src/shared/admin.ts`. `Admin` in `src/engine/admin/admin.ts` checks and carries out each one, wherever it came from, and `AdminState` is all that the page shows. A new event, command, item, skill or place shows up by itself.
+- **Test players** are characters with a user id that starts with `test:` (`isTester`). They play like anybody else, but are never saved, never on the player website, and don't add to the town's projects, ships or the forge's shelf. Nobody can take coins from them in a fight. Check `isTester` in anything new that lasts beyond a restart. They still count as rivals in events, so prizes go to real players as usual.
+- **Skipping a countdown** makes the town live 20 times as fast until 6 seconds before the start, so buses and airships are where they belong. Ending an event is fair to those in it: a contest pays by its standings, a game gives everybody the prize for taking part, and in the arena people drop out until there is a winner.
+- **A restart** brings back the usual speed, calendar and events. Only what real players were given stays.
 
 ## Ground rules
 

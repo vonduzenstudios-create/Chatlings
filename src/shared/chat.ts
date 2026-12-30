@@ -3,12 +3,14 @@ import type { Activity } from './people';
 /** Commands are only things for a character to go and do, never how to feel or behave. */
 export type CommandName =
   | 'birth' | 'fish' | 'train' | 'work' | 'bank' | 'home' | 'sneak' | 'cook' | 'eat' | 'pack' | 'sail' | 'ship' | 'heal'
-  | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'melee' | 'defend'
+  | 'mine' | 'chop' | 'smith' | 'shop' | 'build' | 'explore' | 'arena' | 'melee' | 'duel' | 'defend'
   | 'hide' | 'cheese' | 'ice' | 'chairs' | 'tomato'
   | 'run' | 'race' | 'tame' | 'paintball' | 'bulls' | 'gauntlet'
   | 'statues'
   | 'pull'
-  | 'ride';
+  | 'triathlon'
+  | 'shred'
+  | 'ride' | 'skate';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -41,6 +43,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   explore: { ready: false, activity: null, help: 'Go and look for something' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   melee: { ready: true, activity: null, help: 'Grab a weapon and fight everybody in the middle of the Colosseum' },
+  duel: { ready: true, activity: null, help: 'Fight one against one in the Colosseum. Winners go on to the final' },
   defend: { ready: true, activity: null, help: 'Fight the beast when it attacks the town' },
   hide: { ready: true, activity: null, help: 'Play the next hide and seek' },
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
@@ -53,7 +56,10 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   ride: { ready: true, activity: 'ride', help: 'Ride the rollercoaster at Whirligig Pier, then carry on' },
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
+  skate: { ready: true, activity: 'skate', help: 'Skate a few rounds in the Deep End, then carry on' },
+  shred: { ready: true, activity: null, help: 'Drop into the Deep End, and be the last one still on a skateboard' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
+  triathlon: { ready: true, activity: null, help: 'Swim, ride and run in the next triathlon' },
   pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
 };
 
@@ -66,6 +72,12 @@ export interface ChatInput {
   color: string | null;
   /** Their latest command, or null for ordinary talk. Ordinary talk still wakes a sleeping character. */
   command: CommandName | null;
+}
+
+/** A code from the player website that somebody typed in chat, to show that a character there is theirs. */
+export interface TypedCode {
+  code: string;
+  userId: string;
 }
 
 /** Anywhere chat can come from: Twitch, or the pretend chat used for testing. */

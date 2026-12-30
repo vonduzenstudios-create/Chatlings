@@ -1,6 +1,8 @@
 import { BOWL, SPANS, STAND_BAY, TIER, TRAP } from '../../engine/sim/cheeseHill';
-import { C, darker, Glow, lighter, lit, metal, type Paint } from '../kit/paint';
+import { C, darker, Glow, lighter, lit, metal, primary, type Paint } from '../kit/paint';
 import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
+import { ASIDE, MAST } from '../../engine/lift/line';
+import { hanger, machine, mastHead } from './crown';
 
 /** Cheese Mountain: a castle stacked from wheels and wedges, arches of cheese, the bowl at the finish and its giant mousetrap. */
 
@@ -327,3 +329,68 @@ export function trapBar(s: Sculpt) {
   const X = 6.9, L = 11.4;
   s.tube([[-X, 0, 0], [-X, L - 1, 0], [-X + 0.35, L - 0.3, 0], [-X + 1, L, 0], [X - 1, L, 0], [X - 0.35, L - 0.3, 0], [X, L - 1, 0], [X, 0, 0]], 0.34, metal(0xc9d1d8), { seg: 9 });
 }
+
+// --- The cable car -------------------------------------------------------------
+
+/** Holes over a flat side that looks along +z. */
+const bitten = (s: Sculpt, z: number, holes: readonly (readonly [x: number, y: number, r: number])[], paint: number) => {
+  if (s.mid) for (const [x, y, r] of holes) s.ball(x, y, z, [r, r, 0.09], paint, { seg: 12 });
+};
+
+/**
+ * A station: half a wheel of cheese lies over the platform, on pillars of little cheeses. The cabins come in at the front, +z, and
+ * people walk in and out at the back. It stands on posts that go down into the rock.
+ */
+export function cheeseStation(s: Sculpt) {
+  const W = 7.6, back = -5.4, front = 9.2, mid = (front + back) / 2, long = front - back;
+  s.box(0, -0.35, mid, W * 2, 0.6, long, ROCK, { bevel: 0.05 });
+  if (s.mid) for (let i = 0; i < 14; i++) s.box(0, 0.24, back + ((i + 0.5) * long) / 14, W * 2 - 0.3, 0.05, long / 14 - 0.05, i % 2 ? GOUDA : PASTE, { bevel: 0.01 });
+  for (const x of [-6.4, 6.4]) for (const z of [2, 8]) s.cyl(x, -16, z, 0.8, 0.6, 15.8, ROCK, { seg: 10 });
+  // Red lines along both edges where the cabins pass.
+  for (const k of [-1, 1]) s.box(k * (ASIDE + 1.5), 0.28, mid + 1, 0.16, 0.03, long - 3, WAX, { bevel: 0.005 });
+  for (const x of [-7, 7]) for (const [i, z] of [back + 0.6, mid, front - 0.6].entries()) s.at(x, 0, z, () => {
+    for (let k = 0; k < 6; k++) wheel(s, 0.25 + k * 1.03, 0.62 - (k % 2) * 0.05, 1.02, [EDAM, YELLOW, WHITE, ORANGE][(k + i) % 4], { holes: 0 });
+  });
+  for (const x of [-7.1, 7.1]) { s.box(x, 1.1, mid + 1.6, 0.16, 0.16, long - 3.4, C.wood, { bevel: 0.03 }); if (s.mid) for (let z = back + 3.6; z < front; z += 0.9) s.box(x, 0.25, z, 0.1, 0.9, 0.1, C.wood, { bevel: 0.02 }); }
+  // The half wheel: red wax all round, and the cut sides are full of holes.
+  const R = 8.7, high = 5.2, y0 = 6.3, N = s.fine ? 18 : 10;
+  const rim = (r: number, lift: number): V2[] => Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI; return [Math.cos(a) * r, y0 + Math.sin(a) * lift]; });
+  s.slab(0, 0, mid, [...rim(R, high), [-R, y0 - 0.35], [R, y0 - 0.35]], long + 1.6, WAX, { bevel: 0.12 });
+  for (const turn of [0, Math.PI]) s.at(0, 0, mid, () => {
+    const z = long / 2 + 0.8;
+    s.slab(0, 0, z, [...rim(R - 0.45, high - 0.45), [-R + 0.45, y0 - 0.1], [R - 0.45, y0 - 0.1]], 0.3, PASTE, { bevel: 0.05 });
+    bitten(s, z + 0.16, [[-6.3, 7.4, 0.62], [-4.8, 9, 0.42], [-3.9, 7.2, 0.36], [6.1, 7.7, 0.5], [4.6, 7.1, 0.34], [4.7, 9.1, 0.66], [-2.9, 10.2, 0.5], [2.9, 10.3, 0.36], [7.3, 6.9, 0.28], [-7.4, 6.8, 0.26]], HOLE);
+    // The king of the mountain looks out of the middle. Under him a row of lamps.
+    s.at(0, 8.6, z + 0.1, () => mouseHead(s, 1.5, true));
+    for (let i = 0; i < 9; i++) s.ball((i - 4) * 1.7, y0 - 0.5, z - 0.1, 0.16, lampPaint, { seg: 7 });
+  }, { ry: turn });
+  machine(s, CHEDDAR, WAX);
+  for (const [x, z] of [[-5.6, back + 1.4], [5.6, back + 1.4], [-5.6, front - 1.8], [5.6, front - 1.8]]) { s.cyl(x, 5, z, 0.02, 0.02, 1.2, C.ink, { seg: 4 }); s.ball(x, 4.85, z, 0.26, lampPaint, { seg: 9 }); }
+  // Benches along the sides.
+  if (s.mid) for (const k of [-1, 1]) { s.box(k * 6.4, 0.62, 5, 0.6, 0.12, 3.2, BRIE, { bevel: 0.03 }); for (const z of [3.7, 6.3]) s.box(k * 6.4, 0.25, z, 0.5, 0.4, 0.14, CHEDDAR, { bevel: 0.02 }); }
+}
+
+/** A cabin: the lower half of a round cheese, hollowed out for people to stand in, with the rest of it as a roof. Its floor is at 0. */
+export function cheeseCabin(s: Sculpt) {
+  const r = 1.34, seg = s.fine ? 26 : 14;
+  s.lathe(0, -0.3, 0, [[0, 0], [r - 0.3, 0], [r - 0.06, 0.12], [r, 0.34], [r, 1.0], [r - 0.05, 1.18], [r - 0.17, 1.18], [r - 0.17, 0.3], [0, 0.3]], primary(), { seg, shade: [0.86, 1.04] });
+  s.lathe(0, 0.8, 0, [[r - 0.2, 0], [r + 0.03, 0], [r + 0.03, 0.1], [r - 0.2, 0.1]], PASTE, { seg });
+  if (s.mid) for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.3, q = 0.1 + (i % 3) * 0.05; s.at(Math.sin(a) * r, 0.2 + ((i * 5) % 4) * 0.13, Math.cos(a) * r, () => s.ball(0, 0, 0, [q, q, 0.04], primary(0.72), { seg: 9 }), { ry: a }); }
+  for (let k = 0; k < 4; k++) { const a = ((k + 0.5) / 4) * TAU; s.cyl(Math.sin(a) * (r - 0.1), 0.85, Math.cos(a) * (r - 0.1), 0.06, 0.06, 1.35, C.wood, { seg: 6 }); }
+  // The roof has a slice missing, and is yellow inside.
+  const roof: V2[] = [[0, 0], [r + 0.1, 0], [r + 0.16, 0.14], [r + 0.1, 0.4], [r - 0.1, 0.52], [0, 0.58]], gap = 0.75;
+  s.lathe(0, 2.16, 0, roof, primary(), { from: gap / 2, arc: TAU - gap, seg, shade: [0.9, 1.04] });
+  for (const k of [-1, 1]) s.at(0, 2.16, 0, () => s.box(0, 0.01, (r + 0.06) / 2, 0.04, 0.5, r + 0.02, PASTE, { bevel: 0.01 }), { ry: (k * gap) / 2 });
+  if (s.mid) { for (let i = 0; i < 6; i++) { const a = 0.9 + i * 0.86; s.ball(Math.sin(a) * r * 0.66, 2.72, Math.cos(a) * r * 0.66, [0.14 + (i % 2) * 0.07, 0.03, 0.14 + (i % 2) * 0.07], primary(0.72), { seg: 9 }); } s.ball(0, 2.08, 0, 0.15, lampPaint, { seg: 8 }); }
+  hanger(s);
+}
+
+/** A mast like a stick of candy, but of wax and cheese. */
+export function cheeseMast(s: Sculpt) {
+  const at = (y: number) => 1.15 - (0.65 * y) / MAST, bands = 12;
+  for (let i = 0; i < bands; i++) { const y = (i * (MAST - 0.6)) / bands, h = (MAST - 0.6) / bands; s.cyl(0, y, 0, at(y), at(y + h), h, i % 2 ? WAX : GOUDA, { seg: 12 }); }
+  if (s.mid) for (let i = 1; i < bands; i += 2) for (let k = 0; k < 3; k++) { const y = (i - 0.5 + k * 0.05) * ((MAST - 0.6) / bands), a = i * 1.7 + k * 2.1, r = at(y); s.at(Math.sin(a) * r, y, Math.cos(a) * r, () => s.ball(0, 0, 0, [0.24, 0.28, 0.06], HOLE, { seg: 9 }), { ry: a }); }
+  mastHead(s, WAX, PASTE);
+}
+
+export const CABIN_WAX = [WAX, GOUDA, CHEDDAR, BRIE, 0x9cc26a, 0x7d5a86];

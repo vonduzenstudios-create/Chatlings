@@ -42,6 +42,10 @@ function localTown(): Source {
       onScreen: () => show.onScreen(),
     }, panel.viewer);
   });
+  panel?.addButton('Admin', 'For testing: start events, add test players, and much more', async () => {
+    const { toggleAdmin } = await import('../website/page/admin/beside');
+    toggleAdmin(town.admin);
+  });
   panel?.addButton('Season', 'For testing: goes to a bright day in the next season', () => {
     const next = SEASONS[(SEASONS.indexOf(town.sim.season) + 1) % SEASONS.length];
     town.visit({ season: next, weather: 'clear', hour: 11 });
@@ -69,8 +73,9 @@ function localTown(): Source {
   return {
     feed: town.feed,
     tick(dt) {
-      town.tick(dt * speed);
-      return dt * speed;
+      const passed = town.admin.passes(dt * speed);
+      town.tick(passed);
+      return passed;
     },
   };
 }

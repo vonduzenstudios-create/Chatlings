@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { POST } from '../sim/crowField';
+import { POOL } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
@@ -257,6 +258,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: onWay(150, -26, 44), at: onWay(-10, 0, 6) }, to: { eye: onWay(112, -10, 26), at: onWay(-40, 0, 10) } },
     { from: { eye: onWay(-6, 50, 5), at: onWay(-70, -14, 16) }, to: { eye: onWay(6, 38, 3.4), at: onWay(-72, -4, 17) } },
   ],
+  cheeselift: [
+    // Down to the mouse over the way in, then out after a cabin, with the castle far above it.
+    { from: { eye: V(41, 9, -80), at: V(27, 5, -104) }, to: { eye: V(31, 4, -89), at: V(27, 5, -106) } },
+    { from: { eye: V(14, 12, -98), at: V(44, 34, -165) }, to: { eye: V(18, 17, -112), at: V(56, 60, -215) } },
+  ],
+  cheese: [
+    // In from the south to the castle, then all of it from the far side of the bowl.
+    { from: { eye: V(-10, 78, -170), at: V(48, 74, -250) }, to: { eye: V(12, 84, -190), at: V(54, 80, -252) } },
+    { from: { eye: V(-212, 62, -104), at: V(-110, 26, -224) }, to: { eye: V(-184, 56, -110), at: V(-98, 32, -224) } },
+  ],
   dojo: [
     { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },
     { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
@@ -304,6 +315,22 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: M(16, 4, 9), at: M(8, 1, -5) }, to: { eye: M(4.5, 2.6, 5.5), at: M(11, 1.2, -5) } },
     { from: { eye: M(-15, 6, 13), at: M(-9, 1, -3) }, to: { eye: M(-4, 3.4, 8), at: M(-11, 1.2, -4) } },
   ],
+  bullring: [
+    // Up the lane to the giant on the gate, and over the sand from the seats.
+    { from: { eye: V(-52, 7, -46), at: V(-72, 13, -82) }, to: { eye: V(-60, 4, -56), at: V(-72, 15, -82) } },
+    { from: { eye: V(-96.6, 9, -112.2), at: V(-78, 3, -98) }, to: { eye: V(-91.3, 8, -118.4), at: V(-76, 4, -94) } },
+  ],
+  whalebay: [
+    // In from the sea over the whale and its key, then past its tail to the ramp, and along the racks.
+    { from: { eye: V(-22, 20, 138), at: V(-58, 3, 108) }, to: { eye: V(-34, 11, 126), at: V(-62, 3, 100) } },
+    { from: { eye: V(-106, 6, 122), at: V(-84, 5, 107) }, to: { eye: V(-103, 3.4, 104), at: V(-78, 4, 104) } },
+    { from: { eye: V(-98, 4.4, 80), at: V(-78, 0.8, 66) }, to: { eye: V(-96, 3.4, 68), at: V(-76, 1, 60) } },
+  ],
+  bikeyard: [
+    // Up at the penny-farthing from below, and over the ramp with it on the way.
+    { from: { eye: V(-138, 1.4, 36.5), at: V(-145, 9, 20) }, to: { eye: V(-141.5, 1.8, 34.5), at: V(-145, 11, 18) } },
+    { from: { eye: V(-164, 9, 34), at: V(-145, 5, 24) }, to: { eye: V(-157, 5, 30.5), at: V(-144, 6, 25) } },
+  ],
   gauntlet: [
     // Up the slope to the octopus, which is asleep, then the gate from the coast road, and past the mallets towards the bell.
     { from: { eye: V(-172, 9, 136), at: V(-186, 19, 188) }, to: { eye: V(-179, 12, 148), at: V(-186, 24, 190) } },
@@ -317,9 +344,11 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: H(13, 7, -22), at: H(0, 0.4, 2) }, to: { eye: H(6, 5, -17), at: H(-1, 0.6, 4) } },
   ],
   track: [
-    // Past the line with the sea behind it, and along the home straight.
-    { from: { eye: V(24, 5.5, 34), at: V(10, 1.6, 42) }, to: { eye: V(17.5, 3, 37.8), at: V(6, 1.7, 42) } },
-    { from: { eye: V(3, 3.2, 37.6), at: V(14, 1.4, 43) }, to: { eye: V(9, 2.4, 37.4), at: V(18, 1.3, 43.6) } },
+    // Down from the top of the straight stand to whoever warms up, and across the grass to the arch over the line.
+    { from: { eye: V(101.4, 8.4, -9), at: V(116, 4, -30) }, to: { eye: V(102.6, 6, -16), at: V(116, 2.4, -34) } },
+    { from: { eye: V(113, 5.4, -7), at: V(110, 5, -40) }, to: { eye: V(113.4, 2.8, -14), at: V(110, 4.4, -42) } },
+    // From outside, with the flame in front.
+    { from: { eye: V(84, 22, 40), at: V(114, 16, -10) }, to: { eye: V(92, 14, 33), at: V(116, 14, -12) } },
     // Over the houses in the north, where the track goes round behind them.
     { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
   ],
@@ -381,6 +410,10 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: U(47, 3, 2), at: U(-54, 16, 0) }, to: { eye: U(34, 4, 4), at: U(-54, 22, 0) } },
     { from: { eye: U(-4, 3, 16), at: U(40, 14, -4) }, to: { eye: U(-10, 6, 15), at: U(54, 23, 0) } },
   ],
+  deepend: [
+    { from: { eye: V(POOL.x + 62, 34, POOL.z - 74), at: V(POOL.x - 8, 9, POOL.z) }, to: { eye: V(POOL.x + 34, 25, POOL.z - 62), at: V(POOL.x - 10, 7, POOL.z + 4) } },
+    { from: { eye: V(POOL.x + 30, 14.5, POOL.z - 26), at: V(POOL.x - 14, 5, POOL.z + 10) }, to: { eye: V(POOL.x + 14, 13, POOL.z - 36), at: V(POOL.x - 12, 5, POOL.z + 8) } },
+  ],
   guesthouse: [site('guesthouse', 0.7, 0.1)],
   library: [site('library', -0.6, 0.1)],
   watchtower: [site('watchtower', 0.6, -0.1)],
@@ -427,11 +460,17 @@ export const STATION_WITH_TRAIN = { from: { eye: V(-25, 6, 24.5), at: V(-11, 1.2
 
 /** Is this point clear of walls and trees? */
 export function openAir(blockers: Blocker[], p: Vec3, margin = 0.5): boolean {
-  return !blockers.some((b) => p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin);
+  return !blockers.some((b) => {
+    if (!(p.x > b.x0 - margin && p.x < b.x1 + margin && p.z > b.z0 - margin && p.z < b.z1 + margin && p.y < b.h + margin && p.y > (b.from ?? -Infinity) - margin)) return false;
+    if (!b.askew) return true;
+    // It stands askew, and there is room beside it.
+    const { x, z, sin, cos, w, d } = b.askew, dx = p.x - x, dz = p.z - z;
+    return Math.abs(dx * cos - dz * sin) < w / 2 + margin && Math.abs(dx * sin + dz * cos) < d / 2 + margin;
+  });
 }
 
 /** How many people would stand between the camera and its subject. */
-function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
+export function inFront(others: Person[], f: THREE.Vector3, angle: number, radius: number, height: number): number {
   const dx = Math.sin(angle), dz = Math.cos(angle);
   let count = 0;
   for (const o of others) {

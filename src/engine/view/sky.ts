@@ -38,6 +38,13 @@ const NOWHERE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
 /** How far one can see, in metres: where the haze begins and where it hides everything. */
 const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
+/** The same in this weather. */
+export const viewIn = ({ rain, snow, fog }: { rain: number; snow: number; fog: number }): [near: number, far: number] => {
+  const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
+  return [reach(0), reach(1)];
+};
+/** Higher up the air is clearer, so that the whole world can be seen from above it: up to twice as far, from 40 m to 150 m. */
+export const highAir = (height: number) => 1 + Math.min(1, Math.max(0, (height - 40) / 110));
 
 export class Sky {
   private light = new THREE.Matrix4();
@@ -71,12 +78,14 @@ export class Sky {
         side: THREE.BackSide, depthWrite: false, fog: false,
         uniforms: {
           top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Color() },
-          sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 }, cover: { value: 0 }, haze: { value: 0 }, rainbow: { value: 0 },
+          sunDirection: { value: this.sunDirection }, night: { value: 0 }, time: { value: 0 }, cover: { value: 0 }, haze: { value: 0 }, rainbow: { value: 0 }, edge: { value: new THREE.Vector3() },
         },
         // Always just within the farthest the camera draws, or a large dome would have a black hole where it goes beyond that.
         vertexShader: `varying vec3 way; void main() { way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }`,
         fragmentShader: /* glsl */ `
           uniform vec3 top, low, sun, sunDirection; uniform float night, time, cover, haze, rainbow; varying vec3 way;
+          /** The haze as it is drawn over everything far away, so already in the colours of the screen. */
+          uniform vec3 edge;
           float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
           float soft(vec2 p) { return sin(p.x) * cos(p.y * 1.3) + .5 * sin(p.x * 2.3 + p.y) + .3 * cos(p.y * 3.1 - p.x * 1.7); }
           void main() {
@@ -98,6 +107,8 @@ export class Sky {
             gl_FragColor = vec4(color, 1.);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
+            // The sky begins in the very colour in which the sea ends.
+            gl_FragColor.rgb = mix(edge, gl_FragColor.rgb, smoothstep(0., .22, w.y));
           }`,
       }),
     );
@@ -107,9 +118,9 @@ export class Sky {
     this.object.add(this.sun, this.sun.target, this.fill, this.dome);
   }
 
-  /** How far one sees in this weather: where the haze starts, and where it hides everything. */
   /** How close the camera is to the Frozen Crown, 0 to 1. The ice there gives light at night. */
   private crown = 0;
+  /** How far one sees in this weather: where the haze starts, and where it hides everything. */
   private reach: readonly [near: number, far: number] = CLEAR_VIEW;
 
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
@@ -140,14 +151,16 @@ export class Sky {
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
     // Out at sea, overseas, in the far west and up at the crown it has to come along, or its other side would be too far away to be drawn.
     const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130, (-eye.z - 170) / 130));
-    this.dome.position.set(eye.x * k, 0, eye.z * k);
+    // It is always level with the camera, or from high up its haze would lie below the horizon, with a hard edge above the sea.
+    this.dome.position.set(eye.x * k, eye.y, eye.z * k);
     // Clearer air out there, or the far side of an island would never be seen.
     // The same up at the crown, where it's all about what stands round the lake.
     const crown = this.crown = Math.max(0, Math.min(1, 2.2 - Math.hypot(eye.x - CROWN.x, eye.z - CROWN.z) / 100));
     const clear = 1 + Math.max(k, 1.6 * crown);
     // Never so large that its far side is out of sight, which leaves a black hole in the sky.
     this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2, (870 - Math.hypot(eye.x, eye.z) * (1 - k)) / 560));
-    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * clear, far: this.reach[1] * clear });
+    const seen = Math.max(clear, highAir(eye.y));
+    Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * seen, far: this.reach[1] * seen });
   }
 
   update(dayTime: number, time: number, terrain: Terrain, dt: number, omenGoal: number | null, climate: Climate) {
@@ -197,8 +210,9 @@ export class Sky {
     u.time.value = time;
     const haze = this.scene.fog as THREE.Fog;
     haze.color.copy(u.low.value);
-    const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
-    this.reach = [reach(0), reach(1)];
+    const { r, g, b } = haze.color.getRGB(this.b, THREE.SRGBColorSpace);
+    u.edge.value.set(r, g, b);
+    this.reach = viewIn(climate);
     this.air.copy(this.fill.color).lerp(this.a.set('#ffffff'), 0.5).multiplyScalar(0.92 - this.night * 0.5 + flash * 0.4);
 
     const s = terrain.sea.uniforms;

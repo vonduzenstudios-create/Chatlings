@@ -1,6 +1,7 @@
-import { BASE, beside, HANGS, HEADING, MAST, MASTS, TOP } from '../../lift/line';
+import { LINES } from '../../lift/line';
 import { between, CROWN, onWay, round, ROWS, STAND_ARC, STANDS, STEPS } from '../crown';
 import type { Builder, BuildPlace } from './kit';
+import { buildLine } from './cableCar';
 
 /** Turned so that its front looks at the middle of the lake. */
 const inwards = (a: number) => a + Math.PI;
@@ -55,13 +56,9 @@ function buildCrown(b: Builder) {
 
 /** The cable car: a station outside the town, two masts, and a station up at the lake. */
 export const buildCableCar: BuildPlace = (b, _plot, gate) => {
-  b.put('cable_station', BASE.x, BASE.z, { y: BASE.y, yaw: HEADING });
-  b.put('cable_station', TOP.x, TOP.z, { y: TOP.y, yaw: HEADING + Math.PI });
-  for (const t of MASTS) { const p = beside(t, 0, HANGS); b.put('cable_mast', p.x, p.z, { y: p.y - MAST + 0.02, yaw: HEADING }); }
-  // Somewhere to stand and look up at the cabins, on both sides of the way in.
-  const side = { x: Math.cos(HEADING), z: -Math.sin(HEADING) }, back = { x: -Math.sin(HEADING), z: -Math.cos(HEADING) };
-  const at = (out: number, aside: number) => ({ x: BASE.x + back.x * out + side.x * aside, z: BASE.z + back.z * out + side.z * aside });
-  for (let i = 0; i < 8; i++) b.spot({ ...at(8.4 + (i >> 2) * 1.1, (i % 4 - 1.5) * 1.2), node: gate, heading: HEADING });
-  for (const k of [-1, 1]) { const p = at(6.2, k * 9.6); b.put('street_lamp', p.x, p.z); const s = at(5.6, k * 7.8); b.put('snowman', s.x, s.z, { yaw: HEADING + Math.PI, seed: k + 1 }); }
+  const line = LINES.crown;
+  buildLine(b, 'crown', gate);
+  // Somewhere to look at beside the way in.
+  for (const k of [-1, 1]) { const p = line.beside(-6.2, k * 9.6), s = line.beside(-5.6, k * 7.8); b.put('street_lamp', p.x, p.z); b.put('snowman', s.x, s.z, { yaw: line.heading + Math.PI, seed: k + 1 }); }
   buildCrown(b);
 };

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { GameId, GameSpot, GameStatus } from '../../games/game';
+import type { LineId } from '../../lift/line';
 import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { BULLS_CAMERA } from './bulls';
@@ -12,6 +13,8 @@ import { PAINTBALL_CAMERA } from './paintball';
 import { PULL_CAMERA } from './pull';
 import { RACE_CAMERA } from './race';
 import { cheeseCamera } from './cheese';
+import { TRIATHLON_CAMERA } from './triathlon';
+import { SKATE_CAMERA } from './skate';
 import { TOMATO_CAMERA } from './tomato';
 import { STATUES_CAMERA } from './statues';
 
@@ -23,9 +26,9 @@ import { STATUES_CAMERA } from './statues';
 
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
-  meets: { eye: Vec3; at: Vec3; place: string };
+  meets: { eye: Vec3; at: Vec3; place: string; /** Where it comes from, and what it bends towards on the way, if something tall stands behind it. */ from?: Vec3; by?: Vec3 };
   /** People go there by cable car, which is filmed as well. */
-  lift?: boolean;
+  lift?: LineId;
   /** A flight of its own to show off the place during the invitation, instead of a slow half circle. It has to be there after `seconds`. */
   invites?(seconds: number): Rig;
   /** Its own way down to `meets` during the countdown, instead of straight at it from high up. */
@@ -65,8 +68,10 @@ export const GAME_CAMERAS: Partial<Record<GameId, GameCamera>> = {
   ice: ICE_CAMERA,
   pull: PULL_CAMERA,
   race: RACE_CAMERA,
+  triathlon: TRIATHLON_CAMERA,
   paintball: PAINTBALL_CAMERA,
   cheese: cheeseCamera,
+  skate: SKATE_CAMERA,
   tomato: TOMATO_CAMERA,
   statues: STATUES_CAMERA,
 };
@@ -77,10 +82,10 @@ export const COUNTDOWN = 8;
 
 const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 
-/** From high up over the town to where people gather. `seconds` is how long it takes. */
-export function comeDown({ eye, at }: GameCamera['meets'], seconds: number): Rig {
+/** From high up over the town to where people gather. `seconds` is how long it takes. `way` is where it comes from and what it bends towards, if something tall stands behind the place. */
+export function comeDown({ eye, at }: GameCamera['meets'], seconds: number, way?: { from: Vec3; by: Vec3 }): Rig {
   const to = vector(eye), out = vector(eye).sub(vector(at)).setY(0).normalize();
-  const curve = new THREE.QuadraticBezierCurve3(to.clone().addScaledVector(out, 90).setY(at.y + 56), to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
+  const curve = new THREE.QuadraticBezierCurve3(way ? vector(way.from) : to.clone().addScaledVector(out, 90).setY(at.y + 56), way ? vector(way.by) : to.clone().addScaledVector(out, 40).setY(at.y + 14), to);
   const aim = vector(at);
   return {
     move(t, _dt, pose) {

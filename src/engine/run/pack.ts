@@ -2,7 +2,7 @@ import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
 import { trainNear } from '../sim/transit';
-import { ahead, HALF, HURDLES, LAP, onTrack, RAILWAY } from './track';
+import { ahead, halfAt, HURDLES, LAP, onTrack, RAILWAY } from './track';
 
 /**
  * People running round the track together, in training or in the town race: how they get past each other, over the hurdles,
@@ -180,7 +180,8 @@ export class Pack<B extends Body> {
       }
     }
     b.s = to;
-    b.u = Math.max(-HALF + 0.35, Math.min(HALF - 0.35, b.u + b.w * dt));
+    const edge = halfAt(b.s) - 0.35;
+    b.u = Math.max(-edge, Math.min(edge, b.u + b.w * dt));
   }
 
   /** Stop at the rails when a train is there, or would be before they are across. The same goes for buses. */

@@ -7,6 +7,7 @@ import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
 import { buildClinic } from './clinic';
 import { buildCrowField } from './crowField';
+import { buildCheeseLift } from './cheeseMountain';
 import { buildCableCar } from './crown';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
@@ -14,10 +15,14 @@ import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
 import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
+import { buildDeepEnd } from './deepEnd';
 import { buildPit } from './pit';
 import { buildScrapyard } from './scrapyard';
+import { buildBullring } from './bullring';
+import { buildStadium } from './stadium';
 import { buildPaintWorks } from './splatter';
 import { buildShipyard } from './shipyard';
+import { buildBikeYard, buildWhaleBay } from './triathlon';
 import { buildTradePost } from './tradePost';
 import { buildBarleywick, buildSaltmere } from './villages';
 
@@ -48,5 +53,11 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.crowfield, build: buildCrowField },
   { plot: PLOTS.splatter, build: buildPaintWorks },
   { plot: PLOTS.pit, build: buildPit },
+  { plot: PLOTS.stadium, build: buildStadium },
+  { plot: PLOTS.bullring, build: buildBullring },
+  { plot: PLOTS.whalebay, build: buildWhaleBay },
+  { plot: PLOTS.bikeyard, build: buildBikeYard },
+  { plot: PLOTS.deepend, build: buildDeepEnd },
   { plot: PLOTS.cablecar, build: buildCableCar },
+  { plot: PLOTS.cheeselift, build: buildCheeseLift },
 ];

@@ -56,12 +56,13 @@ export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, a
 
 /** They come round in this order, contests and games in turn. There are too many games for that, so from the town race on, games follow each other. */
 export const EVENTS: EventDef[] = [
-  { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'arena' },
+  { kind: 'arena', id: 'arena', name: 'Arena', command: '!arena', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'royale', prize: 'arena' },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'derby', name: 'Fishing derby', activity: 'fish', command: '!fish', places: ['pier', 'beach'], score: (n) => `${n.toFixed(1)} lb`, prize: 'fishing derby', wonWith: (n) => `a ${n.toFixed(1)} lb catch` },
   { kind: 'game', gathers: EVENT_TIMING.gameGathers, id: 'hide', name: 'Hide and seek', command: '!hide', places: ['square'], prize: 'game of hide and seek' },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'dojo', name: 'Dojo contest', activity: 'train', command: '!train', places: ['dojo'], score: (n) => `${Math.floor(n)} hits`, prize: 'dojo contest', wonWith: (n) => `${Math.floor(n)} hits` },
   { kind: 'game', id: 'beast', name: 'Beast attack', command: '!defend', places: ['beach', 'square'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
+  { kind: 'arena', id: 'duels', name: 'Duel Cup', command: '!duel', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'duels', prize: 'Duel Cup' },
   { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['green'], gathers: EVENT_TIMING.busGathers, prize: 'game of musical chairs' },
   { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
   { kind: 'game', gathers: EVENT_TIMING.busGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['crown'], prize: 'thin ice contest' },
@@ -69,13 +70,16 @@ export const EVENTS: EventDef[] = [
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
+  // Swimming, a long bike ride and most of the way round the town. It starts from a deck at the western end of the beach.
+  { kind: 'game', id: 'triathlon', name: 'Triathlon', command: '!triathlon', places: ['whalebay'], gathers: 90 },
   { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
-  { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'beach'], gathers: EVENT_TIMING.gameGathers },
+  { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'bullring'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'arena', id: 'melee', name: 'Grand Melee', command: '!melee', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'Grand Melee' },
   // Out along the coast road, so that most of the town has time to walk there.
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },
   { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },
-  { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['mine'], gathers: EVENT_TIMING.gathers },
+  { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['cheese'], gathers: EVENT_TIMING.busGathers },
+  { kind: 'game', id: 'skate', name: 'The big shred', command: '!shred', places: ['deepend'], gathers: EVENT_TIMING.busGathers, prize: 'big shred' },
   // Crow Field is a good walk along the coast road.
   { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: EVENT_TIMING.fieldGathers, prize: 'game of statues' },
   // It is out in the country, so people get time to walk there along the coast road.
@@ -104,6 +108,10 @@ export class Schedule {
   private count = 0;
   /** Seconds that everything has been put off by. */
   private late = 0;
+  /** While this is true, no event begins by itself: they are all put off. One that was brought forward still does. */
+  held = false;
+  private forced: ScheduledEvent | null = null;
+  private now = 0;
 
   constructor() { this.fill(); }
 
@@ -121,7 +129,8 @@ export class Schedule {
   bringForward(id: string, now: number): boolean {
     const def = EVENTS.find((e) => e.id === id);
     if (!def || this.open) return false;
-    this.upcoming.unshift({ def, start: now + def.gathers });
+    this.forced = { def, start: now + def.gathers };
+    this.upcoming.unshift(this.forced);
     const [first, second] = this.upcoming;
     // Leave time for it to finish.
     const wait = first.start + EVENT_TIMING.every - second.start;
@@ -134,13 +143,15 @@ export class Schedule {
 
   /** Advance to `now`. Returns what changed, if anything did. */
   update(now: number): { gathering?: OpenEvent; started?: OpenEvent; ended?: OpenEvent } {
+    if (this.held) this.putOff(now - this.now);
+    this.now = now;
     if (this.live && now >= this.live.end) {
       const ended = this.live;
       this.open = null;
       this.started = false;
       return { ended };
     }
-    if (!this.open && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
+    if (!this.open && (!this.held || this.upcoming[0] === this.forced) && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
       this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map() };
       return { gathering: this.open };
@@ -152,6 +163,21 @@ export class Schedule {
       return { started: this.open };
     }
     return {};
+  }
+
+  /** Later, by some seconds. Not the event that people are gathering for, nor one that was brought forward. */
+  private putOff(seconds: number) {
+    const gathering = this.open && !this.started ? this.upcoming[0] : null;
+    for (const e of this.upcoming) if (e !== gathering && e !== this.forced) e.start += seconds;
+    this.late += seconds;
+  }
+
+  /** Forgets the event that people are gathering for. */
+  drop() {
+    if (!this.open || this.started) return;
+    this.upcoming.shift();
+    this.fill();
+    this.open = null;
   }
 
   /** Best scores first. */

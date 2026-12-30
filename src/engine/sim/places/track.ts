@@ -1,11 +1,11 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { Placement } from '../../../shared';
-import { FOOTWAY, HURDLES, LAP, onTrack } from '../../run/track';
-import { groundHeight } from '../land';
+import { EAST } from '../../run/stadium';
+import { footwayAt, HURDLES, LAP, onTrack } from '../../run/track';
 import { ROAD_END_Z } from '../streets';
 import type { PathNode, Spot, Track } from '../world';
 
-/** The running track: hurdles, the start by the beach, and a footway along the outside for whoever leaves in the middle of a lap. */
+/** The running track: hurdles, somewhere to warm up in the stadium, and a footway along the outside for whoever leaves in the middle of a lap. */
 
 interface Tools {
   put(model: ModelId, x: number, z: number, more?: Partial<Placement>): void;
@@ -23,8 +23,8 @@ interface Tools {
 const POINTS = 56;
 /** Going along the track counts for this much more than it is, so that nobody takes it for a short cut. */
 const DETOUR = 2.5;
-/** Roughly where a lane between the gardens leads from the footway to the nearest street or path: the coast road, the north, the northwest and the forge. */
-const WAYS_OUT = [76, 236, 337, 425];
+/** Roughly where a lane between the gardens leads from the footway to the nearest street or path: the way into the stadium, the north, the northwest, the forge and the coast road. */
+const WAYS_OUT = [582, 94, 190, 279, 539];
 /** How much room there is to be between such a lane and any house. */
 const ELBOW_ROOM = 0.5;
 
@@ -34,11 +34,10 @@ export function buildTrack({ put, node, link, streetAt, nodes, placements, track
     put(id, p.x, p.z, { y: 0, yaw: p.heading + turn });
   };
   for (const h of HURDLES) for (const u of [-1.42, 0, 1.42]) model('hurdle', h, u);
-  model('track_arch', 0, 0);
 
   const around = [...nodes].filter((n) => n && n.y < 0.2 && n.y > -0.4);
   const lap = Array.from({ length: POINTS }, (_, i) => {
-    const p = onTrack((i / POINTS) * LAP, FOOTWAY);
+    const s = (i / POINTS) * LAP, p = onTrack(s, footwayAt(s));
     return node(p.x, p.z, p.z > 43 ? -0.05 : 0);
   });
   lap.forEach((n, i) => link(n, lap[(i + 1) % POINTS], DETOUR));
@@ -57,13 +56,12 @@ export function buildTrack({ put, node, link, streetAt, nodes, placements, track
     if (way.long > 6) tracks.push({ points: [way.a, way.b].map(({ x, y, z }) => ({ x, y, z })), width: 1.6 });
   }
 
-  // People warm up on the grass by the line, with the sea behind them, and look at whoever comes past.
-  const palms = placements.filter((p) => p.z > 42 && p.z < 47);
-  for (const z of [44.7, 45.6]) for (let i = 0; i < 26; i++) {
-    // From the line outwards, to both sides.
-    const x = 11 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.25 + (z > 45 ? 0.6 : 0);
-    if (Math.abs(x) < 3.6 || Math.abs(x - 24) < 3.6 || palms.some((p) => Math.hypot(p.x - x, p.z - z) < 1)) continue;
-    spots.push({ x, y: groundHeight(x, z) + 0.03, z, node: near({ x, z }, beside).id, heading: Math.PI, place: 'track' });
+  // People warm up on the grass in the middle of the stadium, with the tall stand behind them, and look at whoever comes past.
+  for (const x of [115.4, 116.7, 118, 119.3]) for (let i = 0; i < 20; i++) {
+    // From the middle outwards, to both sides.
+    const z = EAST.z + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.3 + (x > 116 && x < 119 ? 0.6 : 0);
+    if (Math.hypot(x - EAST.x, z - EAST.z) > EAST.wall - 0.8) continue;
+    spots.push({ x, y: 0.02, z, node: near({ x, z }, beside).id, heading: -Math.PI / 2, place: 'track' });
   }
   return lap;
 }

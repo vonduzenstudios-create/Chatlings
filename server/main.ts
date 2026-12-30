@@ -59,10 +59,11 @@ town.listenOn(server);
 town.start();
 void chat.start();
 console.log(`Stream page: http://localhost:${port}/`);
-startWebsite(town.api);
+startWebsite(town.api, town.admin);
 
 if (saves) {
   const link = connectOnline(town.api, database, town.run);
+  if (chat instanceof TwitchChat) chat.onPageCode = (typed) => link.openPage(typed);
   saves.start(() => {
     console.error('Another computer runs this town now, so this one stops. Its latest changes are not saved.');
     process.exit(1);

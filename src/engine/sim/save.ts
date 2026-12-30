@@ -60,10 +60,10 @@ export interface SavedTown {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor', 'walked'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true, ride: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true, ride: true, skate: true };
 
 /** Marks saves from since skills and levels take much longer. Whoever was saved before that is moved over to it. */
 const NEW_PACE = 2;
@@ -89,8 +89,8 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     makers: Object.fromEntries(Object.entries(c.makers).map(([id, name]) => [id, whole(name)])),
     bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, home: c.home,
     mobs: c.mobs.map((p) => ({ ...p })),
-    // Whoever is in bed, at a meal, at the shop or on a ride is saved as busy with what they will go back to. The counter is empty when the town opens again.
-    ...(c.activity === 'eat' || c.activity === 'shop' || c.activity === 'ride' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
+    // Whoever is in bed, at a meal, at the shop, on a ride or on a skateboard is saved as busy with what they will go back to. The counter is empty when the town opens again.
+    ...(c.activity === 'eat' || c.activity === 'shop' || c.activity === 'ride' || c.activity === 'skate' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
       : { activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null) }),
     // Residents never sleep, so theirs only counts up.
     fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,

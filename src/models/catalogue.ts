@@ -22,6 +22,17 @@ export const COLOSSEUM = {
   origin: 124,
 } as const;
 
+/** The skatepark in the drained pool: what its models, its seats and its cameras share, on top of engine/skate/pool.ts. */
+export const DEEP_END = {
+  stands: { r: 51.2, y: 10.8, rows: 6, rise: 0.8, deep: 1.05 },
+  /** Which of the pieces of the ring have what on them. Number 0 is in the south, behind the tap, 6 in the east and 12 in the north. */
+  pieces: ['bare', 'open', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'stand', 'open', 'huts', 'open', 'landing', 'open', 'huts', 'huts', 'open', 'open', 'bare', 'open', 'stand', 'stand', 'stand', 'open'],
+  /** Height of a judge's seat over the deck. */
+  chair: 3.6,
+} as const;
+/** The rim of that pool is a ring of this many pieces. The origin of each is this far from the middle. */
+export const BAY = { count: 24, origin: 50 } as const;
+
 /**
  * Every building, tree, prop and vehicle. No three.js in here: the simulation reads sizes from this list.
  * The town plan depends on the sizes, so keep houses within 7 x 6.2 m. Steps and awnings may stick out a little more.
@@ -29,6 +40,9 @@ export const COLOSSEUM = {
  * Anchors: `door` is where someone stands to go in, `seat` is where they sit, `stand` is where they work,
  * `keeper` and `customer` are the two sides of a stall.
  */
+/** Where people stand in a cabin of a cable car: the places by the railing. */
+const SEATS_IN_CABIN = [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z }));
+
 export const MODELS = {
   // Homes and shops.
   house_1: { w: 6.2, d: 5.8, h: 6.5, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
@@ -109,6 +123,18 @@ export const MODELS = {
   balloons: { w: 2.6, d: 2.6, h: 5.8, solid: false },
   beam_pad: { w: 3.5, d: 3.7, h: 1.3, solid: false, anchors: { stand: [{ x: 0, y: 0.22, z: 0 }] } },
   light_beam: { w: 2.1, d: 2.2, h: 40, solid: false },
+  /** The drained pool: pieces of its rim, facing the middle, then the diving tower with its ramp, the stairs, the sign over them, and the yard in front. */
+  deep_end_stand: { w: 16, d: 18, h: 27, solid: true },
+  deep_end_open: { w: 16, d: 18, h: 17, solid: true },
+  deep_end_huts: { w: 16, d: 18, h: 15, solid: true },
+  deep_end_landing: { w: 14, d: 10, h: 11, solid: false },
+  deep_end_bare: { w: 16, d: 18, h: 12, solid: true },
+  deep_end_tower: { w: 28, d: 17, h: 52, solid: true },
+  deep_end_ramp: { w: 44, d: 9, h: 37, solid: false },
+  deep_end_stairs: { w: 18, d: 36, h: 12, solid: false },
+  deep_end_gateway: { w: 24, d: 4, h: 16, solid: false },
+  deep_end_yard: { w: 116, d: 56, h: 4, solid: false },
+  judge_chair: { w: 4.4, d: 4.4, h: 8.2, solid: false },
   /** One of the pieces that make the ring of the colosseum, facing its middle. The second kind has lost its top. */
   colosseum_bay: { w: 19, d: 44, h: 46, solid: true },
   colosseum_ruin: { w: 19, d: 44, h: 33, solid: true },
@@ -125,6 +151,19 @@ export const MODELS = {
   ember_rock: { w: 4.4, d: 4.4, h: 4.2, solid: false },
   volcano: { w: 14, d: 14, h: 11, solid: false },
   lava_pool: { w: 7, d: 7, h: 1.3, solid: false },
+  /** Last Laugh Island, where the battle royale is. The arch has 11 m free between its feet, and 8 m above. */
+  laughing_head: { w: 14, d: 13.5, h: 18.7, solid: false },
+  red_rock: { w: 4.4, d: 3.6, h: 2.7, solid: true },
+  rock_arch: { w: 22, d: 6.4, h: 12.6, solid: false },
+  cactus: { w: 2.6, d: 1, h: 4.4, solid: false },
+  shipwreck: { w: 15.4, d: 24, h: 11.5, solid: false },
+  giant_mushroom: { w: 6.6, d: 6.6, h: 7.4, solid: false },
+  mangrove: { w: 7, d: 7, h: 7.2, solid: false },
+  snow_fir: { w: 4.4, d: 4.4, h: 9.9, solid: false },
+  burnt_tree: { w: 3.8, d: 3.8, h: 6.8, solid: false },
+  fern: { w: 2.2, d: 2.2, h: 1.2, solid: false },
+  hollow_house: { w: 7.7, d: 7, h: 6.4, solid: false },
+  war_camp: { w: 9, d: 7, h: 6.7, solid: false },
   champion_statue: { w: 2.2, d: 2.2, h: 5.2, solid: false },
   grandstand: { w: 8.2, d: 4.3, h: 4.5, solid: true, anchors: { seat: [0, 1, 2].flatMap((row) => [-3, -2, -1, 0, 1, 2, 3].map((x) => ({ x, y: 0.67 + row * 0.55, z: 0.75 - row * 1.05 }))) } },
   catapult: { w: 4.6, d: 5.4, h: 2.9, solid: false, anchors: { stand: [{ x: -1.5, y: 0, z: -0.9 }] } },
@@ -230,18 +269,38 @@ export const MODELS = {
   cheese_stand: { w: 7.4, d: 16.2, h: 14, solid: false },
   cheese_benches: { w: 8, d: 6, h: 4.2, solid: false },
   cheese_lamp: { w: 1.7, d: 0.8, h: 4.2, solid: false },
+  /** The cable car up to the castle. The floor and the places of the people are those of the other one. */
+  cheese_station: { w: 18.2, d: 17.4, h: 11.8, solid: false },
+  cheese_cabin: { w: 3, d: 3, h: 5.2, solid: false, anchors: { seat: SEATS_IN_CABIN } },
+  cheese_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
   cheese_mouse: { w: 9.4, d: 5, h: 8, solid: false },
   mousetrap: { w: 18, d: 20, h: 25.5, solid: false },
   /** It stands up from its hinge. */
   mousetrap_bar: { w: 14.6, d: 0.7, h: 11.8, solid: false },
   /** Three side by side reach across the running track. */
   hurdle: { w: 1.36, d: 0.65, h: 0.67, solid: false },
-  /** Over its start line: 5.4 m free between the posts, and 2.8 m under the board. */
-  track_arch: { w: 7.4, d: 0.85, h: 5.7, solid: false },
   bunting: { w: 6.1, d: 0.2, h: 3.4, solid: false },
   well: { w: 2.1, d: 1.9, h: 2.8, solid: false },
   news_board: { w: 2.2, d: 0.7, h: 2.2, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
 
+  // The Town Stadium. Everything in it is placed by engine/run/stadium.ts, which also says where a camera can't look through.
+  /** One slice of the curved stand, with its petal of the roof. It faces -z. */
+  stadium_bay: { w: 8.8, d: 25.5, h: 25.6, solid: false },
+  stadium_stairs: { w: 1.3, d: 21, h: 15.6, solid: false },
+  stadium_end: { w: 2, d: 23.4, h: 18, solid: false },
+  stadium_west: { w: 7.1, d: 10.5, h: 13.2, solid: false },
+  stadium_west_stairs: { w: 1.3, d: 6.8, h: 5.2, solid: false },
+  stadium_west_end: { w: 2, d: 8.1, h: 9.5, solid: false },
+  /** 13 m free between its towers, and 8.6 m under the bow. */
+  stadium_gate: { w: 21, d: 3.4, h: 20.4, solid: false },
+  /** 10.4 m free between its posts, and 5.3 m under the board. */
+  finish_arch: { w: 14, d: 1.6, h: 14.2, solid: false },
+  /** The shoe on top points at +z. The flame itself is drawn by engine/view/stadium.ts. */
+  flame_tower: { w: 11, d: 13, h: 39, solid: false },
+
+  // The Bullring, placed by engine/games/bulls/ring.ts. A slice has the sand at -z, and the bull looks at +z.
+  ring_bay: { w: 9.2, d: 12.6, h: 18, solid: false },
+  bull_gate: { w: 22, d: 17.5, h: 32, solid: false },
   // The Sea Fortress round the gauntlet. All of it stands in the sea and counts from the water.
   /** Two towers, 11 m free between them, and 6 m under the arch. */
   sea_gate: { w: 26.5, d: 11.2, h: 23.8, solid: false },
@@ -333,6 +392,19 @@ export const MODELS = {
   /** Its deck is at height 0, and people walk along z. */
   bridge_span: { w: 2.9, d: 5.5, h: 1.2, solid: false },
   /** Climbs one metre towards +z, up to height 0. */
+  // The triathlon. The deck, the ramp out of the water, the whale with its tail and the penny-farthing are big, and people get close to them.
+  bay_deck: { w: 63, d: 34, h: 1.4, solid: false },
+  bay_stand: { w: 36, d: 9, h: 8, solid: false },
+  bay_ramp: { w: 16, d: 9, h: 5.2, solid: false },
+  bay_whale: { w: 24, d: 40, h: 11.5, solid: false },
+  whale_tail: { w: 12.6, d: 4.6, h: 12, solid: false },
+  bay_arch: { w: 6.4, d: 1.4, h: 6.6, solid: false },
+  bike_arch: { w: 12, d: 1.4, h: 6.8, solid: false },
+  bike_rack: { w: 6, d: 1, h: 1, solid: false },
+  bicycle: { w: 0.6, d: 1.7, h: 1.05, solid: false },
+  kicker: { w: 3.6, d: 4.4, h: 2.2, solid: false },
+  penny_farthing: { w: 6, d: 30, h: 24.5, solid: false },
+  bike_sign: { w: 2.4, d: 0.4, h: 2.6, solid: false },
   bridge_ramp: { w: 3.7, d: 3.4, h: 3.7, solid: false },
   sky_tower_base: { w: 10, d: 10, h: 5, solid: true },
   sky_tower_floor: { w: 8.6, d: 8.6, h: 3.4, solid: true },
@@ -376,7 +448,7 @@ export const MODELS = {
   /** The two halls of the cable car. The line goes off at the front. */
   cable_station: { w: 18.2, d: 17.4, h: 11.6, solid: false },
   /** `seat` is where the ones who can be seen stand, at the open sides. */
-  cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z })) } },
+  cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: SEATS_IN_CABIN } },
   cable_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
 } satisfies Record<string, ModelInfo>;
 

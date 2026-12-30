@@ -4,8 +4,9 @@ import { CRATE_FALLS_FOR } from '../arena/battle';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
 import { seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
+import { ringAt } from '../arena/bouts';
 import { circleAt } from '../arena/storm';
-import { venueOf, type Grounds } from '../arena/venues';
+import { GROUNDS, venueOf, type Grounds } from '../arena/venues';
 import type { BattleStatus, Person } from '../feed';
 import type { Audience } from './audience';
 import type { Celebration } from './celebration';
@@ -21,7 +22,7 @@ const MOST_BEAMS = 260;
 const BRIGHT_BEAMS = 24;
 const BEAM_HEIGHT = 120;
 const CRATE_FROM = 42;
-const MOST_ROPES = 1500;
+const MOST_ROPES = 1500, MOST_RINGS = 1024;
 /** Seconds that a rope takes to come down. */
 const ROPE_TAKES = 0.35;
 const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
@@ -45,6 +46,8 @@ export class ArenaView {
   /** What people hang on: a parachute or a bunch of balloons each, and all the ropes. */
   private carriers = new Map<number, { handle: number; pose: string; on: boolean }>();
   private ropes: THREE.InstancedMesh<THREE.CylinderGeometry, THREE.MeshLambertMaterial>;
+  private rings: THREE.InstancedMesh<THREE.RingGeometry, THREE.MeshLambertMaterial>;
+  private drawn = '';
   private hung = new Map<number, number>();
   private down = new Set<number>();
   private stormShows = 0;
@@ -58,13 +61,17 @@ export class ArenaView {
 
   constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
     this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS, seed: i + 40 }));
-    for (const p of ISLAND.placements) field.add(p.model, p);
+    for (const g of GROUNDS) for (const p of g.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
     this.ropes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 5, 1, true).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xd8c08a }), MOST_ROPES);
     this.ropes.frustumCulled = false;
     this.ropes.count = 0;
     this.object.add(this.ropes);
+    this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.945, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial(), MOST_RINGS);
+    this.rings.frustumCulled = false;
+    this.rings.count = 0;
+    this.object.add(this.rings);
     this.missiles = new Missiles(celebration);
 
     const g = new THREE.InstancedBufferGeometry();
@@ -98,6 +105,7 @@ export class ArenaView {
     this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
+    this.draw(time, battle);
     this.cheer(dt, time, battle, people);
     this.knock(time, people);
 
@@ -134,6 +142,25 @@ export class ArenaView {
       audience.cheer(stand, mood[i]);
       audience.fill(stand, battle ? 1 : 0);
     });
+  }
+
+  /** The rings of a cup, in chalk. The one for the final is gold. */
+  private draw(time: number, battle: BattleStatus | null) {
+    const { rings, ground } = this, cup = battle?.cup;
+    // The first round is drawn before people land in it.
+    const count = cup?.rings ?? (battle && battle.phase === 'drop' && venueOf(battle.venue).duels ? Math.ceil(battle.entered / 2) : 0);
+    rings.count = Math.min(MOST_RINGS, count);
+    rings.visible = count > 0;
+    if (!count) { this.drawn = ''; return; }
+    const grown = !cup || cup.part !== 'call' ? 1 : Math.min(1, (time - cup.partAt) / 1.2), key = `${count} ${grown}`;
+    if (key === this.drawn) return;
+    this.drawn = key;
+    rings.material.color.set(cup && cup.rings === 1 ? '#ffc93c' : '#f7efdc');
+    for (let i = 0; i < rings.count; i++) {
+      const { x, z, r } = ringAt(i, count), size = Math.max(0.01, r * grown);
+      rings.setMatrixAt(i, PLACE.compose(AT.set(ground.x + x, ground.heightAt(ground.x + x, ground.z + z) + 0.05, ground.z + z), TURN.identity(), SIZE.set(size, 1, size)));
+    }
+    rings.instanceMatrix.needsUpdate = true;
   }
 
   private layOut(time: number, supplies: BattleStatus['supplies']) {

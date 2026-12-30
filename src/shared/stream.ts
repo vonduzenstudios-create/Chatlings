@@ -1,3 +1,4 @@
+import type { FightStyle } from './fighting';
 import type { TickerLine } from './gameEvents';
 import type { Grade } from './items';
 import type { Medal } from './people';
@@ -29,6 +30,8 @@ export interface ArenaState {
   entered: number;
   /** Seconds until the storm starts to close in, or until it stops. Null when there is no storm. */
   storm: { closing: boolean; seconds: number } | null;
+  /** In a cup of duels: which round it is, and the seconds until it is over, or until the next one begins. */
+  round?: { name: string; fighting: boolean; seconds: number } | null;
   /** Latest first. `by` is null when the storm did it. */
   knockouts: { name: string; player: boolean; by: string | null }[];
   winner: string | null;
@@ -77,6 +80,8 @@ export interface BrawlFighter {
   /** Street fights before this one. */
   won: number;
   lost: number;
+  /** How they fight. */
+  style: FightStyle;
 }
 
 /** One side of a mob battle. Whoever owns the mobs is the fighter on the same side, whose `health` is that of the mob that is out. */

@@ -1,3 +1,4 @@
+import type { FightClip } from './fighting';
 import type { Camera, Object3D } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
@@ -65,8 +66,10 @@ export interface Field {
 }
 
 export type Clip =
-  | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'punch' | 'kick' | 'hammer' | 'chop' | 'mine' | 'cook'
-  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'hit' | 'knocked-down' | 'float' | 'hang' | 'dance' | 'carry' | 'guard' | 'crouch'
+  | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'hammer' | 'chop' | 'mine' | 'cook'
+  | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'knocked-down' | 'float' | 'hang' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** Fighting with bare hands. src/shared/fighting.ts says who fights how, and src/engine/fight/moves.ts when each blow lands. */
+  | FightClip
   /** At the forge: a blow on whatever lies on the anvil, which lands after 0.68 s. */
   | 'forge'
   /** At the forge: a glowing blade goes into the tub at their right hand. It is under water from 0.85 s to 2.2 s. */
@@ -103,8 +106,16 @@ export type Clip =
   | 'count' | 'sneeze' | 'found' | 'net'
   /** Statues: `STATUES` silly positions, a second each, with no way from one to the next. Hold it in the middle of one, at speed 0. */
   | 'statue'
+  /**
+   * On a skateboard, which has to be the tool: rolling along, with bent knees, with the arms folded, and about to fall off.
+   * Then in the air: a hand on the board, arms and legs flung out, the board spinning under the feet, two somersaults backwards
+   * (once, 2.6 s), and lying on one side as on a sofa.
+   */
+  | 'skate' | 'skate-low' | 'skate-cool' | 'skate-wobble' | 'skate-grab' | 'skate-spread' | 'skate-kick' | 'skate-flip' | 'skate-sofa'
   /** Down a hill: head over heels, and on the belly with the arms out in front. Speed 1 of both is 5 m/s. */
   | 'tumble' | 'slide'
+  /** In the triathlon. `dive` (once, 0.9 s) is head first, and `crawl` is as deep in the water as `swim`, 2.6 m/s at speed 1. `pedal` and `no-hands` sit on a bicycle, and `push-bike` runs with one on their left. */
+  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike'
   /**
    * On thin ice. `swim` is a doggy paddle for someone whose feet are 1.15 m under water, 1.6 m/s at speed 1. `wobble` is on
    * the edge of falling. `leap` (once, 0.8 s) stays in place and ends in a crouch. `cling` hangs with the arms on an edge
@@ -144,8 +155,8 @@ export interface FigureLook {
   /** A weapon that is put away where it can be seen, on the hip or the back. See SLUNG in items.ts. */
   slung?: ItemId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | null;
-  /** The colour of the paint on them, for `paint-splat`. */
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | 'skateboard' | null;
+  /** The colour of the paint on them, for `paint-splat`, and of a skateboard. */
   paint?: string;
 }
 

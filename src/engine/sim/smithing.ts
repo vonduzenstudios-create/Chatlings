@@ -3,7 +3,7 @@ import {
   type Activity, type GameEvent, type ItemId, type MaterialId, type Skill, type Tool, type ToolKind, type ToolMetal,
 } from '../../shared';
 import { RANGED } from '../arena/weapons';
-import type { Character } from './character';
+import { isTester, type Character } from './character';
 import { oneOf } from './loot';
 import { keyOf, whole } from './save';
 import { between, pick, type Rng } from './rng';
@@ -189,6 +189,7 @@ export class Forge {
     const { host, shelf, rack } = this;
     const worth = valueOf(plan) * (fine ? 2 : 1), forArena = !!plan.item && isWeapon(plan.item);
     c.coins += Math.ceil(worth * (forArena ? ARENA_PAYS : PAYS));
+    if (isTester(c)) return;
     if (forArena) {
       rack.push({ item: plan.item!, maker: makerOf(c) });
       if (rack.length > RACK) rack.shift();

@@ -93,11 +93,12 @@ export interface CheeseFacts {
 }
 
 export const cheeseRoll: GameRules = {
-  id: 'cheese', fewest: 14, home: 'beam',
+  // Up to the castle by cable car, and home over the footpath from the bowl.
+  id: 'cheese', fewest: 14, home: 'walk', lift: 'cheese',
   meet(i, host): Meeting {
     // Shoulder to shoulder on the summit, the first to enter in front.
     const { s, u } = gridAt(i), p = onHill(s, u);
-    return { x: p.x, y: p.y, z: p.z, node: host.world.spots.mine[0].node, heading: p.heading };
+    return { x: p.x, y: p.y, z: p.z, node: host.world.spots.cheeselift[0].node, heading: p.heading };
   },
   start: (host, players) => new CheeseRoll(host, players),
 };
@@ -441,6 +442,8 @@ export class CheeseRoll implements Game {
     c.x = x;
     c.y = y + r.air;
     c.z = z;
+    // They walk home from wherever they are in the end.
+    c.lastNode = -1;
     const speed = Math.hypot(r.v, r.w);
     p.speed = r.task === 'run' || r.task === 'home' ? speed : 0;
     const way = heading - Math.atan2(r.w, Math.max(r.v, r.task === 'home' ? -9 : 1));

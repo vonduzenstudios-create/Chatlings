@@ -1,3 +1,4 @@
+import { FIGHT_STYLES } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { names, portrait, TRAITS } from '../words';
 
@@ -19,6 +20,13 @@ export function Becoming({ character: c }: { character: CharacterView }) {
         })}
       </ul>
       <dl>
+        {/* A town from before there were styles doesn't say. */}
+        {FIGHT_STYLES[c.fights] && (
+          <>
+            <dt>Way of fighting</dt>
+            <dd>{FIGHT_STYLES[c.fights].name}</dd>
+          </>
+        )}
         <dt>Friends</dt>
         <dd>{names(c.friends) || 'None yet'}</dd>
         <dt>Rivals</dt>

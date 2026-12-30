@@ -2,11 +2,13 @@ import { MODELS } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
 import type { GameHost, Player } from '../games/game';
 import type { Character } from '../sim/character';
+import { byHill, HILL, LANDING } from '../sim/cheeseHill';
 import { CROWN, onWay, STEPS } from '../sim/crown';
-import { ASIDE, beside, cabinAt, nextCabin, RIDE, SPAN } from './line';
+import { groundHeight } from '../sim/land';
+import { ASIDE, LINES, type CableLine, type LineId } from './line';
 
 /**
- * Takes people up to an event at the Frozen Crown, and down again. They walk to the lower station, wait on the platform and get
+ * Takes people up to an event on a mountain, and down again if it ends up there. They walk to the lower station, wait on the platform and get
  * into the next cabin. Eight stand where everybody can see them, and the others are further inside. Whoever is too far away to
  * catch it in time gets off at the top with the others, all the same.
  */
@@ -22,6 +24,8 @@ export interface LiftRide {
   /** When they get into the cabin, and when they get off. */
   on: number;
   off: number;
+  /** Too late for all of that: they come out of the door at the top. */
+  late?: true;
 }
 
 /**
@@ -36,35 +40,69 @@ const STEPS_IN = 1.2;
 const SEATS = MODELS.cable_cabin.anchors.seat;
 export const ON_LIFT = 'In the cable car';
 
-/** Where people walk at the upper station and beside the lake, on their right going up. */
-const up = (random: () => number): Vec3[] => {
-  const side = (random() - 0.5) * 2;
-  return [beside(SPAN + 5.2, 5.4 + side * 0.8), onWay(94.5, -2.2 + side * 2.4, CROWN.terrace + 0.05), onWay(STEPS.top + 0.2, side * 5.2, CROWN.terrace + 0.05), onWay(STEPS.foot - 0.4, side * 5.6)];
-};
-const down = (random: () => number): Vec3[] => {
-  const side = (random() - 0.5) * 2;
-  return [onWay(STEPS.foot - 0.4, side * 5.6), onWay(STEPS.top + 0.2, side * 5.2, CROWN.terrace + 0.05), onWay(94.5, 2.2 + side * 2.4, CROWN.terrace + 0.05), beside(SPAN + 5.2, -5.4 + side * 0.8)];
+/** What is different about each line: what it is called on screen, and where people walk at the top, on their right going up. */
+interface Route {
+  /** Where people stand and wait for it, in the list of spots. */
+  from: 'cablecar' | 'cheeselift';
+  to: string;
+  off: string;
+  up(random: () => number): Vec3[];
+  /** The way back to the upper station. Without it, people go home on foot from wherever the event leaves them. */
+  down?(random: () => number): Vec3[];
+  /** A door that those who are later than the last cabin come running out of. Without it, they come down from the sky. */
+  door?: Vec3;
+}
+const aside = (random: () => number) => (random() - 0.5) * 2;
+export const ROUTES: Record<LineId, Route> = {
+  crown: {
+    from: 'cablecar', to: 'the Frozen Crown', off: 'on the way to the ice',
+    up(random) {
+      const side = aside(random);
+      return [LINES.crown.beside(LINES.crown.span + 5.2, 5.4 + side * 0.8), onWay(94.5, -2.2 + side * 2.4, CROWN.terrace + 0.05), onWay(STEPS.top + 0.2, side * 5.2, CROWN.terrace + 0.05), onWay(STEPS.foot - 0.4, side * 5.6)];
+    },
+    down(random) {
+      const side = aside(random);
+      return [onWay(STEPS.foot - 0.4, side * 5.6), onWay(STEPS.top + 0.2, side * 5.2, CROWN.terrace + 0.05), onWay(94.5, 2.2 + side * 2.4, CROWN.terrace + 0.05), LINES.crown.beside(LINES.crown.span + 5.2, -5.4 + side * 0.8)];
+    },
+  },
+  cheese: {
+    from: 'cheeselift', to: HILL.name, off: 'on the way to the castle gate',
+    // Between the keep and the tower, into the castle yard.
+    up(random) {
+      const side = aside(random), yard = (s: number, u: number) => { const p = byHill(s, u); return { ...p, y: groundHeight(p.x, p.z) + 0.05 }; };
+      return [LINES.cheese.beside(LINES.cheese.span + 5.2, 4.6 + side * 1.2), yard(-42.5 + side * 1.6, -15.5), yard(-34 + side * 1.4, -10.6 - side)];
+    },
+    door: { ...byHill(-34.4, 0), y: LANDING.y + 0.05 },
+  },
 };
 
 export class Lift {
   /** When the event starts that people go up for. */
   private start = 0;
+  /** The line that takes them there. */
+  private line: CableLine = LINES.crown;
+  private route: Route = ROUTES.crown;
   /** Who stands where in the cabins that are on their way, by the moment that people got in. */
   private seats = new Map<string, (Player | null)[]>();
 
   constructor(private host: Pick<GameHost, 'time' | 'random' | 'send' | 'stride' | 'put' | 'wayTo' | 'world'>) {}
 
-  open(start: number) {
+  open(id: LineId, start: number) {
+    [this.line, this.route] = [LINES[id], ROUTES[id]];
     this.start = start;
     this.seats.clear();
   }
 
-  private get station() { return this.host.world.spots.cablecar[0].node; }
+  private get station() { return this.host.world.spots[this.route.from][0].node; }
 
   /** When those who couldn't catch it get off at the top. */
   get there() { return this.start - LIFT_TIMING.there; }
   /** Whether somebody who steps off now can still be at their place in time. */
   get inTime() { return this.host.time < this.start - LIFT_TIMING.last; }
+
+  /** Whether people come back down with it. */
+  get takesHome() { return !!this.route.down; }
+  get hasDoor() { return !!this.route.door; }
 
   canCatch(c: Character) { return this.host.wayTo(c, this.station) / (c.walkSpeed * HASTE) < this.start - LIFT_TIMING.leaves - 4 - this.host.time; }
 
@@ -76,15 +114,15 @@ export class Lift {
 
   /** Somewhere on the platform, clear of the cabins. */
   private platform(home: boolean): Vec3 {
-    const { random } = this.host, t = random() * 7.4 - 3.2, out = ASIDE + 1.9 + random() * 2.3;
-    return home ? beside(SPAN - t, -out) : beside(t, out);
+    const { random } = this.host, { line } = this, t = random() * 7.4 - 3.2, out = ASIDE + 1.9 + random() * 2.3;
+    return home ? line.beside(line.span - t, -out) : line.beside(t, out);
   }
 
   /** Sends somebody to the lower station on foot. */
   walk(p: Player) {
     this.begin(p, false, 'walk');
     p.doing = 'on the way to the cable car';
-    this.host.send(p, this.station, [beside(-6.4, 5.4), this.platform(false)], HASTE);
+    this.host.send(p, this.station, [this.line.beside(-6.4, 5.4), this.platform(false)], HASTE);
   }
 
   /** Has somebody get off at the top in a moment. */
@@ -94,32 +132,38 @@ export class Lift {
     this.hide(p);
   }
 
+  /** For those who come after the last cabin. */
+  comeOut(p: Player, after: number) {
+    this.stepOff(p, after);
+    p.lift!.late = true;
+  }
+
   /** The event is over, and somebody runs for the next cabin down. */
   home(p: Player) {
     this.begin(p, true, 'walk');
     p.doing = 'on the way back to the cable car';
     p.place = '';
     p.visible = true;
-    this.host.send(p, null, [...down(this.host.random), this.platform(true)], (RUN / p.c.walkSpeed) * (0.8 + this.host.random() * 0.3));
+    this.host.send(p, null, [...this.route.down!(this.host.random), this.platform(true)], (RUN / p.c.walkSpeed) * (0.8 + this.host.random() * 0.3));
   }
 
   /** Puts somebody down in front of the lower station, wherever they are. */
   bring(p: Player) {
-    const { x, y, z } = beside(-7 - this.host.random() * 2, (this.host.random() - 0.5) * 8);
+    const { x, y, z } = this.line.beside(-7 - this.host.random() * 2, (this.host.random() - 0.5) * 8);
     this.host.put(p, x, y, z);
     p.lift = null;
   }
 
   private hide(p: Player) {
-    Object.assign(p, { visible: false, speed: 0, inTown: false, place: ON_LIFT, pose: 'stand', doing: 'in the cable car to the Frozen Crown' });
-    this.host.put(p, ...xyz(beside(SPAN - 2, ASIDE)));
+    Object.assign(p, { visible: false, speed: 0, inTown: false, place: ON_LIFT, pose: 'stand', doing: `in the cable car to ${this.route.to}` });
+    this.host.put(p, ...xyz(this.line.beside(this.line.span - 2, ASIDE)));
   }
 
   /** Takes a place in the next cabin that passes. */
   private book(p: Player) {
-    const l = p.lift!, way = l.home ? 'down' : 'up', { cabin, at } = nextCabin(way, this.host.time + STEPS_IN + 0.1);
+    const l = p.lift!, way = l.home ? 'down' : 'up', { cabin, at } = this.line.nextCabin(way, this.host.time + STEPS_IN + 0.1);
     l.phase = 'wait';
-    [l.cabin, l.on, l.off] = [cabin, at, at + RIDE[way]];
+    [l.cabin, l.on, l.off] = [cabin, at, at + this.line.ride[way]];
     const key = `${way}${at.toFixed(1)}`;
     if (!this.seats.has(key)) {
       if (this.seats.size > 60) this.seats.delete(this.seats.keys().next().value!);
@@ -132,14 +176,14 @@ export class Lift {
 
   /** Where somebody stands in their cabin. */
   private inside(l: LiftRide): Vec3 & { yaw: number } {
-    const at = cabinAt(l.cabin, this.host.time), s = l.seat < 0 ? { x: 0, z: 0 } : SEATS[l.seat], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
+    const at = this.line.cabinAt(l.cabin, this.host.time), s = l.seat < 0 ? { x: 0, z: 0 } : SEATS[l.seat], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
     // They look out over the railing.
     return { x: at.x + s.x * cos + s.z * sin, y: at.y, z: at.z - s.x * sin + s.z * cos, yaw: at.yaw + Math.atan2(s.x, s.z) };
   }
 
   /** Moves somebody on along their journey. True once it is over: they are at their place for the event, or back in town. */
   step(p: Player, dt: number): boolean {
-    const l = p.lift!, { host } = this, { time } = host, { c } = p;
+    const l = p.lift!, { host, line, route } = this, { time } = host, { c } = p;
     switch (l.phase) {
       case 'walk': {
         const there = host.stride(p, dt);
@@ -161,7 +205,7 @@ export class Lift {
         host.put(p, c.x + (to.x - c.x) * k, c.y + (to.y - c.y) * k, c.z + (to.z - c.z) * k, Math.atan2(to.x - c.x, to.z - c.z));
         if (left > dt) return false;
         l.phase = 'aboard';
-        Object.assign(p, { speed: 0, place: ON_LIFT, visible: l.seat >= 0, doing: l.home ? 'in the cable car back to town' : 'in the cable car to the Frozen Crown' });
+        Object.assign(p, { speed: 0, place: ON_LIFT, visible: l.seat >= 0, doing: l.home ? 'in the cable car back to town' : `in the cable car to ${this.route.to}` });
         return false;
       }
       case 'aboard': {
@@ -172,17 +216,24 @@ export class Lift {
           host.put(p, x, y, z, yaw);
           return false;
         }
+        if (l.late) {
+          host.put(p, ...xyz(route.door!));
+          Object.assign(p, { visible: true, place: '', doing: route.off });
+          l.phase = 'off';
+          host.send(p, null, [p.meet], (RUN / c.walkSpeed) * (0.95 + host.random() * 0.4));
+          return false;
+        }
         const t = 1 + host.random() * 3.4, out = ASIDE + 1.9 + host.random() * 1.6;
-        const step = l.home ? beside(t, -out) : beside(SPAN - t, out);
-        if (l.seat < 0) host.put(p, ...xyz(l.home ? beside(2.2, -ASIDE - 1.4) : beside(SPAN - 2.2, ASIDE + 1.4)));
-        Object.assign(p, { visible: true, inTown: true, place: '', doing: l.home ? 'back in town' : 'on the way to the ice' });
+        const step = l.home ? line.beside(t, -out) : line.beside(line.span - t, out);
+        if (l.seat < 0) host.put(p, ...xyz(l.home ? line.beside(2.2, -ASIDE - 1.4) : line.beside(line.span - 2.2, ASIDE + 1.4)));
+        Object.assign(p, { visible: true, inTown: true, place: '', doing: l.home ? 'back in town' : route.off });
         l.phase = 'off';
-        if (l.home) host.send(p, null, [step, beside(-6.8, -4.6 - host.random() * 1.6)], 1.3);
-        else host.send(p, null, [step, ...up(host.random), p.meet], (RUN / c.walkSpeed) * (0.92 + host.random() * 0.16));
+        if (l.home) host.send(p, null, [step, line.beside(-6.8, -4.6 - host.random() * 1.6)], 1.3);
+        else host.send(p, null, [step, ...route.up(host.random), p.meet], (RUN / c.walkSpeed) * (0.92 + host.random() * 0.16));
         return false;
       }
       case 'off': {
-        // Whoever got stuck in the crowd makes up for it on the ice.
+        // Whoever got stuck in the crowd makes up for it now.
         if (!l.home) c.hurry = Math.max(c.hurry, Math.min(10, (1.25 * Math.hypot(p.meet.x - c.x, p.meet.z - c.z)) / Math.max(1, this.start - 3 - time)) / c.walkSpeed);
         const there = host.stride(p, dt);
         p.pose = p.speed > 2.8 ? 'run' : p.speed > 0 ? 'walk' : 'stand';

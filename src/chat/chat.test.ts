@@ -3,7 +3,7 @@ import { Sim } from '../engine/sim/sim';
 import { ChatInbox } from './inbox';
 import { parseIrcLine, toChatMessage } from './irc';
 import type { ChatMessage } from './message';
-import { parseCommand } from './parse';
+import { parseCommand, parsePageCode } from './parse';
 import { PretendChat } from './pretend';
 import { channelName, TwitchChat, type SocketLike } from './twitch';
 
@@ -34,6 +34,14 @@ describe('parseCommand', () => {
   for (const [text, expected] of cases) {
     it(`${JSON.stringify(text)} is ${expected}`, () => expect(parseCommand(text)).toEqual(expected));
   }
+});
+
+describe('parsePageCode', () => {
+  const cases: [string, string | null][] = [
+    ['!sheet 482913', '482913'], ['! Sheet 482 913 thanks', '482913'], ['！sheet ４８２９１３', '482913'], ['!sheet482913', '482913'],
+    ['!sheet', null], ['!sheet 48291', null], ['!sheet 4829131', null], ['type !sheet 482913', null], ['482913', null],
+  ];
+  for (const [text, expected] of cases) it(`${JSON.stringify(text)} is ${expected}`, () => expect(parsePageCode(text)).toEqual(expected));
 });
 
 describe('reading a Twitch line', () => {
@@ -120,6 +128,14 @@ describe('TwitchChat', () => {
     latest().receive(privmsg('!fish'), 'PING :abc', privmsg('hi'));
     expect(chat.drain()).toEqual([{ userId: '42', name: 'Dana', color: '#1E90FF', command: 'fish' }]);
     expect(latest().sent.at(-1)).toEqual('PONG :abc');
+  });
+  it('hands on a code for the player website, with who typed it', () => {
+    const typed: unknown[] = [];
+    chat.onPageCode = (t) => typed.push(t);
+    goLive();
+    latest().receive(privmsg('!sheet 482913'), privmsg('!fish'));
+    expect(typed).toEqual([{ code: '482913', userId: '42' }]);
+    expect(chat.drain()).toMatchObject([{ userId: '42', command: 'fish' }]);
   });
   it('comes back after a drop, a requested reconnect and a dead line', () => {
     goLive();

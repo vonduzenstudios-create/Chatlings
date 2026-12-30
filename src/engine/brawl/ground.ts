@@ -1,3 +1,5 @@
+import { inBullring, RING } from '../games/bulls/ring';
+import { EAST, inStadium } from '../run/stadium';
 import { QUAY } from '../sea/charts';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
@@ -24,7 +26,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'track_arch', 'bridge_span', 'bridge_ramp']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -37,10 +39,20 @@ const SLIM = 0.25;
 
 export class Ground {
   private solid = new Uint8Array(COLUMNS * ROWS);
+  /** Heights in the middle of each cell, worked out when first asked for. The land never changes. NaN: not asked for yet. Infinity: nobody can stand there. */
+  private heights = new Float64Array(COLUMNS * ROWS).fill(NaN);
 
   constructor(world: Pick<World, 'placements'>) {
     // Where the town builds together, the ground is kept free from the start.
     for (const p of [...world.placements, ...STANDING]) if (!NO_OBSTACLE.has(p.model)) this.block(p);
+    // The stadium and the Bullring know best where their walls are.
+    this.fill(EAST.x, EAST.z, 58, (x, z) => inStadium(x, z, BODY));
+    this.fill(RING.x, RING.z, 34, (x, z) => inBullring(x, z, BODY));
+  }
+
+  private fill(x: number, z: number, reach: number, solid: (x: number, z: number) => boolean) {
+    for (let i = Math.floor((x - reach - X0) / CELL); i < (x + reach - X0) / CELL; i++) for (let j = Math.floor((z - reach - Z0) / CELL); j < (z + reach - Z0) / CELL; j++)
+      if (solid(X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL)) this.solid[j * COLUMNS + i] = 1;
   }
 
   private block(p: Placement) {
@@ -79,6 +91,14 @@ export class Ground {
     return x <= X0 || x >= X1 || z <= Z0 || z >= Z1 || this.isTaken({ x, z }) ? null : height(x, z);
   }
 
+  /** Height in the middle of a cell, or Infinity where nobody can stand. */
+  private inCell(column: number, row: number): number {
+    if (column < 0 || column >= COLUMNS || row < 0 || row >= ROWS) return Infinity;
+    const k = row * COLUMNS + column, known = this.heights[k];
+    if (known === known) return known;
+    return (this.heights[k] = this.at(X0 + (column + 0.5) * CELL, Z0 + (row + 0.5) * CELL) ?? Infinity);
+  }
+
   /**
    * Ways to a point from everywhere within some metres of it. Works them all out in one go,
    * so that it costs the same for a hundred people as for one.
@@ -97,19 +117,21 @@ export class Ground {
       }
       return best;
     };
-    const start = nearest(goal, (k) => this.at(centre(k).x, centre(k).z) !== null);
+    const start = nearest(goal, (k) => k >= 0 && this.inCell(k % COLUMNS, Math.floor(k / COLUMNS)) < Infinity);
     if (start < 0) return () => null;
     const next = new Map<number, number>([[start, -1]]);
     const queue = [start];
     for (let head = 0; head < queue.length; head++) {
-      const k = queue[head], here = centre(k), y = this.at(here.x, here.z);
+      const k = queue[head], column = k % COLUMNS, row = Math.floor(k / COLUMNS), y = this.inCell(column, row);
       for (const [dx, dz] of NEIGHBOURS) {
-        const p = { x: here.x + dx * CELL, z: here.z + dz * CELL }, to = this.at(p.x, p.z);
-        if (to === null || y === null || Math.abs(to - y) > STEP || next.has(cell(p)) || Math.hypot(p.x - goal.x, p.z - goal.z) > within) continue;
+        const n = k + dz * COLUMNS + dx, to = this.inCell(column + dx, row + dz);
+        if (to === Infinity || Math.abs(to - y) > STEP || next.has(n)) continue;
+        const { x, z } = centre(n);
+        if (Math.hypot(x - goal.x, z - goal.z) > within) continue;
         // No squeezing diagonally between two corners.
-        if (dx && dz && (this.at(p.x, here.z) === null || this.at(here.x, p.z) === null)) continue;
-        next.set(cell(p), k);
-        queue.push(cell(p));
+        if (dx && dz && (this.inCell(column + dx, row) === Infinity || this.inCell(column, row + dz) === Infinity)) continue;
+        next.set(n, k);
+        queue.push(n);
       }
     }
     return (from) => {

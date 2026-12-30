@@ -1,43 +1,33 @@
 import type { Clip } from '../../shared';
 import { SNEAK, STATUES } from '../catalogue';
-import type { Mood } from './body';
+import { clamp, type ClipInfo, cos, type Key, key, sin, soft, TAU } from './clipKit';
+import { FIGHTING } from './fighting';
 import { BOWL, ROD_TILT } from './held';
 import { B, BONES, HIP_Y, Pose, Solver } from './rig';
 
-/**
- * Every animation, written as a pose for each moment. `u` runs from 0 to 1 over the clip and `t` is seconds.
- * Looping clips must end where they start. Hands and feet given as points are in metres from the person's feet.
- */
-export interface ClipInfo {
-  seconds: number;
-  /** Plays once and holds the last frame. */
-  once?: boolean;
-  mood: Mood;
-  /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs';
-  /** The hands are busy or the item would look wrong, so what they hold is put away. */
-  empty?: boolean;
-  pose(p: Pose, u: number, t: number): void;
+/** On a skateboard, sideways, with the left foot in front and the eyes on the way ahead. `down` is how deep the knees are, `sway` how far they lean over the edge. */
+function onBoard(p: Pose, down: number, sway = 0) {
+  p.hips.y = -1.25;
+  p.hips.dy = DECK_Y - down;
+  p.hips.dx = sway;
+  p.hips.z = 0;
+  p.chest.set(0.12 + down * 0.9, 0.25);
+  p.head.set(-0.08 - down * 0.7, 0.85);
+  p.footL = { x: 0.02, y: 0.1 + DECK_Y, z: 0.25, bend: [-1, 0, 0.35] };
+  p.footR = { x: 0.02, y: 0.1 + DECK_Y, z: -0.24, bend: [-1, 0, -0.35] };
+  p.flatL = p.flatR = 0;
+  p.ride = { rz: -sway * 0.7 };
 }
-
-const TAU = Math.PI * 2;
-const sin = (u: number, turns = 1, shift = 0) => Math.sin((u * turns + shift) * TAU);
-const cos = (u: number, turns = 1, shift = 0) => Math.cos((u * turns + shift) * TAU);
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const soft = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
-
-type Key = readonly [at: number, value: number, how?: 'fast' | 'slow' | 'line'];
-/** Value at u along a list of moments. `fast` arrives with a snap, `slow` starts gently and speeds up. */
-function key(u: number, ks: readonly Key[]): number {
-  if (u <= ks[0][0]) return ks[0][1];
-  for (let i = 1; i < ks.length; i++) {
-    const [b, vb, how] = ks[i], [a, va] = ks[i - 1];
-    if (u > b) continue;
-    let x = (u - a) / (b - a);
-    x = how === 'fast' ? 1 - (1 - x) ** 3 : how === 'slow' ? x ** 2.4 : how === 'line' ? x : soft(x);
-    return va + (vb - va) * x;
-  }
-  return ks[ks.length - 1][1];
+/** Height of the top of a skateboard. */
+const DECK_Y = 0.15;
+/** In the air, sideways, with the board held to the feet by nothing but hope. */
+function tucked(p: Pose, forward: number, bend: number, out: number) {
+  p.hips.y = -1.3;
+  p.head.set(-0.2, 0.8);
+  p.leg('L', forward, out, bend, forward - bend);
+  p.leg('R', forward, out, bend, forward - bend);
+  const down = 0.245 * Math.cos(forward) + 0.235 * Math.cos(forward - bend), front = 0.245 * Math.sin(forward) + 0.235 * Math.sin(forward - bend);
+  p.ride = { x: -front - 0.03, y: 0.58 - down * Math.cos(out) - 0.1 - DECK_Y };
 }
 
 /** Eyes close for a moment at each of these times. */
@@ -89,6 +79,22 @@ function walk(p: Pose, u: number, k = 1) {
   p.arm('L', 0.04 - sw * 0.52, 0.12, 0.28 + 0.16 * Math.max(0, -sw));
   p.arm('R', 0.04 + sw * 0.52, 0.12, 0.28 + 0.16 * Math.max(0, sw));
   p.back.set(-0.08 + 0.05 * cos(u, 2));
+}
+
+/** On a bicycle: its saddle is 0.68 up, and its pedals go round a point 0.27 up. */
+function cycle(p: Pose, u: number) {
+  const b = sin(u, 1), foot = (at: number) => ({ y: 0.36 + 0.115 * cos(at), z: -0.02 + 0.115 * sin(at) });
+  hipsAt(p, 0.79, -0.17, 0.42);
+  p.hips.z = 0.07 * b;
+  p.chest.set(0.3, 0.05 * b, -0.05 * b);
+  p.head.set(-0.6, -0.04 * b, 0);
+  p.footL = { x: 0.13, ...foot(u) };
+  p.footR = { x: -0.13, ...foot(u + 0.5) };
+  p.flatL = 0.12 + 0.16 * sin(u, 1, 0.1);
+  p.flatR = 0.12 - 0.16 * sin(u, 1, 0.1);
+  p.handL = { x: 0.2, y: 0.92, z: 0.26 };
+  p.handR = { x: -0.2, y: 0.92, z: 0.26 };
+  p.back.set(-0.35 + 0.05 * sin(u, 2));
 }
 
 /** Feet apart, knees bent, ready for anything. */
@@ -152,6 +158,7 @@ function handsIn(clip: AnyClip, u: number) {
 export type AnyClip = Clip | 'doze';
 
 export const CLIPS: Record<AnyClip, ClipInfo> = {
+  ...FIGHTING,
   doze: {
     seconds: 4, mood: 'calm',
     pose(p, u) {
@@ -250,6 +257,73 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.handR = { x: -0.17, y: 0.81, z: 0.37 };
     },
   },
+  dive: {
+    seconds: 0.9, once: true, mood: 'happy', empty: true,
+    pose(p, u) {
+      // Up, over, and in with the hands first. It turns round the middle of the body, not the feet.
+      const a = key(u, [[0, 0.35], [0.25, 0.75], [1, 2.75]]), middle = 0.75, tuck = key(u, [[0, 0.35], [0.3, 0.5], [0.6, 0]]);
+      p.root.x = a;
+      p.root.dy = middle * (1 - Math.cos(a));
+      p.root.dz = -middle * Math.sin(a);
+      p.hips.x = tuck * 0.5;
+      p.chest.set(tuck * 0.5 - 0.05);
+      p.head.set(-0.25 - tuck * 0.4);
+      const up = key(u, [[0, 1.4], [0.25, 2.8], [1, 3.05]]);
+      p.arm('L', up, 0.14, 0.05);
+      p.arm('R', up, 0.14, 0.05);
+      p.leg('L', tuck * 0.8, 0.03, tuck * 1.5, -0.6);
+      p.leg('R', tuck * 0.8, 0.03, tuck * 1.5, -0.6);
+      p.back.set(-0.4);
+    },
+  },
+  crawl: {
+    seconds: 1.05, mood: 'gasp', empty: true,
+    pose(p, u) {
+      // Flat on the water, which is 1.15 m above where they would stand. One arm pulls while the other comes over.
+      const roll = sin(u, 1, 0.08);
+      p.root.x = Math.PI / 2 - 0.1;
+      p.root.dy = 1.0 + 0.03 * sin(u, 2);
+      p.root.dz = -0.8;
+      p.hips.y = 0.22 * roll;
+      p.chest.set(-0.16, 0.3 * roll, 0);
+      // The face comes up to one side for air, once in every stroke.
+      p.head.set(-0.75, 0.25 + 0.55 * Math.max(0, sin(u, 1, 0.3)), 0);
+      const stroke = (side: 'L' | 'R', at: number) => p.arm(side, -at * TAU, 0.22 + 0.14 * Math.max(0, sin(at, 1, 0)), 0.25 + 0.75 * Math.max(0, sin(at)));
+      stroke('L', u);
+      stroke('R', u + 0.5);
+      p.leg('L', 0.08 + 0.3 * sin(u, 3), 0.06, 0.25 - 0.2 * sin(u, 3, 0.15), -0.7);
+      p.leg('R', 0.08 - 0.3 * sin(u, 3), 0.06, 0.25 + 0.2 * sin(u, 3, 0.15), -0.7);
+      p.back.set(-0.2);
+      p.mouth.sy = 0.85 + 0.3 * Math.max(0, sin(u, 1, 0.3));
+    },
+  },
+  pedal: {
+    seconds: 0.62, mood: 'talk', empty: true,
+    pose: (p, u) => cycle(p, u),
+  },
+  'no-hands': {
+    seconds: 0.62, mood: 'wail', empty: true,
+    pose(p, u) {
+      cycle(p, 0.2);
+      const b = sin(u);
+      p.hips.x = 0.05;
+      p.chest.set(-0.12, 0, b * 0.05);
+      p.head.set(-0.15, 0, b * 0.05);
+      p.handL = p.handR = null;
+      p.arm('L', 2.75, 0.45 + b * 0.14, 0.2);
+      p.arm('R', 2.75, 0.45 - b * 0.14, 0.2);
+      p.footL = { x: 0.3, y: 0.42, z: 0.24 + b * 0.03 };
+      p.footR = { x: -0.3, y: 0.42, z: 0.24 - b * 0.03 };
+    },
+  },
+  'push-bike': {
+    seconds: 0.6, mood: 'talk', empty: true,
+    pose(p, u, t) {
+      CLIPS.run.pose(p, u, t);
+      p.chest.y *= 0.4;
+      p.handL = { x: 0.36, y: 0.88, z: 0.3 };
+    },
+  },
   astride: {
     seconds: 2.4, mood: 'happy', empty: true,
     pose(p, u, t) {
@@ -300,41 +374,6 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       // Hold the rod at a fixed slope whatever the arm does.
       aimHeld(p, ROD_TILT - nibble * 0.07 + sin(u, 2) * 0.008, 0);
       blink(p, t, [1.6, 3.8, 6.9]);
-    },
-  },
-  punch: {
-    seconds: 1.5, mood: 'angry', empty: true,
-    pose(p, u) {
-      stance(p, 0.13, 0.075, 0.13);
-      const bounce = Math.abs(sin(u, 1.5)) * 0.018;
-      p.hips.dy += bounce;
-      const jab = key(u, [[0.02, 0], [0.09, 1, 'fast'], [0.16, 1], [0.3, 0], [1, 0]]);
-      const cross = key(u, [[0.3, 0], [0.38, -0.25], [0.46, 1, 'fast'], [0.54, 1], [0.72, 0], [1, 0]]);
-      p.hips.y = 0.32 - jab * 0.2 - cross * -0.1 + cross * 0.5;
-      p.chest.set(0.1 + cross * 0.08, 0.1 - jab * 0.42 + cross * 0.55, 0);
-      p.head.set(0.02, -0.4 + jab * 0.5 - cross * 1.0, 0);
-      const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-      p.handL = { x: mix(0.13, 0.03, jab), y: mix(1.06, 1.1, jab), z: mix(0.27, 0.56, jab), bend: [0.8, -0.8, -0.2] };
-      p.handR = { x: mix(-0.13, -0.02, cross), y: mix(1.04, 1.08, cross), z: mix(0.2, 0.55, Math.max(0, cross)) + Math.min(0, cross) * 0.15, bend: [-0.8, -0.8, -0.2] };
-      p.brows.dy = -0.012;
-    },
-  },
-  kick: {
-    seconds: 1.4, mood: 'angry', empty: true,
-    pose(p, u) {
-      const k = key(u, [[0.12, 0], [0.32, 0.45], [0.46, 1, 'fast'], [0.56, 1], [0.78, 0], [1, 0]]);
-      p.hips.dy = -0.05 + k * 0.03;
-      p.hips.set(-0.32 * k, 0.35 - 0.5 * k, 0);
-      p.chest.set(0.12 + 0.1 * k, -0.1 + 0.25 * k, 0);
-      p.head.set(0.1 * k, -0.25 + 0.3 * k);
-      p.stand(0.12, { z: 0.1 }, {});
-      const up = soft(k * 1.6);
-      p.footR = { x: -0.12 + 0.08 * up, y: 0.1 + 0.72 * up, z: -0.12 + (k < 0.45 ? 0.32 * (k / 0.45) : 0.32 + 0.32 * ((k - 0.45) / 0.55)) };
-      p.flatR = up > 0.05 ? null : 0;
-      p.t[B.footR].set(-0.5 * up);
-      p.arm('L', 0.9, 0.35, 1.9, 0.3);
-      p.arm('R', 0.7 - k * 0.9, 0.35 + k * 0.3, 1.7 - k * 0.7, 0.2);
-      p.brows.dy = -0.012;
     },
   },
   hammer: {
@@ -821,6 +860,123 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       }
     },
   },
+  skate: {
+    seconds: 2.4, mood: 'happy',
+    pose(p, u) {
+      const b = sin(u), c = sin(u, 1, 0.25);
+      onBoard(p, 0.12 + 0.025 * b, 0.05 * c);
+      p.chest.x += 0.05 * b;
+      p.arm('L', 0.25 + 0.15 * c, 0.75 + 0.1 * b, 0.35);
+      p.arm('R', 0.1 - 0.15 * c, 0.6 - 0.1 * b, 0.45);
+      blink(p, u * 2.4, [0.8]);
+    },
+  },
+  'skate-low': {
+    seconds: 1.4, mood: 'joy',
+    pose(p, u) {
+      const b = sin(u);
+      onBoard(p, 0.25 + 0.02 * b, 0.04 * sin(u, 1, 0.25));
+      p.chest.x += 0.3;
+      p.arm('L', 0.5 + 0.1 * b, 1.15, 0.2);
+      p.arm('R', 0.2 - 0.1 * b, 1.25, 0.3);
+    },
+  },
+  'skate-cool': {
+    seconds: 3, mood: 'calm',
+    pose(p, u) {
+      const b = sin(u);
+      onBoard(p, 0.05 + 0.012 * b, 0.035 * b);
+      // Arms folded. Nothing can happen to them.
+      p.arm('L', 0.62, -0.12, 1.75, 1.05);
+      p.arm('R', 0.5, -0.1, 1.85, 1.05);
+      p.head.x += -0.12 + 0.05 * b;
+      p.brows.dy = 0.01;
+    },
+  },
+  'skate-wobble': {
+    seconds: 0.9, mood: 'gasp', empty: true,
+    pose(p, u) {
+      const side = sin(u), late = sin(u, 1, -0.12);
+      onBoard(p, 0.14 + 0.05 * sin(u, 2), 0.24 * side);
+      p.ride!.rz = 0.3 * late;
+      p.ride!.ry = 0.35 * sin(u, 1, 0.2);
+      p.chest.z = -0.35 * side;
+      p.chest.x += 0.25 * late;
+      p.head.z = 0.25 * side;
+      p.arm('L', -u * TAU, 0.95 + 0.2 * side, 0.2);
+      p.arm('R', -(u + 0.4) * TAU, 0.95 - 0.2 * side, 0.2);
+      p.brows.dy = 0.016;
+      p.eyes.sy = 1.1;
+    },
+  },
+  'skate-grab': {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      tucked(p, 1.25, 2.25, 0.28);
+      p.root.z = 0.12 * b;
+      p.chest.set(0.75, 0.2);
+      // One hand on the edge of the board, and the other one up for balance.
+      p.arm('R', 1.05, 0.12, 0.05);
+      p.arm('L', 0.4, 2.1 + 0.12 * b, 0.15);
+    },
+  },
+  'skate-spread': {
+    seconds: 1.2, mood: 'joy', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      p.hips.y = -1.35;
+      p.leg('L', 0.15, 0.95 + 0.06 * b, 0.12);
+      p.leg('R', 0.15, 0.95 + 0.06 * b, 0.12);
+      p.arm('L', 0.1, 2.0 + 0.1 * b, 0.05);
+      p.arm('R', 0.1, 2.0 - 0.1 * b, 0.05);
+      p.chest.set(-0.15);
+      p.head.set(-0.1, 0.9);
+      // The board has a moment to itself.
+      p.ride = { y: 0.02 + 0.05 * b, ry: 0.25 * b, rx: 0.1 * b };
+    },
+  },
+  'skate-kick': {
+    seconds: 0.55, mood: 'gasp', empty: true,
+    pose(p, u) {
+      tucked(p, 1.3, 2.3, 0.3);
+      p.chest.set(0.35);
+      p.arm('L', 0.4, 1.35, 0.25);
+      p.arm('R', 0.4, 1.35, 0.25);
+      p.head.set(0.45, 0.4);
+      p.ride = { y: 0.02, rz: u * TAU };
+    },
+  },
+  'skate-flip': {
+    seconds: 2.6, once: true, mood: 'wail', empty: true,
+    pose(p, u) {
+      const a = key(u, [[0, 0], [0.12, 0.35, 'slow'], [0.9, 5.85 * 2 + 0.6, 'line'], [1, TAU * 2, 'fast']]), tuck = key(u, [[0, 0.5], [0.15, 1], [0.85, 1], [1, 0.4]]), middle = 0.55;
+      tucked(p, 1.35 * tuck, 2.35 * tuck, 0.28);
+      p.root.x = -a;
+      p.root.dy = middle - middle * Math.cos(a);
+      p.root.dz = middle * Math.sin(a);
+      p.chest.set(0.8 * tuck);
+      p.head.set(0.3, 0.3);
+      p.arm('R', 1.1, 0.1, 0.1);
+      p.arm('L', 1.1, 0.35, 0.1);
+    },
+  },
+  'skate-sofa': {
+    seconds: 2, mood: 'calm', empty: true,
+    pose(p, u) {
+      const b = sin(u);
+      // Down on one side, one hand under the head, one leg up, as if there was all the time in the world.
+      p.root.z = -1.42;
+      p.root.dx = -0.55;
+      p.root.dy = 0.42 + 0.02 * b;
+      p.arm('R', 0.1, 2.75, 2.15);
+      p.arm('L', 0.35, 0.05, 0.7);
+      p.head.set(0, 0, 0.35);
+      p.leg('R', 0.05, 0.02, 0.1);
+      p.leg('L', 0.75 + 0.08 * b, 0.2, 1.3);
+      p.ride = { x: -0.34, y: 0.62, rz: 1.42, ry: 0, rx: Math.PI / 2 };
+    },
+  },
   tumble: {
     seconds: 0.7, mood: 'wail', empty: true,
     pose(p, u) {
@@ -1105,19 +1261,6 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   'heave-left': { seconds: 1.6, mood: 'angry', empty: true, pose: (p, u) => onTheRope(p, u, 1) },
   skid: { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, -1) },
   'skid-left': { seconds: 0.8, mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, 1) },
-  hit: {
-    seconds: 0.55, once: true, mood: 'gasp',
-    pose(p, u) {
-      const k = key(u, [[0, 0], [0.18, 1, 'fast'], [1, 0]]);
-      stance(p, 0.13, 0.03 + k * 0.05, 0.04 + k * 0.08);
-      p.root.dz = -k * 0.09;
-      p.chest.set(-0.42 * k + 0.05, 0.35 * k, 0.1 * k);
-      p.head.set(-0.35 * k, -0.3 * k, 0.12 * k);
-      p.arm('L', 0.3 + k * 0.6, 0.2 + k * 0.7, 0.6);
-      p.arm('R', 0.2 + k * 0.4, 0.2 + k * 0.8, 0.7);
-      p.eyes.sy = 1 - k * 0.8;
-    },
-  },
   'knocked-down': {
     seconds: 1.1, once: true, mood: 'gasp', empty: true,
     pose(p, u) {

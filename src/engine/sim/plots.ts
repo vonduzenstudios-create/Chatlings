@@ -1,15 +1,20 @@
 import type { PlaceId, Vec3 } from '../../shared';
 import { HALF, inWorld } from '../games/gauntlet/course';
 import { DECK } from '../fair/rides';
+import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
+import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
+import { FORECOURT, POOL, STAIRS } from '../skate/pool';
 import { CROWN, onWay } from './crown';
 import { GROUNDS } from '../games/chairs/venue';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
 import { MOUNTAIN_Y } from './rail';
 import { PIT } from './titansPit';
+
+const GATE = inRing(-GATEHOUSE.to - 1.6, 0);
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
 export interface Plot {
@@ -62,11 +67,24 @@ export const PLOTS = {
   /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
   cablecar: { place: 'cablecar', x: 114.6, z: -77.4, w: 22, d: 22, y: 0, gate: { x: 108.6, z: -70.4 } },
   crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
+  /** Where the other one leaves, to the castle on Cheese Mountain. */
+  cheeselift: { place: 'cheeselift', x: 27.4, z: -106.4, w: 21, d: 22, y: 0, gate: { x: 24.4, z: -97 } },
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  /** The skatepark: a round pool out in the water, with its forecourt up to the road. How high people stand differs, see skate/pool.ts. */
+  deepend: {
+    place: 'deepend', x: POOL.x, z: (FORECOURT.z0 + POOL.z + POOL.wall) / 2, w: (POOL.wall + 1) * 2, d: POOL.z + POOL.wall - FORECOURT.z0, y: FORECOURT.y,
+    gate: { x: POOL.x, z: STAIRS.foot - 1 }, raised: true,
+  },
   /** The Titans' Pit, where the tug of war is held. The way in is between the legs of the titan in the south. */
   pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
+  /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
+  stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
+  bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
+  // The triathlon: the deck over the water where it starts, and the yard beside the coast road with the jump.
+  whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
+  bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

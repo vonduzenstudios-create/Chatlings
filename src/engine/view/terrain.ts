@@ -2,16 +2,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
+import { ROYALE } from '../arena/royale/land';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { royaleGround } from './royaleGround';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
+import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
+import { EAST, FLAME } from '../run/stadium';
+import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { CROWN, crownAt } from '../sim/crown';
-import { HALF, onTrack, RAILWAY, TRACK } from '../run/track';
+import { LEVEL_CROSSING } from '../sim/cheesePath';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
@@ -59,8 +64,8 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([-580, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
-  const zs = steps([-380, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
+  const xs = steps([ENDS.x, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
@@ -320,11 +325,11 @@ class Paint {
   }
 
   /** A strip along a line, `width` wide. A ragged one looks trodden rather than built. */
-  ribbon(points: readonly Vec3[], width: number, top: number, hex: string, ragged = 0) {
+  ribbon(points: readonly Vec3[], width: number | ((i: number) => number), top: number, hex: string, ragged = 0) {
     const corners: number[] = [];
     const edge = points.map((p, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, half = width / 2;
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, half = (typeof width === 'number' ? width : width(i)) / 2;
       const [l1, l2] = [half + ragged * noise(p.x * 9, p.z * 9), half + ragged * noise(p.z * 9 + 40, p.x * 9)];
       const nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l;
       return [p.x + nx * l1, p.y + top, p.z + nz * l1, p.x - nx * l2, p.y + top, p.z - nz * l2];
@@ -408,15 +413,18 @@ function streets(): THREE.BufferGeometry[] {
 /** The running track, with its lanes and the line where a lap begins. Boards lead it over the railway. */
 function runningTrack(): THREE.BufferGeometry[] {
   const [red, line] = [new Paint(), new Paint()], chalk = '#f1e6d2';
-  red.ribbon(TRACK.points, HALF * 2, ROAD + 0.004, '#c4684a');
-  for (const [u, width] of [[-HALF + 0.12, 0.1], [-0.72, 0.06], [0.72, 0.06], [HALF - 0.12, 0.1]])
-    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, u), y: 0 })), width, ROAD + 0.01, chalk);
-  const n = 12, w = (HALF * 2 - 0.3) / n;
+  red.ribbon(TRACK.points, (i) => halfAt(TRACK.points[i].s) * 2, ROAD + 0.004, '#c4684a');
+  // The lanes grow wider in the stadium, and there each is parted in two.
+  for (const [k, width] of [[-1, 0.1], [-0.31, 0.06], [0.31, 0.06], [1, 0.1]])
+    line.ribbon(TRACK.points.map(({ s }) => ({ ...onTrack(s, k * (halfAt(s) - 0.12)), y: 0 })), width, ROAD + 0.01, chalk);
+  const straight = [...TRACK.points.filter(({ s }) => s > TRACK.length - 48), ...TRACK.points.filter(({ s }) => s > 0 && s < 7)];
+  for (const k of [-0.65, 0, 0.65]) line.ribbon(straight.map(({ s }) => ({ ...onTrack(s, k * (halfAt(s) - 0.12)), y: 0 })), 0.06, ROAD + 0.01, chalk);
+  const n = 22, w = (STADIUM_HALF * 2 - 0.3) / n;
   for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) {
     const { x, z, heading } = onTrack((j - 0.5) * w, (i - (n - 1) / 2) * w);
     line.add(new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2).rotateY(heading).translate(x, ROAD + 0.014, z), (i + j) % 2 ? chalk : '#2b3138');
   }
-  for (const { rail } of RAILWAY) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
+  for (const { rail } of [...RAILWAY, LEVEL_CROSSING]) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
     red.ribbon(Array.from({ length: 13 }, (_, i) => {
       const { x, y, z, heading } = RAIL.at(rail - 6 + i);
       return { x: x + Math.cos(heading) * aside, y, z: z - Math.sin(heading) * aside };
@@ -469,6 +477,28 @@ function places(): THREE.BufferGeometry {
   const p = new Paint();
   townSquare(p);
   cathedralFloor(p);
+  // The stadium: grass in stripes in the middle of it, and paving round the foot of the flame and out to the gate.
+  const flat = (g: THREE.BufferGeometry, x: number, top: number, z: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(x, top, z), hex);
+  /** A piece of a disc, from the angle `from` on, by the angles that everything else goes by. */
+  const slice = (r0: number, r1: number, from: number, wide: number, n: number) => new THREE.RingGeometry(r0, r1, n, 1, from - Math.PI / 2, wide);
+  flat(slice(EAST.wall - 1.5, EAST.wall + 0.2, EAST.from, EAST.to - EAST.from, 30), EAST.x, 0.012, EAST.z, '#e6d8b8');
+  for (let i = 0; i < 12; i++) {
+    const z = EAST.z - 12 + (i + 0.5) * 2, x1 = EAST.x + Math.sqrt((EAST.wall - 1.5) ** 2 - (Math.abs(z - EAST.z) + 1) ** 2), x0 = 114.5;
+    if (x1 > x0) p.slab((x0 + x1) / 2, z, x1 - x0, 2, 0.008, i % 2 ? '#86bf62' : '#75ad54');
+  }
+  flat(new THREE.CircleGeometry(FLAME.half + 3, 28), FLAME.x, 0.012, FLAME.z, '#d9ccb0');
+  flat(new THREE.RingGeometry(FLAME.half + 2.3, FLAME.half + 2.6, 28), FLAME.x, 0.018, FLAME.z, '#c4684a');
+  p.slab(98.3, 3.6, 10, 9.6, 0.012, '#d9ccb0');
+  p.slab(114, 5.5, 5.4, 2.4, 0.012, '#d9ccb0');
+  // The sand of the Bullring, raked in circles, with chalk lines and a daisy in the middle.
+  flat(new THREE.CircleGeometry(RING.front + 0.2, 48), RING.x, 0.03, RING.z, '#e2bd7c');
+  flat(new THREE.RingGeometry(RING.fence + 0.1, RING.front + 0.2, 48), RING.x, 0.036, RING.z, '#d0a563');
+  // It is strewn through the gate as well, and a little way out into the lane.
+  p.ribbon([-GATEHOUSE.to - 5, -GATEHOUSE.to, -GATEHOUSE.from, -RING.fence].map((ahead) => ({ ...inRing(ahead, 0), y: 0 })), (i) => (i === 3 ? 10 : i ? 7.1 : 5.6), 0.032, '#e2bd7c', 0.1);
+  for (const r of [4.6, 10.6]) flat(new THREE.RingGeometry(r - 0.09, r + 0.09, 48), RING.x, 0.038, RING.z, '#f6efdb');
+  for (const r of [6.3, 7.6, 9, 12, 13.2]) flat(new THREE.RingGeometry(r - 0.05, r + 0.05, 40), RING.x, 0.035, RING.z, '#cfa765');
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; flat(new THREE.CircleGeometry(0.62, 10).scale(0.75, 1.5, 1).translate(0, 1.6, 0).rotateZ(a), RING.x, 0.04, RING.z, '#fbf7ea'); }
+  flat(new THREE.CircleGeometry(0.95, 18), RING.x, 0.044, RING.z, '#f2bb3f');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);
@@ -481,6 +511,9 @@ function places(): THREE.BufferGeometry {
   p.slab(PIER.x, 45.4, 4, 1.4, 0.12, '#8b6f52', 0.4);
   return p.join();
 }
+
+/** Where the ground ends in the north and in the west. */
+const ENDS = { x: -580, z: -380 };
 
 const SEA_VERTEX = /* glsl */ `
   uniform float time, swell;
@@ -522,7 +555,14 @@ const SEA_FRAGMENT = /* glsl */ `
     // The same outline as shoreAt in src/engine/arena/island.ts.
     // The coast east of the mountains, and open sea beyond it.
     out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
+    // Behind the mountains and in the far west, where the ground ends.
+    out_ = max(out_, max(${ENDS.z.toFixed(1)} - spot.z, ${ENDS.x.toFixed(1)} - spot.x));
     out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
+    off = spot.xz - vec2(${ROYALE.x.toFixed(1)}, ${ROYALE.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
+    float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
+    out_ = min(out_, inland < -25. ? 5. : inland);
     off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
     way = atan(off.x, off.y);
     // And farShoreAt in src/engine/sea/charts.ts.
@@ -718,7 +758,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
@@ -737,8 +777,14 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 60, wide - 20, 120, 4);
   water((lanes.x0 + lanes.x1) / 2 + 10, north - 120 - (bay - 120) / 2, wide - 20, bay - 120, 20, SEA_LEVEL - 0.12);
   water(lanes.x1 + 199, (north - bay + lanes.z1) / 2, 398, lanes.z1 - north + bay, 20, SEA_LEVEL - 0.12);
-  water(-768, north + 360, 900, 720, 20, SEA_LEVEL - 0.12);
+  // Round Last Laugh Island in the west, and north of it.
+  water(-968, north + 360, 1300, 720, 20, SEA_LEVEL - 0.12);
+  water(-998, north - 300, 1240, 600, 20, SEA_LEVEL - 0.12);
   water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
-  water(0, north + 1018, 2436, 600, 20, SEA_LEVEL - 0.12);
+  water(-200, north + 1118, 2836, 800, 20, SEA_LEVEL - 0.12);
+  // Behind the mountains, west of the land and far out in the east, for whoever looks down on all of it from high above.
+  water(0, north - bay - 400, 3600, 802, 40, SEA_LEVEL - 0.12);
+  water(-1180, north - bay / 2, 1240, bay, 40, SEA_LEVEL - 0.12);
+  water(1508, north + 160, 582, 1120, 40, SEA_LEVEL - 0.12);
   return { object, sea, ground: uniforms };
 }

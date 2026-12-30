@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
-import type { Berth } from '../arena/airship';
+import { crossingOf, type Berth } from '../arena/airship';
 import { SHIP } from '../arena/battle';
 import { FLOOR, seatsTop } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
@@ -8,6 +8,7 @@ import type { Circle } from '../arena/storm';
 import { venueOf } from '../arena/venues';
 import type { BattleStatus } from '../feed';
 import { groundHeight } from '../view/terrain';
+import { besideShip, royaleCall } from './royaleShots';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
 
@@ -27,6 +28,8 @@ const SHIP_FROM = 19;
 /** When the picture changes during the lift-off and during the drop. */
 const TAKEN = 3.4;
 const CROSSING = SHIP.arrives;
+/** Where they jump from an airship that flies on, the camera stays with it until the last one that it waits for has jumped. */
+const crossingOver = ({ venue }: BattleStatus) => { const { crossing, takes } = venueOf(venue); return crossing && takes ? takes.drop - crossing.falls : CROSSING; };
 
 /** The part of the opening that belongs on the main camera now, or null when it is free. */
 export function arenaPart(battle: BattleStatus, startsIn: number, time: number): ArenaPart | null {
@@ -34,7 +37,7 @@ export function arenaPart(battle: BattleStatus, startsIn: number, time: number):
   switch (battle.phase) {
     case 'entries': return age < CALL ? 'arena-call' : startsIn <= COUNTDOWN ? 'arena-countdown' : startsIn <= SHIP_FROM ? 'arena-ship' : null;
     case 'lift-off': return age < TAKEN && battle.star !== null ? 'arena-taken' : 'arena-everyone';
-    case 'drop': return age < CROSSING || battle.star === null ? 'arena-crossing' : 'arena-landing';
+    case 'drop': return age < crossingOver(battle) || battle.star === null ? 'arena-crossing' : 'arena-landing';
     default: return null;
   }
 }
@@ -54,7 +57,10 @@ export function arenaTitle(part: ArenaPart, battle: BattleStatus, startsIn: numb
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
-export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark }: BattleStatus, ship: () => Berth): Rig {
+export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark, venue }: BattleStatus, ship: () => Berth): Rig {
+  const { crossing, grounds } = venueOf(venue);
+  if (grounds.cliffs && part === 'arena-call') return royaleCall(grounds, CALL + 1);
+  if (crossing && part === 'arena-crossing') return besideShip(ship, field, crossingOf(field, crossing).from.yaw);
   switch (part) {
     // From the feet of the giants at the gate up over the rim, until the whole floor lies open.
     case 'arena-call': return sweep([V(X - 44, 9, Z - 262), V(X - 74, 30, Z - 226), V(X - 58, 92, Z - 188)], [V(X - 20, 32, Z - 158), V(X + 4, 34, Z - 140), V(X + 6, 0, Z - 6)], 52, CALL + 1);
@@ -176,6 +182,13 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
 const placeOf = (s: Surroundings, id: number, y: number, out: THREE.Vector3) => { const p = s.people[id]; return out.set(p.x, p.y + y, p.z); };
 
 /** Someone shooting: over their shoulder at whoever they aim at, or the other way round, with the arrow coming towards us. */
+/** Nothing but air between two points, as far as hills and cliffs go. */
+function overLand(a: Vec3, b: Vec3): boolean {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.2);
+  for (let k = 0; k < steps; k++) { const u = k / steps; if (groundHeight(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u) + 0.3 > a.y + (b.y - a.y) * u) return false; }
+  return true;
+}
+
 export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | null {
   const from = new THREE.Vector3(), to = new THREE.Vector3(), eye = new THREE.Vector3();
   const incoming = s.random() < 0.35;
@@ -191,7 +204,7 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
   const first = s.random() < 0.5 ? 1 : -1;
   for (const [side, back, up] of [[1.25 * first, 2.7, 0.55], [-1.25 * first, 2.7, 0.55], [1.7 * first, 3.6, 1.7], [-1.7 * first, 3.6, 1.7]] as const) {
     place(side, back, up);
-    if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to)) continue;
+    if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to) || !overLand(eye, from) || !overLand(eye, to)) continue;
     const goal = new THREE.Vector3(), look = new THREE.Vector3();
     return {
       move(t, dt, out) {
@@ -202,6 +215,8 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
         out.eye.copy(eye);
         // Between the two, so that both stay in the picture, and closer on the one far away as time goes on.
         out.at.copy(look.lerpVectors(from, to, 0.6));
+        // One of them may go down behind a rise.
+        out.at.y = Math.max(out.at.y, groundHeight(out.at.x, out.at.z) + 0.8);
         out.fov = 42 - Math.min(6, t);
       },
     };
@@ -248,16 +263,36 @@ export function dashRig({ x, z, r }: Circle): Rig {
 export const DASH = 7;
 
 /** The whole battlefield: circling it, or looking straight down into the storm. */
-export function islandRig(random: () => number, circle: Circle, above: boolean): Rig {
-  const start = random() * Math.PI * 2, turn = (random() < 0.5 ? -1 : 1) * 0.045;
+export function islandRig(random: () => number, circle: Circle, above: boolean, most = 140): Rig {
+  let start = random() * Math.PI * 2, lift = 0;
+  const turn = (random() < 0.5 ? -1 : 1) * 0.045;
   const ground = Math.max(0, groundHeight(circle.x, circle.z));
-  const r = Math.max(8, Math.min(circle.r, 140));
+  const r = Math.max(8, Math.min(circle.r, above ? 150 : most));
+  const place = (t: number, eye: THREE.Vector3) => {
+    const a = start + turn * t, away = above ? r * 0.35 : r * 1.25 + 12;
+    return eye.set(circle.x + Math.sin(a) * away, ground + (above ? r * 2.6 + 9 : r * 0.62 + 9) + lift - t * 0.25, circle.z + Math.cos(a) * away);
+  };
+  // From where no cliff is in the way, and higher up if they are all round.
+  const eye = new THREE.Vector3(), middle = new THREE.Vector3(circle.x, ground + 1.2, circle.z);
+  for (let tries = 0; tries < 24 && ![0, 4, 8].every((t) => overLand(place(t, eye), middle)); tries++) { start += Math.PI / 4; lift = Math.floor((tries + 1) / 8) * (r * 0.4 + 8); }
   return {
     move(t, _dt, out) {
-      const a = start + turn * t;
-      const away = above ? r * 0.35 : r * 1.25 + 12;
-      out.eye.set(circle.x + Math.sin(a) * away, ground + (above ? r * 2.6 + 9 : r * 0.62 + 9) - t * 0.25, circle.z + Math.cos(a) * away);
+      place(t, out.eye);
       out.at.set(circle.x, ground, circle.z);
+      out.fov = 44;
+    },
+  };
+}
+
+/** The two of a final in their corners, from the side, coming closer. They stand west and east of the middle, so neither hides the other. */
+export function finalRig(random: () => number, { x, z }: Circle): Rig {
+  const y = groundHeight(x, z), side = random() < 0.5 ? 0 : Math.PI, turn = (random() < 0.5 ? -1 : 1) * 0.04;
+  return {
+    move(t, _dt, out) {
+      const a = side + turn * (t - 4), away = 7 + 6 * Math.exp(-t / 2.2);
+      out.eye.set(x + Math.sin(a) * away, y + 1.3 + away * 0.16, z + Math.cos(a) * away);
+      // Low, so that the title below doesn't cover them.
+      out.at.set(x, y + 0.45, z);
       out.fov = 44;
     },
   };

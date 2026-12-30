@@ -123,6 +123,34 @@ describe('a mob battle', () => {
     expect(sim.brawls.active).toHaveLength(0);
   });
 
+  it('goes on to its end when an owner types something else meanwhile', () => {
+    for (const command of ['fish', 'home', 'run'] as const) {
+      const { sim, a, b, brawl } = row(mobs('goat', 'duck'), mobs('dog', 'cat'));
+      while (!a.summon?.bout) sim.tick(0.1);
+      sim.tick(3);
+      sim.hear({ userId: 'Ana', name: 'Ana', color: null, command });
+      sim.hear({ userId: 'Bo', name: 'Bo', color: null, command: 'chop' });
+      finish(sim, brawl);
+      sim.tick(25);
+      expect([a.brawl, b.brawl]).toEqual([null, null]);
+      expect([a.activity, b.activity]).toEqual([command, 'chop']);
+    }
+  });
+
+  it('goes on to its end when an owner types something else meanwhile', () => {
+    for (const command of ['fish', 'home', 'skate'] as const) {
+      const { sim, a, b, brawl } = row(mobs('goat', 'duck'), mobs('dog', 'cat'));
+      while (!a.summon?.bout) sim.tick(0.1);
+      sim.tick(3);
+      sim.hear({ userId: 'Ana', name: 'Ana', color: null, command });
+      sim.hear({ userId: 'Bo', name: 'Bo', color: null, command: 'chop' });
+      finish(sim, brawl);
+      sim.tick(25);
+      expect([a.brawl, b.brawl]).toEqual([null, null]);
+      expect([a.activity, b.activity]).toEqual([command, 'chop']);
+    }
+  });
+
   it('is drawn without jumps, in front of the owners, and with the mobs touching when a blow lands', () => {
     const herd = { object: new Object3D(), add: () => 0, setTransform() {}, setSize() {}, setVisible() {}, play() {}, setNight() {}, update() {}, prepare() {}, rehearse: () => [] } as Animals;
     const party = { burst() {}, hearts() {} } as unknown as Celebration;

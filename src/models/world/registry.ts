@@ -1,6 +1,9 @@
 import { cheeseArch } from './cheese';
+import { hurdle } from './track';
+import * as Tri from './triathlon';
+import * as Stadium from './stadium';
+import { bullGate, ringBay } from './bullring';
 import * as Mountain from './cheeseMountain';
-import { hurdle, trackArch } from './track';
 import * as Cath from './cathedral';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
@@ -14,6 +17,7 @@ import * as M from './clinic';
 import * as F from './forest';
 import * as Sea from './fortress';
 import * as Q from './harbour';
+import * as Deep from './deepEnd';
 import * as G from './gramophone';
 import * as H from './houses';
 import * as Forge from './forge';
@@ -25,6 +29,7 @@ import * as P from './props';
 import * as Y from './scrapyard';
 import * as Works from './paintWorks';
 import * as Splat from './splatter';
+import * as Roy from './royale';
 import * as S from './square';
 import * as Titans from './titans';
 import * as Trade from './trade';
@@ -119,6 +124,17 @@ export const RECIPES: Record<ModelId, Recipe> = {
   balloons: { build: Air.balloons, tints: (r) => ({ primary: r.pick([0xe8604c, 0x4f9ad6, 0xf2bd3e, 0xf08bb0]) }) },
   beam_pad: { build: A.beamPad },
   light_beam: { build: A.lightBeam, shadow: false },
+  deep_end_stand: { build: Deep.stand },
+  deep_end_open: { build: Deep.open },
+  deep_end_huts: { build: Deep.huts },
+  deep_end_landing: { build: Deep.landing },
+  deep_end_bare: { build: Deep.bare },
+  deep_end_tower: { build: Deep.tower },
+  deep_end_ramp: { build: Deep.ramp },
+  deep_end_stairs: { build: Deep.stairs },
+  deep_end_gateway: { build: Deep.gateway },
+  deep_end_yard: { build: Deep.yard },
+  judge_chair: { build: Deep.chair },
   colosseum_bay: { build: Col.bay },
   colosseum_ruin: { build: Col.ruinBay, variants: 3 },
   colosseum_gate: { build: Col.gateBay },
@@ -132,6 +148,18 @@ export const RECIPES: Record<ModelId, Recipe> = {
   ember_rock: { build: Col.emberRock, variants: 3 },
   volcano: { build: Col.volcano },
   lava_pool: { build: Col.lavaPool },
+  laughing_head: { build: Roy.laughingHead },
+  red_rock: { build: Roy.redRock, variants: 3 },
+  rock_arch: { build: Roy.rockArch, variants: 2 },
+  cactus: { build: Roy.cactus, variants: 3 },
+  shipwreck: { build: Roy.shipwreck },
+  giant_mushroom: { build: Roy.giantMushroom, variants: 3 },
+  mangrove: { build: Roy.mangrove, variants: 3, tints: (r) => ({ primary: r.pick([0x5f7d45, 0x6c8a4a, 0x4f7048]) }) },
+  snow_fir: { build: Roy.snowFir, variants: 3 },
+  burnt_tree: { build: Roy.burntTree, variants: 3 },
+  fern: { build: Roy.fern, variants: 3, tints: (r) => ({ primary: r.pick([0x4f9a4c, 0x3f8a48, 0x65a950]) }), shadow: false },
+  hollow_house: { build: Roy.hollowHouse, variants: 3 },
+  war_camp: { build: Roy.warCamp, variants: 4 },
   champion_statue: { build: A.championStatue },
   grandstand: { build: A.grandstand, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4]), accent: r.pick([0xe8c66a, 0x2f8f93]) }) },
   catapult: { build: A.catapult },
@@ -221,11 +249,24 @@ export const RECIPES: Record<ModelId, Recipe> = {
   cheese_stand: { build: Mountain.cheeseStand },
   cheese_benches: { build: Mountain.cheeseBenches },
   cheese_lamp: { build: Mountain.cheeseLamp },
+  cheese_station: { build: Mountain.cheeseStation },
+  cheese_cabin: { build: Mountain.cheeseCabin, tints: (r) => ({ primary: r.pick(Mountain.CABIN_WAX) }) },
+  cheese_mast: { build: Mountain.cheeseMast },
   cheese_mouse: { build: Mountain.cheeseMouse },
   mousetrap: { build: Mountain.cheeseTrap },
   mousetrap_bar: { build: Mountain.trapBar },
   hurdle: { build: hurdle },
-  track_arch: { build: trackArch },
+  stadium_bay: { build: Stadium.stadiumBay },
+  stadium_stairs: { build: Stadium.stadiumStairs, shadow: false },
+  stadium_end: { build: Stadium.stadiumEnd },
+  stadium_west: { build: Stadium.stadiumWest },
+  stadium_west_stairs: { build: Stadium.stadiumWestStairs, shadow: false },
+  stadium_west_end: { build: Stadium.stadiumWestEnd },
+  stadium_gate: { build: Stadium.stadiumGate },
+  finish_arch: { build: Stadium.finishArch },
+  flame_tower: { build: Stadium.flameTower },
+  ring_bay: { build: ringBay },
+  bull_gate: { build: bullGate },
   bunting: { build: P.bunting },
   well: { build: P.well, tints: homely },
   news_board: { build: P.newsBoard, tints: homely },
@@ -294,6 +335,18 @@ export const RECIPES: Record<ModelId, Recipe> = {
   handcart: { build: V.handcart },
   library: { build: T.library, tints: () => ({ primary: 0xf0e2c2, secondary: 0x3f7f86, accent: 0xfaf5e8 }) },
   bridge_span: { build: T.bridgeSpan },
+  bay_deck: { build: Tri.bayDeck },
+  bay_stand: { build: Tri.bayStand },
+  bay_ramp: { build: Tri.bayRamp },
+  bay_whale: { build: Tri.whale },
+  whale_tail: { build: Tri.whaleTail },
+  bay_arch: { build: Tri.bayArch },
+  bike_arch: { build: Tri.bikeArch },
+  bike_rack: { build: Tri.bikeRack },
+  bicycle: { build: Tri.bicycle, tints: (r) => ({ primary: r.pick([0xd9483b, 0x3f77c4, 0x4fa35a, 0xf0913a, 0x2f8f93, 0x7d55b8, 0xf7cf4d, 0xee8fa9, 0xf2ede0]) }) },
+  kicker: { build: Tri.kicker },
+  penny_farthing: { build: Tri.pennyFarthing },
+  bike_sign: { build: Tri.bikeSign },
   bridge_ramp: { build: T.bridgeRamp },
   sky_tower_base: { build: T.skyTowerBase, tints: urban },
   sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely },

@@ -115,6 +115,17 @@ export const TOOLS = {
       s.box(0.066, -0.034, 0, 0.012, 0.042, 0.125, C.white, { bevel: 0.004 });
     }, { rz: -0.12 }));
   },
+  /** 0.16 m high, along z, on the `ride` bone: under the feet in clips that ride it, and under the arm in all others. The deck has the paint's colour. */
+  skateboard: (s) => s.bone(B.ride, () => {
+    // Both ends curl up.
+    const deck: V3[] = [[0, 0.225, -0.47], [0, 0.145, -0.35], [0, 0.135, -0.2], [0, 0.135, 0.2], [0, 0.145, 0.35], [0, 0.225, 0.47]];
+    s.tube(deck, 0.125, accent(), { seg: s.mid ? 12 : 6, smooth: s.mid ? 16 : 5, flat: 0.2, caps: 'round' });
+    if (s.mid) s.tube(deck.map(([x, y, z]): V3 => [x, y + 0.018, z * 0.97]), 0.108, C.ink, { seg: 10, smooth: 14, flat: 0.1, caps: 'round' });
+    for (const z of [-0.27, 0.27]) {
+      if (s.mid) s.box(0, 0.05, z, 0.15, 0.07, 0.05, metal(C.steelDark), { bevel: 0.01 });
+      for (const x of [-0.105, 0.105]) s.at(x, 0.05, z, () => s.cyl(0, -0.025, 0, 0.05, 0.05, 0.05, C.cream, { seg: s.mid ? 12 : 5 }), { rz: Math.PI / 2 });
+    }
+  }),
   /** A paint gun, and the mask that goes with it, both in the colour of the team. */
   'paint-gun': (s) => {
     inHand(s, () => {

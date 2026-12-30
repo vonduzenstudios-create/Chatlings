@@ -189,6 +189,7 @@ const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'runner' :
 const CALLED = at(15, -4, 5.5);
 
 export const cheeseCamera: GameCamera = {
+  lift: 'cheese',
   meets: { eye: CALLED, at: at(-3, 0, 1.5), place: HILL.name },
 
   invites: (seconds) => ({
@@ -238,10 +239,10 @@ export const cheeseCamera: GameCamera = {
   part(part, g, s) {
     const { letGo } = factsOf(g), since = s.time() - g.partAt;
     if (part === 'land') return {
-      place: HILL.name, caption: () => 'Everybody up to the summit',
+      place: HILL.name, caption: () => 'Everybody is up at the castle',
       title: (now) => ({ text: 'First to the bottom wins', note: `${players(now.entered)}, one cheese` }),
       rig: {
-        // Up the run from above the finish, through both arches, to the people coming down from the sky.
+        // Up the run from above the finish, through both arches, to everybody in the castle gate.
         move(t, _dt, out) {
           const k = ease((t + since) / (LET_GO - 3.8));
           const eye = mix(HILL.finish - 9, 22, k);

@@ -1,31 +1,34 @@
 import * as THREE from 'three';
 import type { Field } from '../../shared';
-import { ASIDE, beside, CABINS, cabinAt, HANGS, SPAN } from '../lift/line';
+import { ASIDE, HANGS, LINES, type CableLine, type LineId } from '../lift/line';
 
-/** The cable car to the Frozen Crown: its cabins, and the cable that they hang from. It goes by the time alone, like the people in it. */
+const LOOKS = { crown: { cabin: 'cable_cabin', cable: '#2b3440' }, cheese: { cabin: 'cheese_cabin', cable: '#4a3a2c' } } as const;
+
+/** The cable cars: their cabins, and the cable that they hang from. It goes by the time alone, like the people in it. */
 export class LiftView {
-  readonly object: THREE.Mesh;
-  private cabins: number[];
+  readonly object = new THREE.Group();
+  private lines = (Object.keys(LINES) as LineId[]).map((id) => ({ line: LINES[id], look: LOOKS[id] }));
+  private cabins: number[][];
 
   constructor(private field: Field) {
-    this.cabins = Array.from({ length: CABINS }, (_, i) => field.add('cable_cabin', { ...cabinAt(i, 0), seed: i * 5 + 1 }));
-    this.object = new THREE.Mesh(cable(), new THREE.MeshLambertMaterial({ color: '#2b3440' }));
+    this.cabins = this.lines.map(({ line, look }) => Array.from({ length: line.cabins }, (_, i) => field.add(look.cabin, { ...line.cabinAt(i, 0), seed: i * 5 + 1 })));
+    for (const { line, look } of this.lines) this.object.add(new THREE.Mesh(cable(line), new THREE.MeshLambertMaterial({ color: look.cable })));
   }
 
   update(time: number) {
-    this.cabins.forEach((handle, i) => {
-      const { x, y, z, yaw } = cabinAt(i, time);
+    this.lines.forEach(({ line }, k) => this.cabins[k].forEach((handle, i) => {
+      const { x, y, z, yaw } = line.cabinAt(i, time);
       this.field.move(handle, { x, y, z, yaw });
-    });
+    }));
   }
 }
 
 /** Both sides of the loop, and the halves of it that lie round the wheels. */
-function cable(): THREE.BufferGeometry {
-  const points: THREE.Vector3[] = [], add = (t: number, right: number) => { const p = beside(t, right, HANGS); points.push(new THREE.Vector3(p.x, p.y, p.z)); };
-  for (let t = 0; t < SPAN; t += 1.5) add(t, ASIDE);
-  for (let a = 0; a < Math.PI; a += 0.3) add(SPAN + Math.sin(a) * ASIDE, Math.cos(a) * ASIDE);
-  for (let t = SPAN; t > 0; t -= 1.5) add(t, -ASIDE);
+function cable(line: CableLine): THREE.BufferGeometry {
+  const points: THREE.Vector3[] = [], add = (t: number, right: number) => { const p = line.beside(t, right, HANGS); points.push(new THREE.Vector3(p.x, p.y, p.z)); };
+  for (let t = 0; t < line.span; t += 1.5) add(t, ASIDE);
+  for (let a = 0; a < Math.PI; a += 0.3) add(line.span + Math.sin(a) * ASIDE, Math.cos(a) * ASIDE);
+  for (let t = line.span; t > 0; t -= 1.5) add(t, -ASIDE);
   for (let a = 0; a < Math.PI; a += 0.3) add(-Math.sin(a) * ASIDE, -Math.cos(a) * ASIDE);
   const n = points.length, position: number[] = [], index: number[] = [], R = 0.045;
   points.forEach((p, i) => {
