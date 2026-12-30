@@ -5,6 +5,7 @@ import { fromLine } from './curve';
 import { between, pick, type Rng } from './rng';
 import { groundHeight } from './land';
 import { onQuay } from './plots';
+import { inWilds } from '../wilds/land';
 import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
 
 /** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
@@ -134,7 +135,8 @@ export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Gro
 
 /** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
 function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Ground): Partial<Record<Place, Spot[]>> {
-  const taken = Object.values(spots).flat();
+  // Nothing is added in the Wilds, and they have more places to stand than the whole town.
+  const taken = Object.values(spots).flat().filter((s) => !inWilds(s.z));
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
   const spokes = [...new Set(spots.square.map((s) => s.node))].map((n) => [nodes[n], FOUNTAIN] as const);
@@ -143,7 +145,7 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
   /** Adds a spot, unless it is too close to another one. */
   const add = (list: Spot[], like: Spot, x: number, z: number, heading: number, node = like.node) => {
     const y = ground.at(x, z);
-    if (y === null || Math.abs(y - like.y) > 0.2 || camp.some((s) => Math.hypot(s.x - x, s.z - z) < BED) || [...taken, ...list].some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS)) return;
+    if (y === null || Math.abs(y - like.y) > 0.2 || camp.some((s) => Math.hypot(s.x - x, s.z - z) < BED) || [taken, list].some((all) => all.some((s) => Math.hypot(s.x - x, s.z - z) < ELBOWS))) return;
     list.push({ x, y: like.y, z, node, heading, place: like.place });
   };
   /** Fills the ground around some spots: first with room to spare, then in the gaps between. */
