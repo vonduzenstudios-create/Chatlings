@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { BiomeId } from '../../shared';
 import { noise, smooth } from '../sim/land';
-import { biomeAt, CAMP, CELL, cornerX, cornerZ, CORNERS, GLADES, heights, HORNS, odd, rocks, SIDE, VOLCANO, WILDS, wildsShoreAt } from '../wilds/land';
+import { gridGround, type Ground } from './gridGround';
+import { MADE } from './terrain';
+import * as land from '../wilds/land';
+import { biomeAt, CAMP, GLADES, HORNS, VOLCANO, WILDS, wildsShoreAt } from '../wilds/land';
 
 /** The ground of the Wilds: the same squares that people walk on, each landscape in its own colours, which nobody would find at home. */
 
@@ -33,15 +36,18 @@ const FIRE = { x: WILDS.x + VOLCANO.x, z: WILDS.z + VOLCANO.z };
 const PIECE = 26;
 
 export function wildsGround(): THREE.BufferGeometry[] {
-  const out: THREE.BufferGeometry[] = [], color = new THREE.Color(), other = new THREE.Color();
+  const color = new THREE.Color(), other = new THREE.Color();
   const shade = (to: THREE.Color, [a, b, c]: THREE.Color[], n: number) => to.copy(a).lerp(n > 0 ? b : c, Math.min(1, Math.abs(n) * 1.3));
-  let grass = 0, holds = 1;
-  const paint = (x: number, y: number, z: number, steep: number, rock: number) => {
+  let grass = 0, holds = 1, stony = 0, made: number = MADE.crag;
+  const paint = (x: number, y: number, z: number, steep: number, rock: number): Ground => {
     const n = noise(x * 0.83 + z * 0.31, z * 1.07 - x * 0.23), slow = noise(x * 0.14 + 9, z * 0.13), dx = x - WILDS.x, dz = z - WILDS.z, k = Math.hypot(dx, dz) / wildsShoreAt(Math.atan2(dx, dz));
-    const biome = biomeAt(x + n * 5, z + slow * 5), dress = DRESS[biome], cliff = steep > 0.8 + n * 0.08;
+    const biome = biomeAt(x + n * 5, z + slow * 5), dress = DRESS[biome], cliff = steep > 0.6 + n * 0.08;
     [grass, holds] = dress.lie;
+    stony = smooth(0.42, 0.78, steep + n * 0.08);
+    made = biome === 'sizzle' ? MADE.strata : biome === 'grumble' ? MADE.ash : MADE.crag;
     if (cliff) {
-      const { layers } = dress, at = y / 2.1 + slow * 0.7 + 40;
+      // The shader adds its blocks or its layers.
+      const { layers } = dress, at = (slow + 1) * 2.4 + y / 9 + 40;
       color.copy(layers[Math.floor(at) % layers.length]).lerp(layers[(Math.floor(at) + 1) % layers.length], 0.25 + n * 0.25);
       grass = 0;
       holds *= 0.3;
@@ -52,7 +58,7 @@ export function wildsGround(): THREE.BufferGeometry[] {
     if (biome === 'grumble' && !cliff && n > 0.84) color.lerp(LAVA[2], 0.55);
     if (biome === 'brrrlands' && y > 26 && !(steep > 1.7)) color.lerp(SNOW, 0.8);
     const crater = Math.hypot(x - FIRE.x, z - FIRE.z);
-    if (crater < VOLCANO.crater + 3) { shade(color, LAVA, n); grass = holds = 0; }
+    if (crater < VOLCANO.crater + 3) { shade(color, LAVA, n); grass = holds = stony = 0; made = MADE.plain; }
     if (HORNS.some((h) => Math.hypot(dx - h.x, dz - h.z) < h.r * 0.55) && steep < 1.9) color.lerp(SNOW, 0.7);
     // Trodden by hooves, claws and paws.
     for (const g of GLADES) {
@@ -60,6 +66,8 @@ export function wildsGround(): THREE.BufferGeometry[] {
       if (d > 22) continue;
       color.lerp(shade(other, DRESS[g.biome].glade, n + 0.3 * Math.sin(d * 1.1)), 1 - smooth(14.5, 19, d + n * 1.5));
       grass *= smooth(8, 18, d);
+      // Their floor in the snow is ice.
+      if (g.biome === 'brrrlands' && d < 16.5 + n) { made = MADE.plain; holds = 0.3; }
     }
     const camp = 1 - smooth(CAMP.r - 4, CAMP.r + 5, Math.hypot(x - CAMP.x, z - CAMP.z) + n * 3);
     if (camp) { color.lerp(shade(other, CAMP_FLOOR, n), camp); grass = Math.max(grass, camp * 0.9); }
@@ -70,28 +78,7 @@ export function wildsGround(): THREE.BufferGeometry[] {
       color.lerp(biome === 'grumble' ? DRESS.grumble.layers[2] : WET_SAND, smooth(0.95, 0.985, k));
       holds *= 1 - smooth(0.95, 1, k);
     }
+    return { color, grass, holds, stony, made };
   };
-  for (let pj = 0; pj < SIDE; pj += PIECE) for (let pi = 0; pi < SIDE; pi += PIECE) {
-    const positions: number[] = [], colors: number[] = [], lies: number[] = [];
-    const triangle = (...corners: [number, number][]) => {
-      const p = corners.map(([i, j]) => [cornerX(i), heights[j * CORNERS + i], cornerZ(j)]), mid = (a: number) => (p[0][a] + p[1][a] + p[2][a]) / 3;
-      if (Math.max(p[0][1], p[1][1], p[2][1]) < -5.5) return;
-      const [a, b, c] = p, nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      paint(mid(0), mid(1), mid(2), Math.hypot(nx, nz) / (CELL * CELL), Math.min(...corners.map(([i, j]) => rocks[j * CORNERS + i])));
-      for (const q of p) { positions.push(...q); colors.push(color.r, color.g, color.b); lies.push(grass, holds); }
-    };
-    for (let j = pj; j < Math.min(SIDE, pj + PIECE); j++) for (let i = pi; i < Math.min(SIDE, pi + PIECE); i++) {
-      // The same diagonals as in wildsHeight.
-      if (odd(i, j)) { triangle([i, j], [i, j + 1], [i + 1, j]); triangle([i + 1, j], [i, j + 1], [i + 1, j + 1]); }
-      else { triangle([i, j], [i, j + 1], [i + 1, j + 1]); triangle([i, j], [i + 1, j + 1], [i + 1, j]); }
-    }
-    if (!positions.length) continue;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
-    g.computeVertexNormals();
-    out.push(g);
-  }
-  return out;
+  return gridGround(land, PIECE, paint);
 }

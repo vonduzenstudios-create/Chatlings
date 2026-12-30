@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
+import { tileTexture } from '../../models/fine/material';
+import { TILE, TILE_SIZE } from '../../models/fine/tiles';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { royaleGround } from './royaleGround';
@@ -40,6 +42,19 @@ const C = (hex: string) => new THREE.Color(hex);
 const GRASSES = [C('#7fb25f'), C('#93c06c'), C('#6fa557')];
 /** How well snow stays on each kind of ground. Anything else in this file holds it like a pavement. */
 const HOLDS: Record<string, number> = { grass: 1.35, sand: 1, '#73777d': 0.52, '#efe8d2': 0.45, '#978d7c': 1, '#63493a': 0.5, '#c5cace': 0.1, '#8f9499': 0, '#8b6f52': 0.6, '#b08d5f': 0.62, '#c4684a': 0.5, '#f1e6d2': 0.45 };
+/** What the ground is made of, for how it looks from close by. `ground` is grass, or sand where `lie` says that there is no grass. */
+/** `crag`, `strata` and `ash` are ground with rock in its own colours: in broken blocks, in level layers, and in blocks out of cinders. */
+export const MADE = { ground: 0, rock: 1, plain: 2, asphalt: 3, chalk: 4, stone: 5, slabs: 6, flags: 7, setts: 8, soil: 9, wood: 10, sand: 11, lawn: 12, crag: 13, strata: 14, ash: 15 } as const;
+const MADE_OF: Record<string, number> = {
+  '#73777d': MADE.asphalt, '#c4684a': MADE.asphalt, '#efe8d2': MADE.chalk, '#f1e6d2': MADE.chalk, '#fffaf0': MADE.chalk, '#2b3138': MADE.chalk,
+  '#c9c1ae': MADE.slabs, '#e6d8b8': MADE.slabs, '#d9ccb0': MADE.slabs, '#cbb68a': MADE.slabs, '#d9c69c': MADE.slabs,
+  '#cdb98f': MADE.flags, '#d6c59d': MADE.flags, '#3d8a8c': MADE.setts, '#f6efdb': MADE.setts, '#eadcb6': MADE.setts, '#e08a6a': MADE.setts,
+  '#b08d5f': MADE.soil, '#978d7c': MADE.soil, '#cfa851': MADE.soil, '#c79d4a': MADE.soil, '#8b6f52': MADE.wood, '#63493a': MADE.wood, '#b98f5f': MADE.wood,
+  '#e2bd7c': MADE.sand, '#d0a563': MADE.sand, '#cfa765': MADE.sand, '#d9c08e': MADE.sand, '#c4a873': MADE.sand, '#86bf62': MADE.lawn, '#75ad54': MADE.lawn,
+  // The trails in the Wilds: see wildsGround.ts.
+  '#d2b277': MADE.soil, '#a9c9dc': MADE.sand, '#a98a74': MADE.soil, '#c9b26c': MADE.soil, '#fbe3b0': MADE.sand, '#cdbff2': MADE.soil,
+  '#c5cace': MADE.plain, '#8f9499': MADE.plain, '#b8463c': MADE.plain, '#fbf7ea': MADE.plain, '#f2bb3f': MADE.plain,
+};
 /** The mown run of the cheese roll, with some room for its edges. */
 const VERGE = HILL.half + 4;
 const HILLSIDE = C('#5f9358');
@@ -71,11 +86,11 @@ function ground(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
-  const cheeses: number[] = [], slopes: number[] = [];
+  const cheeses: number[] = [], slopes: number[] = [], softs: number[] = [], made: number[] = [], stony: number[] = [];
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
-  let rock = 0, cheese = 0;
+  let rock = 0, cheese = 0, /** How much of the ground is the mountain of the Frozen Crown. */ slate = 0;
   /**
    * Where on the run of the cheese roll a point is: metres down it, how far inside a strip of twice `VERGE` metres, and how the ground
    * slopes there. The shader needs it for a smooth lawn with straight stripes.
@@ -109,11 +124,14 @@ function ground(): THREE.BufferGeometry {
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
     rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
-    color.lerp(this_.copy(ROCKS[0]).lerp(n > 0 ? ROCKS[1] : ROCKS[2], Math.abs(noise(x * 7, z * 7))), rock);
+    // The shader paints the rock itself, with its cracks and ragged edges.
     // Cheese instead of rock. The shader paints it, with its layers and holes.
     const made = z > -140 ? 0 : cheesiness(x, z);
     cheese = made * Math.max(rock, smooth(0.5, 0.75, steep));
-    color.lerp(SNOW_CAP, smooth(56, 64, h + n * 9 - steep * 5) * (1 - made));
+    const cap = smooth(56, 64, h + n * 9 - steep * 5) * (1 - made);
+    color.lerp(SNOW_CAP, cap);
+    rock *= 1 - cap;
+    slate = 0;
     color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
     color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
     // The coast in the east.
@@ -128,6 +146,7 @@ function ground(): THREE.BufferGeometry {
       if (crown.r < 63.5) this_.copy(SLATES[1]).lerp(BLUE_ICE, 0.25);
       color.lerp(this_, ice);
       rock = lerp(rock, 0.55 + bare * 0.45, ice);
+      slate = ice;
     }
     const hill = hillAt(x, z);
     if (!hill || hill.s < -HILL.back - 4 || hill.s > HILL.end + 4) return;
@@ -140,17 +159,36 @@ function ground(): THREE.BufferGeometry {
   const this_ = new THREE.Color();
   const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
   const triangle = (steep: number, ...corners: number[][]) => {
-    // One colour per triangle gives the ground its cut-paper look.
+    // The Frozen Crown and the cheese have one colour for each triangle, which makes them look chiselled. Everything else is soft.
     paint((corners[0][0] + corners[1][0] + corners[2][0]) / 3, (corners[0][2] + corners[1][2] + corners[2][2]) / 3, steep);
+    const [r, g, b] = [color.r, color.g, color.b], own = rock, hard = Math.max(slate > 0.2 ? 1 : 0, cheese), white = slate > 0.2;
     for (const [x, y, z] of corners) {
       positions.push(x, y, z);
-      colors.push(color.r, color.g, color.b);
+      const here = hard < 0.3 ? cornerAt(x, z) : null, soft = 1 - smooth(0.05, 0.3, hard);
+      rock = here ? here[6] : own;
+      if (here) colors.push(here[0], here[1], here[2]); else colors.push(r, g, b);
+      if (here) softs.push(here[3] * soft, here[4] * soft, here[5] * soft); else softs.push(0, 0, 0);
+      made.push(white ? MADE.rock : MADE.ground);
+      stony.push(white || cheese > 0.05 ? 0 : rock);
       const [down, inside, east, south] = onRun(x, z);
       cheeses.push(cheese, down, inside);
       slopes.push(east, south);
       const [grass, holds] = lieAt(x, z);
-      lies.push(grass * (1 - rock), holds * (1 - rock * 0.25));
+      lies.push(grass * (1 - rock), holds * (1 - rock * 0.37));
     }
+  };
+  /** The colour of the ground in one corner, and which way it faces there. */
+  const corner_ = new Map<number, number[]>();
+  const cornerAt = (x: number, z: number) => {
+    const key = Math.round(x * 50) * 1e6 + Math.round(z * 50);
+    let c = corner_.get(key);
+    if (!c) {
+      const kept = [rock, cheese, slate], east = (groundHeight(x + 1.2, z) - groundHeight(x - 1.2, z)) / 2.4, south = (groundHeight(x, z + 1.2) - groundHeight(x, z - 1.2)) / 2.4, l = Math.hypot(east, 1, south);
+      paint(x, z, Math.hypot(east, south));
+      corner_.set(key, (c = [color.r, color.g, color.b, -east / l, 1 / l, -south / l, rock]));
+      [rock, cheese, slate] = kept;
+    }
+    return c;
   };
   /** Corners in the order (x0, z0), (x1, z0), (x0, z1), (x1, z1). */
   const square = (odd: boolean, a: number[], b: number[], c: number[], d: number[]) => {
@@ -202,6 +240,9 @@ function ground(): THREE.BufferGeometry {
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
   g.setAttribute('cheese', new THREE.Float32BufferAttribute(cheeses, 3));
   g.setAttribute('slope', new THREE.Float32BufferAttribute(slopes, 2));
+  g.setAttribute('soft', new THREE.Float32BufferAttribute(softs, 3));
+  g.setAttribute('made', new THREE.Float32BufferAttribute(made, 1));
+  g.setAttribute('stony', new THREE.Float32BufferAttribute(stony, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -215,6 +256,7 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
+  const softs: number[] = [], stony: number[] = [];
   const color = new THREE.Color();
   const point = (i: number, j: number) => {
     // Every other ring is turned by half a step, which makes neater triangles.
@@ -223,16 +265,28 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   };
   const triangle = (...corners: (readonly [number, number])[]) => {
     if (corners.every(([x, z]) => Math.hypot(x - island.x, z - island.z) < covered)) return;
-    const x = (corners[0][0] + corners[1][0] + corners[2][0]) / 3, z = (corners[0][1] + corners[1][1] + corners[2][1]) / 3;
-    const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
-    color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
-    color.lerp(SAND, smooth(beach, beach + 0.06, k + n * 0.02));
-    color.lerp(WET_SAND, smooth(0.95, 1, k));
-    for (const [px, pz] of corners) {
-      positions.push(px, island.heightAt(px, pz), pz);
-      colors.push(color.r, color.g, color.b);
-      lies.push(...lie(smooth(beach, beach + 0.06, k + n * 0.02), smooth(0.95, 1, k)));
+    for (const corner of corners) {
+      const [x, z] = corner, c = cornerAt(corner);
+      positions.push(x, c[0], z);
+      colors.push(c[1], c[2], c[3]);
+      lies.push(c[4], c[5]);
+      softs.push(c[6], c[7], c[8]);
+      stony.push(c[9]);
     }
+  };
+  /** Everything belongs to the corners, so that grass, sand and rock run into each other softly. */
+  const known = new Map<number, number[]>();
+  const cornerAt = ([x, z]: readonly [number, number]) => {
+    const key = Math.round((x - island.x) * 50) * 1e6 + Math.round((z - island.z) * 50);
+    let c = known.get(key);
+    if (!c) {
+      const n = noise(x * 3.1, z * 3.1), k = Math.hypot(x - island.x, z - island.z) / island.shoreAt(Math.atan2(x - island.x, z - island.z));
+      const east = (island.heightAt(x + 1.2, z) - island.heightAt(x - 1.2, z)) / 2.4, south = (island.heightAt(x, z + 1.2) - island.heightAt(x, z - 1.2)) / 2.4, l = Math.hypot(east, 1, south);
+      const sand = smooth(beach, beach + 0.06, k + n * 0.02), rock = smooth(0.62, 0.95, Math.hypot(east, south) + n * 0.1) * (1 - sand), [grass, holds] = lie(sand, smooth(0.95, 1, k));
+      color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n)).lerp(SAND, sand).lerp(WET_SAND, smooth(0.95, 1, k));
+      known.set(key, (c = [island.heightAt(x, z), color.r, color.g, color.b, grass * (1 - rock), holds * (1 - rock * 0.37), -east / l, 1 / l, -south / l, rock]));
+    }
+    return c;
   };
   for (let i = 1; i < RINGS.length; i++) for (let j = 0; j < AROUND; j++) {
     const shift = i % 2 ? 0 : 1;
@@ -245,6 +299,8 @@ function islandGround(island: { x: number; z: number; r: number } & Pick<Island,
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+  g.setAttribute('soft', new THREE.Float32BufferAttribute(softs, 3));
+  g.setAttribute('stony', new THREE.Float32BufferAttribute(stony, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -318,6 +374,7 @@ class Paint {
     const lie = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) lie[i * 2 + 1] = HOLDS[hex] ?? 0.85;
     flat.setAttribute('lie', new THREE.BufferAttribute(lie, 2));
+    flat.setAttribute('made', new THREE.BufferAttribute(new Float32Array(n).fill(MADE_OF[hex] ?? MADE.stone), 1));
     this.parts.push(flat);
   }
 
@@ -371,8 +428,10 @@ const DIRT = '#b08d5f';
 function trails(tracks: readonly Track[]): THREE.BufferGeometry {
   const p = new Paint();
   for (const { points, width } of tracks) {
-    const { x, z } = points[points.length >> 1];
-    p.ribbon(new Curve(points).points, width, 0.005, inWilds(z) ? trailColor(x, z) : DIRT, width * 0.2);
+    const { x, z } = points[points.length >> 1], line = new Curve(points).points;
+    // In the Wilds they lie on every bump, and have the colours of their landscape.
+    if (inWilds(z)) p.ribbon(line.map((q) => ({ ...q, y: groundHeight(q.x, q.z) + 0.06 })), width, 0.005, trailColor(x, z), width * 0.2);
+    else p.ribbon(line, width, 0.005, DIRT, width * 0.2);
   }
   return p.join();
 }
@@ -650,14 +709,109 @@ const CHEESE_HOLES = /* glsl */ `
         return found;
       }`;
 
+/** The look of every kind of ground from close by. `tilt` is how its small bumps lean to the east and south. */
+const tileAt = (name: keyof typeof TILE, at: string, grow = 1) => `texture(tTiles, vec3(${at} / ${(TILE_SIZE[TILE[name]] * grow).toFixed(3)}, ${TILE[name]}.))`;
+const SURFACES = /* glsl */ `
+      /** Slabs in rows, every other one moved by half. Gives the shade, with x and y the lean of their worn edges. */
+      vec3 slabsAt(vec2 p, vec2 size, float gap, float vary) {
+        float row = floor(p.y / size.y), x = p.x / size.x + mod(row, 2.) * .5;
+        vec2 cell = vec2(floor(x), row), in_ = vec2(fract(x), fract(p.y / size.y)), to = (.5 - abs(in_ - .5)) * size;
+        float wide = max(fwidth(p.x), fwidth(p.y)), near = clamp(gap * 5. / wide - .4, 0., 1.);
+        vec2 edge = 1. - smoothstep(vec2(gap), vec2(gap * 3. + wide), to);
+        float joint = 1. - smoothstep(gap, gap + .01 + wide, min(to.x, to.y));
+        return vec3(sign(in_ - .5) * edge * .5 * near * (1. - joint), (1. + (dice(cell + 3.) - .5) * vary) * (1. - joint * .34 * near));
+      }
+      /** Broken rock: how the face of a block leans, its shade, and how far it is to the nearest crack. */
+      vec4 blocksAt(vec2 p) {
+        vec2 i = floor(p), f = fract(p), own = vec2(0.);
+        float first = 9., second = 9.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(x, y), c = i + g, d = g + .15 + .7 * vec2(dice(c), dice(c + 17.3)) - f;
+          float l = dot(d, d);
+          if (l < first) { second = first; first = l; own = c; } else second = min(second, l);
+        }
+        return vec4(dice(own + 5.1) - .5, dice(own + 9.7) - .5, dice(own + 2.3), sqrt(second) - sqrt(first));
+      }
+      vec3 surface(vec3 color, vec2 place, inout vec2 tilt) {
+        int kind = int(vMade + .5);
+        vec4 t;
+        float bumps = 1.6;
+        if (kind == ${MADE.ground} || kind >= ${MADE.lawn}) {
+          float green = kind == ${MADE.lawn} ? 1. : vLie.x;
+          t = vec4(.5);
+          if (green > .02) {
+            // Two sizes of it, turned, so that no pattern shows.
+            vec4 one = ${tileAt('grass', 'place')}, two = ${tileAt('grass', 'mat2(.8, .6, -.6, .8) * place', 2.7)};
+            float far = cloudy(place * .06), patch_ = cloudy(place * .31 + 40.);
+            t = mix(one, two, .25 + .35 * patch_);
+            color *= mix(vec3(1.), mix(vec3(.9, .95, .86), vec3(1.1, 1.06, .98), far) * mix(.93, 1.06, patch_), green);
+          }
+          if (green < .98 && vStony < .7) t = mix(kind == ${MADE.ash} ? ${tileAt('soil', 'place', 1.6)} : ${tileAt('sand', 'place')}, t, clamp(green + vStony * 2., 0., 1.));
+          // Rock comes through where it is steep, in large broken blocks.
+          float edge = vStony + (cloudy(place * .55) - .5) * .5 + (cloudy(place * 2.6) - .5) * .22, stone = smoothstep(.36, .46, edge);
+          if (stone > 0.) {
+            // Seen from above, but pulled along by the height, so that steep walls have blocks as well.
+            vec2 wall = place * 1.2 + vSpot.y * vec2(.55, -.75);
+            wall += vec2(cloudy(wall * .5), cloudy(wall * .45 + 30.)) * 1.8;
+            vec4 big = blocksAt(wall / vec2(4.4, 3.)), small = blocksAt(wall / vec2(1.5, 1.05) + 40.);
+            float wide = max(fwidth(wall.x), fwidth(wall.y));
+            vec4 grain = ${tileAt('stone', 'wall', 2.2)};
+            vec3 bare = mix(vec3(${ROCKS[2].toArray().map((v) => v.toFixed(4)).join()}), vec3(${ROCKS[1].toArray().map((v) => v.toFixed(4)).join()}), cloudy(place * .13 + 80.));
+            if (kind >= ${MADE.crag}) bare = color * 1.12;
+            if (kind == ${MADE.strata}) {
+              // Layers that lie almost level, thick and thin, with a step where the softer ones have worn away.
+              float layer = vSpot.y * .62 + sin(place.x * .07 + place.y * .05) * .7 + cloudy(place * .16) * 1.1, step_ = fract(layer), fine_ = fract(layer * 3.3), thin = fwidth(layer);
+              bare *= (.74 + .44 * dice(vec2(floor(layer), 9.))) * (1. - .34 * smoothstep(.1 + thin, .0, step_)) * (1. - .12 * smoothstep(.2, .0, fine_) * clamp(1.3 - thin * 6., 0., 1.));
+              big.xyz = vec3(big.xy * .3, .476); big.w = 1.;
+              small.xyz = vec3(small.xy * .5, .5);
+            }
+            bare *= (.8 + .42 * big.z) * (.9 + .2 * small.z) * (1. - .45 * smoothstep(.07 + wide * .1, .0, big.w)) * (1. - .25 * smoothstep(.09, .0, small.w) * clamp(1.4 - wide * 5., 0., 1.));
+            // Moss in the cracks and dirt where it meets the grass.
+            if (kind < ${MADE.strata}) bare = mix(bare, vec3(.12, .2, .06), .5 * max(vLie.x, kind == ${MADE.crag} ? 0. : 1.) * smoothstep(.6, .8, cloudy(place * .4 + 11.)) * smoothstep(.9, .5, edge));
+            color = mix(color, bare, stone);
+            t = mix(t, vec4(.5, .5, grain.zw), stone);
+            tilt += (big.xy * .75 + small.xy * .4 + (grain.xy - .5) * 1.6) * stone;
+          }
+        } else if (kind == ${MADE.rock}) {
+          // Chiselled, in layers that lie almost level.
+          vec3 n = abs(normalize(cross(dFdx(vSpot), dFdy(vSpot))));
+          vec4 top = ${tileAt('stone', 'place', 3.5)}, side = ${tileAt('stone', '(n.x > n.z ? vSpot.zy : vSpot.xy)', 3.5)};
+          t = mix(side, top, smoothstep(.5, .8, n.y));
+          float layer = vSpot.y * .55 + sin(place.x * .11 + place.y * .07) * .8 + cloudy(place * .3) * .7;
+          color *= mix(1., .9 + .2 * dice(vec2(floor(layer), 9.)) - .16 * smoothstep(.12, .0, fract(layer)), smoothstep(.9, .6, n.y));
+          t.xy = vec2(.5) + (t.xy - .5) * smoothstep(.5, .8, n.y);
+          t.z *= 1.12;
+        } else if (kind == ${MADE.plain}) return color;
+        else if (kind == ${MADE.asphalt}) {
+          t = ${tileAt('asphalt', 'place')};
+          // Darker where it was mended.
+          color *= .94 + .12 * cloudy(place * .17) - .07 * smoothstep(.62, .66, cloudy(place * .24 + 60.));
+        } else if (kind == ${MADE.chalk}) {
+          t = ${tileAt('asphalt', 'place')};
+          color *= 1. - .3 * smoothstep(.55, .75, cloudy(place * 5.) * .6 + t.z * .6);
+        } else if (kind == ${MADE.soil}) t = ${tileAt('soil', 'place')};
+        else if (kind == ${MADE.sand}) t = ${tileAt('sand', 'place')};
+        else if (kind == ${MADE.wood}) t = ${tileAt('wood', 'place.yx')}.yxzw;
+        else {
+          t = ${tileAt('stone', 'place', 1.4)};
+          t.z *= 1.1;
+          vec3 slabs = kind == ${MADE.slabs} ? slabsAt(place, vec2(.92, .62), .012, .16) : kind == ${MADE.flags} ? slabsAt(place, vec2(1.32, .84), .014, .2) : kind == ${MADE.setts} ? slabsAt(place, vec2(.34, .24), .01, .2) : vec3(0., 0., 1.);
+          color *= slabs.z;
+          tilt = slabs.xy;
+          bumps = 1.;
+        }
+        tilt += (t.xy - .5) * 2. * bumps;
+        return color * t.z * 2.;
+      }`;
+
 /** Ordinary matt ground that takes snow, puddles and leaves. `lie` says how much of it is grass, and how well snow stays. */
 /** `layer` 1 and up are drawn over flat ground of a lower layer at the same height. */
 function groundMaterial(uniforms: GroundUniforms, layer = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, polygonOffset: layer > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -layer * 3 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = `attribute vec2 lie;\nattribute vec3 cheese;\nattribute vec2 slope;\nvarying vec3 vCheese;\nvarying vec2 vSlope;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvCheese = cheese;\nvSlope = slope;\nvSpot = position;');
+    Object.assign(sh.uniforms, uniforms, { tTiles: tileTexture() });
+    sh.vertexShader = `attribute vec2 lie;\nattribute float made;\nattribute float stony;\nvarying float vStony;\nattribute vec3 soft;\nflat varying float vMade;\nvarying vec3 vSoft;\nattribute vec3 cheese;\nattribute vec2 slope;\nvarying vec3 vCheese;\nvarying vec2 vSlope;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvMade = made;\nvStony = stony;\nvSoft = soft;\nvCheese = cheese;\nvSlope = slope;\nvSpot = position;');
     sh.fragmentShader = /* glsl */ `
       uniform float snow, wet, litter, night;
       uniform vec3 grass, mirror;
@@ -665,17 +819,24 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
       varying vec3 vCheese;
       varying vec2 vSlope;
       varying vec3 vSpot;
+      flat varying float vMade;
+      varying float vStony;
+      varying vec3 vSoft;
+      uniform highp sampler2DArray tTiles;
       float dice(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float cloudy(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y);
       }
       ${CHEESE_HOLES}
+      ${SURFACES}
       ${sh.fragmentShader}`
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 place = vSpot.xz + 500.;
         float rough = cloudy(place * .55) * .65 + cloudy(place * 2.1) * .35;
         diffuseColor.rgb *= mix(vec3(1.), grass, vLie.x);
+        vec2 tilt = vec2(0.);
+        diffuseColor.rgb = surface(diffuseColor.rgb, place, tilt);
         // Stripes across the run, eight metres each, with their edges just a little uneven.
         if (vCheese.z > 1.) {
           float along = vCheese.y / 16. + (rough - .5) * .012, soft = fwidth(vCheese.y) / 16. + .002;
@@ -714,7 +875,7 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
       // Holes are hollow, so they catch the light on their lower half.
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vCheese.z > 0.) normal = normalize(mix(normal, normalize((viewMatrix * vec4(-vSlope.x, 1., -vSlope.y, 0.)).xyz), smoothstep(0., 2.5, vCheese.z)));\nif (hole.w > 0.) normal = normalize(normal * (.25 + hole.w) - (viewMatrix * vec4(hole.xyz, 0.)).xyz * 1.5);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat round_ = dot(vSoft, vSoft);\nif (round_ > .01) normal = normalize(mix(normal, (viewMatrix * vec4(normalize(vSoft), 0.)).xyz, min(1., sqrt(round_))));\nnormal = normalize(normal - (viewMatrix * vec4(tilt.x, 0., tilt.y, 0.)).xyz * (1. - white * .7) * (1. - puddle));\nif (vCheese.z > 0.) normal = normalize(mix(normal, normalize((viewMatrix * vec4(-vSlope.x, 1., -vSlope.y, 0.)).xyz), smoothstep(0., 2.5, vCheese.z)));\nif (hole.w > 0.) normal = normalize(normal * (.25 + hole.w) - (viewMatrix * vec4(hole.xyz, 0.)).xyz * 1.5);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .44, .09) * lamp * 1.35;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .45, wet * .7 * (1. - white));')
       .replace('#include <opaque_fragment>', /* glsl */ `

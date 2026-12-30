@@ -3,18 +3,22 @@ import type { Field, FieldClimate, PlaceOptions } from '../../shared';
 import { MODELS, type ModelId } from '../catalogue';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
+import { fineMaterials } from '../fine/material';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { Growing } from './growing';
 import { bareness, leafColor } from './foliage';
+import { TILE } from '../fine/tiles';
 import { RECIPES } from './registry';
+import { Structure } from './structure';
 
 /** One shape at three levels of detail, each built the first time it is needed. */
 class Shape {
   private batches: (Batch | undefined)[] = [];
   private radii = 0;
+  private leafy: boolean;
   readonly centreY: number;
   readonly radius: number;
   /** How many there have been. */
@@ -25,11 +29,12 @@ class Shape {
     this.centreY = m.h / 2;
     this.radius = Math.hypot(m.w, m.d, m.h) / 2 + 0.3;
     this.radii = this.radius;
+    this.leafy = RECIPES[id].made?.primary === TILE.leaf;
   }
   batch(lod: Lod): Batch {
     let b = this.batches[lod];
     if (!b) {
-      b = new Batch(buildModel(this.id, this.variant, lod), this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both', Math.max(16, this.uses));
+      b = new Batch(buildModel(this.id, this.variant, lod), lod === 2 ? this.field.farMaterials : this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both', Math.max(16, this.uses));
       b.introduce(NOBODY);
       b.mesh.name = `${this.id}_${this.variant}_${lod}`;
       this.batches[lod] = b;
@@ -40,7 +45,9 @@ class Shape {
   }
   /** How far away each level of detail holds up, bigger things for longer. */
   lodAt(distance: number): Lod {
-    return distance < 14 + this.radii * 5 ? 0 : distance < 50 + this.radii * 14 ? 1 : 2;
+    // Every leaf of a tree is a shape of its own, so big trees change sooner. Small ones have few enough.
+    const k = !this.leafy ? 1 : this.radii > 3.2 ? 0.6 : 1.8;
+    return distance < 14 + this.radii * 5 * k ? 0 : distance < 50 + this.radii * 14 * k ? 1 : 2;
   }
 }
 
@@ -57,7 +64,7 @@ class Unfinished extends Shape {
     if (!b) {
       const shape = buildModel(this.id, this.variant, lod), { min, max } = shape.boundingBox!;
       const g = (this.grown[lod] = new Growing(shape, min.y, max.y));
-      b = this.made[lod] = new Batch(g.geometry, this.within.materials, 'both', 1);
+      b = this.made[lod] = new Batch(g.geometry, lod === 2 ? this.within.farMaterials : this.within.materials, 'both', 1);
       b.introduce(NOBODY);
       this.within.object.add(b.mesh);
       this.within.live.push(b);
@@ -84,7 +91,8 @@ const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tre
 
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {
-  const s = new Sculpt(lod);
+  // From afar nobody can tell what it is made of.
+  const s = lod === 2 ? new Sculpt(lod) : new Structure(lod, RECIPES[id].made, Math.max(MODELS[id].w, MODELS[id].h));
   RECIPES[id].build(s, variant);
   return s.build();
 }
@@ -93,6 +101,7 @@ export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.Buffer
 export class WorldField implements Field {
   readonly object = new THREE.Group();
   readonly materials: MaterialSet;
+  readonly farMaterials: MaterialSet;
   /** @internal */ readonly live: Batch[] = [];
 
   private move_ = new DataTable(WORLD_MOVE_CELLS);
@@ -110,7 +119,8 @@ export class WorldField implements Field {
   constructor() {
     this.object.name = 'field';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.move_.uniform, tLook: this.look.uniform, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.15 } };
-    this.materials = makeMaterials('world', this.uniforms);
+    this.materials = fineMaterials('world', this.uniforms);
+    this.farMaterials = makeMaterials('world', this.uniforms);
     this.move_.set(NOBODY, 0, 0, -5000, 0, 0);
   }
 

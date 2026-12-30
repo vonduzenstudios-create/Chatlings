@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
-import type { Clip, FigureLook, Models } from '../../shared';
+import type { Clearing, Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
 import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
@@ -33,7 +33,8 @@ import { Stretchers } from './stretchers';
 import { WeatherView } from './weather';
 import { WoodlandView } from './woodland';
 
-export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera }
+/** `clearing` is what people may not stand in the way of. */
+export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera; clearing: Clearing }
 
 /** Metres per second that match each way of walking at its normal speed. */
 const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3 };
@@ -269,7 +270,7 @@ export class Stage {
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);
-    for (const { element, camera } of views) {
+    for (const { element, camera, clearing } of views) {
       const r = element.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
       const y = box.bottom - r.bottom;
@@ -283,7 +284,7 @@ export class Stage {
       this.fightLight.follow(camera.position, camera.getWorldDirection(AHEAD));
       this.games.prepare(camera, r.height * ratio);
       this.models.field.prepare(camera, r.height * ratio);
-      this.models.crowd.prepare(camera, r.height * ratio);
+      this.models.crowd.prepare(camera, r.height * ratio, clearing);
       this.models.animals.prepare(camera, r.height * ratio);
       this.dog.prepare(camera);
       this.audience.prepare(camera);

@@ -40,6 +40,12 @@ export function onBus(b: BusPlace, p: Vec3): Vec3 {
   return { x: b.x + p.x * cos + p.z * sin, y: b.y + p.y + p.z * b.climb, z: b.z - p.x * sin + p.z * cos };
 }
 
+/** Where somebody upstairs is, or for seat -1 somebody inside. */
+export function seatedOnBus(trip: Trip | null, bus: number, seat: number, time: number): Vec3 & { yaw: number } {
+  const at = busAt(trip, bus, time), s = seat < 0 ? { x: 0, y: 1, z: 0 } : SEATS[seat];
+  return { ...onBus(at, { x: s.x, y: s.y - SEAT, z: s.z }), yaw: at.yaw };
+}
+
 export class Buses {
   trip: Trip | null = null;
   /** Who sits where upstairs, on each bus. */
@@ -141,9 +147,8 @@ export class Buses {
   }
 
   private carry(p: Player) {
-    const b = p.bus!, at = busAt(this.trip, b.bus, this.host.time), s = b.seat < 0 ? { x: 0, y: 1, z: 0 } : SEATS[b.seat];
-    const { x, y, z } = onBus(at, { x: s.x, y: s.y - SEAT, z: s.z });
-    this.host.put(p, x, y, z, at.yaw);
+    const { x, y, z, yaw } = seatedOnBus(this.trip, p.bus!.bus, p.bus!.seat, this.host.time);
+    this.host.put(p, x, y, z, yaw);
   }
 
   /** Moves somebody on along their journey. True once it is over: they are at their place for the event, or back in town. */

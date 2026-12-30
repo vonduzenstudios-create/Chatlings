@@ -47,8 +47,8 @@ interface Line {
   now(time: number, i: number): { at: StopId | null; left: number };
   /** Seconds from the other stop to this one. */
   ride(to: StopId): number;
-  /** Where somebody is on board. */
-  seat(c: Character, time: number, i: number, seat: number): Vec3 & { yaw: number };
+  /** Where somebody is on board. Whoever is inside sits somewhere by their id. */
+  seat(id: number, time: number, i: number, seat: number): Vec3 & { yaw: number };
   waits(stop: StopId, r: Rng): Vec3;
   getsOff(stop: StopId, c: Character, r: Rng): Vec3;
 }
@@ -59,8 +59,8 @@ const LINES: Record<LineId, Line> = {
     standsAt: (stop, time) => trainIn(stop as RailStop, time),
     now: trainAt,
     ride: (to) => RIDE[to as RailStop],
-    seat(c, time, i, seat) {
-      const s = seat < 0 ? { car: CLOSED[c.id % CLOSED.length], x: 0, y: 0.96 + SEAT, z: (c.id % 7) - 3 } : CARRIAGE_SEATS[seat];
+    seat(id, time, i, seat) {
+      const s = seat < 0 ? { car: CLOSED[id % CLOSED.length], x: 0, y: 0.96 + SEAT, z: (id % 7) - 3 } : CARRIAGE_SEATS[seat];
       const car = carAt(trainAt(time, i).s, s.car);
       return { ...seated(car, s), yaw: car.yaw };
     },
@@ -80,7 +80,7 @@ const LINES: Record<LineId, Line> = {
     standsAt: (stop, time) => rayIn(stop as RayStop, time),
     now: rayAt,
     ride: (to) => FLIGHT_TIME[to as RayStop],
-    seat(_c, time, i, seat) {
+    seat(_id, time, i, seat) {
       const ray = rayPlace(rayAt(time, i).s);
       return { ...seated({ ...ray, y: ray.y - RAIL_TOP }, seat < 0 ? SKY_RAY.howdah : SKY_RAY.seats[seat]), yaw: ray.yaw };
     },
@@ -101,6 +101,9 @@ function seated(car: Vec3 & { yaw: number; climb: number }, s: Vec3): Vec3 {
   const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw);
   return { x: car.x + s.x * cos + s.z * sin, y: car.y + RAIL_TOP + s.y - SEAT + s.z * car.climb, z: car.z - s.x * sin + s.z * cos };
 }
+
+/** Where somebody in one of the seats that show is. */
+export const seatedOn = (line: LineId, i: number, seat: number, time: number) => LINES[line].seat(0, time, i, seat);
 
 export class Riders {
   /** Who sits where, on each train and each ray. */
@@ -133,7 +136,7 @@ export class Riders {
     c.queues = false;
     c.pace = 1;
     if (ride.phase === 'wait') this.wait(c, ride, dt, time);
-    if (ride.phase === 'board' && this.go(c, line.seat(c, time, ride.train, ride.seat), dt)) {
+    if (ride.phase === 'board' && this.go(c, line.seat(c.id, time, ride.train, ride.seat), dt)) {
       ride.phase = 'aboard';
       // They get off one after another.
       ride.at = time + line.now(time, ride.train).left + line.ride(ride.to) + 0.3 + this.r() * 5;
@@ -188,7 +191,7 @@ export class Riders {
   }
 
   private carry(c: Character, ride: Ride, time: number) {
-    const p = LINES[ride.line].seat(c, time, ride.train, ride.seat);
+    const p = LINES[ride.line].seat(c.id, time, ride.train, ride.seat);
     [c.baseX, c.baseY, c.baseZ, c.heading, c.moving] = [p.x, p.y, p.z, p.yaw, false];
   }
 

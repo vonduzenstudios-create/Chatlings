@@ -1,6 +1,9 @@
+import { Fine } from '../fine/fine';
+import { TILE } from '../fine/tiles';
 import { C, darker, lighter, primary, metal, pulse } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
+import type { Paint } from '../kit/paint';
 
 /** Trees, rocks and plants. `v` picks one of a few shapes, and `primary` is the leaf colour. */
 
@@ -10,6 +13,22 @@ const TAU = Math.PI * 2;
 /** A round clump of leaves that falls off in winter. */
 function clump(s: Sculpt, x: number, y: number, z: number, r: number | V3, o: Parameters<Sculpt['blob']>[5]) {
   s.shedding([x, y, z], () => s.blob(x, y, z, r, leaf, o));
+}
+
+const unit = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+/** Boughs of needles over the skirt of a pine: R wide at the hem and h high. */
+export function boughs(s: Sculpt, r: () => number, R: number, h: number, paint: Paint, rings = s.fine ? 4 : 2) {
+  if (!(s instanceof Fine)) return;
+  s.of(TILE.leaf, () => {
+    for (let j = 0; j < rings; j++) {
+      const q = j / (rings + 0.6), at = R * (1 - q) ** 0.85, long = R * 0.4 * (1 - q * 0.45) + 0.1, wide = long * (s.fine ? 0.42 : 0.62), n = Math.max(6, Math.round((at * TAU) / (wide * 0.62)));
+      for (let i = 0; i < n; i++) {
+        const a = ((i + (j % 2) * 0.5 + (r() - 0.5) * 0.5) / n) * TAU, x = Math.sin(a), z = Math.cos(a), from = at - long * 0.72, dip = 0.42 + r() * 0.3, out = unit([x, -dip, z]);
+        s.leaf([x * from, q * h + long * 0.42 + (r() - 0.5) * 0.08, z * from], out, unit([x * dip, 1, z * dip]), unit([x, 0.75, z]), long * (0.85 + r() * 0.35), wide, paint);
+      }
+    }
+  });
 }
 
 /** What is left of a tree in winter. In summer all of this is hidden inside the leaves. */
@@ -58,7 +77,8 @@ export function treePine(s: Sculpt, v: number) {
         const k = Math.round(u * pts * 2) % 2 ? 1 : 0.8;
         const rad = R * (1 - t) ** 0.8 * (1 - (1 - k) * (1 - t));
         return [Math.sin(a) * rad, t * 1.25 - (k === 1 ? 0.14 : 0) * (1 - t), Math.cos(a) * rad] as V3;
-      }, leaf, { shade: [0.68, 1.1], back: primary(0.45) }), { rx: (r() - 0.5) * 0.06 });
+      }, s.mid ? primary(0.78) : leaf, { shade: [0.68, 1.1], back: primary(0.45) }), { rx: (r() - 0.5) * 0.06 });
+      s.at(0, y - 0.05, 0, () => boughs(s, r, R * 1.04, 1.25, i % 2 ? leaf : primary(0.88)));
     }
   });
 }
@@ -92,6 +112,14 @@ export function treePalm(s: Sculpt, v: number) {
         const w = Math.sin(Math.min(1, u * 1.15 + 0.08) * Math.PI) * 0.3;
         return [(t - 0.5) * 2 * w, 0.35 * Math.sin(u * 2.2) - droop * u * u * 1.2 - Math.abs(t - 0.5) * w * 1.1, u * L] as V3;
       }, leaf, { back: primary(0.65) }), { ry: a });
+      if (s instanceof Fine) s.at(top[0], top[1], top[2], () => s.of(TILE.leaf, () => {
+        const k = s.fine ? 13 : 6, rib = (u: number): V3 => [0, 0.35 * Math.sin(u * 2.2) - droop * u * u * 1.2, u * L];
+        s.tube([rib(0), rib(0.35), rib(0.7), rib(1)], [0.03, 0.026, 0.02, 0.008], primary(0.8), { seg: 4 });
+        for (let j = 1; j < k; j++) for (const side of [-1, 1]) {
+          const u = j / k, long = (0.2 + 0.42 * Math.sin(Math.min(1, u * 1.1 + 0.12) * Math.PI)) * 1.1, out = unit([side, -0.55, 0.75]);
+          s.leaf([0, 0.35 * Math.sin(u * 2.2) - droop * u * u * 1.2 + 0.02, u * L], out, unit([side * 0.55, 1, 0]), unit([side * 0.4, 1, 0.1]), long, s.fine ? 0.11 : 0.2, j % 2 ? leaf : primary(0.86));
+        }
+      }), { ry: a });
     }
     if (s.mid) for (let i = 0; i < 3; i++) s.ball(top[0] + Math.sin(i * 2.1) * 0.16, top[1] - 0.12, Math.cos(i * 2.1) * 0.16, 0.12, 0x6b4a2c, { seg: 7 });
   });

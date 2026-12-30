@@ -82,7 +82,7 @@ No later event can start while a game is on. So whoever walks somewhere in a gam
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
-**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is. During the fight the main camera stays on the beast and on everybody around it (`holds` in its `GameCamera`), and only the second camera goes to single people. The courses round the beast are in `COURSES` in `camera/games/beast.ts`.
 
 ## The Frozen Crown and the cable car
 
@@ -388,6 +388,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `src/engine/sim/transit.ts` says where each train is at a given time. It is all worked out from the time, so every page sees the same trains, and the cameras can plan ahead.
 - `riders.ts` takes people along: waiting on the platform, getting on, riding and getting off. The seats in the open carriages (`OPEN_CARS`) go first. Everybody else is out of sight in a closed one.
+- The town reports places about ten times a second, and people glide from one to the next a moment late. Whoever sits in something that moves by the time alone would shake in their seat, so `src/engine/carried.ts` tells the page which seat they have on a train, a bus or a cable car, and the page works out where that is. Something new that carries people belongs in there.
 - Somebody who gets another order on board carries on from the next station.
 - Paths know the ride as a link with `rail: true`, whose cost stands for the time it takes, waiting included.
 - Whoever has a medal to show lets trains go by until the cameras have been to them. Whoever is on a train when an event wants them comes down from the sky, as from the mountains.
@@ -414,6 +415,8 @@ When you change any of it:
 - Gardens, lamps and trees in the fields (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
 - `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+- `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
+- Nobody walks through the picture of a fight: whoever comes between the camera and the fighters fades out, in that picture only. `src/models/people/clearing.ts` has the sums, `clearing` in `director.ts` says for which shots. It works for street fights, mob battles and arena battles.
 - **Wide shots come by themselves** (`src/engine/camera/vistas.ts`): every plot in `plots.ts` that is at least about 17 m from its middle to its edge gets shots from all round it, from far above and on the way from its neighbours, and so does every island in `venues.ts`. They keep clear of whatever stands there now. A flight in `aerials.ts` is only needed for something that should be seen in one special way.
 - Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
 
@@ -563,6 +566,24 @@ Heads, hands and people's own clothes are detailed models that take minutes to w
 - Something that goes round the waist or the shins, over the plain shirt or trousers, belongs in `WAISTS` or `SHINS` in `people/crowd.ts`.
 - People have four levels of detail, by distance: 0 for the few that fill the picture, then 1, 2 and 3. What costs time is the number of different shapes on screen, not the triangles, so everybody with the same head or shirt is drawn at once.
 - Animations close the eyes and move brows and mouths through three bones. Every head has them somewhere else, so the shader moves each around a point of its own (`Motion.own`, `eye` and `lid` in `kit/sculpt.ts`).
+
+## Buildings, trees and things up close
+
+The models in `src/models/world/` are written with plain boxes, tubes and lumps. `world/structure.ts` turns them into something better by itself from close by and from the street; from far away they stay plain.
+
+- **What something is made of** follows from its colour: browns are wood, greys are stone, the game's brick, bark and leaf colours are what they say. The three colours that every copy picks for itself (walls, roof, trim) get theirs from `made` in `world/registry.ts` (`HOUSE`, `TREE`). When a model gets the wrong surface, say so there (`brown`, `grey` and `sand` say what those colours are for this model), or wrap the piece in `s.of(TILE.wood, () => ...)`.
+- **Leaves**: a `blob` in a leaf colour, and every `blob` on a tree, gets real leaves all over it. Bigger models get bigger ones, and leaves inside another lump are left out. `boughs` in `nature.ts` does the same for needles.
+- **Houses**: use `walls`, `gableRoof`, `hipRoof`, `window`, `door` and `chimney` from `parts.ts`. They bring the footing stones, single roof tiles, curtains and bricks.
+- Something that has to light up together with a window goes into `s.behindGlass`. Every window has a number, which has to be the same at every distance.
+- Look at a model with `sheet.world(['house_1', 'tree_oak'])` in the console of `/models.html`. Keep one under about 100,000 triangles from close by and 20,000 from the street.
+
+### The ground
+
+All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), so its details cost no drawing calls.
+
+- **Paving, roads, paths and floors**: a new colour in `Paint` also goes into `MADE_OF`, which says what it is made of (slabs, setts, asphalt, soil, wood, sand...). A colour that isn't listed looks like plain stone.
+- **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
+- The surfaces themselves are layers in `src/models/fine/tiles.ts`. A layer that only the town needs goes into `WORLD_ONLY`, so that the player website doesn't have to make it.
 
 ## Ground rules
 

@@ -9,10 +9,10 @@ const BURLAP = 0xd2ab6c, STRAW = 0xe8c65c, SEAM = 0x6b4a2f, COAT = 0x4d6a7c, LIN
 /** 3 m of hedge and a bit, so that the next piece grows into it. */
 export function hedge(s: Sculpt, v: number) {
   const r = rng(v * 23 + 5), leaf = primary();
-  s.box(0, 0, 0, 3.1, 1.12, 0.78, primary(0.78), { bevel: 0.2 });
+  s.box(0, 0, 0, 3.1, 1.12, 0.78, primary(s.mid ? 0.6 : 0.78), { bevel: 0.2 });
   const n = s.mid ? 6 : 3;
   for (let i = 0; i < n; i++) s.blob(-1.35 + (i / (n - 1)) * 2.7, 0.82 + r() * 0.12, (r() - 0.5) * 0.12, [0.46, 0.5, 0.5], leaf, { seed: v * 7 + i, detail: 1, shade: [0.66, 1.12] });
-  if (s.mid) for (let i = 0; i < 6; i++) s.blob(-1.4 + r() * 2.8, 0.35 + r() * 0.3, (i % 2 ? 1 : -1) * 0.34, 0.3, leaf, { seed: v + i, detail: 1, shade: [0.6, 1] });
+  if (s.mid) for (let i = 0; i < 10; i++) s.blob(-1.35 + Math.floor(i / 2) * 0.675, 0.24 + r() * 0.2, (i % 2 ? 1 : -1) * 0.24, [0.42, 0.36, 0.3], leaf, { seed: v + i, detail: 1, shade: [0.6, 1] });
 }
 
 export function pumpkin(s: Sculpt, v: number) {

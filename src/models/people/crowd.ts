@@ -9,6 +9,7 @@ import { HAT, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, ty
 import type { Lod, Sculpt } from '../kit/sculpt';
 import { farBody, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
+import { NO_CLEARING } from './clearing';
 import { cutFor, seat } from './fit';
 import { BODIES, BUILDS, HEADS, HEIGHTS, withFeatures, type HeadId } from './looks';
 import { motion, type Track } from './motion';
@@ -148,7 +149,7 @@ export class PeopleCrowd implements Crowd {
   /** `finest` is the most detail that anybody is drawn with. */
   constructor(private finest: Level = 0) {
     this.object.name = 'crowd';
-    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture } };
+    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture }, uClear: { value: new THREE.Vector4() }, uClearTo: { value: 0 } };
     this.materials = fineMaterials('people', this.uniforms);
     this.farMaterials = makeMaterials('people', this.uniforms, true);
     this.place.set(NOBODY, 0, 0, -5000, 0, 0);
@@ -361,9 +362,13 @@ export class PeopleCrowd implements Crowd {
     if (p) p.time = seconds;
   }
 
-  /** With no camera, everyone is drawn close up. */
-  /** `pixels` is how tall the picture is on screen: a small picture needs less detail. */
-  prepare(camera?: THREE.Camera, pixels?: number) {
+  /**
+   * With no camera, everyone is drawn close up. `pixels` is how tall the picture is on screen: a small picture needs less detail.
+   * Whoever stands in the clearing isn't drawn in this picture.
+   */
+  prepare(camera?: THREE.Camera, pixels?: number, { x, y, rx, ry, to } = NO_CLEARING) {
+    this.uniforms.uClear!.value.set(x, y, rx, ry);
+    this.uniforms.uClearTo!.value = to;
     if (camera) this.view.set(camera, pixels);
     for (const b of this.live) b.clear();
     const d = this.place.data;

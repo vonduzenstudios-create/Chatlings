@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONES_GLSL, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { BONES_GLSL, fades, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './tiles';
 
 /**
@@ -7,6 +7,9 @@ import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './til
  * shade in corners that is baked into the shapes, light that shines through skin and leaves, and soft edges on cloth.
  */
 let tiles: { value: THREE.Texture } | null = null, chart: { value: THREE.Texture } | null = null;
+
+/** The picture of all surfaces, for others who draw with them. */
+export const tileTexture = () => (tiles ??= { value: makeTiles() });
 
 const SURFACE = /* glsl */ `
 vec3 slopeLoc = vec3( 0. );
@@ -97,7 +100,7 @@ const LIGHTS = /* glsl */ `
 
 function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUniforms, depthOnly: boolean, bump: { value: number }) {
   const people = kind === 'people', place = people ? PEOPLE_PLACE : WORLD_PLACE;
-  tiles ??= { value: makeTiles() };
+  tiles = tileTexture();
   chart ??= { value: makeChart() };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { tTiles: tiles, tChart: chart, uBump: bump });
@@ -107,6 +110,7 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
       return;
     }
+    if (shared.uClear) fades(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <beginnormal_vertex>', `${place}\nvec3 objectNormal = ${people ? 'iTurn * ( bent * ( mTurn * normal ) )' : 'iTurn * ( mTurn * normal )'};
         vFlash = ${people ? 'iBody.y' : '0.'};${people ? STAINED : ''}\n${PAINT}${people ? '' : WEATHER}
@@ -128,7 +132,7 @@ const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.to
       .replace('#include <lights_fragment_end>', LIGHTS)
       .replace('#include <opaque_fragment>', FINISH);
   };
-  m.customProgramCacheKey = () => `fine-${kind}-${depthOnly}`;
+  m.customProgramCacheKey = () => `fine-${kind}-${depthOnly}-${!!shared.uClear}`;
   return m;
 }
 
