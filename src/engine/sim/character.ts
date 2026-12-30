@@ -199,9 +199,9 @@ export interface Character {
   diary: { at: number; text: string; minor: boolean }[];
 }
 
-/** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
 /** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. */
 export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.z);
+/** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */
 export const isAboard = ({ fun, skating }: Character) => (!!skating && skating.stage !== 'wait') || !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');

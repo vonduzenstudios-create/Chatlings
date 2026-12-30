@@ -2329,9 +2329,9 @@ const LONG_LINE = 3;
 /** The share of those hanging around who do it at Whirligig Pier, and the chance that a resident goes on another ride. */
 const TO_PARK = 0.12, ONCE_MORE = 0.45;
 
-/** The two railway stations. */
 /** It is a long way to the Wilds, and nobody wants to miss anything there. */
 const EAGER = 1.7;
+/** Where people wait for trains and sky rays. */
 const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp };
 
 /** Asleep where everybody can see them. */
