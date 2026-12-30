@@ -18,6 +18,10 @@ export type ArmAct =
 /** Seconds that each takes to get there. */
 export const TAKES: Record<ArmAct, number> = { rise: 2.2, sway: 0.9, raise: 0.85, slam: 0.2, reach: 0.65, lift: 0.8, toss: 0.35, sink: 1.6 };
 
+/** Metres thick at the water, and how thick from there (0) to the tip (1). */
+export const ARM_THICK = 1.25;
+export const armRadius = (k: number) => (ARM_THICK / 2) * (1 - k) ** 0.75 + 0.09;
+
 export interface ArmStatus {
   id: number;
   /** Which side of the ship it comes up on, and how far along it, in the ship's own terms. */

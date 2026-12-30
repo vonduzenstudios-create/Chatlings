@@ -14,6 +14,7 @@ import { clearView, makeWorld } from '../sim/world';
 import { beastAt, type BeastFacts } from '../games/beast/moves';
 import { Director } from './director';
 import { openAir } from './rigs';
+import { armsInFront } from './seaShots';
 
 const STEP = 0.1;
 const world = makeWorld();
@@ -559,4 +560,33 @@ it('knows every building of the town from its first shot on, wherever the last p
     if (!openAir(world.blockers, director.mainCamera.position, 0)) inside++;
   }
   expect(inside / shots).toBeLessThan(0.02);
+}, 40_000);
+
+it('keeps the arms of the kraken from standing in front of the camera', () => {
+  const { sim, feed, director } = film(2);
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  sim.sea.expects = 'kraken';
+  for (const command of ['birth', 'sail'] as const) for (let i = 0; i < 8; i++) sim.hear({ userId: `${i}`, name: `Dan${i}`, color: null, command });
+  while (!sim.sea.fight && sim.time < 900) sim.tick(STEP);
+  feed.sync();
+  feed.takeMoments();
+  const { id } = sim.sea.fight!, kinds = new Set<string>(), chart = () => ({ sea: feed.status().sea, time: feed.time });
+  let steps = 0, behind = 0, run = 0, longest = 0;
+  while (sim.sea.fight?.id === id && !sim.sea.fight.done) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const { kind } = director.showing('main');
+    if (!kind.startsWith('sea-') || sim.sea.fight.phase !== 'fight') continue;
+    kinds.add(kind);
+    steps++;
+    const covers = armsInFront(chart, director['ops'][0].pose) > 0.15;
+    run = covers ? run + STEP : 0;
+    if (covers) behind++;
+    longest = Math.max(longest, run);
+  }
+  expect(kinds).toContain('sea-foe');
+  expect(steps).toBeGreaterThan(200);
+  expect(behind / steps).toBeLessThan(0.08);
+  expect(longest).toBeLessThan(1.5);
 }, 40_000);

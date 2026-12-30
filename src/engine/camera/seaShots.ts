@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import { type Hull, HULLS, type ShipType } from '../../models/ships/hulls';
-import { type ArmStatus, armLine, headAt } from '../sea/arms';
-import { type Attitude, onShip, SEA_LEVEL, SLIP } from '../sea/charts';
+import { type ArmAct, armLine, armRadius, headAt } from '../sea/arms';
+import { type Attitude, fromWorld, onShip, SEA_LEVEL, SLIP } from '../sea/charts';
 import { attitudeById, type FightStatus, PIRATE_SHIP, sideBySide } from '../sea/fight';
 import type { Scene, SeaStatus } from '../sea/sea';
 import { attitudeOf, SINKS_IN } from '../sea/ships';
@@ -90,29 +90,61 @@ function sailing(chart: Chart, id: number, fov: number, where: (t: number, type:
 }
 const put = (v: THREE.Vector3, p: Vec3) => v.set(p.x, p.y, p.z);
 
-/** How much of the kraken is between two points on a ship, or around the first of them. */
-function armsBetween(chart: Chart, id: number, eye: Vec3, at: Vec3): number {
-  const { sea: { ships, fight }, time } = chart(), type = ships.find((s) => s.id === id)?.type;
-  if (!type || fight?.ship !== id) return 0;
-  const d = { x: at.x - eye.x, y: at.y - eye.y, z: at.z - eye.z }, l = d.x * d.x + d.y * d.y + d.z * d.z || 1;
-  const hides = (arm: ArmStatus) => {
-    let worst = 0;
-    // Swaying over the deck is what they do most of the time.
-    for (const p of armLine({ ...arm, act: 'sway', at: -99 }, type, time)) {
-      const t = Math.max(0, Math.min(1, ((p.x - eye.x) * d.x + (p.y - eye.y) * d.y + (p.z - eye.z) * d.z) / l));
-      const off = Math.hypot(eye.x + d.x * t - p.x, eye.y + d.y * t - p.y, eye.z + d.z * t - p.z);
-      // Close to the lens they hide everything.
-      if (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) < 3) worst = 3;
-      else if (t < 0.85 && off < 1.3) worst = Math.max(worst, 1.3 - t);
+/** A camera in a ship's own terms. */
+interface View { eye: Vec3; at: Vec3; fov: number }
+
+/** Width of the picture for each metre of height. */
+const SHAPE = 1.5;
+/** Arms further off than this part of the way to the subject are part of the picture, and not in front of it. */
+const BEFORE = 0.75;
+
+/** How much of the picture these arms cover, as a part of it. If one is in the very middle, that counts as much more. */
+function covered(lines: readonly Vec3[][], { eye, at, fov }: View): number {
+  const x = at.x - eye.x, y = at.y - eye.y, z = at.z - eye.z, far = Math.hypot(x, y, z) || 1, flat = Math.hypot(x, z) || 1e-6;
+  const f = { x: x / far, y: y / far, z: z / far }, r = { x: -z / flat, z: x / flat }, high = Math.tan((fov * Math.PI) / 360);
+  let sum = 0, middle = 0;
+  for (const line of lines) {
+    const STEPS = 4, n = (line.length - 1) * STEPS;
+    let last: { u: number; v: number } | null = null;
+    for (let i = 0; i <= n; i++) {
+      const k = Math.min(line.length - 2, Math.floor(i / STEPS)), p = mix(line[k], line[k + 1], i / STEPS - k), radius = armRadius(i / n);
+      const dx = p.x - eye.x, dy = p.y - eye.y, dz = p.z - eye.z, away = Math.hypot(dx, dy, dz);
+      // Right at the lens it hides everything.
+      if (away < radius + 0.5) return 2;
+      const depth = dx * f.x + dy * f.y + dz * f.z;
+      if (away > far * BEFORE || depth < 0.2) { last = null; continue; }
+      const across = dx * r.x + dz * r.z, up = (dy - f.y * depth) / Math.max(0.2, flat / far), size = radius / depth / high;
+      const now = { u: across / depth / high, v: up / depth / high };
+      if (last && Math.abs(now.u) < SHAPE + size && Math.abs(now.v) < 1 + size) sum += (Math.hypot(now.u - last.u, now.v - last.v) * size * 2) / (4 * SHAPE);
+      if (Math.hypot(now.u, now.v) < size + 0.15) middle = 0.3;
+      last = now;
     }
-    return worst;
-  };
-  return fight.arms.reduce((n, a) => n + (a.act === 'sink' ? 0 : hides(a)), 0);
+  }
+  return Math.min(1, sum) + middle;
 }
 
-/** The one with the clearest view. */
-const clearest = <T extends { eye: Vec3; at: Vec3 }>(chart: Chart, id: number, views: T[]): T =>
-  views.map((v, i) => ({ v, hidden: armsBetween(chart, id, v.eye, v.at) + i * 0.05 })).sort((a, b) => a.hidden - b.hidden)[0].v;
+/** What an arm does in a fight, and how much each of it counts. */
+const DOES: [ArmAct, number][] = [['sway', 0.5], ['raise', 0.2], ['slam', 0.15], ['lift', 0.15]];
+
+/** How much the kraken's arms would get in the way of a camera on this ship, whatever they do next. */
+function armsBefore(chart: Chart, id: number, view: View): number {
+  const { sea: { ships, fight }, time } = chart(), type = ships.find((s) => s.id === id)?.type;
+  if (!type || fight?.ship !== id) return 0;
+  const arms = fight.arms.filter((a) => a.act !== 'sink');
+  return DOES.reduce((sum, [act, part]) => sum + part * covered(arms.map((a) => armLine({ ...a, act, at: -99 }, type, time)), view), 0);
+}
+
+/** How much of the picture the arms cover at this moment, for a camera in the world. */
+export function armsInFront(chart: Chart, { eye, at, fov }: View): number {
+  const { sea: { fight }, time } = chart(), ship = fight?.arms.length ? steady(chart, fight.ship) : null;
+  if (!fight || !ship) return 0;
+  const own = (p: Vec3) => fromWorld(ship.at, p);
+  return covered(fight.arms.filter((a) => time > a.at || a.act !== 'rise').map((a) => armLine(a, ship.type, time)), { eye: own(eye), at: own(at), fov });
+}
+
+/** The one with the clearest view, from its beginning to its end. The first ones are the nicest. */
+const clearest = <T extends { eyes: Vec3[]; at: Vec3; fov: number; worse?: number }>(chart: Chart, id: number, views: T[]): T =>
+  views.map((v, i) => ({ v, hidden: v.eyes.reduce((n, eye) => n + armsBefore(chart, id, { eye, at: v.at, fov: v.fov }), 0) / v.eyes.length + i * 0.001 + (v.worse ?? 0) })).sort((a, b) => a.hidden - b.hidden)[0].v;
 
 function moving(chart: Chart, id: number, m: Move, side: number, seconds = m.seconds ?? 9): { rig: Rig; seconds: number } {
   return {
@@ -190,24 +222,25 @@ export function deckRig(s: Surroundings, chart: Chart, id: number, others: reado
   if (!ship) return null;
   const { random } = s, hull = HULLS[ship.type], radius = between(o.radius ?? [3.8, 5.2], random), height = between(o.height ?? [0.5, 1.6], random), turn = (random() < 0.5 ? -1 : 1) * 0.05, seconds = o.seconds ?? 9;
   const near = [...s.people, ...others].filter((q) => q !== p && q.visible && q.deck && q.aboard === aboard && Math.hypot(q.deck.x - p.deck!.x, q.deck.z - p.deck!.z) < radius);
-  const eyeAt = (c: Vec3, a: number, up = height): Vec3 => ({ x: c.x + Math.sin(a) * radius, y: c.y + 1.35 + up, z: c.z + Math.cos(a) * radius });
+  const eyeAt = (c: Vec3, a: number, up: number): Vec3 => ({ x: c.x + Math.sin(a) * radius, y: c.y + 1.35 + up, z: c.z + Math.cos(a) * radius });
+  const kraken = chart().sea.fight?.ship === aboard && chart().sea.fight?.kind === 'kraken';
   const start = 2 * Math.PI * random(), chest = { ...p.deck, y: p.deck.y + 1.35 };
-  let best = start, score = -Infinity;
-  for (let i = 0; i < 16; i++) {
-    const a = start + (i / 16) * 2 * Math.PI, eye = eyeAt(p.deck, a), later = eyeAt(p.deck, a + turn * seconds);
+  let best = start, up = height, score = -Infinity;
+  for (let i = 0; i < 16; i++) for (const higher of kraken ? [0, 1.6] : [0]) {
+    const a = start + (i / 16) * 2 * Math.PI, eye = eyeAt(p.deck, a, height + higher), later = eyeAt(p.deck, a + turn * seconds, height + higher);
     const heads = near.filter(({ deck }) => {
       const along = (deck!.x - chest.x) * Math.sin(a) + (deck!.z - chest.z) * Math.cos(a), beside = Math.abs((deck!.x - chest.x) * Math.cos(a) - (deck!.z - chest.z) * Math.sin(a));
       return along > 0.5 && beside < 0.7;
     }).length;
-    const world = a + ship.at.yaw;
-    const worth = 0.9 * Math.cos(a - p.deck.yaw) + 0.4 * (Math.sin(world) * s.sun.x + Math.cos(world) * s.sun.z) - 2.5 * (mastsBetween(hull, eye, chest) + mastsBetween(hull, later, chest)) - 0.45 * heads - 1.5 * armsBetween(chart, aboard, eye, chest) + 0.5 * random();
-    if (worth > score) [score, best] = [worth, a];
+    const world = a + ship.at.yaw, arms = kraken ? armsBefore(chart, aboard, { eye, at: chest, fov: 42 }) + armsBefore(chart, aboard, { eye: later, at: chest, fov: 42 }) : 0;
+    const worth = 0.9 * Math.cos(a - p.deck.yaw) + 0.4 * (Math.sin(world) * s.sun.x + Math.cos(world) * s.sun.z) - 2.5 * (mastsBetween(hull, eye, chest) + mastsBetween(hull, later, chest)) - 0.45 * heads - 8 * arms - 0.1 * higher + 0.5 * random();
+    if (worth > score) [score, best, up] = [worth, a, height + higher];
   }
   const c = { x: p.deck.x, y: p.deck.y, z: p.deck.z };
   return sailing(chart, aboard, 42, (t, _type, dt) => {
     const now = s.people[id];
     if (now.deck && now.aboard === aboard) Object.assign(c, mix(c, now.deck, 1 - Math.exp(-dt / 0.45)));
-    return { eye: eyeAt(c, best + turn * t, height * (1 - 0.2 * ease(t / seconds))), at: { x: c.x, y: c.y + 1.3, z: c.z } };
+    return { eye: eyeAt(c, best + turn * t, up * (1 - 0.2 * ease(t / seconds))), at: { x: c.x, y: c.y + 1.3, z: c.z } };
   }, 0.6);
 }
 
@@ -225,7 +258,7 @@ export function fightRig(part: FightPart, s: Surroundings, chart: Chart, f: Figh
   const wide = (p: FightPart) => {
     const m = FIGHTING[p]!, l = hull.length, back = (v: Vec3) => V(v.x, v.y, -v.z);
     // From ahead or from astern, whichever has fewer arms in front of it.
-    const views = [m, { ...m, from: back(m.from), to: back(m.to) }].map((move) => ({ move, eye: scaled(move.from, l, side), at: scaled(move.at, l, side) }));
+    const views = [m, { ...m, from: back(m.from), to: back(m.to) }].map((move) => ({ move, eyes: [scaled(move.from, l, side), scaled(move.to, l, side)], at: scaled(move.at, l, side), fov: move.fov ?? 42 }));
     return { ...moving(chart, f.ship, clearest(chart, f.ship, views).move, side), subjects: [] };
   };
   switch (part) {
@@ -242,7 +275,7 @@ export function fightRig(part: FightPart, s: Surroundings, chart: Chart, f: Figh
       };
       const c = crowd(), far = Math.min(hull.fore + 0.6, c.z + Math.min(8.5, hull.length * 0.42));
       const x = [-0.45, 0.45, -0.8, 0.8].map((k) => side * hull.half * k).sort((a, b) => mastsBetween(hull, V(a, 0, far), c) - mastsBetween(hull, V(b, 0, far), c))[0], front = V(x, hull.deck + 1.7, far);
-      if (armsBetween(chart, f.ship, front, V(0, hull.deck + 1, 0)) > 1) return wide('sea-high');
+      if (armsBefore(chart, f.ship, { eye: front, at: V(c.x * 0.7, hull.deck + 1, c.z), fov: 50 }) > 0.08) return wide('sea-high');
       return {
         subjects: [], seconds: 7, rig: sailing(chart, f.ship, 50, (t, _type, dt) => {
           Object.assign(c, mix(c, crowd(), 1 - Math.exp(-dt / 0.8)));
@@ -261,9 +294,19 @@ export function fightRig(part: FightPart, s: Surroundings, chart: Chart, f: Figh
             return { eye: V(d * 1.05, HULLS[f.pirates!.type].deck + 5.2, hull.fore + 5.5 - 0.3 * t), at: V(d * 0.25, hull.deck + 0.5, -1) };
           }) };
       }
-      // Face to face with it, across the deck.
-      const face = V(side * (hull.beam / 2 + 6), 2.8, 0);
-      const { eye } = clearest(chart, f.ship, [0, 0.25, -0.25, 0.42, -0.42].flatMap((z) => [6.5, 9].map((away) => ({ eye: V(-side * (hull.beam / 2 + away), hull.deck + 3.8, z * hull.length), at: face }))));
+      // Face to face with it: across the deck, from high up over the rail, or past the bow or the stern. Wherever its arms leave the view open.
+      const face = V(side * (hull.beam / 2 + 6), 4.5, 0), half = hull.length / 2;
+      const spots = [
+        ...[0, 0.25, -0.25, 0.42, -0.42].flatMap((z) => [6.5, 9, 13].flatMap((away) => [3.8, 6.5, 10].map((up) => V(-side * (hull.beam / 2 + away), hull.deck + up, z * hull.length)))),
+        // The stern is as good as a wall, so from behind it only well above the poop.
+        ...[1, -1].flatMap((end) => [3, 7].flatMap((away) => [-0.5, -0.1, 0.4].flatMap((x) => [4.5, 7].map((up) => V(side * hull.beam * x, end > 0 ? hull.deck + up : hull.poop + up + 1.5, end * (half + away)))))),
+      ];
+      const worse = (p: Vec3) => {
+        const away = Math.hypot(p.x - face.x, p.y - face.y, p.z - face.z), facing = (side * (face.x - p.x)) / away;
+        // Rather its face than the back of its head, and not so close that it doesn't fit.
+        return 0.12 * mastsBetween(hull, p, face) + 0.15 * (1 - facing) + 0.02 * Math.max(0, 17 - away);
+      };
+      const { eyes: [eye] } = clearest(chart, f.ship, spots.map((p) => ({ eyes: [p, { ...p, x: p.x + side * 0.84 }], at: face, fov: 46, worse: worse(p) })));
       return {
         subjects: [], seconds: 7, rig: sailing(chart, f.ship, 46, (t) => {
           const { fight } = chart().sea, h = headAt(f.side, type, fight?.phase ?? 'over', fight?.phaseAt ?? 0, chart().time);

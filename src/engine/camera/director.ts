@@ -35,7 +35,7 @@ import { AFTER_THE_CRASH, timberRig } from './timberShots';
 import type { GameSpot } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
-import { deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
+import { armsInFront, deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
 import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { isInPool, skaterRig } from './games/skate';
@@ -110,6 +110,8 @@ const UNSEEN_MATTERS = 300;
 const BETTER = 26;
 /** Seconds between two fights at sea on the main camera, unless there are players in one. */
 const SEA_RESTS = 420;
+/** How much of the picture the kraken's arms may cover, and for how many seconds more than that. */
+const ARMS_COVER = 0.12, ARMS_MOST = 0.5;
 /** Real seconds between two wide shots on the main camera while no event is on: it is time for one after so many, and after so many more it can't wait for anything but a birth, a medal or a fight. */
 const WIDE_AFTER = [2, 11], WIDE_OVERDUE = 30;
 /** How long a wide shot stays on, at least, whatever happens elsewhere. */
@@ -138,6 +140,8 @@ class Operator {
   number = 0;
   age = 0;
   blocked = 0;
+  /** Seconds that the arms of the kraken have been in front of the camera. */
+  armsFor = 0;
   tagged: number[] = [];
   tagTimer = 0;
   /** 0 to 1: how far the picture has moved up to make room for a large title along the bottom. */
@@ -149,7 +153,7 @@ class Operator {
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
-    this.age = this.blocked = this.tagTimer = 0;
+    this.age = this.blocked = this.armsFor = this.tagTimer = 0;
     this.stuck = false;
   }
 
@@ -330,6 +334,7 @@ export class Director {
 
   private watchTheView(op: Operator, dt: number) {
     const { shot, pose } = op;
+    if (shot!.sea !== undefined) op.armsFor = armsInFront(this.chart, pose) > ARMS_COVER ? op.armsFor + dt : 0;
     if (!shot!.subjects.length) return;
     this.lookNear(this.feed.people[shot!.subjects[0]]);
     op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
@@ -723,13 +728,15 @@ export class Director {
     return this.now - this.lastAfloat > SEA_RESTS || this.feed.people.some((p) => p.aboard === fight.ship && p.player) ? fight : null;
   }
 
-  private seaMovedOn({ shot, age }: Operator, which: number): boolean {
+  private seaMovedOn({ shot, age, armsFor }: Operator, which: number): boolean {
     const f = this.seaFight(which);
     if (!f || f.id !== shot!.sea) return true;
     if (f.phase === 'over' && shot!.kind !== 'sea-over' && shot!.kind !== 'sea-lost') return this.feed.time - f.phaseAt > LAST_BROADSIDE;
     if (f.phase === 'fight' && shot!.story === 'sighted') return true;
     // Whoever we followed was knocked out or thrown overboard.
     if (f.phase === 'fight' && age > 2.5 && shot!.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].pose === 'floored')) return true;
+    // An arm of the kraken has come down in front of the camera, and it stays there.
+    if (f.phase === 'fight' && age > 1.5 && armsFor > ARMS_MOST) return true;
     return age >= shot!.seconds;
   }
 
