@@ -58,12 +58,12 @@ interface PersonOptions extends SheetOptions {
   /** Moment in the clip, 0 to 1. */
   u?: number;
 }
-interface Figure { clip?: Clip; gear?: Partial<Gear>; head?: string; tool?: FigureLook['tool']; slung?: ItemId; pack?: FigureLook['pack']; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
+interface Figure { clip?: Clip; gear?: Partial<Gear>; head?: string; tool?: FigureLook['tool']; slung?: ItemId; pack?: FigureLook['pack']; crew?: boolean; /** How much of them is stone, 0 to 1. */ stone?: number; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
 
 export function randomLook(seed: number, f: Figure = {}): FigureLook {
   const r = rng(seed * 7919 + 13);
   const appearance = { ...withFeatures({ skin: r.pick(SKIN_COLORS), head: f.head ?? r.pick(HEADS), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS) }), ...f.look };
-  return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool, pack: f.pack, slung: f.slung };
+  return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool, pack: f.pack, slung: f.slung, crew: f.crew };
 }
 
 /** One person per cell. */
@@ -78,6 +78,7 @@ function people(figures: Figure[], o: PersonOptions = {}) {
     const who = crowd.add(randomLook(f.seed ?? (o.seed ?? 1) + i, f));
     crowd.setTransform(who, i * 50, 0, 0, 0);
     crowd.pose(who, f.clip ?? 'idle', f.u ?? o.u ?? 0);
+    if (f.stone) crowd.setStone(who, f.stone);
   });
   crowd.update(0);
   renderer.setSize(cell * cols, cell * rows, false);

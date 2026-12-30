@@ -38,7 +38,7 @@ import { WoodlandView } from './woodland';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera; clearing: Clearing }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3, serve: 3.3 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -79,7 +79,7 @@ export class Stage {
   private fightLight = new FightLight();
   /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
   private strangers: Stage['figures'] = [];
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number; stone: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -213,7 +213,7 @@ export class Stage {
     const [list, i] = p.id < STRANGERS ? [this.figures, p.id] : [this.strangers, p.id - STRANGERS];
     let f = list[i];
     if (!f && !p.visible && list === this.strangers) return;
-    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0 };
+    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0, stone: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -253,7 +253,12 @@ export class Stage {
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
     f.pose = p.pose;
-    if (f.stain !== p.stain) {
+    if (f.stone !== p.stone) {
+      // Stone creeps up over them, and is washed off faster.
+      f.stone = p.stone > f.stone ? Math.min(p.stone, f.stone + dt * 1.6) : Math.max(p.stone, f.stone - dt * 2.5);
+      crowd.setStone(f.index, f.stone);
+      if (!f.stone) f.stain = 0;
+    } else if (f.stain !== p.stain && !f.stone) {
       // A splat is there at once. Washing takes a moment.
       f.stain = p.stain > f.stain ? Math.min(p.stain, f.stain + dt * 5) : Math.max(p.stain, f.stain - dt * 0.7);
       crowd.setStain(f.index, f.stain);
@@ -319,6 +324,10 @@ function lookOf(p: Person): FigureLook {
     // The team's shirt and mask, instead of whatever they came in.
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
+  }
+  if (p.crew !== null) {
+    // Their hands take what the job needs, see the clips.
+    return { appearance: { ...p.appearance, topColor: TEAMS[p.crew]?.color ?? '#f6f3ea' }, gear: { ...p.gear, top: null, hat: null, back: null }, crew: true, tool: TOOLS[p.pose] ?? null, pack: null };
   }
   if (p.board && !(p.pose in TOOLS)) return { appearance: p.appearance, gear: p.gear, tool: 'skateboard', paint: DECKS[(p.id * 7) % DECKS.length], pack: p.pack, slung: p.slung };
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack, slung: p.slung };

@@ -121,7 +121,7 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
 #define UNIT ( layer == ${TILE.knit} ? .1 : 1. )
 const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.toFixed(4)).join(', ')} );\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `${SURFACE}\ndiffuseColor.rgb = ${people ? 'paint' : 'mix( paint, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) )'};${people ? SPLATS : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} * .85 ), .08, 1. );`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a * ( 1. - petrified ), pulp * .8 )' : 'vPaint.a'} * .85 ), .08, 1. );`)
       .replace('#include <metalnessmap_fragment>', `#ifdef USE_ENVMAP
         float metalnessFactor = smoothstep( .5, .8, vPaint.a ) * ( layer == ${TILE.metal} ? 1. : 0. );
         #else

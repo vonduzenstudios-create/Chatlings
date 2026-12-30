@@ -1,4 +1,4 @@
-import { C, darker, lighter, lit, metal } from '../kit/paint';
+import { C, darker, lighter, lit, metal, type Paint } from '../kit/paint';
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { headPoint } from './body';
 import { FANCY_HATS } from './hatsFancy';
@@ -11,6 +11,16 @@ const straw = (s: Sculpt) => {
   s.lathe(0, 0, 0, [[0.288, 1.49], [0.292, 1.495], [0.286, 1.555], [0.27, 1.56]], C.red, { seg: 22, flat: 0.95 });
   if (s.fine) for (const r of [0.33, 0.38, 0.43]) s.lathe(0, 1.4965, 0, [[r, 0.002 - (r - 0.24) * 0.09], [r + 0.006, 0.006 - (r - 0.24) * 0.09], [r + 0.012, 0.001 - (r - 0.24) * 0.09]], 0xc9a34a, { seg: 26, flat: 0.96 });
 };
+
+/** A cook's hat: the band round the head, and what puffs out over it. */
+export function toque(s: Sculpt, band: Paint, puff: Paint) {
+  s.lathe(0, 0, 0, [[0.272, 1.465], [0.284, 1.47], [0.272, 1.64], [0.26, 1.645]], band, { seg: 22, flat: 0.96, shade: [0.94, 1] });
+  s.ball(0, 1.72, 0, [0.27, 0.12, 0.26], puff === C.white ? 0xece8dc : puff, { seg: 16 });
+  const n = s.mid ? 8 : 5;
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; s.ball(Math.sin(a) * 0.2, 1.735, Math.cos(a) * 0.19, [0.14, 0.115, 0.135], puff, { seg: 11, shade: [0.82, 1.02] }); }
+  s.ball(0, 1.8, 0, [0.2, 0.1, 0.19], puff, { seg: 12 });
+  if (s.fine) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.1; s.tube([[Math.sin(a) * 0.281, 1.5, Math.cos(a) * 0.27], [Math.sin(a) * 0.272, 1.64, Math.cos(a) * 0.261]], 0.006, 0xd9d5c8, { seg: 4 }); }
+}
 
 export const HATS = {
   'straw-hat': { build: straw },
@@ -131,16 +141,7 @@ export const HATS = {
       }
     },
   },
-  'chef-hat': {
-    build(s) {
-      s.lathe(0, 0, 0, [[0.272, 1.465], [0.284, 1.47], [0.272, 1.64], [0.26, 1.645]], C.white, { seg: 22, flat: 0.96, shade: [0.94, 1] });
-      s.ball(0, 1.72, 0, [0.27, 0.12, 0.26], 0xece8dc, { seg: 16 });
-      const n = s.mid ? 8 : 5;
-      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; s.ball(Math.sin(a) * 0.2, 1.735, Math.cos(a) * 0.19, [0.14, 0.115, 0.135], C.white, { seg: 11, shade: [0.82, 1.02] }); }
-      s.ball(0, 1.8, 0, [0.2, 0.1, 0.19], C.white, { seg: 12 });
-      if (s.fine) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.1; s.tube([[Math.sin(a) * 0.281, 1.5, Math.cos(a) * 0.27], [Math.sin(a) * 0.272, 1.64, Math.cos(a) * 0.261]], 0.006, 0xd9d5c8, { seg: 4 }); }
-    },
-  },
+  'chef-hat': { build: (s) => toque(s, C.white, C.white) },
   'miners-helmet': {
     build(s) {
       const c = { c: C.orange, shine: 0.25 };

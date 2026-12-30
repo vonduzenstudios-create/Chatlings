@@ -11,7 +11,7 @@ export interface ClipInfo {
   once?: boolean;
   mood: Mood;
   /** Shown in the hand when the person has nothing better for the job. */
-  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs';
+  tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs' | 'cleaver' | 'dish';
   /** The hands are busy or the item would look wrong, so what they hold is put away. */
   empty?: boolean;
   pose(p: Pose, u: number, t: number): void;

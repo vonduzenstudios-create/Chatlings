@@ -25,9 +25,9 @@ const TAU = Math.PI * 2;
 export const RINGS = [13, 17.6, 22.2, 26.8, 31.4] as const;
 export const LANES = [10.9, 15.3, 19.9, 24.5, 29.1, 33.7] as const;
 /** The size of everything that people cook at, and of the shelves across a lane. */
-export const UNIT = { w: 2.2, d: 1.1, low: 0.95, tall: 2.6 }, SHELF = { w: 3.3, d: 0.9 };
+export const UNIT = { w: 2.2, d: 1.1, low: 0.82, tall: 2.6 }, SHELF = { w: 3.3, d: 0.9 };
 /** From the middle of a counter to somebody at work there. */
-const STANDS = UNIT.d / 2 + 0.42;
+const STANDS = UNIT.d / 2 + 0.3;
 
 /** What people do there: get something, chop it, or cook it. */
 export type Job = 'fetch' | 'chop' | 'cook';
@@ -282,3 +282,11 @@ for (const s of SPOTS) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j+
 }
 /** Places to cook within about four metres. */
 export const spotsBy = (p: Point): readonly Spot[] => near.get(cell(p.x) * 1000 + cell(p.z)) ?? [];
+
+// --- The stadium round it ---------------------------------------------------------
+
+/** The whole stadium is a giant copper pot on a giant ring of gas. It is made of so many slices, and number 0 is the way in. */
+export const POT = { slices: 40, rim: 14.5, stands: { r: 43.8, y: 2.7, rows: 9, rise: 0.92, deep: 1.05 } };
+export const SLICE = TAU / POT.slices;
+/** Slices without a stand on either side of the way in, where the pot is cut low. */
+export const LOW = 4;
