@@ -26,6 +26,9 @@ export interface BusRide {
 
 /** Everybody is out this many seconds before the start, at the latest, and running to their place. */
 export const BUS_TIMING = { early: 21, alights: 5, waits: 16 };
+/** At So Long Canyon half of them have to go round by the arch. */
+const FAR_WALK: Partial<Record<BusStopId, { early: number; waits: number }>> = { canyon: { early: 37, waits: 28 } };
+export const timingOf = (stop: BusStopId) => ({ ...BUS_TIMING, ...FAR_WALK[stop] });
 /** How fast people walk to the station, as a multiple of their usual speed, and how fast they run from the bus in metres per second. */
 const HASTE = 1.7, RUN = 5.2;
 /** Whoever is short of time sprints, but no faster than this. */
@@ -62,7 +65,7 @@ export class Buses {
   open(stop: BusStopId, start: number, inside: GameRules['way'] = () => []) {
     this.inside = inside;
     this.start = start;
-    this.trip = planTrip(stop, start - BUS_TIMING.early);
+    this.trip = planTrip(stop, start - timingOf(stop).early);
     this.seats = Array.from({ length: FLEET }, () => SEATS.map(() => null));
     this.aboard = Array.from({ length: FLEET }, () => 0);
     this.booked = 0;
@@ -109,7 +112,7 @@ export class Buses {
   }
 
   /** The event is over: the buses leave as soon as people have had the time to get to them. */
-  leave() { if (this.trip!.leaves === null) planReturn(this.trip!, this.host.time + BUS_TIMING.waits); }
+  leave() { if (this.trip!.leaves === null) planReturn(this.trip!, this.host.time + timingOf(this.trip!.stop).waits); }
 
   home(p: Player) {
     const { trip } = this;

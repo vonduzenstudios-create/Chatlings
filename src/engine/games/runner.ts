@@ -301,7 +301,8 @@ export class Games {
       p.stone = 0;
       p.crew = null;
       p.board = false;
-      if (bus) {
+      // Whoever is somewhere that nobody can walk away from doesn't get to the bus.
+      if (bus && !(typeof home === 'function' && home(p) === 'beam')) {
         p.task = 'leaving';
         this.buses.home(p);
         continue;

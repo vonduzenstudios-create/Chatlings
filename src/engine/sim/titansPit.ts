@@ -1,5 +1,5 @@
 /**
- * The Titans' Pit, where the tug of war is held: a floor sunk into the hills, stands cut from the rock on both long sides,
+ * The Titans' Pit, where the tug of war was held before it went to So Long Canyon: a floor sunk into the hills, stands cut from the rock on both long sides,
  * and at either end a stone titan that leans back with the other end of an enormous rope in its hands. No three.js in here.
  *
  * Everything is given as `along`, metres to the south of the middle, and `across`, metres to the west of it. The cameras

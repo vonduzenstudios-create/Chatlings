@@ -45,6 +45,11 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
     const y = groundHeight(x, z);
     if (y > HIGHEST || y < 0.4 || steep(x, z) > 0.62) continue;
     const what = r();
+    // Red land round So Long Canyon, where little grows. Its table lands have plants of their own.
+    if (x < -606) {
+      if (what < 0.5) put(pick(r, ['cactus', 'cactus', 'bush', 'red_rock', 'grass_tuft', 'tree_dead'] as const), x, z, 1.2, 0.7 + r() * 0.8);
+      continue;
+    }
     if (what < 0.7) { const scale = (0.85 + r() * 0.85) * (0.7 + 0.3 * open); put(r() < (y > 14 ? 0.85 : 0.5) ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale, 0.15); }
     else put(pick(r, ['bush', 'bush', 'rock', 'grass_tuft', 'flowers', 'stump'] as const), x, z, 0.8, 0.8 + r() * 0.8);
   }

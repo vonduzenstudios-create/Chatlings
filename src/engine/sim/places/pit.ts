@@ -6,9 +6,9 @@ import { depthOf, HIGH, LOW, outOfPit, PIT, pitToWorld, STAND_PIECES, worldToPit
 import type { BuildPlace } from './kit';
 
 /**
- * The Titans' Pit, off the coast road on the way to Barleywick, where the tug of war is held. Two stone titans with a rope between
- * them, stands cut from the rock, and in the middle the mud, which is drawn by view/games/pull.ts because it gets bigger with the
- * number of people. Everybody comes in from the south, between the legs of the blue titan. The measurements are in sim/titansPit.ts.
+ * The Titans' Pit, off the coast road on the way to Barleywick. The tug of war was held here once, and now it is a sight to see: two
+ * stone titans with a rope between them, stands cut from the rock, and in the middle the mud, which is drawn by view/titans.ts.
+ * Everybody comes in from the south, between the legs of the blue titan. The measurements are in sim/titansPit.ts.
  */
 export const buildPit: BuildPlace = (b, plot, gate) => {
   const { r } = b;

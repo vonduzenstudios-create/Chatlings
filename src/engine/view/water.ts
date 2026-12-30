@@ -4,6 +4,7 @@ import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
 import { FARHAVEN, SEA_LEVEL } from '../sea/charts';
 import { CELL, CHART, DISTANCES } from '../sim/coast';
+import { CANYON } from '../canyon/land';
 import { WILDS } from '../wilds/land';
 import { ISLE } from '../sim/isle';
 
@@ -173,6 +174,11 @@ const FRAGMENT = /* glsl */ `
     inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS.r * 1.015)});
     still = max(still, step(inland, -25.));
     out_ = min(out_, inland < -25. ? 5. : inland);
+    // The river in the canyon, which winds as in bendAt(), and runs out into the waves at both ends.
+    if (p.x > ${g(CANYON.x0)} && p.x < ${g(CANYON.x1)} && p.y > -446. && p.y < 64.) {
+      float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
+      if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(-428., -404., p.y) * smoothstep(52., 34., p.y)); out_ = max(out_, 4.); }
+    }
     out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FARHAVEN.r)}));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});
 

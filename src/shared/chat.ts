@@ -62,7 +62,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cookoff: { ready: true, activity: null, help: 'Cook for your team in the Gorgon\u2019s Kitchen, and hide when the chef looks' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
   triathlon: { ready: true, activity: null, help: 'Swim, ride and run in the next triathlon' },
-  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
+  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go over the edge of the canyon' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

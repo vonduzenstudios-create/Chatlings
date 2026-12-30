@@ -8,6 +8,7 @@ import { offCoast, sandAt, SHORE_Z } from './coast';
 import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
+import { archTop, CANYON, canyonHeight, onArch } from '../canyon/land';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { besidePit, pitGround } from './titansPit';
@@ -99,7 +100,11 @@ export function groundHeight(x: number, z: number): number {
   return mainland(x, z);
 }
 
+/** The same for something in the air, which can also be under the arch of So Long Canyon. */
+export const groundBelow = (x: number, y: number, z: number) => (onArch(x, z) && y < CANYON.top - 6 ? canyonHeight(x, z, -4) : groundHeight(x, z));
+
 function mainland(x: number, z: number): number {
+  if (onArch(x, z)) return archTop(x) + GRASS;
   const gulls = isleAt(x, z);
   if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
   const off = offCoast(x, z);
@@ -111,8 +116,10 @@ function mainland(x: number, z: number): number {
   const cliff = off < -30 ? 1 : 1 - smooth(-7, 3, off + 2.5 * noise(x * 3.1, z * 3.1));
   const wild = lerp(cliff, 1 - smooth(-18, 26, down), sand);
   if (sand < 1) h = lerp(lerp(GRASS, DEEP, smooth(-1, 9, off)), h, sand);
-  if (down > 41.5 && !wild) return h;
+  if (down > 41.5 && !wild) return x < CANYON.x1 + 150 ? canyonHeight(x, z, h) : h;
   h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + (1 - sand) * CLIFFS * (1 + 0.5 * noise(x * 2.3 + 40, z * 2.3)) * smooth(-60, -14, off) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
+  // Red rock in the far west.
+  if (x < CANYON.x1 + 150) h = canyonHeight(x, z, h);
   // The Frozen Crown is a mountain by itself. Everything around it is level all the same.
   const crown = crownAt(x, z);
   if (crown) h = lerp(h, crown.y, crown.share);

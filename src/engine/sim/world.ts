@@ -27,6 +27,7 @@ import { buildCoastline } from './places/coastline';
 import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
 import { buildLaughGlades, isleBlockers } from './places/laughGlades';
+import { buildCanyon } from './places/canyon';
 import { buildWildCorners, nearWildCorner } from './places/wildCorners';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
@@ -120,7 +121,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -565,6 +566,7 @@ export function makeWorld(seed = 7): World {
   link(toRoost, roost);
   const wilds = buildWilds({ put, node, link, tracks, spots });
   buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
+  buildCanyon({ put });
   // And those between there and Last Laugh Island.
   const lake = buildLaughGlades({ put, node, link, tracks, spots });
   for (const [line, far] of [['rays', wilds], ['laugh', lake]] as const) {

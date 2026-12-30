@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BrawlStatus } from '../feed';
+import { CANYON } from '../canyon/land';
 import { FLOOR } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
@@ -12,7 +13,7 @@ import { PIT } from '../sim/titansPit';
 /** Between the start and the far side of the whale. */
 const BAY = { x: -62, z: 92 };
 
-/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, the field of the Paint Works, the home straight, the sand of the Bullring, Whale Bay, or the floor of the Colosseum. */
+/** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, both edges of So Long Canyon, the field of the Paint Works, the home straight, the sand of the Bullring, Whale Bay, or the floor of the Colosseum. */
 
 const COLOR = '#ffe3b8';
 const POWER = 3.4;
@@ -35,6 +36,8 @@ const ROOMS: readonly Room[] = [
   { from: new THREE.Vector3(PLOTS.forge.x - 1.5, 2.9, PLOTS.forge.z - 2.2), at: new THREE.Vector3(PLOTS.forge.x - 1.5, 0.7, PLOTS.forge.z - 6.4), color: '#ffb066', power: 2.6, cone: 1.25, seen: [70, 35], own: 0 },
   // As if all the fires and lanterns of the Titans' Pit were one: from above the low stands, so that the cameras in the west see what it shines on.
   { from: new THREE.Vector3(PIT.x - 24, 62, PIT.z), at: new THREE.Vector3(PIT.x + 4, 6, PIT.z), color: '#ffb873', power: 1.5, cone: 1.08, seen: [190, 125], own: 75, night: true },
+  // The fires at both edges of So Long Canyon, and what they show of the walls.
+  { from: new THREE.Vector3(CANYON.x, CANYON.top + 58, CANYON.z), at: new THREE.Vector3(CANYON.x, CANYON.top - 8, CANYON.z), color: '#ffc08a', power: 2, cone: 0.85, seen: [230, 150], own: 60, night: true, aside: 34 },
   // All the lamps round the field of the Paint Works.
   { from: new THREE.Vector3(PARK.x, 62, PARK.z), at: new THREE.Vector3(PARK.x, 0, PARK.z), color: '#fff1d6', power: 1.9, cone: 0.95, seen: [170, 110], own: 75, night: true, aside: 34 },
   // The lamps along the deck of Whale Bay, on the swimmers and the whale.

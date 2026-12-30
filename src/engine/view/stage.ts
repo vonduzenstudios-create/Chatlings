@@ -388,7 +388,7 @@ function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
     case 'dive': case 'crawl': case 'pedal': case 'no-hands': case 'push-bike': return pose;
     case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;
     case 'down': case 'floored': return 'knocked-down';
-    case 'hoist': case 'glide': case 'balloon': return 'hang';
+    case 'dangle': case 'hoist': case 'glide': case 'balloon': return 'hang';
     case 'hide': return 'crouch';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': case 'stalk': case 'hold-still': return 'sneak';
