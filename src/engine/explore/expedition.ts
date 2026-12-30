@@ -8,6 +8,7 @@ import { attitudeOf, deckWay, hatchOf, postsOf } from '../sea/ships';
 import { isTester, type Character } from '../sim/character';
 import { rollLoot } from '../sim/loot';
 import { pick } from '../sim/rng';
+import { whole } from '../sim/save';
 import { continentOf, type Continent, type Landmark } from './continents';
 import { nameContinent, nameRegion, nameSea } from './names';
 
@@ -57,6 +58,8 @@ export interface Look { land: number; site: number | null }
 
 /** Whose name goes on the map: a player's before a resident's, and a test player's only if there is nobody else. */
 const rank = (c: Character) => (isTester(c) ? 0 : c.userId ? 2 : 1);
+/** How a name is saved. */
+const named = ({ name, by }: { name: string; by: string }) => ({ name: whole(name), by: whole(by) });
 const tested = (c: Character) => (isTester(c) ? { test: true } : {});
 
 /** What it needs from the sea. */
@@ -421,8 +424,8 @@ export class Expeditions {
   save(): SavedMap {
     const lands = this.lands.map((l) => ({ ...l, regions: l.regions.filter((o) => !o.test) })).filter((l) => !l.test || l.regions.length);
     return {
-      lands: lands.map(({ id, name, by, regions }) => ({ id, name, by, regions: regions.map(({ site, name, by }) => ({ site, name, by })) })),
-      seas: this.seas.filter((s) => !s.test).map(({ name, by }) => ({ name, by })), trips: this.trips,
+      lands: lands.map(({ id, regions, ...land }) => ({ id, ...named(land), regions: regions.map(({ site, ...region }) => ({ site, ...named(region) })) })),
+      seas: this.seas.filter((s) => !s.test).map(named), trips: this.trips,
     };
   }
 

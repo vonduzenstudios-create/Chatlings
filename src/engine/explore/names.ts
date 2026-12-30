@@ -25,7 +25,7 @@ export const nameSea = (r: Rng, by: string, taken: ReadonlySet<string>) => fresh
 
 /** Kevin gives Kevinland, New Kevin or Kevinia. What people put round their chat names doesn't belong on a map. */
 export function nameContinent(r: Rng, by: string, taken: ReadonlySet<string>): string {
-  const bare = by.replace(/^x+_+|_+x+$/gi, '').replace(/^[\W\d_]+|[\W\d_]+$/g, '') || by, words = bare.split(/[_\s]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1));
+  const bare = by.replace(/^x+_+|_+x+$/gi, '').replace(/^[\W\d_]+|[\W\d_]+$/g, '') || by, words = (/[^_\s]/.test(bare) ? bare : 'Somebody').split(/[_\s]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1));
   const full = words.join(' '), root = full.length > 14 ? words[0] : words[0] + words.slice(1).join('').toLowerCase(), ia = `${root.replace(/[aeiou]$/i, '')}ia`;
   return fresh(r, [`${root}land`, ia, `New ${full}`, `Great ${full}`, `${root}tania`, `Upper ${full}`], (w) => w, taken);
 }

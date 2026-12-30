@@ -1,3 +1,4 @@
+import { whole } from './save';
 import { material, MATERIALS, PRIORITY, type GameEvent, type MaterialId, type PlaceId } from '../../shared';
 import { isTester, type Character } from './character';
 import { between, type Rng } from './rng';
@@ -185,7 +186,7 @@ export class Projects {
     const { host, plan, called } = this;
     const mine = (c: Character) => c.laidFor === this.built && c.laid > 0;
     const builders = host.characters.filter(mine).sort((a, b) => Number(!!b.userId) - Number(!!a.userId) || b.laid - a.laid || a.id - b.id);
-    this.plaques[plan.id] = { names: builders.slice(0, PLAQUE_HOLDS).map((c) => c.name), builders: builders.length };
+    this.plaques[plan.id] = { names: builders.slice(0, PLAQUE_HOLDS).map((c) => whole(c.name)), builders: builders.length };
     this.built++;
     this.wood = this.stone = this.told = 0;
     this.feastUntil = host.time + FEAST_FOR;

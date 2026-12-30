@@ -68,7 +68,7 @@ it('names a place after whoever found it, and never two places alike', () => {
     expect(taken.has(name)).toBe(false);
     taken.add(name);
   }
-  expect(nameContinent(r, '__77__', new Set())).toBeTruthy();
+  for (const odd of ['__77__', '___']) expect(nameContinent(r, odd, new Set())).not.toMatch(/undefined|^$/);
 });
 
 /** Players who all want to see the world. No events, so nobody is called away. */
@@ -88,6 +88,23 @@ function port(players: number, { seed = 1, residents = 0, id = (i: number) => `$
 }
 
 describe('an expedition', () => {
+  it('saves names that the database takes, and nothing that anybody found gets lost', () => {
+    const { sim, until, map } = port(8, { residents: 0 });
+    // Half a character, which would hold up everybody's save.
+    for (const c of sim.characters) c.name = `${c.name}\ud83d`;
+    until(() => map.status().regions > 1);
+    const saved = JSON.stringify(sim.saveTown());
+    expect(saved).not.toMatch(/\\ud83d/);
+    const again = new Sim({ seed: 2, residents: 0 });
+    again.restoreTown(JSON.parse(saved));
+    expect(again.saveTown().fleet!.map).toEqual(JSON.parse(saved).fleet.map);
+    expect(again.sea.expeditions.status().regions).toBe(map.status().regions);
+    // Saved before there was anything to explore.
+    const old = JSON.parse(saved);
+    delete old.fleet.map;
+    again.restoreTown(old);
+  });
+
   it('finds a continent, opens up new regions, and brings everybody home', () => {
     const { sim, heard, crew, until, map, ship } = port(6);
     until(() => !!ship() && crew.every((c) => c.voyage?.aboard));
