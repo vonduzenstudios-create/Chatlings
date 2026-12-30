@@ -574,6 +574,14 @@ The models in `src/models/world/` are written with plain boxes, tubes and lumps.
 - Something that has to light up together with a window goes into `s.behindGlass`. Every window has a number, which has to be the same at every distance.
 - Look at a model with `sheet.world(['house_1', 'tree_oak'])` in the console of `/models.html`. Keep one under about 100,000 triangles from close by and 20,000 from the street.
 
+### The ground
+
+All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), so its details cost no drawing calls.
+
+- **Paving, roads, paths and floors**: a new colour in `Paint` also goes into `MADE_OF`, which says what it is made of (slabs, setts, asphalt, soil, wood, sand...). A colour that isn't listed looks like plain stone.
+- **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
+- The surfaces themselves are layers in `src/models/fine/tiles.ts`. A layer that only the town needs goes into `WORLD_ONLY`, so that the player website doesn't have to make it.
+
 ## Ground rules
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.
