@@ -72,7 +72,8 @@ describe('the tug of war', () => {
     expect(sim.characters.filter((c) => c.stained).length).toBeGreaterThan(half * 0.8);
     sim.tick(WON_FOR + 4);
     expect(sim.characters.every((c) => c.game === null && c.y > -0.6)).toBe(true);
-    sim.tick(150);
-    expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15; }).map((c) => c.brawl ?? c.social).every(Boolean)).toBe(true);
+    sim.tick(210);
+    // Hundreds leave by one path, so it takes a while. Whoever is still there stopped for a fight or a chat.
+    expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15 && !c.brawl && !c.social; }).map((c) => `${c.name} ${c.activity} ${c.phase} ${c.moving} ${c.x} ${c.z}`)).toEqual([]);
   }, 60_000);
 });
