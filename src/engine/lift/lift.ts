@@ -15,6 +15,7 @@ import { ASIDE, LINES, type CableLine, type LineId } from './line';
 
 /** Someone's journey. */
 export interface LiftRide {
+  line: LineId;
   home: boolean;
   /** On foot to the platform, waiting there, in a cabin, or on foot from the platform. */
   phase: 'walk' | 'wait' | 'aboard' | 'off';
@@ -76,10 +77,18 @@ export const ROUTES: Record<LineId, Route> = {
   },
 };
 
+/** Where somebody stands in a cabin. For seat -1 that is in the middle of it. */
+export function standsInCabin(line: LineId, cabin: number, seat: number, time: number): Vec3 & { yaw: number } {
+  const at = LINES[line].cabinAt(cabin, time), s = seat < 0 ? { x: 0, z: 0 } : SEATS[seat], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
+  // They look out over the railing.
+  return { x: at.x + s.x * cos + s.z * sin, y: at.y, z: at.z - s.x * sin + s.z * cos, yaw: at.yaw + Math.atan2(s.x, s.z) };
+}
+
 export class Lift {
   /** When the event starts that people go up for. */
   private start = 0;
   /** The line that takes them there. */
+  private id: LineId = 'crown';
   private line: CableLine = LINES.crown;
   private route: Route = ROUTES.crown;
   /** Who stands where in the cabins that are on their way, by the moment that people got in. */
@@ -88,7 +97,7 @@ export class Lift {
   constructor(private host: Pick<GameHost, 'time' | 'random' | 'send' | 'stride' | 'put' | 'wayTo' | 'world'>) {}
 
   open(id: LineId, start: number) {
-    [this.line, this.route] = [LINES[id], ROUTES[id]];
+    [this.id, this.line, this.route] = [id, LINES[id], ROUTES[id]];
     this.start = start;
     this.seats.clear();
   }
@@ -107,7 +116,7 @@ export class Lift {
   canCatch(c: Character) { return this.host.wayTo(c, this.station) / (c.walkSpeed * HASTE) < this.start - LIFT_TIMING.leaves - 4 - this.host.time; }
 
   private begin(p: Player, home: boolean, phase: LiftRide['phase']) {
-    p.lift = { home, phase, cabin: 0, seat: -1, on: Infinity, off: Infinity };
+    p.lift = { line: this.id, home, phase, cabin: 0, seat: -1, on: Infinity, off: Infinity };
     p.pose = 'stand';
     p.speed = 0;
   }
@@ -174,12 +183,7 @@ export class Lift {
     if (l.seat >= 0) row[l.seat] = p;
   }
 
-  /** Where somebody stands in their cabin. */
-  private inside(l: LiftRide): Vec3 & { yaw: number } {
-    const at = this.line.cabinAt(l.cabin, this.host.time), s = l.seat < 0 ? { x: 0, z: 0 } : SEATS[l.seat], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
-    // They look out over the railing.
-    return { x: at.x + s.x * cos + s.z * sin, y: at.y, z: at.z - s.x * sin + s.z * cos, yaw: at.yaw + Math.atan2(s.x, s.z) };
-  }
+  private inside(l: LiftRide) { return standsInCabin(l.line, l.cabin, l.seat, this.host.time); }
 
   /** Moves somebody on along their journey. True once it is over: they are at their place for the event, or back in town. */
   step(p: Player, dt: number): boolean {

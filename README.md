@@ -387,6 +387,7 @@ Two trains go round the loop between town and the mountains, half a round apart.
 
 - `src/engine/sim/transit.ts` says where each train is at a given time. It is all worked out from the time, so every page sees the same trains, and the cameras can plan ahead.
 - `riders.ts` takes people along: waiting on the platform, getting on, riding and getting off. The seats in the open carriages (`OPEN_CARS`) go first. Everybody else is out of sight in a closed one.
+- The town reports places about ten times a second, and people glide from one to the next a moment late. Whoever sits in something that moves by the time alone would shake in their seat, so `src/engine/carried.ts` tells the page which seat they have on a train, a bus or a cable car, and the page works out where that is. Something new that carries people belongs in there.
 - Somebody who gets another order on board carries on from the next station.
 - Paths know the ride as a link with `rail: true`, whose cost stands for the time it takes, waiting included.
 - Whoever has a medal to show lets trains go by until the cameras have been to them. Whoever is on a train when an event wants them comes down from the sky, as from the mountains.
