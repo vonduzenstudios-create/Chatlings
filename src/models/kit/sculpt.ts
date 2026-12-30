@@ -24,7 +24,14 @@ export const Motion = {
   bob: 6,
   /** Beats around an upright hinge. Wings. */
   flap: 7,
+  /** Part of a face that grows and shrinks around its own pivot. Brows and mouths. */
+  own: 8,
+  /** Part of an eye that stays as it is when the eyes close. */
+  eye: 9,
+  /** An upper eyelid. How far this point goes down to close it, as an angle over LID_TURN, is added to this number. */
+  lid: 10,
 } as const;
+export const LID_TURN = 4;
 
 /** The height of a clump of leaves is kept in steps of this many to a metre. */
 export const SHED_STEPS = 25;
@@ -64,21 +71,21 @@ const colour = new THREE.Color();
  * single function describes a model at every distance.
  */
 export class Sculpt {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private col: number[] = [];
-  private mat: number[] = [];
-  private bones: number[] = [];
-  private anim: number[] = [];
-  private localY: number[] = [];
-  private idx: number[] = [];
-  private hasAnim = false;
+  protected pos: number[] = [];
+  protected nor: number[] = [];
+  protected col: number[] = [];
+  protected mat: number[] = [];
+  protected bones: number[] = [];
+  protected anim: number[] = [];
+  protected localY: number[] = [];
+  protected idx: number[] = [];
+  protected hasAnim = false;
 
-  private m = new THREE.Matrix4();
-  private nm = new THREE.Matrix3();
-  private mirrored = false;
+  protected m = new THREE.Matrix4();
+  protected nm = new THREE.Matrix3();
+  protected mirrored = false;
   private skinFn: SkinFn | null = null;
-  private motion: [number, number, number, number] = [0, 0, 0, 0];
+  protected motion: [number, number, number, number] = [0, 0, 0, 0];
   private windowSeed = 0;
   private shed = 0;
 
@@ -157,7 +164,7 @@ export class Sculpt {
 
   // ---- raw vertices ----------------------------------------------------------------------
 
-  private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, p: PaintSpec, rand: number) {
+  protected vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, p: PaintSpec, rand: number) {
     tmpV.set(x, y, z).applyMatrix4(this.m);
     tmpN.set(nx, ny, nz).applyMatrix3(this.nm).normalize();
     this.pos.push(tmpV.x, tmpV.y, tmpV.z);
@@ -175,7 +182,7 @@ export class Sculpt {
   }
 
   /** Adds a triangle and turns it to face the way its normals point. */
-  private tri(a: number, b: number, c: number) {
+  protected tri(a: number, b: number, c: number) {
     if (a === b || b === c || a === c) return;
     const p = this.pos;
     const n = this.nor;
@@ -191,12 +198,12 @@ export class Sculpt {
     if (d >= 0) this.idx.push(a, b, c);
     else this.idx.push(a, c, b);
   }
-  private quadIdx(a: number, b: number, c: number, d: number) {
+  protected quadIdx(a: number, b: number, c: number, d: number) {
     this.tri(a, b, c);
     this.tri(a, c, d);
   }
 
-  private piece(paint: Paint, o: Common | undefined, fn: (p: PaintSpec, rand: number) => void) {
+  protected piece(paint: Paint, o: Common | undefined, fn: (p: PaintSpec, rand: number) => void) {
     const start = this.localY.length;
     const spec = typeof paint === 'number' ? { c: paint } : paint;
     // Each window gets its own number, which decides when its light goes on.

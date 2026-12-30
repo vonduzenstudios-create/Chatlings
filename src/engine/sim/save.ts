@@ -1,5 +1,5 @@
 import { GOODS, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Mob, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
-import { LOOKS } from '../../models/people/looks';
+import { headLike, LOOKS } from '../../models/people/looks';
 import type { SavedFleet } from '../sea/sea';
 import type { Character } from './character';
 import type { SavedProjects } from './projects';
@@ -111,6 +111,8 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
     const value = saved.appearance?.[part];
     if (value && LOOKS[part].includes(value)) c.appearance[part] = value;
   }
+  // Saved before 2026-12-30, when hair and beards were chosen by themselves.
+  if (saved.appearance && !saved.appearance.head) c.appearance.head = headLike(saved.appearance as { hair?: string; beard?: string });
   c.owned = new Set(saved.owned?.filter((id) => Object.hasOwn(ITEMS, id)));
   c.chosen = new Set(saved.chosen?.filter((slot) => SLOTS.includes(slot)));
   for (const slot of SLOTS) {

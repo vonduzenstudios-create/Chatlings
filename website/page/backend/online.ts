@@ -1,5 +1,5 @@
 import { isToolMetal, GOODS, ITEMS, LANDS, MATERIALS, MOBS, SLOTS, TOOL_KINDS, type Appearance, type ItemId, type Slot } from '../../../src/shared';
-import { withFeatures } from '../../../src/models/people/looks';
+import { headLike, withFeatures } from '../../../src/models/people/looks';
 import type { CharacterView, ChangeReply, Session } from '../../shared/api';
 import { SUPABASE_KEY, SUPABASE_URL, TWITCH_CHANNEL } from '../../shared/online';
 import { whileVisible } from '../whileVisible';
@@ -203,7 +203,7 @@ function known(view: CharacterView): CharacterView {
   for (const slot of SLOTS) if (!isKnown(gear[slot])) gear[slot] = null;
   return {
     ...view, gear,
-    appearance: { ...withFeatures(view.appearance), ...view.appearance },
+    appearance: { ...withFeatures(view.appearance), ...view.appearance, head: view.appearance.head ?? headLike(view.appearance as { hair?: string; beard?: string }) },
     banked: view.banked ?? 0,
     medals: view.medals ?? { gold: 0, silver: 0, bronze: 0 },
     materials: Object.fromEntries(Object.entries(view.materials ?? {}).filter(([id]) => Object.hasOwn(MATERIALS, id))),

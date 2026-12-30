@@ -5,8 +5,7 @@ import { Portrait } from './Portrait';
 import { Finder } from './Visit';
 
 const MODEL: Appearance = {
-  body: 'straight', build: 'medium', height: 'average', skin: '#8a5a3c', face: 'oval', eyes: 'bright', beard: 'none', glasses: 'none',
-  hair: 'short', hairColor: '#a8632c', topColor: '#5a9c5c', legsColor: '#5b4636',
+  body: 'straight', build: 'medium', height: 'average', skin: '#8a5a3c', head: 'quiff', hairColor: '#a8632c', topColor: '#5a9c5c', legsColor: '#5b4636',
 };
 
 const OUTFITS: Partial<Gear>[] = [

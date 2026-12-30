@@ -25,7 +25,7 @@ function busyTown() {
   sim.hear(says('11', 'Quibble', 'fish'));
   sim.hear(says('22', 'Marrow', 'train'));
   sim.tick(700);
-  sim.restyle(sim.byUser.get('11')!.id, 'hair', 'mohawk');
+  sim.restyle(sim.byUser.get('11')!.id, 'head', 'curls');
   sim.byUser.get('11')!.banked = 120;
   sim.byUser.get('11')!.fightsWon = 3;
   sim.byUser.get('11')!.walked = 60 * 3600;
@@ -57,7 +57,7 @@ describe('a town that opens again', () => {
       });
       expect(is.temperament.kind).toBeCloseTo(temperament.kind, 0);
     }
-    expect(next.profileOfUser('11')!.appearance.hair).toBe('mohawk');
+    expect(next.profileOfUser('11')!.appearance.head).toBe('curls');
     expect(next.profileOfUser('11')!.banked).toBe(120);
     expect(next.profileOfUser('11')!.fights).toBe('kicks');
     expect(next.profileOfUser('22')!.fights).toBe('box');
@@ -105,13 +105,13 @@ describe('a town that opens again', () => {
 
   it('copes with saves from another version of the game', () => {
     const next = reopen(busyTown(), (saves) => {
-      saves.set('11', { ...saves.get('11'), numbers: {}, materials: { 'no-such-log': 3, 'pine-log': 2 } as never, owned: ['no-such-item' as never, 'top-hat'], gear: { hat: 'no-such-item' as never, top: 'top-hat' }, appearance: { hair: 'no-such-hair' }, home: -5, activity: 'juggle' as never });
+      saves.set('11', { ...saves.get('11'), numbers: {}, materials: { 'no-such-log': 3, 'pine-log': 2 } as never, owned: ['no-such-item' as never, 'top-hat'], gear: { hat: 'no-such-item' as never, top: 'top-hat' }, appearance: { head: 'no-such-head' }, home: -5, activity: 'juggle' as never });
       saves.set('33', { name: 'Cy' });
       saves.set('resident:Nobody', { name: 'Nobody' });
       return saves;
     });
     expect(next.profileOfUser('11')).toMatchObject({ coins: 0, banked: 0, owned: ['top-hat'], gear: { hat: null, top: null } });
-    expect(next.profileOfUser('11')!.appearance.hair).not.toBe('no-such-hair');
+    expect(next.profileOfUser('11')!.appearance.head).not.toBe('no-such-head');
     expect(next.profileOfUser('11')!.materials).toEqual({ 'pine-log': 2 });
     expect(next.profileOfUser('33')!.materials).toEqual({});
     expect(next.profileOfUser('33')).toMatchObject({ name: 'Cy', coins: 0 });

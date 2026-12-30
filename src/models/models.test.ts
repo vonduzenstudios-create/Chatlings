@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ITEMS, noGear, SLOTS, SLUNG, type Gear, type ItemId } from '../shared';
@@ -7,12 +9,16 @@ import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
 import { createFigure, createItem } from './figure';
 import { rng } from './kit/rng';
 import { Sculpt, type Lod } from './kit/sculpt';
-import { BEARDS, EYES, GLASSES } from './people/body';
-import { buildPart, PeopleCrowd } from './people/crowd';
+import { garment } from './fine/cloth';
+import { read, write } from './fine/file';
+import { fetchPeople, fitOf, readFrom, shape } from './fine/shelf';
+import { MOODS } from './people/body';
+import { PeopleCrowd } from './people/crowd';
+import { CUTS, cutFor, seat } from './people/fit';
 import { CLIPS, type AnyClip } from './people/clips';
 import { motion } from './people/motion';
 import { B, BONES, Pose, Solver } from './people/rig';
-import { BEARD_STYLES, EYE_SHAPES, FACES, GLASSES_STYLES, HAIR_STYLES, LOOKS, withFeatures } from './people/looks';
+import { headLike, HEADS, withFeatures } from './people/looks';
 import { PUT_AWAY, SHAPES } from './people/wardrobe';
 import { FIGHTING, type FightClip } from './people/fighting';
 import { MOVES, type Move, type MoveId } from '../engine/fight/moves';
@@ -22,7 +28,10 @@ import { buildModel, WorldField } from './world/field';
 import { Growing } from './world/growing';
 import { RECIPES } from './world/registry';
 
-const someone = withFeatures({ skin: '#c68642', hair: 'bob', hairColor: '#4a2f1d', topColor: '#d9483b', legsColor: '#3a4a63' });
+const someone = withFeatures({ skin: '#c68642', head: 'bob', hairColor: '#4a2f1d', topColor: '#d9483b', legsColor: '#3a4a63' });
+readFrom(async (name) => gunzipSync(readFileSync(new URL(`./fine/baked/${name}.bin`, import.meta.url))));
+await fetchPeople();
+
 const items = Object.entries(ITEMS) as [ItemId, (typeof ITEMS)[ItemId]][];
 const triangles = (g: THREE.BufferGeometry) => g.index!.count / 3;
 const sound = (g: THREE.BufferGeometry) => g.getAttribute('position').array.every(Number.isFinite) && g.getAttribute('normal').array.every(Number.isFinite);
@@ -36,7 +45,7 @@ describe('loot', () => {
   });
   it('gets simpler with distance', () => {
     for (const [id, i] of items) {
-      const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => buildPart(SHAPES[i.slot][id], lod));
+      const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => garment(id, SHAPES[i.slot][id]!, lod, i.slot));
       expect(sound(close) && sound(street) && sound(far), id).toBe(true);
       expect(triangles(street), id).toBeLessThan(triangles(close));
       expect(triangles(street), id).toBeLessThan(2600);
@@ -46,7 +55,7 @@ describe('loot', () => {
   it('has every weapon that can be worn on the hip or the back', () => {
     expect(Object.keys(PUT_AWAY).sort()).toEqual(Object.keys(SLUNG).sort());
     for (const [id, build] of Object.entries(PUT_AWAY)) {
-      const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => buildPart(build, lod));
+      const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => garment(`slung_${id}`, build, lod));
       expect(sound(close) && sound(street) && sound(far), id).toBe(true);
       expect(triangles(far), id).toBeLessThan(900);
       // Clear of the ground.
@@ -186,13 +195,38 @@ describe('people', () => {
   it('changes a look without touching the clothes', () => {
     const f = createFigure(someone);
     f.wear('top', 'hoodie');
-    f.restyle({ ...someone, hair: 'pigtails', beard: 'full' });
+    f.restyle({ ...someone, head: 'tail' });
     const shown = f.object.children.filter((c) => c.visible && /_0_seen$/.test(c.name)).map((c) => c.name);
-    expect(shown).toEqual(expect.arrayContaining(['hoodie_0_seen', 'hair_pigtails_0_seen', 'beard_1_0_seen']));
+    expect(shown).toEqual(expect.arrayContaining(['hoodie_0_seen', 'hair_tail_full_0_seen', 'face_tail_0_seen', 'mouth_tail_happy_0_seen']));
     expect(shown).not.toContain('hair_bob_0_seen');
   });
-  it('has a shape for every option', () => {
-    expect([EYES.length, BEARDS.length, GLASSES.length]).toEqual([LOOKS.eyes.length, LOOKS.beard.length, LOOKS.glasses.length]);
+  it('has every head in every mood, with hair for every hat', () => {
+    for (const head of HEADS) {
+      for (const level of [0, 1, 2]) {
+        const all = [shape(`face_${head}`, level), ...CUTS.map((cut) => shape(`hair_${head}_${cut}`, level)), ...(level < 2 ? MOODS.map((mood) => shape(`mouth_${head}_${mood}`, level)) : [])];
+        for (const g of all) expect(g && sound(g) && g.index!.count > 0, `${head} at ${level}`).toBe(true);
+      }
+      for (const cut of ['full', 'hat']) expect(triangles(shape(`far_${head}_${cut}`, 3)!)).toBeLessThan(400);
+      expect(triangles(shape(`face_${head}`, 2)!)).toBeLessThan(triangles(shape(`face_${head}`, 0)!) / 5);
+      for (const [hat] of items.filter(([, i]) => i.slot === 'hat')) {
+        const cut = cutFor(hat, fitOf(head)), sits = seat(hat, fitOf(head));
+        expect(cut === null || CUTS.includes(cut), hat).toBe(true);
+        expect(sits.length === 6 && sits.every(Number.isFinite) && sits[5] > 0, `${hat} on ${head}`).toBe(true);
+      }
+    }
+  });
+  it('closes the eyes of every head', () => {
+    for (const head of HEADS) for (const level of [0, 1]) {
+      const lids = Array.from(shape(`face_${head}`, level)!.getAttribute('aAnim').array).filter((v, i) => i % 4 === 0 && v > 9.5);
+      expect(Math.max(...lids), head).toBeGreaterThan(10.1);
+      expect(Math.max(...lids), head).toBeLessThan(10.45);
+    }
+  });
+  it('gives everybody from before there were heads the one that is most like theirs', () => {
+    expect(headLike({ beard: 'full', hair: 'bald' })).toBe('beard');
+    expect(headLike({ hair: 'afro' })).toBe('curls');
+    expect(HEADS).toContain(headLike({}));
+    expect(HEADS).toContain(headLike({ hair: 'something-odd', beard: 'none' }));
   });
   it('draws everyone in a crowd that keeps growing', () => {
     const crowd = new PeopleCrowd();
@@ -238,7 +272,7 @@ it('has every shape of a crowd ready after its rehearsal, so that none is made i
   const any = <T,>(list: readonly T[]) => list[Math.floor(r() * list.length)];
   for (let i = 0; i < 400; i++) {
     const gear = Object.fromEntries(SLOTS.map((slot) => [slot, r() < 0.3 ? null : any(items.filter(([, i]) => i.slot === slot))[0]])) as Gear;
-    const p = crowd.add({ appearance: { ...someone, hair: any(HAIR_STYLES), face: any(FACES), eyes: any(EYE_SHAPES), beard: any(BEARD_STYLES), glasses: any(GLASSES_STYLES) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat'] as const) });
+    const p = crowd.add({ appearance: { ...someone, head: any(HEADS) }, gear, tool: any([null, null, 'phone', 'crate', 'fishing-rod', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat'] as const) });
     crowd.setTransform(p, (i % 20) * 2 - 20, 0, -3 - Math.floor(i / 20) * 5, 0);
     crowd.play(p, any(Object.keys(CLIPS) as AnyClip[]));
   }
@@ -250,6 +284,18 @@ it('has every shape of a crowd ready after its rehearsal, so that none is made i
     expect(crowd.object.children.some((m) => m.visible)).toBe(true);
     expect(crowd.object.children.length).toBe(made);
   }
+});
+
+it('keeps shapes as they were in a file', () => {
+  const plain = (n: number, size: number, f: (i: number) => number) => Array.from({ length: n * size }, (_, i) => f(i));
+  const one = { pos: [0, 0, 0, 1, 0, 0, 0, 2, 0], nor: [0, 0, 1, 0, 0, 1, 0, 0, 1], col: plain(3, 4, (i) => (i % 4 === 3 ? 0 : 0.5)), mat: plain(3, 4, (i) => i % 4), bone: plain(3, 4, () => 0), anim: [0, 0, 0, 0, 8, 1, 2, 3, 8, 1, 2, 3], loc: plain(3, 4, () => 0), locN: plain(3, 4, (i) => (i % 4 === 3 ? 1 : 0)), idx: [0, 1, 2] };
+  const { shapes, notes } = read(write([['one', one]], { hello: 1 }, (idx) => idx)), g = shapes.get('one')!;
+  expect(notes).toEqual({ hello: 1 });
+  expect(Array.from(g.index!.array)).toEqual([0, 1, 2]);
+  one.pos.forEach((v, i) => expect(g.getAttribute('position').array[i]).toBeCloseTo(v, 3));
+  expect(Array.from(g.getAttribute('aAnim').array)).toEqual(one.anim);
+  expect(g.getAttribute('aColor').getX(0)).toBeCloseTo(0.5, 2);
+  expect(g.getAttribute('normal').getZ(2)).toBeCloseTo(1);
 });
 
 describe('buildings that rise piece by piece', () => {

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { BONE_CELLS, BONE_ROWS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
-import { Motion, SHED_STEPS } from './sculpt';
+import { SITS } from '../people/fit';
+import { B, HEAD_Y, joint } from '../people/rig';
+import { LID_TURN, Motion, SHED_STEPS } from './sculpt';
 
 /** Cells per instance in the two data tables. */
 export const LOOK_CELLS = 8;
@@ -22,8 +24,9 @@ export interface SharedUniforms {
 }
 
 type Kind = 'world' | 'people';
+const JOINT = (b: number) => joint(b)[1];
 
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 attribute float aInst;
 attribute vec4 aColor;
 attribute vec4 aMat;
@@ -41,7 +44,7 @@ mat3 turnY( float a ) { float s = sin( a ), c = cos( a ); return mat3( c, 0., -s
 `;
 
 /** The motion of a moving part. Needs iPlace, TIME (seconds, different for everyone) and TRAVEL (metres rolled). */
-const MOTION = /* glsl */ `
+export const MOTION = /* glsl */ `
 vec3 mPos = position;
 mat3 mTurn = mat3( 1. );
 {
@@ -80,7 +83,7 @@ mat3 mTurn = mat3( 1. );
 `;
 
 /** Works out where a world vertex goes: its own motion, then the instance's place. */
-const WORLD_PLACE = /* glsl */ `
+export const WORLD_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 0 );
 vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance travelled, seed 0-1, how bare of leaves 0-1 (or 10 plus the slope a vehicle is on)
 #define SWAY ( .6 + uWind * 3. )
@@ -103,11 +106,41 @@ if ( iTilt.x != 0. ) iTurn = turnY( iPlace.w + iTilt.y ) * mat3( 1., 0., 0., 0.,
 vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 `;
 
+/** Points of a hat carry this as their pattern. */
+export const HAT = 3;
+/** Resizes a hat for the head that it is on. The numbers come from seat() in people/fit.ts. */
+const HAT_SEAT = /* glsl */ `
+if ( int( aMat.z + .5 ) == ${HAT} ) {
+  float h0 = cell( tLook, aInst, ${LOOK_CELLS}, 0 ).a, h1 = cell( tLook, aInst, ${LOOK_CELLS}, 1 ).a, h2 = cell( tLook, aInst, ${LOOK_CELLS}, 2 ).a;
+  float h3 = cell( tLook, aInst, ${LOOK_CELLS}, 3 ).a, h4 = cell( tLook, aInst, ${LOOK_CELLS}, 4 ).a, sits = cell( tLook, aInst, ${LOOK_CELLS}, 5 ).a;
+  vec3 k = vec3( 1. ), q = mPos;
+  if ( sits < .5 ) {
+  } else if ( sits < 1.5 ) {
+    k = vec3( h0, h2, h1 );
+    q = vec3( q.x * h0, ${HEAD_Y + SITS} + h4 + ( q.y - ${HEAD_Y + SITS} ) * h2, q.z * h1 + h3 );
+  } else if ( sits < 2.5 ) {
+    k = vec3( h0, 1., h1 );
+    q = vec3( q.x * h0, q.y + h3, q.z * h1 + h2 );
+  } else if ( sits < 3.5 ) {
+    // Collars and chin straps stay where they are.
+    float e = smoothstep( 1.06, 1.16, q.y );
+    k = vec3( mix( 1., h0, e ), q.y > ${HEAD_Y} ? h2 : 1., mix( 1., h1, e ) );
+    q = vec3( q.x * k.x, q.y > ${HEAD_Y} ? ${HEAD_Y} + ( q.y - ${HEAD_Y} ) * h2 : q.y, q.z * k.z + h3 * e );
+  } else if ( sits < 4.5 ) {
+    // The string of a party hat reaches from its rim to the chin.
+    float v = min( 1., ( q.y - 1.082 ) / .503 );
+    q = vec3( q.y < 1.58 ? q.x * h2 / .262 : q.x, q.y > 1.585 ? q.y + h0 : ${HEAD_Y} + h1 + v * ( 1.585 + h0 - ${HEAD_Y} - h1 ), q.z - .02 );
+  } else q.y += h0;
+  mPos = q;
+  mTurn = mat3( 1. / k.x, 0., 0., 0., 1. / k.y, 0., 0., 0., 1. / k.z ) * mTurn;
+}
+`;
+
 /**
  * Works out where a person's vertex goes. Every animation is stored as bone positions in a texture;
  * each person points at a row for the current clip and one for the clip they are leaving.
  */
-const PEOPLE_PLACE = /* glsl */ `
+export const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
 vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and either how much tomato is on them (0 to 1) or how they are tilted (4096 and up)
@@ -133,6 +166,7 @@ mat4x3 skin;
 #define SWAY 1.
 #define LEAN 0.
 ${MOTION}
+${HAT_SEAT}
 vec3 fat = mPos;
 {
   // Stocky and slim people: widen the body and move the arms and legs out to match. Heads stay the same.
@@ -164,10 +198,35 @@ if ( iBody.w > 2. ) {
   float over = floor( iBody.w / 4096. ), a = over * ${Math.PI} / 4095., way = ( iBody.w - over * 4096. ) * ${2 * Math.PI} / 4096.;
   iTurn = turnY( iPlace.w + way ) * mat3( 1., 0., 0., 0., cos( a ), sin( a ), 0., -sin( a ), cos( a ) ) * turnY( -way );
 }
-vec3 placed = iTurn * ( ( skin * vec4( fat, 1. ) ) * iClip.w ) + iPlace.xyz;
+vec3 stood = skin * vec4( fat, 1. );
+mat3 bent = mat3( skin );
+#ifndef FAR
+if ( aAnim.x > ${Motion.own - 0.5} ) {
+  // Animations squash the eyes, brows and mouth around one place on the face, but every head has its own somewhere else.
+  mat3 own = mat3( normalize( skin[ 0 ] ), normalize( skin[ 1 ] ), normalize( skin[ 2 ] ) );
+  int b = int( aBone.x + .5 );
+  vec3 hinge = vec3( 0., b == ${B.eyes} ? ${JOINT(B.eyes)} : b == ${B.brows} ? ${JOINT(B.brows)} : ${JOINT(B.mouth)}, .24 );
+  if ( aAnim.x < ${Motion.own + 0.5} ) stood += ( own - bent ) * ( aAnim.yzw - hinge );
+  else {
+    vec3 q = fat;
+    mat3 shut = mat3( 1. );
+    if ( aAnim.x > ${Motion.lid - 0.5} ) {
+      // Slides down over the eyeball, each point as far as it has to go.
+      float a = min( 1., ( 1. - length( skin[ 1 ] ) ) * 1.15 ) * ( aAnim.x - ${Motion.lid}. ) * ${LID_TURN}., s = sin( a ), c = cos( a ) - 1.;
+      q -= aAnim.yzw;
+      vec2 d = normalize( q.xz + vec2( 0., 1e-5 ) );
+      shut = mat3( 1. + c * d.x * d.x, - s * d.x, c * d.x * d.y, s * d.x, 1. + c, s * d.y, c * d.x * d.y, - s * d.y, 1. + c * d.y * d.y );
+      q = shut * q + aAnim.yzw;
+    }
+    stood = own * ( q - hinge ) + skin * vec4( hinge, 1. );
+    bent = own * shut;
+  }
+}
+#endif
+vec3 placed = iTurn * ( stood * iClip.w ) + iPlace.xyz;
 `;
 
-const BONES_GLSL = /* glsl */ `
+export const BONES_GLSL = /* glsl */ `
 attribute vec4 aBone;
 uniform highp sampler2D tBones;
 mat4x3 boneRow( int row, int b ) {
@@ -190,7 +249,7 @@ mat4x3 boneAt( float row, int b ) {
 }
 `;
 
-const PAINT = /* glsl */ `
+export const PAINT = /* glsl */ `
 {
   int slot = int( aMat.x + .5 );
   vec3 c = aColor.rgb;
@@ -217,7 +276,7 @@ const PAINT = /* glsl */ `
 }
 `;
 
-const FRAG_HEAD = /* glsl */ `
+export const FRAG_HEAD = /* glsl */ `
 varying vec4 vPaint;
 varying vec3 vLit;
 varying float vFlash;
@@ -225,11 +284,11 @@ uniform float uNight;
 `;
 
 /** Splats stay where they are on the body, however it moves, and are different for everybody. Eyes and mouths stay clear. */
-const STAINED = /* glsl */ `
+export const STAINED = /* glsl */ `
 { int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), ( b >= 16 && b <= 18 ) || iBody.w > 2. ? 0. : iBody.w ); }`;
 
 /** Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1. */
-const SPLATS = /* glsl */ `
+export const SPLATS = /* glsl */ `
 float pulp = 0.;
 if ( vStain.w > .01 ) {
   vec3 at = vStain.xyz * vec3( 5.2, 5.2, 5.2 ), cell = floor( at - .5 );
@@ -254,7 +313,7 @@ if ( vStain.w > .01 ) {
 `;
 
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
-const WEATHER = /* glsl */ `
+export const WEATHER = /* glsl */ `
 vSnow = -1.;
 if ( aMat.y < .5 || abs( aMat.y - ${Glow.flood}. ) < .5 ) {
   float up = objectNormal.y;
@@ -293,7 +352,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <beginnormal_vertex>',
-        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( mat3( skin ) * ( mTurn * normal ) )'};
+        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( bent * ( mTurn * normal ) )'};
         vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};${kind === 'people' ? STAINED : ''}\n${PAINT}${kind === 'world' ? WEATHER : ''}`,
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');

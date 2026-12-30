@@ -2,7 +2,7 @@ import {
   amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
   type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf,
 } from '../../shared';
-import { DYED_HAIR_COLORS, HAIR_COLORS, HAIR_STYLES, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
+import { DYED_HAIR_COLORS, HAIR_COLORS, HEADS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
 import { groundsAt } from '../arena/venues';
 import { Brawls } from '../brawl/brawls';
@@ -2107,7 +2107,7 @@ export class Sim {
     const c: Character = {
       id: this.characters.length, name, userId, color: null, bornAt: this.time,
       appearance: withFeatures({
-        skin: pick(r, SKIN_COLORS), hair: pickWeighted(r, HAIR_STYLES.map((h) => [h, h === 'bald' ? 0.3 : 1] as const)),
+        skin: pick(r, SKIN_COLORS), head: pick(r, HEADS),
         hairColor: pick(r, r() < 0.12 ? DYED_HAIR_COLORS : HAIR_COLORS), topColor: pick(r, SHIRT_COLORS), legsColor: pick(r, TROUSER_COLORS),
       }),
       restyled: 0, gear: noGear(), owned: new Set(), chosen: new Set(),

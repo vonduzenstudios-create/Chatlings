@@ -1,6 +1,7 @@
 import { GRADES, ITEMS, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { thumbnail } from '../scene/thumbnails';
+import { useModels } from '../scene/useModels';
 import { capital, itemsFor, SLOT_WORDS, USED_SLOTS } from '../words';
 
 /** Everything they found to wear, one slot at a time. */
@@ -11,6 +12,7 @@ export function Wardrobe({ character: c, slot, onSlot, onWear }: {
   /** Left out when they may only be looked at. */
   onWear?: (slot: Slot, item: ItemId | null) => void;
 }) {
+  useModels();
   const words = SLOT_WORDS[slot];
   const all = itemsFor(slot);
   const rank = (id: ItemId) => GRADES.indexOf(ITEMS[id].grade);

@@ -57,6 +57,6 @@ The town program also serves the page at http://localhost:8787, for that compute
 ## Good to know
 
 - Characters are found by Twitch user id, the same id the chat work puts in `ChatInput.userId`.
-- The 3D character and item pictures come from `src/models/figure.ts`.
+- The 3D character and item pictures come from `src/models/figure.ts`. Models of people are fetched when somebody is first shown: until then there is no picture, and `useModels` draws a component again once there is.
 - The slots shown are those with at least one item in `src/shared/items.ts`, so new kinds of gear appear by themselves.
 - `words.ts` describes what each temperament does, so keep it in step with `choose` and `meet` in the simulation.

@@ -1,9 +1,6 @@
 import type { ItemId, Slot } from '../../shared';
 import type { Sculpt } from '../kit/sculpt';
-import { EYES, head, MOUTHS } from './body';
 import { plainShirt, plainShoes, plainTrousers } from './cloth';
-import { buildHair } from './hair';
-import { HAIR_STYLES, type HairStyle } from './looks';
 import type { HatShape } from './hatKit';
 import { HATS } from './hats';
 import { fishingLine, TOOLS } from './held';
@@ -35,14 +32,3 @@ export const PUT_AWAY: Partial<Record<ItemId, Build>> = SLUNG_SHAPES;
 
 /** Things an activity puts in someone's hands. */
 export const HAND_TOOLS: Record<string, Build> = { ...TOOLS, line: fishingLine };
-
-/** Hair under this hat shows only below this height. Null means the hat sits on top of the hair. */
-export const hatRim = (id: ItemId | null): number | null => (id ? ((HATS as Record<string, HatShape>)[id]?.rim ?? null) : null);
-
-/** A head with its hair, for showing "no hat". */
-export const buildHead = (a: { hair: string }): Build => (s) => {
-  head(s, 0, false);
-  EYES[0](s);
-  MOUTHS.happy(s);
-  buildHair(s, ((HAIR_STYLES as readonly string[]).includes(a.hair) ? a.hair : 'short') as HairStyle);
-};

@@ -13,9 +13,8 @@ const straw = (s: Sculpt) => {
 };
 
 export const HATS = {
-  'straw-hat': { rim: 1.47, build: straw },
+  'straw-hat': { build: straw },
   'wool-cap': {
-    rim: 1.44,
     build(s) {
       shell(s, 0xc8553f, 1.0, 1.3, 1.55, 1.13, 0.02);
       // Ribbed turn-up.
@@ -25,7 +24,6 @@ export const HATS = {
     },
   },
   'rain-hat': {
-    rim: 1.45,
     build(s) {
       const c = { c: 0xf6c62f, shine: 0.25 };
       shell(s, c, 1.05, 1.3, 1.5, 1.14, 0.03);
@@ -38,7 +36,6 @@ export const HATS = {
     },
   },
   'party-hat': {
-    rim: null,
     build(s) {
       const cs = [C.coral, C.yellow, C.teal, C.purple];
       const n = s.mid ? 6 : 2;
@@ -48,7 +45,6 @@ export const HATS = {
     },
   },
   'captains-cap': {
-    rim: 1.47,
     build(s) {
       band(s, 1.465, 0.075, C.navy, 1.12);
       s.lathe(0, 0, 0, [[0.27, 1.535], [0.345, 1.6], [0.33, 1.645], [0.2, 1.685], [0, 1.69]], C.white, { seg: 24, flat: 0.98, smooth: true });
@@ -61,7 +57,6 @@ export const HATS = {
     },
   },
   'top-hat': {
-    rim: 1.49,
     build(s) {
       const c = 0x5d3c8f;
       brim(s, 1.505, 0.22, 0.385, -0.035, c, 0.024);
@@ -71,7 +66,6 @@ export const HATS = {
     },
   },
   'baseball-cap': {
-    rim: 1.46,
     build(s) {
       const c = 0x3f77c4;
       shell(s, c, 1.2, 1.3, 1.5, 1.13, 0.02);
@@ -85,7 +79,6 @@ export const HATS = {
     },
   },
   'bucket-hat': {
-    rim: 1.47,
     build(s) {
       const c = 0x8a9a5b;
       s.lathe(0, 0, 0, [[0.29, 1.47], [0.272, 1.6], [0.246, 1.665], [0.2, 1.685], [0, 1.69]], c, { seg: 22, flat: 0.95, shade: [0.9, 1.05] });
@@ -96,7 +89,6 @@ export const HATS = {
     },
   },
   headband: {
-    rim: null,
     build(s) {
       tilted(s, 1.48, 0.12, () => {
         s.lathe(0, 0, 0, [[0.262, 1.455], [0.291, 1.462], [0.288, 1.505], [0.262, 1.512]], C.red, { seg: 24, flat: 0.95 });
@@ -106,7 +98,6 @@ export const HATS = {
     },
   },
   'flat-cap': {
-    rim: 1.46,
     build(s) {
       const c = 0x8b7355;
       shell(s, c, 1.15, 1.3, 1.55, 1.12, 0);
@@ -117,7 +108,6 @@ export const HATS = {
     },
   },
   'newspaper-hat': {
-    rim: 1.5,
     build(s) {
       const c = 0xeeeadd;
       s.cloth(28, 5, (u, v) => { const a = u * Math.PI * 2; return [Math.sin(a) * 0.335 * (1 - v), 1.49 + v * 0.34, Math.cos(a) * 0.29 * (1 - v)]; }, c, { closed: true, back: 0xcfcabb, shade: [0.92, 1] });
@@ -129,7 +119,6 @@ export const HATS = {
     },
   },
   'flower-crown': {
-    rim: null,
     build(s) {
       const cs = [C.pink, C.white, C.coral, C.yellow, 0xb79be0];
       const at = (a: number, k = 1.17): V3 => headPoint(a, 1.02, k);
@@ -143,7 +132,6 @@ export const HATS = {
     },
   },
   'chef-hat': {
-    rim: 1.47,
     build(s) {
       s.lathe(0, 0, 0, [[0.272, 1.465], [0.284, 1.47], [0.272, 1.64], [0.26, 1.645]], C.white, { seg: 22, flat: 0.96, shade: [0.94, 1] });
       s.ball(0, 1.72, 0, [0.27, 0.12, 0.26], 0xece8dc, { seg: 16 });
@@ -154,7 +142,6 @@ export const HATS = {
     },
   },
   'miners-helmet': {
-    rim: 1.46,
     build(s) {
       const c = { c: C.orange, shine: 0.25 };
       shell(s, c, 1.18, 1.3, 1.45, 1.16, 0.035);
@@ -165,7 +152,6 @@ export const HATS = {
     },
   },
   beret: {
-    rim: 1.5,
     build(s) {
       const c = 0xa8324a;
       s.lathe(0, 0, 0, [[0.262, 1.485], [0.276, 1.49], [0.27, 1.525], [0.255, 1.53]], darker(c, 0.25), { seg: 22, flat: 0.95 });
@@ -176,7 +162,6 @@ export const HATS = {
     },
   },
   bandana: {
-    rim: 1.44,
     build(s) {
       const c = 0x2f8f93;
       shell(s, c, 1.17, 1.35, 1.75, 1.12, 0.01);

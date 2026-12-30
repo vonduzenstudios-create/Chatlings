@@ -58,8 +58,9 @@ export interface Temperament { bold: number; patient: number; kind: number; soci
  */
 export interface Appearance {
   body: string; build: string; height: string;
-  skin: string; face: string; eyes: string; beard: string; glasses: string;
-  hair: string; hairColor: string;
+  /** A whole head: face, hair, glasses and beard in one. */
+  head: string;
+  skin: string; hairColor: string;
   /** Their own plain clothes. */
   topColor: string; legsColor: string;
 }

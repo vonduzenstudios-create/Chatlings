@@ -12,6 +12,10 @@ import {
 } from 'three';
 import { SLOTS, type Clip, type FigureLook } from '../../../src/shared';
 import { createFigure, type Figure } from '../../../src/models/figure';
+import { onArrival } from '../../../src/models/fine/shelf';
+import { quickTiles } from '../../../src/models/fine/tiles';
+
+quickTiles();
 
 export interface Look extends FigureLook {
   /** Whose look this is. */
@@ -112,6 +116,8 @@ export class Stage {
     const wake = () => this.wake();
     this.still.addEventListener('change', wake);
     this.cleanups.push(() => this.still.removeEventListener('change', wake));
+    // Without motion nothing else would draw them once their model has arrived.
+    this.cleanups.push(onArrival(() => this.wake()));
     this.resize();
   }
 
@@ -120,6 +126,7 @@ export class Stage {
     this.look = look;
     if (!this.figure || before?.id !== look.id) {
       if (this.figure) this.scene.remove(this.figure.object);
+      this.figure?.dispose();
       this.figure = createFigure(look.appearance, look.gear);
       this.figure.object.scale.setScalar(SCALE);
       this.scene.add(this.figure.object);
@@ -156,6 +163,7 @@ export class Stage {
 
   dispose(): void {
     cancelAnimationFrame(this.frame);
+    this.figure?.dispose();
     for (const cleanup of this.cleanups) cleanup();
     this.renderer.dispose();
   }

@@ -2,7 +2,11 @@ import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vec
 import { MOB_LOOKS, type Appearance, type ItemId, type Mob, type Slot } from '../../../src/shared';
 import { Herd } from '../../../src/models/animals';
 import { ANIMALS } from '../../../src/models/catalogue';
-import { createFigure, createItem, type Figure } from '../../../src/models/figure';
+import { createFigure, createItem, neededFor, type Figure } from '../../../src/models/figure';
+import { fetchModels, has } from '../../../src/models/fine/shelf';
+import { quickTiles } from '../../../src/models/fine/tiles';
+
+quickTiles();
 
 const SIZE = 192;
 const TILT = 0.34;
@@ -25,15 +29,24 @@ function openStudio() {
 
 let model: Figure | undefined;
 
-/** A picture of someone's whole body or of their head, in their own plain clothes. Null if this browser cannot draw it. */
+/** Whether what a picture needs has been fetched. If not, it is, and the page draws itself again (see useModels). */
+function fetched(...names: Parameters<typeof has>): boolean {
+  if (has(...names)) return true;
+  // Whoever is without a connection gets no picture, and another try the next time that the page changes.
+  fetchModels(...names).catch(() => {});
+  return false;
+}
+
+/** A picture of someone's whole body or of their head, in their own plain clothes. Null if this browser cannot draw it, or not yet. */
 export function lookPicture(appearance: Appearance, of: 'body' | 'head'): string | null {
   const key = `${of} ${Object.values(appearance)}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
+  if (!fetched(...neededFor(appearance))) return null;
   studio ??= studio === undefined ? openStudio() : null;
   let picture: string | null = null;
   if (studio) {
-    model ??= createFigure(appearance);
+    model ??= createFigure(appearance, undefined, true);
     model.restyle(appearance);
     model.object.rotation.y = of === 'head' ? -0.3 : 0;
     // Always from the same spot, so that a tall body looks taller than a short one.
@@ -43,11 +56,14 @@ export function lookPicture(appearance: Appearance, of: 'body' | 'head'): string
   return picture;
 }
 
-/** A picture of one item, or null if this browser cannot draw it. Each is drawn once. */
+/** A picture of one item, or null if this browser cannot draw it, or not yet. Each is drawn once. */
 export function thumbnail(slot: Slot, item: ItemId | null, appearance: Appearance): string | null {
+  // Without a hat there is only their hair.
+  if (slot === 'hat' && !item) return lookPicture(appearance, 'head');
   const key = item ?? `${slot} ${Object.values(appearance)}`;
   const known = cache.get(key);
   if (known !== undefined) return known;
+  if (!fetched('body_1')) return null;
   studio ??= studio === undefined ? openStudio() : null;
   const object = studio && createItem(slot, item, appearance);
   let picture: string | null = null;
