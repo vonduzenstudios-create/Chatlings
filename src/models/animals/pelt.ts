@@ -30,7 +30,7 @@ export interface Fuzz {
   tips?: number;
 }
 
-const p = new THREE.Vector3(), colour = new THREE.Color(), n = new THREE.Vector3(), w = new THREE.Vector3(), side = new THREE.Vector3(), lit = new THREE.Vector3();
+const p = new THREE.Vector3(), colour = new THREE.Color(), spot = new THREE.Color(), n = new THREE.Vector3(), w = new THREE.Vector3(), side = new THREE.Vector3(), lit = new THREE.Vector3();
 
 const apart = (l: Lump, x: number, y: number, z: number) => { const a = x - l.at.x, b = y - l.at.y, c = z - l.at.z; return Math.sqrt(a * a + b * b + c * c) - l.reach; };
 
@@ -138,11 +138,12 @@ export class Pelt extends Fine {
     for (const l of all) [l.at.x, l.at.y, l.at.z].forEach((v, c) => { lo[c] = Math.min(lo[c], v - l.reach - cell * 2); hi[c] = Math.max(hi[c], v + l.reach + cell * 2); });
     // The middle of the animal lies between two points, so that both halves are the same.
     lo[0] = -Math.ceil(-lo[0] / cell) * cell - cell / 2;
+    const bare = this.hide !== TILE.fur && this.hide !== TILE.feather;
     const shape = carve(form, lo as unknown as V3, hi as unknown as V3, cell, (x, y, z, _nx, ny) => {
       let best = Infinity, on = all[0];
-      const near: [Lump, number][] = [], ragged = this.lod === 2 ? 0 : lumps(x * 160 / this.grow, y * 90 / this.grow, z * 160 / this.grow) * 0.012 * this.grow;
+      const near: [Lump, number][] = [], ragged = this.lod === 2 || bare ? 0 : lumps(x * 160 / this.grow, y * 90 / this.grow, z * 160 / this.grow) * 0.012 * this.grow;
       for (const l of all) { if (apart(l, x, y, z) > soft * 2) continue; const d = l.far(x, y, z); near.push([l, d]); if (d < best) { best = d; on = l; } }
-      for (const l of patches) if (apart(l, x, y, z) < 0.05 && l.far(x, y, z) + ragged < 0) on = l;
+      if (!bare) for (const l of patches) if (apart(l, x, y, z) < 0.05 && l.far(x, y, z) + ragged < 0) on = l;
       const pull = new Map<number, number>();
       for (const [l, d] of near) {
         const k = Math.exp((best - d) / (soft * 0.45));
@@ -154,6 +155,12 @@ export class Pelt extends Fine {
       const [one, two] = [...pull].sort((a, b) => b[1] - a[1]);
       const { paint, tile } = on;
       colour.setHex(paint.c, THREE.SRGBColorSpace);
+      // Spots on bare skin have soft edges.
+      if (bare) for (const l of patches) {
+        if (apart(l, x, y, z) > cell) continue;
+        const k = Math.min(1, Math.max(0, 0.5 - l.far(x, y, z) / (cell * 2)));
+        if (k) colour.lerp(spot.setHex(l.paint.c, THREE.SRGBColorSpace), k * k * (3 - 2 * k));
+      }
       // A little darker underneath.
       const under = 1 - 0.16 * Math.max(0, -ny);
       return { c: [colour.r * under, colour.g * under, colour.b * under], shine: paint.shine, slot: paint.slot, tile, bone: two ? [one[0], two[0], two[1] / (one[1] + two[1])] : [one[0], one[0], 0] };
