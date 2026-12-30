@@ -4,12 +4,13 @@ import { QUAY } from '../sea/charts';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
 import { fromLine } from '../sim/curve';
+import { offCoast } from '../sim/coast';
 import { groundHeight } from '../sim/land';
 import { onQuay, PLOTS } from '../sim/plots';
 import { ISLE, isleAt } from '../sim/isle';
 import { RAIL } from '../sim/rail';
 import { BRIDGE, STANDING } from '../sim/sites';
-import { inSquare, onPlatform, onStreet, PIER, sandHeight, SHORE_Z, SQUARE, type World } from '../sim/world';
+import { inSquare, onPlatform, onStreet, PIER, sandHeight, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
 
@@ -184,12 +185,12 @@ function height(x: number, z: number): number | null {
   if (x > QUAY.x0 - BODY && x < QUAY.x1 + BODY && z > QUAY.z0 - BODY) return x > QUAY.x0 + BODY && x < QUAY.x1 - BODY && z < QUAY.z1 - BODY ? QUAY.y : null;
   // The deck of the trade post. Only its north side is low enough to step onto.
   if (onQuay(x, z, BODY) && z > PLOTS.depot.gate.z) return onQuay(x, Math.max(z, PLOTS.depot.z), -BODY) ? PLOTS.depot.y : null;
-  if (z > SHORE_Z + 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;
+  if (offCoast(x, z) > 2 || (z < 40 && RAIL.nearest(x, z, 2.6))) return null;
   // The edge of a platform is too high to step on or off.
   if (onPlatform(x, z, BODY)) return onPlatform(x, z, -BODY)?.y ?? null;
   if (z < 26) return groundHeight(x, z) + 0.05;
   const down = Math.min(1, Math.max(0, (z - 42) / 4));
-  return sandHeight(z, -0.3 * down * down * (3 - 2 * down));
+  return sandHeight(x, z, -0.3 * down * down * (3 - 2 * down));
 }
 
 /** In the way of cars. */

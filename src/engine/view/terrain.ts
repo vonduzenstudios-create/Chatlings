@@ -9,7 +9,7 @@ import type { Climate } from '../scene';
 import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
 import { inWilds } from '../wilds/land';
-import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
+import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
@@ -21,6 +21,7 @@ import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { CROWN, crownAt } from '../sim/crown';
 import { LEVEL_CROSSING } from '../sim/cheesePath';
+import { offCoast, sandAt } from '../sim/coast';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
@@ -29,7 +30,7 @@ import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
-import { ENDS, seaMaterial } from './water';
+import { seaMaterial, seaSheet } from './water';
 
 export { groundHeight };
 
@@ -82,15 +83,15 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([ENDS.x, 0], [-500, 20], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
-  const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
+  const xs = steps([-668, 0], [-500, 10], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [480, 8]);
+  const zs = steps([-468, 0], [-316, 10], [-204, 7], [40, 4], [78, 1.5], [206, 8]);
   const positions: number[] = [];
   const colors: number[] = [];
   const lies: number[] = [];
   const cheeses: number[] = [], slopes: number[] = [], softs: number[] = [], made: number[] = [], stony: number[] = [];
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
-  const lieAt = (x: number, z: number) => lie(smooth(43, 46, z + noise(x * 5, 0) * 1.2), smooth(SHORE_Z - 2.2, SHORE_Z, z));
+  const lieAt = (x: number, z: number) => { const down = SHORE_Z + offCoast(x, z); return lie(smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sandAt(x, z), smooth(SHORE_Z - 2.2, SHORE_Z, down)); };
   let rock = 0, cheese = 0, /** How much of the ground is the mountain of the Frozen Crown. */ slate = 0;
   /**
    * Where on the run of the cheese roll a point is: metres down it, how far inside a strip of twice `VERGE` metres, and how the ground
@@ -124,7 +125,9 @@ function ground(): THREE.BufferGeometry {
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
-    rock = z > 30 ? 0 : Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9));
+    // There is none on a beach. A cliff is nothing else, right down into the water.
+    const off = offCoast(x, z), down = SHORE_Z + off, sand = sandAt(x, z);
+    rock = Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9), smooth(-4, 0, off + n * 2)) * (down > 30 ? 1 - sand : 1);
     // The shader paints the rock itself, with its cracks and ragged edges.
     // Cheese instead of rock. The shader paints it, with its layers and holes.
     const made = z > -140 ? 0 : cheesiness(x, z);
@@ -133,11 +136,8 @@ function ground(): THREE.BufferGeometry {
     color.lerp(SNOW_CAP, cap);
     rock *= 1 - cap;
     slate = 0;
-    color.lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2));
-    color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
-    // The coast in the east.
-    color.lerp(SAND, smooth(EAST_COAST - 16, EAST_COAST - 9, x + n * 3));
-    color.lerp(WET_SAND, smooth(EAST_COAST - 6, EAST_COAST - 2, x));
+    color.lerp(SAND, smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sand);
+    color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, down) * sand);
     // The Frozen Crown is white all year, with bare rock where it is steep and blue ice in the cracks.
     const crown = crownAt(x, z);
     if (crown) {
@@ -198,13 +198,15 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Mountain, the cliffs round it are steep, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
+  // People run down Cheese Mountain, the cliffs round it are steep, the Titans' Pit is cut steeply into the hills, and the coast winds, so their squares are cut up into smaller ones.
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || ((z < 40 || z > 80) && Math.abs(offCoast((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) - 1) < 17))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
   const onCrown = (i: number, j: number) => [xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => Math.hypot(x - CROWN.x, z - CROWN.z) < 126));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
     if (onCrown(i, j)) continue;
+    // The bottom of the open sea can't be seen.
+    if ([xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => offCoast(x, z) > 26))) continue;
     const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]], corner = (di: number, dj: number) => heights[i - 1 + di][j - 1 + dj];
     if (!fine[i][j]) {
       square((i + j) % 2 === 1, [x0, corner(0, 0), z0], [x1, corner(1, 0), z0], [x0, corner(0, 1), z1], [x1, corner(1, 1), z1]);
@@ -596,8 +598,9 @@ export interface GroundUniforms {
 export interface Terrain {
   object: THREE.Object3D;
   sea: THREE.ShaderMaterial;
-  /** Puts another arena island in the sea. */
   ground: GroundUniforms;
+  /** Before drawing each camera: the sea goes on to the horizon from wherever it is. */
+  follow(camera: THREE.Camera): void;
 }
 
 /** The colour of grass through the year, as a multiple of its summer colour. */
@@ -850,30 +853,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
-  // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
-  const north = SHORE_Z - 4;
-  const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.ceil(w / step), Math.ceil(d / step)).rotateX(-Math.PI / 2).translate(x, y, z), sea);
-    m.frustumCulled = false;
-    // Under everything else that can be seen through.
-    m.renderOrder = -1;
-    object.add(m);
-  };
-  water(0, north + 360, 640, 720, 4);
-  // The ships' lanes to the east, all the way round the island overseas, and the bay north of them.
-  const lanes = { x0: 320, x1: 820, z1: 220 }, wide = lanes.x1 - lanes.x0, bay = 400;
-  water((lanes.x0 + lanes.x1) / 2, (north + lanes.z1) / 2, wide, lanes.z1 - north, 4);
-  water((lanes.x0 + lanes.x1) / 2 + 10, north - 60, wide - 20, 120, 4);
-  water((lanes.x0 + lanes.x1) / 2 + 10, north - 120 - (bay - 120) / 2, wide - 20, bay - 120, 20, SEA_LEVEL - 0.12);
-  water(lanes.x1 + 199, (north - bay + lanes.z1) / 2, 398, lanes.z1 - north + bay, 20, SEA_LEVEL - 0.12);
-  // Round Last Laugh Island in the west, and north of it.
-  water(-968, north + 360, 1300, 720, 20, SEA_LEVEL - 0.12);
-  water(-998, north - 300, 1240, 600, 20, SEA_LEVEL - 0.12);
-  water(768, (lanes.z1 + north + 720) / 2, 900, north + 720 - lanes.z1, 20, SEA_LEVEL - 0.12);
-  water(-200, north + 1118, 2836, 800, 20, SEA_LEVEL - 0.12);
-  // Behind the mountains, west of the land and far out in the east, for whoever looks down on all of it from high above.
-  water(0, north - bay - 400, 3600, 802, 40, SEA_LEVEL - 0.12);
-  water(-1180, north - bay / 2, 1240, bay, 40, SEA_LEVEL - 0.12);
-  water(1508, north + 160, 582, 1120, 40, SEA_LEVEL - 0.12);
-  return { object, sea, ground: uniforms };
+  const sheet = seaSheet(sea);
+  object.add(sheet.object);
+  return { object, sea, ground: uniforms, follow: sheet.follow };
 }

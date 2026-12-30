@@ -22,8 +22,6 @@ export const SLIP = { x: 162, z0: 49.6, x0: 145, x1: 179, z1: 64, y: -0.1 };
 /** The island overseas. Its south shore is as far south as the town's. */
 export const FARHAVEN = { x: mirrored(118), z: 9, r: 47 };
 export const FARHAVEN_NAME = 'Farhaven';
-/** The land behind the town ends at a coast in the east, about here. */
-export const EAST_COAST = 352;
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));

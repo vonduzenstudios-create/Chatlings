@@ -65,7 +65,7 @@ export function beastAt(acts: readonly Act[], time: number): Placed {
   return { x: mix(from.x, to.x, k), y: (sandOrStreet(z - 3.4) + sandOrStreet(z + 5.3)) / 2, z, yaw: mix(from.yaw, to.yaw, k) };
 }
 
-const sandOrStreet = (z: number) => (z > 52 ? sandHeight(z) : z > 42 ? -0.3 * Math.min(1, (z - 42) / 4) : 0);
+const sandOrStreet = (z: number) => (z > 52 ? sandHeight(MONUMENT.x, z) : z > 42 ? -0.3 * Math.min(1, (z - 42) / 4) : 0);
 
 /** From the beast's own measures, with +z in front of it, to a place in town. */
 export function toWorld(b: Stand, x: number, z: number) {

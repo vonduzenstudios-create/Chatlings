@@ -297,6 +297,7 @@ export class Stage {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       this.sky.follow(camera);
+      this.terrain.follow(camera);
       this.weather.follow(camera);
       this.fightLight.follow(camera.position, camera.getWorldDirection(AHEAD));
       this.games.prepare(camera, r.height * ratio);
