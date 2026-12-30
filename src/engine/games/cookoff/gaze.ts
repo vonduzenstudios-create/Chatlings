@@ -151,7 +151,7 @@ export function cartWay(door: 0 | 1, to: Point): Point[] {
 }
 export const cartLength = (door: 0 | 1, to: Point) => { const way = cartWay(door, to); return lengthOf(way[0], way.slice(1)); };
 
-export interface CartPose { x: number; y: number; z: number; yaw: number; speed: number; full: boolean; /** 0 to 1: how far everybody on it has been through the wash. */ washed: number }
+export interface CartPose { x: number; y: number; z: number; yaw: number; speed: number; full: boolean; /** Out of sight in a dishwasher, with everybody on it. */ hidden: boolean }
 const rise = (r: number) => KITCHEN.up * clamp((r - KITCHEN.wall) / (KITCHEN.walk - KITCHEN.wall));
 
 export function cartAt(h: Haul, time: number): CartPose | null {
@@ -170,7 +170,7 @@ export function cartAt(h: Haul, time: number): CartPose | null {
   // It turns round on the spot while they are lifted on.
   yaw += Math.PI * soft((time - h.there) / Math.max(0.1, h.back - h.there));
   const r = outOf(p);
-  return { ...p, y: rise(r), yaw, speed: time < h.there ? CART.empty : full ? CART.full : 0, full, washed: full ? clamp((r - WASH.from - 1) / (WASH.to - WASH.from - 2.5)) : 0 };
+  return { ...p, y: rise(r), yaw, speed: time < h.there ? CART.empty : full ? CART.full : 0, full, hidden: full && r > WASH.from + 2.6 };
 }
 /** Where the k-th of `of` statues stands on a cart. */
 export function onCart(c: CartPose, k: number, of: number): { x: number; y: number; z: number } {

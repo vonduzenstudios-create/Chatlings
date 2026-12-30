@@ -19,7 +19,7 @@ import type { GameView } from './index';
 /** What only happens in the Gorgon's Kitchen during the cook-off: the chef under his lid, the counters of the teams and what is on them, and the porters with their carts. */
 
 const color = (hex: string) => new THREE.Color(hex);
-const RUBBLE = ['#8f928c', '#6f726e', '#b4b6ae'].map(color), DROPS = ['#bfeaff', '#8fd4f7', '#ffffff'].map(color), CRUMBS = ['#ffd23f', '#ff8a3d', '#fff3d0'].map(color);
+const RUBBLE = ['#8f928c', '#6f726e', '#b4b6ae'].map(color), CRUMBS = ['#ffd23f', '#ff8a3d', '#fff3d0'].map(color);
 /** The most porters that there are, and dishes that one counter shows. */
 const PORTERS = 22, PLATES = 330, KINDS = 3;
 /** Across and along a counter, and metres from one layer to the next. */
@@ -67,7 +67,6 @@ export class CookoffView implements GameView {
   private porters: { index: number; clip: Clip | '' }[];
   private stands: number[];
   private rubble = new Bits();
-  private water = new Bits(new THREE.SphereGeometry(1, 5, 4));
   private crumbs = new Bits(new THREE.BoxGeometry(1, 0.4, 1));
   private stones = new Map<number, number>();
   private mood = 0;
@@ -95,7 +94,7 @@ export class CookoffView implements GameView {
     // Four stands, from the way in round to the other side of it.
     const from = (LOW + 0.5) * SLICE + 0.03, to = Math.PI * 2 - from, { stands } = POT;
     this.stands = [0, 1, 2, 3].map((i) => audience.add(arcSeats({ x, z, ...stands, r: stands.r + 0.55, from: from + ((to - from) * i) / 4, to: from + ((to - from) * (i + 1)) / 4, apart: 0.82 }), { full: 0.8, seed: 70 + i }));
-    this.object.add(this.chef.object, this.lid, ...this.counters, ...this.plates, this.carts, this.rubble.mesh, this.water.mesh, this.crumbs.mesh);
+    this.object.add(this.chef.object, this.lid, ...this.counters, ...this.plates, this.carts, this.rubble.mesh, this.crumbs.mesh);
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
@@ -110,7 +109,7 @@ export class CookoffView implements GameView {
     this.push(time, facts);
     this.crumble(game, people);
     this.watch(dt, time, game, facts);
-    for (const b of [this.rubble, this.water, this.crumbs]) b.update(dt);
+    for (const b of [this.rubble, this.crumbs]) b.update(dt);
   }
 
   /** The lid is up while he comes out from under it, and at the end. In between it lies on the platter. */
@@ -183,7 +182,7 @@ export class CookoffView implements GameView {
     this.carts.instanceMatrix.needsUpdate = true;
   }
 
-  /** Splinters of stone where somebody is caught, and water when they are soft again. */
+  /** Splinters of stone where somebody is caught. */
   private crumble(game: GameStatus | null, people: readonly Person[]) {
     if (!game) return void this.stones.clear();
     for (const p of people) {
@@ -192,7 +191,6 @@ export class CookoffView implements GameView {
       if (before === p.stone) continue;
       this.stones.set(p.id, p.stone);
       if (p.stone > before + 0.5) this.rubble.throw(p.x, p.y + 0.7, p.z, 8, 4, RUBBLE);
-      else if (p.stone < before && p.visible) this.water.throw(p.x, p.y + 1.7, p.z, 6, 3.5, DROPS);
     }
   }
 
