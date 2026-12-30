@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BONE_CELLS, BONE_ROWS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
+import { CLEARING_FRAGMENT, CLEARING_VERTEX } from '../people/clearing';
 import { SITS } from '../people/fit';
 import { B, HEAD_Y, joint } from '../people/rig';
 import { LID_TURN, Motion, SHED_STEPS } from './sculpt';
@@ -17,6 +18,9 @@ export interface SharedUniforms {
   tMove: { value: THREE.Texture };
   tLook: { value: THREE.Texture };
   tBones?: { value: THREE.Texture };
+  /** Only for the crowd: what has to stay clear, see people/clearing.ts. */
+  uClear?: { value: THREE.Vector4 };
+  uClearTo?: { value: number };
   /** Only the world has weather. */
   uSnow?: { value: number };
   uWet?: { value: number };
@@ -339,6 +343,12 @@ const FINISH = (kind: Kind) => /* glsl */ `
 /** Decided for each pixel, so that the snow has an edge instead of fading out over a whole face. */
 const SNOW_CAP = 'diffuseColor.rgb = mix( vPaint.rgb, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) );';
 
+/** Lets people fade out who stand in the way. For the two materials that crowds are drawn with. */
+export function fades(sh: { vertexShader: string; fragmentShader: string }) {
+  sh.vertexShader = `uniform vec4 uClear;\nuniform float uClearTo;\nvarying float vFaded;\n${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${CLEARING_VERTEX}`)}`;
+  sh.fragmentShader = `varying float vFaded;\n${sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${CLEARING_FRAGMENT}`)}`;
+}
+
 function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUniforms, depthOnly: boolean) {
   const place = kind === 'world' ? WORLD_PLACE : PEOPLE_PLACE;
   m.onBeforeCompile = (sh) => {
@@ -349,6 +359,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
       return;
     }
+    if (shared.uClear) fades(sh);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <beginnormal_vertex>',
@@ -364,7 +375,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));
   };
-  m.customProgramCacheKey = () => `tpl-${kind}-${far}-${depthOnly}`;
+  m.customProgramCacheKey = () => `tpl-${kind}-${far}-${depthOnly}-${!!shared.uClear}`;
   return m;
 }
 

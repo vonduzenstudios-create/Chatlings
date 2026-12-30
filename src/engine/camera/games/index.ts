@@ -40,8 +40,10 @@ export interface GameCamera {
   opening(g: GameStatus, time: number): string | null;
   /** The shot for a part of the opening, with a large title if it needs one. Ask `s.random()` for chance. */
   part(part: string, g: GameStatus, s: Surroundings): GamePart;
-  /** The whole game in one picture. */
-  wide(g: GameStatus, s: Surroundings): GameWide;
+  /** The main camera stays with `wide` from beginning to end, and leaves single people to the other one. */
+  holds?: boolean;
+  /** The whole game in one picture. With `holds` it is also asked for the shot under the title of some `news`. */
+  wide(g: GameStatus, s: Surroundings, news?: GameSpot): GameWide;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
   spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
   /** The shot of the winner, under the large title with their name. Null, or leaving this out, films them face to face. */

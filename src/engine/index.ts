@@ -113,8 +113,8 @@ export class Show implements StreamSource {
 
   draw(ui: StreamUi) {
     this.stage.render([
-      { element: ui.mainView, camera: this.director.mainCamera },
-      { element: ui.altView, camera: this.director.altCamera },
+      { element: ui.mainView, camera: this.director.mainCamera, clearing: this.director.clearing('main') },
+      { element: ui.altView, camera: this.director.altCamera, clearing: this.director.clearing('alt') },
     ]);
   }
 

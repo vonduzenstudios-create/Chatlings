@@ -160,6 +160,14 @@ export interface FigureLook {
   paint?: string;
 }
 
+/** The part of a picture that has to stay clear. Sideways and up are given as tangents, seen from the camera. */
+export interface Clearing {
+  /** Its middle, and how far it goes to either side, and up and down. */
+  x: number; y: number; rx: number; ry: number;
+  /** Metres in front of the camera up to which nobody may stand. 0 leaves everybody where they are. */
+  to: number;
+}
+
 /** Draws all the people, from a handful to thousands. */
 export interface Crowd {
   readonly object: Object3D;
@@ -181,7 +189,8 @@ export interface Crowd {
   /** How much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number): void;
   update(dt: number): void;
-  prepare(camera: Camera, pixels?: number): void;
+  /** Whoever stands in the clearing isn't drawn for this camera. */
+  prepare(camera: Camera, pixels?: number, clearing?: Clearing): void;
   /** As in Field. */
   rehearse(): Iterable<void>;
 }
