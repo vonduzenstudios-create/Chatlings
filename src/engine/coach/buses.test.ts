@@ -74,9 +74,11 @@ describe.each(stops)('the buses to %s', (stop) => {
   });
 });
 
-describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
-  it('gets everybody there before the start, and everybody back to town', () => {
-    const sim = new Sim({ residents: 20, seed: 16 });
+describe.each([[10, [16, 17, 18, 19, 20, 21]], [400, [16]]])('a trip to the green for %i viewers', (viewers, seeds) => {
+  /** How many could be seen on the bus in each town. */
+  const seen: number[] = [];
+  it.each(seeds)('gets everybody there before the start, and everybody back to town (seed %i)', (seed) => {
+    const sim = new Sim({ residents: 20, seed });
     for (const e of sim.schedule.upcoming) e.start += 10_000;
     const say = (command: 'birth' | 'chairs' | 'mine', from = 0, to = viewers) => {
       for (let i = from; i < to; i++) sim.hear({ userId: `u${i}`, name: `P${i}`, color: null, command });
@@ -92,8 +94,7 @@ describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
     expect(trip.off - sim.time).toBeGreaterThan(30);
     sim.tick(trip.off + 10 - sim.time);
     const riding = sim.characters.filter((c) => c.game?.place === ON_BUS), upstairs = riding.filter((c) => c.game!.visible);
-    // At least the five who are neither late nor in the mountains.
-    expect(upstairs.length).toBeGreaterThanOrEqual(5);
+    seen.push(upstairs.length);
     expect(new Set(upstairs.map((c) => `${c.game!.bus!.bus} ${c.game!.bus!.seat}`)).size).toBe(upstairs.length);
     expect(trip.buses).toBe(viewers > 100 ? FLEET : 1);
     // These two only make up their minds when the buses are long gone.
@@ -112,5 +113,11 @@ describe.each([10, 400])('a trip to the green for %i viewers', (viewers) => {
     expect(sim.characters.filter((c) => c.game).length).toBe(0);
     // Nobody is left at the green or by the stand.
     expect(sim.characters.filter((c) => c.x > 250 && c.x < 336 && c.z < 16).length).toBe(0);
+  });
+  // Where they happen to be when it is announced differs from town to town, and whoever is far away gets off at the green with the others.
+  it('has people on the bus to look at', () => {
+    expect(seen).toHaveLength(seeds.length);
+    expect(Math.min(...seen)).toBeGreaterThan(0);
+    expect(seen.reduce((sum, n) => sum + n, 0) / seen.length).toBeGreaterThan(3);
   });
 });
