@@ -8,7 +8,7 @@ import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
-import { besidePit, pitGround } from './titansPit';
+import { besidePit, chasmDepth, pitGround } from './titansPit';
 import { inWilds, wildsHeight } from '../wilds/land';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
@@ -127,5 +127,5 @@ function mainland(x: number, z: number): number {
   if (rail) h = lerp(GRASS, h, besidePit(x, z));
   // And close to the cathedral, which has to stay level right up to its corners.
   if (rail && x < CROWS.x1 + 8) h = lerp(GRASS, h, smooth(0, 5, outside(CROWS, x, z)));
-  return h;
+  return h - chasmDepth(x, z);
 }

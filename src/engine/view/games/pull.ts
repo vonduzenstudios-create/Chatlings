@@ -2,28 +2,27 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { BEAT, FIELD, hauled, lineup, onField, out, ROPE_Y, SIDES, sway, type Lineup, type PullFacts, type SideId } from '../../games/pull/field';
+import { BEAT, FIELD, hauled, lineup, out, ROPE_Y, SIDES, sway, type Lineup, type PullFacts, type SideId } from '../../games/pull/field';
 import { arcSeats, rowSeats, type Seat } from '../../sim/seats';
-import { BAY, BAYS, FIRST, HIGH, LOW, PIT, PIT_TURN, pitToWorld, ropeOver, STAND_PIECES, WEDGE, WEDGES, worldToPit } from '../../sim/titansPit';
+import { BAY, BAYS, CHASM, FIRST, HIGH, LOW, PIT, PIT_TURN, pitToWorld, ropeOver, STAND_PIECES, WEDGE, WEDGES, worldToPit } from '../../sim/titansPit';
 import { TITAN_EYES } from '../../../models/world/titans';
 import type { Audience } from '../audience';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
 
-/** The mud in the Titans' Pit, the rope with its strands, the flags of the two sides, and all the mud that flies about. The titans follow it with their eyes, and so do the stands. */
+/** In the Titans' Pit: the rope with its strands, the flags of the two sides, and the dust and mud that fly about when people go over the edge. The titans follow it with their eyes, and so do the stands. */
 
 const C = (hex: string) => new THREE.Color(hex);
-const MUD = [C('#5a3a20'), C('#6b4526'), C('#4a2e18')], SPLASH = [C('#8f6238'), C('#6b4526'), C('#a5784a')], DUST = [C('#a89066'), C('#8e9a5a')];
+const SPLASH = [C('#8f6238'), C('#6b4526'), C('#a5784a')], DUST = [C('#a89066'), C('#8e9a5a')];
 const RUBBLE = [C('#c4c2b2'), C('#a3a89c')];
 const HEMP = [C('#ecd3a0'), C('#b98f56')];
-/** The wallow when nobody is using it, and before the first people have come. */
-const AT_REST = { half: 4.4, wide: 5.6 }, FEW = 12;
+/** A side, before the first people have come. */
+const FEW = 12;
 /** How far below the hands the rope lies on the ground. */
 const DOWN = ROPE_Y - 0.12;
 /** Flags for each team. They stand along the east side, because the cameras are mostly in the west. */
 const FLAGS = 7;
-/** Splashes a second at the most, and for each person who is dragged. */
-const MOST = 480, EACH = 12, CLODS = 260;
+const CLODS = 260;
 
 /** How far the mark on the titans' own rope goes to either side when a round is won. */
 const TELLS = 11;
@@ -42,21 +41,20 @@ export class PullView implements GameView {
   private stands: number[];
   private told = 0;
   private won = -Infinity;
-  private mud = new THREE.Mesh(wallow(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, flatShading: true }));
   private rope = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map: twist(), roughness: 0.9 }));
   private marker = new THREE.Mesh(ribbon(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
   private poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 3.2, 6).translate(0, 1.6, 0), new THREE.MeshStandardMaterial({ color: '#f0e6d0', roughness: 0.8 }), FLAGS * 2);
   private cloths = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 0.75, 6, 1).translate(0.6, 2.75, 0), new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), FLAGS * 2);
   private puffs = new Puffs();
   private clods = new Clods();
-  private size = { ...AT_REST };
   private plan: Lineup | null = null;
   private planned = -1;
   private along = 0;
   private height = -DOWN;
-  private owed = 0;
   private dusty = 0;
-  private inside = new Set<number>();
+  /** Who is over the edge, and who has reached the bottom. */
+  private over = new Set<number>();
+  private landed = new Set<number>();
 
   constructor(private audience: Audience) {
     this.field.position.set(FIELD.x, 0, FIELD.z);
@@ -64,10 +62,10 @@ export class PullView implements GameView {
     // The same mark again, many times as large, on the rope between the titans. The whole pit can see from it who is ahead.
     this.sign = new THREE.Mesh(this.marker.geometry, this.marker.material);
     this.sign.scale.setScalar(6.6);
-    this.field.add(this.mud, this.rope, this.marker, this.poles, this.cloths, this.sign);
+    this.field.add(this.rope, this.marker, this.poles, this.cloths, this.sign);
     this.object.add(this.field, this.puffs.object, this.clods.object, ...this.eyes.map((e) => e.object));
     this.stands = ([0, 1] as const).map((side) => audience.add(seatsOf(side), { full: 0.82, colors: [SIDES[side].color, SIDES[side].color, SIDES[side].dark, '#f3ead6'], seed: 40 + side }));
-    this.mud.receiveShadow = this.poles.castShadow = this.cloths.castShadow = this.rope.castShadow = this.rope.receiveShadow = this.marker.castShadow = true;
+    this.poles.castShadow = this.cloths.castShadow = this.rope.castShadow = this.rope.receiveShadow = this.marker.castShadow = true;
     this.cloths.frustumCulled = this.poles.frustumCulled = false;
     for (let i = 0; i < FLAGS * 2; i++) this.cloths.setColorAt(i, C(SIDES[(i % 2) as SideId].color));
     this.build(FEW);
@@ -91,14 +89,11 @@ export class PullView implements GameView {
       for (const stand of this.stands) this.audience.fill(stand, game ? 1 : 0);
       this.along = 0;
       this.height = -DOWN;
-      this.inside.clear();
+      this.over.clear();
+      this.landed.clear();
     }
     // While people are still coming, it grows in steps.
     if (game) this.build(facts?.most ?? Math.max(FEW, 2 ** Math.ceil(Math.log2(Math.max(1, game.entered / 2)))));
-    const goal = game ? this.plan!.mud : AT_REST, k = softly(dt, 0.9);
-    this.size.half += (goal.half - this.size.half) * k;
-    this.size.wide += (goal.wide - this.size.wide) * k;
-    this.mud.scale.set(this.size.half, 1, this.size.wide);
     this.puffs.update(time, night);
     this.clods.update(dt);
     this.react(dt, time, game, facts ?? null, night);
@@ -110,7 +105,7 @@ export class PullView implements GameView {
 
   /** The titans and the stands take sides. */
   private react(dt: number, time: number, game: GameStatus | null, facts: PullFacts | null, night: number) {
-    const need = this.plan!.need, part = game?.part, lost = facts?.drag && (part === 'drag' || part === 'mud') ? facts.drag.loser : null;
+    const need = this.plan!.need, part = game?.part, lost = facts?.drag && (part === 'drag' || part === 'fallen') ? facts.drag.loser : null;
     // From -1, when the north is winning, to 1.
     const ahead = lost !== null ? -out(lost) : facts && part === 'pull' ? Math.min(1, Math.max(-1, this.along / need)) : 0;
     this.told += (ahead - this.told) * softly(dt, 0.7);
@@ -137,8 +132,8 @@ export class PullView implements GameView {
 
   /** Puts the rope where people's hands are. On the stream's page news comes twice a second, so it is worked out in between. */
   private pull(dt: number, time: number, { part, partAt, stage }: GameStatus, facts: PullFacts | null) {
-    const { need, haul } = this.plan!;
-    if (facts?.drag && (part === 'drag' || part === 'mud')) this.along = hauled(facts.drag, haul, time);
+    const { need } = this.plan!;
+    if (facts?.drag && (part === 'drag' || part === 'fallen')) this.along = hauled(facts.drag, time);
     else {
       const { along, speed, at } = facts?.rope ?? { along: 0, speed: 0, at: time };
       const goal = Math.min(need, Math.max(-need, along + speed * Math.min(1, time - at))) + (part === 'pull' ? sway(time, partAt) : 0);
@@ -155,32 +150,33 @@ export class PullView implements GameView {
   }
 
   private fly(time: number) {
-    const { front, deep, mud } = this.plan!;
+    const { front, deep, wide } = this.plan!;
     for (let i = 0; i < FLAGS * 2; i++) {
       const side = (i % 2) as SideId, n = i >> 1;
-      const x = out(side) * (front + ((n + 0.5) / FLAGS) * Math.max(8, deep + 2)), z = -(mud.wide + 1.2);
+      const x = out(side) * (front + ((n + 0.5) / FLAGS) * Math.max(8, deep + 2)), z = -Math.min(wide + 1.2, 17.8);
       this.poles.setMatrixAt(i, PLACE.makeTranslation(x, -0.05, z));
       this.cloths.setMatrixAt(i, PLACE.makeRotationY(0.35 * Math.sin(time * 2.3 + i * 1.9) + 0.15 * Math.sin(time * 5.7 + i)).setPosition(x, -0.05, z));
     }
     this.poles.instanceMatrix.needsUpdate = this.cloths.instanceMatrix.needsUpdate = true;
   }
 
-  /** Mud where people go in or are pulled through it, and dust under the heels of the others. */
+  /** Dust under everybody's heels, stones from the edge as people go over it, and mud where they land. */
   private spray(dt: number, time: number, { part }: GameStatus, people: readonly Person[]) {
-    const { half, wide } = this.plan!.mud, going: Person[] = [], digging: Person[] = [];
+    const digging: Person[] = [], size = people.length > 300 ? 5 : 14;
     for (const p of people) {
       if (!p.inEvent || !p.visible) continue;
-      const at = onField(p.x, p.z), inMud = Math.abs(at.along) < half - 0.2 && Math.abs(at.across) < wide;
       const falls = p.pose === 'slide' || p.pose === 'tumble';
-      if (inMud && falls && p.speed > 0.8) going.push(p);
-      if (inMud && falls && !this.inside.has(p.id)) {
-        this.inside.add(p.id);
-        this.splash(p, time, people.length > 300 ? 7 : 16, 1);
-      } else if (!inMud && this.inside.size) this.inside.delete(p.id);
-      if (!inMud && (p.pose.startsWith('skid') || (falls && part === 'drag') || p.pose.startsWith('heave'))) digging.push(p);
+      if (p.y < -0.3) {
+        if (!this.over.has(p.id)) {
+          this.over.add(p.id);
+          for (let i = 0; i < size / 3; i++) this.clods.throw({ x: p.x + Math.random() - 0.5, y: 0, z: p.z + Math.random() - 0.5 }, { x: (Math.random() - 0.5) * 2, y: Math.random() * 1.5, z: Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * Math.random() * 2 }, 0.05 + Math.random() * 0.09);
+        }
+        if (p.pose === 'floored' && !this.landed.has(p.id)) {
+          this.landed.add(p.id);
+          this.splash(p, time, size, 1);
+        }
+      } else if (p.pose.startsWith('skid') || (falls && part === 'drag') || p.pose.startsWith('heave')) digging.push(p);
     }
-    this.owed = Math.min(60, this.owed + dt * Math.min(MOST, going.length * EACH));
-    for (; going.length && this.owed >= 1; this.owed--) this.splash(going[Math.floor(Math.random() * going.length)], time, 1, 0.75);
     this.dusty = Math.min(20, this.dusty + dt * Math.min(90, digging.length * (part === 'drag' ? 3 : 0.7)));
     for (; digging.length && this.dusty >= 1; this.dusty--) {
       const p = digging[Math.floor(Math.random() * digging.length)], ahead = { x: Math.sin(p.yaw), z: Math.cos(p.yaw) }, speed = 0.4 + Math.random(), aside = Math.random() - 0.5;
@@ -192,7 +188,7 @@ export class PullView implements GameView {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, wide = Math.random() * 2.6 * size, on = p.speed * 0.5;
       const go = { x: Math.sin(a) * wide + Math.sin(p.yaw) * on, y: (2.2 + Math.random() * 4) * size, z: Math.cos(a) * wide + Math.cos(p.yaw) * on };
-      const at = { x: p.x + Math.sin(a) * 0.4, y: 0.15, z: p.z + Math.cos(a) * 0.4 };
+      const at = { x: p.x + Math.sin(a) * 0.4, y: p.y + 0.15, z: p.z + Math.cos(a) * 0.4 };
       if (i % 2) this.puffs.add(at, go, SPLASH[i % SPLASH.length], 0.9, time + Math.random() * 0.1, 0.7 + Math.random() * 0.6, 0.3 + Math.random() * 0.5 * size, 9.8);
       else this.clods.throw(at, go, 0.05 + Math.random() * 0.1 * size);
     }
@@ -288,7 +284,7 @@ class Clods {
       if (!c.size) return;
       c.vy -= 9.8 * dt;
       c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.turn += dt * 7;
-      if (c.y < -0.1) c.size = 0;
+      if (c.y < -CHASM.deep) c.size = 0;
       this.object.setMatrixAt(i, PLACE.makeRotationX(c.turn).scale(SIZE.setScalar(c.size)).setPosition(c.x, c.y, c.z));
     });
     this.object.instanceMatrix.needsUpdate = true;
@@ -297,38 +293,6 @@ class Clods {
 
 const SIZE = new THREE.Vector3();
 const PLACE = new THREE.Matrix4();
-
-/** A round-cornered puddle of mud, one metre from the middle to each edge, with a rim that is pushed up and lumps all over. */
-function wallow(): THREE.BufferGeometry {
-  const N = 30, positions: number[] = [], colors: number[] = [];
-  const luck = (i: number, j: number) => { const n = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return n - Math.floor(n); };
-  const point = (i: number, j: number) => {
-    let u = (i / N) * 2 - 1, v = (j / N) * 2 - 1;
-    const rim = Math.max(Math.abs(u), Math.abs(v));
-    if (rim < 0.99) { u += (luck(i, j) - 0.5) * 0.045; v += (luck(j, i + 7) - 0.5) * 0.045; }
-    // A square that is bent into round corners.
-    const x = u * Math.sqrt(1 - (v * v) / 3.4), z = v * Math.sqrt(1 - (u * u) / 3.4), a = Math.atan2(z, x);
-    const edge = 1 + rim ** 6 * (0.02 * Math.sin(a * 7 + 1) + 0.012 * Math.sin(a * 13));
-    return [x * edge, rim > 0.99 ? -0.08 : rim > 0.9 ? 0.05 + luck(i, j) * 0.05 : luck(i, j) * 0.05, z * edge];
-  };
-  const triangle = (...corners: number[][]) => {
-    const [x, z] = [0, 2].map((k) => (corners[0][k] + corners[1][k] + corners[2][k]) / 3);
-    // Lighter where it dries at the rim, darker where the water stands.
-    const wet = Math.sin(x * 5.3 + z * 2.1) + Math.sin(z * 6.7 - x * 3.2 + 1), color = MUD[Math.max(Math.abs(x), Math.abs(z)) > 0.9 ? 1 : wet > 0.6 ? 2 : 0];
-    const shade = 0.94 + 0.12 * luck(Math.round(x * 97), Math.round(z * 89));
-    for (const c of corners) { positions.push(...c); colors.push(color.r * shade, color.g * shade, color.b * shade); }
-  };
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const [a, b, c, d] = [point(i, j), point(i, j + 1), point(i + 1, j + 1), point(i + 1, j)];
-    triangle(a, b, c);
-    triangle(a, c, d);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  g.computeVertexNormals();
-  return g;
-}
 
 /** Three strands laid round each other, as a small picture that repeats along the rope. */
 function twist(): THREE.DataTexture {

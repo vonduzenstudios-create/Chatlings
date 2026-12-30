@@ -24,7 +24,7 @@ import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
-import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
+import { nearPit, outOfPit, overChasm, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
@@ -197,7 +197,8 @@ function ground(): THREE.BufferGeometry {
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
   // People run down Cheese Mountain, the cliffs round it are steep, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
-  const PARTS = 4;
+  // Round the chasm in the pit they are smaller still, and where it is there are none: its model has the sides and the bottom, and slabs that cover the ragged edge.
+  const chasm = (x: number, z: number) => { const { along, across } = worldToPit(x, z); return overChasm(along, across); };
   const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
   const onCrown = (i: number, j: number) => [xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => Math.hypot(x - CROWN.x, z - CROWN.z) < 126));
@@ -208,13 +209,17 @@ function ground(): THREE.BufferGeometry {
       square((i + j) % 2 === 1, [x0, corner(0, 0), z0], [x1, corner(1, 0), z0], [x0, corner(0, 1), z1], [x1, corner(1, 1), z1]);
       continue;
     }
+    const brink = chasm((x0 + x1) / 2, (z0 + z1) / 2) > -6, PARTS = brink ? 8 : 4;
     const at = (a: number, b: number): number[] => {
       const k = a / PARTS, l = b / PARTS, x = lerp(x0, x1, k), z = lerp(z0, z1, l);
       // Along a large neighbour the edge has to be straight, or there would be gaps.
       const straight = (a === 0 && !fine[i - 1]?.[j]) || (a === PARTS && !fine[i + 1]?.[j]) || (b === 0 && !fine[i][j - 1]) || (b === PARTS && !fine[i][j + 1]);
       return [x, straight ? lerp(lerp(corner(0, 0), corner(1, 0), k), lerp(corner(0, 1), corner(1, 1), k), l) : groundHeight(x, z), z];
     };
-    for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) square((a + b) % 2 === 1, at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b));
+    for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) {
+      const corners = [at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b)] as const;
+      if (!brink || corners.every(([x, , z]) => chasm(x, z) < 0)) square((a + b) % 2 === 1, ...corners);
+    }
   }
   // The top of the Frozen Crown and its cliffs go round the lake in rings, down to where the squares begin.
   const RINGS = [52, 58, 61, 63, 64.6, 65.8, 67, 69.5, 71.5, 73.4, 74.2, 77, 80, 83, 86, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107.5, 110, 113, 116, 119, 122, 125, 128, 131, 134], AROUND = 264;

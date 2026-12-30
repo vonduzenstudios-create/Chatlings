@@ -1,4 +1,4 @@
-import { depthOf, FIRST, HIGH, LOW, PIT, ropeOver, WEDGE, BAY, type Tier } from '../../engine/sim/titansPit';
+import { CHASM, depthOf, FIRST, HIGH, LOW, PIT, ropeOver, WEDGE, BAY, type Tier } from '../../engine/sim/titansPit';
 import { C, darker, Glow, lighter, lit, mix } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
@@ -314,4 +314,74 @@ export function brazier(s: Sculpt) {
   s.box(0, 0.5, 0, 1.4, 3, 1.4, ROCK, { bevel: 0.16, taper: 0.8, shade: [0.8, 1.04] });
   s.lathe(0, 3.4, 0, [[0.4, 0], [1.2, 0.3], [1.5, 0.95], [1.28, 0.95], [1, 0.6], [0, 0.55]], C.steelDark, { seg: 14 });
   for (let i = 0; i < 5; i++) { const a = i * 1.26, d = i ? 0.5 : 0; s.tube([[Math.sin(a) * d, 4, Math.cos(a) * d], [Math.sin(a) * d * 1.2, 4.7 + (i ? 0 : 0.5), Math.cos(a) * d * 1.2], [Math.sin(a + 0.5) * d * 0.7, 5.3 + (i % 3) * 0.16 + (i ? 0 : 0.8), Math.cos(a + 0.5) * d * 0.7]], [0.4, 0.34, 0.02], { c: i % 2 ? 0xffb23a : 0xff7a2a, glow: Glow.always }, { seg: 6, smooth: 6 }); }
+}
+
+/** The edge of the chasm: a place on it, and the way out from there, for `u` from 0 to 1 all the way round. Its x is across the floor and its z along the rope. */
+function brim(u: number): { x: number; z: number; nx: number; nz: number } {
+  const w = CHASM.wide - CHASM.round, h = CHASM.half - CHASM.round, bend = (CHASM.round * Math.PI) / 2;
+  let d = u * (4 * (w + h) + 4 * bend);
+  // A straight side, a corner, and so on.
+  for (const [cx, cz, a, s0] of [[w, h, 0, w], [w, -h, 1, h], [-w, -h, 2, w], [-w, h, 3, h]] as const) {
+    const from = (a * Math.PI) / 2, nx = Math.sin(from), nz = Math.cos(from), tx = Math.cos(from), tz = -Math.sin(from);
+    if (d <= 2 * s0) return { x: nx * CHASM.round + cx * Math.abs(nx) + tx * (d - s0), z: nz * CHASM.round + cz * Math.abs(nz) + tz * (d - s0), nx, nz };
+    d -= 2 * s0;
+    if (d <= bend) { const t = from + d / CHASM.round, x = Math.sin(t), z = Math.cos(t); return { x: cx + x * CHASM.round, z: cz + z * CHASM.round, nx: x, nz: z }; }
+    d -= bend;
+  }
+  return brim(0);
+}
+
+/**
+ * The chasm across the floor that the losers go into, nine metres deep. The sides are layers of broken rock, darker the further down. The ground itself
+ * has a hole there (view/terrain.ts), and the slabs round the edge lie over the seam. A third titan lies down there. It lost.
+ */
+export function chasm(s: Sculpt) {
+  const r = rng(77), n = s.fine ? 88 : s.mid ? 52 : 28, layers = s.fine ? 7 : s.mid ? 5 : 3, deep = CHASM.deep + 0.05;
+  const jag = Array.from({ length: n }, () => Array.from({ length: layers + 1 }, () => r()));
+  const strata = [ROCK_LIGHT, ROCK, ROCK_DARK, mix(ROCK, 0xb06a48, 0.45), ROCK_DARK, mix(ROCK_DARK, SHADE, 0.6), SHADE];
+  const wall = (i: number, k: number): V3 => {
+    const q = brim((i % n) / n), j = jag[i % n][k], down = k / layers;
+    // It goes in and out from one layer to the next, and gets a little narrower.
+    const inwards = k === 0 ? -0.25 : (k % 2 ? 0.15 : 0.5) + j * 0.7 + down * 0.5;
+    return [q.x - q.nx * inwards, k === 0 ? 0 : -deep * down + (k === layers ? -0.3 : (j - 0.5) * 0.7), q.z - q.nz * inwards];
+  };
+  for (let k = 0; k < layers; k++) for (let i = 0; i < n; i++) {
+    const tone = darker(strata[Math.floor((k / layers) * strata.length)], 0.05 + 0.4 * (k / layers) + jag[i][k] * 0.14);
+    s.sheet(wall(i, k), wall(i + 1, k), wall(i + 1, k + 1), wall(i, k + 1), tone, { oneSided: true });
+  }
+  // The bottom is mud, in lumps.
+  const nx = s.fine ? 22 : 10, nz = s.fine ? 10 : 5, bed = Array.from({ length: nx + 1 }, () => Array.from({ length: nz + 1 }, () => r()));
+  const mud = (i: number, j: number): V3 => [(i / nx - 0.5) * 2 * CHASM.wide, -deep - 0.04 + (bed[i][j] - 0.7) * 0.22, (j / nz - 0.5) * 2 * CHASM.half];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) s.sheet(mud(i, j), mud(i, j + 1), mud(i + 1, j + 1), mud(i + 1, j), mix(0x6b4a2c, 0x4c3420, bed[i][j]), { oneSided: true });
+  // A solid ring round the edge, and on it slabs that were laid by somebody with more strength than patience.
+  for (let i = 0; i < n; i++) {
+    const a = brim(i / n), b = brim((i + 1) / n), o = 1.72;
+    s.sheet([b.x + b.nx * 0.25, -0.02, b.z + b.nz * 0.25], [a.x + a.nx * 0.25, -0.02, a.z + a.nz * 0.25], [a.x + a.nx * o, -0.02, a.z + a.nz * o], [b.x + b.nx * o, -0.02, b.z + b.nz * o], ROCK_DARK, { oneSided: true });
+  }
+  const stones = s.mid ? 62 : 30;
+  for (let i = 0; i < stones; i++) {
+    const q = brim((i + 0.5) / stones), wide = (s.mid ? 1.38 : 2.9) - r() * 0.12, out = 1.5 + r() * 0.5, over = r() * 0.3;
+    s.at(q.x + q.nx * (out / 2 - over), -0.4, q.z + q.nz * (out / 2 - over), () => s.box(0, 0, 0, wide, 0.41 + r() * 0.05, out, mix(ROCK, r() < 0.5 ? ROCK_LIGHT : STONE, r() * 0.6), { bevel: 0.07, shade: [0.72, 1.04] }), { ry: Math.atan2(q.nx, q.nz) + (r() - 0.5) * 0.05 });
+  }
+  // The third titan: its head, grey and without a cloth in any colour, and one hand that nearly made it.
+  s.at(11.2, -7.2, 1.6, () => s.at(0, -39.8, 9, () => head(s, 0x8d8a80, 0x6d6a62, 0)), { ry: -Math.PI / 2 - 0.35, rx: -0.75 });
+  s.at(12.4, -10, -4.3, () => {
+    limb(s, [0, 0, 0], [0, 4.4, 0], 1.5, 1.2, 3, 91);
+    s.box(0, 4.3, 0, 3, 2.6, 1.6, STONE, { bevel: 0.45 });
+    for (let i = 0; i < 4; i++) s.at(-1.15 + i * 0.77, 6.7, 0, () => { s.box(0, 0, 0, 0.68, 1.3, 0.9, i % 2 ? PALE : STONE, { bevel: 0.2 }); s.at(0, 1.2, 0, () => s.box(0, 0, 0, 0.62, 1.1 - Math.abs(i - 1.4) * 0.16, 0.8, i % 2 ? STONE : PALE, { bevel: 0.2 }), { rx: 0.55 + i * 0.1 }); }, { rz: (1.5 - i) * 0.07 });
+    s.at(1.6, 4.9, 0, () => s.box(0, 0, 0, 0.8, 1.9, 0.9, PALE, { bevel: 0.25 }), { rz: -0.7 });
+  }, { ry: -Math.PI / 2, rz: 0.12 });
+  // Boulders that came down with others before, and what is left of a ladder.
+  for (let i = 0; i < (s.mid ? 16 : 7); i++) { const q = brim(r()), k = 1.5 + r() * 1.2, w = 0.4 + r() * 0.9; s.blob(q.x - q.nx * k, -deep + w * 0.2, q.z - q.nz * k, [w, w * 0.8, w], [ROCK_DARK, SHADE, STONE][i % 3], { seed: i, detail: 1, facet: true, shade: [0.6, 0.95] }); }
+  // Fires on the walls, so that it is never dark down there.
+  for (const u of [0.035, 0.12, 0.2, 0.3, 0.38, 0.47, 0.535, 0.62, 0.7, 0.8, 0.88, 0.97]) {
+    const q = brim(u);
+    s.at(q.x - q.nx * 1.1, -5.4, q.z - q.nz * 1.1, () => {
+      s.tube([[0, 0, 0.9], [0, 0.1, 0.1], [0, 0.6, -0.15]], 0.09, C.steelDark, { seg: 5 });
+      s.lathe(0, 0.55, -0.15, [[0.1, 0], [0.42, 0.3], [0.36, 0.36], [0, 0.3]], C.steelDark, { seg: 8 });
+      for (let i = 0; i < 3; i++) { const a = i * 2.1; s.tube([[Math.sin(a) * 0.14, 0.8, -0.15 + Math.cos(a) * 0.14], [Math.sin(a) * 0.2, 1.15, -0.15 + Math.cos(a) * 0.2], [Math.sin(a + 0.6) * 0.06, 1.6 + i * 0.12, -0.15]], [0.2, 0.16, 0.01], { c: i ? 0xffb23a : 0xff7a2a, glow: Glow.always }, { seg: 5, smooth: 4 }); }
+    }, { ry: Math.atan2(q.nx, q.nz) });
+  }
+  // Creepers hang down over the edge where nobody pulls: at the two ends.
+  for (const side of [-1, 1]) for (const z of [-3.4, 0.6, 3.6]) s.at(side * (CHASM.wide - 0.35), 0.05, z, () => { moss(s, 0, 0.1, 0.3, [0.9, 0.25, 0.8], 3 + side); vines(s, 0, 0, -0.35, 2, 3 + r() * 3, 21 + z); }, { ry: side * (Math.PI / 2) });
 }

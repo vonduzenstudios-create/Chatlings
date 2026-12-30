@@ -7,8 +7,7 @@ import type { BuildPlace } from './kit';
 
 /**
  * The Titans' Pit, off the coast road on the way to Barleywick, where the tug of war is held. Two stone titans with a rope between
- * them, stands cut from the rock, and in the middle the mud, which is drawn by view/games/pull.ts because it gets bigger with the
- * number of people. Everybody comes in from the south, between the legs of the blue titan. The measurements are in sim/titansPit.ts.
+ * them, stands cut from the rock, and in the middle the chasm that the losers go into. Everybody comes in from the south, between the legs of the blue titan. The measurements are in sim/titansPit.ts.
  */
 export const buildPit: BuildPlace = (b, plot, gate) => {
   const { r } = b;
@@ -19,6 +18,7 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
   put('titan_blue', PIT.titan, 0, Math.PI);
   put('titan_rope', 0, 0);
   for (const { tier, end, along, across, yaw } of STAND_PIECES) put(`pit_stand_${tier}${end ? '_bend' : ''}`, along, across, yaw);
+  put('pit_chasm', 0, 0);
   // Rock closes the gaps between the stands and the titans.
   for (const end of [-1, 1]) for (const [tier, side] of [[HIGH, -1], [LOW, 1]] as const) {
     const wall = PIT.half + depthOf(tier);
@@ -33,16 +33,16 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
   for (const [along, across, scale] of [[-76, 17, 1.1], [-78, -18, 1.4], [-70, 22, 0.9], [-69, -25, 1.2]] as const) put('pit_crag', along, across, r() * 6, scale, plot.y - 0.6);
   for (const [along, across] of [[62.5, 6.6], [62.5, -6.6], [68, 6.6], [68, -6.6], [44.8, 16.6], [44.8, -16.6], [-44.8, 16.6], [-44.8, -16.6], [-62, 7], [-62, -7]] as const) put('pit_brazier', along, across);
 
-  // In between the titan's legs, and along both walls, so that nobody has to wade.
+  // In between the titan's legs, and along both walls, so that nobody has to jump.
   const inside = [66, 57, 47].reduce((last, along) => { const n = node(along, 0); b.link(last, n); return n; }, gate);
   const north = node(-46, 0);
   for (const side of [-1, 1]) {
     let last = inside;
     for (const along of [35, 23, 11, 0, -11, -23, -35]) {
-      const n = node(along, side * 18.6);
+      const n = node(along, side * 19.5);
       b.link(last, n);
-      // Somewhere to stand and look at the mud.
-      for (const dx of [-1.2, 0, 1.2]) { const { x, z } = pitToWorld(along + dx, side * 19.4); b.spot({ x, z, node: n, heading: side * (Math.PI / 2) }); }
+      // Somewhere to stand and look down.
+      for (const dx of [-1.2, 0, 1.2]) { const { x, z } = pitToWorld(along + dx, side * 20.1); b.spot({ x, z, node: n, heading: side * (Math.PI / 2) }); }
       last = n;
     }
     b.link(last, north);

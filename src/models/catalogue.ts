@@ -360,6 +360,8 @@ export const MODELS = {
   pit_stand_high_bend: { w: 9, d: 18, h: 17.4, solid: false },
   pit_stand_low: { w: 8.6, d: 10, h: 7.2, solid: false },
   pit_stand_low_bend: { w: 7.6, d: 10.6, h: 7.2, solid: false },
+  /** Down in the ground, with only its rim above it. */
+  pit_chasm: { w: 37, d: 20, h: 1.6, solid: false },
   pit_crag: { w: 8.6, d: 8.6, h: 14, solid: true },
   pit_brazier: { w: 3, d: 3, h: 6.4, solid: false },
   paint_splat: { w: 1.7, d: 1.7, h: 0.05, solid: false },
