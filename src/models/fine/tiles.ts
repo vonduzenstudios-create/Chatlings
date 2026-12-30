@@ -4,16 +4,16 @@ import * as THREE from 'three';
  * The surfaces of the better models: cloth, wood, stone and so on. Each is a small picture that repeats, worked out
  * when the page opens. Red and green hold the slope of the surface, blue its shade, alpha its roughness.
  */
-export const TILE = { none: 0, skin: 1, knit: 2, denim: 3, leather: 4, hair: 5, wood: 6, plaster: 7, stone: 8, clay: 9, canvas: 10, metal: 11, bark: 12, leaf: 13, fruit: 14 } as const;
+export const TILE = { none: 0, skin: 1, knit: 2, denim: 3, leather: 4, hair: 5, wood: 6, plaster: 7, stone: 8, clay: 9, canvas: 10, metal: 11, bark: 12, leaf: 13, fruit: 14, grass: 15, asphalt: 16, sand: 17, soil: 18 } as const;
 export type TileId = (typeof TILE)[keyof typeof TILE];
-export const LAYERS = 15;
+export const LAYERS = 19;
 /** How many metres one repeat covers. Knitting counts stitches instead: 8 across and 8 up. */
-export const TILE_SIZE = [1, 0.12, 1, 0.045, 0.16, 0.09, 0.9, 1.6, 1.1, 0.6, 0.1, 0.4, 0.5, 0.35, 0.12];
+export const TILE_SIZE = [1, 0.12, 1, 0.045, 0.16, 0.09, 0.9, 1.6, 1.1, 0.6, 0.1, 0.4, 0.5, 0.35, 0.12, 2.2, 1.5, 1.9, 1.7];
 
 /** Pixels along each side. */
 let N = 512;
-/** What only houses and plants are made of. */
-const WORLD_ONLY = new Set<number>([7, 8, 9, 12, 13, 14]);
+/** What only houses, plants and the ground are made of. */
+const WORLD_ONLY = new Set<number>([7, 8, 9, 12, 13, 14, 15, 16, 17, 18]);
 let peopleOnly = false;
 /** For pages that show only people, and have no loading screen to work all of it out behind. Call it before anything is drawn. */
 export function quickTiles() { N = 256; peopleOnly = true; }
@@ -80,8 +80,59 @@ function surfaces(): Surface[] {
     // A leaf: a rib down the middle and veins to both sides.
     (u, v) => { const x = Math.abs(u - 0.5) * 2, vein = smooth(0.7, 1, tri((v - x * 0.35) * 6)), rib = 1 - smooth(0, 0.09, x); return [-vein * 5 - rib * 12, 0.45 + rib * 0.1 + vein * 0.05 + soft(u, v) * 0.05, 0.55]; },
     (u, v) => { const b = fine(u, v), dots = smooth(0.72, 0.85, pores(u, v)); return [soft(u, v) * 3 + b, 0.44 + soft(u, v * 0.4) * 0.12 + dots * 0.06, 0.38]; },
+    drawn(blades),
+    // Asphalt: small stones in tar.
+    (u, v) => { const p = pores(u, v), q = pores(v + 0.41, u + 0.17), a = smooth(0.35, 0.8, p), b = smooth(0.4, 0.85, grit(u, v)), w = wide(u, v); return [a * 3 + b * 2.2, 0.4 + a * 0.08 + b * 0.09 + w * 0.08 + (q > 0.86 ? 0.1 : 0), 0.9]; },
+    // Sand: grains, and soft ripples left by the wind.
+    (u, v) => { const r = tri(v * 7 + (warp(u, v) - 0.5) * 2.4 + (soft(u, v) - 0.5) * 0.8), s = r * r * (3 - 2 * r), g = grit(u, v), b = soft(v, u); return [s * 7 + g * 1.6 + b * 6, 0.42 + s * 0.07 + g * 0.07 + b * 0.05, 0.96]; },
+    drawn(pebbles),
   ];
 }
+
+/** A surface that is drawn piece by piece instead of worked out point by point. The highest piece wins, and its average shade leaves colours as they are. */
+function drawn(draw: (put: (x: number, y: number, height: number, shade: number) => void, random: () => number) => void): Surface {
+  let height: Float32Array | null = null, shade: Float32Array;
+  const make = () => {
+    const h = (height = new Float32Array(N * N)), s = (shade = new Float32Array(N * N).fill(0.3));
+    let a = 9157;
+    draw((x, y, z, c) => {
+      const k = (((Math.floor(y) % N) + N) % N) * N + (((Math.floor(x) % N) + N) % N);
+      if (z >= h[k]) { h[k] = z; s[k] = c; }
+    }, () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return ((a ^ (a >>> 13)) >>> 0) / 4294967296; });
+    const mean = s.reduce((p, q) => p + q, 0) / s.length;
+    for (let i = 0; i < s.length; i++) s[i] *= 0.5 / mean;
+  };
+  return (u, v) => { if (!height) make(); const k = Math.floor(v * N) * N + Math.floor(u * N); return [height![k], shade[k], 0.92]; };
+}
+
+/** Grass from above: blades that lie every way, lighter towards their tips. */
+const blades: Parameters<typeof drawn>[0] = (put, random) => {
+  const k = N / 512;
+  for (let i = 0; i < 5200; i++) {
+    const x = random() * N, y = random() * N, long = (20 + random() * 34) * k, level = random(), tone = 0.86 + random() * 0.28;
+    let way = random() * Math.PI * 2;
+    const bend = (random() - 0.5) * 0.05 / k;
+    let px = x, py = y;
+    for (let d = 0; d < long; d += 0.5) {
+      const t = d / long, half = 2.1 * k * (1 - t * t) + 0.3;
+      px += Math.cos(way) * 0.5; py += Math.sin(way) * 0.5; way += bend * 0.5;
+      for (let w = -half; w <= half; w += 0.6) put(px - Math.sin(way) * w, py + Math.cos(way) * w, 4 + level * 9 + t * 9 - Math.abs(w) * 0.5, (0.34 + t * 0.3 + level * 0.12) * tone);
+    }
+  }
+};
+
+/** Trodden earth: crumbs and pebbles in the dust. */
+const pebbles: Parameters<typeof drawn>[0] = (put, random) => {
+  const k = N / 512, dust = fbm(6, 21, 5);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = dust(i / N, j / N); put(i, j, 0.5 + d * 5, 0.4 + d * 0.2); }
+  for (let i = 0; i < 520; i++) {
+    const x = random() * N, y = random() * N, r = (1.2 + random() ** 4 * 9) * k, flat = 0.6 + random() * 0.4, turn = random() * 3.2, tone = 0.46 + random() * 0.24;
+    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
+      const p = a * Math.cos(turn) + b * Math.sin(turn), q = (b * Math.cos(turn) - a * Math.sin(turn)) / flat, d = Math.hypot(p, q) / r;
+      if (d < 1) put(x + a, y + b, 4 + Math.sqrt(1 - d * d) * r * 0.9, tone * (0.86 + 0.2 * (1 - d)));
+    }
+  }
+};
 const lattice2 = lattice(256, 8);
 
 export function makeTiles(): THREE.DataArrayTexture {

@@ -8,6 +8,9 @@ import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './til
  */
 let tiles: { value: THREE.Texture } | null = null, chart: { value: THREE.Texture } | null = null;
 
+/** The picture of all surfaces, for others who draw with them. */
+export const tileTexture = () => (tiles ??= { value: makeTiles() });
+
 const SURFACE = /* glsl */ `
 vec3 slopeLoc = vec3( 0. );
 float shadeOf = .5, roughOf = .88;
@@ -97,7 +100,7 @@ const LIGHTS = /* glsl */ `
 
 function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUniforms, depthOnly: boolean, bump: { value: number }) {
   const people = kind === 'people', place = people ? PEOPLE_PLACE : WORLD_PLACE;
-  tiles ??= { value: makeTiles() };
+  tiles = tileTexture();
   chart ??= { value: makeChart() };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { tTiles: tiles, tChart: chart, uBump: bump });
