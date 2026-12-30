@@ -65,7 +65,9 @@ export function wildsGround(): THREE.BufferGeometry[] {
       const d = Math.hypot(x - g.x, z - g.z);
       if (d > 22) continue;
       color.lerp(shade(other, DRESS[g.biome].glade, n + 0.3 * Math.sin(d * 1.1)), 1 - smooth(14.5, 19, d + n * 1.5));
-      grass *= smooth(8, 18, d);
+      // Short grass where grass grows, and bare ground elsewhere.
+      const green = dress.lie[0] >= 0.5 ? 0.9 : 0, far = smooth(8, 18, d);
+      grass = green + (grass - green) * far;
       // Their floor in the snow is ice.
       if (g.biome === 'brrrlands' && d < 16.5 + n) { made = MADE.plain; holds = 0.3; }
     }
