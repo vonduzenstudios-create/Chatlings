@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOOKS } from '../../models/people/looks';
-import { FIGHT_STYLES, minutesForNext } from '../../shared';
+import { BIOME_IDS, FIGHT_STYLES, minutesForNext } from '../../shared';
 import type { Appearance, CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
@@ -94,16 +94,19 @@ describe('looks', () => {
 describe('the town', () => {
   it('gets everyone everywhere they set out for', () => {
     const sim = new Sim();
-    const places = ['bank', 'barleywick', 'beach', 'clinic', 'deepend', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'meadow', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track'];
+    const places = ['bank', 'barleywick', 'beach', 'clinic', 'deepend', 'depot', 'dojo', 'forest', 'forge', 'guesthouse', 'harbour', 'kitchen', 'market', 'mine', 'park', 'pier', 'saltmere', 'scrapyard', 'shipyard', 'square', 'station', 'tavern', 'track'];
     const arrived = new Set<string>();
     // Half an hour at least. Quiet places, such as the tavern, can go without a visitor for longer than that.
-    for (let i = 0; i < 1800 || (i < 5400 && arrived.size < places.length); i++) {
+    for (let i = 0; i < 1800 || (i < 5400 && !places.every((p) => arrived.has(p))); i++) {
       sim.tick(1);
       for (const c of sim.characters) {
         expect(Number.isFinite(c.x + c.y + c.z)).toBe(true);
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
+    // Residents also go out to the Wilds, each to whichever landscape they like.
+    expect(BIOME_IDS.some((id) => arrived.delete(id))).toBe(true);
+    for (const id of BIOME_IDS) arrived.delete(id);
     expect([...arrived].sort()).toEqual(places);
   });
 

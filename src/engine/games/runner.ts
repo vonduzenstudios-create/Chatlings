@@ -1,7 +1,7 @@
 import type { GameBoard } from '../../shared';
 import { Buses } from '../coach/buses';
 import { Lift } from '../lift/lift';
-import type { Character } from '../sim/character';
+import { isRemote, type Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
 import { GAMES } from './games';
@@ -86,7 +86,7 @@ export class Games {
     if (this.rules!.bus) return this.byBus(c, meet);
     if (this.rules!.lift) return this.byLift(c, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
-    if (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
+    if (isRemote(c) || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
     const p = this.take(c, meet);
     p.task = 'coming';
     p.doing = `on the way to ${this.name}`;
@@ -96,7 +96,7 @@ export class Games {
   /** To a game out of town. Those who can't be at the station in time are among the crowd that gets off at the other end. */
   private byBus(c: Character, meet: Meeting) {
     const { buses, host } = this, there = host.time >= buses.trip!.there;
-    if (!there && (c.y > 2 || (c.ride && c.ride.phase !== 'wait') || !buses.canCatch(c))) return;
+    if (!there && (isRemote(c) || (c.ride && c.ride.phase !== 'wait') || !buses.canCatch(c))) return;
     const p = this.take(c, meet);
     p.task = 'coming';
     if (there) buses.stepOff(p, host.random());
@@ -106,7 +106,7 @@ export class Games {
   /** To an event on a mountain. Whoever enters too late to run there from the upper station is fetched at the start. */
   private byLift(c: Character, meet: Meeting) {
     const { lift, host } = this, there = host.time >= lift.there;
-    if (there ? !lift.inTime : c.y > 2 || (c.ride && c.ride.phase !== 'wait') || !lift.canCatch(c)) return;
+    if (there ? !lift.inTime : isRemote(c) || (c.ride && c.ride.phase !== 'wait') || !lift.canCatch(c)) return;
     const p = this.take(c, meet);
     p.task = 'coming';
     if (there) lift.stepOff(p, host.random());

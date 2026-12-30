@@ -11,7 +11,7 @@ import { gradeColor } from './finds';
 import { groundHeight } from './terrain';
 
 /**
- * The animals in the meadow, and the mobs that people let out of their orbs.
+ * The creatures in the Wilds, and the mobs that people let out of their orbs.
  * The town says where the wild ones go. About a mob it only says who lets it out, when, and at whom: each page does the rest itself, and only near its cameras.
  */
 
@@ -35,6 +35,9 @@ interface Shown extends Point3 { kind: MobKind; key: string; handle: number; yaw
 /** A mob out of its orb: when that was thrown, and which of its two flashes have been. */
 interface Out extends Shown { since: number; open: boolean; shut: boolean; /** Blows up to this time have been seen. */ landed: number; /** The ship it is on, as that lay in the last frame. */ ship: Afloat | null }
 interface Afloat { x: number; z: number; yaw: number }
+
+/** Wild creatures further from every camera than this, in metres, are left out: most of the time nobody looks at the Wilds. */
+const TOO_FAR = 230;
 
 export class Mobs {
   /** The orbs. */
@@ -66,10 +69,10 @@ export class Mobs {
   /** Everything there is to hear. */
   get all(): Shown[] { return [...this.wild.values(), ...[...this.out.values()].filter((a) => a.open && !a.shut)]; }
 
-  update(dt: number, time: number, people: readonly Person[], { herd, won }: TownStatus['meadow'], eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], { herd, won }: TownStatus['wilds'], eyes: readonly THREE.Vector3[]) {
     dt = Math.min(dt, 0.1);
     for (const a of [...this.wild.values(), ...this.out.values()]) a.seen = false;
-    for (const w of herd) this.roam(w, time, dt);
+    for (const w of herd) if (eyes.some((e) => Math.hypot(e.x - w.to.x, e.z - w.to.z) < TOO_FAR)) this.roam(w, time, dt);
     this.showMobs(people, eyes, time, dt);
     for (const list of [this.wild, this.out]) for (const [id, a] of list) {
       if (a.seen) this.herd.setTransform(a.handle, a.x, a.y, a.z, a.yaw);

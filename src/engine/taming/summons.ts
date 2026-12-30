@@ -1,7 +1,7 @@
 import { GRADES, MOB_BLOWS, MOBS, TEACHES, type Activity, type Mob, type MobKind, type MoveStyle, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { between, pickWeighted, type Rng } from '../sim/rng';
-import type { Point } from './meadow';
+import type { Point } from './taming';
 
 /**
  * Letting mobs out of their orbs. Most of the time they are in there, so that a town full of owners isn't a town full of

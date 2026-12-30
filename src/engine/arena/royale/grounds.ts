@@ -100,6 +100,8 @@ export const royaleRadius = (entered: number) => Math.min(330, 100 + 9.5 * Math.
 
 /** The mountain is always in it, or at least at the edge of it. */
 export function royaleField(random: Rng, entered: number): Circle {
+  // Which ways are known has a small say in which way people go, so every battle starts without any.
+  trails.clear();
   const r = royaleRadius(entered), far = Math.max(0, Math.min(r * 0.8, ROYALE.r * 0.93 - r));
   let best: Circle = { x: ROYALE.x, z: ROYALE.z, r }, score = -1;
   for (let i = 0; i < 5; i++) {

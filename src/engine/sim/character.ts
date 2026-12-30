@@ -1,4 +1,4 @@
-import type { Activity, Appearance, FightStyle, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools } from '../../shared';
+import type { Activity, Appearance, FightStyle, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools, Vec3 } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
@@ -15,6 +15,7 @@ import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
+import { inWilds } from '../wilds/land';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
 
@@ -173,7 +174,7 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
-  /** Set while they are at the meadow for its animals, which moves them about. */
+  /** Set while they are out in the Wilds for its creatures, which moves them about. */
   taming: Tamer | null;
   /** The animals they have won over, oldest first. */
   mobs: Mob[];
@@ -198,6 +199,8 @@ export interface Character {
   diary: { at: number; text: string; minor: boolean }[];
 }
 
+/** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. */
+export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.z);
 /** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */

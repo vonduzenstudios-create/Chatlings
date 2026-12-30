@@ -106,7 +106,7 @@ export function dog(s: Sculpt, v: number) {
 interface Spread { root: V3; length: number; chord: number; paint: Paint; end: Paint }
 
 /** Spread wings for flying. They are shrunk to nothing on the ground. */
-function wings(s: Sculpt, rig: Rig, o: Spread) {
+export function wings(s: Sculpt, rig: Rig, o: Spread) {
   const elbow = rig.joints[F.tipL].at[0];
   for (const k of [1, -1]) {
     const inner = k > 0 ? F.wingL : F.wingR, outer = k > 0 ? F.tipL : F.tipR;
@@ -121,7 +121,7 @@ function wings(s: Sculpt, rig: Rig, o: Spread) {
   }
 }
 
-function birdLegs(s: Sculpt, rig: Rig, r: number, toe: number, paint: Paint, webbed = false) {
+export function birdLegs(s: Sculpt, rig: Rig, r: number, toe: number, paint: Paint, webbed = false) {
   for (const { bone } of rig.legs) {
     const at = (k: number) => rig.joints[bone + k].at, [x, y, z] = at(2);
     s.bone(bone, () => s.tube([at(0), at(1)], [r * 1.9, r], paint, { seg: 7 }));
@@ -133,10 +133,10 @@ function birdLegs(s: Sculpt, rig: Rig, r: number, toe: number, paint: Paint, web
   }
 }
 
-const folded = (s: Sculpt, at: V3, r: V3, paint: Paint, tilt = 0.12, more?: () => void) => {
+export const folded = (s: Sculpt, at: V3, r: V3, paint: Paint, tilt = 0.12, more?: () => void) => {
   for (const k of [1, -1]) s.bone(k > 0 ? F.foldL : F.foldR, () => s.at(k * at[0], at[1], at[2], () => { s.ball(0, 0, 0, r, paint, { seg: 12 }); more?.(); }, { rx: tilt, ry: -k * 0.12 }));
 };
-const neckTo = (a: number, b: number) => (_x: number, y: number) => [F.neck, F.head, Math.min(1, Math.max(0, (y - a) / (b - a)))] as const;
+export const neckTo = (a: number, b: number) => (_x: number, y: number) => [F.neck, F.head, Math.min(1, Math.max(0, (y - a) / (b - a)))] as const;
 
 export const HEN_RIG = bird({ body: [0, 0.23, 0], neck: [0, 0.29, 0.09], head: [0, 0.4, 0.14], wing: [0.1, 0.27, 0.05], tip: [0.24, 0.27, 0.03], tail: [0, 0.3, -0.13], eyes: [0, 0.44, 0.18], hip: [0.055, 0.15, 0], knee: 0.085, ankle: 0.015, fold: [0.12, 0.25, 0] });
 export function hen(s: Sculpt) {

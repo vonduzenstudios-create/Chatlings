@@ -32,7 +32,7 @@ function untilOver(sim: Sim, game: BeastAttack, each?: () => void) {
 describe('the beast attack', () => {
   it('has mobs charge at its legs, once each', () => {
     const { sim, game } = attack(12, 3, 0);
-    for (const d of game.all) { d.p.c.mobs = [{ kind: 'goat', name: 'Kevin', look: 0 }]; d.charged = false; }
+    for (const d of game.all) { d.p.c.mobs = [{ kind: 'boltbeard', name: 'Kevin', look: 0 }]; d.charged = false; }
     const charges = new Map<number, Set<number>>();
     untilOver(sim, game, () => {
       for (const { p: { c } } of game.all) if (c.summon?.charge) {

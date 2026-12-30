@@ -1,6 +1,6 @@
 import { add, decay, filter, layer, mix, noise, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 
-/** Dogs, cats, birds and what lives in the meadow. Like everybody else in town, they are made from scratch. */
+/** Dogs, cats, birds and the magic creatures of the Wilds. Like everybody else in town, they are made from scratch. */
 
 const TAU = Math.PI * 2;
 /** What a throat puts out before the mouth shapes it: every overtone, the high ones weaker. */
@@ -58,7 +58,7 @@ const peep = (r: Rng) => layer(0.6, ...Array.from({ length: 2 + Math.floor(r() *
 const coo = () => layer(1.5, ...([[0, 0.24, 330], [0.3, 0.62, 372], [1, 0.32, 318]] as const).map(([at, long, hz]): [Sound, number, number] => [
   tone(long, (t) => hz * (1 + 0.05 * Math.sin((t / long) * Math.PI)), (t) => swell(t, 0, long) * (0.72 + 0.28 * Math.sin(t * TAU * 24)), (p) => Math.sin(p * TAU) + 0.2 * Math.sin(p * TAU * 2)), at, 0.9]));
 
-/** Sheep and goats shake their voices, about eleven times a second. */
+/** Goats shake their voices, about eleven times a second. */
 function bleat(r: Rng, hz: number, long: number, shake: number): Sound {
   const at = hz * (0.95 + r() * 0.1), beat = 10 + r() * 3;
   const voice = tone(long, (t) => at * (1 + 0.06 * Math.sin((t / long) * Math.PI) + shake * 0.07 * Math.sin(t * TAU * beat)), (t) => swell(t, -0.03, long) ** 0.6 * (1 - shake * (0.5 + 0.5 * Math.sin(t * TAU * beat))), buzz);
@@ -75,10 +75,14 @@ function oink(r: Rng): Sound {
   return out;
 }
 
-function yip(r: Rng): Sound {
-  const one = (hz: number) => mouth(tone(0.12, (t) => hz * (0.8 + 0.5 * Math.sin((t / 0.12) * Math.PI)), (t) => swell(t, -0.01, 0.12), buzz), 1300, 2700);
-  return layer(0.8, [one(720 + r() * 80), 0, 0.9], [one(800 + r() * 80), 0.17, 1], [one(760), 0.34, 0.6]);
-}
+/** Rings like glass: a few pure tones that die away slowly. */
+const chime = (notes: readonly number[], apart: number, long: number): Sound => layer(notes.length * apart + long + 0.2, ...notes.map((hz, i): [Sound, number, number] => [add(tone(long, () => hz, (t) => decay(t, long * 0.35, 0.004)), tone(long, () => hz * 2.76, (t) => decay(t, long * 0.12, 0.003)), 0, 0.3), i * apart, 0.35]));
+/** A throat that opens and closes `hz` times a second, for frogs and crocodiles. */
+const rattle = (r: Rng, pitch: number, hz: number, long: number, low: number, high: number) => mouth(add(tone(long, (t) => pitch * (1 + 0.35 * (t / long)), (t) => swell(t, -0.03, long) * Math.max(0, Math.sin(t * TAU * hz)) ** 0.5, buzz), shape(noise(long, r), (t) => swell(t, 0, long) * Math.max(0, Math.sin(t * TAU * hz)) * 0.25)), low, high);
+/** Fire, let out in a puff. */
+const puff = (r: Rng, long: number, hz: number) => filter(shape(noise(long, r), (t) => swell(t, -0.02, long) * (0.75 + 0.25 * Math.sin(t * TAU * 19))), 'band', (t) => hz * (1.5 - t / long), 0.8);
+/** One syllable of somebody small: from one pitch to another, through a mouth. */
+const syllable = (from: number, to: number, long: number, low: number, high: number) => mouth(tone(long, (t) => mix(from, to, t / long) * (1 + 0.12 * Math.sin((t / long) * Math.PI)), (t) => swell(t, -0.01, long) ** 0.8, buzz), low, high);
 
 /** A bear cub, complaining. */
 const cub = (r: Rng) => {
@@ -113,14 +117,27 @@ export const ANIMAL_SOUNDS = {
   quack: { versions: 3, make: quack },
   peep: { versions: 3, make: peep },
   coo: { versions: 1, make: coo },
-  baa: { versions: 4, make: (r) => bleat(r, 235, 0.75 + r() * 0.3, 0.75) },
-  bleat: { versions: 4, make: (r) => bleat(r, 390, 0.5 + r() * 0.3, 0.95) },
   oink: { versions: 4, make: oink },
-  yip: { versions: 3, make: yip },
   cub: { versions: 3, make: cub },
   whinny: { versions: 2, make: whinny },
   moo: { versions: 4, make: moo },
   /** Down the nose, before it runs. */
   snort: { versions: 3, make: (r) => layer(0.7, [mouth(shape(noise(0.45, r), (t) => swell(t, -0.02, 0.45) * (0.7 + 0.3 * Math.sin(t * TAU * 28))), 500, 1500), 0, 1.3]) },
   rabbit: { versions: 3, make: rabbit },
+  // The magic ones.
+  sprout: { versions: 3, make: (r) => layer(0.7, [syllable(560 + r() * 80, 900, 0.12, 1100, 2400), 0, 0.9], [syllable(880, 620 + r() * 90, 0.17, 1200, 2300), 0.15, 0.9]) },
+  pop: { versions: 3, make: (r) => layer(0.7, ...[0, 0.16, 0.27].map((at, i): [Sound, number, number] => [tone(0.09, (t) => (300 + i * 90 + r() * 40) * (1 + t * 11), (t) => decay(t, 0.03, 0.004)), at, 1.1])) },
+  bellow: { versions: 3, make: (r) => layer(1.9, [mouth(tone(1.2, (t) => (190 + r() * 2) * (0.8 + 0.7 * Math.sin((t / 1.2) ** 0.6 * Math.PI)), (t) => swell(t, -0.05, 1.2), buzz), 520, 1500), 0, 1.2], [filter(shape(noise(0.8, r), (t) => swell(t, 0, 0.8)), 'band', 3200, 0.7), 0.9, 0.14]) },
+  lowing: { versions: 3, make: (r) => layer(2, [moo(r), 0, 0.9], [chime([2093, 2637], 0.2, 0.8), 0.5, 0.25]) },
+  cinder: { versions: 4, make: (r) => layer(0.9, [bark(r, 300 + r() * 50, 0.35), 0, 1], [puff(r, 0.35, 900), 0.16, 0.5]) },
+  dragon: { versions: 3, make: (r) => layer(1.8, [mouth(tone(0.9, (t) => (150 + r() * 2) * (0.8 + 0.8 * Math.sin((t / 0.9) * Math.PI)), (t) => swell(t, -0.05, 0.9) * (0.65 + 0.35 * Math.sin(t * TAU * 26)), buzz), 480, 1300), 0, 1.4], [puff(r, 0.9, 700), 0.5, 0.75]) },
+  croak: { versions: 3, make: (r) => layer(1, [rattle(r, 120 + r() * 25, 19, 0.3, 380, 1100), 0, 1.4], [rattle(r, 175 + r() * 25, 24, 0.38, 480, 1400), 0.36, 1.5]) },
+  grumble: { versions: 3, make: (r) => layer(1.3, [rattle(r, 78 + r() * 14, 14, 0.7, 240, 620), 0, 1.6], [syllable(120, 84, 0.35, 320, 800), 0.7, 1.2]) },
+  snap: { versions: 3, make: (r) => layer(1.2, [rattle(r, 62 + r() * 8, 21, 0.8, 200, 700), 0, 1.4], [shape(noise(0.05, r), (t) => decay(t, 0.012, 0.001)), 0.86, 0.9]) },
+  giggle: { versions: 3, make: (r) => layer(0.9, ...[0, 1, 2, 3].map((i): [Sound, number, number] => [syllable(620 + (i % 2) * 90 + r() * 40, 560, 0.085, 1000, 2500), i * 0.13, 0.9 - i * 0.12])) },
+  honk: { versions: 3, make: (r) => layer(0.9, [mouth(tone(0.2, (t) => 260 + r() * 2 + t * 260, (t) => swell(t, -0.02, 0.2) ** 0.6, (p) => (p < 0.3 ? 1 : -0.4)), 700, 1500), 0, 1.2], [mouth(tone(0.3, (t) => 350 - t * 240, (t) => swell(t, -0.02, 0.3) ** 0.6, (p) => (p < 0.3 ? 1 : -0.4)), 800, 1700), 0.22, 1.2]) },
+  riddle: { versions: 3, make: (r) => layer(1.5, [meow(r), 0, 0.8], [chime([1319, 1568, 1976], 0.09, 0.6), 0.55, 0.3]) },
+  hum: { versions: 3, make: (r) => layer(1.9, [tone(1.2, (t) => (220 + r() * 1.5) * (1 + 0.01 * Math.sin(t * TAU * 5)), (t) => swell(t, 0, 1.2), (p) => Math.sin(p * TAU) + 0.3 * Math.sin(p * TAU * 3)), 0, 0.7], [chime([880, 1109, 1319], 0.22, 0.9), 0.3, 0.55]) },
+  zap: { versions: 3, make: (r) => layer(1.1, [bleat(r, 330, 0.5, 0.95), 0, 0.9], [filter(shape(noise(0.28, r), (t) => swell(t, -0.01, 0.28) * (Math.sin(t * TAU * 53) > 0.2 ? 1 : 0.1)), 'band', 3600, 0.8), 0.42, 0.5]) },
+  hoot: { versions: 3, make: (r) => layer(1.7, ...([[0, 0.22], [0.34, 0.5]] as const).map(([at, long]): [Sound, number, number] => [tone(long, (t) => (392 + r() * 1.5) * (1 + 0.06 * Math.sin((t / long) * Math.PI)), (t) => swell(t, 0, long), (p) => Math.sin(p * TAU) + 0.14 * Math.sin(p * TAU * 2)), at, 1]), [chime([1568, 2349], 0.13, 0.8), 0.7, 0.25]) },
 } satisfies Record<string, { versions: number; make: (r: Rng) => Sound }>;

@@ -37,6 +37,7 @@ import * as Titans from './titans';
 import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
+import * as Wild from './wilds';
 
 export interface Tints { primary: number; secondary: number; accent: number }
 export interface Recipe {
@@ -163,6 +164,11 @@ export const RECIPES: Record<ModelId, Recipe> = {
   rock_arch: { build: Roy.rockArch, variants: 2, made: { brown: TILE.stone } },
   cactus: { build: Roy.cactus, variants: 3 },
   shipwreck: { build: Roy.shipwreck },
+  crystal_spire: { build: Wild.crystalSpire, variants: 3 },
+  sky_ray: { build: Wild.skyRay, tints: (r) => r.pick([{ primary: 0x3fa9c4, secondary: 0xf7cf4d, accent: 0xd9483b }, { primary: 0x7d6bd0, secondary: 0x8fe8ff, accent: 0xf0913a }, { primary: 0xe87f8f, secondary: 0xffe08a, accent: 0x2f8f93 }]) },
+  ray_arch: { build: Wild.rayArch },
+  ranger_hut: { build: Wild.rangerHut, variants: 2, tints: (r) => ({ primary: r.pick([0xf5e6c8, 0xf0c896, 0xd8e3c0]), secondary: r.pick([0x5ba04f, 0x3f9a7a, 0x8a5bc0]), accent: r.pick([0xd9483b, 0x3f77c4, 0xf0913a]) }) },
+  orb_lamp: { build: Wild.orbLamp, variants: 4, shadow: false },
   giant_mushroom: { build: Roy.giantMushroom, variants: 3 },
   mangrove: { build: Roy.mangrove, variants: 3, tints: (r) => ({ primary: r.pick([0x5f7d45, 0x6c8a4a, 0x4f7048]) }), made: TREE },
   snow_fir: { build: Roy.snowFir, variants: 3, made: TREE },

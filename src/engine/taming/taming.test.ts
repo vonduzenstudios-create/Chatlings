@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { animalMotion, SPECIES } from '../../models/animals';
-import { MOB_KINDS, MOB_LOOKS, type CommandName, type GameEvent } from '../../shared';
+import { BIOME_IDS, MOB_KINDS, MOB_LOOKS, MOBS, type CommandName, type GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
-import { isOn, PLOTS } from '../sim/plots';
 import { Sim } from '../sim/sim';
-import { FIELD } from './meadow';
+import { GLADE, GLADES, gladesOf } from '../wilds/land';
 import { landsCharge, lessonsWith, ORB, summonToCharge } from './summons';
 import { whereIs } from './taming';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 
-/** A town of players who are all at the meadow already. */
-function meadowOf(count: number, taming = 0, seed = 3) {
+/** A town of players who are all out in the Wilds already. */
+function wildsOf(count: number, taming = 0, seed = 3) {
   const sim = new Sim({ residents: 0, seed });
+  // No events, so nobody is called away.
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
   const events: GameEvent[] = [];
   sim.onEvent((e) => events.push(e));
   const people = Array.from({ length: count }, (_, i) => {
@@ -23,34 +24,47 @@ function meadowOf(count: number, taming = 0, seed = 3) {
     c.awakeUntil = Infinity;
     return c;
   });
-  for (let i = 0; i < 600 && !people.every((c) => c.taming); i++) sim.tick(1);
-  expect(people.every((c) => c.taming)).toBe(true);
+  const been = new Set<Character>();
+  for (let i = 0; i < 900 && been.size < count; i++) { sim.tick(1); for (const c of people) if (c.taming) been.add(c); }
+  expect(been.size).toBe(count);
   events.length = 0;
   return { sim, people, events };
 }
 const keepAwake = (people: Character[]) => { for (const c of people) c.awakeUntil = Infinity; };
 
 describe('taming', () => {
-  it('takes a beginner out to the animals, and home with a mob before long', () => {
-    const { sim, people: [c] } = meadowOf(1);
+  it('takes a beginner out to a glade, and home with a mob before long', () => {
+    const { sim, people: [c] } = wildsOf(1);
     keepAwake([c]);
     const seen = new Set<string>();
     let minutes = 0;
-    for (; !c.mobs.length && minutes < 25; minutes += 0.2 / 60) {
+    for (; !c.mobs.length && minutes < 40; minutes += 0.2 / 60) {
       sim.tick(0.2);
-      if (c.taming) {
-        seen.add(c.taming.task);
-        expect(isOn(PLOTS.meadow, c.x, c.z)).toBe(true);
-      }
+      if (!c.taming) continue;
+      const { task, glade, beast } = c.taming;
+      seen.add(task);
+      expect(Math.hypot(c.x - glade.x, c.z - glade.z)).toBeLessThan(GLADE.edge);
+      expect(Math.abs(c.y - glade.y)).toBeLessThan(0.3);
+      if (beast) expect(MOBS[beast.kind].biome).toBe(glade.biome);
     }
     expect(c.mobs).toHaveLength(1);
     expect((c.skills.Taming ?? 0) + (c.progress.Taming ?? 0)).toBeGreaterThan(0);
     for (const task of ['waiting', 'walking', 'creeping', 'offering']) expect(seen).toContain(task);
   });
 
-  it('pays people for the animals that go to the farms, and masters more', () => {
+  it('shows people different landscapes, each with creatures of its own', () => {
+    const { sim, people: [c] } = wildsOf(1, 300);
+    keepAwake([c]);
+    const been = new Set<string>();
+    for (let i = 0; i < 90 * 60; i++) { sim.tick(1); if (c.taming) been.add(c.taming.glade.biome); }
+    expect(been.size).toBeGreaterThan(3);
+    for (const id of BIOME_IDS) expect(MOB_KINDS.filter((k) => MOBS[k].biome === id).length).toBeGreaterThan(2);
+    for (const b of sim.wilds.herd) expect(gladesOf(MOBS[b.kind].biome).some((g) => Math.hypot(whereIs(b, sim.time).x - g.x, whereIs(b, sim.time).z - g.z) < GLADE.edge)).toBe(true);
+  });
+
+  it('pays people for the creatures they befriend, and masters more', () => {
     const earn = (taming: number) => {
-      const { sim, people } = meadowOf(4, taming, 8);
+      const { sim, people } = wildsOf(4, taming, 8);
       keepAwake(people);
       const before = people.reduce((n, c) => n + c.coins + c.banked, 0);
       sim.tick(40 * 60);
@@ -62,28 +76,29 @@ describe('taming', () => {
     expect(master).toBeLessThan(30);
   });
 
-  it('gives everybody in a big crowd something to do, a few of them in the field at a time', () => {
-    const { sim, people } = meadowOf(400);
+  it('gives everybody in a big crowd something to do, spread over the island, and only a few in the middle of a glade', () => {
+    const { sim, people } = wildsOf(400);
     keepAwake(people);
     let out = 0;
     for (let i = 0; i < 6 * 60; i++) {
       sim.tick(1);
-      out = Math.max(out, people.filter((c) => c.taming && c.taming.task !== 'waiting').length);
+      for (const g of GLADES) out = Math.max(out, people.filter((c) => c.taming?.glade === g && !['waiting', 'returning'].includes(c.taming.task)).length);
     }
-    expect(out).toBeGreaterThan(5);
-    expect(out).toBeLessThan(40);
-    expect(people.filter((c) => (c.skills.Taming ?? 0) > 0 || c.progress.Taming).length).toBe(400);
+    expect(out).toBeGreaterThan(2);
+    expect(out).toBeLessThan(7);
+    expect(new Set(people.map((c) => c.taming?.glade.id)).size).toBeGreaterThan(12);
+    expect(people.filter((c) => (c.skills.Taming ?? 0) > 0 || c.progress.Taming).length).toBeGreaterThan(390);
     expect(people.filter((c) => c.mobs.length).length).toBeGreaterThan(100);
-    // Everybody has a place of their own by the fence.
+    // Everybody has a place of their own at the edge.
     const waiting = people.filter((c) => c.taming?.task === 'waiting');
     expect(new Set(waiting.map((c) => `${c.x.toFixed(2)} ${c.z.toFixed(2)}`)).size).toBeGreaterThan(waiting.length * 0.9);
   });
 
-  it('lets people leave at any moment, and lets go of the animal', () => {
+  it('lets people leave at any moment, and lets go of the creature', () => {
     const left = new Set<string>();
-    const { sim, people } = meadowOf(8, 100);
+    const { sim, people } = wildsOf(8, 100);
     keepAwake(people);
-    for (let i = 0; i < 6000 && left.size < 7; i++) {
+    for (let i = 0; i < 12000 && left.size < 7; i++) {
       sim.tick(0.25);
       const c = people.find((p) => p.taming && p.activity === 'tame' && !left.has(p.taming.task));
       if (c) {
@@ -93,46 +108,43 @@ describe('taming', () => {
         expect(c.taming).toBeNull();
         say(sim, c.name, 'tame');
       }
-      for (const b of sim.meadow.herd as readonly { tamer?: { c: Character } | null }[]) if (b.tamer) expect(b.tamer.c.taming).toBe(b.tamer);
+      for (const b of sim.wilds.herd as readonly { tamer?: { c: Character } | null }[]) if (b.tamer) expect(b.tamer.c.taming).toBe(b.tamer);
     }
     expect(left.size).toBeGreaterThanOrEqual(7);
   });
 
-  it('keeps the animals in the field, or on their way through the trees', () => {
-    const { sim, people } = meadowOf(6, 200, 11);
+  it('keeps every creature in the middle of a glade', () => {
+    const { sim, people } = wildsOf(6, 200, 11);
     keepAwake(people);
     for (let i = 0; i < 1800; i++) {
       sim.tick(1);
-      for (const b of sim.meadow.herd) {
+      for (const b of sim.wilds.herd) {
         const { x, z } = whereIs(b, sim.time);
-        expect(Number.isFinite(x + z)).toBe(true);
-        expect(x).toBeGreaterThan(FIELD.x0 - 40);
-        expect(x).toBeLessThan(FIELD.x1 + 40);
-        expect(z).toBeLessThan(FIELD.z1 + 3);
+        expect(Math.min(...GLADES.map((g) => Math.hypot(x - g.x, z - g.z)))).toBeLessThan(GLADE.roam + 3);
       }
     }
   });
 
-  it('has a unicorn now and then, but never for long', () => {
-    const { sim } = meadowOf(1);
+  it('has a legendary one now and then, but never for long', () => {
+    const { sim } = wildsOf(1);
     let there = 0, visits = 0, was = false;
     for (let i = 0; i < 6 * 360; i++) {
       sim.tick(10);
-      const is = sim.meadow.herd.some((b) => b.kind === 'unicorn');
+      const is = sim.wilds.herd.some((b) => MOBS[b.kind].grade === 'Legendary');
       if (is) there++;
       if (is && !was) visits++;
       was = is;
     }
     expect(visits).toBeGreaterThan(5);
     expect(visits).toBeLessThan(16);
-    expect(there / (6 * 360)).toBeLessThan(0.25);
+    expect(there / (6 * 360)).toBeLessThan(0.3);
   });
 });
 
 describe('mobs', () => {
   const owner = () => {
     const sim = new Sim({ residents: 0, seed: 4 }), c = say(sim, 'Ana', 'birth')!;
-    c.mobs = [{ kind: 'pig', name: 'Truffle', look: 1 }, { kind: 'duck', name: 'Gus', look: 0 }, { kind: 'sheep', name: 'Fig', look: 2 }];
+    c.mobs = [{ kind: 'mudgeon', name: 'Truffle', look: 1 }, { kind: 'croakle', name: 'Gus', look: 0 }, { kind: 'shardle', name: 'Fig', look: 2 }];
     sim.tick(8);
     return { sim, c };
   };
@@ -147,10 +159,10 @@ describe('mobs', () => {
       if (!c.summon) continue;
       total++;
       out.set(c.summon.mob.kind, (out.get(c.summon.mob.kind) ?? 0) + 1);
-      if (c.summon.mob.kind === 'duck') expect(lessonsWith(c, 'Fishing')).toBeCloseTo(1.3);
+      if (c.summon.mob.kind === 'croakle') expect(lessonsWith(c, 'Fishing')).toBeCloseTo(1.3);
       expect(lessonsWith(c, 'Mining')).toBe(1);
     }
-    expect([...out.keys()].sort()).toEqual(['duck', 'pig']);
+    expect([...out.keys()].sort()).toEqual(['croakle', 'mudgeon']);
     expect(total / 3600).toBeGreaterThan(0.05);
     expect(total / 3600).toBeLessThan(0.25);
   });
@@ -170,18 +182,18 @@ describe('mobs', () => {
   it('send their best one at a giant beast, which hits once', () => {
     const { sim, c } = owner();
     summonToCharge(c, sim.time, { x: c.x + 3, y: c.y, z: c.z });
-    expect(c.summon!.mob.kind).toBe('pig');
+    expect(c.summon!.mob.kind).toBe('mudgeon');
     expect(landsCharge(c, sim.time)).toBeNull();
     expect(landsCharge(c, sim.time + ORB.lands)?.harm).toBeGreaterThan(5);
     expect(landsCharge(c, sim.time + ORB.lands + 0.1)).toBeNull();
-    // Nothing is learned from a pig in full flight.
+    // Nothing is learned from a mudgeon in full flight.
     expect(lessonsWith(c, 'Fishing')).toBe(1);
   });
 
   it('come back with their owner after a restart', () => {
     const { sim, c } = owner();
     const { key, data } = sim.save(c.id), again = new Sim({ residents: 0, seed: 9 });
-    // Whatever else is written there, an animal that this version doesn't know is left out.
+    // Whatever else is written there, a creature that this version doesn't know is left out.
     const saved = JSON.parse(JSON.stringify(data));
     saved.mobs.push({ kind: 'dragon', name: 'Puff', look: 0 });
     again.restore(new Map([[key, saved]]), sim.age);

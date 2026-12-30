@@ -1,6 +1,6 @@
 import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
-import type { Character } from '../../sim/character';
+import { isRemote, type Character } from '../../sim/character';
 import { AISLE, CROW_FIELD, GIANT, INSIDE, middleOfBay, onField, POST } from '../../sim/crowField';
 import { groundHeight } from '../../sim/land';
 import { between, pickWeighted } from '../../sim/rng';
@@ -657,6 +657,6 @@ export const STATUES: GameRules = {
     return { x, y: 0, z, node: nodeBy(INSIDE.x, INSIDE.z), heading: Math.PI + between(random, -0.2, 0.2) };
   },
   /** The winner is still up there. */
-  home: ({ c }) => (c.y > 2 ? 'beam' : 'walk'),
+  home: ({ c }) => (isRemote(c) ? 'beam' : 'walk'),
   start: (host, players) => new Statues(host, players),
 };

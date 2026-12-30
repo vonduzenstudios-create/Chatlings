@@ -8,6 +8,8 @@ import { TILE, TILE_SIZE } from '../../models/fine/tiles';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { royaleGround } from './royaleGround';
+import { trailColor, wildsGround } from './wildsGround';
+import { inWilds, WILDS } from '../wilds/land';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
@@ -49,6 +51,8 @@ const MADE_OF: Record<string, number> = {
   '#cdb98f': MADE.flags, '#d6c59d': MADE.flags, '#3d8a8c': MADE.setts, '#f6efdb': MADE.setts, '#eadcb6': MADE.setts, '#e08a6a': MADE.setts,
   '#b08d5f': MADE.soil, '#978d7c': MADE.soil, '#cfa851': MADE.soil, '#c79d4a': MADE.soil, '#8b6f52': MADE.wood, '#63493a': MADE.wood, '#b98f5f': MADE.wood,
   '#e2bd7c': MADE.sand, '#d0a563': MADE.sand, '#cfa765': MADE.sand, '#d9c08e': MADE.sand, '#c4a873': MADE.sand, '#86bf62': MADE.lawn, '#75ad54': MADE.lawn,
+  // The trails in the Wilds: see wildsGround.ts.
+  '#d2b277': MADE.soil, '#a9c9dc': MADE.sand, '#a98a74': MADE.soil, '#c9b26c': MADE.soil, '#fbe3b0': MADE.sand, '#cdbff2': MADE.soil,
   '#c5cace': MADE.plain, '#8f9499': MADE.plain, '#b8463c': MADE.plain, '#fbf7ea': MADE.plain, '#f2bb3f': MADE.plain,
 };
 /** The mown run of the cheese roll, with some room for its edges. */
@@ -423,7 +427,12 @@ const DIRT = '#b08d5f';
 
 function trails(tracks: readonly Track[]): THREE.BufferGeometry {
   const p = new Paint();
-  for (const { points, width } of tracks) p.ribbon(new Curve(points).points, width, 0.005, DIRT, width * 0.2);
+  for (const { points, width } of tracks) {
+    const { x, z } = points[points.length >> 1], line = new Curve(points).points;
+    // In the Wilds they lie on every bump, and have the colours of their landscape.
+    if (inWilds(z)) p.ribbon(line.map((q) => ({ ...q, y: groundHeight(q.x, q.z) + 0.06 })), width, 0.005, trailColor(x, z), width * 0.2);
+    else p.ribbon(line, width, 0.005, DIRT, width * 0.2);
+  }
   return p.join();
 }
 
@@ -617,6 +626,11 @@ const SEA_FRAGMENT = /* glsl */ `
     way = atan(off.x, off.y);
     // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
     float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
+    out_ = min(out_, inland < -25. ? 5. : inland);
+    // wildsShoreAt in src/engine/wilds/land.ts, with pools of its own.
+    off = spot.xz - vec2(${WILDS.x.toFixed(1)}, ${WILDS.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    inland = length(off) - ${WILDS.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
     out_ = min(out_, inland < -25. ? 5. : inland);
     off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
     way = atan(off.x, off.y);
@@ -915,7 +929,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

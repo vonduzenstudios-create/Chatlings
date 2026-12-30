@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import type { Pose as BodyPose } from '../feed';
-import { isOn, PLOTS } from '../sim/plots';
 import { clearView } from '../sim/world';
+import { inWilds } from '../wilds/land';
 import { aboveGround, openAir, Tracker, type Rig, type Surroundings } from './rigs';
 
-/** How somebody in the meadow is filmed: together with the animal in front of them, low down, because most of them are small. */
+/** How somebody in the Wilds is filmed: together with the creature in front of them, low down, because most of them are small. */
 
 const WITH_AN_ANIMAL = new Set<BodyPose>(['stalk', 'hold-still', 'offer']);
-/** Out in the field, face to face with an animal. */
-export const isTaming = (p: { x: number; z: number; pose: BodyPose }) => WITH_AN_ANIMAL.has(p.pose) && isOn(PLOTS.meadow, p.x, p.z);
+/** Out in a glade, face to face with a creature. */
+export const isTaming = (p: { x: number; z: number; pose: BodyPose }) => WITH_AN_ANIMAL.has(p.pose) && inWilds(p.z);
 
 export type TameShot = 'tame-side' | 'tame-face' | 'tame-shoulder';
 
