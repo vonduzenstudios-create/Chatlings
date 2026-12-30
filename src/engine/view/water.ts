@@ -4,6 +4,7 @@ import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
 import { EAST_COAST, FARHAVEN } from '../sea/charts';
 import { SHORE_Z } from '../sim/world';
+import { CANYON } from '../canyon/land';
 import { WILDS } from '../wilds/land';
 import { ISLE } from '../sim/isle';
 
@@ -159,6 +160,8 @@ const FRAGMENT = /* glsl */ `
     inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS.r * 1.015)});
     still = max(still, step(inland, -25.));
     out_ = min(out_, inland < -25. ? 5. : inland);
+    // The river in the canyon.
+    if (p.x > ${g(CANYON.x0)} && p.x < ${g(ENDS.x)} && p.y > ${g(CANYON.z0)} && p.y < ${g(CANYON.z1 - 2)}) { still = 1.; out_ = 4.; }
     out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FARHAVEN.r)}));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});
 

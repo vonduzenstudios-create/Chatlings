@@ -6,6 +6,7 @@ import { tileTexture } from '../../models/fine/material';
 import { TILE, TILE_SIZE } from '../../models/fine/tiles';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { canyonGround } from './canyonGround';
 import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
 import { inWilds } from '../wilds/land';
@@ -71,6 +72,11 @@ const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
+/** The colour of ordinary land: grass, darker up on the hills, and sand by the sea. */
+export function meadow(to: THREE.Color, x: number, z: number, h: number): THREE.Color {
+  const n = noise(x * 2.1, z * 2.1);
+  return to.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n)).lerp(HILLSIDE, smooth(2, 14, h)).lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2)).lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+}
 
 /** How much of the ground is grass, and how well snow stays on it. */
 const lie = (sand: number, wet: number) => [1 - sand, lerp(HOLDS.grass, HOLDS.sand, sand) * (1 - wet)] as const;
@@ -82,7 +88,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([ENDS.x, 0], [-500, 20], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const xs = steps([ENDS.x, 0], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -104,10 +110,8 @@ function ground(): THREE.BufferGeometry {
   const { forest, mine } = PLOTS;
   /** Colours the ground at one point, `steep` being how much it rises over a metre. */
   const paint = (x: number, z: number, steep: number) => {
-    const n = noise(x * 2.1, z * 2.1);
-    color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
-    const h = groundHeight(x, z);
-    color.lerp(HILLSIDE, smooth(2, 14, h));
+    const n = noise(x * 2.1, z * 2.1), h = groundHeight(x, z);
+    meadow(color, x, z, h);
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
     // Many feet keep the paintball field bare, most of all in the middle.
@@ -797,7 +801,7 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         // Where people and cars go, it is trodden into thin grey slush without clear edges.
         float trodden = smoothstep(.8, .5, vLie.y);
         float white = smoothstep(.3 - trodden * .5, .58 + trodden * .35, snow * vLie.y + (rough - .5) * (.5 - trodden * .3)) * step(.01, snow) * (1. - trodden * .25);
-        float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
+        float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y) * (int(vMade + .5) == ${MADE.sand} ? .25 : 1.);
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
       // Holes are hollow, so they catch the light on their lower half.
@@ -846,7 +850,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   for (const g of [ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = seaMaterial();
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround(), ...canyonGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

@@ -1,3 +1,4 @@
+import { CANYON_STAND, DOWN_FROM_CANYON, FROM_CANYON, UP_TO_CANYON } from '../canyon/road';
 import { trackAt } from '../run/track';
 import { GATE } from '../games/cookoff/kitchen';
 import { FORECOURT, POOL, STAIRS } from '../skate/pool';
@@ -11,7 +12,7 @@ import { RAIL } from '../sim/rail';
  */
 
 /** Places out of town with a stand for buses. */
-export type BusStopId = 'splatter' | 'green' | 'deepend' | 'cookoff';
+export type BusStopId = 'splatter' | 'green' | 'deepend' | 'cookoff' | 'canyon';
 
 type At = readonly [x: number, z: number, y?: number];
 
@@ -47,7 +48,7 @@ export interface BusStop {
   out: Curve;
   back: Curve;
   /** The straight piece where they stand, from the first nose to the last tail. They may face either way. */
-  stand: { x: number; z: number; end: number };
+  stand: { x: number; z: number; end: number; /** How high it is, if not at the coast. */ y?: number };
   /** Points that people pass between the buses and the place itself, such as its gate. */
   way: { x: number; y: number; z: number }[];
   /** Ways that only the buses use, for whoever draws the roads. */
@@ -57,11 +58,11 @@ export interface BusStop {
 const curve = (...points: At[]) => new Curve(points.map(([x, z, y = 0]) => ({ x, y, z })));
 /** A line that ends exactly where the first bus has its nose. */
 const stop = (name: string, stand: BusStop['stand'], way: At[], { out, there, home }: { out: At[]; there: At[]; home: At[] }, roads: At[][]): BusStop => {
-  const back = Math.sign(stand.end - stand.x), row: At[] = [[stand.end + 2 * back, stand.z], [(stand.end + stand.x) / 2, stand.z]];
+  const back = Math.sign(stand.end - stand.x), { z, y = 0 } = stand, row: At[] = [[stand.end + 2 * back, z, y], [(stand.end + stand.x) / 2, z, y]];
   return {
     name, stand, way: way.map(([x, z, y = 0]) => ({ x, y, z })),
-    out: curve(...PULL_OUT, ...out, ...there, ...row, [stand.x, stand.z]),
-    back: curve([stand.end + 4 * back, stand.z], [stand.end - 8 * back, stand.z], [stand.x + 6 * back, stand.z], [stand.x - 4 * back, stand.z], ...home),
+    out: curve(...PULL_OUT, ...out, ...there, ...row, [stand.x, z, y]),
+    back: curve([stand.end + 4 * back, z, y], [stand.end - 8 * back, z, y], [stand.x + 6 * back, z, y], [stand.x - 4 * back, z, y], ...home),
     roads: roads.map((r) => curve(...r)),
   };
 };
@@ -102,6 +103,12 @@ export const BUS_STOPS: Record<BusStopId, BusStop> = {
     there: [...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], ...TO_COOKOFF],
     home: [...FROM_COOKOFF, [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4], ...HOME_FROM_WEST],
   }, [[[SPLATTER.x, SPLATTER.z], ...TO_COOKOFF, [COOKOFF.end, COOKOFF.z], [COOKOFF.x, COOKOFF.z], ...FROM_COOKOFF, [-300, 43]]]),
+  // Past the kitchen and on to the west, up into the mountains, and once round in front of the arch.
+  canyon: stop('So Long Canyon', { x: CANYON_STAND.x, z: CANYON_STAND.z, end: CANYON_STAND.x + ROW, y: CANYON_STAND.y }, [], {
+    out: OUT_WEST,
+    there: [...TO_SPLATTER, [SPLATTER.end, SPLATTER.z], [SPLATTER.x, SPLATTER.z], ...TO_COOKOFF, [COOKOFF.end, COOKOFF.z], [COOKOFF.x, COOKOFF.z], ...UP_TO_CANYON],
+    home: [...FROM_CANYON, ...DOWN_FROM_CANYON, ...FROM_COOKOFF.slice(4), [-300, 43], [-272, 43], [-250, 42.8], [-235, 39.4], ...HOME_FROM_WEST],
+  }, [[...UP_TO_CANYON, [CANYON_STAND.x, CANYON_STAND.z, CANYON_STAND.y], ...FROM_CANYON], [...DOWN_FROM_CANYON.slice(-4), FROM_COOKOFF[4]]]),
   green: stop('Gramophone Green', GREEN, [], {
     out: [[29.4, 30], [25, 25], [23, 17], [23, 8], [25, 2.2], [31, -0.1], [37, 0], [51, 0.2], [66, -2.2], [75, -0.8], [81.4, 2.2], [84.4, 9.4], [87, 15.2], ...HARBOUR_LANE, ...EAST_COAST_ROAD],
     there: TO_GREEN,
