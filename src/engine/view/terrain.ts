@@ -6,6 +6,7 @@ import { tileTexture } from '../../models/fine/material';
 import { TILE, TILE_SIZE } from '../../models/fine/tiles';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
+import { canyonGround } from './canyonGround';
 import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
 import { inWilds } from '../wilds/land';
@@ -24,7 +25,7 @@ import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
 import { PLOTS } from '../sim/plots';
-import { nearPit, outOfPit, overChasm, worldToPit } from '../sim/titansPit';
+import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
@@ -70,6 +71,11 @@ const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
+/** The colour of ordinary land: grass, darker up on the hills, and sand by the sea. */
+export function meadow(to: THREE.Color, x: number, z: number, h: number): THREE.Color {
+  const n = noise(x * 2.1, z * 2.1);
+  return to.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n)).lerp(HILLSIDE, smooth(2, 14, h)).lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2)).lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+}
 
 /** How much of the ground is grass, and how well snow stays on it. */
 const lie = (sand: number, wet: number) => [1 - sand, lerp(HOLDS.grass, HOLDS.sand, sand) * (1 - wet)] as const;
@@ -81,7 +87,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([ENDS.x, 0], [-480, 20], [-420, 12], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const xs = steps([ENDS.x, 0], [-448, 5.5], [-420, 9], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -103,10 +109,8 @@ function ground(): THREE.BufferGeometry {
   const { forest, mine } = PLOTS;
   /** Colours the ground at one point, `steep` being how much it rises over a metre. */
   const paint = (x: number, z: number, steep: number) => {
-    const n = noise(x * 2.1, z * 2.1);
-    color.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n));
-    const h = groundHeight(x, z);
-    color.lerp(HILLSIDE, smooth(2, 14, h));
+    const n = noise(x * 2.1, z * 2.1), h = groundHeight(x, z);
+    meadow(color, x, z, h);
     const wood = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     color.lerp(FOREST_FLOOR, (1 - smooth(0, 26, wood + n * 6)) * 0.75);
     // Many feet keep the paintball field bare, most of all in the middle.
@@ -197,8 +201,7 @@ function ground(): THREE.BufferGeometry {
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
   // People run down Cheese Mountain, the cliffs round it are steep, and the Titans' Pit is cut steeply into the hills, so their squares are cut up into smaller ones.
-  // Round the chasm in the pit they are smaller still, and where it is there are none: its model has the sides and the bottom, and slabs that cover the ragged edge.
-  const chasm = (x: number, z: number) => { const { along, across } = worldToPit(x, z); return overChasm(along, across); };
+  const PARTS = 4;
   const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
   const onCrown = (i: number, j: number) => [xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => Math.hypot(x - CROWN.x, z - CROWN.z) < 126));
@@ -209,17 +212,13 @@ function ground(): THREE.BufferGeometry {
       square((i + j) % 2 === 1, [x0, corner(0, 0), z0], [x1, corner(1, 0), z0], [x0, corner(0, 1), z1], [x1, corner(1, 1), z1]);
       continue;
     }
-    const brink = chasm((x0 + x1) / 2, (z0 + z1) / 2) > -6, PARTS = brink ? 8 : 4;
     const at = (a: number, b: number): number[] => {
       const k = a / PARTS, l = b / PARTS, x = lerp(x0, x1, k), z = lerp(z0, z1, l);
       // Along a large neighbour the edge has to be straight, or there would be gaps.
       const straight = (a === 0 && !fine[i - 1]?.[j]) || (a === PARTS && !fine[i + 1]?.[j]) || (b === 0 && !fine[i][j - 1]) || (b === PARTS && !fine[i][j + 1]);
       return [x, straight ? lerp(lerp(corner(0, 0), corner(1, 0), k), lerp(corner(0, 1), corner(1, 1), k), l) : groundHeight(x, z), z];
     };
-    for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) {
-      const corners = [at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b)] as const;
-      if (!brink || corners.every(([x, , z]) => chasm(x, z) < 0)) square((a + b) % 2 === 1, ...corners);
-    }
+    for (let a = 1; a <= PARTS; a++) for (let b = 1; b <= PARTS; b++) square((a + b) % 2 === 1, at(a - 1, b - 1), at(a, b - 1), at(a - 1, b), at(a, b));
   }
   // The top of the Frozen Crown and its cliffs go round the lake in rings, down to where the squares begin.
   const RINGS = [52, 58, 61, 63, 64.6, 65.8, 67, 69.5, 71.5, 73.4, 74.2, 77, 80, 83, 86, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107.5, 110, 113, 116, 119, 122, 125, 128, 131, 134], AROUND = 264;
@@ -798,7 +797,7 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         // Where people and cars go, it is trodden into thin grey slush without clear edges.
         float trodden = smoothstep(.8, .5, vLie.y);
         float white = smoothstep(.3 - trodden * .5, .58 + trodden * .35, snow * vLie.y + (rough - .5) * (.5 - trodden * .3)) * step(.01, snow) * (1. - trodden * .25);
-        float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y);
+        float puddle = smoothstep(.8, .84, cloudy(place * .8 + 90.) * .8 + cloudy(place * 2.3) * .2 + wet * .13 - vLie.x) * smoothstep(.2, .7, wet) * (1. - white) * step(.3, vLie.y) * (int(vMade + .5) == ${MADE.sand} ? .25 : 1.);
         diffuseColor.rgb *= 1. - wet * .3 * step(.05, vLie.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .84, .93) * (.95 + rough * .08), white);`)
       // Holes are hollow, so they catch the light on their lower half.
@@ -847,7 +846,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   for (const g of [ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = seaMaterial();
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround(), ...canyonGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

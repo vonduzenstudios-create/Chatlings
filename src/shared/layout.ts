@@ -38,7 +38,9 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   /** Where the sky rays leave, the camp in the Wilds where they land, and the landscapes round it. */
   | 'roost' | 'basecamp' | BiomeId
   /** The skatepark in a drained seaside pool, south of Saltmere. */
-  | 'deepend';
+  | 'deepend'
+  /** Red rock country in the far west, where the tug of war is held. */
+  | 'canyon';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -53,7 +55,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   busstation: 'The bus station', green: 'Gramophone Green',
   cablecar: 'The cable car', crown: 'The Frozen Crown',
   cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
-  gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End',
+  gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End', canyon: 'So Long Canyon',
   roost: 'The ray roost', basecamp: 'Base camp in the Wilds',
   mumblewood: 'Mumblewood', brrrlands: 'The Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'The Sizzle Sands', hollow: 'Humming Hollow',
 };

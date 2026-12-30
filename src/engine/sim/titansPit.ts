@@ -1,5 +1,5 @@
 /**
- * The Titans' Pit, where the tug of war is held: a floor sunk into the hills, stands cut from the rock on both long sides,
+ * The Titans' Pit, where the tug of war was held before it went to So Long Canyon: a floor sunk into the hills, stands cut from the rock on both long sides,
  * and at either end a stone titan that leans back with the other end of an enormous rope in its hands. No three.js in here.
  *
  * Everything is given as `along`, metres to the south of the middle, and `across`, metres to the west of it. The cameras
@@ -84,22 +84,6 @@ export function pitGround(x: number, z: number, natural: number, floor: number):
 export function besidePit(x: number, z: number): number {
   const { along, across } = worldToPit(x, z), wall = PIT.half + depthOf(LOW);
   return Math.abs(along) > PIT.titan + 6 ? 1 : smooth(wall - 1.6, wall + 0.8, outOfPit(along, Math.max(0, across)));
-}
-
-/**
- * The chasm across the middle of the floor, between the two sides, which the losers go into. `half` is along the rope and `wide` across it, both from
- * the middle. Between its ends and the walls there is just enough room to walk past.
- */
-export const CHASM = { half: 7.5, wide: 16.4, round: 3.2, deep: 9 } as const;
-/** Metres from its edge: above 0 in the open air over the chasm, and below 0 on the floor. */
-export function overChasm(along: number, across: number): number {
-  const a = Math.abs(along) - CHASM.half + CHASM.round, c = Math.abs(across) - CHASM.wide + CHASM.round;
-  return CHASM.round - Math.hypot(Math.max(0, a), Math.max(0, c)) - Math.min(0, Math.max(a, c));
-}
-/** How far the ground has gone down here. The sides are as good as straight. */
-export function chasmDepth(x: number, z: number): number {
-  const { along, across } = worldToPit(x, z);
-  return CHASM.deep * Math.min(1, Math.max(0, overChasm(along, across) / 0.4));
 }
 /** Is this part of the land that needs small triangles, because of the steep cuts? */
 export const nearPit = (x: number, z: number) => Math.abs(x - PIT.x) < 50 && Math.abs(z - PIT.z) < 82;

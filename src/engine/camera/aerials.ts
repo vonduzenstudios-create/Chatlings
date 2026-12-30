@@ -54,6 +54,10 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
   // In from the harbour towards the two titans and the rope between them, and along the pit.
   { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [V(128, 30, 66), V(146, 33, 34), V(153, 38, -4), V(152, 46, -46)], at: [V(188, 18, 0), V(190, 17, -26), V(191, 14, -36), V(194, 10, -30)] },
+  // In from the sea, up the river of So Long Canyon, under the arch and out between the two noses of rock.
+  { kind: 'aerial-canyon', seconds: 16, fov: 56, eye: [V(-752, 26, 152), V(-734, 24, 78), V(-744, 28, 10), V(-759, 34, -45), V(-760, 38, -84), V(-760, 58, -128), V(-762, 84, -176)], at: [V(-734, 28, 70), V(-744, 30, 10), V(-760, 38, -60), V(-760, 46, -110), V(-760, 48, -160), V(-778, 48, -240), V(-790, 44, -300)] },
+  // High over both of its table lands, with the river far below.
+  { kind: 'aerial-mesas', seconds: 14, fov: 50, eye: [V(-640, 118, 70), V(-668, 112, 6), V(-694, 102, -40), V(-728, 92, -74)], at: [V(-752, 50, -90), V(-758, 46, -110), V(-760, 42, -126), V(-766, 34, -156)] },
   // Up along Cheese Mountain, from the mousetrap past the arches and the fall of milk to the castle.
   { kind: 'aerial-cheese', seconds: 14, fov: 50, eye: [V(-206, 48, -124), V(-140, 52, -128), V(-76, 70, -142), V(-14, 90, -178)], at: [V(-150, 14, -200), V(-98, 32, -222), V(-32, 60, -245), V(46, 86, -257)] },
   // Between the giants on Arena Island, and over the gate into the colosseum.

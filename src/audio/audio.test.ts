@@ -252,9 +252,9 @@ describe('the music', () => {
 it('lets both sides of the tug of war shout by turns, and counts them in', () => {
   const heard: [number, string, number][] = [], drums: number[] = [];
   let now = 0;
-  const town = { at: (_: Scene, name: string, place: { z: number }) => { if (name === 'heave') heard.push([now, name, place.z]); }, announce: () => {} } as unknown as TownSounds;
+  const town = { at: (_: Scene, name: string, place: { x: number }) => { if (name === 'heave') heard.push([now, name, place.x]); }, announce: () => {} } as unknown as TownSounds;
   const sounds = new PullSounds({ drum: (d: string) => { if (d === 'blockHigh') drums.push(now); }, hurry: () => {} } as unknown as Jukebox, town);
-  const facts = { most: 20, sides: [20, 20], round: 1, wins: [0, 0], rope: { along: 0, speed: 0, at: 0 }, drag: null };
+  const facts = { most: 20, need: 3, sides: [20, 20], round: 1, wins: [0, 0], rope: { along: 0, speed: 0, at: 0 }, drag: null };
   for (let i = 0; i < 1000; i++) {
     now = i / 60;
     const pulling = now >= 3.6;

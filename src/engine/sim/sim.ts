@@ -20,6 +20,7 @@ import { YARD } from '../sneak/yard';
 import { newMob } from '../taming/mobs';
 import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons';
 import { Wilds } from '../taming/taming';
+import { CANYON } from '../canyon/land';
 import { groundHeight } from './land';
 import { biomeAt, CAMP, EVERY_GLADE, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
@@ -2087,6 +2088,7 @@ export class Sim {
     if (plot) return PLACE_NAMES[plot.place];
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
     if (inWilds(c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
+    if (c.x < CANYON.x1 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z > 26 && (c.x < -70 || c.x > 88)) return 'The coast road';
     if (c.z > BRIDGE.z0 && Math.abs(c.x - BRIDGE.x) < 20) return c.z < BRIDGE.z1 - 3 ? PLACE_NAMES.bridge : PLACE_NAMES.island;

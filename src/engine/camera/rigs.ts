@@ -4,6 +4,7 @@ import { POOL } from '../skate/pool';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
+import { CANYON } from '../canyon/land';
 import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
@@ -18,6 +19,7 @@ import { rayAt, type RayLine, rayPlace, ROOST } from '../wilds/rays';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
 import { groundHeight } from '../view/terrain';
+import { groundBelow } from '../sim/land';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
 
@@ -70,7 +72,7 @@ export class Tracker {
   }
 }
 
-export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundHeight(v.x, v.z) + by); };
+export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundBelow(v.x, v.y, v.z) + by); };
 
 export interface OrbitOptions { angle: number; radius: number; height: number; turn: number; fov: number; push?: number; rise?: number; seconds: number }
 
@@ -280,6 +282,9 @@ const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.
 /** In the Titans' Pit: metres to the south of its middle, up, and to the west. */
 const U = (along: number, y: number, across: number): Vec3 => ({ ...pitToWorld(along, across), y });
 
+/** In So Long Canyon: metres to the east of the middle of the rope, up from the table land, and to the south. */
+const Y = (along: number, y: number, across: number): Vec3 => V(CANYON.x + along, CANYON.top + y, CANYON.z + across);
+
 /** Measured from the middle of base camp in the Wilds, and from where the rays lie down behind the town. */
 const B = (x: number, y: number, z: number): Vec3 => V(CAMP.x + x, CAMP.y + y, CAMP.z + z);
 const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y, ROOST.z + z);
@@ -479,6 +484,12 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: U(14, 34, 82), at: U(0, 15, 0) }, to: { eye: U(4, 25, 60), at: U(0, 15, 0) } },
     { from: { eye: U(47, 3, 2), at: U(-54, 16, 0) }, to: { eye: U(34, 4, 4), at: U(-54, 22, 0) } },
     { from: { eye: U(-4, 3, 16), at: U(40, 14, -4) }, to: { eye: U(-10, 6, 15), at: U(54, 23, 0) } },
+  ],
+  canyon: [
+    // Up the river towards the arch and the two noses behind it, along the edge from high up, and down past the wall to the water.
+    { from: { eye: Y(20, -44, 150), at: Y(-2, -8, 40) }, to: { eye: Y(4, -32, 118), at: Y(0, 2, 20) } },
+    { from: { eye: Y(64, 34, 62), at: Y(-4, -14, -8) }, to: { eye: Y(40, 24, 66), at: Y(-4, -14, -4) } },
+    { from: { eye: Y(4, 9, 30), at: Y(-1, -30, -6) }, to: { eye: Y(-3, 5, 24), at: Y(1, -46, -4) } },
   ],
   deepend: [
     { from: { eye: V(POOL.x + 62, 34, POOL.z - 74), at: V(POOL.x - 8, 9, POOL.z) }, to: { eye: V(POOL.x + 34, 25, POOL.z - 62), at: V(POOL.x - 10, 7, POOL.z + 4) } },

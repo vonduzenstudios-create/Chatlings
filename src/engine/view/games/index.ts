@@ -41,7 +41,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   skate: (models, celebration, audience) => new SkateView(models, celebration, audience),
   tomato: () => new TomatoView(),
   statues: (_models, _celebration, audience) => new StatuesView(audience),
-  pull: (_models, _celebration, audience) => new PullView(audience),
+  pull: () => new PullView(),
   triathlon: (models, _celebration, audience) => new TriathlonView(models, audience),
   race: (_models, _celebration, audience) => new RaceView(audience),
 };

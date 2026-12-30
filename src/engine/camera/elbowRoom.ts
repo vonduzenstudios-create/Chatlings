@@ -3,6 +3,7 @@ import { bowlAt, bowlEdge, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Bulk } from '../arena/island';
 import { groundsAt } from '../arena/venues';
 import { groundHeight } from '../view/terrain';
+import { groundBelow } from '../sim/land';
 
 /** Room to leave between the lens and anything large. */
 const ROOM = 1.3;
@@ -55,7 +56,7 @@ export class ElbowRoom {
       eye.z += (dz / (d || 1)) * (least - d);
     }
     this.keepOffTheStands(eye);
-    eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.5);
+    eye.y = Math.max(eye.y, groundBelow(eye.x, eye.y, eye.z) + 0.5);
     return this.inFrontOfCliffs(eye, at, fresh, dt) && fits;
   }
 

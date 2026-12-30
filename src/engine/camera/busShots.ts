@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
+import { CANYON } from '../canyon/land';
 import { PLACE_NAMES } from '../../shared';
 import { BUS_STOPS, PITCH, STATION } from '../coach/roads';
 import { busAt, type Trip } from '../coach/trips';
@@ -47,6 +49,13 @@ const glide = (from: { eye: Vec3; at: Vec3 }, to: { eye: Vec3; at: Vec3 }, secon
     out.fov = fov;
   },
 });
+/** Past any number of points, one after another. */
+function crane(points: { eye: Vec3; at: Vec3 }[], seconds: number, fov: number): Rig {
+  const [eye, at] = (['eye', 'at'] as const).map((k) => new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[k].x, p[k].y, p[k].z)), false, 'centripetal'));
+  return { move(t, _dt, out) { const k = 0.6 * Math.min(1, t / seconds) + 0.4 * ease(t / seconds); eye.getPoint(k, out.eye); at.getPoint(k, out.at); out.fov = fov; } };
+}
+/** In So Long Canyon: metres to the east of the rope, up from the table land, and to the south. */
+const K = (along: number, up: number, across: number): Vec3 => ({ x: CANYON.x + along, y: CANYON.top + up, z: CANYON.z + across });
 const P = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig; place: string; caption: string } {
@@ -66,6 +75,13 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
     } : trip.stop === 'deepend' ? {
       // From the forecourt, with everybody running past, and then up over them until the pool is in the picture.
       rig: glide({ eye: P(stand.x + 9, 4.4, stand.z + 12), at: P(stand.x - long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x + 9, 24, stand.z + 2), at: P(stand.x - 22, 6, stand.z + 38) }, 12, 52),
+      place, caption: `Everybody off at ${name}`,
+    } : trip.stop === 'canyon' ? {
+      // Out of the buses, over the arch with the first of them, and on to the two edges. They have a long way to go.
+      rig: crane([
+        { eye: K(29, 5, 75), at: K(50, 1.4, 63) }, { eye: K(25, 8, 76), at: K(38, 1.4, 58) }, { eye: K(8, 13, 80), at: K(8, 1, 50) },
+        { eye: K(-12, 15, 74), at: K(-8, 0, 40) }, { eye: K(-19, 14, 58), at: K(-12, -2, 14) }, { eye: K(-9, 12, 44), at: K(0, -5, 0) },
+      ], 31, 54),
       place, caption: `Everybody off at ${name}`,
     } : {
       // From the event's side of the buses, where people run past the camera.

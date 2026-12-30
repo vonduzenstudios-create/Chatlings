@@ -319,7 +319,6 @@ export const RECIPES: Record<ModelId, Recipe> = {
   pit_stand_high_bend: { build: Titans.standHighBend, made: SANDSTONE },
   pit_stand_low: { build: Titans.standLow, variants: 2, made: SANDSTONE },
   pit_stand_low_bend: { build: Titans.standLowBend, made: SANDSTONE },
-  pit_chasm: { build: Titans.chasm, made: { brown: TILE.soil } },
   pit_crag: { build: Titans.crag, variants: 4 },
   pit_brazier: { build: Titans.brazier },
   tyre_stack: { build: Y.tyreStack, variants: 3 },
