@@ -14,7 +14,7 @@ import type { Person } from '../feed';
 import { ELDER } from '../sim/places/forest';
 import { CAR_SPACING, carAt, TRAIN_CARS, trainAt } from '../sim/transit';
 import { CAMP, gladesOf } from '../wilds/land';
-import { rayAt, rayPlace, ROOST } from '../wilds/rays';
+import { rayAt, type RayLine, rayPlace, ROOST } from '../wilds/rays';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
 import { groundHeight } from '../view/terrain';
@@ -219,11 +219,11 @@ export function sideOfTrain(s: Surroundings, train: number, o: { up: number; fov
 }
 
 /** Flying along with a sky ray, off the tip of a wing and a little above it, with the land far below. `side` is 1 for its left. */
-export function besideRay(s: Surroundings, ray: number, side: number): Rig {
+export function besideRay(s: Surroundings, line: RayLine, ray: number, side: number): Rig {
   let way: number | null = null;
   return {
     move(t, dt, out) {
-      const { x, y, z, yaw } = rayPlace(rayAt(s.time(), ray).s);
+      const { x, y, z, yaw } = rayPlace(rayAt(s.time(), ray, line).s, line);
       way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 1.2);
       const a = way + side * (0.75 + t * 0.07);
       out.eye.set(x + Math.sin(a) * 23, y + 9.5, z + Math.cos(a) * 23);

@@ -73,6 +73,6 @@ describe('the tug of war', () => {
     sim.tick(WON_FOR + 4);
     expect(sim.characters.every((c) => c.game === null && c.y > -0.6)).toBe(true);
     sim.tick(150);
-    expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15; }).map((c) => c.brawl).every(Boolean)).toBe(true);
+    expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15; }).map((c) => c.brawl ?? c.social).every(Boolean)).toBe(true);
   }, 60_000);
 });

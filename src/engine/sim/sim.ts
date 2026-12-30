@@ -20,7 +20,8 @@ import { YARD } from '../sneak/yard';
 import { newMob } from '../taming/mobs';
 import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons';
 import { Wilds } from '../taming/taming';
-import { biomeAt, CAMP, EVERY_GLADE, inWilds } from '../wilds/land';
+import { groundHeight } from './land';
+import { biomeAt, CAMP, EVERY_GLADE, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Games } from '../games/runner';
 import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
@@ -31,7 +32,7 @@ import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { aDish, Kitchen } from './cooking';
 import { Crowd } from './crowd';
-import { EVENTS, Schedule, type Contest, type OpenEvent, type ArenaEvent, type GameEventDef } from './events';
+import { EVENTS, Schedule, type Contest, type EventDef, type OpenEvent, type ArenaEvent, type GameEventDef } from './events';
 import { Lanes, rounded } from './lanes';
 import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { HULLS } from '../../models/ships/hulls';
@@ -84,6 +85,8 @@ const CHEERS = new Set<Moment['kind']>(['catch', 'strike', 'dish', 'forge', 'lev
 /** Somebody, or somewhere, that the main camera has to stay with. */
 export type Watch = { person: number } | { place: PlaceId };
 
+/** Nobody sets out for Last Laugh Island when there is a battle on it sooner than this. */
+const ISLE_TRIP = 420;
 export const AWAKE_FOR = 30 * 60;
 /** Metres per second that people step aside, at most. */
 const SIDESTEP = 1.3;
@@ -273,6 +276,7 @@ export class Sim {
     this.wilds = new Wilds({
       get time() { return sim.time; },
       get night() { return sim.night; },
+      get isle() { return sim.isleOpen; },
       crowd: (biome) => this.standing.total(biome),
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
@@ -1084,6 +1088,8 @@ export class Sim {
     c.x = c.baseX + c.offX;
     c.y = c.baseY;
     c.z = c.baseZ + c.offZ;
+    // No path is laid out there, so the land rises and falls between one node and the next.
+    if (onLaughIsland(c.x, c.z) && !c.ride && !c.arena && !c.game) c.y = groundHeight(c.x, c.z) + 0.05;
   }
 
   private putAt(c: Character, x: number, y: number, z: number, node: number, endsRide = true) {
@@ -1758,6 +1764,7 @@ export class Sim {
       const { def, joined } = gathering;
       this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
       if (def.kind === 'arena') {
+        if (def.venue === 'royale') this.clearIsland(false);
         this.arena.openEntries(gathering);
         return;
       }
@@ -1778,7 +1785,7 @@ export class Sim {
       if (!this.arena.liftOff()) {
         this.announce(started.def.name, 'is called off, because nobody came to fight');
         started.end = this.time;
-      }
+      } else if (started.def.venue === 'royale') this.clearIsland(true);
     } else if (started?.def.kind === 'game') {
       if (!this.games.begin()) {
         this.announce(started.def.name, 'is called off, because nobody came');
@@ -1790,6 +1797,27 @@ export class Sim {
     }
     if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
     if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
+  }
+
+  /** Is Last Laugh Island free for the magic creatures, and will it be for long enough to go there? */
+  private get isleOpen() {
+    const royale = ({ def }: { def: EventDef }) => def.kind === 'arena' && def.venue === 'royale', { open, upcoming, held } = this.schedule;
+    return !(open && royale(open)) && (held || !upcoming.some((e) => royale(e) && e.start < this.time + ISLE_TRIP));
+  }
+  get battleOnIsland() { const { live } = this.schedule; return live?.def.kind === 'arena' && live.def.venue === 'royale'; }
+
+  /** The creatures and whoever is out there with them make way for a battle. First people are told to move on, and when it begins, `now`, the last of them are back at the roost. */
+  private clearIsland(now: boolean) {
+    for (const c of this.characters) {
+      if (c.arena || c.game) continue;
+      const bound = c.spot?.glade !== undefined && EVERY_GLADE[c.spot.glade].isle;
+      if (!now) { if (bound && !this.wilds.isBusy(c) && !c.asleep && !c.brawl) this.assign(c, c.activity, c.ordered); continue; }
+      const there = onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh';
+      if (!there && !bound) continue;
+      this.freeUp(c);
+      if (there) { const { x, y, z } = this.world.nodes[this.world.stops.roost]; this.putAt(c, x, y, z, this.world.stops.roost); }
+      this.resumeLife(c);
+    }
   }
 
   /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
@@ -1992,7 +2020,7 @@ export class Sim {
     if (c.arena && !inTown(c.arena)) return groundsAt(c.x, c.z)?.name ?? 'Up in the air';
     if (c.game?.place) return c.game.place;
     if (c.voyage) return this.sea.placeOf(c.voyage);
-    if (c.ride) return c.ride.phase === 'aboard' ? (c.ride.line === 'rays' ? ON_RAY : ON_TRAIN) : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
+    if (c.ride) return c.ride.phase === 'aboard' ? (c.ride.line === 'rail' ? ON_TRAIN : ON_RAY) : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
     if (c.fun) return PLACE_NAMES.park;
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
@@ -2000,6 +2028,7 @@ export class Sim {
     if (c.phase === 'doing' && c.spot && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
+    if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
     if (inWilds(c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z > 26 && (c.x < -70 || c.x > 88)) return 'The coast road';
@@ -2031,7 +2060,7 @@ export class Sim {
     if (lodging) return `${c.asleep || c.abed ? 'asleep' : 'resting'} ${c.lastNode === guestHouse ? 'at' : 'in'} ${lodging}`;
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
-    if (c.ride?.line === 'rays') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'camp' ? 'to the Wilds' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'camp' ? 'over the mountains' : 'back to town'}`;
+    if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'camp' ? 'to the Wilds' : c.ride.to === 'lake' ? 'to Last Laugh Island' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'camp' ? 'over the mountains' : c.ride.to === 'lake' ? 'over the sea' : 'back to town'}`;
     if (c.ride?.phase === 'wait') return `waiting for the train ${c.ride.to === 'mountain' ? 'to the mountains' : 'back to town'}`;
     if (c.ride) return `riding the train ${c.ride.to === 'mountain' ? 'up into the mountains' : 'back to town'}`;
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -2333,7 +2362,7 @@ const TO_PARK = 0.12, ONCE_MORE = 0.45;
 /** It is a long way to the Wilds, and nobody wants to miss anything there. */
 const EAGER = 1.7;
 /** Where people wait for trains and sky rays. */
-const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp };
+const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp, lake: 'The frozen lake, Last Laugh Island' };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

@@ -5,7 +5,6 @@ import { fromLine } from './curve';
 import { between, pick, type Rng } from './rng';
 import { groundHeight } from './land';
 import { onQuay } from './plots';
-import { inWilds } from '../wilds/land';
 import { FOUNTAIN, PIER, PLATFORM, sandHeight, SHORE_Z, type Spot, type World } from './world';
 
 /** Who stands where. Every place has its best spots, and spare room around them for when those are full. */
@@ -135,8 +134,8 @@ export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Gro
 
 /** Free ground around the spots of a place, as more places to stand. Worked out once, when the town opens. */
 function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Ground): Partial<Record<Place, Spot[]>> {
-  // Nothing is added in the Wilds, and they have more places to stand than the whole town.
-  const taken = Object.values(spots).flat().filter((s) => !inWilds(s.z));
+  // Nothing is added round the glades out in the wild, and they have more places to stand than the whole town.
+  const taken = Object.values(spots).flat().filter((s) => s.glade === undefined);
   const paths = nodes.flatMap((a) => (a.road ? [] : a.links.map((l) => [a, nodes[l.to]] as const)));
   /** People walk from the way in towards the middle of the square, so that stays open too. */
   const spokes = [...new Set(spots.square.map((s) => s.node))].map((n) => [nodes[n], FOUNTAIN] as const);

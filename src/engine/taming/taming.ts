@@ -4,7 +4,8 @@ import type { Character } from '../sim/character';
 import { article, rollLoot } from '../sim/loot';
 import { between, makeRng, pick, pickWeighted, type Rng } from '../sim/rng';
 import { turnTo } from '../sim/turn';
-import { EVERY_GLADE, GLADE, gladesOf, type Glade } from '../wilds/land';
+import { groundHeight } from '../sim/land';
+import { EVERY_GLADE, GLADE, gladesOf, type Glade, onLaughIsland } from '../wilds/land';
 import { newMob } from './mobs';
 import { catchMob } from './summons';
 
@@ -150,6 +151,8 @@ export interface Tamer {
 export interface Host {
   readonly time: number;
   readonly night: boolean;
+  /** Whether anybody may set out for Last Laugh Island. */
+  readonly isle: boolean;
   /** How many have a place in a landscape, or are on their way to it. */
   crowd(biome: BiomeId): number;
   skill(c: Character, s: Skill): number;
@@ -187,18 +190,18 @@ export class Wilds {
 
   /** Where somebody goes next: mostly where they have not made friends with everybody yet, where there is room, and never twice in a row to the same landscape. */
   gladeFor(c: Character, last?: Glade): Glade {
-    const { r } = this, has = new Set(c.mobs.map((m) => m.kind));
+    const { r, host: { isle } } = this, has = new Set(c.mobs.map((m) => m.kind));
     const biome = pickWeighted(r, BIOME_IDS.map((id) => {
       const here = MOB_KINDS.filter((k) => MOBS[k].biome === id), legend = this.beasts.some((b) => MOBS[b.kind].grade === 'Legendary' && b.glade.biome === id && !has.has(b.kind));
       return [id, ((1 + here.filter((k) => !has.has(k)).length) * (legend ? 4 : 1) * (id === last?.biome ? 0.05 : 1)) / (1 + this.host.crowd(id) / 40)] as const;
     }));
     const legend = this.beasts.find((b) => MOBS[b.kind].grade === 'Legendary' && b.glade.biome === biome);
     if (legend && r() < 0.8) return legend.glade;
-    const glades = EVERY_GLADE.filter((g) => g.biome === biome), many = (g: Glade) => this.people.filter((t) => t.glade === g).length;
+    const glades = EVERY_GLADE.filter((g) => g.biome === biome && (isle || !g.isle)), many = (g: Glade) => this.people.filter((t) => t.glade === g).length;
     // Whoever sets out from town may well try the wild corners there, and whoever has just landed mostly tries the near glade first,
     // unless it is crowded. Nobody flies home only to try another glade.
     return pickWeighted(r, glades.map((g, i) => {
-      const likes = g.where ? (!last ? 5 : last.where ? 1 : 0.05) : i ? 0.7 : last && !last.where ? 1 : 4;
+      const likes = last?.isle ? (g.isle ? 5 : 0.1) : g.isle ? (last ? 0.05 : 4) : g.where ? (!last ? 5 : last.where ? 1 : 0.05) : i ? 0.7 : last && !last.where ? 1 : 4;
       return [g, likes / (1 + many(g) / (12 * g.size))] as const;
     }));
   }
@@ -571,6 +574,8 @@ export class Wilds {
     c.x = c.baseX = x;
     c.z = c.baseZ = z;
     c.offX = c.offZ = 0;
+    // The only glades that aren't quite level.
+    if (onLaughIsland(x, z)) c.y = c.baseY = groundHeight(x, z) + 0.05;
   }
 
   // --- Words --------------------------------------------------------------

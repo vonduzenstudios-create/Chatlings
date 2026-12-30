@@ -96,7 +96,7 @@ describe('a mob battle', () => {
     const seen = { mobs: 0, fists: 0 };
     for (const seed of [2, 5]) {
       const sim = new Sim({ seed });
-      for (const c of sim.characters) if (c.id % 2) c.mobs = mobs('croakle'); else c.mobs = [];
+      for (const c of sim.characters) if (c.id % 3) c.mobs = mobs('croakle'); else c.mobs = [];
       const known = new Set<Brawl>();
       for (let i = 0; i < 3600; i++) {
         sim.tick(1);
@@ -160,7 +160,7 @@ describe('a mob battle', () => {
       let touched = 0;
       finish(sim, brawl, () => {
         feed.sync();
-        view.update(0.1, sim.time, feed.people, { herd: [], won: [] }, [new Vector3(brawl.site.x, 2, brawl.site.z)]);
+        view.update(0.1, sim.time, feed.people, { isle: true, herd: [], won: [] }, [new Vector3(brawl.site.x, 2, brawl.site.z)]);
         const all = view.all;
         for (const m of all) {
           const was = last.get(m.key);

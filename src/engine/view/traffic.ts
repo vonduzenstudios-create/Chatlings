@@ -6,7 +6,7 @@ import { FLEET, PITCH } from '../coach/roads';
 import { RAIL_TOP } from '../sim/riders';
 import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
 import { STREETS, type Corner } from '../sim/streets';
-import { rayAt, rayPlace, RAYS } from '../wilds/rays';
+import { RAY_LINES, rayAt, type RayLine, rayPlace, raysOn } from '../wilds/rays';
 import { SEA_LEVEL } from './terrain';
 
 /** The train, the bus, the sky rays, a few cars and boats. Only for show, so each page moves its own. */
@@ -122,10 +122,13 @@ class Vehicle {
   }
 }
 
+/** Out of sight. */
+const AWAY = { x: 0, y: -50, z: 0, yaw: 0, climb: 0 };
+
 export class Traffic {
   private trains: number[][] = [];
   private vehicles: Vehicle[] = [];
-  private rays: number[];
+  private rays: { line: RayLine; i: number; handle: number }[];
 
   /** The buses to events out of town. */
   private coaches: number[];
@@ -145,7 +148,7 @@ export class Traffic {
     boat('ferry', -150, 152, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
-    this.rays = Array.from({ length: RAYS }, (_, i) => field.add('sky_ray', { x: 0, y: -50, z: 0, yaw: 0, seed: i, climb: 0 }));
+    this.rays = RAY_LINES.flatMap((line, k) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, handle: field.add('sky_ray', { ...AWAY, seed: k * 2 + i }) })));
     this.vehicles.push(
       // Along the shore and round the whole town.
       new Vehicle(field, drive('west', 'station', 'south', 'dojo', 'east', 'farEast', 'hillEast', 'hallEast', 'hall', 'hallWest', 'hillWest', 'farWest'), 'bus', 7, 6, 0.1, 1),
@@ -164,7 +167,7 @@ export class Traffic {
     ];
   }
 
-  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[], trip: Trip | null, closed = false) {
+  update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[], trip: Trip | null, closed = false, battle = false) {
     this.running = busesAt(trip, time);
     this.running.forEach((b, i) => this.field.move(this.coaches[i], b));
     this.trains.forEach((cars, i) => {
@@ -174,7 +177,8 @@ export class Traffic {
         this.field.move(h, { x, y: y + RAIL_TOP, z, yaw, climb });
       });
     });
-    this.rays.forEach((h, i) => this.field.move(h, rayPlace(rayAt(time, i).s)));
+    // Nobody flies to Last Laugh Island while there is a battle on it.
+    for (const { line, i, handle } of this.rays) this.field.move(handle, line === 'laugh' && battle ? AWAY : rayPlace(rayAt(time, i, line).s, line));
     this.boats.forEach((b, i) => {
       // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east, and Wallop Bay further west.
       const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;

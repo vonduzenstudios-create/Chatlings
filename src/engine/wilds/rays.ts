@@ -1,72 +1,97 @@
 import { SKY_RAY } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
+import { ICE_LAKE, ROYALE } from '../arena/royale/land';
 import { Curve } from '../sim/curve';
 import { CAMP } from './land';
 
 /**
- * The sky rays: giant tame creatures with a howdah on their back, which carry people from the edge of town over the mountains to
- * the Wilds and home again. Where one is follows from the time alone, like the trains, so everybody works out the same.
+ * The sky rays: giant tame creatures with a howdah on their back, which carry people from the edge of town to where the magic
+ * creatures live, and home again. Some fly over the mountains to the Wilds, and others over the town to the frozen lake on Last
+ * Laugh Island. Where one is follows from the time alone, like the trains, so everybody works out the same.
  */
 
-export const RAYS = 3;
 /** Where they lie down. Their nose points the way they leave. */
 export const ROOST = { x: 68, z: -111, y: SKY_RAY.grounds.roost };
 const NEST = { x: CAMP.x, z: CAMP.z, y: CAMP.y };
+export const LAKE = { x: ROYALE.x + ICE_LAKE.x, z: ROYALE.z + ICE_LAKE.z, y: ICE_LAKE.y };
 
-/** One round: up from town, through the gap between Cheese Mountain and the Frozen Crown, down to the camp, and back higher up. */
-const FLIGHT = new Curve([
+export type RayStop = 'roost' | 'camp' | 'lake';
+/** `rays` go to the Wilds, and `laugh` to Last Laugh Island. */
+export type RayLine = 'rays' | 'laugh';
+export const RAY_LINES: readonly RayLine[] = ['rays', 'laugh'];
+
+/** Seconds on the ground. */
+const STAND = 18;
+/** How fast they fly, and how much faster they get every second. */
+interface Pace { speed: number; pull: number }
+const flying = (metres: number, { speed, pull }: Pace) => metres / speed + speed / pull;
+
+interface Flight { curve: Curve; count: number; pace: Pace; far: RayStop; /** Where on the curve they lie down out there. */ halt: number; out: number; back: number; /** How long they lie there. */ stays: number; period: number; /** Seconds by which it is ahead. */ ahead: number }
+
+function flight(points: Vec3[], nest: Vec3, far: RayStop, count: number, pace: Pace, every?: number): Flight {
+  const curve = new Curve(points, true), halt = curve.nearest(nest.x, nest.z, 3)!.s, out = flying(halt, pace), back = flying(curve.length - halt, pace);
+  // Both lines share the roost, so one comes in some time after the other has left.
+  const stays = every ? count * every - STAND - out - back : STAND;
+  return { curve, count, pace, far, halt, out, back, stays, period: STAND + stays + out + back, ahead: every ? every / 2 : 0 };
+}
+
+/** Up from town, through the gap between Cheese Mountain and the Frozen Crown, down to the camp, and back higher up. */
+const TO_THE_WILDS = flight([
   ROOST, { x: 86, z: -113, y: 9 }, { x: 99, z: -127, y: 25 }, { x: 105, z: -155, y: 52 }, { x: 103, z: -200, y: 84 }, { x: 102, z: -245, y: 101 },
   { x: 114, z: -310, y: 106 }, { x: 132, z: -400, y: 106 }, { x: 138, z: -490, y: 98 }, { x: 134, z: -580, y: 82 }, { x: 118, z: -665, y: 58 }, { x: 88, z: -730, y: 34 }, { x: 47, z: -759, y: 15 },
   NEST, { x: -18, z: -763, y: 17 }, { x: -40, z: -744, y: 32 }, { x: -48, z: -700, y: 54 }, { x: -38, z: -620, y: 82 }, { x: -6, z: -510, y: 116 }, { x: 44, z: -400, y: 138 },
   { x: 90, z: -305, y: 142 }, { x: 101, z: -250, y: 131 }, { x: 88, z: -205, y: 103 }, { x: 70, z: -165, y: 65 }, { x: 57, z: -134, y: 27 }, { x: 55, z: -118, y: 8 },
-], true);
+], NEST, 'camp', 2, { speed: 25, pull: 1.7 });
+/** Up and round over the stadium, over the town and the sea, in from the east beside the Horn, and home a little further north. */
+const TO_THE_LAKE = flight([
+  ROOST, { x: 86, z: -110, y: 9 }, { x: 102, z: -99, y: 25 }, { x: 109, z: -78, y: 43 }, { x: 103, z: -54, y: 60 }, { x: 80, z: -34, y: 76 }, { x: 40, z: -14, y: 90 }, { x: -60, z: 28, y: 104 },
+  { x: -200, z: 100, y: 108 }, { x: -340, z: 190, y: 102 }, { x: -460, z: 292, y: 86 }, { x: -540, z: 360, y: 60 }, { x: -600, z: 392, y: 43 }, { x: -640, z: 402, y: 23 },
+  LAKE, { x: LAKE.x - 20, z: LAKE.z - 2, y: 21 }, { x: LAKE.x - 40, z: LAKE.z - 16, y: 42 }, { x: LAKE.x - 48, z: LAKE.z - 44, y: 56 }, { x: LAKE.x - 32, z: LAKE.z - 76, y: 76 }, { x: LAKE.x + 14, z: LAKE.z - 100, y: 92 },
+  { x: -560, z: 268, y: 106 }, { x: -430, z: 170, y: 116 }, { x: -290, z: 62, y: 116 }, { x: -150, z: -38, y: 104 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
+], LAKE, 'lake', 2, { speed: 36, pull: 2.6 }, TO_THE_WILDS.period / TO_THE_WILDS.count);
+const FLIGHTS: Record<RayLine, Flight> = { rays: TO_THE_WILDS, laugh: TO_THE_LAKE };
 
-export type RayStop = 'roost' | 'camp';
-const HALT: Record<RayStop, number> = { roost: 0, camp: FLIGHT.nearest(NEST.x, NEST.z, 3)!.s };
-const STAND = 18, SPEED = 25;
-/** Metres per second, every second. */
-const PULL = 1.7;
-const RAMP = SPEED / PULL;
-const flying = (metres: number) => metres / SPEED + RAMP;
-const OUT = HALT.camp, BACK = FLIGHT.length - OUT;
-/** Seconds for one round. */
-export const RAY_PERIOD = 2 * STAND + flying(OUT) + flying(BACK);
-export const FLIGHT_TIME: Record<RayStop, number> = { camp: flying(OUT), roost: flying(BACK) };
+/** How many rays fly on each line, and the seconds for one round. */
+export const raysOn = (line: RayLine) => FLIGHTS[line].count;
+export const roundOn = (line: RayLine) => FLIGHTS[line].period;
+/** Seconds from the other stop to this one. */
+export const flightTo = (line: RayLine, stop: RayStop) => (stop === 'roost' ? FLIGHTS[line].back : FLIGHTS[line].out);
 
-function flown(t: number, metres: number) {
-  const all = flying(metres);
-  if (t < RAMP) return (PULL * t * t) / 2;
-  if (t > all - RAMP) return metres - (PULL * (all - t) ** 2) / 2;
-  return SPEED * (t - RAMP / 2);
+function flown(t: number, metres: number, pace: Pace) {
+  const { speed, pull } = pace, all = flying(metres, pace), ramp = speed / pull;
+  if (t < ramp) return (pull * t * t) / 2;
+  if (t > all - ramp) return metres - (pull * (all - t) ** 2) / 2;
+  return speed * (t - ramp / 2);
 }
-const speedAt = (t: number, metres: number) => Math.min(SPEED, PULL * t, PULL * (flying(metres) - t));
+const speedAt = (t: number, metres: number, pace: Pace) => Math.min(pace.speed, pace.pull * t, pace.pull * (flying(metres, pace) - t));
 
 export interface RayState { s: number; speed: number; at: RayStop | null; /** Seconds until it leaves, or until it lands. */ left: number; to: RayStop }
 
-export function rayAt(time: number, ray = 0): RayState {
-  let p = (((time + (ray * RAY_PERIOD) / RAYS) % RAY_PERIOD) + RAY_PERIOD) % RAY_PERIOD;
-  if (p < STAND) return { s: HALT.roost, speed: 0, at: 'roost', left: STAND - p, to: 'camp' };
+export function rayAt(time: number, ray = 0, line: RayLine = 'rays'): RayState {
+  const { curve, count, pace, far, halt, out, back, stays, period, ahead } = FLIGHTS[line], home = curve.length - halt;
+  let p = (((time + ahead + (ray * period) / count) % period) + period) % period;
+  if (p < STAND) return { s: 0, speed: 0, at: 'roost', left: STAND - p, to: far };
   p -= STAND;
-  if (p < flying(OUT)) return { s: flown(p, OUT), speed: speedAt(p, OUT), at: null, left: flying(OUT) - p, to: 'camp' };
-  p -= flying(OUT);
-  if (p < STAND) return { s: HALT.camp, speed: 0, at: 'camp', left: STAND - p, to: 'roost' };
-  p -= STAND;
-  return { s: (HALT.camp + flown(p, BACK)) % FLIGHT.length, speed: speedAt(p, BACK), at: null, left: flying(BACK) - p, to: 'roost' };
+  if (p < out) return { s: flown(p, halt, pace), speed: speedAt(p, halt, pace), at: null, left: out - p, to: far };
+  p -= out;
+  if (p < stays) return { s: halt, speed: 0, at: far, left: stays - p, to: 'roost' };
+  p -= stays;
+  return { s: (halt + flown(p, home, pace)) % curve.length, speed: speedAt(p, home, pace), at: null, left: back - p, to: 'roost' };
 }
 
 export interface RayPlace extends Vec3 { yaw: number; /** How much it climbs for every metre forwards. It leans into that less than it really climbs, so nobody slides off. */ climb: number }
 
 /** The middle of a ray, at its belly. */
-export function rayPlace(s: number): RayPlace {
-  const on = FLIGHT.at(s), a = FLIGHT.at(s - 5), b = FLIGHT.at(s + 5), up = (b.y - a.y) / 10;
+export function rayPlace(s: number, line: RayLine = 'rays'): RayPlace {
+  const { curve, halt } = FLIGHTS[line], on = curve.at(s), a = curve.at(s - 5), b = curve.at(s + 5), up = (b.y - a.y) / 10;
   // On the ground it lies flat, whatever comes next.
-  const off = Math.min(1, Math.min(...Object.values(HALT).map((h) => { const d = Math.abs(s - h) % FLIGHT.length; return Math.min(d, FLIGHT.length - d); })) / 14);
+  const off = Math.min(1, Math.min(...[0, halt].map((h) => { const d = Math.abs(s - h) % curve.length; return Math.min(d, curve.length - d); })) / 14);
   return { x: on.x, y: on.y, z: on.z, yaw: Math.atan2(b.x - a.x, b.z - a.z), climb: Math.max(-0.3, Math.min(0.34, up * 0.55)) * off };
 }
 
-/** The ray that lies at a stop now, or else null. */
-export function rayIn(stop: RayStop, time: number): number | null {
-  for (let i = 0; i < RAYS; i++) if (rayAt(time, i).at === stop) return i;
+/** The ray of a line that lies at a stop now, or else null. */
+export function rayIn(stop: RayStop, time: number, line: RayLine = 'rays'): number | null {
+  for (let i = 0; i < FLIGHTS[line].count; i++) if (rayAt(time, i, line).at === stop) return i;
   return null;
 }
 
@@ -75,4 +100,5 @@ export interface Waiting { x0: number; x1: number; z0: number; z1: number; y: nu
 export const RAY_WAITING: Record<RayStop, Waiting> = {
   roost: { x0: 56, x1: 80, z0: -97, z1: -93.6, y: 0 },
   camp: { x0: 0, x1: 20, z0: CAMP.z + 14.2, z1: CAMP.z + 18.6, y: CAMP.y },
+  lake: { x0: LAKE.x - 7, x1: LAKE.x + 7, z0: LAKE.z + 15, z1: LAKE.z + 19, y: LAKE.y + 0.05 },
 };

@@ -99,7 +99,7 @@ vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance tr
 ${MOTION}
 if ( aAnim.x > ${Motion.soar - 0.5} ) {
   // Heights in the air are measured from the ground of the two places where sky rays land.
-  float air = smoothstep( 1.5, 11., iPlace.y - ( iPlace.z < -470. ? ${SKY_RAY.grounds.camp.toFixed(1)} : ${SKY_RAY.grounds.roost.toFixed(1)} ) );
+  float air = smoothstep( 1.5, 11., iPlace.y - ( iPlace.z < -470. ? ${SKY_RAY.grounds.camp.toFixed(1)} : iPlace.x < -380. && iPlace.z > 190. ? ${SKY_RAY.grounds.lake.toFixed(1)} : ${SKY_RAY.grounds.roost.toFixed(1)} ) );
   float d = max( 0., abs( mPos.x ) - aAnim.y ), beat = TIME * 2.1 - d * .22;
   float slope = air * ( .1 + .044 * d * sin( beat ) );
   mPos.y += air * ( .1 * d + .022 * d * d * sin( beat ) );

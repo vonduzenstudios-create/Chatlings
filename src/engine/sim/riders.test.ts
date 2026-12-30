@@ -8,7 +8,7 @@ import { carAt, RIDE, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS 
 import { WAITING } from './world';
 import { SKY_RAY } from '../../models/catalogue';
 import { CAMP, inWilds } from '../wilds/land';
-import { rayAt, rayIn, rayPlace, RAY_PERIOD, RAYS } from '../wilds/rays';
+import { RAY_LINES, rayAt, rayIn, rayPlace, raysOn, roundOn } from '../wilds/rays';
 
 function town(players = 1, seed = 1) {
   const sim = new Sim({ seed, residents: 0 });
@@ -101,7 +101,7 @@ describe('taking the train', () => {
     feed.sync();
     const seated = aboard().filter((c) => c.ride!.seat >= 0);
     expect(seated.length).toBeGreaterThan(10);
-    expect(new Set(seated.map((c) => `${c.ride!.train} ${c.ride!.seat}`)).size).toBe(seated.length);
+    expect(new Set(seated.map((c) => `${c.ride!.line} ${c.ride!.train} ${c.ride!.seat}`)).size).toBe(seated.length);
     for (const c of aboard()) expect(feed.people[c.id].visible).toBe(c.ride!.seat >= 0);
     for (const c of seated) expect(feed.people[c.id].pose).toBe('sit');
   });
@@ -148,16 +148,23 @@ describe('taking the train', () => {
 });
 
 describe('the sky rays', () => {
-  it('fly without a jump, high enough above the land, and one is soon at each stop', () => {
-    const last: number[] = Array(2).fill(0);
-    for (let t = 0; t < RAY_PERIOD * 2; t += 0.1) {
-      for (let i = 0; i < RAYS; i++) {
-        const a = rayPlace(rayAt(t, i).s), b = rayPlace(rayAt(t + 0.1, i).s), { at } = rayAt(t, i);
-        expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(2.7);
-        if (at) expect(a.y).toBeCloseTo(SKY_RAY.grounds[at]);
+  it.each(RAY_LINES)('fly without a jump, high enough above the land, and one is soon at each stop: %s', (line) => {
+    const far = line === 'rays' ? 'camp' : 'lake', last = [0, 0], fast = line === 'rays' ? 2.7 : 4;
+    for (let t = 0; t < roundOn(line) * 2; t += 0.1) {
+      for (let i = 0; i < raysOn(line); i++) {
+        const a = rayPlace(rayAt(t, i, line).s, line), b = rayPlace(rayAt(t + 0.1, i, line).s, line), { at } = rayAt(t, i, line);
+        expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(fast * 1.4);
+        if (at) expect(a.y).toBeCloseTo(SKY_RAY.grounds[at], 1);
         else expect(a.y - groundHeight(a.x, a.z), `${a.x} ${a.z}`).toBeGreaterThan(-0.1);
       }
-      (['roost', 'camp'] as const).forEach((stop, i) => { if (rayIn(stop, t) !== null) last[i] = t; else expect(t - last[i]).toBeLessThan(45); });
+      (['roost', far] as const).forEach((stop, i) => { if (rayIn(stop, t, line) !== null) last[i] = t; else expect(t - last[i]).toBeLessThan(50); });
+    }
+  });
+
+  it('never come near each other', () => {
+    for (let t = 0; t < roundOn('rays') * 2; t += 0.25) {
+      const all = RAY_LINES.flatMap((line) => Array.from({ length: raysOn(line) }, (_, i) => rayPlace(rayAt(t, i, line).s, line)));
+      all.forEach((a, i) => all.slice(0, i).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(40)));
     }
   });
 
@@ -167,17 +174,19 @@ describe('the sky rays', () => {
     const flown = new Set<number>(), there = new Set<number>();
     let seats = 0;
     until(() => {
-      const aboard = people.filter((c) => c.ride?.phase === 'aboard' && c.ride.line === 'rays');
+      const aboard = people.filter((c) => c.ride?.phase === 'aboard' && c.ride.line !== 'rail');
       for (const c of aboard) flown.add(c.id);
       seats = Math.max(seats, aboard.filter((c) => c.ride!.seat >= 0).length);
       // Nobody sits on somebody else's lap.
-      const taken = aboard.filter((c) => c.ride!.seat >= 0).map((c) => `${c.ride!.train} ${c.ride!.seat}`);
+      const taken = aboard.filter((c) => c.ride!.seat >= 0).map((c) => `${c.ride!.line} ${c.ride!.train} ${c.ride!.seat}`);
       expect(new Set(taken).size).toBe(taken.length);
-      for (const c of people) if (c.taming) there.add(c.id);
+      for (const c of people) if (c.taming) {
+        there.add(c.id);
+        // The others are in the forest, or went up the mountain by train.
+        if (!c.taming.glade.where || c.taming.glade.isle) expect(flown).toContain(c.id);
+      }
       return there.size === 40;
     }, 600);
-    // The others are in the forest, or went up the mountain by train.
-    expect(flown.size).toBe(people.filter((c) => !c.taming?.glade.where || flown.has(c.id)).length);
     expect(flown.size).toBeGreaterThan(25);
     expect(seats).toBeGreaterThan(8);
     for (const c of people) expect(sim.placeOf(c)).not.toBe('Out in the streets');

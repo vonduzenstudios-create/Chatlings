@@ -4,7 +4,7 @@ import { BIOME_IDS, MOB_KINDS, MOB_LOOKS, MOBS, type CommandName, type GameEvent
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
 import { Sim } from '../sim/sim';
-import { EVERY_GLADE, GLADE, GLADES, WILD_CORNERS } from '../wilds/land';
+import { EVERY_GLADE, GLADE, GLADES, onLaughIsland, WILD_CORNERS } from '../wilds/land';
 import { groundHeight } from '../sim/land';
 import { landsCharge, lessonsWith, ORB, summonToCharge } from './summons';
 import { whereIs } from './taming';
@@ -123,7 +123,7 @@ describe('taming', () => {
       sim.tick(1);
       for (const c of people) {
         const { glade: g, beast } = c.taming ?? {};
-        if (!g?.where) continue;
+        if (!g?.where || g.isle) continue;
         expect(sim.placeOf(c)).toBe(g.title);
         expect(Math.hypot(c.x - g.x, c.z - g.z)).toBeLessThan(GLADE.edge * g.size);
         expect(Math.abs(c.y - groundHeight(c.x, c.z))).toBeLessThan(0.3);
@@ -131,6 +131,29 @@ describe('taming', () => {
       }
     }
     expect([...met].sort()).toEqual(WILD_CORNERS.map((g) => g.title!).sort());
+  });
+
+  it('happens on Last Laugh Island too, until a battle starts there', () => {
+    const sim = new Sim({ residents: 20, seed: 3 });
+    sim.schedule.held = true;
+    const people = Array.from({ length: 40 }, (_, i) => { const c = say(sim, `P${i}`, 'birth')!; say(sim, `P${i}`, 'tame'); return c; });
+    keepAwake(people);
+    const there = () => people.filter((c) => !c.arena && (onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh'));
+    const met = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      sim.tick(1);
+      for (const c of there()) {
+        if (!c.ride) expect(Math.abs(c.y - groundHeight(c.x, c.z)), `${c.x} ${c.z}`).toBeLessThan(0.3);
+        if (c.taming?.beast) met.add(MOBS[c.taming.beast.kind].biome);
+      }
+    }
+    expect(met.size).toBeGreaterThan(3);
+    expect(there().length).toBeGreaterThan(4);
+    sim.schedule.held = false;
+    sim.schedule.bringForward('arena', sim.time);
+    for (let i = 0; i < 200 && !sim.battleOnIsland; i++) sim.tick(0.5);
+    for (let i = 0; i < 60; i++) { sim.tick(1); expect(there()).toHaveLength(0); }
+    for (const c of people) if (!c.arena) expect(c.taming?.glade.isle).toBeFalsy();
   });
 
   it('keeps every creature in the middle of a glade', () => {

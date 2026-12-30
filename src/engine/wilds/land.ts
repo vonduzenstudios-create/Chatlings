@@ -1,5 +1,6 @@
 import type { PlaceId } from '../../shared/layout';
 import type { BiomeId } from '../../shared/mobs';
+import { royaleHeight } from '../arena/royale/land';
 import { makeRng, between } from '../sim/rng';
 
 /**
@@ -29,6 +30,8 @@ export interface Glade {
   size: number;
   /** When it isn't in the Wilds: where it is, in the middle of a sentence and by itself, and the place that it is next to. */
   where?: string; title?: string; place?: PlaceId;
+  /** On Last Laugh Island. */
+  isle?: boolean;
 }
 /** Creatures roam this far from the middle of a glade, and nothing grows within `edge` metres of it. */
 export const GLADE = { roam: 11, edge: 19 };
@@ -47,7 +50,14 @@ export const WILD_CORNERS: readonly Glade[] = [
   { id: GLADES.length, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest' },
   { id: GLADES.length + 1, biome: 'hollow', x: 113, z: -185, y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine' },
 ];
-export const EVERY_GLADE: readonly Glade[] = [...GLADES, ...WILD_CORNERS];
+/** Open places on Last Laugh Island, for when nobody fights there. The same everywhere as in the Wilds, except that nothing was built. */
+export const ISLE_GLADES: readonly Glade[] = ([
+  ['sizzle', -692, 444, 'the Red Ravines', 'The Red Ravines'], ['brrrlands', -600, 396, 'Coldshoulder', 'Coldshoulder'], ['mumblewood', -500, 500, 'Tanglewood', 'Tanglewood'],
+  ['grumble', -932, 344, 'the Embers', 'The Embers'], ['gloop', -920, 388, 'the Glum Marsh', 'The Glum Marsh'],
+] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x, z, y: royaleHeight(x, z), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
+export const EVERY_GLADE: readonly Glade[] = [...GLADES, ...WILD_CORNERS, ...ISLE_GLADES];
+/** Is this on Last Laugh Island, or in the sea around it? */
+export const onLaughIsland = (x: number, z: number) => x < -380 && z > 190;
 
 /** Three mountains that nobody climbs. They can be seen from the camp, and from the rays. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });

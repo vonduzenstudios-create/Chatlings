@@ -1,3 +1,4 @@
+import { downhill } from '../../arena/royale/land';
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { BiomeId, Placement } from '../../../shared';
 import { CAMP, facing, type Glade, GLADES, OASIS, POOLS, roomAt, roundGlade, TRAILS, WILDS, biomeAt, VOLCANO, wildsHeight, wildsShoreAt } from '../../wilds/land';
@@ -85,9 +86,9 @@ function scenery(put: Tools['put']) {
   const r = makeRng(97), taken: { x: number; z: number; room: number }[] = [];
   const steep = (x: number, z: number) => Math.hypot(wildsHeight(x + 2, z) - wildsHeight(x - 2, z), wildsHeight(x, z + 2) - wildsHeight(x, z - 2)) / 4;
   const free = (x: number, z: number, room: number) => roomAt(x, z) > room && taken.every((t) => Math.abs(t.x - x) > t.room + room || Math.abs(t.z - z) > t.room + room || Math.hypot(t.x - x, t.z - z) > t.room + room);
-  const stand = (model: ModelId, x: number, z: number, room: number, scale = 1, yaw = r() * 7, sinks = 0.05) => {
+  const stand = (model: ModelId, x: number, z: number, room: number, scale = 1, yaw = r() * 7, sinks = 0.05, more: Partial<Placement> = {}) => {
     taken.push({ x, z, room });
-    put(model, x, z, { y: wildsHeight(x, z) - sinks * scale, yaw, scale });
+    put(model, x, z, { y: wildsHeight(x, z) - sinks * scale, yaw, scale, ...more });
   };
 
   // Landmarks first, because they need the most room.
@@ -113,7 +114,7 @@ function scenery(put: Tools['put']) {
   put('lava_pool', vx, vz, { y: wildsHeight(vx, vz) - 0.6, scale: 3 });
   for (let i = 0; i < 24; i++) {
     const a = [-1.57, -0.7, -2.5][i % 3] + Math.sin(i * 0.8) * 0.1, d = 13 + Math.floor(i / 3) * 5, x = vx + Math.sin(a) * d, z = vz + Math.cos(a) * d;
-    if (roomAt(x, z) > 5) stand('lava_pool', x, z, 2, 0.8, r() * 7, 0.3);
+    if (roomAt(x, z) > 5) stand('lava_pool', x, z, 2, 0.8, r() * 7, -0.25, downhill(wildsHeight, x, z));
   }
   // Water draws a crowd.
   for (const p of POOLS) {
