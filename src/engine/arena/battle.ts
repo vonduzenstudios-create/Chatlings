@@ -52,6 +52,8 @@ export interface Host {
   resume(c: Character): void;
   /** Put someone back where they belong in the town. */
   settle(c: Character): void;
+  /** Takes somebody home who was on Last Laugh Island before the battle there. False if they were somewhere else. */
+  offIsland(c: Character): boolean;
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, extra?: { group?: string; plural?: string }): void;
   moment(m: Moment): void;
@@ -341,6 +343,7 @@ export class Arena {
     const { c } = f;
     c.arena = null;
     this.host.settle(c);
+    if (this.host.offIsland(c)) return;
     if (f.walked) this.host.resume(c);
     else c.heading = f.faced;
   }
@@ -461,6 +464,7 @@ export class Arena {
         if (age <= LEAVE_TAKES) break;
         this.enterStage(f, 'returning');
         this.host.settle(c);
+        this.host.offIsland(c);
         c.y = c.baseY + RETURN_FROM;
         break;
       case 'returning': {

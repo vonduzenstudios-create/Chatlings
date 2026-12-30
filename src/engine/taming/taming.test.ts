@@ -152,7 +152,8 @@ describe('taming', () => {
     sim.schedule.held = false;
     sim.schedule.bringForward('arena', sim.time);
     for (let i = 0; i < 200 && !sim.battleOnIsland; i++) sim.tick(0.5);
-    for (let i = 0; i < 60; i++) { sim.tick(1); expect(there()).toHaveLength(0); }
+    // Those who were taken up from a glade don't go back to it when they are knocked out, but to the roost.
+    for (let i = 0; i < 900 && sim.battleOnIsland; i++) { expect(there()).toHaveLength(0); sim.tick(1); }
     for (const c of people) if (!c.arena) expect(c.taming?.glade.isle).toBeFalsy();
   });
 

@@ -209,6 +209,7 @@ export class Sim {
       gain: (c, s, minutes) => this.gain(c, s, minutes),
       freeUp: (c) => this.freeUp(c),
       settle: (c) => this.place(c),
+      offIsland: (c) => this.battleOnIsland && this.offIsland(c),
       meet: (i) => roundTheMonument(i, { world: this.world, ground, nodeBy: (x, z) => this.nodeBy(x, z) }),
       wayTo: (c, node) => this.wayTo(c, node),
       send: (c, node, way, hurry) => this.send(c, node, way, hurry),
@@ -1806,18 +1807,24 @@ export class Sim {
   }
   get battleOnIsland() { const { live } = this.schedule; return live?.def.kind === 'arena' && live.def.venue === 'royale'; }
 
-  /** The creatures and whoever is out there with them make way for a battle. First people are told to move on, and when it begins, `now`, the last of them are back at the roost. */
+  /** The creatures and whoever is out there with them make way for a battle. First people are told to move on, and when it begins, `now`, the last of them are back at the roost. Those who fight get there when they are out of it. */
   private clearIsland(now: boolean) {
     for (const c of this.characters) {
       if (c.arena || c.game) continue;
       const bound = c.spot?.glade !== undefined && EVERY_GLADE[c.spot.glade].isle;
       if (!now) { if (bound && !this.wilds.isBusy(c) && !c.asleep && !c.brawl) this.assign(c, c.activity, c.ordered); continue; }
-      const there = onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh';
-      if (!there && !bound) continue;
-      this.freeUp(c);
-      if (there) { const { x, y, z } = this.world.nodes[this.world.stops.roost]; this.putAt(c, x, y, z, this.world.stops.roost); }
-      this.resumeLife(c);
+      this.offIsland(c);
     }
+  }
+
+  /** Back to the roost with whoever is on Last Laugh Island, and on with something else, also for those who were on their way there. False if this person has nothing to do with it. */
+  private offIsland(c: Character): boolean {
+    const there = onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh';
+    if (!there && (c.spot?.glade === undefined || !EVERY_GLADE[c.spot.glade].isle)) return false;
+    this.freeUp(c);
+    if (there) { const { x, y, z } = this.world.nodes[this.world.stops.roost]; this.putAt(c, x, y, z, this.world.stops.roost); }
+    this.resumeLife(c);
+    return true;
   }
 
   /** Everyone who was there gets something. Places go by score, and without one people only get the prize for taking part. */
