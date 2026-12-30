@@ -1,4 +1,5 @@
 import { between, makeRng } from '../../sim/rng';
+import { shoreOf } from '../../sim/shores';
 
 /**
  * The lie of the land on Last Laugh Island, the large island in the south-western sea where the battle royale is fought. A
@@ -10,7 +11,7 @@ import { between, makeRng } from '../../sim/rng';
 export const ROYALE = { x: -760, z: 560, r: 336 };
 /** One square of ground, in metres. The picture is drawn from the same squares, so nobody's feet sink in. */
 export const CELL = 4;
-export const SIDE = 186;
+export const SIDE = 280;
 const HALF = (SIDE * CELL) / 2;
 
 export type Biome = 'peak' | 'canyon' | 'dunes' | 'tangle' | 'frost' | 'ember' | 'mire' | 'hamlet';
@@ -45,8 +46,9 @@ const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Mat
 /** Slow waves without a pattern that anybody would notice, -1 to 1. */
 const swell = (x: number, z: number) => (Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.024 - 0.4) + Math.sin(x * 0.037 - z * 0.029 + 2) * 0.7 + Math.sin(x * 0.071 + z * 0.063) * 0.35) / 2.05;
 
-/** How far the water's edge is from the middle, in a direction. The sea's shader in view/terrain.ts repeats this. */
-export const royaleShoreAt = (angle: number) => ROYALE.r * (1 + 0.05 * Math.sin(3 * angle + 1) + 0.035 * Math.sin(5 * angle));
+/** How far the water's edge is from the middle, in a direction: a long tail in the south-west, a fat one in the south-east, and a shoulder in the north-west. */
+export const ROYALE_SHORE = shoreOf(ROYALE.r, 4.2, [[-0.3, 0.58, 0.24], [-0.62, 0.2, 0.36], [-1.15, -0.07, 0.24], [4.55, 0.2, 0.3], [3.75, -0.07, 0.35], [2.75, 0.09, 0.3], [2.1, -0.07, 0.3], [0.75, -0.08, 0.34], [1.35, 0.05, 0.2]]);
+export const royaleShoreAt = ROYALE_SHORE.at;
 
 interface Spot { d: number; a: number; biome: Biome; /** How far into the landscape, from 0 at its first wall to 1 at its last. */ share: number }
 
@@ -198,7 +200,7 @@ export const CORNERS = SIDE + 1;
 export const heights = new Float32Array(CORNERS * CORNERS);
 export const rocks = new Float32Array(CORNERS * CORNERS);
 for (let j = 0; j < CORNERS; j++) for (let i = 0; i < CORNERS; i++) {
-  const { y, rock } = shape(i * CELL - HALF, j * CELL - HALF);
+  const dx = i * CELL - HALF, dz = j * CELL - HALF, { y, rock } = Math.hypot(dx, dz) > royaleShoreAt(Math.atan2(dx, dz)) * 1.25 ? { y: -9, rock: 0 } : shape(dx, dz);
   heights[j * CORNERS + i] = y;
   rocks[j * CORNERS + i] = rock;
 }

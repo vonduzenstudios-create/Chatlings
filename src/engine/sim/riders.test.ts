@@ -190,7 +190,7 @@ describe('the sky rays', () => {
     expect(flown.size).toBeGreaterThan(25);
     expect(seats).toBeGreaterThan(8);
     for (const c of people) expect(sim.placeOf(c)).not.toBe('Out in the streets');
-    const n = people.findIndex((c) => inWilds(c.z)), c = people[n];
+    const n = people.findIndex((c) => inWilds(c.x, c.z)), c = people[n];
     expect(Math.hypot(c.x - CAMP.x, c.z - CAMP.z)).toBeGreaterThan(50);
     say('fish');
     until(() => c.phase === 'doing' && c.activity === 'fish', 600);

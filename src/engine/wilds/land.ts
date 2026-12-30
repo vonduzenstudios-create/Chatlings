@@ -2,6 +2,7 @@ import type { PlaceId } from '../../shared/layout';
 import type { BiomeId } from '../../shared/mobs';
 import { royaleHeight } from '../arena/royale/land';
 import { makeRng, between } from '../sim/rng';
+import { shoreOf } from '../sim/shores';
 
 /**
  * The lie of the land in the Wilds, the island far north of the mountains where the magic creatures live. The rangers' base
@@ -12,7 +13,7 @@ import { makeRng, between } from '../sim/rng';
 export const WILDS = { x: 10, z: -764, r: 258 };
 /** One square of ground, in metres. The picture is drawn from the same squares, so nobody's feet sink in. */
 export const CELL = 4;
-export const SIDE = 154;
+export const SIDE = 224;
 const HALF = (SIDE * CELL) / 2;
 const TAU = Math.PI * 2;
 
@@ -70,8 +71,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Slow waves without a pattern that anybody would notice, -1 to 1. */
 const swell = (x: number, z: number) => (Math.sin(x * 0.027 + 0.4) * Math.cos(z * 0.023 + 1.1) + Math.sin(x * 0.041 - z * 0.033 + 4) * 0.7 + Math.sin(x * 0.083 + z * 0.069) * 0.35) / 2.05;
 
-/** How far the water's edge is from the middle, in a direction. The sea's shader in view/terrain.ts repeats this. */
-export const wildsShoreAt = (angle: number) => WILDS.r * (1 + 0.05 * Math.sin(3 * angle + 1) + 0.035 * Math.sin(5 * angle));
+/** How far the water's edge is from the middle, in a direction: a long horn in the north-east, a hook in the north-west with a deep bay between them, and a foot in the south-west. */
+export const WILDS_SHORE = shoreOf(WILDS.r, 1.3, [[2.62, 0.62, 0.22], [2.25, 0.12, 0.35], [3.25, -0.08, 0.22], [4.15, -0.06, 0.3], [5.15, 0.42, 0.34], [5.75, 0.08, 0.3], [0.5, -0.07, 0.34], [1.5, 0.08, 0.2]]);
+export const wildsShoreAt = WILDS_SHORE.at;
 
 /** Which landscape a place is in, seen from the middle, and how far it is from the nearest border, in metres. */
 function sectorAt(dx: number, dz: number): { biome: BiomeId; next: BiomeId; border: number; d: number } {
@@ -214,7 +216,7 @@ export const CORNERS = SIDE + 1;
 export const heights = new Float32Array(CORNERS * CORNERS);
 export const rocks = new Float32Array(CORNERS * CORNERS);
 for (let j = 0; j < CORNERS; j++) for (let i = 0; i < CORNERS; i++) {
-  const dx = i * CELL - HALF, dz = j * CELL - HALF, { y, rock } = Math.hypot(dx, dz) > WILDS.r * 1.25 ? { y: -9, rock: 0 } : shape(dx, dz);
+  const dx = i * CELL - HALF, dz = j * CELL - HALF, { y, rock } = Math.hypot(dx, dz) > wildsShoreAt(Math.atan2(dx, dz)) * 1.25 ? { y: -9, rock: 0 } : shape(dx, dz);
   heights[j * CORNERS + i] = y;
   rocks[j * CORNERS + i] = rock;
 }
@@ -234,5 +236,5 @@ export function wildsHeight(x: number, z: number): number {
   return a < b ? h00 + (h01 - h00) * b + (h11 - h01) * a : h00 + (h10 - h00) * a + (h11 - h10) * b;
 }
 
-/** Is somebody out here, rather than at home? */
-export const inWilds = (z: number) => z < -470;
+/** Is somebody out here, rather than at home? The mainland has an arm that reaches as far north, but further west. */
+export const inWilds = (x: number, z: number) => z < -470 && x > -440;

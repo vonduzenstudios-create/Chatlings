@@ -3,7 +3,7 @@ import { MODELS, type ModelId } from '../../../models/catalogue';
 import { between, makeRng, pick } from '../../sim/rng';
 import type { Blocker } from '../../sim/world';
 import type { Bulk, Obstacle } from '../island';
-import { biomeAt, type Biome, CELL, CORNERS, cornerX, cornerZ, downhill, GATES, heights, HORN, ICE_LAKE, PEAK, POOLS, ROYALE, royaleHeight, royaleShoreAt, SIDE, VOLCANO } from './land';
+import { biomeAt, type Biome, CELL, CORNERS, cornerX, cornerZ, downhill, GATES, heights, HORN, ICE_LAKE, PEAK, POOLS, ROYALE, royaleHeight, ROYALE_SHORE, royaleShoreAt, SIDE, VOLCANO } from './land';
 import { WALK } from './walk';
 
 /**
@@ -256,6 +256,15 @@ export class RoyalePlan {
     for (let i = 0; i < 130; i++) {
       const a = (i / 130) * Math.PI * 2 + r() * 0.04, d = royaleShoreAt(a) * (0.86 + r() * 0.07), x = ROYALE.x + Math.sin(a) * d, z = ROYALE.z + Math.cos(a) * d, b = biomeAt(x, z);
       if (this.free(x, z, 2)) this.put(b === 'frost' ? 'ice_spire' : b === 'ember' ? 'ember_rock' : b === 'mire' ? 'tree_dead' : 'tree_palm', x, z, 0.9 + r() * 0.5);
+    }
+    // Woods where the island runs out to sea, beyond the landscapes.
+    for (let i = 0; i < 900; i++) {
+      const a = r() * Math.PI * 2, most = royaleShoreAt(a) * 0.84, d = 300 + r() * (ROYALE_SHORE.most - 300);
+      if (d > most) continue;
+      const x = ROYALE.x + Math.sin(a) * d, z = ROYALE.z + Math.cos(a) * d, b = biomeAt(x, z), scale = 0.9 + r() * 0.8;
+      if (!this.free(x, z, 2)) continue;
+      this.put(b === 'mire' ? 'tree_dead' : b === 'dunes' ? (r() < 0.5 ? 'tree_palm' : r() < 0.4 ? 'red_rock' : 'bush') : r() < 0.6 ? 'tree_oak' : 'tree_pine', x, z, scale);
+      this.block({ x, z, r: 0.5 * scale });
     }
   }
 

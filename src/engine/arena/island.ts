@@ -1,6 +1,7 @@
 import type { Placement } from '../../shared';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import { makeRng, pick } from '../sim/rng';
+import { shoreOf } from '../sim/shores';
 import type { Blocker } from '../sim/world';
 import { AVENUE, buildColosseum, FLOOR } from './colosseum';
 import type { Grounds } from './venues';
@@ -35,11 +36,13 @@ export interface Bulk { x: number; z: number; r: number; /** Height of its top. 
 
 const BULKY = new Set<ModelId>(['boulder', 'rock', 'bush', 'tree_pine', 'tree_oak', 'tree_palm', 'fire_bowl']);
 
+/** A broad top, a long, fat arm in the south-east and a bay beside it. */
+export const ISLAND_SHORE = shoreOf(SIZE, 2.6, [[0.7, 0.74, 0.27], [1.02, 0.14, 0.4], [-0.02, -0.15, 0.26], [-0.72, 0.13, 0.3], [-1.5, -0.08, 0.3], [2.35, -0.17, 0.5], [3.95, 0.1, 0.5], [1.75, -0.12, 0.25]]);
+
 export class Island implements Grounds {
   readonly name = ISLAND_NAME;
   readonly x = MIDDLE.x;
   readonly z = MIDDLE.z;
-  readonly grass: number;
   readonly r = SIZE;
   readonly placements: Placement[] = [];
   readonly obstacles: Obstacle[] = [];
@@ -55,8 +58,7 @@ export class Island implements Grounds {
   private bumpy: Obstacle[][];
 
   constructor(private seed = 11) {
-    this.grass = this.r * GRASS;
-    this.side = Math.ceil((this.r * 2.2) / CELL);
+    this.side = Math.ceil((ISLAND_SHORE.most * 2.2) / CELL);
     this.grow();
     const { side, obstacles } = this;
     this.bumpy = Array.from({ length: side * side }, () => []);
@@ -68,14 +70,14 @@ export class Island implements Grounds {
     }
   }
 
-  /** How far the water's edge is from the middle, in a direction. The sea's shader in view/terrain.ts repeats this. */
-  shoreAt(angle: number) { return this.r * (1 + 0.05 * Math.sin(3 * angle + 1) + 0.035 * Math.sin(5 * angle)); }
+  /** How far the water's edge is from the middle, in a direction. */
+  shoreAt(angle: number) { return ISLAND_SHORE.at(angle); }
 
   /** Height of the ground, or -Infinity away from the island. */
   heightAt(x: number, z: number): number {
     const dx = x - this.x, dz = z - this.z;
     const d = Math.hypot(dx, dz);
-    if (d > this.r * 1.5) return -Infinity;
+    if (d > ISLAND_SHORE.most * 1.5) return -Infinity;
     const k = d / this.shoreAt(Math.atan2(dx, dz));
     let land = 1.55 + 0.45 * Math.sin(dx * 0.11 + 0.6) * Math.cos(dz * 0.09) + 0.25 * Math.sin(dx * 0.05 - dz * 0.13);
     // Level under the colosseum and along the avenue.
@@ -148,7 +150,7 @@ export class Island implements Grounds {
     // Outside the walls: woods and rocks down to the beach.
     const giants = ring.bulky.filter((b) => b.r > 5);
     const outside = (x: number, z: number, room: number) => free(x, z, room) && giants.every((g) => Math.hypot(g.x - x, g.z - z) > g.r + room + 2) && (z > this.z || Math.abs(x - this.x) > 15 + room);
-    const edge = () => { const a = r() * Math.PI * 2, d = 153 + r() * (this.grass - 153); return { x: this.x + Math.sin(a) * d, z: this.z + Math.cos(a) * d }; };
+    const edge = () => { const a = r() * Math.PI * 2, d = 153 + Math.sqrt(r()) * (this.shoreAt(a) * GRASS - 153); return { x: this.x + Math.sin(a) * d, z: this.z + Math.cos(a) * d }; };
     for (let i = 0; i < 90; i++) {
       const c = edge();
       if (!outside(c.x, c.z, 5)) continue;

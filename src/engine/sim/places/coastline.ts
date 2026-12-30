@@ -14,6 +14,8 @@ import { makeRng, pick } from '../rng';
 /** What grows on the capes, along the cliffs and in the hills round the town, where nobody goes. Nothing else depends on it. */
 
 const HIGHEST = 44;
+/** How often it looks for a place, over the whole rectangle that the coast fits in. */
+const TRIES = 34000;
 
 export function buildCoastline({ placements, tracks }: { placements: Placement[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
   const r = makeRng(83), taken = new Map<number, { x: number; z: number; room: number }[]>();
@@ -35,18 +37,18 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
   };
 
   const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  for (let i = 0; i < 17000; i++) {
+  for (let i = 0; i < TRIES; i++) {
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), luck = r(), off = offCoast(x, z);
     // The town and the forest have gardens and trees of their own.
     if (off > -5 || (x > -150 && x < 120 && z > -165)) continue;
-    // Woods in some places and meadows in others, thinner where the wind blows from the sea.
+    // Woods in some places and meadows in others, most of all on the arm in the north, thinner where the wind blows from the sea.
     const wood = noise(x * 0.62 + 30, z * 0.62) + 0.35 * noise(x * 2.3, z * 2.3 + 9), open = Math.min(1, (-off - 5) / 26);
-    if (luck > (wood > 0.05 ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
+    if (luck > (wood > (z < -480 ? -0.45 : 0.05) ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
     const y = groundHeight(x, z);
     if (y > HIGHEST || y < 0.4 || steep(x, z) > 0.62) continue;
     const what = r();
     // Red land round So Long Canyon, where little grows. Its table lands have plants of their own.
-    if (x < -606) {
+    if (x < -606 && z > -462 + 14 * noise(x * 3, z * 3)) {
       if (what < 0.5) put(pick(r, ['cactus', 'cactus', 'bush', 'red_rock', 'grass_tuft', 'tree_dead'] as const), x, z, 1.2, 0.7 + r() * 0.8);
       continue;
     }

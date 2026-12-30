@@ -460,7 +460,9 @@ export class Arena {
         c.x = f.from.x + (f.to.x - f.from.x) * k;
         c.z = f.from.z + (f.to.z - f.from.z) * k;
         const land = this.ground.heightAt(f.to.x, f.to.z);
-        c.y = Math.max(this.ground.heightAt(c.x, c.z), land + (f.from.y - land) * (1 - k) ** 1.25);
+        const path = land + (f.from.y - land) * (1 - k) ** 1.25;
+        // Whoever came down on a cliff glides off it again, rather than dropping down its face.
+        c.y = Math.max(this.ground.heightAt(c.x, c.z), path, u < 1 && c.y <= f.from.y ? c.y - 45 * dt : path);
         f.pose = u < 1 ? 'glide' : 'stand';
         // Where they come down one by one, the last are still in the air when the first already fight.
         if (u >= 1 && this.phase === 'fight') this.enterStage(f, 'fighting');

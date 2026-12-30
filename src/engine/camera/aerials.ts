@@ -49,11 +49,13 @@ export const FLIGHTS: Flight[] = [
   // Along the shore to the Grand Gramophone, and over its seats until the record lies below.
   { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [V(386, 38, 38), V(360, 34, 24), V(330, 32, 19), V(292, 36, 14)], at: [V(300, 16, -60), V(296, 17, -62), V(294, 14, -64), V(294, 12, -66)] },
   // Along the cliffs in the north, past the rocks in the water, until the bay opens with Cheese Mountain behind it.
-  { kind: 'aerial-north-coast', seconds: 15, fov: 52, eye: [V(-346, 34, -506), V(-272, 28, -494), V(-200, 30, -468), V(-150, 44, -440)], at: [V(-262, 8, -424), V(-196, 6, -372), V(-150, 14, -310), V(-60, 40, -262)] },
+  { kind: 'aerial-great-bay', seconds: 16, fov: 54, eye: [V(-500, 46, -470), V(-430, 34, -370), V(-396, 32, -290), V(-344, 52, -262)], at: [V(-590, 24, -260), V(-520, 12, -110), V(-440, 14, -100), V(-330, 24, -110)] },
+  // Round the head of the long arm in the north, over the water that it shelters.
+  { kind: 'aerial-long-arm', seconds: 16, fov: 54, eye: [V(-600, 54, -700), V(-660, 40, -620), V(-740, 38, -570), V(-800, 64, -520)], at: [V(-790, 34, -780), V(-840, 34, -760), V(-920, 30, -680), V(-900, 30, -440)] },
   // Past the red cape in the far west, with So Long Canyon's table land above it.
-  { kind: 'aerial-west-cape', seconds: 15, fov: 52, eye: [V(-1090, 40, 190), V(-1128, 36, 60), V(-1146, 40, -80), V(-1110, 60, -230)], at: [V(-930, 20, 60), V(-960, 26, -40), V(-950, 34, -160), V(-900, 40, -300)] },
+  { kind: 'aerial-west-cape', seconds: 15, fov: 52, eye: [V(-1370, 40, 200), V(-1290, 34, 226), V(-1180, 40, 236), V(-1050, 66, 218)], at: [V(-1230, 16, 110), V(-1150, 18, 90), V(-1040, 24, 50), V(-900, 44, -40)] },
   // In from the open sea in the east, round the cape and up over the cliffs of the Frozen Crown.
-  { kind: 'aerial-east-cape', seconds: 15, fov: 50, eye: [V(540, 24, 96), V(494, 26, 40), V(478, 38, -40), V(470, 64, -130)], at: [V(400, 10, 30), V(392, 12, -10), V(340, 24, -110), V(262, 48, -220)] },
+  { kind: 'aerial-east-cape', seconds: 15, fov: 52, eye: [V(560, 26, 70), V(540, 28, -10), V(520, 38, -80), V(478, 66, -120)], at: [V(440, 12, 0), V(560, 18, -190), V(510, 30, -290), V(270, 48, -240)] },
   // Over the village in the west and the gate of the paint works, to the giant tin and its falls.
   { kind: 'aerial-paint-works', seconds: 14, fov: 50, eye: [V(-226, 27, 56), V(-262, 28, 36), V(-289, 31, 8), V(-304, 24, -26)], at: [V(-292, 4, -28), V(-299, 8, -60), V(-300, 14, -120), V(-300, 18, -150)] },
   // Over the bulls' field, with the town behind it.

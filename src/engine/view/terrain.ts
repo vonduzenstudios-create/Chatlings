@@ -90,7 +90,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([CANYON.x1, 0], [-500, 10], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [480, 8]);
+  const xs = steps([CANYON.x1, 0], [-500, 10], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [480, 8], [710, 10]);
   const zs = steps([-468, 0], [-316, 10], [-204, 7], [40, 4], [78, 1.5], [206, 8]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -439,7 +439,7 @@ function trails(tracks: readonly Track[]): THREE.BufferGeometry {
   for (const { points, width } of tracks) {
     const { x, z } = points[points.length >> 1], line = new Curve(points).points;
     // In the Wilds they lie on every bump, and have the colours of their landscape.
-    if (inWilds(z)) p.ribbon(line.map((q) => ({ ...q, y: groundHeight(q.x, q.z) + 0.06 })), width, 0.005, trailColor(x, z), width * 0.2);
+    if (inWilds(x, z)) p.ribbon(line.map((q) => ({ ...q, y: groundHeight(q.x, q.z) + 0.06 })), width, 0.005, trailColor(x, z), width * 0.2);
     else p.ribbon(line, width, 0.005, DIRT, width * 0.2);
   }
   return p.join();

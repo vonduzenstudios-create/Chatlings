@@ -2131,7 +2131,7 @@ export class Sim {
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
-    if (inWilds(c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
+    if (inWilds(c.x, c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
     if (c.x < CANYON.x1 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
     if (c.z > 26 && (c.x < -70 || c.x > 88)) return 'The coast road';

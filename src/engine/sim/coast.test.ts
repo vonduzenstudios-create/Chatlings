@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { KITCHEN } from '../games/cookoff/kitchen';
-import { SEA_LEVEL } from '../sea/charts';
+import { FARHAVEN, SEA_LEVEL } from '../sea/charts';
 import { inWilds } from '../wilds/land';
 import { BUS_ROADS } from '../coach/roads';
-import { offCoast, OUTLINE, SHORE_Z, shoreAt } from './coast';
+import { CELL, CHART, offCoast, OUTLINE, SHORE_Z, shoreAt } from './coast';
 import { groundHeight } from './land';
 import { PLOTS } from './plots';
 import { RAIL } from './rail';
@@ -15,13 +15,20 @@ describe('the coast', () => {
   });
 
   it('is all round the mainland, with nothing but deep water behind it', () => {
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2, x = -310 + Math.sin(a) * 990, z = -170 + Math.cos(a) * 380;
+    const { x0, z0, w, d } = CHART, x1 = x0 + (w - 1) * CELL, z1 = z0 + (d - 1) * CELL;
+    for (let k = 0; k < 1; k += 0.02) for (const [x, z] of [[x0 + (x1 - x0) * k, z0], [x0 + (x1 - x0) * k, z1], [x0, z0 + (z1 - z0) * k], [x1, z0 + (z1 - z0) * k]]) {
+      expect(offCoast(x, z), `${x}, ${z}`).toBeGreaterThan(60);
       // Not where the other islands are.
-      if (inWilds(z) || z > 180 || Math.abs(offCoast(x, z)) < 60) continue;
-      expect(offCoast(x, z), `${x}, ${z}`).toBeGreaterThan(0);
+      if (inWilds(x, z) || z > 180 || Math.hypot(x - FARHAVEN.x, z - FARHAVEN.z) < 160) continue;
       expect(groundHeight(x, z), `${x}, ${z}`).toBeLessThan(-3);
     }
+  });
+
+  it('is no rectangle, but has bays, arms and a narrow neck', () => {
+    const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    let land = 0, all = 0;
+    for (let x = x0; x < x1; x += 20) for (let z = z0; z < z1; z += 20) { all++; if (offCoast(x, z) < 0) land++; }
+    expect(land / all).toBeLessThan(0.5);
   });
 
   it('is no straight line for long, except in front of the town', () => {
