@@ -1,18 +1,19 @@
 import { Slot } from '../models/kit/paint';
 import type { V3 } from '../models/kit/sculpt';
+import { HEAD } from '../models/people/body';
 import { B, HEAD_Y } from '../models/people/rig';
-import { bell, carve, cut, ease, ellipsoid, melt, rod, type Form, type P3 } from './clay';
+import { bell, carve, cut, ease, ellipsoid, melt, mixf, rod, type Form, type P3 } from './clay';
 import { Fine } from './fine';
 import type { Shape } from './mesh';
 import { TILE } from './tiles';
 
 /**
- * Caricature heads: strong shapes, big features and nobody alike. Three styles, and the same four people in each, so
- * that the styles can be compared. Everything is measured from the middle of the head; +x is the person's own left.
+ * Caricature heads: strong shapes, big features and nobody alike. A head is a face with its hair, and every hat fits
+ * on every head: hats are resized to it, and hair makes room (see "hats" below). Everything is measured from the middle of the head; +x is the person's own left.
  */
 
 type Sculptor = (d: number, x: number, ax: number, y: number, z: number) => number;
-interface Eyes { kind: 'ball' | 'oval'; x: number; y: number; r: number; tall?: number; out?: number; pupil: number; iris?: number; lid: number; low?: number; roll?: number; gaze?: readonly [number, number] }
+interface Eyes { x: number; y: number; r: number; out?: number; pupil: number; iris: number; lid: number; low?: number; roll?: number; gaze?: readonly [number, number] }
 interface Brows { up: number; wide: number; thick: number; arch: number; slant: number; lift?: number }
 interface Mouth { y: number; w: number; curve: number; open: number; teeth?: 'row' | 'gap'; skew?: number; x?: number; line?: number }
 export interface Face {
@@ -27,6 +28,8 @@ export interface Face {
   hair: (head: Form) => Form;
   beard?: (head: Form) => Form;
   freckles?: boolean;
+  /** Rings in the ears, of this colour. */
+  rings?: number;
   glasses?: { x: number; r: number; c: number };
 }
 
@@ -123,6 +126,63 @@ const fringe = (x0: number, y0: number, r: number): Face['hair'] => (head) => {
     return d;
   };
 };
+const moustache = (big: number, y0: number, z0: number, droop = 0): Form => (x, y, z) => {
+  const ax = Math.abs(x);
+  return melt(rod(ax, y, z, [0.018, y0 + 0.012, z0 + 0.012], [0.075, y0 - 0.004 - droop * 0.3, z0 - 0.004], 0.03 * big, 0.034 * big), rod(ax, y, z, [0.075, y0 - 0.004 - droop * 0.3, z0 - 0.004], [0.15 * big, y0 + 0.012 - droop, z0 - 0.07], 0.034 * big, 0.009), 0.012);
+};
+/** Hanging down all round to the jaw, with a fringe. */
+const bob = (long: number): Face['hair'] => (head) => {
+  const base = onHead(head, 0.045, at([[-1, -0.2], [0.1, -0.1], [0.45, 0.05], [0.7, 0.115], [1, 0.12]]), 22), locks: [P3, P3, P3, number][] = [];
+  for (let i = 0; i < 19; i++) {
+    const a = 0.92 + (i / 18) * (Math.PI * 2 - 1.84), x = Math.sin(a), z = Math.cos(a), tip = 0.012 * (i % 2);
+    locks.push([[x * 0.205, 0.1, z * 0.2 - 0.02], [x * 0.247, -0.06, z * 0.235 - 0.025], [x * 0.222, -long - tip, z * 0.21 - 0.02], 0.043]);
+  }
+  return (x, y, z) => {
+    let d = base(x, y, z);
+    if (y < 0.18) for (const [a, b, c, r] of locks) d = melt(d, melt(rod(x, y, z, a, b, r * 0.8, r), rod(x, y, z, b, c, r, r * 0.62), 0.02), 0.012);
+    // The fringe, in a few broad locks.
+    for (let i = -2; i <= 2; i++) d = melt(d, rod(x, y, z, [i * 0.03 + 0.03, 0.25, 0.1], [i * 0.062, 0.125 + Math.abs(i) * 0.004, 0.212 - i * i * 0.012], 0.03, 0.03), 0.014);
+    return d;
+  };
+};
+/** Combed back into a tail that hangs over one shoulder, tied low enough that a hat fits over it. */
+const tail = (long: number): Face['hair'] => (head) => {
+  const base = onHead(head, 0.032, at([[-1, -0.16], [-0.5, -0.13], [-0.28, 0.0], [-0.2, 0.06], [0.12, 0.07], [0.3, 0.02], [0.42, 0.08], [0.75, 0.17], [1, 0.2]]), 24);
+  const strands = [-1, 0, 1].map((k) => [[0.03, 0.02, -0.19], [0.13 + k * 0.012, 0.0, -0.25 + k * 0.03], [0.235 + k * 0.012, -0.17, -0.12 + k * 0.04], [0.215 - k * 0.03, -long * 0.8, 0.09 + k * 0.03], [0.15 - k * 0.012, -long, 0.2 - k * 0.012]] as P3[]);
+  return (x, y, z) => {
+    let d = base(x, y, z);
+    if (x > 0.02 && y < 0.1) {
+      for (const p of strands) d = melt(d, melt(melt(rod(x, y, z, p[0], p[1], 0.03, 0.042), rod(x, y, z, p[1], p[2], 0.042, 0.044), 0.02), melt(rod(x, y, z, p[2], p[3], 0.044, 0.036), rod(x, y, z, p[3], p[4], 0.036, 0.006), 0.02), 0.02), 0.007);
+    }
+    if (z > 0) {
+      // A lock that has come loose at the front.
+      d = melt(d, melt(rod(x, y, z, [-0.05, 0.215, 0.13], [-0.115, 0.12, 0.185], 0.03, 0.026), rod(x, y, z, [-0.115, 0.12, 0.185], [-0.17, -0.03, 0.13], 0.026, 0.006), 0.02), 0.008);
+    }
+    return d;
+  };
+};
+/** Short at the sides and cut flat on top. */
+const flatTop = (size: V3, y0: number): Face['hair'] => (head) => {
+  const base = onHead(head, 0.014, LINE);
+  return (x, y, z) => melt(base(x, y, z), lump(x, y, z, [0, y0, -0.02], [size[0] * (1 + (y - y0) * 0.6), size[1], size[2]], 5) + 0.004 * Math.sin(x * 95) * Math.sin(z * 95) * ease(0, 0.05, y - y0), 0.03);
+};
+/** A few last hairs, combed from one ear to the other. */
+const combOver = (top: number, wide: number): Face['hair'] => (head) => {
+  const base = onHead(head, 0.03, at([[-1, -0.18], [-0.55, -0.15], [-0.36, 0.02], [-0.25, 0.065], [0.1, 0.05], [0.2, 0.0], [0.3, 0.4], [1, 0.6]]), 30);
+  return (x, y, z) => {
+    let d = -melt(-base(x, y, z), 0.11 + 0.012 * Math.sin(Math.atan2(x, z) * 11) - y, 0.03);
+    if (y > 0.04) for (let i = 0; i < 4; i++) {
+      const z0 = 0.075 - i * 0.055;
+      for (let k = 0; k < 6; k++) { const p = (t: number): P3 => { const a = (t / 6 - 0.5) * 2.5; return [Math.sin(a) * wide * 1.03, 0.06 + Math.cos(a) * (top - 0.055) + 0.006, z0 + Math.cos(a) * 0.02]; }; d = melt(d, rod(x, y, z, p(k), p(k + 1), 0.012 + 0.002 * (i % 2), k === 5 ? 0.004 : 0.012), 0.006); }
+    }
+    return d;
+  };
+};
+/** A tuft on the chin. */
+const goatee = (y0: number, z0: number): Face['beard'] => (head) => (x, y, z) => {
+  const shell = Math.max(head(x, y, z) - 0.02, lump(x, y, z, [0, y0, z0], [0.075, 0.062, 0.09], 2.4));
+  return melt(shell, rod(x, y, z, [0, y0 - 0.03, z0 + 0.01], [0.012, y0 - 0.105, z0 + 0.022], 0.045, 0.008), 0.02);
+};
 /** A full beard of thick locks, and a moustache over the mouth. */
 const beard = (o: { long: number; wide: number; top: number; tash: number; my: number; mz: number }): Face['beard'] => (head) => (x, y, z) => {
   const ax = Math.abs(x);
@@ -132,120 +192,172 @@ const beard = (o: { long: number; wide: number; top: number; tash: number; my: n
     const below = o.top + ease(0.1, 0.24, ax) * 0.15 - y, turn = Math.atan2(x, z + 0.05);
     d = z < -0.03 ? 0.05 - z : head(x, y, z) - (below < -0.02 ? -0.02 : 0.036 * ease(-0.01, 0.1, below) * ease(-0.03, 0.05, z) - 0.004 * ease(0.01, -0.02, below)) + 0.011 * ease(0, 0.05, below) * (0.5 + 0.5 * Math.cos(turn * 17 + Math.sin(y * 30 + x * 9) * 0.5)) ** 2;
     for (let i = -3; i <= 3; i++) { const u = (i + 0.12 * (i % 2)) / 3, q = Math.abs(u); d = melt(d, melt(rod(x, y, z, [u * o.wide * 0.86, -0.14 + q * 0.05, 0.18 - q * 0.1], [u * o.wide * 0.76, -0.2 - o.long * (0.45 - 0.35 * u * u), 0.205 - q * 0.1], 0.055, 0.056), rod(x, y, z, [u * o.wide * 0.76, -0.2 - o.long * (0.45 - 0.35 * u * u), 0.205 - q * 0.1], [u * o.wide * 0.5 + 0.022, -0.225 - o.long * (1 - 0.7 * u * u), 0.2 - q * 0.08], 0.056, 0.01), 0.01), 0.007); }
-    const m = melt(rod(ax, y, z, [0.018, o.my + 0.012, o.mz + 0.012], [0.075, o.my - 0.004, o.mz - 0.004], 0.03 * o.tash, 0.034 * o.tash), rod(ax, y, z, [0.075, o.my - 0.004, o.mz - 0.004], [0.15 * o.tash, o.my + 0.012, o.mz - 0.07], 0.034 * o.tash, 0.009), 0.012);
-    d = melt(d, m, 0.006);
+    d = melt(d, moustache(o.tash, o.my, o.mz)(x, y, z), 0.006);
   }
   return d;
 };
 
-// ---- the four people, in three styles ------------------------------------------------------------
+// ---- everybody ------------------------------------------------------------
 
 const noseBall = (at: V3, r: V3, wing: number): Sculptor => (d, _x, ax, y, z) => melt(melt(d, ellipsoid(ax, y, z, at, r), 0.022), ellipsoid(ax, y, z, [r[0] * 0.86, at[1] - r[1] * 0.3, at[2] - r[2] * 0.42], [wing, wing * 0.86, wing]), 0.014);
 const cheek = (d: number, ax: number, y: number, z: number, at: V3, r: number, k = 0.06) => melt(d, ellipsoid(ax, y, z, at, [r, r * 0.86, r * 0.8]), k);
 /** A fold from beside the nose to beyond the corner of the mouth. */
 const fold = (d: number, ax: number, y: number, z: number, a: V3, b: V3, deep: number) => cut(d, rod(ax, y, z, a, b, deep, 0.0005), 0.024);
 
-/** Round goggling eyes that touch, wide mouths: like figures of modelling clay. */
-const CLAY: Record<string, Face> = {
-  quiff: {
-    mass: [[[0, 0.07, -0.01], [0.215, 0.21, 0.215], 2.3, 0], [[0, -0.12, 0.03], [0.222, 0.155, 0.205], 2.5, 0.12]],
-    clay: (d, x, ax, y, z) => { d = melt(d, ellipsoid(x, y, z, [0, -0.225, 0.185], [0.095, 0.06, 0.065]), 0.05); d = noseBall([0, -0.022, 0.275], [0.05, 0.045, 0.06], 0.02)(d, x, ax, y, z); return cut(d, ellipsoid(x, y, z, [0, -0.222, 0.262], [0.007, 0.026, 0.02]), 0.014); },
-    ears: { x: 0.215, y: -0.01, r: 0.083, out: 0.75 }, eyes: { kind: 'ball', x: 0.064, y: 0.078, r: 0.066, pupil: 0.3, lid: 0.8, low: -0.8, roll: 0.14, gaze: [0.1, 0] }, brows: { up: 0.085, wide: 0.066, thick: 0.02, arch: 0.02, slant: -0.3, lift: 0.028 },
-    mouth: { y: -0.115, w: 0.125, curve: 0.045, open: 0.055, teeth: 'row', skew: 0.12 }, nose: [0, -0.022, 0.33], hair: quiff(0.085, 0.13, 0.19),
-  },
-  bun: {
-    mass: [[[0, 0.06, -0.01], [0.2, 0.215, 0.205], 2.2, 0], [[0, -0.13, 0.03], [0.165, 0.15, 0.18], 2.3, 0.13]],
-    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.13, -0.075, 0.125], 0.07); d = melt(d, ellipsoid(x, y, z, [0, -0.245, 0.17], [0.055, 0.045, 0.055]), 0.04); d = melt(d, rod(x, y, z, [0, 0.03, 0.19], [0, -0.055, 0.3], 0.024, 0.034), 0.03); return fold(d, ax, y, z, [0.064, -0.05, 0.225], [0.12, -0.14, 0.176], 0.004); },
-    ears: { x: 0.195, y: -0.02, r: 0.068, out: 0.5 }, eyes: { kind: 'ball', x: 0.06, y: 0.072, r: 0.062, pupil: 0.3, lid: 0.66, low: -0.7, roll: 0.2, gaze: [-0.12, -0.05] }, brows: { up: 0.1, wide: 0.06, thick: 0.011, arch: 0.03, slant: -0.4 },
-    mouth: { y: -0.15, w: 0.09, curve: 0.045, open: 0, skew: -0.08 }, nose: [0, -0.055, 0.33], red: 1.2, glasses: { x: 0.078, r: 0.07, c: 0x8f2f3a }, hair: bun(0.1, 0.35, -0.05),
-  },
-  beard: {
-    mass: [[[0, 0.06, -0.01], [0.225, 0.2, 0.215], 2.3, 0], [[0, -0.12, 0.03], [0.258, 0.165, 0.215], 2.6, 0.12]],
-    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.15, -0.055, 0.14], 0.078); return noseBall([0, -0.03, 0.285], [0.07, 0.058, 0.068], 0.028)(d, x, ax, y, z); },
-    ears: { x: 0.235, y: -0.02, r: 0.085, out: 0.6 }, eyes: { kind: 'ball', x: 0.062, y: 0.08, r: 0.062, pupil: 0.3, lid: 0.6, low: -0.7, gaze: [0, -0.05] }, brows: { up: 0.092, wide: 0.052, thick: 0.027, arch: 0.016, slant: -0.2 },
-    mouth: { y: -0.155, w: 0.075, curve: 0.02, open: 0.045, teeth: 'row' }, nose: [0, -0.03, 0.35], red: 1.7, hair: fringe(0.235, 0.06, 0.05), beard: beard({ long: 0.15, wide: 0.24, top: -0.13, tash: 1.15, my: -0.105, mz: 0.27 }),
-  },
-  curls: {
-    mass: [[[0, 0.05, -0.01], [0.23, 0.215, 0.215], 2.2, 0], [[0, -0.11, 0.03], [0.245, 0.15, 0.2], 2.3, 0.12]],
-    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.155, -0.08, 0.125], 0.08); return melt(d, ellipsoid(x, y, z, [0, -0.012, 0.255], [0.036, 0.03, 0.045]), 0.024); },
-    ears: { x: 0.225, y: -0.03, r: 0.073, out: 0.85 }, eyes: { kind: 'ball', x: 0.07, y: 0.07, r: 0.071, pupil: 0.34, lid: 0.95, low: -0.8, gaze: [0.05, 0.08] }, brows: { up: 0.092, wide: 0.05, thick: 0.013, arch: 0.02, slant: -0.2 },
-    mouth: { y: -0.095, w: 0.13, curve: 0.05, open: 0.075, teeth: 'gap' }, nose: [0, -0.012, 0.3], hair: curls([0.25, 0.23, 0.22], 0.14, 0.062, 3), freckles: true,
-  },
-};
-
-/** Small eyes under heavy brows, and everything else exaggerated: jaws, noses, chins. */
-const BOLD: Record<string, Face> = {
+/** Expressive eyes under strong brows, and everything else exaggerated: jaws, noses, chins, ears and hair. */
+export const FACES: Record<string, Face> = {
   quiff: {
     mass: [[[0, 0.09, -0.015], [0.17, 0.19, 0.2], 2.4, 0], [[0, -0.14, 0.045], [0.232, 0.13, 0.18], 3.2, 0.13]],
     clay: (d, x, ax, y, z) => { d = melt(d, lump(x, y, z, [0, -0.2, 0.2], [0.115, 0.075, 0.062], 2.8), 0.04); d = cut(d, ellipsoid(x, y, z, [0, -0.215, 0.276], [0.006, 0.034, 0.024]), 0.02); d = melt(d, rod(ax, y, z, [0.0, 0.082, 0.19], [0.12, 0.075, 0.14], 0.026, 0.02), 0.04); d = melt(d, rod(x, y, z, [0, 0.07, 0.2], [0.006, -0.04, 0.29], 0.026, 0.048), 0.024); return melt(d, ellipsoid(ax, y, z, [0.042, -0.054, 0.25], [0.026, 0.021, 0.028]), 0.012); },
-    ears: { x: 0.178, y: 0.0, r: 0.073, out: 0.45 }, eyes: { kind: 'ball', x: 0.074, y: 0.034, r: 0.046, out: 0.16, pupil: 0.56, iris: 0x4f7f9a, lid: 0.5, low: -0.6, roll: 0.1 }, brows: { up: 0.062, wide: 0.06, thick: 0.021, arch: 0.012, slant: -0.3, lift: 0.024 },
+    ears: { x: 0.178, y: 0.0, r: 0.073, out: 0.45 }, eyes: { x: 0.074, y: 0.034, r: 0.046, out: 0.16, pupil: 0.56, iris: 0x4f7f9a, lid: 0.5, low: -0.6, roll: 0.1 }, brows: { up: 0.062, wide: 0.06, thick: 0.021, arch: 0.012, slant: -0.3, lift: 0.024 },
     mouth: { y: -0.124, w: 0.092, curve: 0.026, open: 0.036, teeth: 'row', skew: 0.2, x: 0.012 }, nose: [0, -0.035, 0.31], hair: quiff(0.12, 0.115, 0.2),
   },
   bun: {
     mass: [[[0, 0.07, -0.015], [0.175, 0.205, 0.2], 2.1, 0], [[0, -0.16, 0.05], [0.115, 0.125, 0.14], 2.2, 0.15]],
     clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.115, -0.05, 0.13], 0.066, 0.045); d = melt(d, ellipsoid(x, y, z, [0, -0.262, 0.165], [0.045, 0.036, 0.05]), 0.03); d = melt(d, rod(x, y, z, [0, 0.055, 0.18], [0, 0.0, 0.265], 0.018, 0.026), 0.02); d = melt(d, rod(x, y, z, [0, 0.0, 0.265], [0, -0.08, 0.325], 0.029, 0.026), 0.02); d = melt(d, ellipsoid(ax, y, z, [0.022, -0.052, 0.265], [0.015, 0.014, 0.022]), 0.01); return fold(d, ax, y, z, [0.05, -0.05, 0.2], [0.082, -0.13, 0.166], 0.0075); },
-    ears: { x: 0.17, y: -0.01, r: 0.066, out: 0.35 }, eyes: { kind: 'ball', x: 0.07, y: 0.04, r: 0.043, out: 0.2, pupil: 0.56, iris: 0x6f8a52, lid: 0.75, low: -0.6, roll: 0.16 }, brows: { up: 0.082, wide: 0.05, thick: 0.01, arch: 0.03, slant: -0.4, lift: 0.02 },
+    ears: { x: 0.17, y: -0.01, r: 0.066, out: 0.35 }, eyes: { x: 0.07, y: 0.04, r: 0.043, out: 0.2, pupil: 0.56, iris: 0x6f8a52, lid: 0.75, low: -0.6, roll: 0.16 }, brows: { up: 0.082, wide: 0.05, thick: 0.01, arch: 0.03, slant: -0.4, lift: 0.02 },
     mouth: { y: -0.148, w: 0.078, curve: 0.034, open: 0, skew: 0.08 }, nose: [0, -0.08, 0.34], red: 1.1, glasses: { x: 0.074, r: 0.058, c: 0x8f2f3a }, hair: bun(0.115, 0.36, -0.06),
   },
   beard: {
     mass: [[[0, 0.07, -0.015], [0.16, 0.185, 0.19], 2.3, 0], [[0, -0.12, 0.03], [0.262, 0.165, 0.21], 2.8, 0.13]],
     clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.13, -0.05, 0.15], 0.072); d = melt(d, rod(ax, y, z, [0.0, 0.078, 0.185], [0.115, 0.07, 0.14], 0.03, 0.022), 0.04); d = melt(d, rod(x, y, z, [0, 0.05, 0.2], [0, -0.02, 0.26], 0.028, 0.04), 0.03); return noseBall([0, -0.04, 0.285], [0.078, 0.064, 0.07], 0.038)(d, x, ax, y, z); },
-    ears: { x: 0.19, y: 0.0, r: 0.078, out: 0.6 }, eyes: { kind: 'ball', x: 0.072, y: 0.034, r: 0.041, out: 0.12, pupil: 0.6, iris: 0x4c3420, lid: 0.48, low: -0.5 }, brows: { up: 0.056, wide: 0.06, thick: 0.031, arch: 0.01, slant: -0.22 },
+    ears: { x: 0.19, y: 0.0, r: 0.078, out: 0.6 }, eyes: { x: 0.072, y: 0.034, r: 0.041, out: 0.12, pupil: 0.6, iris: 0x4c3420, lid: 0.48, low: -0.5 }, brows: { up: 0.056, wide: 0.06, thick: 0.031, arch: 0.01, slant: -0.22 },
     mouth: { y: -0.165, w: 0.075, curve: 0.02, open: 0.04, teeth: 'row' }, nose: [0, -0.04, 0.345], red: 1.8, hair: fringe(0.185, 0.07, 0.046), beard: beard({ long: 0.26, wide: 0.27, top: -0.12, tash: 1.3, my: -0.115, mz: 0.265 }),
   },
   curls: {
     mass: [[[0, 0.04, -0.015], [0.21, 0.2, 0.205], 2.1, 0], [[0, -0.13, 0.035], [0.225, 0.13, 0.18], 2.2, 0.12]],
     clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.145, -0.085, 0.13], 0.082, 0.05); d = melt(d, ellipsoid(x, y, z, [0, -0.225, 0.165], [0.045, 0.035, 0.045]), 0.03); d = melt(d, rod(x, y, z, [0, 0.03, 0.19], [0, -0.012, 0.26], 0.016, 0.042), 0.03); return melt(d, ellipsoid(ax, y, z, [0.044, -0.026, 0.234], [0.03, 0.023, 0.028]), 0.012); },
-    ears: { x: 0.205, y: -0.02, r: 0.068, out: 0.7 }, eyes: { kind: 'ball', x: 0.082, y: 0.034, r: 0.05, out: 0.12, pupil: 0.6, iris: 0x5b3a20, lid: 0.75, low: -0.65 }, brows: { up: 0.078, wide: 0.055, thick: 0.013, arch: 0.022, slant: -0.15 },
+    ears: { x: 0.205, y: -0.02, r: 0.068, out: 0.7 }, eyes: { x: 0.082, y: 0.034, r: 0.05, out: 0.12, pupil: 0.6, iris: 0x5b3a20, lid: 0.75, low: -0.65 }, brows: { up: 0.078, wide: 0.055, thick: 0.013, arch: 0.022, slant: -0.15 },
     mouth: { y: -0.1, w: 0.11, curve: 0.04, open: 0.06, teeth: 'gap' }, nose: [0, -0.012, 0.284], hair: curls([0.29, 0.29, 0.26], 0.18, 0.074, 7), freckles: true,
   },
-};
-
-/** Dots for eyes and one clear shape per head: closest to the game's look, with a lot more character. */
-const PLAIN: Record<string, Face> = {
-  quiff: {
-    mass: [[[0, 0.05, -0.01], [0.2, 0.225, 0.21], 3, 0], [[0, -0.13, 0.03], [0.225, 0.15, 0.2], 3.4, 0.1]],
-    clay: (d, x, ax, y, z) => { d = melt(d, lump(x, y, z, [0, -0.235, 0.17], [0.12, 0.05, 0.07], 2.6), 0.04); return melt(d, rod(ax, y, z, [0, 0.0, 0.215], [0, -0.035, 0.28], 0.03, 0.044), 0.014); },
-    ears: { x: 0.205, y: -0.02, r: 0.071, out: 0.55 }, eyes: { kind: 'oval', x: 0.088, y: 0.03, r: 0.021, tall: 1.75, pupil: 1, lid: 1 }, brows: { up: 0.078, wide: 0.07, thick: 0.021, arch: 0.012, slant: -0.25, lift: 0.024 },
-    mouth: { y: -0.112, w: 0.092, curve: 0.036, open: 0.05, teeth: 'row', skew: 0.1 }, nose: [0, -0.035, 0.32], hair: quiff(0.1, 0.125, 0.2),
+  bob: {
+    mass: [[[0, 0.05, -0.015], [0.2, 0.205, 0.2], 2.1, 0], [[0, -0.1, 0.04], [0.2, 0.125, 0.17], 2.1, 0.1]],
+    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.125, -0.075, 0.14], 0.078, 0.05); d = melt(d, ellipsoid(x, y, z, [0, -0.225, 0.165], [0.034, 0.03, 0.036]), 0.045); return melt(d, melt(rod(x, y, z, [0, 0.03, 0.18], [0, -0.012, 0.225], 0.012, 0.024), ellipsoid(x, y, z, [0, -0.014, 0.24], [0.034, 0.027, 0.034]), 0.02), 0.02); },
+    ears: { x: 0.2, y: -0.02, r: 0.05, out: 0.4 }, eyes: { x: 0.086, y: 0.03, r: 0.056, out: 0.1, pupil: 0.62, iris: 0x4e7d5a, lid: 0.7, low: -0.7, roll: 0.06, gaze: [0.06, 0] }, brows: { up: 0.077, wide: 0.046, thick: 0.012, arch: 0.014, slant: -0.25, lift: 0.012 },
+    mouth: { y: -0.122, w: 0.062, curve: 0.02, open: 0.032, teeth: 'row', skew: 0.16, x: 0.014 }, nose: [0, -0.014, 0.27], red: 1.1, hair: bob(0.2),
   },
-  bun: {
-    mass: [[[0, 0.03, -0.01], [0.195, 0.25, 0.205], 2.1, 0], [[0, -0.17, 0.03], [0.13, 0.12, 0.16], 2.2, 0.14]],
-    clay: (d, x, _ax, y, z) => melt(d, rod(x, y, z, [0, 0.02, 0.19], [0, -0.05, 0.315], 0.022, 0.026), 0.014),
-    ears: { x: 0.19, y: -0.03, r: 0.059, out: 0.4 }, eyes: { kind: 'oval', x: 0.076, y: 0.03, r: 0.018, tall: 1.6, pupil: 1, lid: 1 }, brows: { up: 0.082, wide: 0.05, thick: 0.011, arch: 0.03, slant: -0.35 },
-    mouth: { y: -0.14, w: 0.07, curve: 0.03, open: 0, skew: 0.08, line: 1.4 }, nose: [0, -0.05, 0.335], red: 1.1, glasses: { x: 0.08, r: 0.06, c: 0x8f2f3a }, hair: bun(0.11, 0.36, -0.05),
+  tail: {
+    mass: [[[0, 0.08, -0.015], [0.178, 0.195, 0.2], 2.2, 0], [[0, -0.155, 0.05], [0.145, 0.155, 0.17], 2.5, 0.13]],
+    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.11, -0.035, 0.14], 0.054, 0.05); d = melt(d, lump(x, y, z, [0, -0.262, 0.175], [0.07, 0.05, 0.062], 2.4), 0.035); d = melt(d, rod(x, y, z, [0, 0.06, 0.185], [0, 0.02, 0.278], 0.02, 0.03), 0.022); d = melt(d, rod(x, y, z, [0, 0.02, 0.278], [0, -0.055, 0.318], 0.03, 0.037), 0.02); return melt(d, ellipsoid(ax, y, z, [0.036, -0.058, 0.265], [0.024, 0.019, 0.028]), 0.012); },
+    ears: { x: 0.175, y: -0.005, r: 0.064, out: 0.5 }, eyes: { x: 0.072, y: 0.038, r: 0.053, out: 0.18, pupil: 0.58, iris: 0x6a4526, lid: 0.62, low: -0.6, roll: 0.05, gaze: [-0.08, 0.02] }, brows: { up: 0.08, wide: 0.055, thick: 0.015, arch: 0.02, slant: -0.12, lift: -0.02 },
+    mouth: { y: -0.142, w: 0.115, curve: 0.042, open: 0.05, teeth: 'row', skew: -0.08 }, nose: [0, -0.055, 0.345], hair: tail(0.4), rings: 0xe3b04b,
   },
-  beard: {
-    mass: [[[0, 0.03, -0.01], [0.215, 0.215, 0.21], 2.8, 0], [[0, -0.12, 0.03], [0.262, 0.165, 0.215], 3, 0.1]],
-    clay: (d, x, _ax, y, z) => melt(d, ellipsoid(x, y, z, [0, -0.035, 0.28], [0.074, 0.056, 0.062]), 0.012),
-    ears: { x: 0.225, y: -0.01, r: 0.073, out: 0.6 }, eyes: { kind: 'oval', x: 0.092, y: 0.036, r: 0.019, tall: 1.6, pupil: 1, lid: 1 }, brows: { up: 0.066, wide: 0.066, thick: 0.027, arch: 0.012, slant: -0.2 },
-    mouth: { y: -0.16, w: 0.07, curve: 0.02, open: 0.045 }, nose: [0, -0.035, 0.34], red: 1.6, hair: fringe(0.225, 0.07, 0.046), beard: beard({ long: 0.17, wide: 0.26, top: -0.12, tash: 1.25, my: -0.11, mz: 0.268 }),
+  moustache: {
+    mass: [[[0, 0.075, -0.015], [0.165, 0.21, 0.19], 2.2, 0], [[0, -0.14, 0.035], [0.168, 0.14, 0.165], 2.3, 0.13]],
+    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.105, -0.06, 0.13], 0.06, 0.05); d = melt(d, rod(ax, y, z, [0, 0.082, 0.175], [0.105, 0.07, 0.13], 0.028, 0.018), 0.04); d = melt(d, rod(x, y, z, [0, 0.055, 0.19], [0, -0.01, 0.262], 0.024, 0.04), 0.03); d = melt(d, ellipsoid(x, y, z, [0, -0.062, 0.29], [0.06, 0.07, 0.056]), 0.03); return melt(d, ellipsoid(ax, y, z, [0.048, -0.066, 0.252], [0.03, 0.026, 0.032]), 0.012); },
+    ears: { x: 0.165, y: -0.02, r: 0.1, out: 0.95 }, eyes: { x: 0.068, y: 0.036, r: 0.04, out: 0.12, pupil: 0.58, iris: 0x5c7f94, lid: 0.42, low: -0.3, roll: 0.24 }, brows: { up: 0.06, wide: 0.055, thick: 0.026, arch: 0.01, slant: -0.4 },
+    mouth: { y: -0.196, w: 0.05, curve: 0.014, open: 0 }, nose: [0, -0.07, 0.345], red: 1.6, hair: combOver(0.29, 0.168), beard: () => moustache(1.5, -0.142, 0.238, 0.075),
   },
-  curls: {
-    mass: [[[0, 0.0, -0.01], [0.245, 0.235, 0.215], 2.3, 0], [[0, -0.12, 0.03], [0.24, 0.14, 0.2], 2.4, 0.1]],
-    clay: (d, x, _ax, y, z) => melt(d, ellipsoid(x, y, z, [0, -0.022, 0.235], [0.034, 0.027, 0.036]), 0.012),
-    ears: { x: 0.235, y: -0.03, r: 0.066, out: 0.7 }, eyes: { kind: 'oval', x: 0.102, y: 0.022, r: 0.024, tall: 1.6, pupil: 1, lid: 1 }, brows: { up: 0.078, wide: 0.05, thick: 0.013, arch: 0.02, slant: -0.15 },
-    mouth: { y: -0.088, w: 0.105, curve: 0.036, open: 0.075, teeth: 'gap' }, nose: [0, -0.022, 0.27], hair: curls([0.27, 0.26, 0.24], 0.17, 0.068, 5), freckles: true,
+  flat: {
+    mass: [[[0, 0.06, -0.015], [0.2, 0.185, 0.2], 2.7, 0], [[0, -0.125, 0.035], [0.218, 0.14, 0.185], 3, 0.11]],
+    clay: (d, x, ax, y, z) => { d = melt(d, rod(ax, y, z, [0, 0.085, 0.185], [0.12, 0.08, 0.145], 0.024, 0.02), 0.04); d = melt(d, lump(x, y, z, [0, -0.22, 0.18], [0.085, 0.05, 0.06], 2.6), 0.04); d = melt(d, rod(x, y, z, [0, 0.045, 0.19], [0, -0.03, 0.248], 0.02, 0.034), 0.03); d = melt(d, ellipsoid(x, y, z, [0, -0.044, 0.255], [0.046, 0.036, 0.042]), 0.02); return melt(d, ellipsoid(ax, y, z, [0.054, -0.048, 0.222], [0.034, 0.028, 0.032]), 0.012); },
+    ears: { x: 0.2, y: -0.01, r: 0.058, out: 0.35 }, eyes: { x: 0.082, y: 0.034, r: 0.044, out: 0.1, pupil: 0.62, iris: 0x3f2a1c, lid: 0.22, low: -0.5, gaze: [0.12, 0] }, brows: { up: 0.052, wide: 0.06, thick: 0.02, arch: 0.006, slant: 0.05, lift: 0.036 },
+    mouth: { y: -0.136, w: 0.082, curve: 0.016, open: 0, skew: 0.22, x: 0.012, line: 1.5 }, nose: [0, -0.044, 0.29], hair: flatTop([0.196, 0.13, 0.185], 0.235), beard: goatee(-0.225, 0.205),
   },
 };
-export const STYLES: Record<string, Record<string, Face>> = { clay: CLAY, bold: BOLD, plain: PLAIN };
 
 // ---- from a description to a shape ---------------------------------------------------------------
 
 const lift = (f: Form): Form => (x, y, z) => f(x, y - HEAD_Y, z);
-const LO: P3 = [-0.42, 0.93, -0.42], HI: P3 = [0.42, 1.92, 0.4];
+const LO: P3 = [-0.42, 0.93, -0.5], HI: P3 = [0.42, 1.92, 0.4];
 
-export function buildHead(f: Face, k = 1): Shape[] {
-  const head = headForm(f), hair = f.hair(head), whiskers = f.beard?.(head), all: Form = (x, y, z) => Math.min(head(x, y, z), hair(x, y, z), whiskers?.(x, y, z) ?? 1), solid: Form = whiskers ? (x, y, z) => Math.min(head(x, y, z), whiskers(x, y, z)) : head;
+/** The face, and its hair in four cuts: as it is, under a hat, under something tied round the head, and under what covers the ears. */
+export const CUTS = ['full', 'hat', 'band', 'low'] as const;
+export type Cut = (typeof CUTS)[number];
+
+export function buildHead(f: Face, k = 1): { face: Shape[]; hair: Record<Cut, Shape>; fit: Fit } {
+  const head = headForm(f), hair = f.hair(head), whiskers = f.beard?.(head), solid: Form = whiskers ? (x, y, z) => Math.min(head(x, y, z), whiskers(x, y, z)) : head;
   const bone = [B.head, B.head, 0] as const, red = f.red ?? 0.8;
-  const skin = carve(lift(head), [-0.33, 1.03, -0.27], [0.33, 1.68, 0.4], 0.0062 * k, (x, Y, z) => {
+  const skin = carve(lift(head), [-0.36, 1.03, -0.27], [0.36, 1.7, 0.4], 0.0062 * k, (x, Y, z) => {
     const y = Y - HEAD_Y, warm = Math.min(1, red * 0.42 * bell(Math.hypot(x - f.nose[0], y - f.nose[1], z - f.nose[2]), 0.062) + 0.2 * bell(Math.hypot(Math.abs(x) - 0.15, y + 0.06), 0.07) * ease(0.02, 0.12, z) + 0.28 * ease(f.ears.x + 0.004, f.ears.x + 0.04, Math.abs(x)));
     return { c: [1, 1 - 0.34 * warm, 1 - 0.4 * warm], slot: Slot.skin, tile: TILE.none, shine: 0.04, bone };
-  }, { shade: lift(all) });
-  const strands = (form: Form) => carve(lift(form), LO, HI, 0.0064 * k, (_x, y) => { const v = 0.94 + 0.12 * ease(1.2, 1.7, y); return { c: [v, v, v], slot: Slot.hair, tile: TILE.none, shine: 0.08, bone }; }, { shade: lift(all) });
-  const out = [skin, strands(hair), features(f, solid)];
-  if (whiskers) out.push(strands(whiskers));
-  return out;
+  }, { shade: lift(solid) });
+  const strands = (form: Form) => carve(lift(form), LO, HI, 0.0064 * k, (_x, y) => { const v = 0.94 + 0.12 * ease(1.2, 1.7, y); return { c: [v, v, v], slot: Slot.hair, tile: TILE.none, shine: 0.08, bone }; }, { shade: lift((x, y, z) => Math.min(solid(x, y, z), form(x, y, z))) });
+  const line = hatLine(f), face = [skin, features(f, solid)];
+  if (whiskers) face.push(strands(whiskers));
+  const under = pressed(head, hair, (y) => 0.017 + Math.max(0, line - 0.045 - y) * 1.4), tied = pressed(head, hair, (y) => 0.016 + Math.max(0, Math.abs(y - line - 0.028) - 0.042) * 3.2), low = pressed(head, hair, (y) => 0.006 + Math.max(0, -0.05 - y) * 1.1);
+  return { face, hair: { full: strands(hair), hat: strands(under), band: strands(tied), low: strands(low) }, fit: measure(head, hair, under, solid, line) };
+}
+
+// ---- hats ----------------------------------------------------------------------------------------
+
+/**
+ * Hats are modelled on the skull of today's characters. These numbers say how to resize one for a head, so that a hat
+ * is made once and fits everybody. The game could do the same sum on the graphics card.
+ */
+export interface Fit {
+  /** For what sits on the crown: how much wider, deeper and taller, and how far to move it. */
+  crown: { x: number; z: number; y: number; dz: number; dy: number };
+  /** For what is tied round it: tighter. */
+  band: { x: number; z: number; dz: number; dy: number };
+  /** For what covers the whole head. */
+  hood: { x: number; z: number; y: number; dz: number };
+  /** For what stands on top of the hair: how much higher, whether the hair has to be pressed down for it, and where the chin is. */
+  top: { up: number; cut: Cut; chin: number; x: number };
+  /** For what floats above the hair. */
+  over: number;
+}
+/** The height on today's skull at which hats sit. */
+export const SITS = 0.11;
+const POW = 2.35;
+const level = (x: number, y: number, z: number) => (Math.abs(x / HEAD[0]) ** POW + Math.abs(y / HEAD[1]) ** POW + Math.abs(z / HEAD[2]) ** POW) ** (1 / POW);
+/** Hats come down to the top of the brows. */
+const hatLine = (f: Face) => Math.min(0.15, Math.max(0.112, 0.01 + f.eyes.y + f.brows.up + f.brows.arch + Math.max(0, f.brows.lift ?? 0) * 0.5));
+/** Hair that comes no further off the head than `room` at each height. */
+const pressed = (head: Form, hair: Form, room: (y: number) => number): Form => (x, y, z) => -melt(-hair(x, y, z), -(head(x, y, z) - room(y)), 0.012);
+
+function measure(head: Form, hair: Form, under: Form, solid: Form, line: number): Fit {
+  /** How far out a form comes in a direction, from a point inside it. */
+  const reach = (f: Form, from: V3, d: V3) => { let t = 0.62; while (t > 0 && f(from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t) > 0) t -= 0.003; return t; };
+  const crown: Form = (x, y, z) => Math.min(head(x, y, z), under(x, y, z)), at0 = (y: number): V3 => [0, y, -0.02];
+  const w = Math.max(reach(crown, at0(line), [1, 0, 0]), reach(crown, at0(line), [-1, 0, 0])), f = reach(crown, at0(line), [0, 0, 1]) - 0.02, b = reach(crown, at0(line), [0, 0, -1]) + 0.02;
+  const r = (1 - (SITS / HEAD[1]) ** POW) ** (1 / POW), c = { x: w / (HEAD[0] * r), z: (f + b) / 2 / (HEAD[2] * r), y: 1, dz: (f - b) / 2, dy: line - SITS };
+  const band = { x: (w + 0.016) / 0.272, z: ((f + b) / 2 + 0.016) / 0.262, dz: c.dz, dy: c.dy };
+  // Not too narrow for how deep it is, or a round hat would look squashed.
+  c.x = Math.max(c.x, c.z * 0.84); c.y = (c.x + c.z) / 2;
+  const dirs: V3[] = [];
+  for (let i = 1; i < 260; i++) { const y = i / 260, a = i * 2.39996, q = Math.sqrt(1 - y * y); dirs.push([Math.sin(a) * q, y, Math.cos(a) * q]); }
+  const crownPoints = dirs.map((d): V3 => { const t = reach(crown, at0(line), d); return [d[0] * t, line + d[1] * t, -0.02 + d[2] * t]; });
+  // Bigger until nothing sticks out.
+  for (let i = 0; i < 80; i++) {
+    const out = crownPoints.filter((p) => level(p[0] / c.x, SITS + (p[1] - line) / c.y, (p[2] - c.dz) / c.z) > 1.05);
+    if (!out.length) break;
+    const high = out.some((p) => p[1] > line + 0.1), low = out.some((p) => p[1] <= line + 0.1);
+    if (high) c.y *= 1.01;
+    if (low || c.y > c.x * 1.12) { c.x *= 1.008; c.z *= 1.008; }
+  }
+  // The whole head, with ears and beard.
+  let hx = 0, hf = 0, hb = 0;
+  for (let y = -0.2; y < 0.2; y += 0.02) { for (let z = -0.14; z < 0.1; z += 0.03) hx = Math.max(hx, reach(solid, [0, y, z], [1, 0, 0]) / (1 - 0.7 * (z / 0.26) ** 2) ** 0.4); hb = Math.max(hb, reach(head, at0(y), [0, 0, -1]) + 0.02); if (y > 0.02) hf = Math.max(hf, reach(head, at0(y), [0, 0, 1]) - 0.02); }
+  const top = reach(head, [0, 0, -0.01], [0, 1, 0]), hood = { x: hx / (HEAD[0] * 1.1), z: Math.max(0.9, (hf + hb) / 2 / HEAD[2]), y: Math.max(0.92, top / HEAD[1]), dz: (hf - hb) / 2 };
+  const all: V3[] = dirs.concat(dirs.map(([x, y, z]): V3 => [x, -y * 0.35, z])).filter((d) => d[2] < 0.55 || d[1] > 0.6).map((d) => { const t = reach(head, at0(0), d); return [d[0] * t, d[1] * t, -0.02 + d[2] * t]; });
+  for (let i = 0; i < 60; i++) {
+    const out = all.filter((p) => level(p[0] / hood.x, p[1] / (p[1] > 0 ? hood.y : 1), (p[2] - hood.dz) / hood.z) > 1.07);
+    if (!out.length) break;
+    if (out.some((p) => Math.abs(p[0]) > 0.12)) hood.x *= 1.008;
+    if (out.some((p) => Math.abs(p[2]) > 0.1)) hood.z *= 1.008;
+    if (out.some((p) => p[1] > 0.1)) hood.y *= 1.008;
+  }
+  // A ring on top of the hair, where a party hat stands.
+  const ring = (f: Form) => Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return reach(f, [Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12 - 0.02], [0, 1, 0]); }), full = ring((x, y, z) => Math.min(head(x, y, z), hair(x, y, z))), middle = reach((x, y, z) => Math.min(head(x, y, z), hair(x, y, z)), [0, 0, -0.02], [0, 1, 0]);
+  const mean = (l: number[]) => l.reduce((p, q) => p + q, 0) / l.length, messy = Math.max(...full) - Math.min(...full) > 0.07 || middle > Math.max(...full) + 0.09, seat = messy ? ring(crown) : full;
+  const tall = Math.max(middle, ...full);
+  return { crown: c, band, hood, top: { up: mean(seat) - 0.232, cut: messy ? 'hat' : 'full', chin: -reach(head, [0, 0, 0.1], [0, -1, 0]), x: reach(solid, at0(-0.08), [1, 0, 0]) + 0.014 }, over: Math.max(0, tall - 0.44) };
+}
+
+/** How each hat sits. Whatever isn't listed is an ordinary hat on the crown. */
+const KIND: Record<string, 'band' | 'top' | 'over' | 'hood'> = { headband: 'band', 'flower-crown': 'band', 'party-hat': 'top', 'golden-halo': 'over', 'frog-hood': 'hood', 'knight-helm': 'hood', 'beast-skull': 'hood' };
+/** Which cut of hair goes with a hat, or none at all. */
+export const cutFor = (hat: string | null, fit: Fit): Cut | null => { const k = hat ? KIND[hat] ?? 'crown' : 'over'; return k === 'over' ? 'full' : k === 'top' ? fit.top.cut : k === 'hood' ? (hat === 'beast-skull' ? 'low' : null) : k === 'band' ? 'band' : 'hat'; };
+/** Where a point of a hat goes on this head. */
+export function seat(hat: string, fit: Fit): (p: V3) => V3 {
+  const k = KIND[hat] ?? 'crown', { crown: c, band: b, hood: h, top: t } = fit;
+  if (k === 'over') return ([x, y, z]) => [x, y + fit.over, z];
+  if (k === 'hood') return ([x, y, z]) => { const e = ease(1.06, 1.16, y); return [x * mixf(1, h.x, e), y > HEAD_Y ? HEAD_Y + (y - HEAD_Y) * h.y : y, z * mixf(1, h.z, e) + h.dz * e]; };
+  if (k === 'band') return ([x, y, z]) => [x * b.x, y + b.dy, z * b.z + b.dz];
+  // The string of a party hat reaches from its rim to the chin.
+  if (k === 'top') return ([x, y, z]) => { const v = Math.min(1, (y - 1.082) / 0.503); return [y < 1.58 ? (x * t.x) / 0.262 : x, y > 1.585 ? y + t.up : HEAD_Y + t.chin + v * (1.585 + t.up - HEAD_Y - t.chin), z - 0.02]; };
+  return ([x, y, z]) => [x * c.x, HEAD_Y + SITS + c.dy + (y - HEAD_Y - SITS) * c.y, z * c.z + c.dz];
 }
 
 const INSIDE = 0x4a1518, TONGUE = 0xc75f5c, TEETH = 0xfffaf0;
@@ -253,25 +365,16 @@ const INSIDE = 0x4a1518, TONGUE = 0xc75f5c, TEETH = 0xfffaf0;
 const LIP = { c: 0x9c5c56, slot: Slot.skin, shine: 0.05 };
 function features(f: Face, solid: Form): Shape {
   const s = new Fine(0, true), { eyes: e, brows: b, mouth: m } = f, on = (x: number, y: number, out: number): V3 => [x, y + HEAD_Y, front(solid, x, y) + out];
-  const depth = e.kind === 'ball' ? Math.max(front(solid, e.x, e.y), front(solid, e.x, e.y + e.r * 0.6)) + e.r * ((e.out ?? 0.42) - 0.45) : 0;
+  const depth = Math.max(front(solid, e.x, e.y), front(solid, e.x, e.y + e.r * 0.6)) + e.r * ((e.out ?? 0.42) - 0.45);
   const skin = (k: number, shine = 0.04) => ({ c: [0, 0, 0].reduce((v) => (v << 8) | Math.round(255 * k), 0), slot: Slot.skin, shine });
   s.bone(B.eyes, () => {
     for (const k of [1, -1]) {
-      if (e.kind === 'oval') {
-        const z = front(solid, k * e.x, e.y);
-        s.at(k * e.x, HEAD_Y + e.y, z - 0.002, () => {
-          s.ball(0, 0, 0, [e.r, e.r * e.tall!, 0.012], { c: 0x17110f, shine: 0.35 }, { seg: 20 });
-          s.ball(-0.006, e.r * 0.75, 0.0095, [e.r * 0.27, e.r * 0.34, 0.004], { c: 0xffffff }, { seg: 10 });
-        }, { ry: k * 0.32 });
-        continue;
-      }
       s.at(k * e.x, HEAD_Y + e.y, depth, () => {
         s.ball(0, 0, 0, e.r, { c: 0xfdfaf2, shine: 0.3 }, { seg: 26 });
         // A cap of the ball in one direction, a little proud of it.
         const [gx, gy] = e.gaze ?? [0, 0];
         const cap = (a: number, up: number, c: number, shine: number) => s.at(0, 0, 0, () => s.ball(0, 0, 0, e.r * up, { c, shine }, { seg: 24, to: a / Math.PI }), { rx: Math.PI / 2 - gy, ry: gx - k * 0.06 });
-        if (e.iris) { cap(e.pupil * 1.08, 1.008, 0x2a1c18, 0.3); cap(e.pupil * 0.98, 1.016, e.iris, 0.3); cap(e.pupil * 0.56, 1.026, 0x120c0c, 0.3); }
-        else cap(e.pupil, 1.015, 0x15100f, 0.35);
+        cap(e.pupil * 1.08, 1.008, 0x2a1c18, 0.3); cap(e.pupil * 0.98, 1.016, e.iris, 0.3); cap(e.pupil * 0.56, 1.026, 0x120c0c, 0.3);
         const p = e.pupil * 0.5, t = gx - k * 0.06 - p, q = gy + p, R = e.r * 1.03;
         s.ball(Math.sin(t) * Math.cos(q) * R, Math.sin(q) * R, Math.cos(t) * Math.cos(q) * R, e.r * e.pupil * 0.2, { c: 0xffffff }, { seg: 9 });
         // Lids, with a thick edge.
@@ -289,7 +392,7 @@ function features(f: Face, solid: Form): Shape {
     for (const k of [1, -1]) {
       const pts = [-1, -0.5, 0, 0.5, 1].map((u): V3 => {
         const x = k * (e.x + u * b.wide), y = e.y + b.up + b.arch * (1 - u * u) - u * b.slant * -b.wide + (k > 0 ? (b.lift ?? 0) : 0);
-        const dy = y - e.y, dx = x - k * e.x, ball = e.kind === 'ball' && Math.hypot(dx, dy) < e.r ? depth + Math.sqrt(e.r ** 2 - dx * dx - dy * dy) : -1;
+        const dy = y - e.y, dx = x - k * e.x, ball = Math.hypot(dx, dy) < e.r ? depth + Math.sqrt(e.r ** 2 - dx * dx - dy * dy) : -1;
         return [x, y + HEAD_Y, Math.max(front(solid, x, y), ball) + b.thick * 0.3];
       });
       s.tube(pts, [0.62, 1, 1.05, 0.85, 0.35].map((v) => v * b.thick), { c: 0xd8d8d8, slot: Slot.hair, shine: 0.05 }, { seg: 12, smooth: 18, flat: 0.7 });
@@ -318,6 +421,7 @@ function features(f: Face, solid: Form): Shape {
     }
     s.tube([[g.x - g.r, HEAD_Y + e.y, z], [0, HEAD_Y + e.y + 0.012, z + 0.006], [g.r - g.x, HEAD_Y + e.y, z]], 0.008, c, { seg: 8, smooth: 10 });
   });
+  if (f.rings) s.bone(B.head, () => { for (const k of [1, -1]) s.at(k * (f.ears.x + 0.028), HEAD_Y + f.ears.y - f.ears.r * 1.35, -0.02, () => s.tube(Array.from({ length: 16 }, (_, i): V3 => { const a = (i / 16) * Math.PI * 2; return [0, Math.sin(a) * 0.026, Math.cos(a) * 0.026]; }), 0.006, { c: f.rings!, shine: 0.6 }, { seg: 8, smooth: 32, closed: true })); });
   if (f.freckles) s.bone(B.head, () => { for (let i = 0; i < 16; i++) { const k = i % 2 ? 1 : -1, x = k * (0.05 + ((i * 0.618) % 1) * 0.12), y = -0.03 - ((i * 0.377) % 1) * 0.05, z = front(solid, x, y); s.at(x, y + HEAD_Y, z, () => s.ball(0, 0, 0, [0.0062, 0.0056, 0.0022], { c: 0xc98d70, slot: Slot.skin }, { seg: 8 }), { ry: x * 4 }); } });
   return s.shape();
 }

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Fit } from './heads';
 import { unpack } from './mesh';
 
 const files = import.meta.glob<string>('./baked/*.bin', { query: '?url', import: 'default', eager: true }), shapes = new Map<string, THREE.BufferGeometry[]>();
@@ -17,6 +18,9 @@ export async function load() {
     shapes.get(name)![+lod] = unpack(new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
   }));
 }
+const fits = import.meta.glob<Fit>('./baked/fit_*.json', { import: 'default', eager: true });
+/** How hats have to be resized for a head. */
+export const fitOf = (head: string) => fits[`./baked/fit_${head}.json`];
 /** A better model at every level of detail there is. */
 export function baked(name: string): THREE.BufferGeometry[] {
   const out = shapes.get(name) ?? [];

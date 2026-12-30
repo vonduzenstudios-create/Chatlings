@@ -7,36 +7,50 @@ import { PeopleCrowd } from '../models/people/crowd';
 import type { AnyClip } from '../models/people/clips';
 import { WorldField } from '../models/world/field';
 import { BUILDS } from '../models/people/looks';
-import { noGear } from '../shared';
+import { noGear, type ItemId } from '../shared';
 import { FinePeople, FineThings, type Spot } from './crew';
-import { baked } from './load';
+import { hatFor } from './hats';
+import { cutFor } from './heads';
+import { baked, fitOf } from './load';
 import { FOUNTAIN, PLAZA } from './town';
 
 /** The same bit of town twice: once with today's models, once with the better ones. Both under the game's own sky. */
 
 export interface Who { x: number; z: number; yaw: number; clip: AnyClip; from: number; look: number; loop?: number }
-/** The four faces every style of head is made for: their colours, and the nearest that today's game has. */
-export const FACES = ['quiff', 'bun', 'beard', 'curls'] as const;
-export const HEADS = ['bold', 'clay', 'plain'] as const;
-export type HeadStyle = (typeof HEADS)[number];
-const LIKE = [{ hair: 'swept', beard: 'none', face: 'wide', build: 'medium' }, { hair: 'bun', beard: 'none', face: 'slim', build: 'slim' }, { hair: 'bald', beard: 'full', face: 'wide', build: 'round' }, { hair: 'afro', beard: 'none', face: 'oval', build: 'medium' }] as const;
-const LOOKS = [
-  ['#efb48c', '#7a4522', '#2f7d6b', '#3c4a63'], ['#a9714a', '#d5d0c8', '#8a4f8f', '#57503f'], ['#f0b592', '#b5562a', '#3f6fa8', '#5a4a42'], ['#80502f', '#2b201e', '#e0a83a', '#39404d'],
-  ['#8d5a3b', '#231a18', '#c8553d', '#57503f'], ['#f3cfae', '#96602f', '#54873f', '#40475c'], ['#a56b43', '#3a2620', '#6a7a4a', '#6b4b57'], ['#f0c4a2', '#c9682c', '#5b6fae', '#4d5459'],
+/** The heads to choose from, and the nearest that today's game has. */
+export const HEADS = [
+  { id: 'quiff', name: 'Big jaw and quiff', like: { hair: 'swept', beard: 'none', face: 'wide', build: 'medium' }, colours: ['#efb48c', '#7a4522', '#2f7d6b', '#3c4a63'] },
+  { id: 'bun', name: 'Long nose and bun', like: { hair: 'bun', beard: 'none', face: 'slim', build: 'slim' }, colours: ['#a9714a', '#d5d0c8', '#8a4f8f', '#57503f'] },
+  { id: 'beard', name: 'Bald with a big beard', like: { hair: 'bald', beard: 'full', face: 'wide', build: 'round' }, colours: ['#f0b592', '#b5562a', '#3f6fa8', '#5a4a42'] },
+  { id: 'curls', name: 'Big curls and gap teeth', like: { hair: 'afro', beard: 'none', face: 'oval', build: 'medium' }, colours: ['#80502f', '#2b201e', '#e0a83a', '#39404d'] },
+  { id: 'tail', name: 'Long face and ponytail', like: { hair: 'ponytail', beard: 'none', face: 'slim', build: 'medium' }, colours: ['#f3cfae', '#a5442a', '#c8553d', '#57503f'] },
+  { id: 'moustache', name: 'Big ears and moustache', like: { hair: 'bald', beard: 'moustache', face: 'slim', build: 'slim' }, colours: ['#f0c4a2', '#cfcac0', '#54873f', '#40475c'] },
+  { id: 'bob', name: 'Round cheeks and bob', like: { hair: 'bob', beard: 'none', face: 'oval', build: 'sturdy' }, colours: ['#dca679', '#2b2024', '#6a7a4a', '#6b4b57'] },
+  { id: 'flat', name: 'Flat top and goatee', like: { hair: 'crop', beard: 'goatee', face: 'wide', build: 'sturdy' }, colours: ['#5d3823', '#1d1716', '#5b6fae', '#4d5459'] },
 ] as const;
-const looks = LOOKS.map(([skin, hairColor, topColor, legsColor], i) => ({ ...withFeatures({ skin, hair: LIKE[i % 4].hair, hairColor, topColor, legsColor }), ...LIKE[i % 4], eyes: 'bright', glasses: 'none', body: 'straight', height: 'average' }) as ReturnType<typeof withFeatures>);
+const N = HEADS.length;
+/** Passers-by have the same heads in other colours. */
+const OTHERS = [['#8d5a3b', '#231a18'], ['#f3cfae', '#96602f'], ['#a56b43', '#3a2620'], ['#f0c4a2', '#c9682c'], ['#5f3b29', '#1d1716'], ['#efbf98', '#4a2f22'], ['#c78d62', '#3a2620'], ['#f6d3b3', '#e2bd72']] as const;
+/** The eight people in the line-up first, whose colours can be changed. */
+export const looks = Array.from({ length: N * 2 }, (_, i) => {
+  const h = HEADS[i % N], [skin, hairColor, topColor, legsColor] = i < N ? h.colours : [...OTHERS[i % N], h.colours[2], h.colours[3]];
+  return { ...withFeatures({ skin, hair: h.like.hair, hairColor, topColor, legsColor }), ...h.like, eyes: 'bright', glasses: 'none', body: 'straight', height: 'average' } as ReturnType<typeof withFeatures>;
+});
 
 const random = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-/** The four faces in a row, two who talk, a few passers-by, and as many more as asked for. */
+const SPACE = 0.76;
+/** Where somebody in the line-up stands. */
+export const standsAt = (i: number) => (i - (N - 1) / 2) * SPACE;
+/** All the heads in a row, two who talk, a few passers-by, and as many more as asked for. */
 export function crowd(extra: number): Who[] {
   const r = random(77), out: Who[] = [
-    ...[0, 1, 2, 3].map((i): Who => ({ x: -1.17 + i * 0.78, z: 2, yaw: 0, clip: 'idle', from: i * 0.7, look: i })),
-    { x: 3.1, z: 1.0, yaw: -2.6, clip: 'talk', from: 0.4, look: 7 }, { x: 4.0, z: 0.55, yaw: -1.2, clip: 'idle', from: 1.1, look: 6 },
-    { x: -5.5, z: 5, yaw: 1.57, clip: 'walk', from: 0, look: 5, loop: 0.1 }, { x: 5.6, z: -0.9, yaw: -1.57, clip: 'walk', from: 0.5, look: 4, loop: 0.55 }, { x: -2.7, z: 0.5, yaw: 0.6, clip: 'wave', from: 0.2, look: 3 },
+    ...HEADS.map((_, i): Who => ({ x: standsAt(i), z: 2, yaw: 0, clip: 'idle', from: i * 0.7, look: i })),
+    { x: 3.4, z: 0.3, yaw: -2.6, clip: 'talk', from: 0.4, look: N + 3 }, { x: 4.3, z: 0.05, yaw: -1.2, clip: 'idle', from: 1.1, look: N + 2 },
+    { x: -5.5, z: 5, yaw: 1.57, clip: 'walk', from: 0, look: N + 1, loop: 0.1 }, { x: 5.6, z: -0.9, yaw: -1.57, clip: 'walk', from: 0.5, look: N, loop: 0.55 }, { x: -2.7, z: 0, yaw: 0.6, clip: 'wave', from: 0.2, look: N + 6 },
   ];
-  for (let i = 0; i < extra; i++) out.push({ x: -10 + r() * 20, z: -2 + r() * 13, yaw: r() * 6.28, clip: (['idle', 'talk', 'walk', 'wave', 'idle'] as const)[i % 5], from: r() * 3, look: i % 8 });
-  return out.filter((w, i) => i < 9 || Math.abs(w.x) > 2.2 || Math.abs(w.z - 2) > 1.2);
+  for (let i = 0; i < extra; i++) out.push({ x: -10 + r() * 20, z: -2 + r() * 13, yaw: r() * 6.28, clip: (['idle', 'talk', 'walk', 'wave', 'idle'] as const)[i % 5], from: r() * 3, look: i % (N * 2) });
+  return out.filter((w, i) => i < N + 5 || Math.abs(w.x) > 3.4 || Math.abs(w.z - 2) > 1.2);
 }
 const at = (w: Who, time: number) => {
   if (w.loop === undefined) return w;
@@ -61,6 +75,8 @@ const FAIR = { season: 'summer', year: 1.5, cloud: 0.12, rain: 0, snow: 0, fog: 
 const WALLS = [0xf3e3c4, 0xa9b5cf, 0xd99a78, 0xdfb0a6, 0xbfd6cc], ROOFS = [0xb84a36, 0xc9703c, 0x7d4e3e, 0x4f7a58, 0x5d7486], TRIMS = [0xfaf5e8, 0x70482f, 0xf6ecd8, 0x5f3d2b, 0xfaf5e8];
 const paint = (s: Spot, i: number): Spot => ({ ...s, tints: [WALLS[i % 5], ROOFS[i % 5], TRIMS[i % 5]] });
 const GREEN = [0x5a9f4e, 0x6bae52, 0x4c9050], AWNING = 0xd9552f;
+
+const GEAR = { ...noGear(), top: 'knit-sweater', feet: 'work-boots' } as ReturnType<typeof noGear>;
 
 abstract class Side {
   readonly scene = new THREE.Scene();
@@ -100,9 +116,11 @@ export class Today extends Side {
   people(who: Who[]) {
     this.who.forEach((_, i) => this.crowd.remove(i));
     this.who = who;
-    this.ids = who.map((w) => { const i = this.crowd.add({ appearance: looks[w.look], gear: { ...noGear(), top: 'knit-sweater', feet: 'work-boots' } }); this.crowd.play(i, w.clip, { fade: 0, from: w.from }); return i; });
+    this.ids = who.map((w) => { const i = this.crowd.add({ appearance: looks[w.look], gear: GEAR }); this.crowd.play(i, w.clip, { fade: 0, from: w.from }); return i; });
   }
   private ids: number[] = [];
+  /** Gives everybody in the line-up a hat, and the colours they have now. */
+  hat(hat: string | null) { for (let i = 0; i < N; i++) this.crowd.setLook(this.ids[i], { appearance: looks[i], gear: { ...GEAR, hat: hat as ItemId | null } }); }
   district(on: boolean) {
     this.more.forEach((h) => this.field.remove(h));
     this.more = on ? MORE.map((s, i) => { const h = this.field.add('house_2', { x: s.x, y: 0, z: s.z, yaw: s.yaw ?? 0, seed: i + 9 }), [primary, secondary, accent] = paint(s, i + 2).tints!; this.field.tint(h, { primary, secondary, accent }); return h; }) : [];
@@ -142,8 +160,6 @@ export class Better extends Side {
   private far = new FineThings();
   private folk: FinePeople;
   private shapes = { body: baked('body'), house: baked('house') };
-  private heads = Object.fromEntries(HEADS.map((style) => [style, FACES.map((who) => baked(`head_${style}_${who}`))])) as Record<HeadStyle, THREE.BufferGeometry[][]>;
-  style: HeadStyle = 'bold';
   private who: Who[] = [];
   private env: THREE.Texture | null = null;
   private envHour = -1;
@@ -172,11 +188,17 @@ export class Better extends Side {
   }
   people(who: Who[]) {
     this.scene.remove(this.folk.object);
-    this.folk = new FinePeople(this.shapes.body, this.heads[this.style]);
+    this.folk = new FinePeople(this.shapes.body);
     this.who = who;
-    for (const w of who) this.folk.add(looks[w.look], w.x, 0, w.z, w.yaw, w.clip, w.from, w.look % 4, BUILDS[looks[w.look].build as keyof typeof BUILDS]);
+    for (const w of who) this.folk.add(looks[w.look], w.x, 0, w.z, w.yaw, w.clip, w.from, BUILDS[looks[w.look].build as keyof typeof BUILDS]);
+    who.forEach((w, i) => this.head(i, w.look % N, null));
     this.scene.add(this.folk.object);
   }
+  private head(i: number, head: number, hat: string | null) {
+    const { id } = HEADS[head], fit = fitOf(id), cut = cutFor(hat, fit);
+    this.folk.wear(i, [[`face_${id}`, () => baked(`face_${id}`)], ...(cut ? [[`hair_${id}_${cut}`, () => baked(`hair_${id}_${cut}`)] as const] : []), ...(hat ? [[`${hat}_${id}`, () => hatFor(hat, fit)] as const] : [])]);
+  }
+  hat(hat: string | null) { for (let i = 0; i < N; i++) { this.head(i, i, hat); this.folk.paint(i, looks[i]); } }
   district(on: boolean) { this.far.object.visible = on; }
   move(time: number, dt: number) {
     this.who.forEach((w, i) => { const p = at(w, time); this.folk.move(i, p.x, p.z, p.yaw); });
@@ -192,8 +214,8 @@ export class Better extends Side {
     const cam = this.sun.shadow.camera, wide = this.better ? Math.min(92, Math.max(16, size)) : 92;
     if (cam.right !== wide) { cam.left = cam.bottom = -wide; cam.right = cam.top = wide; cam.updateProjectionMatrix(); }
     // The coarser the shadows, the further they have to stay off what throws them.
-    this.sun.shadow.normalBias = this.better ? 0.012 + wide * 0.0009 : 0.06;
-    this.sun.shadow.bias = this.better ? -0.0001 - wide * 0.000006 : -0.0004;
+    this.sun.shadow.normalBias = this.better ? 0.03 + wide * 0.0009 : 0.06;
+    this.sun.shadow.bias = this.better ? -0.0008 - wide * 0.000006 : -0.0004;
     if (!this.better) { this.scene.environment = null; return; }
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sky.sunDirection, 210);

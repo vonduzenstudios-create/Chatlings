@@ -8,7 +8,7 @@ import { FrontSide, BufferAttribute, BufferGeometry, Ray, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh';
 import { Fine } from './fine';
 import * as Town from './town';
-import { buildHead, STYLES } from './heads';
+import { buildHead, CUTS, FACES } from './heads';
 import { PERSON } from './person';
 
 /** Works out the better models and writes them to files: node --import tsx src/compare/bake.ts [name...] [--draft] [--redo=sweater] */
@@ -69,12 +69,15 @@ const jobs: Record<string, () => void | Promise<void>> = {
   house: model('house', Town.house), stall: model('stall', Town.stall), lamp: model('lamp', Town.lamp), bench: model('bench', Town.bench),
   tree: model('tree', Town.tree), paving: model('paving', Town.paving, false), meadow: model('meadow', Town.meadow),
 };
-// Every caricature by itself: head_clay_quiff and so on. The body goes with all of them.
-for (const [style, faces] of Object.entries(STYLES)) for (const [who, face] of Object.entries(faces)) jobs[`head_${style}_${who}`] = () => {
-  const parts = buildHead(face, draft);
-  save(`head_${style}_${who}_0`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.7 : 0.1, i === 2 ? 0.0008 : 0.0025))));
-  save(`head_${style}_${who}_1`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.3 : 0.03, i === 2 ? 0.003 : 0.012))));
-  save(`head_${style}_${who}_2`, join(...parts.map((s, i) => simpler(s, i === 2 ? 0.07 : 0.006, i === 2 ? 0.012 : 0.05))));
+// Every head by itself: face_quiff, its hair in three cuts, and how hats fit it. The body goes with all of them.
+for (const [who, face] of Object.entries(FACES)) jobs[`head_${who}`] = () => {
+  const { face: parts, hair, fit } = buildHead(face, draft);
+  // From afar the eyes and the smile matter most.
+  [[0.1, 0.0025, 0.7, 0.0008], [0.03, 0.012, 0.3, 0.003], [0.006, 0.05, 0.07, 0.012]].forEach(([share, error, eyes, fine], lod) => {
+    save(`face_${who}_${lod}`, join(...parts.map((s, i) => (i === 1 ? simpler(s, eyes, fine) : simpler(s, share, error)))));
+    for (const cut of CUTS) save(`hair_${who}_${cut}_${lod}`, simpler(hair[cut], share * 1.2, error * 0.5));
+  });
+  writeFileSync(new URL(`fit_${who}.json`, dir), `${JSON.stringify(fit, (_k, v) => (typeof v === 'number' ? +v.toFixed(4) : v))}\n`);
 };
 const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1];
 if (flag('piece')) writeFileSync(flag('to')!, JSON.stringify(PERSON[flag('piece')!](draft)));

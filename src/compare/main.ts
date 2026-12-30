@@ -3,7 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { load } from './load';
-import { Better, crowd, HEADS, Today, type HeadStyle, type Who } from './town-side';
+import { SKIN_COLORS, HAIR_COLORS } from '../models/people/looks';
+import { HAT_LIST } from './hats';
+import { Better, crowd, HEADS, looks, standsAt, Today, type Who } from './town-side';
 import RESULTS from './results.json';
 
 /** The page that shows today's models and better ones side by side. Not part of the game. */
@@ -12,16 +14,15 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const box = $('view'), handle = $('split'), bar = $('bar');
 type Shot = { name: string; at: [number, number, number]; far: number; turn: number; tilt: number; fov: number };
 const SHOTS: Record<string, Shot> = {
-  faces: { name: 'Faces', at: [0, 1.42, 2], far: 4.6, turn: 0.16, tilt: 0.04, fov: 23 },
-  face: { name: 'One face', at: [-1.17, 1.42, 2], far: 2.4, turn: 0.4, tilt: 0.03, fov: 26 },
-  person: { name: 'Whole people', at: [0, 0.95, 2], far: 5.4, turn: 0.2, tilt: 0.07, fov: 30 },
+  all: { name: 'All eight heads', at: [0, 1.12, 2], far: 11, turn: 0.1, tilt: 0.03, fov: 17.6 },
+  one: { name: 'One head', at: [0, 1.42, 2], far: 2.7, turn: 0.32, tilt: 0.03, fov: 26 },
   house: { name: 'House', at: [-3.5, 2.7, -6.5], far: 15, turn: 0.42, tilt: 0.1, fov: 34 },
   square: { name: 'Square', at: [1.6, 1.15, -0.4], far: 9.5, turn: -0.3, tilt: 0.14, fov: 38 },
   stream: { name: 'Usual stream shot', at: [0, 1.25, 1.6], far: 8, turn: 0.32, tilt: 0.16, fov: 46 },
   wide: { name: 'Wide shot', at: [0, 0.5, -4], far: 44, turn: 0.35, tilt: 0.5, fov: 42 },
 };
-const state = { shot: 'faces', heads: 'bold' as HeadStyle, light: 'better', time: 'day', busy: 'few', split: 0.5 };
-const orbit = { ...SHOTS.faces, at: new THREE.Vector3(...SHOTS.faces.at) };
+const state = { shot: 'all', head: 0, hat: 0, light: 'better', time: 'day', busy: 'few', split: 0 };
+const orbit = { ...SHOTS.all, at: new THREE.Vector3(...SHOTS.all.at) };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -173,6 +174,8 @@ function step(dt: number) {
   counts.today = draw('today', 0, x);
   counts.better = draw('better', x, width);
   handle.style.left = `${state.split * 100}%`;
+  $('left').hidden = state.split < 0.08;
+  $('right').hidden = state.split > 0.92;
 }
 
 // ---- how long it takes ---------------------------------------------------------------------------
@@ -217,7 +220,7 @@ export interface Row { name: string; note: string; ms: number[]; triangles: numb
 async function all(say: (s: string) => void, rounds?: number) {
   const was = { ...state }, keep = { ...orbit, at: orbit.at.clone() }, rows: Row[] = [];
   let card = true;
-  for (const [shot, crowded, name, note] of [['stream', 'few', 'Usual stream shot', '9 people, 5 houses, one stall'], ['wide', 'many', 'Wide shot of a full town', `${PEOPLE + 9} people, 33 houses`], ['stream', 'many', 'Packed square, close', `The usual stream shot with ${PEOPLE + 9} people on the square`]] as const) {
+  for (const [shot, crowded, name, note] of [['stream', 'few', 'Usual stream shot', '13 people, 5 houses, one stall'], ['wide', 'many', 'Wide shot of a full town', `${PEOPLE + 13} people, 33 houses`], ['stream', 'many', 'Packed square, close', `The usual stream shot with ${PEOPLE + 13} people on the square`]] as const) {
     say(`Timing: ${name.toLowerCase()}`);
     set('busy', crowded); go(shot, true);
     step(0.01);
@@ -248,18 +251,27 @@ function table(rows: Row[]) {
 
 // ---- controls ------------------------------------------------------------------------------------
 let who: Who[] = [];
-function set(key: 'light' | 'time' | 'busy' | 'heads', value: string) {
+function set(key: 'light' | 'time' | 'busy', value: string) {
   if (state[key] === value) return;
   Object.assign(state, { [key]: value });
-  if (key === 'heads') { better.style = state.heads; better.people(who); }
   if (key === 'light') better.better = value === 'better';
-  if (key === 'busy') { who = crowd(value === 'many' ? PEOPLE : 0); today.people(who); better.people(who); today.district(value === 'many'); better.district(value === 'many'); }
+  if (key === 'busy') { who = crowd(value === 'many' ? PEOPLE : 0); today.people(who); better.people(who); today.district(value === 'many'); better.district(value === 'many'); hats(); }
   buttons();
 }
-const HEAD_NAMES: Record<HeadStyle, string> = { clay: 'Clay figures', bold: 'Big features', plain: 'Bold and simple' };
+const HATS = [{ id: null, name: 'No hat' }, ...HAT_LIST];
+function hats() { const { id } = HATS[state.hat]; today.hat(id); better.hat(id); }
+/** The next head or hat, round and round. */
+function turn(what: 'head' | 'hat', by: number) {
+  const n = what === 'head' ? HEADS.length : HATS.length;
+  state[what] = (state[what] + by + n) % n;
+  if (what === 'hat') { hats(); buttons(); } else go('one');
+}
 let glide = 0;
 function go(name: string, now = false) {
-  const to = SHOTS[name], from = { ...orbit, at: orbit.at.clone() }, start = performance.now(), mine = ++glide;
+  const to = name === 'one' ? { ...SHOTS.one, at: [standsAt(state.head), ...SHOTS.one.at.slice(1)] as [number, number, number] } : SHOTS[name], from = { ...orbit, at: orbit.at.clone() }, start = performance.now(), mine = ++glide;
+  // Heads are for looking at first; everything else starts as a comparison.
+  const heads = name === 'one' || name === 'all';
+  if (heads !== (state.shot === 'one' || state.shot === 'all')) state.split = heads ? 0 : 0.5;
   state.shot = name;
   const put = (k: number) => { const e = k * k * (3 - 2 * k); orbit.at.copy(from.at).lerp(new THREE.Vector3(...to.at), e); for (const p of ['far', 'turn', 'tilt', 'fov'] as const) orbit[p] = from[p] + (to[p] - from[p]) * e; };
   const run = () => { if (mine !== glide) return; const k = now || still.matches ? 1 : Math.min(1, (performance.now() - start) / 900); put(k); if (k < 1) requestAnimationFrame(run); };
@@ -273,9 +285,25 @@ function buttons() {
     for (const [v, text] of list) { const b = document.createElement('button'); b.id = `${title}-${v}`; b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', String(v === on)); b.addEventListener('click', () => { pick(v); $(`${title}-${v}`).focus(); }); f.append(b); }
     return f;
   };
+  const again = (id: string, fn: () => void) => () => { fn(); document.getElementById(id)?.focus({ preventScroll: true }); };
+  const scroller = (title: string, name: string, count: string, pick: (by: number) => void) => {
+    const f = document.createElement('fieldset'), l = document.createElement('legend'), t = document.createElement('output'), c = document.createElement('small');
+    l.textContent = title; t.textContent = name; c.textContent = count; t.append(c); f.className = 'scroll';
+    const [back, on] = ([[-1, '\u2039', 'Previous'], [1, '\u203a', 'Next']] as const).map(([by, sign, word]) => { const b = document.createElement('button'); b.type = 'button'; b.id = `${title}${by}`; b.textContent = sign; b.setAttribute('aria-label', `${word} ${title.toLowerCase()}`); b.addEventListener('click', again(b.id, () => pick(by))); return b; });
+    f.append(l, back, t, on);
+    return f;
+  };
+  const colours = (title: string, list: readonly string[], key: 'skin' | 'hairColor') => {
+    const f = document.createElement('fieldset'), l = document.createElement('legend');
+    l.textContent = title; f.append(l);
+    list.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.id = `${key}${i}`; b.className = 'dot'; b.style.setProperty('--c', c); b.setAttribute('aria-label', `${title} colour ${i + 1}`); b.setAttribute('aria-pressed', String(looks[state.head][key] === c)); b.addEventListener('click', again(b.id, () => { looks[state.head][key] = c; hats(); buttons(); })); f.append(b); });
+    return f;
+  };
   bar.replaceChildren(
     group('Look at', Object.entries(SHOTS).map(([k, s]) => [k, s.name]), state.shot, (v) => go(v)),
-    group('Heads on the right', HEADS.map((h) => [h, HEAD_NAMES[h]]), state.heads, (v) => set('heads', v)),
+    scroller('Head', HEADS[state.head].name, `${state.head + 1} of ${HEADS.length}`, (by) => turn('head', by)),
+    scroller('Hat', HATS[state.hat].name, state.hat ? `${state.hat} of ${HATS.length - 1}` : '', (by) => turn('hat', by)),
+    ...(state.shot === 'one' ? [colours('Skin', SKIN_COLORS, 'skin'), colours('Hair', HAIR_COLORS, 'hairColor')] : []),
     group('Light on the right', [['today', 'As today'], ['better', 'Better']], state.light, (v) => set('light', v)),
     group('Time', [['day', 'Day'], ['night', 'Night']], state.time, (v) => set('time', v)),
     group('Town', [['few', 'Quiet'], ['many', 'Full']], state.busy, (v) => set('busy', v)),
@@ -319,6 +347,6 @@ setTimeout(async () => {
     resize(); step(0.01);
     $('wait').remove();
     requestAnimationFrame(frame);
-    Object.assign(window, { compare: { state, orbit, go, set, step, all, measure, resize, counts, renderer, hold: (b: boolean) => { busy = b; } } });
+    Object.assign(window, { compare: { state, orbit, go, set, step, all, measure, resize, counts, renderer, hats, turn, HATS, looks, hold: (b: boolean) => { busy = b; } } });
   } catch (e) { $('wait').textContent = `This browser can\u2019t show it: ${e instanceof Error ? e.message : e}`; throw e; }
 }, 30);
