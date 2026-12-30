@@ -27,9 +27,13 @@ it('keeps cameras on the rides out of the track and its posts, and on whoever th
         rig.move(t, 0.1, pose);
         const { eye, at } = pose, about = `${kind} of ${seat.ride} ${seat.seat} at ${time.toFixed(1)}`;
         expect(eye.y, about).toBeGreaterThan(0.6);
-        for (const o of track) expect(Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z), about).toBeGreaterThan(1);
+        // Only the nearest is given to expect, which is slow, and there are millions of them.
+        let near = Infinity, room = Infinity;
+        for (const o of track) near = Math.min(near, Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z));
+        expect(near, about).toBeGreaterThan(1);
         const here = eye.clone().sub(new THREE.Vector3(COASTER_AT.x, 0, COASTER_AT.z));
-        for (const { line, r } of posts) expect(line.closestPointToPoint(here, true, nothing).distanceTo(here), about).toBeGreaterThan(r + 0.35);
+        for (const { line, r } of posts) room = Math.min(room, line.closestPointToPoint(here, true, nothing).distanceTo(here) - r);
+        expect(room, about).toBeGreaterThan(0.35);
         const who = seatAt(seat, time), to = new THREE.Vector3(who.x, who.y + 1, who.z).sub(eye);
         if (to.length() < 30) expect(to.angleTo(at.clone().sub(eye)), about).toBeLessThan(kind === 'ride-turning' ? 0.6 : 0.85);
       }
