@@ -60,7 +60,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   shred: { ready: true, activity: null, help: 'Drop into the Deep End, and be the last one still on a skateboard' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
   triathlon: { ready: true, activity: null, help: 'Swim, ride and run in the next triathlon' },
-  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go through the mud' },
+  pull: { ready: true, activity: null, help: 'Pull in the next tug of war, or go into the pit' },
 };
 
 /** What one viewer said since the last tick, already read and understood by the chat code. */

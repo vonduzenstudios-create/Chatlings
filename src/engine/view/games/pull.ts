@@ -312,7 +312,7 @@ function twist(): THREE.DataTexture {
   return map;
 }
 
-/** One enormous rope over the mud. At both ends it has frayed into strands, one for each line of people. */
+/** One enormous rope over the pit. At both ends it has frayed into strands, one for each line of people. */
 function strands({ lanes, across, front, deep, frays }: Lineup): THREE.BufferGeometry {
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], index: number[] = [];
   const tube = (points: THREE.Vector3[], radius: number, pieces: number) => {
@@ -342,7 +342,7 @@ function strands({ lanes, across, front, deep, frays }: Lineup): THREE.BufferGeo
   return g;
 }
 
-/** The mark in the middle of the rope: a red and white band, with two tails that hang down over the mud. */
+/** The mark in the middle of the rope: a red and white band, with two tails that hang down over the pit. */
 function ribbon(): THREE.BufferGeometry {
   const parts: [THREE.BufferGeometry, string][] = [[new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10).rotateZ(Math.PI / 2), '#f7f3ea'], [new THREE.CylinderGeometry(0.215, 0.215, 0.18, 10).rotateZ(Math.PI / 2), '#e0322b']];
   for (const [x, turn] of [[-0.09, 0.16], [0.09, -0.16]]) parts.push([new THREE.PlaneGeometry(0.2, 0.75).translate(0, -0.42, 0).rotateZ(turn).translate(x, 0, 0.12), '#e0322b']);

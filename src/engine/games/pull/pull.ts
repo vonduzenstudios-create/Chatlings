@@ -80,7 +80,9 @@ const SHIRT = SIDES.map(({ color, dark }) => ({ look: { topColor: color, legsCol
 /** Metres per second, every second. A little less than in life, so that there is time to see it. */
 const FALLS_AT = 13;
 /** How far from the wall under their own edge they land. */
-const LANDS: [number, number] = [0.9, 6.2];
+const LANDS: [number, number] = [1.9, 6.4];
+/** At the east end there is a stone head in the way (models/world/titans.ts). From here on they land beside it, and never past the last of these. */
+const HEAD = { from: -5.8, to: -13, lands: [0.9, 2.3] as [number, number] };
 
 const SLIPS = ['slipped', 'sneezed', 'lost a shoe', 'swallowed a fly', 'let go to wave at somebody', 'stepped on a shoelace'];
 
@@ -373,7 +375,8 @@ export class TugOfWar implements Game {
         this.set(m, 'edge', time + (n ? between(random, 0.6, 2.4) : 3.4));
         return this.act(m, 'wobble', 'teetering at the edge of the pit');
       }
-      this.set(m, 'saved', time + between(random, 0.8, 2.2));
+      // The nearest one stands there a little longer, for the camera.
+      this.set(m, 'saved', time + (n === edge.length - 1 ? 5.5 : between(random, 0.8, 2.2)));
       this.act(m, 'wobble', 'stopping just short of the pit');
     });
     const last = edge[0], first = edge[edge.length - 1];
@@ -386,8 +389,10 @@ export class TugOfWar implements Game {
 
   private finish() {
     const { host } = this, loser = this.lastLoser!, winner = (1 - loser) as SideId;
-    const ranked = [winner, loser].flatMap((s) => [...this.sides[s as SideId]].sort((a, b) => b.kilos - a.kilos));
-    this.result = { places: ranked.map((m) => [m.c]), won: `pulled hardest of all as ${SIDES[winner].name} won the tug of war`, note: `The strongest of ${SIDES[winner].name}, ${this.wins[winner]} to ${this.wins[loser]}` };
+    // Whoever is seen as the winner has to be up there on the grass, and not at the bottom of the pit since an earlier round.
+    const up = (m: Puller) => Number(this.standing[m.side].includes(m));
+    const [won, lost] = [winner, loser].map((s) => [...this.sides[s as SideId]].sort((a, b) => up(b) - up(a) || b.kilos - a.kilos).map((m) => m.c));
+    this.result = { places: [won, ...lost.map((c) => [c])], team: SIDES[winner].name, won: `won the tug of war with ${SIDES[winner].name}`, note: `${this.wins[winner]} rounds to ${this.wins[loser]}. ${won[0].name} was the strongest one left standing` };
     this.spots = [];
     for (const m of this.all) host.gain(m.c, 'Toughness', 1.5);
   }
@@ -396,7 +401,7 @@ export class TugOfWar implements Game {
   private fall(m: Puller) {
     const { host } = this, { random } = host, { along, across } = onField(m.c.x, m.c.z), takes = Math.sqrt((2 * CHASM.deep) / FALLS_AT);
     this.set(m, 'falling');
-    const lands = out(m.side) * (CHASM.half - between(random, ...LANDS)), aside = clamp(across + between(random, -1.6, 1.6), 1.6 - CHASM.wide, CHASM.wide - 1.6);
+    const aside = clamp(across + between(random, -1.6, 1.6), HEAD.to, CHASM.wide - 1.6), lands = out(m.side) * (CHASM.half - between(random, ...(aside < HEAD.from ? HEAD.lands : LANDS)));
     m.flies = { along: (lands - along) / takes, across: (aside - across) / takes };
     m.p.speed = Math.hypot(m.flies.along, m.flies.across);
     this.act(m, 'tumble', 'falling into the pit');

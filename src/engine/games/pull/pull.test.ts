@@ -63,11 +63,12 @@ describe('the tug of war', () => {
     expect(Math.abs(game.sides[0].length - game.sides[1].length)).toBeLessThan(2);
     for (const kind of ['topple', 'strong', 'front', 'puller', 'fallen', 'brink']) if (players || kind !== 'puller') expect(kinds, kind).toContain(kind);
     const everybody = game.all.length, { places } = game.result, winner = game.all.find((m) => m.c === places[0][0])!;
-    expect(places).toHaveLength(everybody);
     expect(new Set(places.flat()).size).toBe(everybody);
     expect(game.wins[winner.side]).toBe(2);
     const half = game.sides[winner.side].length;
-    expect(places.slice(0, half).every(([c]) => game.sides[winner.side].some((m) => m.c === c))).toBe(true);
+    // The whole side shares first place.
+    expect(new Set(places[0])).toEqual(new Set(game.sides[winner.side].map((m) => m.c)));
+    expect(sim.results).toMatchObject({ team: { name: game.result.team, people: half }, medals: [] });
     expect(JSON.stringify(game.facts()).length).toBeLessThan(1000);
     // All the losers are at the bottom of the pit. The winners have lost their front rows in a round at the most.
     expect(game.standing[1 - winner.side]).toHaveLength(0);

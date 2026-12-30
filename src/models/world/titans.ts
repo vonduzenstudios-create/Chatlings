@@ -339,15 +339,16 @@ export function chasm(s: Sculpt) {
   const r = rng(77), n = s.fine ? 88 : s.mid ? 52 : 28, layers = s.fine ? 7 : s.mid ? 5 : 3, deep = CHASM.deep + 0.05;
   const jag = Array.from({ length: n }, () => Array.from({ length: layers + 1 }, () => r()));
   const strata = [ROCK_LIGHT, ROCK, ROCK_DARK, mix(ROCK, 0xb06a48, 0.45), ROCK_DARK, mix(ROCK_DARK, SHADE, 0.6), SHADE];
-  const wall = (i: number, k: number): V3 => {
-    const q = brim((i % n) / n), j = jag[i % n][k], down = k / layers;
-    // It goes in and out from one layer to the next, and gets a little narrower.
-    const inwards = k === 0 ? -0.25 : (k % 2 ? 0.15 : 0.5) + j * 0.7 + down * 0.5;
-    return [q.x - q.nx * inwards, k === 0 ? 0 : -deep * down + (k === layers ? -0.3 : (j - 0.5) * 0.7), q.z - q.nz * inwards];
+  /** How far in a layer sticks out at its top. A little less at its bottom, so that snow only lies on the ledges. */
+  const sticks = (i: number, k: number) => (k ? 0.05 + (k / layers) * 1.25 + (k % 2 ? 0 : 0.2) + jag[i][k] * 0.45 : -0.25);
+  const wall = (n0: number, k: number, below: boolean): V3 => {
+    const i = n0 % n, q = brim(i / n), m = below ? k + 1 : k, inwards = sticks(i, k) - (below ? 0.12 * jag[i][m] : 0);
+    return [q.x - q.nx * inwards, m === 0 ? 0 : (-deep * m) / layers + (m === layers ? -0.3 : (jag[i][m] - 0.5) * 0.7), q.z - q.nz * inwards];
   };
   for (let k = 0; k < layers; k++) for (let i = 0; i < n; i++) {
     const tone = darker(strata[Math.floor((k / layers) * strata.length)], 0.05 + 0.4 * (k / layers) + jag[i][k] * 0.14);
-    s.sheet(wall(i, k), wall(i + 1, k), wall(i + 1, k + 1), wall(i, k + 1), tone, { oneSided: true });
+    s.sheet(wall(i, k, false), wall(i + 1, k, false), wall(i + 1, k, true), wall(i, k, true), tone, { oneSided: true });
+    if (k < layers - 1) s.sheet(wall(i, k, true), wall(i + 1, k, true), wall(i + 1, k + 1, false), wall(i, k + 1, false), tone);
   }
   // The bottom is mud, in lumps.
   const nx = s.fine ? 22 : 10, nz = s.fine ? 10 : 5, bed = Array.from({ length: nx + 1 }, () => Array.from({ length: nz + 1 }, () => r()));
@@ -365,14 +366,14 @@ export function chasm(s: Sculpt) {
   }
   // The third titan: its head, grey and without a cloth in any colour, and one hand that nearly made it.
   s.at(11.2, -7.2, 1.6, () => s.at(0, -39.8, 9, () => head(s, 0x8d8a80, 0x6d6a62, 0)), { ry: -Math.PI / 2 - 0.35, rx: -0.75 });
-  s.at(12.4, -10, -4.3, () => {
+  s.at(14.3, -8.9, -5, () => {
     limb(s, [0, 0, 0], [0, 4.4, 0], 1.5, 1.2, 3, 91);
     s.box(0, 4.3, 0, 3, 2.6, 1.6, STONE, { bevel: 0.45 });
     for (let i = 0; i < 4; i++) s.at(-1.15 + i * 0.77, 6.7, 0, () => { s.box(0, 0, 0, 0.68, 1.3, 0.9, i % 2 ? PALE : STONE, { bevel: 0.2 }); s.at(0, 1.2, 0, () => s.box(0, 0, 0, 0.62, 1.1 - Math.abs(i - 1.4) * 0.16, 0.8, i % 2 ? STONE : PALE, { bevel: 0.2 }), { rx: 0.55 + i * 0.1 }); }, { rz: (1.5 - i) * 0.07 });
     s.at(1.6, 4.9, 0, () => s.box(0, 0, 0, 0.8, 1.9, 0.9, PALE, { bevel: 0.25 }), { rz: -0.7 });
   }, { ry: -Math.PI / 2, rz: 0.12 });
-  // Boulders that came down with others before, and what is left of a ladder.
-  for (let i = 0; i < (s.mid ? 16 : 7); i++) { const q = brim(r()), k = 1.5 + r() * 1.2, w = 0.4 + r() * 0.9; s.blob(q.x - q.nx * k, -deep + w * 0.2, q.z - q.nz * k, [w, w * 0.8, w], [ROCK_DARK, SHADE, STONE][i % 3], { seed: i, detail: 1, facet: true, shade: [0.6, 0.95] }); }
+  // Boulders that came down with others before. They lie close to the walls, where nobody lands.
+  for (let i = 0; i < (s.mid ? 16 : 7); i++) { const q = brim(r()), w = 0.4 + r() * 0.8, k = 0.9 + w * 0.3; s.blob(q.x - q.nx * k, -deep + w * 0.2, q.z - q.nz * k, [w, w * 0.8, w], [ROCK_DARK, SHADE, STONE][i % 3], { seed: i, detail: 1, facet: true, shade: [0.6, 0.95] }); }
   // Fires on the walls, so that it is never dark down there.
   for (const u of [0.035, 0.12, 0.2, 0.3, 0.38, 0.47, 0.535, 0.62, 0.7, 0.8, 0.88, 0.97]) {
     const q = brim(u);

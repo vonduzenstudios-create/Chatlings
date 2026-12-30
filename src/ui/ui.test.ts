@@ -102,6 +102,12 @@ describe('the prizes on the events panel', () => {
     expect(blocks(state).map((b) => b.rows.map((r) => `${r.who}: ${r.what}`))).toEqual([['Bea: 1,210 coins'], ['4th place: 60 coins', 'Everyone else (1,200): 10 coins each']]);
     expect(headline({ ...state, upcoming: [{ ...next, joined: 3 }] })[0]).toBe('Dojo contest');
   });
+
+  it('name the team where one has won', () => {
+    const state = { live: null, upcoming: [next], entrants: [], arena: null, board: null, pool: null, results: { event: 'Paintball', team: { name: 'The Red team', people: 5, coins: 100 }, medals: [], brackets: [{ label: 'Everyone else', people: 5, coins: 10 }] } };
+    expect(headline(state)).toEqual(['Paintball', 'Over', 'The Red team won', '']);
+    expect(blocks(state).map((b) => [b.heading, ...b.rows.map((r) => `${r.medal}: ${r.who}: ${r.what}`)])).toEqual([['The Red team', 'gold: 5 winners: 100 coins each'], ['More prizes', 'undefined: Everyone else (5): 10 coins each']]);
+  });
 });
 
 describe('the words across a street fight', () => {

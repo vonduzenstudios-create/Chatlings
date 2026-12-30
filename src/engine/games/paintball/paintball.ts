@@ -622,8 +622,9 @@ export class Paintball implements Game {
     const best = (a: Fighter, b: Fighter) => Number(b.team === team) - Number(a.team === team) || Number(b.alive) - Number(a.alive) || b.splats - a.splats || (a.outAt === b.outAt ? 0 : b.outAt - a.outAt);
     const order = [...this.fighters].sort(best), [star] = order, { left } = this.teams[team];
     this.result = {
-      places: order.map((f) => [f.c]), won: `won the paintball with ${this.name(team)}`,
-      note: `${TEAMS[team].name} team wins with ${left} left. ${star.splats === 1 ? 'One splat' : `${star.splats} splats`} for the star`,
+      places: [order.filter((f) => f.team === team), ...order.filter((f) => f.team !== team).map((f) => [f])].map((fs) => fs.map((f) => f.c)),
+      team: `The ${TEAMS[team].name} team`, won: `won the paintball with ${this.name(team)}`,
+      note: `${left} still clean${star.splats ? `. ${star.c.name} got ${star.splats} of the others` : ''}`,
     };
     this.celebrate(star);
     for (const f of this.fighters) {
