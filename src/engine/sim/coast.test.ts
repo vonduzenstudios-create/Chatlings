@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KITCHEN } from '../games/cookoff/kitchen';
-import { FARHAVEN, SEA_LEVEL } from '../sea/charts';
+import { FARHAVEN, laneOf, SEA_LEVEL } from '../sea/charts';
 import { inWilds } from '../wilds/land';
 import { BUS_ROADS } from '../coach/roads';
 import { CELL, CHART, offCoast, OUTLINE, SHORE_Z, shoreAt } from './coast';
@@ -44,6 +44,10 @@ describe('the coast', () => {
     for (const p of Object.values(PLOTS)) if (p.z + p.d / 2 < 10) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
     for (const road of [RAIL, ...BUS_ROADS]) for (let s = 0; s < road.length; s += 4) { const { x, z } = road.at(s); expect(offCoast(x, z), `${x}, ${z}`).toBeLessThan(-6); }
     for (let k = 0; k < 24; k++) expect(offCoast(KITCHEN.x + Math.sin(k) * KITCHEN.wall, KITCHEN.z + Math.cos(k) * KITCHEN.wall)).toBeLessThan(-15);
+  });
+
+  it('leaves room for the ships, and for pirates beside them', () => {
+    for (let x = 190; x < 640; x += 6) expect(offCoast(x, laneOf(0)), `at ${x}`).toBeGreaterThan(28);
   });
 
   it('has nothing growing in the water', () => {

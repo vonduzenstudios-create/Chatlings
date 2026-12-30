@@ -31,7 +31,8 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
     return !tracks.some(({ points, width }) => points.some((p, i) => i > 0 && Math.abs(p.x - x) + Math.abs(p.z - z) < 40 && fromLine({ x, z }, points[i - 1], p) < width / 2 + 1.5 + room));
   };
   const put = (model: ModelId, x: number, z: number, room: number, scale: number, sunk = 0.05) => {
-    if (!isFree(x, z, room)) return;
+    // No palms in the river, where it runs out over a beach.
+    if (!isFree(x, z, room) || (model === 'tree_palm' && groundHeight(x, z) < -0.3)) return;
     keep(x, z, room);
     placements.push({ model, x, y: groundHeight(x, z) + 0.05 - sunk, z, yaw: r() * Math.PI * 2, scale, seed: Math.floor(r() * 1e6) });
   };
