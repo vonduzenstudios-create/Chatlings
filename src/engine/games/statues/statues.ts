@@ -10,7 +10,7 @@ import { RETRACT, SEES, STRETCH, turnAt, type Look, type StatuesFacts, type Turn
 /**
  * Statues. A giant scarecrow stands at the far end of a field with its back to everybody, and they creep up on it.
  * When its head creaks round they freeze in whatever position they are in. Whoever moves is sent flying: the first time
- * back to the start, the second time over the hedge and out. The first to touch it wins. No three.js in here.
+ * back to the start, the second time over the hedge, and nobody survives that. The first to touch it wins. No three.js in here.
  */
 
 // --- Numbers to play with ---------------------------------------------------
@@ -500,17 +500,16 @@ export class Statues implements Game {
         r.flight = null;
         if (r.mode === 'lift') return this.set(r, 'won', 'cheer', 'standing on the arm of the scarecrow');
         [r.s, r.u] = [CROW_FIELD.z - f.z1, f.x1 - CROW_FIELD.x];
-        return this.set(r, 'land', 'floored', r.outAt < Infinity ? 'on the wrong side of the hedge' : 'back at the start', LIES);
+        if (r.outAt === Infinity) return this.set(r, 'land', 'floored', 'back at the start', LIES);
+        // Nobody survives that.
+        this.set(r, 'out', 'floored', 'on the wrong side of the hedge');
+        return this.host.die(p);
       }
       case 'land': case 'down':
         if (time >= r.until) this.set(r, 'rise', 'get-up', 'getting back up', GETS_UP);
         return;
       case 'rise':
         if (time < r.until) return;
-        if (r.outAt < Infinity) {
-          c.heading = Math.atan2(CROW_FIELD.x - c.x, -10);
-          return this.set(r, 'out', 'stand', 'watching over the hedge');
-        }
         this.set(r, 'still', 'stand', 'getting ready to try again');
         c.heading = Math.PI;
         // Straight on, if it still isn't looking.
@@ -519,12 +518,7 @@ export class Statues implements Game {
           else this.sendOff(r, 1.2, this.lead, time + 0.2);
         }
         return;
-      case 'out': {
-        const mood = Math.sin(time * 0.6 + c.id * 1.9);
-        p.pose = this.result ? 'cheer' : mood > 0.72 ? 'cheer' : mood < -0.8 ? 'film' : 'stand';
-        return;
-      }
-      case 'won': return;
+      case 'out': case 'won': return;
     }
   }
 

@@ -340,6 +340,20 @@ if ( vStain.w > 1.001 ) {
 }
 `;
 
+/** People who died in an event come apart into small cubes with a glowing edge. How much of them is gone is in the flash, from 2 up to 3. Sets `ember`, for the glow. */
+export const DISSOLVE = /* glsl */ `
+float ember = 0.;
+if ( vFlash > 1.9 ) {
+  float gone = vFlash - 2.;
+  vec3 fine = floor( vStain.xyz * 30. ), rough = floor( vStain.xyz * 7. );
+  float goes = .04 + .5 * fract( sin( dot( fine, vec3( 12.71, 31.17, 7.47 ) ) ) * 4375.85 ) + .46 * fract( sin( dot( rough, vec3( 26.95, 18.33, 24.61 ) ) ) * 4375.85 );
+  if ( goes < gone ) discard;
+  ember = max( min( .35, gone * 1.2 ), ( 1. - smoothstep( .02, .16, goes - gone ) ) * smoothstep( 0., .1, gone ) );
+}
+`;
+/** The glow of it, over whatever light falls on them. */
+export const EMBER = 'outgoingLight = vFlash > 1.9 ? mix( outgoingLight, vec3( .1, .85, 1.1 ), ember ) : mix( outgoingLight, vec3( 1. ), vFlash );';
+
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
 export const WEATHER = /* glsl */ `
 vSnow = -1.;
@@ -359,7 +373,7 @@ const FINISH = (kind: Kind) => /* glsl */ `
   float day = 1. - uNight * .8;
   vec3 sky = mix( vec3( .32, .3, .27 ), vec3( .95, 1.02, 1.1 ), smoothstep( -.15, .5, up ) );
   outgoingLight += vPaint.a * diffuseColor.rgb * sky * day * .75;
-  ${kind === 'people' ? 'outgoingLight += diffuseColor.rgb * pow( 1. - saturate( dot( normal, V ) ), 3. ) * .35 * day;\n  outgoingLight = mix( outgoingLight, vec3( 1. ), vFlash );' : ''}
+  ${kind === 'people' ? 'outgoingLight += diffuseColor.rgb * pow( 1. - saturate( dot( normal, V ) ), 3. ) * .35 * day;\n  ' + EMBER : ''}
 }
 #include <opaque_fragment>
 `;
@@ -394,7 +408,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
     sh.fragmentShader =
       FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : 'varying vec4 vStain;\n') +
       sh.fragmentShader
-        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}`)
+        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}${DISSOLVE}`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix( roughness, .28, ${kind === 'people' ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} );`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));

@@ -8,7 +8,8 @@ import { ALLEY, BULL, bullAt, BULLS, comeToRest, FENCE, HALF, herdAt, herdOf, LO
 
 /**
  * The bull run: a herd is let loose at the station and runs all the way round town to the Bullring, with everybody in front of it.
- * People dive into doorways, climb lamp posts, trip over each other and fly through the air. The last few burst into a full ring
+ * People dive into doorways, climb lamp posts, trip over each other and fly through the air. Whoever trips
+ * or is tossed doesn't survive it; the others look on. The last few burst into a full ring
  * and run round and round in it. Whoever is the last one still running wins.
  * Who goes next is drawn by lot, at a pace that leaves a handful for the ring, however many there are. No three.js in here.
  */
@@ -35,7 +36,7 @@ const LOOKS_ON = 9;
 /** Rows of the start, and people in each. */
 const ABREAST = 7, FIRST_ROW = PEN.gate + 5, ROWS = 170;
 
-type Task = 'wait' | 'run' | 'tumble' | 'fly' | 'dive' | 'reach' | 'cling' | 'lie' | 'rise' | 'look' | 'won';
+type Task = 'wait' | 'run' | 'tumble' | 'fly' | 'dive' | 'reach' | 'cling' | 'lie' | 'look' | 'won';
 /** How somebody went out. */
 type Way = 'tossed' | 'fell' | 'dived' | 'climbed' | 'fence';
 
@@ -186,7 +187,11 @@ export class BullRun implements Game {
     if (!this.winner) this.thinOut(herd.s);
     for (const r of this.runners) if (!r.gone && r.p.task === 'playing') this.move(r, herd, dt);
     if (time > this.opens) this.trample();
-    for (const r of this.runners) if (!r.gone && r.p.task === 'playing') this.show(r, herd.s);
+    for (const r of this.runners) if (!r.gone && r.p.task === 'playing') {
+      this.show(r, herd.s);
+      // Whoever was tossed or trampled doesn't get up any more.
+      if (r.task === 'lie') this.host.die(r.p);
+    }
     this.sendOff(herd.s);
     if (time >= this.nextLook) {
       this.nextLook = time + 0.4;
@@ -348,7 +353,7 @@ export class BullRun implements Game {
   // --- How they move ----------------------------------------------------------
 
   private move(r: Runner, herd: { s: number; v: number }, dt: number) {
-    const { time, random } = this.host;
+    const { time } = this.host;
     if (r.task !== 'cling' && r.task !== 'reach' && (r.air > 0 || r.rise > 0)) {
       r.rise -= GRAVITY * dt;
       r.air = Math.max(0, r.air + r.rise * dt);
@@ -367,7 +372,6 @@ export class BullRun implements Game {
         r.v = r.w = 0;
         this.land(r);
         r.task = 'lie';
-        r.until = time + between(random, 2.4, 5);
         return;
       case 'tumble':
         r.v = Math.max(0.6, r.v - 3 * dt);
@@ -376,16 +380,6 @@ export class BullRun implements Game {
         if (time < r.until) return;
         r.v = r.w = 0;
         r.task = 'lie';
-        r.until = Math.max(time + 1.5, time + (r.s + 14 - herd.s) / 5 + random() * 2);
-        return;
-      case 'lie':
-        // Not while there are still bulls coming.
-        if (time < r.until || (herd.s > r.s - 9 && herd.s < r.s + 14 && r.s < LOOP - 10 && time > this.opens)) return;
-        r.task = 'rise';
-        r.until = time + 2.3;
-        return;
-      case 'rise':
-        if (time >= r.until) r.task = 'look';
         return;
       case 'dive': return this.dive(r, dt);
       case 'reach': case 'cling': return this.climb(r, herd.s, dt);
@@ -560,8 +554,7 @@ export class BullRun implements Game {
         return [gap < 9 || mood < 1 ? 'panic' : 'run', r.doom ? `running from ${BULLS[r.doom.bull]}` : 'running from the bulls', way];
       case 'fly': return ['tumble', 'flying through the air', way];
       case 'tumble': return ['tumble', 'tripping in front of the bulls', way];
-      case 'lie': return ['out-cold', 'seeing stars in the street', null];
-      case 'rise': return ['get-up', 'getting up after the bulls', null];
+      case 'lie': return ['out-cold', 'out of the bull run', null];
       case 'dive': return [r.out!.how === 'fence' ? 'panic' : 'run', r.out!.how === 'fence' ? 'jumping over the fence' : 'diving into a doorway', way];
       case 'reach': return ['panic', 'looking for a lamp post', way];
       case 'cling': return ['cling', 'up a lamp post', Math.atan2(r.lamp!.x - r.c.x, r.lamp!.z - r.c.z)];
@@ -571,7 +564,7 @@ export class BullRun implements Game {
         const across = back + (r.u > 0 ? -1 : 1) * (Math.PI / 2);
         if (r.s > LOOP - 6) return [mood < 1 ? 'film' : 'cheer', 'behind the fence of the Bullring', across];
         if (passing) return [mood < 1.5 ? 'panic' : 'hide', 'keeping very still in a doorway', across];
-        return [r.out!.how === 'tossed' && mood < 1.4 ? 'sob' : mood < 2.4 ? 'film' : 'cheer', 'watching the bulls go by', across];
+        return [mood < 2.4 ? 'film' : 'cheer', 'watching the bulls go by', across];
       }
     }
   }

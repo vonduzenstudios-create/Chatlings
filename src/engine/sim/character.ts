@@ -2,6 +2,7 @@ import type { Activity, Appearance, FightStyle, Gear, ItemId, Materials, Medal, 
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
+import type { Fallen } from '../heal/fallen';
 import type { Cooking } from './cooking';
 import type { Sailor } from '../sea/sailor';
 import type { Work } from './smithing';
@@ -191,6 +192,8 @@ export interface Character {
   skating: Visitor | null;
   /** Set while they are on a rescue, as a medic or as the patient, which moves them. */
   care: Care | null;
+  /** Set while they come back in front of the clinic, after they died in an event. */
+  fallen: Fallen | null;
   fightsWon: number;
   mobWins: number;
   mobLosses: number;
@@ -201,12 +204,12 @@ export interface Character {
 
 /** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. */
 export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.z) || onLaughIsland(c.x, c.z);
-/** Taking part in an event or on a voyage, which moves them itself. Their life in town waits until they are back. */
-export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null;
+/** Taking part in an event, on the way back from it, or on a voyage, which moves them itself. Their life in town waits until they are back. */
+export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null || c.fallen !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */
 export const isAboard = ({ fun, skating }: Character) => (!!skating && skating.stage !== 'wait') || !!fun && (fun.stage === 'on' || fun.stage === 'riding' || fun.stage === 'off' || fun.stage === 'leaving');
 /** Not out on the streets of the town, so nobody has to step aside for them. */
-export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || isAboard(c) || (c.game !== null && !(c.game.inTown && c.game.visible));
+export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena.stage !== 'coming' && c.arena.stage !== 'waiting') || c.voyage !== null || isAboard(c) || (c.fallen !== null && !c.fallen.visible) || (c.game !== null && !(c.game.inTown && c.game.visible));
 
 /** What the user ids of test players begin with. They come from the admin page, are never saved, and leave nothing behind in what the town keeps. */
 export const TESTER = 'test:';

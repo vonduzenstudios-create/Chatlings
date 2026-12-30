@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
 import type { Clearing, Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
+import { goneAt } from '../heal/fallen';
 import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
@@ -12,6 +13,7 @@ import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Audience } from './audience';
 import { Celebration } from './celebration';
+import { Departed } from './departed';
 import { Finds } from './finds';
 import { ForgeView } from './forge';
 import { GameViews } from './games';
@@ -74,12 +76,13 @@ export class Stage {
   private stretchers: Stretchers;
   private forge = new ForgeView(this.celebration);
   private finds: Finds;
+  private departed = new Departed();
   private games: GameViews;
   private sea = new SeaView();
   private fightLight = new FightLight();
   /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
   private strangers: Stage['figures'] = [];
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number; stone: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number; stone: number; gone: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -107,7 +110,7 @@ export class Stage {
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
-    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
+    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object, this.departed.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -191,6 +194,7 @@ export class Stage {
     this.forge.update(time, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.projects.update(time, project, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
+    this.departed.update(time, people);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
       const p = people[id];
@@ -213,7 +217,7 @@ export class Stage {
     const [list, i] = p.id < STRANGERS ? [this.figures, p.id] : [this.strangers, p.id - STRANGERS];
     let f = list[i];
     if (!f && !p.visible && list === this.strangers) return;
-    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0, stone: 0 };
+    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0, stone: 0, gone: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -263,8 +267,10 @@ export class Stage {
       f.stain = p.stain > f.stain ? Math.min(p.stain, f.stain + dt * 5) : Math.max(p.stain, f.stain - dt * 0.7);
       crowd.setStain(f.index, f.stain);
     }
+    const gone = p.fade ? goneAt(p.fade, time) : 0;
+    if (gone !== f.gone) crowd.setGone(f.index, (f.gone = gone));
     const sinceHit = time - f.hitAt;
-    if (sinceHit < Infinity) {
+    if (sinceHit < Infinity && !gone) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
       if (sinceHit > FLASH_TIME) f.hitAt = -Infinity;
     }
