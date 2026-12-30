@@ -29,6 +29,14 @@ const CLOSED = Array.from({ length: TRAIN_CARS - 1 }, (_, i) => i + 1).filter((c
 /** How fast people hurry on and off. */
 const HURRY = 2.8;
 
+/** Where somebody in one of the seats of an open carriage is. */
+export const seatedOnTrain = (train: number, seat: number, time: number) => onTrain(train, SEATS[seat], time);
+
+function onTrain(train: number, s: Vec3 & { car: number }, time: number): Vec3 & { yaw: number } {
+  const car = carAt(trainAt(time, train).s, s.car), sin = Math.sin(car.yaw), cos = Math.cos(car.yaw);
+  return { x: car.x + s.x * cos + s.z * sin, y: car.y + RAIL_TOP + s.y - SEAT + s.z * car.climb, z: car.z - s.x * sin + s.z * cos, yaw: car.yaw };
+}
+
 const inside = (c: Character) => ({ car: CLOSED[c.id % CLOSED.length], x: 0, y: 0.96 + SEAT, z: (c.id % 7) - 3 });
 
 export class Riders {
@@ -118,9 +126,7 @@ export class Riders {
   }
 
   private placeOn(c: Character, ride: Ride, time: number): Vec3 & { yaw: number } {
-    const s = ride.seat < 0 ? inside(c) : SEATS[ride.seat];
-    const car = carAt(trainAt(time, ride.train).s, s.car), sin = Math.sin(car.yaw), cos = Math.cos(car.yaw);
-    return { x: car.x + s.x * cos + s.z * sin, y: car.y + RAIL_TOP + s.y - SEAT + s.z * car.climb, z: car.z - s.x * sin + s.z * cos, yaw: car.yaw };
+    return onTrain(ride.train, ride.seat < 0 ? inside(c) : SEATS[ride.seat], time);
   }
 
   private carry(c: Character, ride: Ride, time: number) {
