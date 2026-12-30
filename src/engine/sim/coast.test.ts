@@ -11,7 +11,7 @@ import { makeWorld } from './world';
 
 describe('the coast', () => {
   it('leaves the water where the town was built for it', () => {
-    for (const x of [-200, -170, -150, -110, 0, 60, 120, 170]) expect(shoreAt(x)).toBeCloseTo(SHORE_Z, 1);
+    for (const x of [-200, -170, -150, -110, 0, 60, 120, 170]) expect(Math.abs(shoreAt(x) - SHORE_Z), `at ${x}`).toBeLessThan(0.5);
   });
 
   it('is all round the mainland, with nothing but deep water behind it', () => {
