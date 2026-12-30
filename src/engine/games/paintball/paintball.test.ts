@@ -119,7 +119,9 @@ describe('paintball', () => {
     expect(game.teams.filter((t) => t.left > 0)).toHaveLength(1);
     const { places } = game.result, winners = game.teams.find((t) => t.left > 0)!.players;
     expect(new Set(places.flat()).size).toBe(n);
-    expect(winners.map((f) => f.c)).toContain(places[0][0]);
+    // The whole team shares first place, also those who are out.
+    expect(new Set(places[0])).toEqual(new Set(winners.map((f) => f.c)));
+    expect(game.result.team).toMatch(/^The \w+ team$/);
     expect(winners.find((f) => f.c === places[0][0])!.alive).toBe(true);
     // Everybody else went out on a single hit.
     expect(game.fighters.reduce((s, f) => s + f.splats, 0)).toBe(n - winners.filter((f) => f.alive).length);

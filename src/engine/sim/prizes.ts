@@ -4,7 +4,8 @@ import type { Rng } from './rng';
 
 /**
  * What an event pays, and to whom. The first three get medals. After them it goes by percentages,
- * so that ten people share the prizes out as fairly as ten thousand.
+ * so that ten people share the prizes out as fairly as ten thousand. In a team game the winning team
+ * shares everything evenly instead.
  */
 
 /** Everyone who joins adds to the pool, on top of what the town puts in. */
@@ -13,6 +14,8 @@ const POOL = { town: 400, perPerson: 15 };
 const AFTER = [{ part: 0.05, coins: 60, xp: 100, find: true }, { part: 0.05, coins: 30, xp: 75, find: false }];
 /** For everyone left. */
 const TAKING_PART = { coins: 10, xp: 50 };
+/** When a team wins: what each of them gets with the gold medal and an even share of the pool, and whether an ordinary find comes with it. */
+const ON_THE_TEAM = { xp: 150, find: true };
 /** How the medals divide what the brackets leave. */
 const MEDAL_SHARE: Record<Medal, number> = { gold: 0.5, silver: 0.3, bronze: 0.2 };
 /** Experience for the medals. An hour of ordinary work gives 600. */
@@ -27,7 +30,7 @@ export interface Bracket {
   coins: number;
   /** Experience, for each person in it. */
   xp: number;
-  /** Whether an ordinary find comes with it. The medals have better ones. */
+  /** Whether an ordinary find comes with it. A medal without it has a better one, but not when a whole team shares it. */
   find: boolean;
   /** "Top 5%" */
   label: string;
@@ -66,13 +69,23 @@ export function bracketsFor(n: number, { joined = n, placed = n } = {}): Bracket
   ];
 }
 
+/**
+ * The prizes when `n` people played in teams, and the `winners` of them who won together come first. Everybody on that team gets the
+ * same: gold, and an even share of the pool, after the prize for taking part for all the others.
+ */
+export function teamBrackets(winners: number, n: number, { joined = n } = {}): Bracket[] {
+  const others = n - winners, left = poolOf(Math.max(n, joined)) - others * TAKING_PART.coins;
+  const team: Bracket = { from: 1, to: winners, medal: 'gold', coins: Math.floor(left / winners), ...ON_THE_TEAM, label: 'gold' };
+  return others ? [team, { from: winners + 1, to: n, medal: null, ...TAKING_PART, find: false, label: 'Everyone else' }] : [team];
+}
+
 export const bracketAt = (brackets: Bracket[], place: number) => brackets.find((b) => place <= b.to)!;
 
 /** The item that goes with a place, if any. `legendary` is the winner's chance of one. */
 export function prizeItem(r: Rng, { medal, find }: Bracket, legendary: number): Item | null {
+  if (find) return rollLoot(r);
   if (medal === 'gold') return rollGrade(r, r() < legendary ? 'Legendary' : 'Epic');
-  if (medal) return rollGrade(r, medal === 'silver' ? 'Rare' : 'Uncommon');
-  return find ? rollLoot(r) : null;
+  return medal && rollGrade(r, medal === 'silver' ? 'Rare' : 'Uncommon');
 }
 
 /** For the screen, below the medals. */
