@@ -88,7 +88,7 @@ export const PLOTS = {
   whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
   bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
   /** The Gorgon's Kitchen, a round stadium past the Paint Works, with a yard in front of it for the bus. */
-  cookoff: { place: 'cookoff', x: KITCHEN.x, z: -32, w: 116, d: 116, y: 0, gate: GATE_OF_KITCHEN },
+  cookoff: { place: 'cookoff', x: KITCHEN.x, z: -32, w: 116, d: 116, floor: { w: 76, d: 76 }, y: 0, gate: GATE_OF_KITCHEN },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

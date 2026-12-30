@@ -307,6 +307,19 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 - The factory has a plot in `plots.ts` and is put together by `buildPaintWorks` in `places/splatter.ts`, from the models in `models/world/paintWorks.ts` and `splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
 - Each team has a fifth of the walkway for its supporters, and a chimney that smokes in its colour until the last of the team is out. At night, `view/fightLight.ts` lights the field with the lamp that otherwise hangs over street fights.
 
+### The cook-off
+
+`!cookoff`: five, four, three or two teams put out as many dishes as they can in the Gorgon's Kitchen, a stadium in the shape of a giant copper pot with a labyrinth of stoves in it. Gorgon Ramsay, a chef with snakes on his head, walks round in it. When his snakes hiss, everybody hides, because whoever he sees turns to stone and is wheeled out. The team with the most dishes wins, all of it together, and three of its cooks who are still standing show him what they have made.
+
+- `src/engine/games/cookoff/kitchen.ts` has the plan of the labyrinth, the way from anywhere to anywhere in it (`route`), and what can be seen from where (`sees`): fridges, ovens and shelves are always in the way, low counters only hide who ducks behind them. The simulation, the models and the cameras all use it.
+- `gaze.ts` works out from a few numbers and the time where the chef is, where he looks, and where every cart is. He plans each walk and each glare ahead, so that his glare, the hiss, the camera and the rules never disagree. Only those numbers are sent.
+- `cookoff.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how many are too slow in each glare, so that a round takes two to two and a half minutes with any crowd, and no team ever loses its last cooks. `TEAM_PLAY = false` turns it into everybody for themselves, until three are left.
+- `menu.ts` has the names of the dishes and everything that he says.
+- The stadium has a plot in `plots.ts` and is put together by `places/cookoff.ts` from `models/world/gorgon.ts`. Move it with `KITCHEN` and its plot together. The chef (`models/gorgonChef.ts`, moved by `view/games/gorgon.ts`), his lid, the carts and the serving counters are only there during the event.
+- `crew` on a person puts them in a cook's hat and apron of that team, and `stone` turns them to stone, from 0 to 1. Any game may use both.
+- The main camera stays with the chef from above (`holds`), and the second one is down in the lanes with the cooks.
+- Try it: `?event=cookoff&crowd=60`, or `!cookoff` in the pretend chat.
+
 ## Prizes
 
 `src/engine/sim/prizes.ts` says what an event pays, with the numbers at the top. Every event uses it, so a new contest in `events.ts` needs nothing here.

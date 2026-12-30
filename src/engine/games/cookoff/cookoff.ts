@@ -752,7 +752,7 @@ export class Cookoff implements Game {
       dishes: this.teams.map((t) => t.dishes), walk: this.walk.map(([at, x, z]): Step => [round(at), round(x), round(z)]),
       glares: this.glares.map((g) => ({ from: round(g.from), hit: round(g.hit), until: round(g.until), a: round(g.a), b: round(g.b) })), range: round(this.range),
       stone: this.stiff && [round(this.stiff[0]), round(this.stiff[1])], hauls: this.hauls.map((h) => ({ ...h, out: round(h.out), there: round(h.there), back: round(h.back), home: round(h.home) })),
-      tastes: this.tastes.map((t) => ({ ...t, at: round(t.at) })), hits: this.hits, began: round(this.beganAt), cook: round(this.cookAt), ends: this.endsAt === Infinity ? 0 : round(this.endsAt),
+      tastes: this.tastes.map((t) => ({ ...t, at: round(t.at) })), won: this.winners, hits: this.hits, began: round(this.beganAt), cook: round(this.cookAt), ends: this.endsAt === Infinity ? 0 : round(this.endsAt),
     };
   }
 }

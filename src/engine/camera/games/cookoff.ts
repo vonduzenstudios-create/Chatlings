@@ -243,12 +243,12 @@ export const COOKOFF_CAMERA: GameCamera = {
           title: () => { const { dishes: all } = f(), i = leader(f()); return { text: 'Nearly time', note: all.length < 2 ? 'He is getting faster' : all.filter((n) => n === all[i]).length > 1 ? `The best teams are level at ${dishes(all[i])}` : `${teamName(i)} is ahead with ${dishes(all[i])}` }; },
         };
       case 'cookoff-stop': {
-        const best = leader(f()), a = passAngle(best, f().dishes.length), over = polar(27, a * 0.6), door = V(5, 3.6, 13.5);
+        const { won, dishes: all } = f(), best = max(0, won), a = passAngle(best, all.length), over = polar(27, a * 0.6), level = all.filter((n) => n === all[best]).length > 1;
         const look = polar(KITCHEN.pass, a);
         return {
-          rig: glide({ eye: { ...over, y: 14 }, at: { x: mix(KITCHEN.x, look.x, 0.6), y: 1, z: mix(KITCHEN.z, look.z, 0.6) } }, { eye: door, at: V(0, 2.4, -0.4) }, 50, 7), place,
-          caption: () => (age() < 2.5 ? 'Hands off the pans' : f().dishes.length > 1 ? `${teamName(best)} has put out ${dishes(f().dishes[best])}` : 'Three cooks go up to the stage'),
-          title: () => (age() < 3 ? { text: 'Time is up', note: f().dishes.length > 1 ? `${teamName(best)} has the most dishes` : 'Three are still standing' } : null),
+          rig: glide({ eye: { ...over, y: 14 }, at: { x: mix(KITCHEN.x, look.x, 0.6), y: 1, z: mix(KITCHEN.z, look.z, 0.6) } }, { eye: V(4.6, 6.6, 12.4), at: V(0, 1.9, -0.2) }, 50, 7), place,
+          caption: () => (age() < 2.5 ? 'Hands off the pans' : all.length > 1 ? level ? `Level at ${dishes(all[best])}, but ${teamName(best).replace('The', 'the')} wins the tie` : `${teamName(best)} has put out ${dishes(all[best])}` : 'Three cooks go up to the stage'),
+          title: () => (age() < 3 ? { text: 'Time is up', note: all.length > 1 ? level ? `Level at ${dishes(all[best])}` : `${teamName(best)} has the most dishes` : 'Three are still standing' } : null),
         };
       }
       default: {

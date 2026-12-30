@@ -42,4 +42,5 @@ export const buildCookoff: BuildPlace = (b, _plot, gate) => {
   }
   const inside = b.node(x, z + KITCHEN.wall - 2.3);
   b.link(gate, inside);
+  b.spot({ x, z: z + KITCHEN.wall - 2.3, node: inside, heading: Math.PI });
 };

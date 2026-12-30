@@ -24,6 +24,8 @@ export interface CookoffFacts {
   hauls: Haul[];
   /** Three cooks of the best team show their dishes at the end: when he tastes whose, and what he makes of it. */
   tastes: Taste[];
+  /** The team that has won, once time is up. Before that -1. */
+  won: number;
   /** Who has been turned to stone in this glare. */
   hits: number;
   /** When it all began, when the cooking begins and when it is over. */
