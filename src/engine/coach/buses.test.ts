@@ -121,3 +121,21 @@ describe.each([[10, [16, 17, 18, 19, 20, 21]], [400, [16]]])('a trip to the gree
     expect(seen.reduce((sum, n) => sum + n, 0) / seen.length).toBeGreaterThan(3);
   });
 });
+
+it('brings somebody who entered while they were still on the way home from a battle', () => {
+  const sim = new Sim({ seed: 4, residents: 16 }), names = Array.from({ length: 6 }, (_, i) => `V${i}`);
+  const say = (name: string, command: 'birth' | 'melee' | 'paintball') => sim.hear({ userId: name, name, color: null, command })!;
+  for (const n of names) say(n, 'birth');
+  sim.schedule.bringForward('melee', sim.time + 1);
+  sim.tick(2);
+  for (const n of names) say(n, 'melee');
+  do sim.tick(0.5); while (sim.arena.phase !== 'closed');
+  sim.schedule.bringForward('paintball', sim.time + 0.1);
+  sim.tick(0.3);
+  const flying = sim.characters.filter((c) => c.arena);
+  expect(flying.length).toBeGreaterThan(0);
+  for (const n of names) say(n, 'paintball');
+  while (sim.games.stage === 'gathering') sim.tick(0.1);
+  expect(sim.games.stage).toBe('playing');
+  for (const c of sim.characters) if (c.userId) expect(c.game, c.name).not.toBeNull();
+});

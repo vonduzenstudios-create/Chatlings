@@ -83,9 +83,11 @@ export class Games {
     joined.add(c.id);
     this.entrants.unshift({ id: c.id, at: host.time });
     this.entrants.length = Math.min(this.entrants.length, LATEST);
-    if (this.stage !== 'gathering' || c.arena || c.game) return;
+    if (this.stage !== 'gathering') return;
     const meet = this.rules!.meet(joined.size - 1, this.lent);
     this.meets.set(c.id, meet);
+    // Still on the way home from the last event. They come with the last bus, or at the start.
+    if (c.arena || c.game) return;
     if (this.rules!.bus) return this.byBus(c, meet);
     if (this.rules!.lift) return this.byLift(c, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
