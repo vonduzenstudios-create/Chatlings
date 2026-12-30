@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
-import { ROYALE } from '../arena/royale/land';
 import { tileTexture } from '../../models/fine/material';
 import { TILE, TILE_SIZE } from '../../models/fine/tiles';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
-import { inWilds, WILDS } from '../wilds/land';
+import { inWilds } from '../wilds/land';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
@@ -29,6 +28,7 @@ import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SHORE_Z, SQUARE, type Track } from '../sim/world';
+import { ENDS, seaMaterial } from './water';
 
 export { groundHeight };
 
@@ -576,85 +576,6 @@ function places(): THREE.BufferGeometry {
   return p.join();
 }
 
-/** Where the ground ends in the north and in the west. */
-const ENDS = { x: -580, z: -380 };
-
-const SEA_VERTEX = /* glsl */ `
-  uniform float time, swell;
-  varying vec3 spot;
-  varying float lift;
-  #include <common>
-  #include <fog_pars_vertex>
-  float wave(vec2 p) {
-    return sin(p.x * .22 + time * .9) * .09 + sin(p.y * .35 - time * 1.1 + p.x * .08) * .08 + sin((p.x + p.y) * .61 + time * 1.7) * .035;
-  }
-  void main() {
-    vec4 world = modelMatrix * vec4(position, 1.);
-    float calm = smoothstep(${SHORE_Z.toFixed(1)} - 1., ${SHORE_Z.toFixed(1)} + 9., max(world.z, world.x - ${(EAST_COAST - SHORE_Z).toFixed(1)}));
-    lift = wave(world.xz) * mix(.35, 1. + swell * .8, calm);
-    world.y += lift;
-    spot = world.xyz;
-    vec4 mvPosition = viewMatrix * world;
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }`;
-
-const SEA_FRAGMENT = /* glsl */ `
-  uniform float time, swell, grey;
-  /** The middle of the arena island, and how large it is. */
-  uniform vec3 isle;
-  uniform vec3 light, shallow, deep, sky, sunColor, sunDirection;
-  varying vec3 spot;
-  varying float lift;
-  #include <common>
-  #include <fog_pars_fragment>
-  void main() {
-    vec3 normal = normalize(cross(dFdx(spot), dFdy(spot)));
-    if (normal.y < 0.) normal = -normal;
-    normal = normalize(normal + vec3(sin(spot.x * 1.7 + time * 1.3) * .05, 0., sin(spot.z * 2.1 - time * 1.1) * .05));
-    vec3 toEye = normalize(cameraPosition - spot);
-    float out_ = spot.z - ${SHORE_Z.toFixed(1)};
-    vec2 off = spot.xz - isle.xy;
-    float way = atan(off.x, off.y);
-    // The same outline as shoreAt in src/engine/arena/island.ts.
-    // The coast east of the mountains, and open sea beyond it.
-    out_ = max(out_, spot.x - ${EAST_COAST.toFixed(1)});
-    // Behind the mountains and in the far west, where the ground ends.
-    out_ = max(out_, max(${ENDS.z.toFixed(1)} - spot.z, ${ENDS.x.toFixed(1)} - spot.x));
-    out_ = min(out_, length(off) - isle.z * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
-    off = spot.xz - vec2(${ROYALE.x.toFixed(1)}, ${ROYALE.z.toFixed(1)});
-    way = atan(off.x, off.y);
-    // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
-    float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
-    out_ = min(out_, inland < -25. ? 5. : inland);
-    // wildsShoreAt in src/engine/wilds/land.ts, with pools of its own.
-    off = spot.xz - vec2(${WILDS.x.toFixed(1)}, ${WILDS.z.toFixed(1)});
-    way = atan(off.x, off.y);
-    inland = length(off) - ${WILDS.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
-    out_ = min(out_, inland < -25. ? 5. : inland);
-    off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
-    way = atan(off.x, off.y);
-    // And farShoreAt in src/engine/sea/charts.ts.
-    out_ = min(out_, length(off) - ${FARHAVEN.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97);
-    out_ = min(out_, distance(spot.xz, vec2(${ISLE.x.toFixed(1)}, ${ISLE.z.toFixed(1)})) - ${ISLE.r.toFixed(1)});
-    vec3 color = mix(shallow, deep, smoothstep(0., 26., out_ + lift * 6.));
-    color = mix(color, vec3(dot(color, vec3(.3, .5, .2))) * vec3(.82, .95, 1.), grey * .6) * light;
-    float mirror = pow(1. - max(dot(normal, toEye), 0.), 4.);
-    color = mix(color, sky, mirror * .65);
-    // White horses in a strong wind.
-    color = mix(color, vec3(.9, .94, .95) * light, smoothstep(.17, .3, lift) * swell * .6);
-    float glint = pow(max(dot(reflect(-sunDirection, normal), toEye), 0.), 90.);
-    color += sunColor * glint * .9 * (1. - grey * .8);
-    // Foam runs up the sand in slow, uneven sweeps.
-    float edge = out_ + sin(spot.x * .35 + time * .5) * .55 + sin(spot.x * .9 - time * .33) * .3 + sin(time * .7) * .5;
-    float foam = smoothstep(1.1, .5, edge) + smoothstep(.35, .0, abs(edge - 2.6 - sin(spot.x * .2) * .6)) * .5;
-    color = mix(color, vec3(.97, .98, .95) * light, clamp(foam, 0., 1.) * .75);
-    gl_FragColor = vec4(color, 1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-  }`;
-
 export interface GroundUniforms {
   snow: { value: number };
   wet: { value: number };
@@ -920,26 +841,18 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
   for (const g of [ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
-  const sea = new THREE.ShaderMaterial({
-    vertexShader: SEA_VERTEX,
-    fragmentShader: SEA_FRAGMENT,
-    fog: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3() }, light: { value: C('#ffffff') },
-      shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') },
-      sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
-    }]),
-  });
+  const sea = seaMaterial();
   for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);
-  sea.uniforms.isle.value.set(ISLAND.x, ISLAND.z, ISLAND.r);
   // Fine waves from the town to past the island, and plain water beyond them out to the horizon.
   const north = SHORE_Z - 4;
   const water = (x: number, z: number, w: number, d: number, step: number, y = SEA_LEVEL) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.ceil(w / step), Math.ceil(d / step)).rotateX(-Math.PI / 2).translate(x, y, z), sea);
     m.frustumCulled = false;
+    // Under everything else that can be seen through.
+    m.renderOrder = -1;
     object.add(m);
   };
   water(0, north + 360, 640, 720, 4);

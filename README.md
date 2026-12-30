@@ -599,6 +599,16 @@ Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everyth
 - So is the giant beast (`src/models/beast/shape.ts`), with the island on its back made by a `Structure` that has bones. People stand on it (`BACK` and `FALLEN_HEAD` in `src/engine/games/beast/moves.ts`), and a test checks that their feet still touch it. Look at it with `sheet.beasts([['roar', 0.5]])`.
 - Look at them with `sheet.ships(['galleon', 'brig 2', 'kraken', 'arm'], { sails: 1 })` in the console of `/models.html`.
 
+### Water
+
+`src/engine/view/water.ts` draws all of the sea, the pools on the islands (the sea shows through their bottom) and the basins of the fountains.
+
+- The swell is in the shape of the surface, and `wave` has to stay as low as it is, because boats and swimmers go by `SEA_LEVEL`. Ripples, foam and the net of light on the sand all come from one small picture that repeats (`seaPicture`).
+- Whatever floats or stands in the sea calls `afloat.add` in every frame, with its size at the waterline and its speed. The sea then draws foam round it, and a wake behind it. The nearest `MOST_AFLOAT` get it.
+- The sand shows through near a beach, so the sea is drawn after everything solid. Anything else that can be seen through comes later, so leave `renderOrder` at 0 or above.
+- The outlines of the islands are repeated in the shader. If one changes, change `offIsland` too.
+- Texture reads are what the shader costs. What is only needed near a beach or in foam is read inside an `if`, with `textureGrad`.
+
 ### Props that move by themselves
 
 - `solo` (`src/models/solo.ts`) makes one model into an object of its own, with surfaces chosen by colour. It is for things that a `Field` can't turn.
