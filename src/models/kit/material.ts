@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BONE_CELLS, BONE_ROWS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
+import { SKY_RAY } from '../catalogue';
 import { SITS } from '../people/fit';
 import { B, HEAD_Y, joint } from '../people/rig';
 import { LID_TURN, Motion, SHED_STEPS } from './sculpt';
@@ -92,6 +93,14 @@ vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance tr
 #define TRAVEL iMore.y
 #define SPIN .9
 ${MOTION}
+if ( aAnim.x > ${Motion.soar - 0.5} ) {
+  // Heights in the air are measured from the ground of the two places where sky rays land.
+  float air = smoothstep( 1.5, 11., iPlace.y - ( iPlace.z < -470. ? ${SKY_RAY.grounds.camp.toFixed(1)} : ${SKY_RAY.grounds.roost.toFixed(1)} ) );
+  float d = max( 0., abs( mPos.x ) - aAnim.y ), beat = TIME * 2.1 - d * .22;
+  float slope = air * ( .1 + .044 * d * sin( beat ) );
+  mPos.y += air * ( .1 * d + .022 * d * d * sin( beat ) );
+  mTurn = mat3( 1., slope * sign( mPos.x ), 0., -slope * sign( mPos.x ), 1., 0., 0., 0., 1. );
+}
 if ( aMat.w > .5 ) {
   // Leaves shrink into the middle of their clump, which moves with the wind like the rest of the tree.
   vec3 middle = vec3( aAnim.y, ( aMat.w - 1. ) / ${SHED_STEPS}., aAnim.w ) + ( mPos - position );

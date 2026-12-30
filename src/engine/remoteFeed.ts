@@ -24,7 +24,7 @@ export class RemoteFeed implements TownFeed {
   private run: string | null = null;
   /** By id. */
   private glides = new Map<number, { from: Place; to: Place; t: number }>();
-  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, airship: AT_REST, game: null, trip: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, meadow: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0, watch: null };
+  private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, airship: AT_REST, game: null, trip: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, wilds: { herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0, watch: null };
   private moments: Moment[] = [];
   private lines: TickerLine[] = [];
   private asked = 0;

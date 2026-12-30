@@ -86,7 +86,7 @@ export interface BrawlFighter {
 
 /** One side of a mob battle. Whoever owns the mobs is the fighter on the same side, whose `health` is that of the mob that is out. */
 export interface MobTeam {
-  /** The one that is out: "Kevin", "goat". */
+  /** The one that is out: "Kevin", "Boltbeard". */
   name: string;
   kind: string;
   grade: Grade;

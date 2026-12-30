@@ -1,22 +1,27 @@
-import { MODELS } from '../../models/catalogue';
+import { MODELS, SKY_RAY } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
 import type { Character } from './character';
 import { between, type Rng } from './rng';
-import { carAt, OPEN_CARS, RIDE, TRAIN_CARS, trainAt, trainIn, TRAINS, type StopId } from './transit';
+import { carAt, OPEN_CARS, RIDE, TRAIN_CARS, trainAt, trainIn, TRAINS, type RailStop, type StopId } from './transit';
 import { turnTo } from './turn';
+import { FLIGHT_TIME, RAY_WAITING, rayAt, rayIn, rayPlace, RAYS, type RayStop } from '../wilds/rays';
 import { SEAT, WAITING, type World } from './world';
 
-/** Taking the train: people wait on the platform, get on, and are carried along with it to the other station. */
+/** Taking the train, or a sky ray: people wait at a stop, get on, and are carried along to the other one. */
+
+export type LineId = 'rail' | 'rays';
 
 export interface Ride {
+  line: LineId;
   from: StopId;
   to: StopId;
   /** Walking to their place on the platform or waiting there, getting on, on board, or getting off. */
   phase: 'wait' | 'board' | 'aboard' | 'alight';
   /** Where they wait. */
   stand: Vec3;
+  /** Which train or ray. */
   train: number;
-  /** A seat in an open carriage, or -1 for somewhere inside a closed one. */
+  /** A seat in the open, or -1 for somewhere inside, out of sight. */
   seat: number;
   /** When they do the next thing: get on, or get off. */
   at: number;
@@ -24,26 +29,95 @@ export interface Ride {
 
 /** Height of the rails' top, on which the wheels stand. */
 export const RAIL_TOP = 0.2;
-const SEATS = OPEN_CARS.flatMap((car) => MODELS.train_open_carriage.anchors.seat.map((s) => ({ car, ...s })));
+const CARRIAGE_SEATS = OPEN_CARS.flatMap((car) => MODELS.train_open_carriage.anchors.seat.map((s) => ({ car, ...s })));
 const CLOSED = Array.from({ length: TRAIN_CARS - 1 }, (_, i) => i + 1).filter((car) => !OPEN_CARS.includes(car));
 /** How fast people hurry on and off. */
 const HURRY = 2.8;
 
-const inside = (c: Character) => ({ car: CLOSED[c.id % CLOSED.length], x: 0, y: 0.96 + SEAT, z: (c.id % 7) - 3 });
+/** Something that goes to and fro between two stops, by a timetable that never changes. */
+interface Line {
+  stops: readonly [StopId, StopId];
+  /** How many trains or rays there are, and the seats of each where people can be seen. */
+  count: number;
+  seats: number;
+  /** Nobody sets off to board when fewer seconds than this are left. */
+  needs: number;
+  /** The one that stands at a stop. */
+  standsAt(stop: StopId, time: number): number | null;
+  now(time: number, i: number): { at: StopId | null; left: number };
+  /** Seconds from the other stop to this one. */
+  ride(to: StopId): number;
+  /** Where somebody is on board. */
+  seat(c: Character, time: number, i: number, seat: number): Vec3 & { yaw: number };
+  waits(stop: StopId, r: Rng): Vec3;
+  getsOff(stop: StopId, c: Character, r: Rng): Vec3;
+}
+
+const LINES: Record<LineId, Line> = {
+  rail: {
+    stops: ['town', 'mountain'], count: TRAINS, seats: CARRIAGE_SEATS.length, needs: 6,
+    standsAt: (stop, time) => trainIn(stop as RailStop, time),
+    now: trainAt,
+    ride: (to) => RIDE[to as RailStop],
+    seat(c, time, i, seat) {
+      const s = seat < 0 ? { car: CLOSED[c.id % CLOSED.length], x: 0, y: 0.96 + SEAT, z: (c.id % 7) - 3 } : CARRIAGE_SEATS[seat];
+      const car = carAt(trainAt(time, i).s, s.car);
+      return { ...seated(car, s), yaw: car.yaw };
+    },
+    waits(stop, r) {
+      const p = WAITING[stop as RailStop];
+      // Three rows, clear of the bench and the edge.
+      return { x: between(r, p.x0 + 0.8, p.x1 - 0.8), y: p.y, z: p.z0 + 1.85 + Math.floor(r() * 3) * 0.55 };
+    },
+    getsOff(stop, c, r) {
+      const p = WAITING[stop as RailStop];
+      return { x: Math.max(p.x0 + 0.7, Math.min(p.x1 - 0.7, c.baseX + between(r, -1, 1))), y: p.y, z: p.z1 - 0.9 };
+    },
+  },
+  // They walk up a wing that lies on the ground, and down again on the other side of the sea.
+  rays: {
+    stops: ['roost', 'camp'], count: RAYS, seats: SKY_RAY.seats.length, needs: 8,
+    standsAt: (stop, time) => rayIn(stop as RayStop, time),
+    now: rayAt,
+    ride: (to) => FLIGHT_TIME[to as RayStop],
+    seat(_c, time, i, seat) {
+      const ray = rayPlace(rayAt(time, i).s);
+      return { ...seated({ ...ray, y: ray.y - RAIL_TOP }, seat < 0 ? SKY_RAY.howdah : SKY_RAY.seats[seat]), yaw: ray.yaw };
+    },
+    waits(stop, r) {
+      const p = RAY_WAITING[stop as RayStop];
+      return { x: between(r, p.x0, p.x1), y: p.y, z: p.z0 + Math.floor(r() * 5) * ((p.z1 - p.z0) / 4) };
+    },
+    getsOff(stop, c, r) {
+      const p = RAY_WAITING[stop as RayStop];
+      return { x: Math.max(p.x0, Math.min(p.x1, c.baseX + between(r, -3, 3))), y: p.y, z: p.z0 - 0.8 };
+    },
+  },
+};
+const LINE_IDS = Object.keys(LINES) as LineId[];
+
+/** Where a seat is in the world. The car stands on the rails, and leans with the slope. */
+function seated(car: Vec3 & { yaw: number; climb: number }, s: Vec3): Vec3 {
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw);
+  return { x: car.x + s.x * cos + s.z * sin, y: car.y + RAIL_TOP + s.y - SEAT + s.z * car.climb, z: car.z - s.x * sin + s.z * cos };
+}
 
 export class Riders {
-  /** Who sits where, on each train. */
-  private seats: (Character | null)[][] = Array.from({ length: TRAINS }, () => SEATS.map(() => null));
+  /** Who sits where, on each train and each ray. */
+  private seats = Object.fromEntries(LINE_IDS.map((id) => [id, Array.from({ length: LINES[id].count }, () => Array<Character | null>(LINES[id].seats).fill(null))])) as Record<LineId, (Character | null)[][]>;
 
   constructor(private world: World, private r: Rng) {}
 
-  /** Has this person come to a station, with the next stretch of their way going by train? */
-  private departs(c: Character): { from: StopId; to: StopId } | null {
-    const { town, mountain } = this.world.stops;
-    // The way may turn a corner on the platform, so the first point that lies elsewhere counts.
-    const next = c.route.find((p) => p.node !== c.lastNode)?.node;
-    if (c.lastNode === town && next === mountain) return { from: 'town', to: 'mountain' };
-    if (c.lastNode === mountain && next === town) return { from: 'mountain', to: 'town' };
+  /** Has this person come to a stop, with the next stretch of their way going from there to the other one? */
+  private departs(c: Character): { line: LineId; from: StopId; to: StopId } | null {
+    const { stops } = this.world;
+    for (const line of LINE_IDS) {
+      const [a, b] = LINES[line].stops, from = c.lastNode === stops[a] ? a : c.lastNode === stops[b] ? b : null;
+      if (!from) continue;
+      // The way may turn a corner on the platform, so the first point that lies elsewhere counts.
+      const next = c.route.find((p) => p.node !== c.lastNode)?.node, to = from === a ? b : a;
+      return next === stops[to] ? { line, from, to } : null;
+    }
     return null;
   }
 
@@ -52,31 +126,27 @@ export class Riders {
     if (!c.ride) {
       const trip = this.departs(c);
       if (!trip) return false;
-      const p = WAITING[trip.from];
-      // Three rows, clear of the bench and the edge.
-      const stand = { x: between(this.r, p.x0 + 0.8, p.x1 - 0.8), y: p.y, z: p.z0 + 1.85 + Math.floor(this.r() * 3) * 0.55 };
-      c.ride = { ...trip, phase: 'wait', stand, train: 0, seat: -1, at: 0 };
+      c.ride = { ...trip, phase: 'wait', stand: LINES[trip.line].waits(trip.from, this.r), train: 0, seat: -1, at: 0 };
       [c.baseX, c.baseZ, c.offX, c.offZ, c.aside] = [c.x, c.z, 0, 0, 0];
     }
-    const ride = c.ride;
+    const ride = c.ride, line = LINES[ride.line];
     c.queues = false;
     c.pace = 1;
     if (ride.phase === 'wait') this.wait(c, ride, dt, time);
-    if (ride.phase === 'board' && this.go(c, this.placeOn(c, ride, time), dt)) {
+    if (ride.phase === 'board' && this.go(c, line.seat(c, time, ride.train, ride.seat), dt)) {
       ride.phase = 'aboard';
       // They get off one after another.
-      ride.at = time + trainAt(time, ride.train).left + RIDE[ride.to] + 0.3 + this.r() * 5;
+      ride.at = time + line.now(time, ride.train).left + line.ride(ride.to) + 0.3 + this.r() * 5;
     }
     if (ride.phase === 'aboard') {
       if (time < ride.at) this.carry(c, ride, time);
       else {
         // Should they have missed their stop, for example in the arena, then this takes them straight to it.
-        if (trainAt(time, ride.train).at !== ride.to) this.putOff(c);
+        if (line.now(time, ride.train).at !== ride.to) this.putOff(c);
         else {
-          const p = WAITING[ride.to];
           this.leaveSeat(c);
           ride.phase = 'alight';
-          ride.stand = { x: Math.max(p.x0 + 0.7, Math.min(p.x1 - 0.7, c.baseX + between(this.r, -1, 1))), y: p.y, z: p.z1 - 0.9 };
+          ride.stand = line.getsOff(ride.to, c, this.r);
         }
       }
     }
@@ -89,16 +159,16 @@ export class Riders {
     if (!this.go(c, ride.stand, dt)) return;
     c.moving = false;
     c.heading = turnTo(c.heading, (c.id % 5) * 0.25 - 0.5, dt * 5);
-    const train = trainIn(ride.from, time);
+    const line = LINES[ride.line], train = line.standsAt(ride.from, time);
     // The cameras have yet to come to whoever won a medal, so they let trains go without them.
     if (train === null || (!c.asleep && c.finds.some((f) => f.medal))) { ride.at = 0; return; }
     if (!ride.at) ride.at = time + this.r() * 5;
-    const { left } = trainAt(time, train);
-    if (time < ride.at || left < 6) return;
+    const { left } = line.now(time, train);
+    if (time < ride.at || left < line.needs) return;
     ride.phase = 'board';
     ride.train = train;
-    ride.seat = this.seats[train].indexOf(null);
-    if (ride.seat >= 0) this.seats[train][ride.seat] = c;
+    ride.seat = this.seats[ride.line][train].indexOf(null);
+    if (ride.seat >= 0) this.seats[ride.line][train][ride.seat] = c;
   }
 
   /** Hurries towards a point. True once they are there. */
@@ -117,14 +187,8 @@ export class Riders {
     return false;
   }
 
-  private placeOn(c: Character, ride: Ride, time: number): Vec3 & { yaw: number } {
-    const s = ride.seat < 0 ? inside(c) : SEATS[ride.seat];
-    const car = carAt(trainAt(time, ride.train).s, s.car), sin = Math.sin(car.yaw), cos = Math.cos(car.yaw);
-    return { x: car.x + s.x * cos + s.z * sin, y: car.y + RAIL_TOP + s.y - SEAT + s.z * car.climb, z: car.z - s.x * sin + s.z * cos, yaw: car.yaw };
-  }
-
   private carry(c: Character, ride: Ride, time: number) {
-    const p = this.placeOn(c, ride, time);
+    const p = LINES[ride.line].seat(c, time, ride.train, ride.seat);
     [c.baseX, c.baseY, c.baseZ, c.heading, c.moving] = [p.x, p.y, p.z, p.yaw, false];
   }
 
@@ -139,7 +203,7 @@ export class Riders {
   }
 
   private leaveSeat(c: Character) {
-    const seats = this.seats[c.ride!.train], i = c.ride!.seat;
+    const seats = this.seats[c.ride!.line][c.ride!.train], i = c.ride!.seat;
     if (i >= 0 && seats[i] === c) seats[i] = null;
   }
 
@@ -149,7 +213,7 @@ export class Riders {
     if (!ride) return;
     this.leaveSeat(c);
     if (ride.phase === 'wait') { c.ride = null; return; }
-    const { x, y, z } = WAITING[ride.to] && this.world.nodes[this.world.stops[ride.to]];
+    const { x, y, z } = this.world.nodes[this.world.stops[ride.to]];
     [c.baseX, c.baseY, c.baseZ, c.offX, c.offZ] = [x, y, z, 0, 0];
     this.arrive(c);
   }
@@ -161,7 +225,7 @@ export class Riders {
 }
 
 /** What the place is called for whoever is on board. */
-export const ON_TRAIN = 'On the train';
+export const ON_TRAIN = 'On the train', ON_RAY = 'On a sky ray';
 
-/** Out of sight, in a closed carriage. */
+/** Out of sight, in a closed carriage or the howdah of a ray. */
 export const isHidden = ({ ride }: Character) => ride?.phase === 'aboard' && ride.seat < 0;

@@ -6,6 +6,8 @@ import { ROYALE } from '../arena/royale/land';
 import type { Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { royaleGround } from './royaleGround';
+import { trailColor, wildsGround } from './wildsGround';
+import { inWilds, WILDS } from '../wilds/land';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
@@ -368,7 +370,10 @@ const DIRT = '#b08d5f';
 
 function trails(tracks: readonly Track[]): THREE.BufferGeometry {
   const p = new Paint();
-  for (const { points, width } of tracks) p.ribbon(new Curve(points).points, width, 0.005, DIRT, width * 0.2);
+  for (const { points, width } of tracks) {
+    const { x, z } = points[points.length >> 1];
+    p.ribbon(new Curve(points).points, width, 0.005, inWilds(z) ? trailColor(x, z) : DIRT, width * 0.2);
+  }
   return p.join();
 }
 
@@ -562,6 +567,11 @@ const SEA_FRAGMENT = /* glsl */ `
     way = atan(off.x, off.y);
     // royaleShoreAt in src/engine/arena/royale/land.ts. The pools further inland are still water without any surf.
     float inland = length(off) - ${ROYALE.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
+    out_ = min(out_, inland < -25. ? 5. : inland);
+    // wildsShoreAt in src/engine/wilds/land.ts, with pools of its own.
+    off = spot.xz - vec2(${WILDS.x.toFixed(1)}, ${WILDS.z.toFixed(1)});
+    way = atan(off.x, off.y);
+    inland = length(off) - ${WILDS.r.toFixed(1)} * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way)) * .97;
     out_ = min(out_, inland < -25. ? 5. : inland);
     off = spot.xz - vec2(${FARHAVEN.x.toFixed(1)}, ${FARHAVEN.z.toFixed(1)});
     way = atan(off.x, off.y);
@@ -758,7 +768,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     }]),
   });
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

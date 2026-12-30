@@ -15,7 +15,8 @@ import { FARHAVEN_NAME } from '../sea/charts';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_LIFT } from '../lift/lift';
-import { ON_TRAIN } from '../sim/riders';
+import { ON_RAY, ON_TRAIN } from '../sim/riders';
+import { rayAt, RAYS } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
 import { viewIn } from '../view/sky';
@@ -41,10 +42,10 @@ import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { liftPart, liftShot, type LiftPart } from './liftShots';
-import { besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, onTheTrain, openAir, orbit, PLACE_SHOTS, seesAll, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
-const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_LIFT]);
+const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY, ON_LIFT]);
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -1121,8 +1122,8 @@ export class Director {
     // Between events the main camera mostly takes to the air.
     if (which === MAIN && !covering && !op.shot?.kind.startsWith('aerial') && random() < TO_THE_AIR) return this.aerialShot();
     if (!covering) {
-      const train = this.trainShot(op);
-      if (train) return train;
+      const ride = this.rayShot(op) ?? this.trainShot(op);
+      if (ride) return ride;
     }
     const { contest } = this;
     if (which === MAIN && contest && random() < CONTEST_OWN) {
@@ -1191,6 +1192,18 @@ export class Director {
       ? besideTrain(this.around, train, { from: 0.9 + random() * 0.8, radius: 11, height: 4.5, fov: 44 })
       : onTheTrain(this.around, train, random() < 0.5 ? -1 : 1);
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 30, rig, place: () => ON_TRAIN, caption: () => '' };
+  }
+
+  /** Out over the mountains with whoever is on their way to the Wilds. */
+  private rayShot(op: Operator): Shot | null {
+    const { random } = this.around, { time } = this.feed, seconds = 9;
+    if (random() < 0.5 || this.ops.some((o) => o.shot?.kind === 'ray')) return null;
+    const riders = this.feed.people.filter((p) => p.place === ON_RAY).length;
+    if (!riders || op.shot?.kind === 'ray') return null;
+    const ray = Array.from({ length: RAYS }, (_, i) => i).find((i) => { const r = rayAt(time, i); return !r.at && r.speed > 14 && r.left > seconds + 6; });
+    if (ray === undefined) return null;
+    const next = rayAt(time, ray).to === 'camp' ? 'the Wilds' : 'the town';
+    return { kind: 'ray', subjects: [], seconds, weight: 20, wide: true, tagRange: 40, rig: besideRay(this.around, ray, random() < 0.5 ? 1 : -1), place: () => ON_RAY, caption: () => `Next stop: ${next}` };
   }
 
   // --- Telling the screen -------------------------------------------------

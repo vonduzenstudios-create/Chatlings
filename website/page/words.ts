@@ -35,8 +35,8 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
   if (!c.asleep && c.now.startsWith('is building')) return { clip: 'hammer', tool: null };
   if (!c.asleep && c.now.includes('cardboard box')) return { clip: 'crouch', tool: 'cardboard-box' };
   if (!c.asleep && /^is (tiptoeing|sneaking)/.test(c.now)) return { clip: 'sneak', tool: null };
-  if (!c.asleep && c.now.startsWith('is offering a carrot')) return { clip: 'offer', tool: 'carrot' };
-  if (!c.asleep && c.now.startsWith('is creeping up')) return { clip: 'sneak', tool: 'carrot' };
+  if (!c.asleep && c.now.startsWith('is offering a glowberry')) return { clip: 'offer', tool: 'glowberry' };
+  if (!c.asleep && c.now.startsWith('is creeping up')) return { clip: 'sneak', tool: 'glowberry' };
   if (!c.asleep && c.now.startsWith('is running')) return { clip: 'run', tool: null };
   return { clip: 'idle', tool: null };
 }

@@ -1,6 +1,6 @@
 import { Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { MOB_KINDS, type Animals, type Mob, type MobKind } from '../../shared';
+import { MOB_KINDS, MOBS, type Animals, type Mob, type MobKind } from '../../shared';
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
 import { makeRng } from '../sim/rng';
@@ -55,7 +55,7 @@ const winsOf = (ana: Mob[], bo: Mob[], taming = 0) => Array.from({ length: 400 }
 
 describe('a mob battle', () => {
   it('hurts nobody, settles the score, and leaves everybody with all of their mobs', () => {
-    const { sim, a, b, brawl } = row(mobs('goat', 'duck'), mobs('dog', 'cat', 'pig'));
+    const { sim, a, b, brawl } = row(mobs('boltbeard', 'croakle'), mobs('scootrich', 'flurrit', 'mudgeon'));
     const bond = sim.bond(a, b), seen = new Set<string>();
     const { winner, loser } = finish(sim, brawl, () => {
       for (const c of [a, b]) {
@@ -64,7 +64,7 @@ describe('a mob battle', () => {
       }
     });
     // As many on both sides, so only Bo's best two take part.
-    expect(seen).not.toContain('Bo cat');
+    expect(seen).not.toContain('Bo flurrit');
     expect(seen.size).toBeGreaterThan(2);
     expect([winner.mobWins, loser.mobLosses, a.fightsWon + b.fightsWon, a.fightsLost + b.fightsLost]).toEqual([1, 1, 0, 0]);
     expect(sim.bond(a, b)).toBe(bond + 1);
@@ -85,18 +85,18 @@ describe('a mob battle', () => {
   });
 
   it('is likelier to go to the rarer mob and to the better tamer, but never certain', () => {
-    expect(Math.abs(winsOf(mobs('goat'), mobs('goat')) - 0.5)).toBeLessThan(0.08);
-    const odds = [winsOf(mobs('unicorn'), mobs('chicken')), winsOf(mobs('goat'), mobs('goat'), 300)];
+    expect(Math.abs(winsOf(mobs('boltbeard'), mobs('boltbeard')) - 0.5)).toBeLessThan(0.08);
+    const odds = [winsOf(mobs('auroryx'), mobs('sproutle')), winsOf(mobs('boltbeard'), mobs('boltbeard'), 300)];
     for (const o of odds) { expect(o).toBeGreaterThan(0.6); expect(o).toBeLessThan(0.97); }
     // No kind is hopeless against others of its grade.
-    for (const [k, l] of [['chicken', 'rabbit'], ['rabbit', 'duck'], ['chicken', 'duck'], ['sheep', 'cat'], ['goat', 'dog'], ['pig', 'fox']] as const) expect(Math.abs(winsOf(mobs(k), mobs(l)) - 0.5), `${k} ${l}`).toBeLessThan(0.17);
+    for (const grade of ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']) { const all = MOB_KINDS.filter((k) => MOBS[k].grade === grade); for (const [i, k] of all.entries()) for (const l of all.slice(i + 1)) expect(Math.abs(winsOf(mobs(k), mobs(l)) - 0.5), `${k} ${l}`).toBeLessThan(0.17); }
   });
 
   it('only happens when both have a mob, and otherwise they use their fists', () => {
     const seen = { mobs: 0, fists: 0 };
     for (const seed of [2, 5]) {
       const sim = new Sim({ seed });
-      for (const c of sim.characters) if (c.id % 2) c.mobs = mobs('duck'); else c.mobs = [];
+      for (const c of sim.characters) if (c.id % 2) c.mobs = mobs('croakle'); else c.mobs = [];
       const known = new Set<Brawl>();
       for (let i = 0; i < 3600; i++) {
         sim.tick(1);
@@ -111,7 +111,7 @@ describe('a mob battle', () => {
   });
 
   it('ends at once when one of them is called away, and the mobs go home', () => {
-    const { sim, a, b, brawl } = row(mobs('goat'), mobs('dog'));
+    const { sim, a, b, brawl } = row(mobs('boltbeard'), mobs('scootrich'));
     while (brawl.phase !== 'fight') sim.tick(0.1);
     sim.tick(4);
     expect(b.summon?.bout).toBeTruthy();
@@ -125,7 +125,7 @@ describe('a mob battle', () => {
 
   it('goes on to its end when an owner types something else meanwhile', () => {
     for (const command of ['fish', 'home', 'run'] as const) {
-      const { sim, a, b, brawl } = row(mobs('goat', 'duck'), mobs('dog', 'cat'));
+      const { sim, a, b, brawl } = row(mobs('boltbeard', 'croakle'), mobs('scootrich', 'flurrit'));
       while (!a.summon?.bout) sim.tick(0.1);
       sim.tick(3);
       sim.hear({ userId: 'Ana', name: 'Ana', color: null, command });
@@ -139,7 +139,7 @@ describe('a mob battle', () => {
 
   it('goes on to its end when an owner types something else meanwhile', () => {
     for (const command of ['fish', 'home', 'skate'] as const) {
-      const { sim, a, b, brawl } = row(mobs('goat', 'duck'), mobs('dog', 'cat'));
+      const { sim, a, b, brawl } = row(mobs('boltbeard', 'croakle'), mobs('scootrich', 'flurrit'));
       while (!a.summon?.bout) sim.tick(0.1);
       sim.tick(3);
       sim.hear({ userId: 'Ana', name: 'Ana', color: null, command });
@@ -154,7 +154,7 @@ describe('a mob battle', () => {
   it('is drawn without jumps, in front of the owners, and with the mobs touching when a blow lands', () => {
     const herd = { object: new Object3D(), add: () => 0, setTransform() {}, setSize() {}, setVisible() {}, play() {}, setNight() {}, update() {}, prepare() {}, rehearse: () => [] } as Animals;
     const party = { burst() {}, hearts() {} } as unknown as Celebration;
-    for (const [seed, ...teams] of [[1, 'goat', 'fox'], [2, 'unicorn', 'chicken'], [3, 'bear', 'cat'], [4, 'pig', 'dog']] as const) {
+    for (const [seed, ...teams] of [[1, 'boltbeard', 'cinderpug'], [2, 'auroryx', 'sproutle'], [3, 'grizzicle', 'flurrit'], [4, 'mudgeon', 'scootrich']] as const) {
       const { sim, a, b, brawl } = row(mobs(teams[0]), mobs(teams[1]), seed), feed = new LocalFeed(sim), view = new Mobs(herd, party, new Ground(makeWorld()));
       const last = new Map<string, { x: number; y: number; z: number }>();
       let touched = 0;

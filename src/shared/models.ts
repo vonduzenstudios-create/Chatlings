@@ -2,6 +2,7 @@ import type { FightClip } from './fighting';
 import type { Camera, Object3D } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
+import type { MobKind } from './mobs';
 import type { GoodsId } from './packs';
 import type { Appearance } from './people';
 
@@ -93,7 +94,7 @@ export type Clip =
   | 'sneak'
   /** Bent-kneed little steps, made for the cardboard box. Speed 1 is 0.5 m/s. */
   | 'shuffle'
-  /** Down on one knee with an arm held out, for the `carrot` tool. */
+  /** Down on one knee with an arm held out, for the `glowberry` tool. */
   | 'offer'
   /** Bystanders at a street fight. `film` goes with the phone tool. */
   | 'film' | 'sob' | 'egg-on'
@@ -155,7 +156,7 @@ export interface FigureLook {
   /** A weapon that is put away where it can be seen, on the hip or the back. See SLUNG in items.ts. */
   slung?: ItemId | null;
   /** Something the activity puts in their hands, shown instead of the held item. The medic's bag hangs from the shoulder and leaves the hands free. */
-  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'carrot' | 'medic-bag' | 'paint-gun' | 'paint-splat' | 'skateboard' | null;
+  tool?: 'fishing-rod' | 'crate' | 'phone' | 'cardboard-box' | 'glowberry' | 'medic-bag' | 'paint-gun' | 'paint-splat' | 'skateboard' | null;
   /** The colour of the paint on them, for `paint-splat`, and of a skateboard. */
   paint?: string;
 }
@@ -195,8 +196,8 @@ export interface Models {
 }
 
 export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull'
-  | 'rabbit' | 'sheep' | 'goat' | 'pig' | 'fox' | 'bear' | 'unicorn' | 'bull';
-/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. Goats, sheep, pigs, bears and bulls butt whoever is in front of them, a rabbit and a fox beg, and a unicorn rears. The last three are for mob battles: waiting for a turn, taking a blow, and lying there with nothing left to give. */
+  | 'bull' | MobKind;
+/** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. A bull butts whoever is in front of it, and mobs butt, beg or rear. The last three are for mob battles: waiting for a turn, taking a blow, and lying there with nothing left to give. */
 export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim' | 'guard' | 'flinch' | 'faint';
 
 /** Draws the town's animals. */

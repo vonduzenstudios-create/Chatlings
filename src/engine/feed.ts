@@ -26,7 +26,7 @@ import { isTester, type Character, type ShowOff } from './sim/character';
 import { MOB_TIMING, type MobBattle } from './brawl/mobBattle';
 import { THROW_TAKES, type Summon } from './taming/summons';
 import type { TamePose, WildAnimal } from './taming/taming';
-import type { Point } from './taming/meadow';
+import type { Point } from './taming/taming';
 import { Schedule, type OpenEvent } from './sim/events';
 import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
@@ -55,7 +55,7 @@ export type Pose =
   | BrawlPose
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
   | SneakPose
-  /** In the meadow, with a carrot. `stalk` is on tiptoe, `offer` holds it out. */
+  /** In a glade in the Wilds, with a glowberry. `stalk` is on tiptoe, `offer` holds it out. */
   | TamePose
   /** On a rescue. */
   | CarePose
@@ -185,8 +185,8 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   sea: SeaStatus;
   /** The guard dog at the scrapyard. */
   dog: Dog;
-  /** The animals in the meadow, and those that were won over a moment ago. */
-  meadow: { herd: readonly WildAnimal[]; won: (Point & { at: number; grade: number })[] };
+  /** The creatures in the Wilds, and those that were won over a moment ago. */
+  wilds: { herd: readonly WildAnimal[]; won: (Point & { at: number; grade: number })[] };
   /** Stretchers out in the town, in the hands of two medics or standing beside them. */
   stretchers: StretcherStatus[];
   /** How many are in bed for the night. */
@@ -215,6 +215,9 @@ export interface TownFeed {
   takeMoments(): Moment[];
   nextTickerLine(): TickerLine | null;
 }
+
+/** Centimetres are enough, and take less to send. */
+const short = (n: number) => Math.round(n * 100) / 100;
 
 export class LocalFeed implements TownFeed {
   readonly people: Person[] = [];
@@ -327,7 +330,7 @@ export class LocalFeed implements TownFeed {
       sea: this.sim.sea.status(),
       project: this.sim.projects.status(),
       dog: { ...this.sim.scrapyard.dog },
-      meadow: { herd: this.sim.meadow.herd.map(({ id, kind, look, from, to, at, speed, clip, face }) => ({ id, kind, look, from, to, at, speed, clip, face })), won: this.sim.meadow.won },
+      wilds: { herd: this.sim.wilds.herd.map(({ id, kind, look, from, to, at, speed, clip, face }) => ({ id, kind, look, from: { x: short(from.x), z: short(from.z) }, to: { x: short(to.x), z: short(to.z) }, at: short(at), speed: short(speed), clip, face: face === null ? null : short(face) })), won: this.sim.wilds.won },
       stretchers: this.sim.clinic.stretchers,
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
@@ -366,7 +369,7 @@ export class LocalFeed implements TownFeed {
   /** Changes with whatever has to be on screen at once: a blow and the health it costs, a dog that barks, or the next part of a game. */
   urgentKey(): string {
     const { game } = this.sim.games;
-    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.meadow.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}${b.mobs?.move?.at}${b.mobs?.move?.done}${b.mobs?.sides.map((s) => s.now)}`).join();
+    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.wilds.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}${b.mobs?.move?.at}${b.mobs?.move?.done}${b.mobs?.sides.map((s) => s.now)}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }

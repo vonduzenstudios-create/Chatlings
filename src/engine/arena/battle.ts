@@ -1,6 +1,6 @@
 import { fistsOf, greetingOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
-import type { Character } from '../sim/character';
+import { isRemote, type Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
 import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
@@ -203,7 +203,7 @@ export class Arena {
   /** Off to the square. Whoever can't be there in time carries on until the start, and then goes up from where they are. */
   private summon(c: Character, i: number) {
     const { host } = this;
-    if (c.arena || c.game || c.voyage || c.y > 2 || (c.ride && c.ride.phase !== 'wait')) return;
+    if (c.arena || c.game || c.voyage || isRemote(c) || (c.ride && c.ride.phase !== 'wait')) return;
     const place = host.meet(i);
     if (host.wayTo(c, place.node) / (c.walkSpeed * HASTE) > this.open!.start - host.time - EARLY) return;
     const f = this.call(c);

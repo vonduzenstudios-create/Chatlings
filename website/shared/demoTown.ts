@@ -36,7 +36,7 @@ export class DemoTown implements TownApi {
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
     jorm.fed = 0.24;
-    jorm.mobs = [{ kind: 'duck', name: 'Pickle', look: 1 }, { kind: 'goat', name: 'Kevin', look: 1 }, { kind: 'fox', name: 'Marmalade', look: 0 }];
+    jorm.mobs = [{ kind: 'croakle', name: 'Pickle', look: 1 }, { kind: 'boltbeard', name: 'Kevin', look: 1 }, { kind: 'cinderpug', name: 'Marmalade', look: 0 }];
     jorm.fedUntil = sim.time + 30 * 60;
     // Most of the way to Fishing 250, so visitors see a point arrive.
     jorm.progress.Fishing = 5.5;
@@ -50,7 +50,7 @@ export class DemoTown implements TownApi {
     });
     kiki.medals = { gold: 12, silver: 0, bronze: 5 };
     kiki.gear.top = 'long-coat';
-    kiki.mobs = [{ kind: 'unicorn', name: 'Duchess', look: 0 }];
+    kiki.mobs = [{ kind: 'auroryx', name: 'Duchess', look: 0 }];
     kiki.gear.held = 'tide-hook';
     kiki.chosen.add('hat').add('top').add('held');
     this.say('demo-kiki', 'train');

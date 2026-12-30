@@ -87,6 +87,15 @@ export class Standing {
     return { spot: spots[Math.min(total, spots.length - 1)], waiting: total };
   }
 
+  /** How many have claimed a spot at a place, or are on their way there. */
+  total(place: Place) { return this.places[place].total; }
+
+  /** One of the best free spots of a place among some of them. When those are all taken, any other. */
+  findWhere(place: Place, wanted: (s: Spot) => boolean, r: Rng): Spot {
+    const free = this.free(place, Infinity).filter(wanted);
+    return free.length ? pick(r, free.slice(0, CHOICE)) : this.find([place], r);
+  }
+
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */
   find(places: Place[], r: Rng, choice = CHOICE): Spot {
     for (const p of places) {

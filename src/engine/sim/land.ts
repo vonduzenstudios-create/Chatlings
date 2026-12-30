@@ -9,6 +9,7 @@ import { busRoadAt, ROADSIDE } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { besidePit, pitGround } from './titansPit';
+import { inWilds, wildsHeight } from '../wilds/land';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -33,7 +34,7 @@ const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w /
 const CROWS = onItsOwn(PLOTS.crowfield, 22), GREEN = onItsOwn(PLOTS.green, 24);
 /** The way into the stadium, the track through it and the foot of its tower. */
 const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
-/** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the meadow. */
+/** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the lawn of the sky rays. */
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
@@ -41,7 +42,7 @@ const FLATS: Flat[] = [
   ...[PLOTS.saltmere, PLOTS.barleywick].map((p) => ({ x0: p.x - p.w / 2 - 6, x1: p.x + p.w / 2 + 6, z0: p.z - p.d / 2 - 6, z1: 42, y: 0, edge: 40 })),
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: 34, x1: 124, z0: -201, z1: -153, y: MOUNTAIN_Y, edge: 20 },
-  onItsOwn(PLOTS.meadow, 24),
+  onItsOwn(PLOTS.roost, 24),
   GREEN,
   onItsOwn(PLOTS.cablecar, 16),
   onItsOwn(PLOTS.cheeselift, 16),
@@ -79,6 +80,7 @@ function mountains(x: number, z: number): number {
 }
 
 export function groundHeight(x: number, z: number): number {
+  if (inWilds(z)) return Math.max(-9, wildsHeight(x, z));
   for (const g of GROUNDS) {
     const isle = g.heightAt(x, z);
     if (isle > -4) return isle;

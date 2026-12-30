@@ -9,7 +9,9 @@ import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { birdClips, fourLegClips, type ClipSet } from './clips';
 import { AnimalPose, solve, type Rig } from './rig';
-import { bear, BEAR_RIG, bull, BULL_RIG, fox, FOX_RIG, goat, GOAT_RIG, pig, PIG_RIG, rabbit, RABBIT_RIG, sheep, SHEEP_RIG, unicorn, UNICORN_RIG } from './farm';
+import { bull, BULL_RIG } from './bull';
+import * as magic from './magic';
+import * as magicBirds from './magicBirds';
 import { cat, CAT_RIG, chick, CHICK_RIG, dog, DOG_RIG, duck, DUCK_RIG, gull, GULL_RIG, hen, HEN_RIG, pigeon, PIGEON_RIG } from './shapes';
 
 /** One look: the shape's variant, then colours for the coat, the markings and the collar. */
@@ -27,13 +29,27 @@ export const SPECIES: Record<AnimalKind, Species> = {
   duck: { rig: DUCK_RIG, build: duck, clips: birdClips({ ...ANIMALS.duck, k: 1, hip: 0.11, peck: 1.0, beats: 5, web: true, sit: 0.75 }), coats: [[1, 0xb98f63, 0x8d6844, 0], [0, 0xc9c4b8, 0x9a958c, 0], [1, 0xf7f2e6, 0xeae2d0, 0]] },
   pigeon: { rig: PIGEON_RIG, build: pigeon, clips: birdClips({ ...ANIMALS.pigeon, k: 0.62, hip: 0.08, peck: 1.05, beats: 6, web: false, sit: 0.74 }), coats: [[0, 0x8f97a8, 0, 0], [0, 0x777f92, 0, 0], [0, 0xa79c97, 0, 0], [0, 0xd8d6d4, 0, 0]] },
   gull: { rig: GULL_RIG, build: gull, clips: birdClips({ ...ANIMALS.gull, k: 0.9, hip: 0.13, peck: 0.95, beats: 2.2, web: true, sit: 0.82 }), coats: [[0, 0xa9b4c2, 0, 0], [0, 0x98a4b3, 0, 0]] },
-  rabbit: { rig: RABBIT_RIG, build: rabbit, clips: fourLegClips({ ...ANIMALS.rabbit, k: 0.5, top: 0.13, feline: false, fun: 'beg', wags: 0, calm: true }), coats: [[0, 0xb08a66, 0xf3eadb, 0], [0, 0xf5f1e8, 0xf0d9d4, 0], [0, 0x8b8790, 0xe9e5e0, 0], [0, 0x5a4638, 0xd9c2a4, 0]] },
-  sheep: { rig: SHEEP_RIG, build: sheep, clips: fourLegClips({ ...ANIMALS.sheep, k: 1.05, top: 0.36, feline: false, fun: 'butt', wags: 0.4, calm: true }), coats: [[0, 0xf6f0e2, 0x3a343c, 0], [0, 0xefe6d4, 0xe8cdb0, 0], [0, 0x4d454b, 0x2c272d, 0], [0, 0xf6f0e2, 0x8a6a52, 0]] },
-  goat: { rig: GOAT_RIG, build: goat, clips: fourLegClips({ ...ANIMALS.goat, k: 1.1, top: 0.42, feline: false, fun: 'butt', wags: 0.7, calm: true }), coats: [[0, 0xf3ece0, 0xd9cdb8, 0], [1, 0xa9744a, 0xf3e6d0, 0], [1, 0x57504f, 0xe9e2d6, 0], [0, 0xcdb393, 0x7a5a42, 0]] },
-  pig: { rig: PIG_RIG, build: pig, clips: fourLegClips({ ...ANIMALS.pig, k: 0.9, top: 0.22, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0xf0a9a6, 0xe58c8e, 0], [1, 0xf0b3aa, 0x54464a, 0], [0, 0xb9785c, 0xa3634a, 0]] },
-  fox: { rig: FOX_RIG, build: fox, clips: fourLegClips({ ...ANIMALS.fox, k: 0.85, top: 0.31, feline: false, fun: 'beg', wags: 0.6, calm: true }), coats: [[0, 0xe07a34, 0xf7efe0, 0], [0, 0xcc6630, 0xf3e4cc, 0], [0, 0xdfe3e8, 0xffffff, 0]] },
-  bear: { rig: BEAR_RIG, build: bear, clips: fourLegClips({ ...ANIMALS.bear, k: 1.1, top: 0.32, feline: false, fun: 'butt', wags: 0, calm: true }), coats: [[0, 0x7d5236, 0xd3a878, 0], [0, 0x3d3437, 0xc09a74, 0], [0, 0xa9764a, 0xecd2a8, 0]] },
-  unicorn: { rig: UNICORN_RIG, build: unicorn, clips: fourLegClips({ ...ANIMALS.unicorn, k: 1.5, top: 0.68, feline: false, fun: 'rear', wags: 0.8, calm: true }), coats: [[0, 0xfbf7ff, 0xf29ac0, 0x8fc7f2], [0, 0xf4f8ff, 0xb79af0, 0x8fe3cf], [0, 0xfff6f0, 0xffc56e, 0xf28aa8]] },
+  // The magic creatures of the Wilds: the coat, the markings, and whatever is magic about one.
+  sproutle: { rig: magic.SPROUTLE_RIG, build: magic.sproutle, clips: fourLegClips({ ...ANIMALS.sproutle, k: 0.7, top: 0.17, flank: 0.18, feline: false, calm: true, fun: 'beg', wags: 0.5 }), coats: [[0, 0x7fae4e, 0xe6d9a8, 0x8fd45a], [0, 0x5f9a5c, 0xf0dfb4, 0xf2a63c], [0, 0xa3a94a, 0xf3e6c0, 0xe0603f], [0, 0x4f8f7a, 0xe9e0b8, 0xf29ac0]] },
+  capling: { rig: magic.CAPLING_RIG, build: magic.capling, clips: fourLegClips({ ...ANIMALS.capling, k: 0.55, top: 0.15, flank: 0.2, feline: false, calm: true, fun: 'butt', wags: 0.3 }), coats: [[0, 0xd8432f, 0xfff4e0, 0x000000], [0, 0x7a56b8, 0xf3dcff, 0x000000], [0, 0x2f8f9f, 0xd8fff0, 0x000000], [0, 0xe39a2e, 0xfff0c8, 0x000000]] },
+  thornbuck: { rig: magic.THORNBUCK_RIG, build: magic.thornbuck, clips: fourLegClips({ ...ANIMALS.thornbuck, k: 1.5, top: 0.66, flank: 0.2, feline: false, calm: true, fun: 'butt', wags: 0.5 }), coats: [[0, 0x8a6242, 0xc9a878, 0x5ba04f], [0, 0x6e5a4e, 0xb7a58c, 0xe0873a], [0, 0xa08a72, 0xe6dcc4, 0xf0a6c0]] },
+  flurrit: { rig: magic.FLURRIT_RIG, build: magic.flurrit, clips: fourLegClips({ ...ANIMALS.flurrit, k: 0.6, top: 0.14, flank: 0.2, feline: false, calm: true, fun: 'beg', wags: 0 }), coats: [[0, 0xf4f8ff, 0xd9e8fb, 0x8fd4f7], [0, 0xd5e6f7, 0xffffff, 0x6fb7ee], [0, 0xe9defa, 0xffffff, 0xa99cf2]] },
+  shiveryak: { rig: magic.SHIVERYAK_RIG, build: magic.shiveryak, clips: fourLegClips({ ...ANIMALS.shiveryak, k: 1.4, top: 0.42, flank: 0.33, feline: false, calm: true, fun: 'butt', wags: 0.5 }), coats: [[0, 0x6f7f9c, 0xd9c7b8, 0xa6e2fb], [0, 0x8b6a55, 0xe3cbb4, 0xa6e2fb], [0, 0xdfe6ee, 0xc9b2a6, 0x8fc9f5]] },
+  grizzicle: { rig: magic.GRIZZICLE_RIG, build: magic.grizzicle, clips: fourLegClips({ ...ANIMALS.grizzicle, k: 1.6, top: 0.44, flank: 0.35, feline: false, calm: true, fun: 'butt', wags: 0 }), coats: [[0, 0x5b7fa8, 0xd4e6f5, 0x9fe6ff], [0, 0xe3edf5, 0xb7cfe3, 0x7fcdfa], [0, 0x4a4f74, 0xb9bfe0, 0xb7a8ff]] },
+  auroryx: { rig: magic.AURORYX_RIG, build: magic.auroryx, clips: fourLegClips({ ...ANIMALS.auroryx, k: 1.6, top: 0.7, flank: 0.19, feline: false, calm: true, fun: 'rear', wags: 0.8 }), coats: [[0, 0x2b2f63, 0xf0ecff, 0x6ff2c2], [0, 0x3a2456, 0xffe9f6, 0x7fd8ff], [0, 0x17424f, 0xe6fff6, 0xc6f26a]] },
+  cinderpug: { rig: magic.CINDERPUG_RIG, build: magic.cinderpug, clips: fourLegClips({ ...ANIMALS.cinderpug, k: 0.72, top: 0.2, flank: 0.18, feline: false, wags: 0.8 }), coats: [[0, 0x3b3640, 0x524a55, 0xff7a2a], [0, 0x4a3a38, 0x67504a, 0xffb02e], [0, 0x2f3444, 0x454c60, 0x4fc3ff]] },
+  smeltusk: { rig: magic.SMELTUSK_RIG, build: magic.smeltusk, clips: fourLegClips({ ...ANIMALS.smeltusk, k: 1.2, top: 0.33, flank: 0.27, feline: false, calm: true, fun: 'butt', wags: 0.6 }), coats: [[0, 0x6b5148, 0xc98f7c, 0xff7a22], [0, 0x4d4a55, 0x9a8f98, 0xffa52e], [0, 0x7d6a50, 0xd8a88a, 0xff5a2a]] },
+  toastwyrm: { rig: magic.TOASTWYRM_RIG, build: magic.toastwyrm, clips: fourLegClips({ ...ANIMALS.toastwyrm, k: 1.4, top: 0.34, flank: 0.29, feline: false, calm: true, fun: 'rear', wags: 0.5 }), coats: [[0, 0xd98a35, 0xf7dfa6, 0xe04a28], [0, 0xb8442f, 0xf6d29a, 0xffa22e], [0, 0x7a4a34, 0xf0cf98, 0xff7a2a]] },
+  croakle: { rig: magic.CROAKLE_RIG, build: magic.croakle, clips: fourLegClips({ ...ANIMALS.croakle, k: 0.7, top: 0.17, flank: 0.22, feline: false, calm: true, fun: 'beg', wags: 0 }), coats: [[0, 0x5fa84e, 0xf6a8c8, 0x3f8f58], [0, 0x3f8f9a, 0xfff0f6, 0x6fae4a], [0, 0xb0a33f, 0xf0c0f0, 0x4f8f4a], [0, 0x7a5fae, 0xffe08a, 0x4f9f5f]] },
+  mudgeon: { rig: magic.MUDGEON_RIG, build: magic.mudgeon, clips: fourLegClips({ ...ANIMALS.mudgeon, k: 1.0, top: 0.26, flank: 0.31, feline: false, calm: true, fun: 'butt', wags: 0.4 }), coats: [[0, 0x9a7f94, 0x6b4a34, 0x7da24a], [0, 0x7f8f92, 0x5a4632, 0x8fae4a], [0, 0xb58a7a, 0x6f4e3a, 0x6f9a5a]] },
+  murkmaw: { rig: magic.MURKMAW_RIG, build: magic.murkmaw, clips: fourLegClips({ ...ANIMALS.murkmaw, k: 1.1, top: 0.24, flank: 0.23, feline: false, calm: true, fun: 'butt', wags: 1.1 }), coats: [[0, 0x4f7a56, 0xd6d49a, 0xd8ff6a], [0, 0x3f5f6f, 0xb9cfc0, 0x7affd0], [0, 0x6a5f45, 0xd9c79a, 0xffd45a]] },
+  pricklet: { rig: magic.PRICKLET_RIG, build: magic.pricklet, clips: fourLegClips({ ...ANIMALS.pricklet, k: 0.62, top: 0.15, flank: 0.2, feline: false, calm: true, fun: 'beg', wags: 0 }), coats: [[0, 0x5fa862, 0x8fc77a, 0xf2609a], [0, 0x7fae7a, 0xb9d69a, 0xffb02e], [0, 0x4a8f7f, 0x86c0a0, 0xf25a4a], [0, 0x9aa84a, 0xc6cf7a, 0xb77af0]] },
+  sphinxlet: { rig: magic.SPHINXLET_RIG, build: magic.sphinxlet, clips: fourLegClips({ ...ANIMALS.sphinxlet, k: 0.92, top: 0.34, feline: true }), coats: [[0, 0xe3b878, 0xf7e6c4, 0x2f6fb8], [0, 0xc98a55, 0xf3dcb8, 0x2f9a8f], [0, 0x5a4a48, 0xc9a878, 0xb8433f]] },
+  shardle: { rig: magic.SHARDLE_RIG, build: magic.shardle, clips: fourLegClips({ ...ANIMALS.shardle, k: 0.75, top: 0.17, flank: 0.28, feline: false, calm: true, fun: 'butt', wags: 0.4 }), coats: [[0, 0x8a8791, 0xb9a6d0, 0xb06af0], [0, 0x9a7f6c, 0xd9c0a6, 0x4fd6e0], [0, 0x5f6a78, 0xa6c0cf, 0xf27ac0], [0, 0x7a7468, 0xc6cfa8, 0x7af09a]] },
+  boltbeard: { rig: magic.BOLTBEARD_RIG, build: magic.boltbeard, clips: fourLegClips({ ...ANIMALS.boltbeard, k: 1.1, top: 0.42, flank: 0.24, feline: false, calm: true, fun: 'butt', wags: 0.7 }), coats: [[0, 0xe9edf5, 0x8f86a8, 0xffd83a], [0, 0x9aa3b8, 0xe6d9cf, 0xffe46a], [0, 0x6b6f8f, 0xc9c0d8, 0x7fe0ff]] },
+  kindlehen: { rig: magicBirds.KINDLEHEN_RIG, build: magicBirds.kindlehen, clips: birdClips({ ...ANIMALS.kindlehen, k: 1.7, hip: 0.2, peck: 0.95, beats: 4, web: false, sit: 0.72 }), coats: [[0, 0xb8452f, 0xf0b46a, 0xff8a2a], [0, 0x4f3f4a, 0xa86a5a, 0xff6a2a], [0, 0xe0a24a, 0xfbe3a6, 0xff5a3a]] },
+  scootrich: { rig: magicBirds.SCOOTRICH_RIG, build: magicBirds.scootrich, clips: birdClips({ ...ANIMALS.scootrich, k: 1.7, hip: 0.72, peck: 1.5, beats: 5, web: false, sit: 0.84 }), coats: [[0, 0x4a3f4c, 0xf0b0a0, 0xd9483b], [0, 0x9a6a44, 0xf3d0a8, 0x2f8f9f], [0, 0xd8c4a0, 0xe89a8a, 0x6a4fae]] },
+  prismowl: { rig: magicBirds.PRISMOWL_RIG, build: magicBirds.prismowl, clips: birdClips({ ...ANIMALS.prismowl, k: 1.8, hip: 0.17, peck: 0.7, beats: 2.4, web: false, sit: 0.7 }), coats: [[0, 0x5a4a8a, 0xc6b9e8, 0x8fe8ff], [0, 0x3f4a5f, 0xb9c6d8, 0xf29af0], [0, 0x8a5a6f, 0xf0d0d8, 0xa6f2b0]] },
   bull: { rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.bull, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0x4a2f28, 0x2b1d1c, 0], [0, 0x2f2a30, 0x1c191e, 0], [1, 0x8a4b2c, 0xf0e4d0, 0], [0, 0xa86a3e, 0x6a3d26, 0], [1, 0x35303a, 0xf3ece0, 0], [0, 0xd9c3a0, 0xa88d6a, 0]] },
 };
 
@@ -75,7 +91,7 @@ export function buildAnimal(kind: AnimalKind, variant: number, lod: Lod): THREE.
 /** Distances at which simpler shapes are good enough, and where animals are too small to see. Farther ones cast no shadow. */
 const CLOSE = 8, STREET = 26, SHADOWS = 45, GONE = 120;
 /** Big ones can be seen from farther away. */
-const BIG: Partial<Record<AnimalKind, number>> = { bull: 2.4 };
+const BIG: Partial<Record<AnimalKind, number>> = { bull: 2.4, thornbuck: 1.6, auroryx: 1.7, scootrich: 1.6, toastwyrm: 1.6, grizzicle: 1.5, shiveryak: 1.5, murkmaw: 1.4 };
 
 interface Animal { kind: AnimalKind; size: number; visible: boolean; variant: number; clip: AnimalClip; time: number; speed: number; old: { clip: AnimalClip; time: number; speed: number } | null; fade: number; fadeLeft: number }
 

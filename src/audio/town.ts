@@ -83,7 +83,10 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
-const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', rabbit: 'rabbit', sheep: 'baa', goat: 'bleat', pig: 'oink', fox: 'yip', bear: 'cub', unicorn: 'whinny', bull: 'moo' };
+const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', bull: 'moo',
+  sproutle: 'sprout', capling: 'pop', thornbuck: 'bellow', flurrit: 'rabbit', shiveryak: 'lowing', grizzicle: 'cub', auroryx: 'whinny', cinderpug: 'cinder', kindlehen: 'cluck', smeltusk: 'oink',
+  toastwyrm: 'dragon', croakle: 'croak', mudgeon: 'grumble', murkmaw: 'snap', pricklet: 'giggle', scootrich: 'honk', sphinxlet: 'riddle', shardle: 'hum', boltbeard: 'zap', prismowl: 'hoot',
+};
 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];

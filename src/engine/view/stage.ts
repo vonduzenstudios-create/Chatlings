@@ -155,7 +155,7 @@ export class Stage {
     return DROP_FROM * (1 - t) ** 2;
   }
 
-  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, airship, game, trip, brawls, event, opened, felled, dog, sea, meadow, stretchers, project }: Pick<TownStatus, 'battle' | 'airship' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'meadow' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
+  update(dt: number, time: number, people: readonly Person[], others: readonly Person[], { battle, airship, game, trip, brawls, event, opened, felled, dog, sea, wilds, stretchers, project }: Pick<TownStatus, 'battle' | 'airship' | 'game' | 'trip' | 'brawls' | 'event' | 'opened' | 'felled' | 'dog' | 'sea' | 'wilds' | 'stretchers' | 'project'>, eyes: readonly THREE.Vector3[]) {
     const age = time - opened;
     this.dayTime = dayTimeAt(age);
     this.free = Math.min(1, Math.max(0, this.free + (battle && battle.phase !== 'won' ? -dt : dt) / 12));
@@ -170,7 +170,7 @@ export class Stage {
     this.traffic.update(dt, time, people, brawls, trip, game?.id === 'bulls' || game?.id === 'tomato');
     this.fair.update(time);
     this.lift.update(time);
-    this.mobs.update(dt, time, people, meadow, eyes);
+    this.mobs.update(dt, time, people, wilds, eyes);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others, airship);
     this.games.update(dt, time, game, people, this.sky.night);
@@ -320,7 +320,7 @@ function lookOf(p: Person): FigureLook {
 /** Colours of skateboards. */
 const DECKS = ['#ff5d73', '#ffc83d', '#3ec6e0', '#8f6bff', '#5fd068', '#ff8a3d', '#ff77c8', '#f4f1e8'];
 
-const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'carrot', 'hold-still': 'carrot', offer: 'carrot', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
+const TOOLS: Partial<Record<Pose, FigureLook['tool']>> = { carry: 'crate', film: 'phone', box: 'cardboard-box', 'box-sneeze': 'cardboard-box', stalk: 'glowberry', 'hold-still': 'glowberry', offer: 'glowberry', tend: 'medic-bag', bear: 'medic-bag', 'bear-run': 'medic-bag', 'medic-stand': 'medic-bag', 'medic-walk': 'medic-bag', 'medic-run': 'medic-bag' };
 
 /** Everybody on a rope heaves in time, the two sides by turns, with a wave running back through each of them. */
 const onTheBeat = (p: Person, time: number) => (((time + (Math.cos(p.yaw) > 0 ? 0 : BEAT / 2) - (p.id % 7) * 0.02) % BEAT) + BEAT) % BEAT;

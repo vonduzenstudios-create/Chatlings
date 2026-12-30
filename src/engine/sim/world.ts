@@ -17,11 +17,13 @@ import { pitBlockers } from './titansPit';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
-import { RIDE, TRAIN_PERIOD, TRAINS, type StopId } from './transit';
+import { FLIGHT_TIME, RAY_PERIOD, RAY_WAITING, RAYS } from '../wilds/rays';
+import { RIDE, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
+import { buildWilds } from './places/wilds';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
@@ -41,9 +43,9 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
   /** For a box that stands askew: x0 to z1 is the space it takes up, and this is the box itself, seen from its middle. */
   askew?: { x: number; z: number; sin: number; cos: number; w: number; d: number } }
 
-export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train rather than on foot. */ rail?: true }[] }
+export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade in the Wilds that it belongs to. */ glade?: number; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -93,7 +95,7 @@ export interface Platform { x0: number; x1: number; z0: number; z1: number; y: n
 /** Where goods are loaded. */
 export const PLATFORM: Platform = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
 /** Where people wait for the train, at each station. The rails run along the south side of both. */
-export const WAITING: Record<StopId, Platform> = {
+export const WAITING: Record<RailStop, Platform> = {
   town: { x0: -43.5, x1: -26.5, z0: 30.2, z1: 33.8, y: 0.5 },
   mountain: { x0: 71.5, x1: 88.5, z0: MOUNTAIN_RAIL_Z - 5.3, z1: MOUNTAIN_RAIL_Z - 1.7, y: MOUNTAIN_Y + 0.5 },
 };
@@ -114,7 +116,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], meadow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -419,7 +421,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toMeadow, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift] = gates;
   // Past the last houses in the east and over the running track to the cable car.
   link(track(streetAt(80.5, -36), [{ x: 86.4, z: -42 }, { x: 89.6, z: -50 }, { x: 92, z: -58 }, { x: 96.4, z: -64.6 }, { x: 101.4, z: -69 }, { x: 105, z: -70.6 }], 0).at(-1)!, toCableCar);
   // Up behind the last houses to the forest.
@@ -428,7 +430,7 @@ export function makeWorld(seed = 7): World {
   link(streetAt(-24, PLOTS.clinic.gate.z), toClinic);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
   // Between the last houses in the north-east.
-  link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.meadow.gate], 0).at(-1)!, toMeadow);
+  link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.roost.gate], 0).at(-1)!, toRoost);
   // On the far side of the running track another path turns off, to the cable car to Cheese Mountain.
   link(track(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [{ x: 42, z: -89.4 }, { x: 34.5, z: -91 }, { x: 28.6, z: -92.6 }, { x: 25.4, z: -96.4 }, { x: 25.2, z: -100.6 }], 0).at(-1)!, toCheeseLift);
 
@@ -547,7 +549,14 @@ export function makeWorld(seed = 7): World {
   buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: stations, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers()] };
+  // The sky rays between the edge of town and the Wilds, in the same way.
+  const { x0, x1, z1 } = RAY_WAITING.roost, roost = node((x0 + x1) / 2 - 6, z1 + 0.4);
+  link(toRoost, roost);
+  const wilds = buildWilds({ put, node, link, tracks, spots });
+  const flight = Math.min(FLIGHT_TIME.camp, FLIGHT_TIME.roost) + RAY_PERIOD / RAYS / 2;
+  for (const [a, b] of [[roost, wilds], [wilds, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
+
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds }, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers()] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */
