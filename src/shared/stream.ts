@@ -128,6 +128,8 @@ export interface EventResults {
   event: string;
   /** Where everybody won or lost together: "The town wins". */
   together?: string;
+  /** The team that won, where people played in teams: "The Red team". `coins` is for each of them, and everybody on it got gold. Then `medals` is empty. */
+  team?: { name: string; people: number; coins: number };
   /** Best first. `coins` is what each of them got. */
   medals: { medal: Medal; name: string; player: boolean; coins: number }[];
   /** Everyone after the medals. `coins` is for each person. */

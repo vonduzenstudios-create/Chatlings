@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GRADES, ITEMS, PACE, type CommandName, type GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
-import { bracketAt, bracketsFor, ordinal, poolOf } from './prizes';
+import { bracketAt, bracketsFor, ordinal, poolOf, teamBrackets } from './prizes';
 import { Sim } from './sim';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command })!;
@@ -40,6 +40,19 @@ describe('the prize brackets', () => {
     expect(all.map((b) => b.label)).toEqual(['gold', 'silver', 'Everyone else']);
     expect(bracketAt(all, 3).coins).toBe(10);
     expect(bracketsFor(3, { placed: 0 })).toMatchObject([{ from: 1, to: 3, coins: 10, label: 'Everyone' }]);
+  });
+
+  it('go to the winning team in even shares, and are worth more than taking part whatever the size of the teams', () => {
+    for (const [winners, n] of [[1, 2], [5, 10], [4, 20], [8, 16], [100, 200], [200, 1000], [500, 1000], [5000, 10_000], [12, 12]]) {
+      const [team, rest, ...more] = teamBrackets(winners, n), pool = poolOf(n);
+      expect(more).toEqual([]);
+      expect(team).toMatchObject({ from: 1, to: winners, medal: 'gold' });
+      if (n > winners) expect(rest).toMatchObject({ from: winners + 1, to: n, medal: null, coins: 10 });
+      expect(team.coins).toBeGreaterThan(10);
+      const paid = team.coins * winners + (rest?.coins ?? 0) * (n - winners);
+      expect(paid).toBeLessThanOrEqual(pool);
+      expect(paid).toBeGreaterThan(pool - winners);
+    }
   });
 
   it('count in words', () => {
@@ -94,6 +107,39 @@ describe('a contest', () => {
     const c = later.characters.find((x) => x.name === name)!;
     expect(c.medals.gold).toBeGreaterThanOrEqual(1);
     expect(later.profile(c.id)!.medals).toEqual(c.medals);
+  });
+});
+
+describe('a game between teams', () => {
+  it.each([[5, 10, 10], [150, 600, 600], [6, 12, 0]])('shares everything evenly in a winning team of %i out of %i (%i players)', (many, n, players) => {
+    const sim = new Sim({ seed: 4, residents: 20 });
+    for (let i = 0; i < players; i++) say(sim, `v${i}`, 'birth');
+    const people = players ? sim.characters.filter((c) => c.userId) : sim.characters.slice(0, n), team = people.slice(0, many), others = people.slice(many, n);
+    const before = new Map(people.map((c) => [c, { coins: c.coins, xp: c.xp, gold: c.medals.gold, finds: c.finds.length }]));
+    const events: GameEvent[] = [];
+    sim.onEvent((e) => events.push(e));
+    sim.takeMoments();
+    sim.payTeam('paintball', 'The Red team', team, others, { won: 'won the paintball with the Red team' });
+    const gains = (list: typeof people) => new Set(list.map((c) => { const b = before.get(c)!; return [c.coins - b.coins, Math.round(c.xp - b.xp), c.medals.gold - b.gold, c.finds.length - b.finds].join(); }));
+    const each = teamBrackets(many, n)[0].coins;
+    // Everybody on a side got exactly the same, and nobody has another medal.
+    expect(gains(team).size).toBe(1);
+    expect([...gains(team)][0]).toMatch(new RegExp(`^${each},\\d+,1,1$`));
+    expect(gains(others).size).toBe(1);
+    expect([...gains(others)][0]).toMatch(/^10,\d+,0,0$/);
+    expect(people.every((c) => !c.medals.silver && !c.medals.bronze)).toBe(true);
+    // One winner's moment and a line or two, however many won.
+    expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toMatchObject([{ subjects: [team[0].id], title: { text: 'The Red team wins' } }]);
+    expect(events.filter((e) => e.kind === 'event-end')).toHaveLength(1);
+    const line = sim.ticker.next(sim.time)!;
+    expect(line.names).toHaveLength(3);
+    expect(line.text).toBe(`and ${many - 3} more won the paintball with the Red team, and got a gold medal and ${each} coins each`);
+    // Some of them reached a new level with it, which is news of its own.
+    const news: string[] = [];
+    for (let l = sim.ticker.next(sim.time); l; l = sim.ticker.next(sim.time)) news.push(l.text);
+    expect(news.filter((t) => t.includes('paintball')).length).toBeLessThanOrEqual(1);
+    if (players) expect(team[0].diary.map((d) => d.text)).toContain(`won the paintball with the Red team, and got a gold medal and ${each} coins`);
+    expect(new LocalFeed(sim).status().results).toMatchObject({ team: { name: 'The Red team', people: many, coins: each }, medals: [], brackets: [{ label: 'Everyone else', people: n - many, coins: 10 }] });
   });
 });
 

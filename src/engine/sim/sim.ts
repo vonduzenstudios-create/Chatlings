@@ -38,7 +38,7 @@ import { article, gearAfter, oneOf, rollLoot, wearIfBetter } from './loot';
 import { HULLS } from '../../models/ships/hulls';
 import { RESIDENT_NAMES } from './names';
 import { GET_UP_OVER, HOMELESS_ONE_IN, HOUSE_AFTER, isBedtime, NIGHT_OWLS, STAYS_UP_FOR, TO_BED_AT_ONCE, TURN_IN_OVER } from './night';
-import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, type Bracket } from './prizes';
+import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, teamBrackets, type Bracket } from './prizes';
 import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
@@ -1007,7 +1007,12 @@ export class Sim {
   }
 
   /** The result of a game: everybody gets their prize, and the winner their moment on camera. */
-  private finishGame({ name, prize }: GameEventDef, { places, won, note, together, lost }: GameResult) {
+  private finishGame({ name, prize }: GameEventDef, { places, won, note, together, team, lost }: GameResult) {
+    if (team && !lost) {
+      const [winners, ...others] = places;
+      this.payTeam(prize ?? name.toLowerCase(), team, winners, others.flat(), { won, note });
+      return;
+    }
     // Where people share a place, players go first, so that a prize for one of them is theirs.
     const inOrder = places.flatMap((p) => [...p].sort((a, b) => Number(!!b.userId) - Number(!!a.userId)));
     const ranks = places.flatMap((p, i) => { const first = 1 + places.slice(0, i).reduce((n, q) => n + q.length, 0); return p.map(() => ({ place: first, joint: p.length > 1 })); });
@@ -1449,6 +1454,10 @@ export class Sim {
   reward(c: Character, item: Item, story: string, won: Partial<Pick<Find, 'prize' | 'after' | 'medal'>> = {}) {
     const big = item.grade === 'Epic' || item.grade === 'Legendary';
     this.emit(big ? PRIORITY.big : PRIORITY.milestone, 'loot', [c], /^(forged|bought)/.test(story) ? story : `${story.startsWith('won') ? 'won' : 'found'} ${oneOf(item, item.grade)}`, { item: item.id });
+    this.own(c, item, story, won);
+  }
+
+  private own(c: Character, item: Item, story: string, won: Partial<Find>) {
     c.owned.add(item.id);
     c.finds.push({ item: item.id, story, prize: false, after: 0, ...won });
   }
@@ -1872,13 +1881,54 @@ export class Sim {
     this.thank(rest, `got prizes in the ${event}`);
   }
 
-  /** Names a few people on the ticker, whoever it is this time, and counts the others. */
-  private thank(people: Character[], text: string) {
+  /**
+   * Ends an event that a team has won. Everybody on it gets the same, and nobody comes first among them. All the others get the prize for taking part.
+   * `team` begins a sentence: "The Red team". `won` reads on from the name of anyone on it: "won the paintball with the Red team".
+   * The first of the winners is the one that the camera goes to.
+   */
+  payTeam(event: string, team: string, winners: Character[], others: Character[], { won, note = '' }: { won: string; note?: string }) {
+    if (!winners.length) return;
+    const brackets = teamBrackets(winners.length, winners.length + others.length), [first] = brackets, [star] = winners;
+    const each = `a gold medal and ${coins(first.coins)}`;
+    for (const c of winners) {
+      c.coins += first.coins;
+      c.medals.gold++;
+      this.earn(c, first.xp);
+      const item = prizeItem(this.r, first, 0), text = `${won}, and got ${each}`;
+      if (item) {
+        // Without a line on the ticker for each of them, which might be hundreds. They don't all hold it up at the same time either.
+        const story = `won ${oneOf(item, item.grade)} in the ${event}`;
+        this.own(c, item, story, { after: this.time + PRIZE_WAITS + this.r() * Math.min(winners.length, 60) });
+        this.note(c, story);
+        this.tell({ at: this.time, kind: 'loot', who: [personRef(c)], text: story, place: this.placeOf(c), priority: PRIORITY.milestone, item: item.id });
+      }
+      this.note(c, text);
+      this.tell({ at: this.time, kind: c === star ? 'event-end' : 'medal', who: [personRef(c)], text, place: this.placeOf(c), priority: c === star ? PRIORITY.event : PRIORITY.big });
+    }
+    const players = winners.filter((c) => c.userId), more = winners.length - 1;
+    this.thank(players.length ? players : winners, `${won}, and got ${each}${more ? ' each' : ''}`, { priority: PRIORITY.event, of: winners.length });
+    this.moment({
+      kind: 'winner', score: 95, subjects: [star.id], place: this.placeOf(star), title: { text: `${team} wins`, note },
+      caption: `${star.name} ${more ? `and ${more.toLocaleString('en')} ${more === 1 ? 'other' : 'others'} ` : ''}${won}`,
+    });
+    for (const c of others) {
+      const text = `took part in the ${event}, and got ${this.award(c, winners.length + 1, brackets, event, 0)}`;
+      if (!c.userId) continue;
+      this.note(c, text, true);
+      this.tell({ at: this.time, kind: 'prize', who: [personRef(c)], text, place: this.placeOf(c), priority: PRIORITY.milestone });
+    }
+    this.thank(others.filter((c) => c.userId), `got prizes in the ${event}`);
+    this.outcome.team = { name: team, people: winners.length, coins: first.coins };
+    this.showResults(brackets);
+  }
+
+  /** Names a few people on the ticker, whoever it is this time, and counts the others, out of all that it is true `of`. */
+  private thank(people: Character[], text: string, { priority = PRIORITY.milestone as number, of = people.length } = {}) {
     if (!people.length) return;
     const first = Math.floor(this.r() * people.length);
     const names = [...people.slice(first), ...people.slice(0, first)].slice(0, 3).map((c) => c.name);
-    const more = people.length - names.length;
-    this.ticker.push({ priority: PRIORITY.milestone, names, text: more ? `and ${more.toLocaleString('en')} more ${text}` : text }, this.time);
+    const more = of - names.length;
+    this.ticker.push({ priority, names, text: more ? `and ${more.toLocaleString('en')} more ${text}` : text }, this.time);
   }
 
   /** Pays someone what their place in an event is worth. Returns what they got, apart from the item that they will show off. */
@@ -1905,9 +1955,9 @@ export class Sim {
 
   /** Who won what, for a while after an event. */
   get results(): EventResults | null {
-    const { at, event, together, medals, brackets } = this.outcome;
+    const { at, event, together, team, medals, brackets } = this.outcome;
     if (this.time - at > RESULTS_FOR) return null;
-    return { event, together, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
+    return { event, together, team, medals: [...medals].sort((a, b) => MEDALS.indexOf(a.medal) - MEDALS.indexOf(b.medal)), brackets };
   }
 
   /** Notices a new season, or a change in the weather. */
