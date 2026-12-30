@@ -12,7 +12,7 @@ import { YARD } from '../sneak/yard';
 import type { PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { ELDER } from '../sim/places/forest';
-import { carAt, trainAt } from '../sim/transit';
+import { CAR_SPACING, carAt, TRAIN_CARS, trainAt } from '../sim/transit';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
 import { groundHeight } from '../view/terrain';
@@ -148,35 +148,72 @@ export function city(angle: number, turn: number, radius: number, height: number
   };
 }
 
-/** Sitting on the roof of the first carriage, looking ahead and a little to one side. */
-export function onTheTrain(s: Surroundings, train: number, side: number): Rig {
+/** Both ends of every car of a train, by its top and its wheels. */
+function outlineOf(time: number, train: number): THREE.Vector3[] {
+  const { s } = trainAt(time, train);
+  return Array.from({ length: TRAIN_CARS }, (_, i) => carAt(s, i)).flatMap(({ x, y, z, yaw, climb }) => [-CAR_SPACING / 2, CAR_SPACING / 2].flatMap((d) => [0, 3.6].map((up) => new THREE.Vector3(x + Math.sin(yaw) * d, y + climb * d + up, z + Math.cos(yaw) * d))));
+}
+
+/** How much of the picture the train may take up, to either side and up and down. The rest is for the captions, and for the land. */
+const TRAIN_FILLS = { wide: 0.84, high: 0.6 };
+/** The narrowest picture that a camera has, as width for each metre of height. */
+const NARROWEST = 1.4;
+
+/**
+ * Flying along beside a train, always so far off that all of it is in the picture, from the nose of the engine to the last wagon, also in a bend.
+ * `from` is where the camera is, seen from the middle of the train: 0 ahead of it, π / 2 on its left. `up` is how high, in radians.
+ */
+export function besideTrain(s: Surroundings, train: number, o: { from: number; up: number; fov: number }): Rig {
   let way: number | null = null;
+  const out = new THREE.Vector3(), side = new THREE.Vector3(), over = new THREE.Vector3(), middle = new THREE.Vector3(), box = new THREE.Box3();
+  const high = Math.tan((o.fov * Math.PI) / 360) * TRAIN_FILLS.high, wide = Math.tan((o.fov * Math.PI) / 360) * NARROWEST * TRAIN_FILLS.wide;
   return {
-    move(_t, dt, out) {
-      const { x, y, z, yaw } = carAt(trainAt(s.time(), train).s, 1);
-      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 0.5);
-      out.eye.set(x, y + 5.4, z);
-      const a = way + side * 0.28;
-      out.at.set(x + Math.sin(a) * 17, y + 2.8, z + Math.cos(a) * 17);
-      out.fov = 56;
+    move(t, dt, pose) {
+      const time = s.time(), { yaw } = carAt(trainAt(time, train).s, 2), points = outlineOf(time, train);
+      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 1.6);
+      const a = way + o.from + t * 0.02;
+      out.set(Math.sin(a) * Math.cos(o.up), Math.sin(o.up), Math.cos(a) * Math.cos(o.up));
+      side.set(Math.cos(a), 0, -Math.sin(a));
+      over.crossVectors(out, side);
+      box.setFromPoints(points).getCenter(middle);
+      let far = 0;
+      for (const p of points) {
+        p.sub(middle);
+        far = Math.max(far, p.dot(out) + Math.max(Math.abs(p.dot(side)) / wide, Math.abs(p.dot(over)) / high));
+      }
+      pose.eye.copy(middle).addScaledVector(out, far);
+      aboveGround(pose.eye, 2);
+      pose.at.copy(middle);
+      pose.fov = o.fov;
     },
   };
 }
 
-/** Flying along beside the train. `from` is where the camera is, seen from the middle of the train: 0 ahead of it, π / 2 on its left. */
-export function besideTrain(s: Surroundings, train: number, o: { from: number; radius: number; height: number; fov: number }): Rig {
-  let way: number | null = null;
-  return {
-    move(t, dt, out) {
-      const { x, y, z, yaw } = carAt(trainAt(s.time(), train).s, 2);
-      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 1.6);
-      const a = way + o.from + t * 0.02;
-      out.eye.set(x + Math.sin(a) * o.radius, y + o.height, z + Math.cos(a) * o.radius);
-      aboveGround(out.eye, 2);
-      out.at.set(x, y + 1.8, z);
-      out.fov = o.fov;
-    },
-  };
+/** Where to fly from: any side with an open view of the engine, the middle and the end for all of the way, or else null. */
+export function sideOfTrain(s: Surroundings, train: number, o: { up: number; fov: number; seconds: number }): number | null {
+  const now = s.time(), pose: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
+  // Ahead of it, beside it, and behind it. Never right in line with it, where the engine hides the rest.
+  const sides = [0.55, 0.9, 1.25, 1.6, 2, 2.4].flatMap((a) => [a, -a]).map((a) => ({ a: a + (s.random() - 0.5) * 0.2, luck: s.random() - Math.abs(Math.abs(a) - 1) * 0.3 })).sort((p, q) => q.luck - p.luck);
+  const STEP = 0.4, steps = Math.ceil(o.seconds / STEP);
+  let time = now;
+  for (const { a } of sides) {
+    // The very flight that it would be, because it lags behind the train in a bend.
+    const rig = besideTrain({ ...s, time: () => time }, train, { ...o, from: a });
+    const open = Array.from({ length: steps + 1 }, (_, n) => n * STEP).every((t, n) => {
+      time = now + t;
+      rig.move(t, n ? STEP : 0, pose);
+      if (!openAir(s.blockers, pose.eye, 1.5)) return false;
+      if (n % 5 && n < steps) return true;
+      const { s: nose } = trainAt(time, train);
+      return [0, 2, TRAIN_CARS - 1].every((i) => {
+        const { x, y, z } = carAt(nose, i), aim = { x, y: y + 2.6, z };
+        for (let u = 0.1; u < 0.95; u += 0.1) if (groundHeight(aim.x + (pose.eye.x - aim.x) * u, aim.z + (pose.eye.z - aim.z) * u) > aim.y + (pose.eye.y - aim.y) * u) return false;
+        return clearView(s.blockers, pose.eye, aim);
+      });
+    });
+    if (open) return a;
+  }
+  return null;
 }
 
 /** Starts from wherever the camera was and flies into another rig. */

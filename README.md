@@ -81,7 +81,7 @@ No later event can start while a game is on. So whoever walks somewhere in a gam
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
-**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is.
+**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is. During the fight the main camera stays on the beast and on everybody around it (`holds` in its `GameCamera`), and only the second camera goes to single people. The courses round the beast are in `COURSES` in `camera/games/beast.ts`.
 
 ## The Frozen Crown and the cable car
 
@@ -413,6 +413,8 @@ When you change any of it:
 - Gardens, lamps and meadow trees (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
 - `SQUARE` is the paved part without cars.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
+- `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
+- Nobody walks through the picture of a fight: whoever comes between the camera and the fighters fades out, in that picture only. `src/models/people/clearing.ts` has the sums, `clearing` in `director.ts` says for which shots. It works for street fights, mob battles and arena battles.
 - **Wide shots come by themselves** (`src/engine/camera/vistas.ts`): every plot in `plots.ts` that is at least about 17 m from its middle to its edge gets shots from all round it, from far above and on the way from its neighbours, and so does every island in `venues.ts`. They keep clear of whatever stands there now. A flight in `aerials.ts` is only needed for something that should be seen in one special way.
 - Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
 

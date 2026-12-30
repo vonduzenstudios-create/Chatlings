@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONES_GLSL, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { BONES_GLSL, fades, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './tiles';
 
 /**
@@ -107,6 +107,7 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
       return;
     }
+    if (shared.uClear) fades(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <beginnormal_vertex>', `${place}\nvec3 objectNormal = ${people ? 'iTurn * ( bent * ( mTurn * normal ) )' : 'iTurn * ( mTurn * normal )'};
         vFlash = ${people ? 'iBody.y' : '0.'};${people ? STAINED : ''}\n${PAINT}${people ? '' : WEATHER}
@@ -128,7 +129,7 @@ const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.to
       .replace('#include <lights_fragment_end>', LIGHTS)
       .replace('#include <opaque_fragment>', FINISH);
   };
-  m.customProgramCacheKey = () => `fine-${kind}-${depthOnly}`;
+  m.customProgramCacheKey = () => `fine-${kind}-${depthOnly}-${!!shared.uClear}`;
   return m;
 }
 

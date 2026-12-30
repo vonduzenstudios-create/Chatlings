@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
-import { actAt, beastAt, blowOf, END_Z, MONUMENT, START_Z, toWorld, wayLeft, type BeastFacts, type Placed } from '../../games/beast/moves';
+import { actAt, beastAt, blowOf, END_Z, MONUMENT, NORTH, START_Z, toWorld, wayLeft, type BeastFacts, type Placed } from '../../games/beast/moves';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { RAIL_Z } from '../../sim/rail';
 import { clearView } from '../../sim/world';
@@ -8,8 +8,9 @@ import { aboveGround, glide, openAir, type Pose, type Rig, type Surroundings } f
 import type { GameCamera, GamePart, GameWide } from './index';
 
 /**
- * How the beast attack is filmed: always so that you can see how big it is. The camera sits low and looks up,
- * keeps the beast behind whoever it is about, and shakes when a fist comes down.
+ * How the beast attack is filmed. During the fight the main camera stays on the beast, as Matthew asked: it goes round it,
+ * comes closer and backs off again, but always so that the beast and the whole wave of people around it are in the picture.
+ * Whoever gets thrown about is filmed for the second camera, with the beast behind them. Both shake when a fist comes down.
  */
 
 const RISES = 6, ROARED = 9.4;
@@ -161,36 +162,71 @@ function fromTheSide(s: Surroundings, o: { away: number; height: number; ahead: 
   });
 }
 
-function circling(s: Surroundings): Rig {
-  const start = s.random() * Math.PI * 2, turn = (s.random() < 0.5 ? -1 : 1) * 0.07, height = 15 + s.random() * 9;
-  const at = new THREE.Vector3(), goal = new THREE.Vector3();
-  const first = beast(s);
-  at.set(first.x, 5.5, first.z - 2);
-  return shaking(s, {
-    move(t, dt, pose) {
-      const b = beast(s);
-      at.lerp(goal.set(b.x, 5.5, b.z - 2), soft(dt, 0.7));
-      const a = start + turn * t;
-      pose.eye.set(at.x + Math.sin(a) * 36, height, at.z + Math.cos(a) * 36);
-      pose.at.copy(at);
-      pose.fov = 46;
-    },
-  });
+/** How to go round the beast: from how high up in radians, how fast, and how close, from beginning to end. 1 is just far enough off for the beast and the people around it. */
+interface Course { up: number; spin: number; near: readonly [number, number]; /** From which side, in radians from straight ahead of the beast, and how much to either side of that. */ side: number; give: number; /** Metres above the ground of what it looks at. Rather high up, because the health bar covers the top of the picture. */ look: number }
+
+const COURSES = {
+  /** Half way round, closing in or backing off. */
+  round: { up: 0.42, spin: 0.075, near: [1.2, 0.72], side: 0, give: Math.PI, look: 8 },
+  /** From behind the crowd, so that it towers over them. */
+  low: { up: 0.2, spin: 0.045, near: [0.95, 0.7], side: 0, give: 1.3, look: 10 },
+  /** Down on all of the wave. */
+  high: { up: 0.85, spin: 0.055, near: [1.15, 0.95], side: 0, give: Math.PI, look: 5 },
+  /** Over its shoulders, at what it sees: the crowd, and beyond them the town. */
+  back: { up: 0.5, spin: 0.04, near: [0.85, 1.05], side: Math.PI, give: 0.5, look: 6.5 },
+  /** Its head and its back, with whoever is up there. */
+  close: { up: 0.5, spin: 0.09, near: [0.62, 0.55], side: 0, give: 2.4, look: 11 },
+} satisfies Record<string, Course>;
+type CourseId = keyof typeof COURSES;
+
+/** How far from the beast most of the people in the fight are. */
+function reachOf(s: Surroundings, b: Placed): number {
+  const far = s.people.filter((p) => p.inEvent && p.visible).map((p) => Math.hypot(p.x - b.x, p.z - b.z)).sort((x, y) => x - y);
+  return Math.min(36, Math.max(13, far[Math.floor(far.length * 0.8)] ?? 0));
 }
 
-/** Over its shoulders, at what it sees: the crowd, and beyond them the town. */
-function overItsBack(s: Surroundings): Rig {
-  const side = s.random() < 0.5 ? 1 : -1, at = new THREE.Vector3(), eye = new THREE.Vector3(), goal = new THREE.Vector3();
-  const place = (out: THREE.Vector3, z: number, x: number, y: number) => { const b = beast(s), p = toWorld({ ...b, yaw: Math.PI }, x, z); return out.set(p.x, y, p.z); };
-  place(eye, -21, side * 7, 23);
-  place(at, 14, 0, 1);
+/** Round the beast on one of these courses. Of all sides, it starts from one with an open view of it and of the people. */
+function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
+  const { up, spin, side, give, look, near } = COURSES[id], first = beast(s);
+  const [from, to] = id === 'round' && s.random() < 0.5 ? [near[1], near[0]] : near;
+  let reach = reachOf(s, first);
+  const at = new THREE.Vector3(first.x, look, first.z - 2.5), goal = new THREE.Vector3(), eye = new THREE.Vector3();
+  const place = (angle: number, height: number, k: number, out: THREE.Vector3) => {
+    const d = Math.max(27, (reach * 1.4 + 25) * (from + (to - from) * k));
+    out.set(at.x + Math.sin(angle) * Math.cos(height) * d, at.y + Math.sin(height) * d, at.z + Math.cos(angle) * Math.cos(height) * d);
+    aboveGround(out);
+    return out;
+  };
+  const around = s.blockers.filter((b) => b.x1 > first.x - 90 && b.x0 < first.x + 90 && b.z1 > first.z - 90 && b.z0 < first.z + 90);
+  const sees = (b: Placed) => clearView(around, eye, V(b.x, 9, b.z));
+  // A few of the people, from all over the crowd.
+  const some = s.people.filter((p) => p.inEvent && p.visible && p.y < 2).filter((_, i, all) => i % Math.ceil(all.length / 8) === 0);
+  let start = NORTH + side, turn = spin, best = -Infinity;
+  for (let i = 0; i < 12; i++) {
+    const a = NORTH + side + ((i + s.random()) / 6 - 1) * give, way = s.random() < 0.5 ? spin : -spin;
+    // Rather from the front, where its face is and most of the people are.
+    let score = s.random() * 1.2 + 0.8 * Math.cos(a - NORTH - side) + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5;
+    for (const k of [0, 0.5, 1]) {
+      place(a + way * seconds * k, up, k, eye);
+      if (!isOpen(s, eye, 1.5)) score -= 4;
+      if (!sees(first)) score -= 3;
+      score += (1.5 * some.filter((p) => clearView(around, eye, V(p.x, p.y + 1.2, p.z))).length) / Math.max(1, some.length);
+    }
+    if (score > best) [best, start, turn] = [score, a, way];
+  }
+  let over = 0;
   return shaking(s, {
     move(t, dt, pose) {
-      eye.lerp(place(goal, -21 + t * 0.4, side * 7, 23), soft(dt, 0.8));
-      at.lerp(place(goal, 14, 0, 1), soft(dt, 0.8));
-      pose.eye.copy(eye);
+      const b = beast(s), k = Math.min(1, t / seconds), e = k * k * (3 - 2 * k);
+      at.lerp(goal.set(b.x, look, b.z - 2.5), soft(dt, 0.8));
+      reach += (reachOf(s, b) - reach) * soft(dt, 2.5);
+      // Higher up, over whatever would come in between.
+      place(start + turn * t, up + over, e, eye);
+      const free = isOpen(s, eye, 1.2) && sees(b);
+      over = Math.min(1.35 - up, Math.max(0, over + (free ? -0.03 : 0.5) * dt));
+      pose.eye.copy(place(start + turn * t, up + over, e, eye));
       pose.at.copy(at);
-      pose.fov = 50;
+      pose.fov = 46;
     },
   });
 }
@@ -203,17 +239,34 @@ function fromTheSquare(s: Surroundings, seconds: number, low: boolean): Rig {
   return shaking(s, {
     move(t, dt, pose) {
       const b = beast(s), k = Math.min(1, t / seconds);
-      at.lerp(goal.set(b.x, low ? 8.5 : 6.5, b.z - 6), soft(dt, 0.7));
+      at.lerp(goal.set(b.x, 9, b.z - 6), soft(dt, 0.7));
       pose.eye.set(side * (11.5 - k * 1.5), low ? 2.2 + k * 0.8 : 13 - k * 2, MONUMENT.z - (low ? 9.5 : 13));
       pose.at.copy(at).x += side * 1.2;
       const d = pose.eye.distanceTo(at);
-      pose.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(13 / d)), 26, 56);
+      pose.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((low ? 13 : 17) / d)), 26, 60);
     },
   });
 }
 
 const all = (g: GameStatus) => (g.entered === 1 ? 'one of you' : `${g.entered.toLocaleString('en')} people`);
 const toGo = (s: Surroundings) => Math.ceil(wayLeft(beast(s).z));
+
+/** The course before this one, so that no two in a row look alike. */
+let last: CourseId | 'square' | null = null;
+
+/** In turn how far it still has to go, and what is happening to one of the players down there. */
+function whatHappens(s: Surroundings): (g: GameStatus) => string {
+  const WAY = 3, SOMEBODY = 3.2;
+  let until = s.time() + WAY, about = '';
+  return (g) => {
+    const now = s.time();
+    if (now >= until) {
+      about = about ? '' : g.spots.find((o) => s.people[o.subjects[0]].player && !o.title)?.caption ?? '';
+      until = now + (about ? SOMEBODY : WAY);
+    }
+    return about || `The beast is ${toGo(s)} metres from the monument`;
+  };
+}
 
 export const BEAST_CAMERA: GameCamera = {
   meets: { eye: V(5.5, 3.4, 38.8), at: V(0, 1.2, 52), place: 'The beach' },
@@ -266,12 +319,20 @@ export const BEAST_CAMERA: GameCamera = {
     }
   },
 
-  wide(g, s): GameWide {
+  holds: true,
+
+  wide(g, s, news): GameWide {
     latest = g;
-    const { z } = beast(s), roll = s.random();
-    const near = 1 - wayLeft(z) / (START_Z - END_Z);
-    const rig = roll < 0.25 + near * 0.3 ? fromTheSquare(s, 8, false) : roll < 0.7 ? circling(s) : overItsBack(s);
-    return { rig, seconds: 6 + s.random() * 1.5, place: placeOf(z), tagRange: 34, caption: () => `The beast is ${toGo(s)} metres from the monument` };
+    const { z } = beast(s), near = 1 - wayLeft(z) / (START_Z - END_Z), seconds = 9 + s.random() * 3;
+    const shot = (rig: Rig): GameWide => ({ rig, seconds, place: placeOf(z), tagRange: 60, caption: whatHappens(s) });
+    if (news?.kind === 'charge') return shot(fromTheSquare(s, 5, false));
+    if (news?.kind === 'train') return shot(fromTheSide(s, { away: 27, height: 7, ahead: beast(s).z - RAIL_Z + 9, fov: 50, look: 5 }));
+    if (news?.kind === 'rider') return shot(roundTheBeast(s, 'close', seconds));
+    const chances: [CourseId | 'square', number][] = [['round', 4], ['low', 2], ['high', 1.5], ['back', 1.5], ['close', 1], ['square', near * 3]];
+    const open = chances.filter(([id]) => id !== last);
+    let luck = s.random() * open.reduce((sum, [, n]) => sum + n, 0);
+    const id = (last = (open.find(([, n]) => (luck -= n) < 0) ?? open[0])[0]);
+    return shot(id === 'square' ? fromTheSquare(s, seconds, false) : roundTheBeast(s, id, seconds));
   },
 
   spot(spot: GameSpot, g, s) {
