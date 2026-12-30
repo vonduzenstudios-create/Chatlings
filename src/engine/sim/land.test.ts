@@ -33,7 +33,9 @@ describe('places out of town', () => {
     const from = world.spots.square[0].node;
     const lanes = new Lanes(world.nodes, new Ground(world));
     for (const { plot } of PLACES) {
-      expect(world.spots[plot.place].length, plot.place).toBeGreaterThan(0);
+      // At the roost people only wait for a ray, so it has a stop instead of places to stand.
+      if (plot.place === 'roost') expect(lanes.path([{ node: from, cost: 0 }], world.stops.roost).length).toBeGreaterThan(1);
+      else expect(world.spots[plot.place].length, plot.place).toBeGreaterThan(0);
       for (const s of world.spots[plot.place]) expect(lanes.path([{ node: from, cost: 0 }], s.node).length, plot.place).toBeGreaterThan(1);
     }
     expect(lanes.path([{ node: from, cost: 0 }], world.boardingHouse).length).toBeGreaterThan(1);

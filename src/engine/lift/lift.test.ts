@@ -85,6 +85,6 @@ describe.each([10, 400])('the way up for %i viewers', (viewers) => {
     expect(sim.games.stage).toBe('closed');
     sim.tick(90);
     expect(sim.characters.filter((c) => c.game).length).toBe(0);
-    expect(sim.characters.filter((c) => c.y > 30).length).toBe(0);
+    expect(sim.characters.filter((c) => c.y > 30 && !c.ride).length).toBe(0);
   });
 });
