@@ -9,6 +9,7 @@ import { HAT, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, ty
 import type { Lod, Sculpt } from '../kit/sculpt';
 import { farBody, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
+import { CREW } from './crew';
 import { NO_CLEARING } from './clearing';
 import { cutFor, seat } from './fit';
 import { BODIES, BUILDS, HEADS, HEIGHTS, withFeatures, type HeadId } from './looks';
@@ -162,6 +163,7 @@ export class PeopleCrowd implements Crowd {
     const looks: FigureLook[] = HEADS.map((head) => ({ appearance: { ...plain, head }, gear: none }));
     for (const slot of SLOTS) for (const id of Object.keys(SHAPES[slot]) as ItemId[]) looks.push({ appearance: plain, gear: { ...none, [slot]: id } });
     for (const tool of ['fishing-rod', 'crate', 'phone', 'cardboard-box', 'medic-bag', 'paint-gun', 'paint-splat', 'skateboard'] as const) looks.push({ appearance: plain, gear: none, tool });
+    looks.push({ appearance: plain, gear: none, crew: true });
     for (const pack of [...GOODS_IDS, 'blanket'] as const) looks.push({ appearance: plain, gear: none, pack });
     for (const slung of Object.keys(SLUNG) as ItemId[]) looks.push({ appearance: plain, gear: none, slung });
     // Every way that a hat can press on everybody's hair.
@@ -225,6 +227,9 @@ export class PeopleCrowd implements Crowd {
     this.place.touch(i);
   }
 
+  /** Changes how much of someone has come apart, 0 to 1. It shares a number with the flash, which stops at 1. */
+  setGone(i: number, share: number) { this.setFlash(i, share > 0 ? GONE + Math.min(1, share) : 0); }
+
   /** Changes how much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number) {
     // On a ride this number says how they are tilted, see setTransform.
@@ -234,10 +239,14 @@ export class PeopleCrowd implements Crowd {
     this.place.touch(i);
   }
 
+  /** Changes how much of someone is stone, 0 to 1, from the feet up. Nobody is in tomato at the same time, so the two share a number. */
+  setStone(i: number, stone: number) { this.setStain(i, stone > 0 ? 1 + Math.max(0.01, Math.min(1, stone)) : 0); }
+
   private dress(i: number, look: FigureLook): Outfit {
     const { appearance: a, gear, tool } = look;
     const head = (HEADS as readonly string[]).includes(a.head) ? (a.head as HeadId) : HEADS[0];
-    const fit = fitOf(head), cut = cutFor(gear.hat, fit);
+    const crew = look.crew && tool !== 'cardboard-box', topping = crew ? 'chef-hat' : gear.hat;
+    const fit = fitOf(head), cut = cutFor(topping, fit);
     const parts: Part[] = [this.fetched(`face_${head}`), this.fetched('hands')];
     if (cut) parts.push(this.fetched(`hair_${head}_${cut}`));
 
@@ -253,6 +262,7 @@ export class PeopleCrowd implements Crowd {
     for (const slot of SLOTS) {
       if (slot === 'held' || (boxed && slot !== 'feet' && slot !== 'legs')) continue;
       // A trade pack goes where their own bag or cape would be.
+      if (slot === 'hat' && crew) { const toque = this.made('crew_hat', CREW.hat, 'hat'); parts.push(toque, this.made('crew_apron', CREW.apron)); far.push(toque); continue; }
       const item = slot === 'back' && look.pack ? this.made(`pack_${look.pack}`, PACKS[look.pack]) : worn(slot);
       if (item) parts.push(item);
       else if (slot === 'top' && gear.legs && WAISTS.has(gear.legs)) parts.push(this.fetched('tucked_top'));
@@ -270,7 +280,7 @@ export class PeopleCrowd implements Crowd {
     }
 
     // Beside each colour lies a number that says how their hat sits.
-    const hat = gear.hat ? seat(gear.hat, fit) : [];
+    const hat = topping ? seat(topping, fit) : [];
     const paint = (cell: number, hex: string | number) => { colour.set(hex); this.look.set(i, cell, colour.r, colour.g, colour.b, hat[cell] ?? 0); };
     paint(0, a.skin);
     paint(1, a.hairColor);
@@ -392,11 +402,12 @@ export class PeopleCrowd implements Crowd {
       const { outfit } = p, clip = CLIPS[p.clip];
       const inHand = this.inHand(outfit, p.clip);
       inHand?.batch(level)?.push(i);
-      // Shadows come from a simpler shape. Nobody can tell, and it halves the work.
-      if (level < 2) {
+      // Shadows come from a simpler shape. Nobody can tell, and it halves the work. Whoever comes apart has lost theirs half-way.
+      const solid = d[this.place.offset(i, 2) + 1] < GONE + 0.45;
+      if (solid && level < 2) {
         for (const q of outfit.solid) q.shade(2)?.push(i);
         inHand?.shade(2)?.push(i);
-      } else if (dist < SHADOWS) {
+      } else if (solid && dist < SHADOWS) {
         if (!outfit.boxed) far.shade(3)?.push(i);
         for (const q of outfit.far) q.shade(3)?.push(i);
         inHand?.shade(3)?.push(i);
@@ -444,6 +455,8 @@ function* make(parts: (Part | null)[], seen: Level[], shadow: Level[]) {
   }
 }
 
+/** From here on the flash says how much of somebody is gone. The shaders know it too, see DISSOLVE. */
+const GONE = 2;
 const size = (sizes: Record<string, number>, id: string, otherwise: number) => sizes[id] ?? otherwise;
 
 /** Row of the animation texture for a clip at a time. */

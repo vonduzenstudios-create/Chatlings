@@ -156,7 +156,7 @@ if ( int( aMat.z + .5 ) == ${HAT} ) {
 export const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
 vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and either how much tomato is on them (0 to 1) or how they are tilted (4096 and up)
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and one of three things: how much tomato is on them (0 to 1), 1 plus how much of them is stone (over 1, up to 2), or how they are tilted (4096 and up)
 mat4x3 skin;
 {
   #ifdef FAR
@@ -298,12 +298,27 @@ uniform float uNight;
 
 /** Splats stay where they are on the body, however it moves, and are different for everybody. Eyes and mouths stay clear. */
 export const STAINED = /* glsl */ `
-{ int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), ( b >= 16 && b <= 18 ) || iBody.w > 2. ? 0. : iBody.w ); }`;
+{ int b = int( aBone.x + .5 ); vStain = vec4( position + vec3( fract( aInst * .618 ) * 40., 0., 0. ), iBody.w > 2. || ( b >= 16 && b <= 18 && iBody.w <= 1. ) ? 0. : iBody.w ); }`;
 
-/** Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1. */
+/**
+ * Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1.
+ * Over 1 it is stone instead, which climbs from the feet to the hat with a glowing edge. Sets `petrified`, from 0 to 1.
+ */
 export const SPLATS = /* glsl */ `
-float pulp = 0.;
-if ( vStain.w > .01 ) {
+float pulp = 0., petrified = 0.;
+if ( vStain.w > 1.001 ) {
+  vec3 at = vStain.xyz;
+  float wavy = .05 * sin( at.x * 23. + at.z * 11. ) + .035 * sin( at.z * 37. - at.x * 13. );
+  float line = ( vStain.w - 1. ) * 2.35 - .1 + wavy * step( vStain.w, 1.98 );
+  petrified = 1. - smoothstep( line - .03, line, at.y );
+  float grain = fract( sin( dot( floor( at * 95. ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5453 );
+  float cloud = sin( at.x * 9. + sin( at.y * 13. ) * 1.4 ) * sin( at.y * 8. + at.z * 11. );
+  float crack = 1. - smoothstep( .0, .05, abs( sin( at.y * 7. + sin( at.x * 13. + at.z * 9. ) * 1.7 ) * sin( at.x * 11. - at.y * 5. + 1.3 ) ) );
+  float light = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) );
+  vec3 rock = vec3( .36, .365, .35 ) * ( .62 + .62 * sqrt( light ) ) * ( .9 + .16 * grain + .1 * cloud ) * ( 1. - .3 * crack );
+  float edge = ( 1. - smoothstep( .0, .09, abs( at.y - line ) ) ) * step( vStain.w, 1.98 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, rock, petrified ) + vec3( .35, .9, .12 ) * edge;
+} else if ( vStain.w > .01 ) {
   vec3 at = vStain.xyz * vec3( 5.2, 5.2, 5.2 ), cell = floor( at - .5 );
   float seeds = 0., thick = 0.;
   for ( int i = 0; i < 8; i++ ) {
@@ -325,6 +340,20 @@ if ( vStain.w > .01 ) {
 }
 `;
 
+/** People who died in an event come apart into small cubes with a glowing edge. How much of them is gone is in the flash, from 2 up to 3. Sets `ember`, for the glow. */
+export const DISSOLVE = /* glsl */ `
+float ember = 0.;
+if ( vFlash > 1.9 ) {
+  float gone = vFlash - 2.;
+  vec3 fine = floor( vStain.xyz * 30. ), rough = floor( vStain.xyz * 7. );
+  float goes = .04 + .5 * fract( sin( dot( fine, vec3( 12.71, 31.17, 7.47 ) ) ) * 4375.85 ) + .46 * fract( sin( dot( rough, vec3( 26.95, 18.33, 24.61 ) ) ) * 4375.85 );
+  if ( goes < gone ) discard;
+  ember = max( min( .35, gone * 1.2 ), ( 1. - smoothstep( .02, .16, goes - gone ) ) * smoothstep( 0., .1, gone ) );
+}
+`;
+/** The glow of it, over whatever light falls on them. */
+export const EMBER = 'outgoingLight = vFlash > 1.9 ? mix( outgoingLight, vec3( .1, .85, 1.1 ), ember ) : mix( outgoingLight, vec3( 1. ), vFlash );';
+
 /** Snow settles on whatever faces up, and rain makes things darker and shinier. Windows and lamps stay clear. */
 export const WEATHER = /* glsl */ `
 vSnow = -1.;
@@ -344,7 +373,7 @@ const FINISH = (kind: Kind) => /* glsl */ `
   float day = 1. - uNight * .8;
   vec3 sky = mix( vec3( .32, .3, .27 ), vec3( .95, 1.02, 1.1 ), smoothstep( -.15, .5, up ) );
   outgoingLight += vPaint.a * diffuseColor.rgb * sky * day * .75;
-  ${kind === 'people' ? 'outgoingLight += diffuseColor.rgb * pow( 1. - saturate( dot( normal, V ) ), 3. ) * .35 * day;\n  outgoingLight = mix( outgoingLight, vec3( 1. ), vFlash );' : ''}
+  ${kind === 'people' ? 'outgoingLight += diffuseColor.rgb * pow( 1. - saturate( dot( normal, V ) ), 3. ) * .35 * day;\n  ' + EMBER : ''}
 }
 #include <opaque_fragment>
 `;
@@ -379,7 +408,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
     sh.fragmentShader =
       FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : 'varying vec4 vStain;\n') +
       sh.fragmentShader
-        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}`)
+        .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}${DISSOLVE}`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix( roughness, .28, ${kind === 'people' ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} );`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));

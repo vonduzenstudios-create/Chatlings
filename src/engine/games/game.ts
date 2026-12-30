@@ -17,21 +17,24 @@ import type { World } from '../sim/world';
  * No three.js in here. The cameras of a game are in camera/games, its scenery and effects in view/games.
  */
 
-export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon' | 'skate';
+export type GameId = 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'race' | 'paintball' | 'bulls' | 'gauntlet' | 'tomato' | 'statues' | 'pull' | 'triathlon' | 'skate' | 'cookoff';
 
 /** `box-sneeze` is the same sneeze under a cardboard box. `statue` is frozen in some silly position. */
 export type GamePose = 'count' | 'sneeze' | 'box-sneeze' | 'found' | 'net' | 'statue' | 'aim' | 'fire' | 'hands-up'
   /** In the triathlon. `crawl` is swimming fast, and `no-hands` is on a bike in the air. */
-  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike';
+  | 'dive' | 'crawl' | 'pedal' | 'no-hands' | 'push-bike'
+  /** In the cook-off: chopping, running with a dish, and showing it to the chef. */
+  | 'dice' | 'serve' | 'present';
 
 /** Someone in a game. While this exists, the game decides where they are; their life in town waits for them. */
 export interface Player {
   c: Character;
   /**
    * The runner moves people while they are on their way there or back. The game moves whoever is `playing`. `dropping` is on the
-   * last stretch after the start: down from the sky, or off a bus and running, which can take many seconds.
+   * last stretch after the start: down from the sky, or off a bus and running, which can take many seconds. Whoever is `dead`
+   * lies there, comes apart and is gone, and the game has nothing more to do with them. See `die` below.
    */
-  task: 'coming' | 'waiting' | 'dropping' | 'playing' | 'leaving' | 'returning';
+  task: 'coming' | 'waiting' | 'dropping' | 'playing' | 'dead' | 'leaving' | 'returning';
   /** When they began this task. */
   since: number;
   /** Where they gather. */
@@ -52,6 +55,10 @@ export interface Player {
   shot?: Shot | null;
   /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
   stain?: number;
+  /** 0 to 1: how much of them has turned to stone. Left out, nothing. */
+  stone?: number;
+  /** In a cook's hat and apron of this team. See TEAMS in paintball/field.ts. Anything beyond them is white. */
+  crew?: number | null;
   /** In a paintball team: which one, and the team whose paint is on them once they have been hit. See TEAMS in paintball/field.ts. */
   paint?: { team: number; by: number | null } | null;
   /** Their bike in the triathlon. */
@@ -60,6 +67,8 @@ export interface Player {
   board?: boolean;
   /** 0 to 1, for a bar over their head. */
   health: number | null;
+  /** Game time that they begin to come apart, once they are dead. */
+  fadesAt?: number;
   /** On their way by bus, to a game out of town or back. */
   bus?: BusRide | null;
   /** The same by cable car. */
@@ -119,6 +128,12 @@ export interface GameHost {
   wayTo(c: Character, node: number): number;
   /** Puts someone down somewhere, right away. */
   put(p: Player, x: number, y: number, z: number, heading?: number): void;
+  /**
+   * This player is dead: they stay as they are, in the pose and the place they have now, lie there for some seconds and then come
+   * apart, with little lights rising from them. When the game is over they are back in front of the clinic. From here on the game leaves
+   * them alone. They keep their place in the result. Call it once the body has come to rest. Whoever can't be seen just stays away until the end.
+   */
+  die(p: Player, lies?: number): void;
   /** Gives somebody back to the town before the game is over, from where they are standing now. */
   letGo(p: Player): void;
   /** Has one more resident come and join in, if there is one to spare. They get there on a beam of light, and `add` is called for them. */

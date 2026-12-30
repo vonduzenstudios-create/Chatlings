@@ -29,8 +29,10 @@ const SOUNDS: Record<OneShot, string> = {
   wheelThud: 'The cheese lands', wheelHit: 'The cheese meets somebody', wheelTopples: 'The cheese falls over', trapSnap: 'The giant mousetrap goes off',
   splat: 'A tomato lands', pour: 'A load of tomatoes', giantSplat: 'The giant tomato bursts', skid: 'A lorry skids', backsUp: 'A lorry reverses', geyser: 'The fountain washes the square',
   paintGun: 'A paint gun', paintHit: 'Paint on somebody', paintMiss: 'Paint on a wall', paintPop: 'A team gets its color', airHorn: 'The horn at the start of paintball', heave: 'One end of the rope pulls', squelch: 'Somebody lands at the bottom of the canyon', mudSplash: 'The first of a round lands down there',
+  snakes: 'The chef’s snakes hiss', glare: 'The chef glares', petrified: 'Somebody turns to stone', crumbles: 'Stone falls off the chef', lid: 'The giant lid opens', shouts: 'The chef has a word with everybody', serviceBell: 'A dish is ready',
   boardLands: 'A skateboard lands', boardClatter: 'A skateboard on its own', tapCreak: 'Somebody turns the giant tap', gurgle: 'The pool runs out', pipePop: 'Out of the overflow', foamPlop: 'Into the foam', verdict: 'A duck gives its mark',
   cannon: 'Cannon', smash: 'A cannonball hits', shipBell: 'Ship’s bell', timbers: 'A ship creaks', sail: 'A sail fills', slipway: 'A new ship slides into the water', armSlam: 'The kraken slams the deck', krakenCall: 'The kraken calls', krakenHurt: 'The kraken loses an arm', krakenSinks: 'The kraken gives up',
+  comeApart: 'Whoever died in an event comes apart', comeTogether: 'And is put together again at the clinic',
   neck: 'The scarecrow turns its head', caw: 'Crow',
   tailSlap: 'The whale’s tail comes down', bikeBell: 'Bicycle bell', clatter: 'A bike lands on the heap',
   screams: 'A whole train screams', scream: 'One or two scream', bars: 'Safety bars', airBrakes: 'Rollercoaster brakes',
@@ -179,7 +181,7 @@ document.querySelector('#sounds')!.append(
   make('div', { className: 'score' }, canvas, make('div', {}, title, stop)),
   section('Town by day', 'Picked at random, with a short rest between two tunes.', false, tunes('day')),
   section('Town by night', 'Slower and softer, from dusk until dawn.', false, tunes('night')),
-  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, statues, the tug of war, the big shred, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'statues', 'pull', 'skate', 'arena', 'brawl')),
+  section('Events', 'These go round for as long as the event lasts: the fishing derby, the dojo contest, the market rush, the gold rush, the timber contest, hide and seek, the beast, the cheese roll, thin ice, musical chairs, statues, the tug of war, the big shred, the cook-off, the arena and street fights.', false, tunes('derby', 'dojo', 'market', 'gold-rush', 'timber', 'hide', 'beast', 'cheese', 'ice', 'chairs', 'statues', 'pull', 'skate', 'cookoff', 'arena', 'brawl')),
   section('Fanfares', 'A few notes for one moment.', false, keys(FANFARES).map((id) => {
     const button = make('button', { type: 'button', ariaPressed: 'false' }, FANFARES[id]);
     button.onclick = () => perform(FANFARES[id], button, () => arrangeStinger(id));

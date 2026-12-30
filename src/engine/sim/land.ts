@@ -1,6 +1,7 @@
 import { GROUNDS } from '../arena/venues';
 import { EAST_COAST, farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
+import { KITCHEN } from '../games/cookoff/kitchen';
 import { RING } from '../games/bulls/ring';
 import { cheeseMountain } from './cheeseHill';
 import { crownAt } from './crown';
@@ -28,7 +29,7 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const noise = (x: number, z: number) =>
   (Math.sin(x * 0.061 + 1.7) * Math.cos(z * 0.053 - 0.6) + Math.sin(x * 0.023 - z * 0.031) + 0.5 * Math.sin(x * 0.19 + z * 0.13)) / 2.5;
 
-interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height people walk on. */ y: number; /** How far it takes to meet the land around it. */ edge: number }
+interface Flat { x0: number; x1: number; z0: number; z1: number; /** Height people walk on. */ y: number; /** How far it takes to meet the land around it. */ edge: number; /** Only what is within this many metres of the middle of it, round. */ r?: number }
 
 const onItsOwn = ({ x, z, w, d, y }: Plot, edge: number): Flat => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, edge });
 
@@ -50,6 +51,9 @@ const FLATS: Flat[] = [
   CROWS,
   // With room for the bus in front of the gate.
   { x0: PLOTS.splatter.x - PLOTS.splatter.w / 2, x1: PLOTS.splatter.x + PLOTS.splatter.w / 2, z0: PLOTS.splatter.z - PLOTS.splatter.d / 2, z1: 22, y: 0, edge: 24 },
+  // The Gorgon's Kitchen lies in a round bowl in the hills, with a yard in front.
+  { x0: KITCHEN.x, x1: KITCHEN.x, z0: KITCHEN.z, z1: KITCHEN.z, y: 0, edge: 17, r: KITCHEN.rim + 5 },
+  { x0: KITCHEN.x - 26, x1: KITCHEN.x + 26, z0: KITCHEN.z, z1: 30, y: 0, edge: 14 },
   onItsOwn(PLOTS.bikeyard, 6),
   { x0: 90, x1: 146, z0: -66, z1: 14, y: 0, edge: 26 },
   { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: -60, y: 0, edge: 30 },
@@ -63,7 +67,7 @@ const PEAKS: [x: number, z: number, h: number, r: number][] = [
   [-478, -120, 66, 100], [-420, -262, 50, 96], [-330, -300, 38, 84],
 ];
 
-const outside = (f: Flat, x: number, z: number) => Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
+const outside = (f: Flat, x: number, z: number) => f.r ? Math.max(0, Math.hypot(x - (f.x0 + f.x1) / 2, z - (f.z0 + f.z1) / 2) - f.r) : Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
 
 /** The mountains, before anything was built on them. */
 function mountains(x: number, z: number): number {

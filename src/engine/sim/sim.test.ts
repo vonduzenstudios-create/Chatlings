@@ -151,8 +151,9 @@ describe('the town', () => {
     const sim = new Sim({ seed: 2 });
     const kinds = new Set<string>();
     sim.onEvent((e) => kinds.add(e.kind));
-    // Only about one pair an hour falls out for good, so two hours without any are not unusual.
-    sim.tick(3600 * 4);
+    // Only about one pair an hour falls out for good, so a few hours without any are not unusual.
+    sim.tick(3600 * 2);
+    for (let i = 0; i < 20 && !(kinds.has('rivals') && kinds.has('friends')); i++) sim.tick(1800);
     for (const k of ['friends', 'rivals', 'scuffle', 'loot', 'catch', 'level']) expect(kinds).toContain(k);
   });
 

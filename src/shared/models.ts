@@ -145,12 +145,19 @@ export type Clip =
    * ends as `aim`. `hands-up` walks off the field with both arms up, 2.3 m/s at speed 1.
    */
   | 'aim' | 'fire' | 'hands-up'
+  /**
+   * The cook-off. `dice` chops at a table 0.82 m high in front of them. `serve` runs with a dish held high, 3.3 m/s at speed 1, and
+   * `present` holds one out with both hands. The knife and the dish come by themselves.
+   */
+  | 'dice' | 'serve' | 'present'
   /** Both arms up towards something floating overhead. For showing off a find. */
   | 'show-off';
 
 export interface FigureLook {
   appearance: Appearance;
   gear: Gear;
+  /** In a cook's apron, and a tall hat in the colour of `topColor`, instead of any hat of their own. */
+  crew?: boolean;
   /** The trade pack on their back, over whatever they wear there. */
   pack?: GoodsId | 'blanket' | null;
   /** A weapon that is put away where it can be seen, on the hip or the back. See SLUNG in items.ts. */
@@ -187,8 +194,12 @@ export interface Crowd {
   playing(i: number): { clip: Clip; time: number } | null;
   /** Flashes someone white, 0 to 1, as when a blow lands. */
   setFlash(i: number, flash: number): void;
+  /** How much of someone has come apart into nothing, 0 to 1. Takes the place of the flash for as long as it lasts. */
+  setGone(i: number, share: number): void;
   /** How much tomato is on someone, 0 to 1. */
   setStain(i: number, stain: number): void;
+  /** How much of someone has turned to stone, 0 to 1, from the feet up. */
+  setStone(i: number, stone: number): void;
   update(dt: number): void;
   /** Whoever stands in the clearing isn't drawn for this camera. */
   prepare(camera: Camera, pixels?: number, clearing?: Clearing): void;

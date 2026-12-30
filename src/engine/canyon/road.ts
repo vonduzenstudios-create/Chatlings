@@ -7,9 +7,10 @@ type At = readonly [x: number, z: number, y?: number];
 const TOP = 64;
 /** Where the buses stand, nose to tail, facing the arch. */
 export const CANYON_STAND = { x: -717, z: -66, y: TOP };
-/** West along the coast past the Gorgon's Kitchen, in the lane that its buses leave free, and up the ridge to the stand. */
-export const PAST_KITCHEN: At[] = [[-343, 31.5], [-352, 37], [-366, 40.4], [-385, 41.4], [-420, 41.2], [-450, 41.4]];
-export const UP_TO_CANYON: At[] = [[-464, 40, 0], [-480, 37, 3], [-505, 32, 9.4], [-532, 26, 16.2], [-560, 19, 23.2], [-588, 10, 30.4], [-614, -2, 37.4], [-634, -16, 43.4], [-650, -31, 49], [-661, -45, 53.6], [-668, -56, 57.6], [-675, -63.4, 60.8], [-684, -66, TOP], [-688, -66, TOP]];
+/** On from the stand of the Gorgon's Kitchen, where its own buses turn back, and up the ridge to the stand. */
+export const UP_TO_CANYON: At[] = [[-458, 32.8, 0], [-470, 32.6, 0], [-481, 32.4, 1.6], [-505, 30.6, 8], [-532, 25.6, 15.4], [-560, 19, 23], [-588, 10, 30.4], [-614, -2, 37.4], [-634, -16, 43.4], [-650, -31, 49], [-661, -45, 53.6], [-668, -56, 57.6], [-675, -63.4, 60.8], [-684, -66, TOP], [-688, -66, TOP]];
 /** Round in front of the arch, and back to the way they came up. */
 export const FROM_CANYON: At[] = [[-725, -64, TOP], [-728.5, -56, TOP], [-724, -48, TOP], [-713, -45, TOP], [-700, -45, 63.4], [-688, -43, 60.8], [-675, -36, 55.4], [-664, -27, 51.6], [-652, -17, 47.6]];
-export const CANYON_ROAD = new Curve([PAST_KITCHEN.at(-1)!, ...UP_TO_CANYON].map(([x, z, y = 0]) => ({ x, y, z })));
+/** The same road down, and then into the lane along the beach. */
+export const DOWN_FROM_CANYON: At[] = [...UP_TO_CANYON.slice(3, 9).reverse(), [-486, 33.4, 2.8], [-470, 38.4, 0], [-460, 41, 0]];
+export const CANYON_ROAD = new Curve(UP_TO_CANYON.map(([x, z, y = 0]) => ({ x, y, z })));

@@ -85,6 +85,15 @@ A game that the whole town wins or loses together sets `together` in its result,
 
 **The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is. During the fight the main camera stays on the beast and on everybody around it (`holds` in its `GameCamera`), and only the second camera goes to single people. The courses round the beast are in `COURSES` in `camera/games/beast.ts`.
 
+## Dying in events
+
+Matthew: "In any game where players die they should kind of fade away and digital particles rise from their corpse. After an event they all spawn at the hospital."
+
+- There is one way to die, for every event. A game calls `host.die(player)` once the body lies still, and from then on leaves that player alone. The body lies there for a moment and comes apart, little square lights rise from it, and that player is gone until the end. They keep their place in the result, and it costs them nothing. The battles in `src/engine/arena` do the same in `knockOut`.
+- When the event is over, everybody who died in it comes back in front of the clinic, medals first and players before residents where they tied (`src/engine/heal/fallen.ts`). They use the open ground round its gate, never the road, and nobody comes back where somebody stands. A thousand people take about half a minute. The main camera goes there first (`reviveShot` in `director.ts`), and then to the medals.
+- People die in the arena battles (`!arena`, `!melee`, `!duel`), in paintball, in the bull run when they are tossed or trip, in statues when they are caught for the second time, and in the tug of war when they fall into the canyon. They don't in the other events: they swim out, sit in the pulp, fall down a trapdoor or wait for a medic. Street fights have nothing to do with this.
+- What the page needs is in `Person.fade`: when it began, and whether they come or go. `DISSOLVE` in `src/models/kit/material.ts` takes the body apart. It reads how far it is from the number that also holds the white flash, which goes from 0 to 1 for a flash and from 2 to 3 for this. The lights are in `view/departed.ts`: one draw call for up to 1,024 people at a time, all worked out on the graphics card.
+
 ## The Frozen Crown and the cable car
 
 A crater lake in the mountains, frozen all year, in a ring of ice spires up to 40 m tall, with an ice palace, a frozen waterfall and stands. At night the ice glows, and there are northern lights over the palace. It never rains up there, only snows.
@@ -116,7 +125,7 @@ The course lies inside **the Sea Fortress**: a gate with a drawbridge, towers in
 There are three battles, on two islands that are always there. `!arena` is a battle royale on Last Laugh Island, far out in the south-west. `!melee`, the Grand Melee, is a free-for-all in the Colosseum, and `!duel`, the Duel Cup, is a tournament there on Arena Island. How a battle goes at a place is a `Venue` in `src/engine/arena/venues.ts`: the ground, how large the field is, where people land, the weapons, the pace of the storm or that there is none, and how long everybody runs for a weapon first. The event line in `sim/events.ts` names the venue. For a battle somewhere else, add an entry to `VENUES` with its own `Grounds`. The height of the ground, the shadows, the sound and the cameras follow from that; its opening shots go in `camera/arenaShots.ts`.
 
 - Those who enter walk to the town square. The airship leaves its mast on Arena Island's shore, and is over the square before the countdown ends. Everybody goes up by rope, rides over the sea, and jumps with a parachute. Whoever can't be at the square in time comes up under balloons.
-- Whoever is knocked out leaves under balloons and lands in town by parachute.
+- Whoever is knocked out dies, and is back at the clinic when the battle is over (see "Dying in events"). Only the winner goes home under balloons.
 - Nobody has a mob with them. One that is out when its owner is called goes back into its orb.
 - From lift-off to the end a battle has 315 seconds, or the next event would have to wait. The tests check it.
 - Where the airship is follows from its current trip and the time alone (`airshipAt` in `airship.ts`), so the simulation, the cameras and the drawing agree. The times are `ARENA_TIMING` and `SHIP` in `battle.ts`, unless the venue has its own (`takes`, `crossing`).
@@ -223,7 +232,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### Statues
 
-`!statues`: a giant scarecrow stands in the Harvest Cathedral with its back to everybody, and they creep up on it. When it looks round they freeze, and so does the audience. Whoever moves is thrown back to the start, and the second time through an arch into the side aisle and out. The first to touch it wins.
+`!statues`: a giant scarecrow stands in the Harvest Cathedral with its back to everybody, and they creep up on it. When it looks round they freeze, and so does the audience. Whoever moves is thrown back to the start, and the second time through an arch into the side aisle, which kills them (see "Dying in events"). The first to touch it wins.
 
 - The Harvest Cathedral (`src/engine/sim/crowField.ts`) is a ruin on Crow Field, off the coast road in the west, there all year with the scarecrow in it. Everybody walks there; only those who can't make it in time come down from the sky. Places in it are metres from the starting line (`s`) and metres to the right of its middle (`u`). The field that the game is played on ends at the hedges between the pillars (`half`).
 - It is put together in `src/engine/sim/places/crowField.ts` from bays of 9 m. The two strings in `BAYS` say what is left of each bay on either side: whole, one half, or gone. The pieces are in `src/models/world/cathedral.ts`.
@@ -235,7 +244,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The bull run
 
-`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and up a lane to the Bullring. People get tossed, trip, dive into bushes and climb lamp posts. The last few burst into a full ring with the herd behind them, and run round and round in it until only the winner is left.
+`!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and up a lane to the Bullring. People get tossed, trip, dive into bushes and climb lamp posts. Those who are tossed or trip die (see "Dying in events"), and the others look on. The last few burst into a full ring with the herd behind them, and run round and round in it until only the winner is left.
 
 - `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall. The route ends in circles round the ring: from `LOOP` on, every `ROUND` metres is one more time round.
 - `ring.ts` says where everything in the Bullring is: the sand, the fence, the alley behind it, the seats, the gate with the giant bull on it, and what a camera can't look through. `src/engine/sim/places/bullring.ts` puts it up, and `src/models/world/bullring.ts` has its two models: one slice of the ring, and the gate.
@@ -255,13 +264,13 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 ### The tug of war
 
-`!pull`: the town splits into two sides on one enormous rope that goes from one edge of So Long Canyon to the other, 64 m above a river. Best of three. The rope goes back and forth all the time, and whoever runs out of ground under their feet goes over the edge and is out for good, on either side. A few hang on to the rope with nothing below them, until they lose their grip or are swung back. A side has lost the round once the front third of its rows has gone, and the deciding round takes everybody who is left. The whole winning side shares the prizes, those who fell earlier too, and the strongest one still standing runs to the edge for the camera.
+`!pull`: the town splits into two sides on one enormous rope that goes from one edge of So Long Canyon to the other, 64 m above a river. Best of three. The rope goes back and forth all the time, and whoever runs out of ground under their feet goes over the edge and dies at the bottom (see "Dying in events"), on either side. A few hang on to the rope with nothing below them, until they lose their grip or are swung back. A side has lost the round once the front third of its rows has gone, and the deciding round takes everybody who is left. The whole winning side shares the prizes, those who fell earlier too, and the strongest one still standing runs to the edge for the camera.
 
 - `src/engine/games/pull/field.ts` works out how many lines of people there are, how far the rope has to come (`needOf`) and how far the winners run off with it, from the numbers of people. The simulation, the cameras and the drawing all use it.
 - `pull.ts` has the rules, with the numbers to play with at the top. How each side is doing wanders about by luck. After half a minute the side that is behind loses its strength, so a round always ends. A side pulls with the share of its people who are still on their feet, so having lost a few rows is no handicap, and whoever lost the last round gets a little help. Late entries go to the smaller side.
 - The two sides heave by turns, once every `BEAT`. The animations, the rope, the shouting and the tune keep the same time.
 - **So Long Canyon** is a place in the wild in the far west, without any stands. `src/engine/canyon/land.ts` has its shape: the two table lands, the river and its bends (`bendAt`), how far away the edge is (`rimAt`), the ledges in the rock, and the arch of rock south of the field. Everything on the field is given as `along`, metres to the east of the middle of the rope, and `across`, metres to the south. `src/engine/view/canyonGround.ts` draws it, in rows with a point at every ledge, because the usual grid would make steps of the cliffs.
-- Buses stop on the east side (`src/engine/canyon/road.ts`). Half of the people walk over the arch to the other side, so these buses come earlier than others (`FAR_WALK` in `coach/buses.ts`). `route` finds the way along the edge between any two places up there. `groundHeight` is the top of the arch, and `groundBelow` is for something in the air that can be under it.
+- Buses stop on the east side (`src/engine/canyon/road.ts`). They come past the Gorgon’s Kitchen and use its lanes. Half of the people walk over the arch to the other side, so these buses come earlier than others (`FAR_WALK` in `coach/buses.ts`). `route` finds the way along the edge between any two places up there. `groundHeight` is the top of the arch, and `groundBelow` is for something in the air that can be under it.
 - The Titans’ Pit, where this was held before, is still there to look at: `src/engine/sim/titansPit.ts` has its measurements, `src/models/world/titans.ts` its models, and `src/engine/view/titans.ts` what moves there.
 
 A game camera can show off its place with a flight of its own: `invites` for the invitation, and `arrives` for the countdown (`src/engine/camera/games/index.ts`). A place that needs more light after dark than its lamps give goes in `ROOMS` in `src/engine/view/fightLight.ts`, because a second light would slow down everything on screen.
@@ -300,7 +309,7 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 
 ### Paintball
 
-`!paintball`: teams of the same size run to bases spread out in a circle, and one hit puts you out. The last team standing wins. It is played at the Paint Works, a ruined paint factory in the hills past Saltmere that is there all year.
+`!paintball`: teams of the same size run to bases spread out in a circle, and one hit is the end of you until the round is over (see "Dying in events"). The last team standing wins. It is played at the Paint Works, a ruined paint factory in the hills past Saltmere that is there all year.
 
 - `src/engine/games/paintball/field.ts` has the field: everything to hide behind, the teams, the bases, and how far out people play. That is one of four distances (`FIELDS`), and at each of them ten forts stand all the time, so that two, three, four or five teams always find one at their base. What a team adds to its fort is in `base()` in `view/games/paintball.ts`. A cover is made of round parts, each with its own height, and shots pass over the low ones: keep them in step with the model. `teamsFor` tries 5, 4, 3 and 2 teams, and takes the first number that divides the players evenly. When none does, one resident is asked to join (`recruit` on the host).
 - `paintball.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how likely a shot is to hit, so that a round takes about as long with any crowd. No shot goes through anything, and a team with fewer people left aims a little better.
@@ -308,6 +317,19 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 - The whole winning team shares the prizes, also those who are out. The best shot who is still standing steps forward for the camera.
 - The factory has a plot in `plots.ts` and is put together by `buildPaintWorks` in `places/splatter.ts`, from the models in `models/world/paintWorks.ts` and `splatter.ts`. Move it with `PARK` in `field.ts` and its plot together.
 - Each team has a fifth of the walkway for its supporters, and a chimney that smokes in its colour until the last of the team is out. At night, `view/fightLight.ts` lights the field with the lamp that otherwise hangs over street fights.
+
+### The cook-off
+
+`!cookoff`: five, four, three or two teams put out as many dishes as they can in the Gorgon's Kitchen, a stadium in the shape of a giant copper pot with a labyrinth of stoves in it. Gorgon Ramsay, a chef with snakes on his head, walks round in it. When his snakes hiss, everybody hides, because whoever he sees turns to stone and is wheeled out. The team with the most dishes wins, all of it together, and three of its cooks who are still standing show him what they have made.
+
+- `src/engine/games/cookoff/kitchen.ts` has the plan of the labyrinth, the way from anywhere to anywhere in it (`route`), and what can be seen from where (`sees`): fridges, ovens and shelves are always in the way, low counters only hide who ducks behind them. The simulation, the models and the cameras all use it.
+- `gaze.ts` works out from a few numbers and the time where the chef is, where he looks, and where every cart is. He plans each walk and each glare ahead, so that his glare, the hiss, the camera and the rules never disagree. Only those numbers are sent.
+- `cookoff.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how many are too slow in each glare, so that a round takes two to two and a half minutes with any crowd, and no team ever loses its last cooks. `TEAM_PLAY = false` turns it into everybody for themselves, until three are left.
+- `menu.ts` has the names of the dishes and everything that he says.
+- The stadium has a plot in `plots.ts` and is put together by `places/cookoff.ts` from `models/world/gorgon.ts`. Move it with `KITCHEN` and its plot together. The chef (`models/gorgonChef.ts`, moved by `view/games/gorgon.ts`), his lid, the carts and the serving counters are only there during the event.
+- `crew` on a person puts them in a cook's hat and apron of that team, and `stone` turns them to stone, from 0 to 1. Any game may use both.
+- The main camera stays with the chef from above (`holds`), and the second one is down in the lanes with the cooks.
+- Try it: `?event=cookoff&crowd=60`, or `!cookoff` in the pretend chat.
 
 ## Prizes
 

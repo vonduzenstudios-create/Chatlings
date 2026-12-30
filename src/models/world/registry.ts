@@ -20,6 +20,7 @@ import * as F from './forest';
 import * as Sea from './fortress';
 import * as Q from './harbour';
 import * as Deep from './deepEnd';
+import * as Gk from './gorgon';
 import * as G from './gramophone';
 import * as H from './houses';
 import * as Forge from './forge';
@@ -270,6 +271,26 @@ export const RECIPES: Record<ModelId, Recipe> = {
   cheese_mast: { build: Mountain.cheeseMast },
   cheese_mouse: { build: Mountain.cheeseMouse, made: PLAIN },
   mousetrap: { build: Mountain.cheeseTrap },
+  gk_stove: { build: Gk.stove },
+  gk_grill: { build: Gk.grill },
+  gk_fryer: { build: Gk.fryer },
+  gk_board: { build: Gk.board },
+  gk_sink: { build: Gk.sink },
+  gk_bakery: { build: Gk.bakery },
+  gk_crates: { build: Gk.crates },
+  gk_fridge: { build: Gk.fridge },
+  gk_ovens: { build: Gk.ovens },
+  gk_shelf: { build: Gk.shelf },
+  gk_floor: { build: Gk.floor, shadow: false, made: PLAIN },
+  gk_stage: { build: Gk.stage },
+  gk_bay: { build: Gk.bay, made: PLAIN },
+  gk_low: { build: Gk.low, made: PLAIN },
+  gk_end: { build: Gk.end },
+  gk_gate: { build: Gk.gate, made: PLAIN },
+  gk_washer: { build: Gk.washer },
+  gk_handle: { build: Gk.handle },
+  gk_utensil: { build: Gk.utensil, variants: 4 },
+  gk_shaker: { build: Gk.shaker, variants: 2 },
   mousetrap_bar: { build: Mountain.trapBar },
   hurdle: { build: hurdle },
   stadium_bay: { build: Stadium.stadiumBay },

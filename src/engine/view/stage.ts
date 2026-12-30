@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STATUES } from '../../models/catalogue';
 import type { Clearing, Clip, FigureLook, Models } from '../../shared';
 import type { Person, Pose, TownStatus } from '../feed';
+import { goneAt } from '../heal/fallen';
 import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
@@ -12,6 +13,7 @@ import { Wildlife } from './animals';
 import { ArenaView } from './arena';
 import { Audience } from './audience';
 import { Celebration } from './celebration';
+import { Departed } from './departed';
 import { Finds } from './finds';
 import { ForgeView } from './forge';
 import { GameViews } from './games';
@@ -38,7 +40,7 @@ import { WoodlandView } from './woodland';
 export interface View { element: HTMLElement; camera: THREE.PerspectiveCamera; clearing: Clearing }
 
 /** Metres per second that match each way of walking at its normal speed. */
-const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3 };
+const PACES: Partial<Record<Clip, number>> = { walk: 1.5, run: 3.3, panic: 4.4, sneak: 0.8, shuffle: 0.5, strut: 1.3, swim: 1.6, haul: 1.3, bear: 1.5, 'bear-run': 3.3, 'hands-up': 2.3, crawl: 2.6, 'push-bike': 3.3, serve: 3.3 };
 /** How long someone stays white after a blow. */
 const FLASH_TIME = 0.22;
 const DROP_TIME = 4.5;
@@ -74,12 +76,13 @@ export class Stage {
   private stretchers: Stretchers;
   private forge = new ForgeView(this.celebration);
   private finds: Finds;
+  private departed = new Departed();
   private games: GameViews;
   private sea = new SeaView();
   private fightLight = new FightLight();
   /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
   private strangers: Stage['figures'] = [];
-  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number }[] = [];
+  private figures: { index: number; rev: number; clip: string; visible: boolean; hitAt: number; speed: number; pose: Pose; stain: number; stone: number; gone: number }[] = [];
   private arrivals = new Map<number, Arrival>();
 
   constructor(private canvas: HTMLCanvasElement, private models: Models, world: World) {
@@ -107,7 +110,7 @@ export class Stage {
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
-    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object);
+    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object, this.departed.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -191,6 +194,7 @@ export class Stage {
     this.forge.update(time, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.projects.update(time, project, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.finds.update(time, people, eyes);
+    this.departed.update(time, people);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;
       const p = people[id];
@@ -213,7 +217,7 @@ export class Stage {
     const [list, i] = p.id < STRANGERS ? [this.figures, p.id] : [this.strangers, p.id - STRANGERS];
     let f = list[i];
     if (!f && !p.visible && list === this.strangers) return;
-    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0 };
+    if (!f) f = list[i] = { index: crowd.add(lookOf(p)), rev: p.rev, clip: '', visible: true, hitAt: -Infinity, speed: 0, pose: p.pose, stain: 0, stone: 0, gone: 0 };
     if (f.rev !== p.rev) {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
@@ -253,13 +257,20 @@ export class Stage {
     } else if (rate && clip in PACES && p.speed !== f.speed) crowd.play(f.index, clip, { speed: rate });
     f.speed = p.speed;
     f.pose = p.pose;
-    if (f.stain !== p.stain) {
+    if (f.stone !== p.stone) {
+      // Stone creeps up over them, and is washed off faster.
+      f.stone = p.stone > f.stone ? Math.min(p.stone, f.stone + dt * 1.6) : Math.max(p.stone, f.stone - dt * 2.5);
+      crowd.setStone(f.index, f.stone);
+      if (!f.stone) f.stain = 0;
+    } else if (f.stain !== p.stain && !f.stone) {
       // A splat is there at once. Washing takes a moment.
       f.stain = p.stain > f.stain ? Math.min(p.stain, f.stain + dt * 5) : Math.max(p.stain, f.stain - dt * 0.7);
       crowd.setStain(f.index, f.stain);
     }
+    const gone = p.fade ? goneAt(p.fade, time) : 0;
+    if (gone !== f.gone) crowd.setGone(f.index, (f.gone = gone));
     const sinceHit = time - f.hitAt;
-    if (sinceHit < Infinity) {
+    if (sinceHit < Infinity && !gone) {
       crowd.setFlash(f.index, Math.max(0, 1 - sinceHit / FLASH_TIME) * 0.14);
       if (sinceHit > FLASH_TIME) f.hitAt = -Infinity;
     }
@@ -320,6 +331,10 @@ function lookOf(p: Person): FigureLook {
     const { team, by } = p.paint;
     return { appearance: { ...p.appearance, topColor: TEAMS[team].color }, gear: { ...p.gear, top: null, hat: null, back: null, held: null }, tool: by === null ? 'paint-gun' : 'paint-splat', paint: by === null ? undefined : TEAMS[by].color, pack: null };
   }
+  if (p.crew !== null) {
+    // Their hands take what the job needs, see the clips.
+    return { appearance: { ...p.appearance, topColor: TEAMS[p.crew]?.color ?? '#f6f3ea' }, gear: { ...p.gear, top: null, hat: null, back: null }, crew: true, tool: TOOLS[p.pose] ?? null, pack: null };
+  }
   if (p.board && !(p.pose in TOOLS)) return { appearance: p.appearance, gear: p.gear, tool: 'skateboard', paint: DECKS[(p.id * 7) % DECKS.length], pack: p.pack, slung: p.slung };
   return { appearance: p.appearance, gear: p.gear, tool: TOOLS[p.pose] ?? null, pack: p.pack, slung: p.slung };
 }
@@ -368,6 +383,7 @@ function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
     case 'whee': case 'grip': case 'astride':
     case 'strut': case 'plop': case 'bumped':
     case 'wobble': case 'leap': case 'cling': case 'haul-out': case 'swim': case 'shiver': case 'quench': return pose;
+    case 'dice': case 'serve': case 'present': return pose;
     case 'dive': case 'crawl': case 'pedal': case 'no-hands': case 'push-bike': return pose;
     case 'slump': case 'lob': case 'scoop': case 'scrub': return pose;
     case 'down': case 'floored': return 'knocked-down';

@@ -11,6 +11,7 @@ import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
 import { inWilds } from '../wilds/land';
 import { EAST_COAST, FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
+import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { STATION_LANE } from '../coach/roads';
@@ -87,7 +88,7 @@ function ground(): THREE.BufferGeometry {
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([ENDS.x, 0], [-448, 5.5], [-420, 9], [-366, 7.5], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
+  const xs = steps([ENDS.x, 0], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [365, 4], [404, 16]);
   const zs = steps([ENDS.z, 0], [-316, 16], [-204, 7], [40, 4], [78, 1.5]);
   const positions: number[] = [];
   const colors: number[] = [];
@@ -161,7 +162,8 @@ function ground(): THREE.BufferGeometry {
     cheese *= 1 - mown;
   };
   const this_ = new THREE.Color();
-  const heights = xs.map((x) => zs.map((z) => groundHeight(x, z)));
+  // The Gorgon's Kitchen has a floor of its own, so the ground keeps out of its way.
+  const heights = xs.map((x) => zs.map((z) => groundHeight(x, z) - (Math.hypot(x - KITCHEN.x, z - KITCHEN.z) < KITCHEN.wall ? 0.5 : 0)));
   const triangle = (steep: number, ...corners: number[][]) => {
     // The Frozen Crown and the cheese have one colour for each triangle, which makes them look chiselled. Everything else is soft.
     paint((corners[0][0] + corners[1][0] + corners[2][0]) / 3, (corners[0][2] + corners[1][2] + corners[2][2]) / 3, steep);
@@ -567,6 +569,8 @@ function places(): THREE.BufferGeometry {
   for (const r of [6.3, 7.6, 9, 12, 13.2]) flat(new THREE.RingGeometry(r - 0.05, r + 0.05, 40), RING.x, 0.035, RING.z, '#cfa765');
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; flat(new THREE.CircleGeometry(0.62, 10).scale(0.75, 1.5, 1).translate(0, 1.6, 0).rotateZ(a), RING.x, 0.04, RING.z, '#fbf7ea'); }
   flat(new THREE.CircleGeometry(0.95, 18), RING.x, 0.044, RING.z, '#f2bb3f');
+  // Large tiles in front of the Gorgon's Kitchen, up to the road.
+  for (let i = -6; i < 6; i++) for (let j = 0; j < 6; j++) p.slab(KITCHEN.x + (i + 0.5) * 2.2, KITCHEN.z + 45 + (j + 0.5) * 2, 2.2, 2, 0.012, (i + j) % 2 ? '#d9bd95' : '#b9775a');
   // Dojo yard: raked earth with a stone path.
   p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
   for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);

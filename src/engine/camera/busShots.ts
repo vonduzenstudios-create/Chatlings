@@ -82,6 +82,10 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
         { eye: K(29, 5, 75), at: K(50, 1.4, 63) }, { eye: K(25, 8, 76), at: K(38, 1.4, 58) }, { eye: K(8, 13, 80), at: K(8, 1, 50) },
         { eye: K(-12, 15, 74), at: K(-8, 0, 40) }, { eye: K(-19, 14, 58), at: K(-12, -2, 14) }, { eye: K(-9, 12, 44), at: K(0, -5, 0) },
       ], 31, 54),
+        place, caption: `Everybody off at ${name}`,
+    } : trip.stop === 'cookoff' ? {
+      // Over the buses at the giant knife and fork, and then up until the pot behind them is in the picture.
+      rig: glide({ eye: P(stand.x + 34, 6.5, stand.z + 13), at: P(stand.x + 14, 3.5, stand.z - 6) }, { eye: P(stand.x + 19, 15, stand.z + 25), at: P(stand.x + 15, 9, stand.z - 24) }, 11, 54),
       place, caption: `Everybody off at ${name}`,
     } : {
       // From the event's side of the buses, where people run past the camera.

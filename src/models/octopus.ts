@@ -91,22 +91,25 @@ export const createOctopus = (clock: Clock) => ({ body: solo('octopus', body, 0,
 /** How many points there are along an arm. */
 export const ARM_POINTS = 64;
 
-/** Any number of arms, bent on the graphics card along lines of points. */
-export class OctopusArms {
+/**
+ * Any number of tubes, bent on the graphics card along lines of points. The shape is 1 thick: x to its side, y to what is under
+ * it, z along it. Its `facts` have the number of the point that a corner belongs to, and whether it shines at night.
+ */
+export class BentTubes {
   readonly mesh: THREE.InstancedMesh;
-  /** For each arm one row of points with the thickness there, and one row with the way that its suckers face. */
+  /** For each tube one row of points with the thickness there, and one row with the way that its underside faces. */
   private data: Float32Array<ArrayBuffer>;
   private table: { value: THREE.DataTexture };
 
-  constructor(count: number, clock: Clock) {
-    this.data = new Float32Array(ARM_POINTS * count * 2 * 4);
-    this.table = { value: new THREE.DataTexture(this.data, ARM_POINTS, count * 2, THREE.RGBAFormat, THREE.FloatType) };
+  constructor(count: number, clock: Clock, shape: THREE.BufferGeometry, readonly points: number, name: string) {
+    this.data = new Float32Array(points * count * 2 * 4);
+    this.table = { value: new THREE.DataTexture(this.data, points, count * 2, THREE.RGBAFormat, THREE.FloatType) };
     const bend = (m: THREE.Material) => {
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, { arms: this.table, uNight: clock.uNight });
         sh.vertexShader = `uniform highp sampler2D arms; attribute vec2 facts; varying float shines;\n${sh.vertexShader}`
           .replace('void main() {', /* glsl */ `
-            vec4 armAt(int i, int row) { return texelFetch(arms, ivec2(clamp(i, 0, ${ARM_POINTS - 1}), gl_InstanceID * 2 + row), 0); }
+            vec4 armAt(int i, int row) { return texelFetch(arms, ivec2(clamp(i, 0, ${points - 1}), gl_InstanceID * 2 + row), 0); }
             void main() {
               int i = int(facts.x + .5);
               vec4 here = armAt(i, 0);
@@ -120,22 +123,28 @@ export class OctopusArms {
           .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;');
         sh.fragmentShader = `uniform float uNight; varying float shines;\n${sh.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.3, .45, uNight) * (.12 + shines * 1.5);');
       };
+      // The number of points is written into it.
+      m.customProgramCacheKey = () => `bent-${points}`;
       return m;
     };
-    this.mesh = new THREE.InstancedMesh(arm(), bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })), count);
+    this.mesh = new THREE.InstancedMesh(shape, bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })), count);
     this.mesh.customDepthMaterial = bend(new THREE.MeshDepthMaterial());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.name = 'octopus arms';
+    this.mesh.name = name;
     for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, new THREE.Matrix4());
   }
 
   /** `under` is the way that the suckers face there. */
   set(arm: number, point: number, at: THREE.Vector3, thick: number, under: THREE.Vector3) {
-    const o = (arm * 2 * ARM_POINTS + point) * 4, u = o + ARM_POINTS * 4;
+    const o = (arm * 2 * this.points + point) * 4, u = o + this.points * 4;
     this.data[o] = at.x; this.data[o + 1] = at.y; this.data[o + 2] = at.z; this.data[o + 3] = thick;
     this.data[u] = under.x; this.data[u + 1] = under.y; this.data[u + 2] = under.z;
   }
   send() { this.table.value.needsUpdate = true; }
+}
+
+export class OctopusArms extends BentTubes {
+  constructor(count: number, clock: Clock) { super(count, clock, arm(), ARM_POINTS, 'octopus arms'); }
 }
 
 /** An arm, 1 thick: x to its side, y towards its suckers, z along it. `facts` has the number of its point, and whether it shines at night. */

@@ -56,6 +56,18 @@ export const TOOLS = {
     s.tube([[0, -0.08, 0], [0, 0.36, 0], [0, 0.42, 0.02]], 0.011, metal(C.steel), { seg: 7, smooth: 6 });
     s.ball(0, 0.43, 0.03, [0.05, 0.05, 0.035], metal(C.steel), { seg: 10 });
   }),
+  cleaver: (s) => inHand(s, () => {
+    s.tube([[0, -0.1, 0], [0, 0.07, 0]], 0.02, C.woodDark, { seg: 7 });
+    s.at(0, 0.08, 0.035, () => s.box(0, 0, 0, 0.012, 0.27, 0.13, metal(C.steel), { bevel: 0.004 }));
+  }, 1.1),
+  /** Stands on `Pose.ride`, so that a clip can carry it anywhere: a silver plate with something that steams. */
+  dish: (s) => s.bone(B.ride, () => {
+    s.lathe(0, 0, 0, [[0, 0], [0.13, 0], [0.225, 0.028], [0.228, 0.036], [0.13, 0.014], [0, 0.014]], metal(C.steel), { seg: s.mid ? 24 : 9 });
+    s.ball(0, 0.06, -0.01, [0.125, 0.085, 0.105], { c: 0xc26a24, shine: 0.45 }, { seg: 14, shade: [0.7, 1.12] });
+    if (!s.mid) return;
+    s.both(() => { s.tube([[0.09, 0.055, 0.02], [0.135, 0.09, 0.07], [0.12, 0.115, 0.1]], [0.036, 0.024, 0.012], { c: 0xb35d1e, shine: 0.45 }, { seg: 8, smooth: 5 }); s.ball(0.122, 0.12, 0.106, 0.021, C.cream, { seg: 7 }); });
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.3; s.ball(Math.sin(a) * 0.165, 0.035, Math.cos(a) * 0.165, [0.034, 0.024, 0.034], [C.leaf, C.red, C.yellow][i % 3], { seg: 7 }); }
+  }),
   'fishing-rod': (s) => inHand(s, () => rod(s, C.wood, C.woodDark, metal(C.steelDark))),
   // A little bigger than life, so that it reads as a phone from across the street. The screen faces the owner.
   phone: (s) => inHand(s, () => {

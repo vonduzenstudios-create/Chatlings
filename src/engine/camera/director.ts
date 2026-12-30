@@ -6,6 +6,7 @@ import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
 import { cupReach, roundName } from '../arena/bouts';
 import { groundsAt, venueOf, type Grounds } from '../arena/venues';
+import { goneAt } from '../heal/fallen';
 import type { Spot } from '../arena/report';
 import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
@@ -43,7 +44,7 @@ import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { liftPart, liftShot, type LiftPart } from './liftShots';
-import { besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY, ON_LIFT]);
@@ -91,7 +92,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14 };
 const INTERRUPTS = 74;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
@@ -117,7 +118,7 @@ const WIDE_AFTER = [2, 11], WIDE_OVERDUE = 30;
 /** How long a wide shot stays on, at least, whatever happens elsewhere. */
 const TAKE_IT_IN = 6.5;
 /** Those come before any view. */
-const CANT_WAIT = new Set<Moment['kind']>(['winner', 'built', 'birth']);
+const CANT_WAIT = new Set<Moment['kind']>(['winner', 'built', 'birth', 'revive']);
 /** How often a wide shot is of a ship under way, if there is one. */
 const SAILS = 0.2;
 /** How often it is of a train on the rollercoaster. */
@@ -569,6 +570,7 @@ export class Director {
     if (m.kind === 'birth') return this.birthShot(m);
     if (m.kind === 'winner') return this.winnerShot(m);
     if (m.kind === 'built') return this.builtShot(m);
+    if (m.kind === 'revive') return this.reviveShot(m);
     if (m.kind === 'timber') return this.timberShot(m) ?? this.personShot(op, m.subjects.slice(0, 2), () => m.caption, m.score);
     if (m.kind === 'loot') return this.lootShot(op, m);
     if (m.kind === 'ship') return this.shipShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
@@ -604,6 +606,12 @@ export class Director {
       kind: 'built', subjects: [], rig: builtRig(this.around, id, floor), seconds: BUILT_SHOT, weight: 96, wide: true, tagRange: 0,
       title: m.title, place: () => m.place, caption: () => m.caption,
     };
+  }
+
+  /** Over the street to the clinic, where everybody who died in the event comes back. */
+  private reviveShot(m: Moment): Shot {
+    const { from, to } = BACK_TO_LIFE, seconds = 6.8;
+    return { kind: 'revive', subjects: [], rig: glide(from, to, 44, seconds + 1), seconds, weight: 78, wide: true, tagRange: 34, place: () => m.place, caption: () => m.caption };
   }
 
   /** Face to face with the winner. Never gives up, because the title has to be up with somebody. */
@@ -1264,7 +1272,7 @@ export class Director {
   private tag(op: Operator, p: Person): NameTag | null {
     const v = this.point.set(p.x, p.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), p.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
-    if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible) return null;
+    if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible || (p.fade && goneAt(p.fade, this.feed.time) > 0.5)) return null;
     return { id: p.id, name: p.name, player: p.player, color: p.color, level: p.level, x, y };
   }
 

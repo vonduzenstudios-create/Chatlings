@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONES_GLSL, fades, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { BONES_GLSL, DISSOLVE, EMBER, fades, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './tiles';
 
 /**
@@ -73,7 +73,7 @@ const FINISH = /* glsl */ `
   #endif
   #ifdef PEOPLE
     outgoingLight += diffuseColor.rgb * rim * .35 * day * vAo;
-    outgoingLight = mix( outgoingLight, vec3( 1. ), vFlash );
+    ${EMBER}
   #endif
 }
 #include <opaque_fragment>
@@ -120,8 +120,8 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
     sh.fragmentShader = `${people ? '#define PEOPLE\nvarying vec4 vStain;\n' : 'varying float vSnow;\n'}${FRAG_HEAD}${vary}uniform highp sampler2DArray tTiles;\nuniform sampler2D tChart;\nuniform float uBump;
 #define UNIT ( layer == ${TILE.knit} ? .1 : 1. )
 const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.toFixed(4)).join(', ')} );\n` + sh.fragmentShader
-      .replace('#include <color_fragment>', `${SURFACE}\ndiffuseColor.rgb = ${people ? 'paint' : 'mix( paint, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) )'};${people ? SPLATS : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} * .85 ), .08, 1. );`)
+      .replace('#include <color_fragment>', `${SURFACE}\ndiffuseColor.rgb = ${people ? 'paint' : 'mix( paint, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) )'};${people ? SPLATS + DISSOLVE : ''}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a * ( 1. - petrified ), pulp * .8 )' : 'vPaint.a'} * .85 ), .08, 1. );`)
       .replace('#include <metalnessmap_fragment>', `#ifdef USE_ENVMAP
         float metalnessFactor = smoothstep( .5, .8, vPaint.a ) * ( layer == ${TILE.metal} ? 1. : 0. );
         #else

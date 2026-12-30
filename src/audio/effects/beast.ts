@@ -4,7 +4,7 @@ import { add, decay, filter, layer, make, mix, noise, shape, silence, swell, ton
 
 const TAU = Math.PI * 2;
 const boom = (from: number, to: number, half: number, seconds: number) => tone(seconds, (t) => to + (from - to) * 2 ** (-t / 0.035), (t) => decay(t, half, 0.002));
-const crumble = (r: Rng, seconds: number, count: number): Sound => {
+export const crumble = (r: Rng, seconds: number, count: number): Sound => {
   const out = silence(seconds);
   for (let i = 0; i < count; i++) {
     const hz = 300 + r() ** 2 * 1900, half = 0.006 + r() * 0.014;
@@ -14,7 +14,7 @@ const crumble = (r: Rng, seconds: number, count: number): Sound => {
 };
 
 /** A throat as wide as a street. `pitch` goes along the whole of it, `open` is how far the jaw drops. */
-function throat(r: Rng, seconds: number, pitch: (t: number) => number, level: (t: number) => number, open: (t: number) => number): Sound {
+export function throat(r: Rng, seconds: number, pitch: (t: number) => number, level: (t: number) => number, open: (t: number) => number): Sound {
   // The two halves of it never quite agree, which is where the rattle comes from.
   const rattle = (t: number) => 0.62 + 0.38 * Math.sin(t * TAU * 27 + 2.4 * Math.sin(t * 17));
   const cords = (k: number) => tone(seconds, (t) => pitch(t) * k * (1 + 0.012 * Math.sin(t * 41)), (t) => level(t) * rattle(t), (p) => 1 - 2 * p);

@@ -9,6 +9,7 @@ import { BeastView } from './beast';
 import { BullsView } from './bulls';
 import { ChairsView } from './chairs';
 import { GauntletView } from './gauntlet';
+import { CookoffView } from './cookoff';
 import { hideView } from './hide';
 import { IceView } from './ice';
 import { PaintballView } from './paintball';
@@ -34,6 +35,7 @@ export const GAME_VIEWS: Partial<Record<GameId, (models: Models, celebration: Ce
   bulls: (models, _celebration, audience) => new BullsView(models, audience),
   chairs: (models, celebration, audience) => new ChairsView(models, celebration, audience),
   gauntlet: (_models, celebration, audience) => new GauntletView(celebration, audience),
+  cookoff: (models, _celebration, audience) => new CookoffView(models, audience),
   hide: hideView,
   ice: (_models, celebration, audience) => new IceView(celebration, audience),
   paintball: (_models, _celebration, audience) => new PaintballView(audience),

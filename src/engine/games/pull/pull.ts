@@ -85,6 +85,8 @@ const SHIRT = SIDES.map(({ color, dark }) => ({ look: { topColor: color, legsCol
 const FALLS_AT = 13;
 /** How far out from their own edge they land: on the sand beside the river, or in it. */
 const LANDS: [number, number] = [3.7, 9];
+/** Seconds that they lie down there before they fade. They go over backwards first. */
+const LIES_THERE = 1.5;
 /** How likely somebody is to hang on to the rope with nothing under their feet, how many of a side do at once, and for how long. */
 const HANGS = 0.3, HANGING = 3;
 const GRIP: [number, number] = [3.6, 8];
@@ -587,6 +589,7 @@ export class TugOfWar implements Game {
         p.speed = 0;
         this.act(m, 'floored', 'at the bottom of the canyon');
         this.set(m, 'out');
+        host.die(p, LIES_THERE);
         return;
       }
       case 'out': return;
@@ -696,5 +699,6 @@ function meet(i: number, host: GameHost): Meeting {
   return { x, y: standsAt(x, z), z, node: host.world.spots.busstation[0].node, heading: facing(side) };
 }
 
-export const TUG_OF_WAR: GameRules = { id: 'pull', fewest: 16, home: ({ c }) => (c.y < FIELD.y - 5 ? 'beam' : 'walk'), bus: 'canyon', way: wayTo, meet, start: (host, players) => new TugOfWar(host, players) };
+/** Everybody goes home by bus. Only whoever is still in the air when it is called off is fetched from there. */
+export const TUG_OF_WAR: GameRules = { id: 'pull', fewest: 16, home: ({ c, task }) => (task === 'playing' && c.y < FIELD.y - 0.3 ? 'beam' : 'walk'), bus: 'canyon', way: wayTo, meet, start: (host, players) => new TugOfWar(host, players) };
 

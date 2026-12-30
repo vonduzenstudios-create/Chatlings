@@ -28,3 +28,4 @@ export { ARM_POINTS, createOctopus, OCTOPUS_EYE, OctopusArms } from './octopus';
 export { EYES as SCARECROW_EYES } from './world/crowField';
 export { createGuardDog, GuardDog } from './guardDog';
 export { BEAST, type BeastClip } from './catalogue';
+export { CHEF, createDome, createGorgon, createPass, SNAKE_POINTS, SNAKES, TAIL_POINTS } from './gorgonChef';

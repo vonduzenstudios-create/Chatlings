@@ -2,6 +2,7 @@ import { fistsOf, greetingOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveO
 import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
 import { isRemote, type Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
+import { FADE } from '../heal/fallen';
 import { ordinal } from '../sim/prizes';
 import { between, type Rng } from '../sim/rng';
 import { callBack } from '../taming/summons';
@@ -20,7 +21,8 @@ import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, t
 /**
  * The arena: whoever enters goes to the town square, where an airship pulls everybody up. It carries them to an island
  * scattered with weapons, they jump, and the last one standing wins. Nobody steers a fighter. Their skills tilt the odds,
- * their temperament picks their tactics, and losing costs nothing: everyone floats back to what they were doing.
+ * their temperament picks their tactics. Whoever is beaten comes apart into little lights and is back at the clinic when the
+ * battle is over, which costs them nothing.
  */
 
 export type ArenaPhase = 'closed' | 'entries' | 'lift-off' | 'drop' | 'fight' | 'won';
@@ -52,6 +54,8 @@ export interface Host {
   resume(c: Character): void;
   /** Put someone back where they belong in the town. */
   settle(c: Character): void;
+  /** The battle is over, and these people were beaten in it, the best first. They come back at the clinic. */
+  revive(dead: Character[]): void;
   /** Takes somebody home who was on Last Laugh Island before the battle there. False if they were somewhere else. */
   offIsland(c: Character): boolean;
   announce(event: string, text: string, kind?: GameEvent['kind']): void;
@@ -87,7 +91,6 @@ const RISE_LIMIT = 62;
 const FALL_TAKES = 4.8;
 /** People jump out within this many metres of the middle of the airship. Where the field is larger than that, they glide this far at most. */
 const HATCH = 12, GLIDES = 48;
-const DOWN_FOR = 2.6;
 const LEAVE_TAKES = 3;
 const RETURN_FROM = 30;
 const RETURN_TAKES = 5;
@@ -152,6 +155,8 @@ export class Arena {
   private fighting: Fighter[] = [];
   /** Everyone who is not in the town right now, winners and losers included. */
   private away: Fighter[] = [];
+  /** Those who are out of it, in that order. */
+  private beaten: Fighter[] = [];
   private open: OpenEvent | null = null;
   /** Still taking late entries, though the first are on their way up. */
   private forgiving = false;
@@ -380,6 +385,7 @@ export class Arena {
     if (this.phase === 'won' && lasted(ARENA_TIMING.won)) {
       this.setPhase('closed');
       for (const f of this.fighting) this.enterStage(f, 'leaving');
+      this.bringBack();
       this.fighting = [];
       this.storm = null;
       this.star = this.mark = null;
@@ -400,6 +406,14 @@ export class Arena {
       this.spots = this.bouts?.part === 'call' ? this.bouts.ready().map(([a, b]) => greeting(a, b)) : findSpots(this.fighting, (f, reach, visit) => this.around(f.c, reach, visit), this.venue.wild);
     }
     return over;
+  }
+
+  /** Everybody who was beaten, the last of them first. */
+  private bringBack() {
+    const dead = this.beaten.reverse().filter((f) => f.c.arena === f).map((f) => f.c);
+    for (const c of dead) c.arena = null;
+    this.beaten = [];
+    this.host.revive(dead);
   }
 
   private enterStage(f: Fighter, stage: Stage) {
@@ -457,8 +471,11 @@ export class Arena {
         else f.pose = this.phase === 'won' ? 'cheer' : f.pose;
         break;
       case 'down':
-        if (age > DOWN_FOR) this.enterStage(f, 'leaving');
+        if (age < FADE.falls + FADE.takes) break;
+        f.stage = 'gone';
+        f.visible = false;
         break;
+      case 'gone': break;
       case 'leaving':
         c.y = this.ground.heightAt(c.x, c.z) + 9 * Math.max(0, age - 0.4) ** 2;
         if (age <= LEAVE_TAKES) break;
@@ -1226,6 +1243,7 @@ export class Arena {
     const place = this.left--;
     this.fighting = this.fighting.filter((x) => x !== f);
     this.enterStage(f, 'down');
+    this.beaten.push(f);
     if (by) c.heading = Math.atan2(by.c.x - c.x, by.c.z - c.z);
     this.knockouts.unshift({ name: c.name, player: c.userId !== null, by: by?.c.name ?? null, at: host.time });
     this.knockouts.length = Math.min(this.knockouts.length, 8);
@@ -1290,7 +1308,7 @@ export class Arena {
       case 'waiting': return 'waiting for the airship';
       case 'rising': return f.walked ? 'on the way up to the airship' : 'catching up with the airship';
       case 'dropping': return `gliding down to ${this.ground.name.replace(/^The /, 'the ')}`;
-      case 'down': return `out of the ${this.def.prize}`;
+      case 'down': case 'gone': return 'out, and back at the clinic when it is over';
       case 'leaving': case 'returning': return `on the way home from the ${this.def.prize}`;
       case 'fighting': break;
     }
@@ -1301,6 +1319,6 @@ export class Arena {
   /** In the battle, or cheering at the end of it. */
   inBattle(c: Character): boolean {
     const stage = c.arena?.stage;
-    return stage !== undefined && stage !== 'leaving' && stage !== 'returning';
+    return stage !== undefined && stage !== 'gone' && stage !== 'leaving' && stage !== 'returning';
   }
 }

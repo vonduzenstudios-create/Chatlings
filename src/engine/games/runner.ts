@@ -1,5 +1,6 @@
 import type { GameBoard } from '../../shared';
 import { Buses } from '../coach/buses';
+import { FADE } from '../heal/fallen';
 import { Lift } from '../lift/lift';
 import { isRemote, type Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
@@ -10,12 +11,14 @@ import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
 /** What the runner needs from the town, on top of what it passes on to the game. */
-export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit'> {
+export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit' | 'die'> {
   readonly characters: readonly Character[];
   /** Break off a chat, a row or a street fight, and leave the house or the bed. */
   freeUp(c: Character): void;
   /** Go on with life in town from where they are standing now. */
   resume(c: Character): void;
+  /** The game is over, and these players have died in it, the first in the result first. They come back at the clinic. */
+  revive(dead: Character[]): void;
   announce(event: string, text: string, start?: boolean): void;
   /** The result, once: prizes for everybody, and a moment on camera for the winner. */
   finish(event: GameEventDef, result: GameResult): void;
@@ -60,7 +63,7 @@ export class Games {
   readonly lift: Lift;
 
   constructor(private host: RunnerHost) {
-    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() } }) as GameHost;
+    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() }, die: { value: (p: Player, lies?: number) => this.die(p, lies) } }) as GameHost;
     this.buses = new Buses(host);
     this.lift = new Lift(host);
   }
@@ -80,9 +83,11 @@ export class Games {
     joined.add(c.id);
     this.entrants.unshift({ id: c.id, at: host.time });
     this.entrants.length = Math.min(this.entrants.length, LATEST);
-    if (this.stage !== 'gathering' || c.arena || c.game) return;
+    if (this.stage !== 'gathering') return;
     const meet = this.rules!.meet(joined.size - 1, this.lent);
     this.meets.set(c.id, meet);
+    // Still on the way home from the last event. They come with the last bus, or at the start.
+    if (c.arena || c.game) return;
     if (this.rules!.bus) return this.byBus(c, meet);
     if (this.rules!.lift) return this.byLift(c, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
@@ -242,8 +247,15 @@ export class Games {
     this.host.announce(this.name, `has begun with ${this.entered.toLocaleString('en')} players`, true);
   }
 
+  private die(p: Player, lies = FADE.lies) {
+    if (p.task === 'dead') return;
+    Object.assign(p, { task: 'dead', since: this.host.time, fadesAt: this.host.time + lies, speed: 0, health: null, shot: null, bus: null, lift: null, doing: 'out, and back at the clinic when it is over' });
+    p.c.moving = false;
+  }
+
   /** Hands out the honours, and gives the winner their moment. */
   private won(result: GameResult) {
+    this.order = result.places.flat();
     this.setStage('won');
     this.host.finish(this.open!.def as GameEventDef, result);
   }
@@ -269,6 +281,9 @@ export class Games {
     this.close();
   }
 
+  /** Everybody who took part, best first, once it is over. */
+  private order: Character[] = [];
+
   private setStage(stage: Games['stage']) {
     this.stage = stage;
     this.stageAt = this.host.time;
@@ -277,11 +292,14 @@ export class Games {
   private sendHome() {
     const { home, bus, lift } = this.rules!;
     if (bus) this.buses.leave();
+    this.bringBack();
     for (const p of this.players) {
       p.health = null;
       p.held = undefined;
       p.shot = null;
       p.paint = null;
+      p.stone = 0;
+      p.crew = null;
       p.board = false;
       // Whoever is somewhere that nobody can walk away from doesn't get to the bus.
       if (bus && !(typeof home === 'function' && home(p) === 'beam')) {
@@ -305,6 +323,14 @@ export class Games {
       }
     }
     this.players = this.players.filter((p) => p.c.game === p);
+  }
+
+  private bringBack() {
+    const dead = new Set(this.players.filter((p) => p.task === 'dead').map((p) => p.c));
+    if (!dead.size) return;
+    for (const c of dead) c.game = null;
+    this.players = this.players.filter((p) => p.c.game === p);
+    this.host.revive([...new Set([...this.order, ...dead])].filter((c) => dead.has(c)));
   }
 
   private letGo(p: Player) {
@@ -375,6 +401,9 @@ export class Games {
         p.task = 'playing';
         break;
       }
+      case 'dead':
+        if (host.time >= p.fadesAt! + FADE.takes) p.visible = false;
+        break;
       case 'leaving':
         if (age < 0) break;
         p.pose = 'float';
@@ -396,7 +425,7 @@ export class Games {
   // --- Telling the cameras and the screen ---------------------------------
 
   /** Is this person in the game that is on? */
-  has(c: Character) { return this.stage !== 'closed' && c.game !== null && c.game.task !== 'leaving' && c.game.task !== 'returning'; }
+  has(c: Character) { return this.stage !== 'closed' && c.game !== null && c.game.task !== 'leaving' && c.game.task !== 'returning' && (c.game.task !== 'dead' || c.game.visible); }
 
   status(): GameStatus | null {
     const { stage, rules, game } = this;

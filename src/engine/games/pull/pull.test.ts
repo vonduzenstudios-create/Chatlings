@@ -94,10 +94,19 @@ describe('the tug of war', () => {
     expect(game.sides[1 - winner.side].every(({ c }) => c.y < 2 && Math.abs(c.x - FIELD.x - bendAt(c.z)) < footAt(1, c.z) + 0.5)).toBe(true);
     expect(game.standing[winner.side].length).toBeGreaterThan(half * 0.25);
     expect(game.standing[winner.side].every(({ c }) => c.y > FIELD.y - 0.1)).toBe(true);
+    // They have come apart down there, and nothing moves them any more.
+    const lost = game.sides[1 - winner.side];
+    expect(lost.every(({ p }) => p.task === 'dead' && p.pose === 'floored')).toBe(true);
     sim.tick(8);
     expect(winner.c.game!.pose).toBe('cheer');
-    sim.tick(WON_FOR + 4);
-    sim.tick(210);
+    expect(lost.every(({ p }) => !p.visible)).toBe(true);
+    sim.tick(WON_FOR + 34);
+    // The dead are back in one piece in front of the clinic, long before the winners get out of the bus.
+    const { x, z } = sim.world.spots.clinic[0], near = lost.filter(({ c }) => Math.hypot(c.x - x, c.z - z) < 110);
+    // One or two may have walked off already.
+    expect(near.length).toBeGreaterThan(lost.length * 0.8);
+    expect(lost.every(({ c }) => c.game === null)).toBe(true);
+    sim.tick(180);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     // Hundreds leave by one path, so it takes a while. Whoever is still there stopped for a fight or a chat.
     expect(sim.characters.filter((c) => { const at = onField(c.x, c.z); return Math.abs(at.along) < 43 && Math.abs(at.across) < 15 && !c.brawl && !c.social; }).map((c) => `${c.name} ${c.activity} ${c.phase} ${c.moving} ${c.x} ${c.z}`)).toEqual([]);
