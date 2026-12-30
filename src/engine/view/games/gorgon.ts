@@ -70,7 +70,7 @@ export class ChefView {
     // He rises on his tail when he hisses, and leans into it.
     const up = hiss * 0.28 - (1 - soft(risen)) * 5.6 + sin(t * 1.6) * 0.03 * alive;
     torso.position.set(at.x + cos(at.yaw) * sway * 0.13 * going, at.y + up, at.z - sin(at.yaw) * sway * 0.13 * going);
-    torso.rotation.set(0.05 + going * 0.09 + hiss * 0.1, at.yaw, sway * 0.05 * going + sin(t * 1.1) * 0.015, 'YXZ');
+    torso.rotation.set(0.05 + going * 0.09 + hiss * 0.1 + at.bow * 0.4, at.yaw, sway * 0.05 * going + sin(t * 1.1) * 0.015, 'YXZ');
     // He shouts at everybody on his way, and shakes while he glares.
     const talk = max(0, sin(t * 7.3) * sin(t * 2.1)) * (1 - hiss), shakes = at.burn * sin(time * 47) * 0.012;
     head.rotation.set(-0.04 - hiss * 0.05 + talk * 0.07 - torso.rotation.x * 0.8 + shakes, clamp(turn(at.look - at.yaw), -1.5, 1.5) + sin(t * 0.8) * 0.25 * (1 - hiss) * (1 - going * 0.5), sin(t * 1.7) * 0.05 * (1 - hiss) + shakes);
@@ -199,7 +199,7 @@ class Glare {
           float lit = ground > .5 ? (.42 + .5 * rim + .25 * smoothstep(.9, 1., at.y)) * smoothstep(0., .12, at.y) : .2 * (1.15 - at.y * .75) * ribs * pulse;
           // Before it burns, only its outline shows where he is going to look.
           float early = ground * (rim * .6 + .16 * step(.5, fract(at.y * 7. - time * 2.4))) * smoothstep(0., .1, at.y);
-          gl_FragColor = vec4(mix(vec3(.42, 1., .1), vec3(.95, 1., .35), ground < .5 ? .5 : rim * .6) * side * (lit * burn + early * warn * (1. - burn)), 1.);
+          gl_FragColor = vec4(mix(vec3(.16, .95, .05), vec3(.75, 1., .2), ground < .5 ? .3 : rim * .7) * side * (lit * burn + early * warn * (1. - burn)), 1.);
         }`,
     }));
     this.mesh.frustumCulled = false;

@@ -82,16 +82,18 @@ export interface ChefPose {
   hiss: number; burn: number;
   /** 0 to 1: how much of him is stone. */
   stone: number;
+  /** 0 to 1: how far he bends down to a dish. */
+  bow: number;
 }
 
-type Moves = Pick<CookoffFacts, 'walk' | 'glares' | 'stone'>;
+type Moves = Pick<CookoffFacts, 'walk' | 'glares' | 'stone' | 'tastes'>;
 export const glareAt = (f: Pick<CookoffFacts, 'glares'>, time: number) => f.glares.find((g) => time >= g.from && time < g.until + 0.6) ?? null;
 /** Where the middle of a glare points to by then. */
 export const sweepAt = (g: Glare, time: number) => g.a + wrap(g.b - g.a) * clamp((time - g.hit) / (g.until - g.hit));
 
 export function chefAt(f: Moves, time: number): ChefPose {
   const { x, z } = stepAt(f.walk, time), next = stepAt(f.walk, time + 0.1), g = glareAt(f, time);
-  let yaw = headingAt(f.walk, time), look = yaw, hiss = 0, burn = 0;
+  let yaw = headingAt(f.walk, time), look = yaw, hiss = 0, burn = 0, bow = 0;
   if (g) {
     const k = soft((time - g.from) / 0.7) * (1 - soft((time - g.until) / 0.6)), middle = g.a + wrap(g.b - g.a) / 2;
     look = yaw + wrap(sweepAt(g, time) - yaw) * k;
@@ -99,8 +101,13 @@ export function chefAt(f: Moves, time: number): ChefPose {
     hiss = k;
     burn = soft((time - g.hit + 0.08) / 0.16) * (1 - soft((time - g.until) / 0.15));
   }
+  if (f.tastes.length) {
+    // He faces the cooks, and whoever else is watching.
+    yaw = look = yaw * (1 - soft((time - f.tastes[0].at + 1.8) / 0.7));
+    for (const t of f.tastes) bow = Math.max(bow, soft((time - t.at + 0.6) / 0.6) * (1 - soft((time - t.at - 0.7) / 0.5)));
+  }
   const s = f.stone, stone = s ? soft((time - s[0]) / 0.5) * (1 - soft((time - s[1]) / 0.6)) : 0;
-  return { x, y: floorAt(x, z), z, yaw, look, speed: Math.hypot(next.x - x, next.z - z) / 0.1, hiss, burn, stone };
+  return { x, y: floorAt(x, z), z, yaw, look, speed: Math.hypot(next.x - x, next.z - z) / 0.1, hiss, burn, stone, bow };
 }
 
 /** Is this within his glare? What stands in the way is another question. */

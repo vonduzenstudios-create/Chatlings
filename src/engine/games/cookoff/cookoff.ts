@@ -732,7 +732,7 @@ export class Cookoff implements Game {
     if (part === 'rise') return { name: 'Cook-off', value: COUNT.format(all.length), note: teams.length > 1 ? `${teams.length} teams` : 'The most dishes win', until: 'cooks', blocks: [] };
     const cooking = part === 'cook' || part === 'rush', togo = Math.max(0, Math.ceil(this.endsAt - time)), over = this.result !== null;
     const blocks: GameBoard['blocks'] = [];
-    if (part === 'judge' || over) blocks.push({ heading: 'On the stage', rows: this.tastes.map((t) => ({ ...row(this.finalists.find((r) => r.c.id === t.id)!), text: t.dish })) });
+    if (part === 'judge' || over) blocks.push({ heading: 'On the stage', rows: this.finalists.map((r) => ({ ...row(r), text: `${r.dishes} ${r.dishes === 1 ? 'dish' : 'dishes'}` })) });
     if (this.teamPlay) blocks.push({ heading: 'Dishes', rows: teams.map((t, i) => ({ t, i })).sort((a, b) => b.t.dishes - a.t.dishes || b.t.left - a.t.left).map(({ t, i }) => ({ name: TEAMS[i].name, player: false, text: cooking ? `${COUNT.format(t.dishes)}, ${COUNT.format(t.left)} left` : COUNT.format(t.dishes) })) });
     if (cooking) {
       const top = all.filter((r) => r.dishes).sort((a, b) => b.dishes - a.dishes || Number(!!b.c.userId) - Number(!!a.c.userId)).slice(0, this.teamPlay ? 3 : 5);
@@ -741,8 +741,8 @@ export class Cookoff implements Game {
     const clock = `${Math.floor(togo / 60)}:${String(togo % 60).padStart(2, '0')}`;
     return {
       name: 'Cook-off', value: over ? 'Over' : cooking && this.teamPlay ? clock : cooking ? `${COUNT.format(left)} left` : 'Time is up',
-      note: over ? '' : cooking ? (glareAt({ glares: this.glares }, time) ? 'Hide!' : this.teamPlay ? 'The most dishes win' : 'The last three win') : 'Hands off the pans',
-      until: over || !cooking ? '' : this.teamPlay ? `${COUNT.format(left)} of ${COUNT.format(all.length)} standing` : `of ${COUNT.format(all.length)}`, blocks,
+      note: over ? '' : cooking ? (glareAt({ glares: this.glares }, time) ? 'Hide!' : this.teamPlay ? 'Most dishes win' : 'The last three win') : 'Hands off the pans',
+      until: over || !cooking ? '' : this.teamPlay ? `${COUNT.format(left)} standing` : `of ${COUNT.format(all.length)}`, blocks,
     };
   }
 

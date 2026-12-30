@@ -1,6 +1,7 @@
 import { add, decay, filter, finish, layer, loop, make, mix, noise, RATE, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 import { ANIMAL_SOUNDS, growl } from './animals';
 import { BEAST_SOUNDS, beastBreath } from './beast';
+import { KITCHEN_SOUNDS } from './kitchen';
 import { GAUNTLET_SOUNDS } from './gauntlet';
 import { ICE_SOUNDS } from './ice';
 import { PAINT_SOUNDS } from './paintball';
@@ -384,6 +385,7 @@ export const ONE_SHOTS = {
   ...GAUNTLET_SOUNDS,
   ...ICE_SOUNDS,
   ...BEAST_SOUNDS,
+  ...KITCHEN_SOUNDS,
   ...SEA_SOUNDS,
   ...TOMATO_SOUNDS,
   ...PAINT_SOUNDS,

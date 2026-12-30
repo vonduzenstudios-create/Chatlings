@@ -15,7 +15,7 @@ export interface Section { chords: string; melody: string }
 export interface Tune {
   id: string;
   title: string;
-  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'statues' | 'pull' | 'skate';
+  when: 'day' | 'night' | 'derby' | 'dojo' | 'market' | 'arena' | 'brawl' | 'gold-rush' | 'timber' | 'hide' | 'beast' | 'cheese' | 'ice' | 'chairs' | 'sea' | 'statues' | 'pull' | 'skate' | 'cookoff';
   /** Beats per minute, and how many units make a beat. */
   bpm: number;
   beat: 2 | 3;
@@ -398,6 +398,17 @@ export const TUNES: Tune[] = [
     leads: ['guitar', 'mutedTrumpet', 'epiano'], bass: { by: 'bass', style: 'walk' },
     backing: [{ by: 'guitar', style: 'chug' }, { by: 'epiano', style: 'stabs' }], counter: ['horns', 'strings'], answers: ['epiano'],
     beat1: { kick: '5...5.4.', tambourine: '3.4.3.4.' }, beat2: { kick: '6...6.4.', snare: '..6..56.', tambourine: '4.5.4.5.', blockHigh: '...3...3' },
+  },
+  {
+    // Knives on boards all the way through, and a triangle for the oven.
+    id: 'cookoff', title: 'Who Taught You to Chop', when: 'cookoff', bpm: 158, beat: 2, bar: 8, form: 'AABA',
+    sections: {
+      A: { chords: 'Dm | Dm | Gm | A7 | Dm | Dm | Gm A7 | Dm', melody: 'D5 r D5 F5 A5:2 F5:2 | D5 r D5 F5 A5:2 r:2 | G5 A5 Bb5 G5 D5:2 G5:2 | A5 G5 F5 E5 C#5:2 A4:2 | D5 r D5 F5 A5:2 F5:2 | D6:2 C6 Bb5 A5:2 F5:2 | Bb5 A5 G5 F5 E5 C#5 A4 C#5 | D5:2 A4:2 D5:2 r:2' },
+      B: { chords: 'F | C7 | F | A7 | Bb | Gm | E7 | A7', melody: 'A5:3 Bb5 A5:2 F5:2 | G5:3 A5 G5:2 E5:2 | F5 G5 A5 C6 F5:2 C5:2 | E5:2 C#5:2 A4:4 | D5:2 F5:2 Bb5:3 A5 | G5:2 Bb5:2 D6:2 r:2 | G#5 E5 D5 B4 G#5:2 B5:2 | A5:2 r:2 A4:2 r:2' },
+    },
+    leads: ['xylophone', 'clarinet', 'fiddle'], bass: { by: 'tuba', style: 'two' },
+    backing: [{ by: 'pizzicato', style: 'offbeat' }, { by: 'accordion', style: 'offbeat' }], counter: ['bassoon', 'strings'], answers: ['bassoon', 'pizzicato'],
+    beat1: { blockHigh: '4.334.33', kick: '4...4...' }, beat2: { kick: '5...5...', blockHigh: '4.334.33', blockLow: '..4...4.', snare: '..3...35', triangle: '......3.' },
   },
   {
     id: 'chairs', title: 'Nobody Sit Down', when: 'chairs', bpm: 144, beat: 2, bar: 8, swing: 0.2, form: 'AABA',
