@@ -35,9 +35,10 @@ describe('a cup of duels', () => {
       // Everybody is there with somebody to fight, with bare hands. With an odd number, one goes on without a duel.
       const all = fighting(s), paired = all.filter((f) => f.foe);
       expect(rings).toBe(Math.ceil(all.length / 2));
-      expect(all.length - paired.length).toBeLessThanOrEqual(all.length % 2);
+      // Whoever has knocked the other one over already lets go of them for a moment.
+      expect(all.length - paired.length).toBeLessThanOrEqual((all.length % 2) + all.filter((f) => f.pose === 'floored').length);
       for (const f of paired) {
-        expect(f.foe!.foe).toBe(f);
+        if (f.pose !== 'floored') expect(f.foe!.foe).toBe(f);
         expect(Math.hypot(f.c.x - f.foe!.c.x, f.c.z - f.foe!.c.z)).toBeLessThan(5);
         expect(f.weapon).toBeNull();
       }
