@@ -1,6 +1,7 @@
 import { C, darker, lighter, lit, primary, pulse, type Paint } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
+import { boughs } from './nature';
 
 /**
  * The forest: trees for felling. Each stands on the origin with a straight, bare trunk up to at least 2 m,
@@ -74,7 +75,8 @@ export function tallPine(s: Sculpt, v: number) {
       s.at(0, y, 0, () => s.cloth(pts * 2, 3, (u, q) => {
         const tip = Math.round(u * pts * 2) % 2 === 0, k = tip ? 1 : 0.76, rad = R * (1 - q) ** 0.85 * (1 - (1 - k) * (1 - q)), a = u * TAU + turn;
         return [Math.sin(a) * rad, q * h - (tip ? 0.32 : 0) * (1 - q), Math.cos(a) * rad] as V3;
-      }, leaf, { shade: [0.62, 1.12], back: under }), { rx: (r() - 0.5) * 0.07, rz: (r() - 0.5) * 0.07 });
+      }, s.mid ? primary(0.78) : leaf, { shade: [0.62, 1.12], back: under }), { rx: (r() - 0.5) * 0.07, rz: (r() - 0.5) * 0.07 });
+      s.at(0, y - 0.12, 0, () => boughs(s, r, R * 1.04, h, i % 2 ? leaf : primary(0.88)));
     }
   });
 }

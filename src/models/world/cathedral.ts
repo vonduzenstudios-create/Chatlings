@@ -1,3 +1,4 @@
+import { TILE } from '../fine/tiles';
 import { C, darker, lighter, lit, metal, mix, type Paint } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
@@ -52,7 +53,7 @@ function ivy(s: Sculpt, seed: number, many: number, at: (r: () => number) => V3,
     const [x, y, z] = at(r), c = r.pick([IVY, IVY, mix(IVY, MOSS, 0.5), darker(IVY, 0.12)]);
     for (let q = 0; q < leaves; q++) {
       const k = size * (0.55 + r() * 0.45) * (s.fine ? 0.95 : s.mid ? 1.25 : 1.7), far = q ? size * 1.5 : 0;
-      s.blob(x + (r() - 0.5) * far, y - r() * far * 1.4, z + (r() - 0.5) * far * 0.3, [k, k * 0.9, k * 0.5], q % 2 ? lighter(c, 0.08) : c, { seed: seed + i * 7 + q, detail: round ? 1 : 0, shade: [0.68, 1.12] });
+      s.of(TILE.leaf, () => s.blob(x + (r() - 0.5) * far, y - r() * far * 1.4, z + (r() - 0.5) * far * 0.3, [k, k * 0.9, k * 0.5], q % 2 ? lighter(c, 0.08) : c, { seed: seed + i * 7 + q, detail: round ? 1 : 0, shade: [0.68, 1.12] }));
     }
   }
 }

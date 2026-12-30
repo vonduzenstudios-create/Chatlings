@@ -48,6 +48,15 @@ export interface BoxOpts extends Common {
   lean?: V2;
   /** Treat y as the centre instead of the bottom. */
   centre?: boolean;
+  // The rest only shows on Fine, see fine/fine.ts.
+  /** Pushes the points about by this much, in metres, so that nothing is quite straight. */
+  worn?: number;
+  /** Cuts large faces into squares of this size, so that they can take shade and dents. */
+  cells?: number;
+  /** How round the edges are: 1 or 2 steps. */
+  round?: 1 | 2;
+  /** Leaves out the bottom, when nobody will ever see it. */
+  open?: boolean;
 }
 export interface RoundOpts extends Common {
   seg?: number;
@@ -87,6 +96,7 @@ export class Sculpt {
   private skinFn: SkinFn | null = null;
   protected motion: [number, number, number, number] = [0, 0, 0, 0];
   private windowSeed = 0;
+  private sameWindow = false;
   private shed = 0;
 
   constructor(readonly lod: Lod = 0, readonly skinned = false) {}
@@ -102,6 +112,20 @@ export class Sculpt {
   /** Round segments for this distance. */
   seg(n: number) {
     return this.lod === 0 ? n : this.lod === 1 ? Math.max(5, Math.round(n * 0.55)) : Math.max(4, Math.round(n * 0.34));
+  }
+
+  /** Everything made in `fn` has this surface, one of TILE in fine/tiles.ts. Only Fine can show it. */
+  of(_tile: number, fn: () => void) {
+    fn();
+    return this;
+  }
+
+  /** What `fn` makes lights up together with the window that was made last. */
+  behindGlass(fn: () => void) {
+    this.sameWindow = true;
+    fn();
+    this.sameWindow = false;
+    return this;
   }
 
   // ---- placement -------------------------------------------------------------------------
@@ -207,7 +231,8 @@ export class Sculpt {
     const start = this.localY.length;
     const spec = typeof paint === 'number' ? { c: paint } : paint;
     // Each window gets its own number, which decides when its light goes on.
-    const rand = spec.glow === Glow.window ? (this.windowSeed = (this.windowSeed * 97 + 61) % 256) : 0;
+    if (spec.glow === Glow.window && !this.sameWindow) this.windowSeed = (this.windowSeed * 97 + 61) % 256;
+    const rand = spec.glow === Glow.window ? this.windowSeed : 0;
     fn(spec, rand);
     if (o?.shade) {
       let lo = Infinity, hi = -Infinity;

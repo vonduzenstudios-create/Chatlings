@@ -561,6 +561,16 @@ Heads, hands and people's own clothes are detailed models that take minutes to w
 - People have four levels of detail, by distance: 0 for the few that fill the picture, then 1, 2 and 3. What costs time is the number of different shapes on screen, not the triangles, so everybody with the same head or shirt is drawn at once.
 - Animations close the eyes and move brows and mouths through three bones. Every head has them somewhere else, so the shader moves each around a point of its own (`Motion.own`, `eye` and `lid` in `kit/sculpt.ts`).
 
+## Buildings, trees and things up close
+
+The models in `src/models/world/` are written with plain boxes, tubes and lumps. `world/structure.ts` turns them into something better by itself from close by and from the street; from far away they stay plain.
+
+- **What something is made of** follows from its colour: browns are wood, greys are stone, the game's brick, bark and leaf colours are what they say. The three colours that every copy picks for itself (walls, roof, trim) get theirs from `made` in `world/registry.ts` (`HOUSE`, `TREE`). When a model gets the wrong surface, say so there (`brown`, `grey` and `sand` say what those colours are for this model), or wrap the piece in `s.of(TILE.wood, () => ...)`.
+- **Leaves**: a `blob` in a leaf colour, and every `blob` on a tree, gets real leaves all over it. Bigger models get bigger ones, and leaves inside another lump are left out. `boughs` in `nature.ts` does the same for needles.
+- **Houses**: use `walls`, `gableRoof`, `hipRoof`, `window`, `door` and `chimney` from `parts.ts`. They bring the footing stones, single roof tiles, curtains and bricks.
+- Something that has to light up together with a window goes into `s.behindGlass`. Every window has a number, which has to be the same at every distance.
+- Look at a model with `sheet.world(['house_1', 'tree_oak'])` in the console of `/models.html`. Keep one under about 100,000 triangles from close by and 20,000 from the street.
+
 ## Ground rules
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.
