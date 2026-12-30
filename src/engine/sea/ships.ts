@@ -80,7 +80,7 @@ export function whenAt(m: Motion, s: number, from: number): number {
 
 const moored = (m: Motion, type: ShipType, s: number) => {
   // In a berth the sea hardly moves them.
-  const { length } = courseOf(m.leg, type, m.berth), k = m.leg === 'slide' ? 0 : m.leg === 'leave-home' || m.leg === 'leave-far' ? s / 25 : (length - s) / 25;
+  const { length } = courseOf(m.leg, type, m.berth), k = m.leg === 'slide' ? 0 : m.leg === 'beyond' || m.leg === 'open-sea' ? 1 : m.leg.startsWith('out ') ? s / 25 : m.leg === 'leave-home' || m.leg === 'leave-far' ? s / 25 : (length - s) / 25;
   return 0.25 + 0.75 * Math.min(1, Math.max(0, k));
 };
 
@@ -111,7 +111,10 @@ export function attitudeOf({ id, type, motion, sunkAt }: Pick<ShipStatus, 'id' |
 /** Under sail, rather than in a harbour. */
 export function underSail({ type, motion }: Pick<ShipStatus, 'type' | 'motion'>, time: number): boolean {
   const { leg, berth } = motion;
-  if (leg !== 'sail-out' && leg !== 'sail-home') return leg === 'maiden' && travel(motion, time).s < courseOf(leg, type, berth).length - 40;
+  if (leg === 'beyond' || leg === 'open-sea') return true;
+  if (leg.startsWith('in ')) return courseOf(leg, type, berth).length - travel(motion, time).s > 70;
+  if (leg.startsWith('out ')) return travel(motion, time).s > 15;
+  if (leg !== 'sail-out' && leg !== 'sail-home' && leg !== 'homeward') return leg === 'maiden' && travel(motion, time).s < courseOf(leg, type, berth).length - 40;
   return courseOf(leg, type, berth).length - travel(motion, time).s > 95;
 }
 

@@ -505,6 +505,19 @@ When you change any of it:
 - **Cameras**: a fight with players in it gets the main camera, from the first sight of the enemy to the end, unless an event is on. A fight among residents only now and then.
 - To see one at once: `town.sim.sea.expects = 'pirates'` (or `'kraken'`, or `'nothing'`) on the console, and then `town.say('Dan', '!sail')`.
 
+## New continents
+
+`!explore` sends someone to the harbour as well, but this crew sails past the edge of the map. The world has no end: there is always another continent further out, and nobody knows it before a player has found it.
+
+- **A trip** (`src/engine/explore/expedition.ts`): everybody who is in the harbour for it leaves on one ship, up to 48 of them. Residents fill a small crew up to six, but never go by themselves. Out at sea the crew sights land, drops anchor and swims ashore. Then they walk on in groups of about four, each to the nearest region where nobody has been, look at what is there, and go back. Next time a ship lands on another part of the coast.
+- **Names**: whoever sights a continent gives it their name, and so does whoever is the first in a region (`names.ts`). A good explorer sees land sooner than others, and a player before a resident. Skill: Exploring.
+- **The next continent** has to be looked for once the last one is known from coast to coast: two trips for the second, then three, then four (`tripsTo`). A trip without land in sight still charts a stretch of ocean, which gets a name too.
+- **Everything about a continent follows from its number** (`continents.ts`): its place, coast, regions, trails, landings, mountains and landmarks. `growth.ts` does the same for what grows there. So the town only saves which regions are open and who opened them (`map` in the saved fleet), and tells the page no more than that. Changing the way they are made changes the continents that people already know, so don't touch that lightly once players have their names on them.
+- **`groundHeight` knows about them**, but only beyond 1.5 km from the town, and only once somebody asked for that continent with `continentOf`.
+- **The picture** (`src/engine/view/newLand.ts`): only one continent is ever drawn, the one that the ship is on its way to or was at last. It is made while the ship is out on the open sea, 3 ms in each frame. Mist lies over every region that isn't open yet, makes way for people who walk through it, and rolls back from the middle of a region once that has been reached. The sea's shader reads the coast from the same table as the land: `drawShore` in `view/water.ts` puts it there. The shape itself comes from `anyShape` in `sim/shores.ts`, another one for every continent.
+- **Cameras**: land in sight over the stern, the crew swimming ashore, a flight up from every new region while the mist rolls back, and now and then a look at the newest continent. The first sight of new land comes before nearly everything on the main camera, a street fight included.
+- To see it at once: `town.say('Dan', '!explore')` on the console and let the town run about five minutes. To start further on: `town.sim.sea.expeditions.restore({ lands: [{ id: 0, name: 'Bobland', by: 'Bob', regions: [{ site: 0, name: 'Bob’s Rest', by: 'Bob' }] }] })`.
+
 ## What the town builds
 
 `!build` sends someone to the town's present project, where everybody's logs and stone go into one building. It rises piece by piece, and once it is finished it stays for good, with the names of its builders on a plaque.

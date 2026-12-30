@@ -44,6 +44,7 @@ import { bracketAt, bracketRows, bracketsFor, ordinal, prizeItem, teamBrackets, 
 import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
+import type { Look } from '../explore/expedition';
 import { plotAt, PLOTS } from './plots';
 import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
@@ -63,7 +64,7 @@ import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNo
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate' | 'revive';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate' | 'revive' | 'explore';
   score: number;
   subjects: number[];
   caption: string;
@@ -76,6 +77,8 @@ export interface Moment {
   title?: { text: string; note: string };
   /** The ship it is about, and what there is to see of it. */
   ship?: { id: number; what: Scene };
+  /** The region of a new continent that somebody has just reached. */
+  look?: Look;
   /** What the town has just finished, and which floor of the sky tower if it was one. */
   built?: { id: Plan['id']; floor: number };
   /** The tree that is about to come down, and the game time that it starts to topple. */
@@ -385,7 +388,7 @@ export class Sim {
         this.findFeet(c);
       },
       resume: (c) => this.resumeLife(c),
-      volunteer: (near) => this.volunteer(near),
+      volunteer: (near, activity) => this.volunteer(near, activity),
       befriend: (a, b) => this.warmTo(a, b, 1),
     });
     this.games = new Games({
@@ -498,12 +501,12 @@ export class Sim {
   }
 
   /** Finds a resident for a ship that is short of hands: somebody with nothing better to do, who can be there within so many seconds. */
-  private volunteer(within: number): boolean {
+  private volunteer(within: number, activity: 'sail' | 'explore'): boolean {
     const harbour = this.world.spots.harbour[0];
     const free = this.characters.filter((c) => !c.userId && this.isFree(c) && !c.ordered && !c.abed && c.y < 2 && ['hangout', 'fish', 'work', 'train', 'ship'].includes(c.activity) && !this.isTakingPart(c)
       && Math.hypot(c.x - harbour.x, c.z - harbour.z) * 1.15 < within * c.walkSpeed);
     if (!free.length) return false;
-    this.assign(pick(this.r, free), 'sail', false);
+    this.assign(pick(this.r, free), activity, false);
     return true;
   }
 
@@ -763,6 +766,7 @@ export class Sim {
       // With goods to sell they pack those first. Without any they go along as guards.
       sail: [!c.pack && this.packs.best(c, true) ? 'depot' : 'harbour'],
       ship: ['shipyard'],
+      explore: ['harbour'],
       skate: ['deepend'],
       fish: ['pier', 'beach'],
       train: ['dojo'],
@@ -1156,7 +1160,7 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [170, 320], cook: [120, 240], eat: [14, 22], pack: [0, 0], sail: [150, 260], ship: [110, 240], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300], ride: [0, 0], skate: [0, 0] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [170, 320], cook: [120, 240], eat: [14, 22], pack: [0, 0], sail: [150, 260], ship: [110, 240], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300], ride: [0, 0], skate: [0, 0], explore: [150, 260] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     c.nextResult = this.time + between(this.r, 8, 22);
@@ -1283,6 +1287,9 @@ export class Sim {
         this.release(c);
         this.headFor(c, this.standing.find(['harbour'], this.r));
         return;
+      case 'explore':
+        this.drift(c, 'bold', 2 * minutes);
+        break;
       case 'ship':
         this.drift(c, 'patient', 2 * minutes);
         this.sea.build(c);
@@ -2210,6 +2217,7 @@ export class Sim {
       case 'build': return this.time < c.cheerUntil ? `admiring ${place}` : `building ${this.projects.called}`;
       case 'ride': return 'at Whirligig Pier';
       case 'skate': return 'on the edge of the Deep End';
+      case 'explore': return 'waiting in the harbour for a ship that goes further than the map';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
@@ -2292,6 +2300,10 @@ export class Sim {
       c.skills[s] = Math.floor(r() ** 2 * (50 + lean * 0.4));
       c.progress[s] = r() * minutesForNext(c.skills[s]!);
     }
+    // From dice of their own, so that everybody else in town is still who they were before there was anything to explore.
+    const own = makeRng(7001 + c.id);
+    c.skills.Exploring = Math.floor(own() ** 2 * (50 + t.bold * 0.4));
+    c.progress.Exploring = own() * minutesForNext(c.skills.Exploring);
     c.xp = residentXp(c);
     this.hasten(c);
     this.settleStyle(c, false);
@@ -2427,7 +2439,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, tame: 0.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0, ship: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4, ride: 0.9, skate: 0.9 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, tame: 0.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0, ship: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4, ride: 0.9, skate: 0.9, explore: 0 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];

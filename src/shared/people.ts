@@ -7,7 +7,7 @@ import type { Tools } from './tools';
 
 export const SKILLS = [
   'Self-defense', 'Weapons', 'Toughness', 'Fishing', 'Woodcutting', 'Mining',
-  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Sailing', 'Running', 'Taming',
+  'Cooking', 'Smithing', 'Building', 'Tinkering', 'Charm', 'Stealth', 'Healing', 'Luck', 'Hauling', 'Sailing', 'Running', 'Taming', 'Exploring',
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 
@@ -18,7 +18,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build' | 'ride' | 'skate';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build' | 'ride' | 'skate' | 'explore';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -47,6 +47,8 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   /** Purely for fun. */
   ride: [],
   skate: [],
+  /** Also out there, until they are home again. */
+  explore: [{ skill: 'Exploring', pace: 1 }],
 };
 
 /** Each scale runs from -100 to 100. Habits move them; nobody sets them directly. */

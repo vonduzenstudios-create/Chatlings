@@ -14,13 +14,21 @@ export interface Grid {
 /** What the ground is like in one place. `made` is one of `MADE` in terrain.ts, and `stony` says how much rock comes through. */
 export interface Ground { color: THREE.Color; grass: number; holds: number; stony: number; made: number }
 
+type Paint = (x: number, y: number, z: number, steep: number, rock: number) => Ground;
+
 /** In pieces of so many squares along each side. The renderer leaves out the pieces that nobody sees. */
-export function gridGround({ SIDE, CORNERS, CELL, heights, rocks, cornerX, cornerZ, odd }: Grid, PIECE: number, paint: (x: number, y: number, z: number, steep: number, rock: number) => Ground): THREE.BufferGeometry[] {
+export function gridGround(grid: Grid, PIECE: number, paint: Paint): THREE.BufferGeometry[] {
+  const steps = gridGroundInSteps(grid, PIECE, paint);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
+}
+
+/** The same, a few rows of squares at a time, for ground that is laid while the picture goes on. */
+export function* gridGroundInSteps({ SIDE, CORNERS, CELL, heights, rocks, cornerX, cornerZ, odd }: Grid, PIECE: number, paint: Paint): Generator<void, THREE.BufferGeometry[]> {
   const out: THREE.BufferGeometry[] = [];
   /** Colours and the way it faces belong to the corners, so that the ground is soft and only the rock has edges. */
   const corners_ = new Float32Array(CORNERS * CORNERS * 9);
   const high = (i: number, j: number) => heights[Math.max(0, Math.min(CORNERS - 1, j)) * CORNERS + Math.max(0, Math.min(CORNERS - 1, i))];
-  for (let j = 0; j < CORNERS; j++) for (let i = 0; i < CORNERS; i++) {
+  for (let j = 0; j < CORNERS; j++, yield) for (let i = 0; i < CORNERS; i++) {
     if (high(i, j) < -9) continue;
     const at = j * CORNERS + i, east = (high(i + 1, j) - high(i - 1, j)) / (2 * CELL), south = (high(i, j + 1) - high(i, j - 1)) / (2 * CELL), l = Math.hypot(east, 1, south);
     const { color, grass, holds, stony } = paint(cornerX(i), high(i, j), cornerZ(j), Math.hypot(east, south), rocks[at]);
@@ -43,7 +51,7 @@ export function gridGround({ SIDE, CORNERS, CELL, heights, rocks, cornerX, corne
         kinds.push(made);
       });
     };
-    for (let j = pj; j < Math.min(SIDE, pj + PIECE); j++) for (let i = pi; i < Math.min(SIDE, pi + PIECE); i++) {
+    for (let j = pj; j < Math.min(SIDE, pj + PIECE); j++, yield) for (let i = pi; i < Math.min(SIDE, pi + PIECE); i++) {
       // The same diagonals as for the height that people walk at.
       if (odd(i, j)) { triangle([i, j], [i, j + 1], [i + 1, j]); triangle([i + 1, j], [i, j + 1], [i + 1, j + 1]); }
       else { triangle([i, j], [i, j + 1], [i + 1, j + 1]); triangle([i, j], [i + 1, j + 1], [i + 1, j]); }
@@ -58,6 +66,7 @@ export function gridGround({ SIDE, CORNERS, CELL, heights, rocks, cornerX, corne
     g.setAttribute('made', new THREE.Float32BufferAttribute(kinds, 1));
     g.computeVertexNormals();
     out.push(g);
+    yield;
   }
   return out;
 }

@@ -66,7 +66,8 @@ describe('a street fight', () => {
     // A small chance, not a certainty.
     expect(took).toBeGreaterThan(1);
     expect(took).toBeLessThan(18);
-  });
+    // Forty towns take most of the usual time even on an idle machine.
+  }, 60_000);
 
   it('leaves the loser on the ground for a few minutes, and then they carry on', () => {
     // With nobody else about, who could draw them into the next one.

@@ -298,7 +298,10 @@ export class Sound {
     const fresh = shot.number !== this.shot;
     this.shot = shot.number;
     this.waiting = this.waiting.filter(({ moment, since }) => {
-      if (!moment.subjects.every((id) => shot.subjects.includes(id))) return true;
+      // New land has the picture to itself.
+      const discovery = moment.kind === 'explore' ? 'discovery' : moment.ship?.what === 'land-ho' ? 'ship-land-ho' : null;
+      if (discovery) { if (shot.kind !== discovery) return true; }
+      else if (!moment.subjects.every((id) => shot.subjects.includes(id))) return true;
       // The winner's fanfare comes with the winner's title, what the town has built has one too, and a birth is told from the first frame.
       if ((moment.kind === 'winner' || moment.kind === 'birth' || moment.kind === 'built') && shot.kind !== moment.kind) return true;
       if (!fresh && moment.kind === 'winner') return true;
@@ -319,6 +322,13 @@ export class Sound {
         this.rests.set('good news', this.now + 8);
         this.town.announce('cheer', 0.36, 0.3);
         this.town.announce('cheer', 0.28, 2.4);
+        break;
+      case 'explore':
+        sting('Legendary', 0.8);
+        this.town.announce('cheer', 0.3, 0.6);
+        break;
+      case 'ship':
+        if (m.ship!.what === 'land-ho' && m.title) sting('winner', 0.8);
         break;
       case 'birth': {
         // They land four and a half seconds after they are born.

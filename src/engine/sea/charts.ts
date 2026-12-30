@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../shared';
 import { HULLS, type ShipType } from '../../models/ships/hulls';
 import { shoreOf } from '../sim/shores';
+import { continentOf, OPEN_SEA } from '../explore/continents';
 
 /**
  * Charts of the sea: the two harbours, the island overseas and the courses that ships sail between them.
@@ -130,8 +131,10 @@ class Pen {
 /**
  * The parts of a ship's life that it moves in. A ship waits at the end of one until it starts on the next.
  * `slide` is off the slip into the water, and `maiden` from there round into its first berth.
+ * `beyond`, `open-sea` and `homeward` are for explorers, and so are `in` and `out` with the numbers of a continent and of the
+ * site where they land. Between those a ship is further out than anybody could watch, so it goes from the end of one to the start of the next at once.
  */
-export type Leg = 'slide' | 'maiden' | 'leave-home' | 'sail-out' | 'leave-far' | 'sail-home';
+export type Leg = 'slide' | 'maiden' | 'leave-home' | 'sail-out' | 'leave-far' | 'sail-home' | 'beyond' | 'open-sea' | 'homeward' | `${'in' | 'out'} ${number} ${number}`;
 
 const BACK_OUT = 24, TURN_IN = 26;
 const HALF_TURN = Math.PI / 2;
@@ -187,6 +190,18 @@ export function courseOf(leg: Leg, type: ShipType, berth: number): Course {
     case 'leave-far': course = new Course(flipped(leaveHome(type, berth).points)); break;
     case 'sail-home': course = new Course(sailHome(type, berth)); break;
     case 'sail-out': course = new Course(flipped(sailHome(type, berth))); break;
+    // East between the pier and the other lanes, and then south, past Arena Island into the mist.
+    case 'beyond': {
+      const from = leaveHome(type, berth).at(), pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 70);
+      course = new Course(pen.straight(Math.max(1, 250 - pen.at().x)).bend(-1.25, 90).straight(130).points);
+      break;
+    }
+    case 'homeward': course = new Course(intoBerth(new Pen(400, laneOf(berth) + 190, Math.PI).straight(120).bend(HALF_TURN, 70), type, berth).points); break;
+    case 'open-sea': course = new Course(new Pen(OPEN_SEA.x, OPEN_SEA.z, HALF_TURN).straight(280).points); break;
+    default: {
+      const [way, land, site] = leg.split(' '), landing = continentOf(Number(land)).sites[Number(site)].landing!;
+      course = new Course(way === 'in' ? landing.arrive : landing.depart);
+    }
   }
   courses.set(key, course);
   return course;
