@@ -192,11 +192,12 @@ export class Triathlon implements Game {
     this.swimOn(playing.filter((r) => r.stage === 'swim'), dt);
     this.rideOn(playing, dt);
     this.pack.step(this.racers, dt);
-    for (const r of playing) {
-      if (r.place === null && r.stage === 'track' && r.s >= LAP) this.arrive(r);
-      r.far = this.farOf(r);
-      this.show(r);
-    }
+    // Several can cross the line in the same step. Then the one who is furthest past it was first.
+    const over = playing.filter((r) => r.place === null && r.stage === 'track' && r.s >= LAP).sort((a, b) => b.s - a.s);
+    for (const r of over) this.arrive(r);
+    for (const r of playing) r.far = this.farOf(r);
+    if (over.length) this.sortOut();
+    for (const r of playing) this.show(r);
     if (time >= this.nextLook) {
       this.nextLook = time + 0.4;
       this.look();

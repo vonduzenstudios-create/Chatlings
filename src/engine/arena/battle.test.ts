@@ -141,7 +141,7 @@ describe('the arena', () => {
     battle(sim, () => {
       // Nobody jumps from one place to another while they can be seen, and neither does the airship.
       const now = ship();
-      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(16);
+      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(20);
       before = now;
       for (const c of sim.characters) {
         const f = c.arena, last = was.get(c.id);

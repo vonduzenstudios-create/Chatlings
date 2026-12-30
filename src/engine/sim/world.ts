@@ -480,7 +480,7 @@ export function makeWorld(seed = 7): World {
   // On foot it is a long way round the village to the green.
   link(track(toBarleywick, [{ x: 236, z: 24 }, { x: 238, z: 13 }, { x: 252, z: 9.5 }], 0).at(-1)!, toGreen);
   // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
-  link(track(corners.east, [{ x: 88.5, z: -1.2 }, { x: 94, z: 1.8 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
+  link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
   const along: number[] = [];
   for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, z } = BULL_LANE.at(s); along.push(node(x, z)); }
   [streetAt(BULL_LANE.points[0].x, BULL_LANE.points[0].z), ...along, toBullring].forEach((n, i, all) => i && link(all[i - 1], n));
