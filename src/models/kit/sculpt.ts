@@ -30,6 +30,8 @@ export const Motion = {
   eye: 9,
   /** An upper eyelid. How far this point goes down to close it, as an angle over LID_TURN, is added to this number. */
   lid: 10,
+  /** The wings of something that flies: they lie still on the ground and beat in the air. The pivot is where a wing begins. */
+  soar: 12,
 } as const;
 export const LID_TURN = 4;
 

@@ -2,11 +2,25 @@ import type { Grade } from './items';
 import type { Skill } from './people';
 
 /**
- * Mobs: animals that people win over in the meadow. They live in orbs, out of everybody's way. Now and then their owner
- * lets one out, to help for half a minute with something it is good at, to charge at a giant beast, or to battle the mobs
- * of somebody they have a score to settle with. Mobs never fight people.
+ * Mobs: magic creatures that people meet out in the Wilds, an island of six landscapes far north of town. Each landscape has
+ * kinds of its own. They live in orbs, out of everybody's way. Now and then their owner lets one out, to help for half a
+ * minute with something it is good at, to charge at a giant beast, or to battle the mobs of somebody they have a score to
+ * settle with. Mobs never fight people.
  */
-export type MobKind = 'chicken' | 'rabbit' | 'duck' | 'sheep' | 'goat' | 'dog' | 'cat' | 'pig' | 'fox' | 'bear' | 'unicorn';
+export type BiomeId = 'mumblewood' | 'brrrlands' | 'grumble' | 'gloop' | 'sizzle' | 'hollow';
+/** Read after "in". */
+export const BIOMES: Record<BiomeId, string> = {
+  mumblewood: 'Mumblewood', brrrlands: 'the Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'the Sizzle Sands', hollow: 'Humming Hollow',
+};
+export const BIOME_IDS = Object.keys(BIOMES) as BiomeId[];
+
+export type MobKind =
+  | 'sproutle' | 'capling' | 'thornbuck'
+  | 'flurrit' | 'shiveryak' | 'grizzicle' | 'auroryx'
+  | 'cinderpug' | 'kindlehen' | 'smeltusk' | 'toastwyrm'
+  | 'croakle' | 'mudgeon' | 'murkmaw'
+  | 'pricklet' | 'scootrich' | 'sphinxlet'
+  | 'shardle' | 'boltbeard' | 'prismowl';
 
 /** What one is good at, for as long as it is out of its orb. */
 export type MobGift =
@@ -24,20 +38,33 @@ export interface MobInfo {
   /** The Taming skill at which about half of them can be won over. */
   taming: number;
   gift: MobGift;
+  /** Where it lives. */
+  biome: BiomeId;
+  /** The one line about it on the character page. */
+  about: string;
 }
 
 export const MOBS: Record<MobKind, MobInfo> = {
-  chicken: { name: 'chicken', grade: 'Common', taming: 0, gift: { kind: 'teach', skills: ['Cooking'], share: 0.3 } },
-  rabbit: { name: 'rabbit', grade: 'Common', taming: 10, gift: { kind: 'teach', skills: ['Woodcutting'], share: 0.3 } },
-  duck: { name: 'duck', grade: 'Common', taming: 15, gift: { kind: 'teach', skills: ['Fishing'], share: 0.3 } },
-  sheep: { name: 'sheep', grade: 'Uncommon', taming: 30, gift: { kind: 'teach', skills: ['Toughness'], share: 0.5 } },
-  goat: { name: 'goat', grade: 'Uncommon', taming: 40, gift: { kind: 'teach', skills: ['Mining'], share: 0.5 } },
-  dog: { name: 'dog', grade: 'Uncommon', taming: 60, gift: { kind: 'sniff', percent: 6 } },
-  cat: { name: 'cat', grade: 'Uncommon', taming: 80, gift: { kind: 'teach', skills: ['Self-defense'], share: 0.5 } },
-  pig: { name: 'pig', grade: 'Rare', taming: 150, gift: { kind: 'sniff', percent: 12 } },
-  fox: { name: 'fox', grade: 'Rare', taming: 220, gift: { kind: 'dig', coins: 6 } },
-  bear: { name: 'bear cub', grade: 'Epic', taming: 400, gift: { kind: 'teach', skills: ['Self-defense', 'Toughness'], share: 1 } },
-  unicorn: { name: 'unicorn foal', grade: 'Legendary', taming: 700, gift: { kind: 'teach', skills: 'all', share: 1 } },
+  sproutle: { name: 'Sproutle', grade: 'Common', taming: 0, biome: 'mumblewood', gift: { kind: 'teach', skills: ['Woodcutting'], share: 0.3 }, about: 'Naps in the sun and wakes up a leaf taller.' },
+  flurrit: { name: 'Flurrit', grade: 'Common', taming: 10, biome: 'brrrlands', gift: { kind: 'teach', skills: ['Self-defense'], share: 0.3 }, about: 'Ninety percent fluff. The rest is kicking.' },
+  croakle: { name: 'Croakle', grade: 'Common', taming: 15, biome: 'gloop', gift: { kind: 'teach', skills: ['Fishing'], share: 0.3 }, about: 'Wears its lily pad to dinner, to bed and to work.' },
+  cinderpug: { name: 'Cinderpug', grade: 'Common', taming: 20, biome: 'grumble', gift: { kind: 'teach', skills: ['Cooking'], share: 0.3 }, about: 'Sneezes sparks. Never says sorry.' },
+  pricklet: { name: 'Pricklet', grade: 'Common', taming: 30, biome: 'sizzle', gift: { kind: 'teach', skills: ['Toughness'], share: 0.3 }, about: 'Loves hugs. Nobody else does, afterwards.' },
+  shardle: { name: 'Shardle', grade: 'Common', taming: 40, biome: 'hollow', gift: { kind: 'teach', skills: ['Mining'], share: 0.3 }, about: 'Hums while it walks. The crystals on its back hum along.' },
+  capling: { name: 'Capling', grade: 'Uncommon', taming: 60, biome: 'mumblewood', gift: { kind: 'teach', skills: ['Cooking'], share: 0.5 }, about: 'Mostly hat.' },
+  mudgeon: { name: 'Mudgeon', grade: 'Uncommon', taming: 80, biome: 'gloop', gift: { kind: 'teach', skills: ['Fishing'], share: 0.5 }, about: 'Was in a bad mood before you got here, too.' },
+  scootrich: { name: 'Scootrich', grade: 'Uncommon', taming: 95, biome: 'sizzle', gift: { kind: 'teach', skills: ['Self-defense'], share: 0.5 }, about: 'All legs, no brakes.' },
+  kindlehen: { name: 'Kindlehen', grade: 'Uncommon', taming: 110, biome: 'grumble', gift: { kind: 'teach', skills: ['Smithing'], share: 0.5 }, about: 'Her eggs come hard-boiled.' },
+  boltbeard: { name: 'Boltbeard', grade: 'Uncommon', taming: 125, biome: 'hollow', gift: { kind: 'sniff', percent: 6 }, about: 'Combs its beard with lightning.' },
+  shiveryak: { name: 'Shiveryak', grade: 'Uncommon', taming: 140, biome: 'brrrlands', gift: { kind: 'teach', skills: ['Building'], share: 0.5 }, about: 'Has never once been warm and is fine with it.' },
+  thornbuck: { name: 'Thornbuck', grade: 'Rare', taming: 180, biome: 'mumblewood', gift: { kind: 'teach', skills: ['Woodcutting', 'Building'], share: 0.75 }, about: 'Birds nest in its antlers and pay no rent.' },
+  murkmaw: { name: 'Murkmaw', grade: 'Rare', taming: 220, biome: 'gloop', gift: { kind: 'sniff', percent: 12 }, about: 'If you can see the lantern, it can see you.' },
+  sphinxlet: { name: 'Sphinxlet', grade: 'Rare', taming: 260, biome: 'sizzle', gift: { kind: 'dig', coins: 6 }, about: 'Asks riddles. Has forgotten the answers.' },
+  smeltusk: { name: 'Smeltusk', grade: 'Rare', taming: 300, biome: 'grumble', gift: { kind: 'teach', skills: ['Smithing', 'Mining'], share: 0.75 }, about: 'Digs for ore and melts it down for a snack.' },
+  grizzicle: { name: 'Grizzicle', grade: 'Epic', taming: 400, biome: 'brrrlands', gift: { kind: 'teach', skills: ['Self-defense', 'Toughness'], share: 1 }, about: 'Slept through the last ice age and would like another.' },
+  prismowl: { name: 'Prismowl', grade: 'Epic', taming: 450, biome: 'hollow', gift: { kind: 'sniff', percent: 18 }, about: 'Turns its head all the way round, then keeps going.' },
+  toastwyrm: { name: 'Toastwyrm', grade: 'Legendary', taming: 650, biome: 'grumble', gift: { kind: 'dig', coins: 20 }, about: 'A dragon, technically. Please do not tell it that it is small.' },
+  auroryx: { name: 'Auroryx', grade: 'Legendary', taming: 750, biome: 'brrrlands', gift: { kind: 'teach', skills: 'all', share: 1 }, about: 'The northern lights are only following it around.' },
 };
 export const MOB_KINDS = Object.keys(MOBS) as MobKind[];
 export const isMobKind = (kind: unknown): kind is MobKind => MOB_KINDS.includes(kind as MobKind);
@@ -68,20 +95,29 @@ export interface MobFighter {
   special: MobMove;
 }
 export const MOB_FIGHTERS: Record<MobKind, MobFighter> = {
-  chicken: { tough: 0.92, quick: 1.15, usual: { name: 'Peck', style: 'rush' }, special: { name: 'Egg toss', style: 'throw', color: 0xfff3d6 } },
-  rabbit: { tough: 0.88, quick: 1.3, usual: { name: 'Thump', style: 'rush' }, special: { name: 'Flying kick', style: 'leap' } },
-  duck: { tough: 1, quick: 1, usual: { name: 'Nip', style: 'rush' }, special: { name: 'Puddle splash', style: 'throw', color: 0x6fc3e8 } },
-  sheep: { tough: 1.15, quick: 0.75, usual: { name: 'Butt', style: 'rush' }, special: { name: 'Woolly wallop', style: 'leap' } },
-  goat: { tough: 1.05, quick: 0.95, usual: { name: 'Headbutt', style: 'rush' }, special: { name: 'Mountain charge', style: 'zigzag' } },
-  dog: { tough: 1, quick: 1, usual: { name: 'Tail whack', style: 'rush' }, special: { name: 'Zoomies', style: 'zigzag' } },
-  cat: { tough: 0.88, quick: 1.3, usual: { name: 'Swat', style: 'rush' }, special: { name: 'Pounce', style: 'leap' } },
-  pig: { tough: 1.15, quick: 0.75, usual: { name: 'Barge', style: 'rush' }, special: { name: 'Mud pie', style: 'throw', color: 0x7a5236 } },
-  fox: { tough: 0.9, quick: 1.25, usual: { name: 'Snap', style: 'rush' }, special: { name: 'Foxtrot', style: 'zigzag' } },
-  bear: { tough: 1.12, quick: 0.8, usual: { name: 'Swipe', style: 'rush' }, special: { name: 'Belly flop', style: 'leap' } },
-  unicorn: { tough: 1, quick: 1, usual: { name: 'Hoof kick', style: 'rush' }, special: { name: 'Rainbow blast', style: 'throw', color: 0xf29ac0 } },
+  sproutle: { tough: 1.02, quick: 0.98, usual: { name: 'Leaf slap', style: 'rush' }, special: { name: 'Acorn barrage', style: 'throw', color: 0x8a5a2f } },
+  flurrit: { tough: 0.88, quick: 1.3, usual: { name: 'Thump', style: 'rush' }, special: { name: 'Snowflake kick', style: 'leap' } },
+  croakle: { tough: 1, quick: 1, usual: { name: 'Tongue flick', style: 'rush' }, special: { name: 'Belly splash', style: 'leap' } },
+  cinderpug: { tough: 1, quick: 1, usual: { name: 'Hot nip', style: 'rush' }, special: { name: 'Fire sneeze', style: 'throw', color: 0xff7a2a } },
+  pricklet: { tough: 1.1, quick: 0.85, usual: { name: 'Free hug', style: 'rush' }, special: { name: 'Needle storm', style: 'throw', color: 0xf3ecc8 } },
+  shardle: { tough: 1.18, quick: 0.72, usual: { name: 'Shell bump', style: 'rush' }, special: { name: 'Crystal roll', style: 'zigzag' } },
+  capling: { tough: 1.05, quick: 0.95, usual: { name: 'Hat bash', style: 'rush' }, special: { name: 'Spore cloud', style: 'throw', color: 0xc79bf0 } },
+  mudgeon: { tough: 1.18, quick: 0.72, usual: { name: 'Grumpy shove', style: 'rush' }, special: { name: 'Mud pie', style: 'throw', color: 0x7a5236 } },
+  scootrich: { tough: 0.88, quick: 1.3, usual: { name: 'Big kick', style: 'rush' }, special: { name: 'Dust devil', style: 'zigzag' } },
+  kindlehen: { tough: 0.92, quick: 1.15, usual: { name: 'Peck', style: 'rush' }, special: { name: 'Boiled egg', style: 'throw', color: 0xffb04a } },
+  boltbeard: { tough: 1.02, quick: 0.98, usual: { name: 'Headbutt', style: 'rush' }, special: { name: 'Lightning dash', style: 'zigzag' } },
+  shiveryak: { tough: 1.16, quick: 0.75, usual: { name: 'Cold shoulder', style: 'rush' }, special: { name: 'Avalanche', style: 'leap' } },
+  thornbuck: { tough: 1, quick: 1, usual: { name: 'Antler toss', style: 'rush' }, special: { name: 'Bramble charge', style: 'zigzag' } },
+  murkmaw: { tough: 1.08, quick: 0.88, usual: { name: 'Snap', style: 'rush' }, special: { name: 'Swamp gas', style: 'throw', color: 0x9adf4f } },
+  sphinxlet: { tough: 0.88, quick: 1.3, usual: { name: 'Swat', style: 'rush' }, special: { name: 'Riddle pounce', style: 'leap' } },
+  smeltusk: { tough: 1.14, quick: 0.78, usual: { name: 'Barge', style: 'rush' }, special: { name: 'Molten charge', style: 'zigzag' } },
+  grizzicle: { tough: 1.12, quick: 0.8, usual: { name: 'Swipe', style: 'rush' }, special: { name: 'Glacier flop', style: 'leap' } },
+  prismowl: { tough: 0.9, quick: 1.22, usual: { name: 'Talon rake', style: 'rush' }, special: { name: 'Prism beam', style: 'throw', color: 0x8fe8ff } },
+  toastwyrm: { tough: 1.05, quick: 0.95, usual: { name: 'Tail smack', style: 'rush' }, special: { name: 'Toasty breath', style: 'throw', color: 0xff5a1f } },
+  auroryx: { tough: 1, quick: 1, usual: { name: 'Hoof kick', style: 'rush' }, special: { name: 'Aurora blast', style: 'throw', color: 0x7af0c0 } },
 };
 
-/** One animal that somebody owns. Nobody has two of a kind. */
+/** One creature that somebody owns. Nobody has two of a kind. */
 export interface Mob {
   kind: MobKind;
   name: string;

@@ -9,10 +9,12 @@ import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
 import { BRIDGE, SITES } from '../sim/sites';
 import { YARD } from '../sneak/yard';
-import type { PlaceId, Vec3 } from '../../shared';
+import type { BiomeId, PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { ELDER } from '../sim/places/forest';
 import { CAR_SPACING, carAt, TRAIN_CARS, trainAt } from '../sim/transit';
+import { CAMP, gladesOf } from '../wilds/land';
+import { rayAt, rayPlace, ROOST } from '../wilds/rays';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
 import { groundHeight } from '../view/terrain';
@@ -216,6 +218,22 @@ export function sideOfTrain(s: Surroundings, train: number, o: { up: number; fov
   return null;
 }
 
+/** Flying along with a sky ray, off the tip of a wing and a little above it, with the land far below. `side` is 1 for its left. */
+export function besideRay(s: Surroundings, ray: number, side: number): Rig {
+  let way: number | null = null;
+  return {
+    move(t, dt, out) {
+      const { x, y, z, yaw } = rayPlace(rayAt(s.time(), ray).s);
+      way = way === null ? yaw : way + Math.atan2(Math.sin(yaw - way), Math.cos(yaw - way)) * approach(dt, 1.2);
+      const a = way + side * (0.75 + t * 0.07);
+      out.eye.set(x + Math.sin(a) * 23, y + 9.5, z + Math.cos(a) * 23);
+      aboveGround(out.eye, 2);
+      out.at.set(x, y + 1.5, z);
+      out.fov = 50;
+    },
+  };
+}
+
 /** Starts from wherever the camera was and flies into another rig. */
 export function flyInto(from: Pose, rig: Rig, seconds: number): Rig {
   const start = { eye: from.eye.clone(), at: from.at.clone(), fov: from.fov };
@@ -262,8 +280,17 @@ const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.
 /** In the Titans' Pit: metres to the south of its middle, up, and to the west. */
 const U = (along: number, y: number, across: number): Vec3 => ({ ...pitToWorld(along, across), y });
 
-/** Measured from the middle of the meadow. */
-const H = (x: number, y: number, z: number): Vec3 => V(PLOTS.meadow.x + x, PLOTS.meadow.y + y, PLOTS.meadow.z + z);
+/** Measured from the middle of base camp in the Wilds, and from where the rays lie down behind the town. */
+const B = (x: number, y: number, z: number): Vec3 => V(CAMP.x + x, CAMP.y + y, CAMP.z + z);
+const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y, ROOST.z + z);
+/** Into each glade of a landscape: from the side of the camp, over the people there, and low among the creatures. */
+const gladeShots = (biome: BiomeId) => gladesOf(biome).flatMap(({ x, y, z }, i) => {
+  const way = Math.atan2(CAMP.x - x, CAMP.z - z), from = (turn: number, d: number, up: number): Vec3 => V(x + Math.sin(way + turn) * d, y + up, z + Math.cos(way + turn) * d), side = i % 2 ? 1 : -1;
+  return [
+    { from: { eye: from(0.35 * side, 27, 11), at: V(x, y, z) }, to: { eye: from(-0.1 * side, 19.5, 6.5), at: V(x, y + 0.6, z) } },
+    { from: { eye: from(1.5 * side, 11.5, 1.8), at: from(2.6 * side, 5, 0.8) }, to: { eye: from(1.05 * side, 11, 1.5), at: from(3 * side, 5, 0.8) } },
+  ];
+});
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -374,12 +401,18 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(-203, 4.5, 39), at: V(-186, 9, 54) }, to: { eye: V(-193, 3.6, 36), at: V(-186, 11, 56) } },
     { from: { eye: V(-172, 8, 62), at: V(-188, 3, 92) }, to: { eye: V(-178, 7, 70), at: V(-187, 6, 110) } },
   ],
-  meadow: [
-    // In over the fence and the people waiting there, then low among the animals, and from the hills towards the town.
-    { from: { eye: H(-8, 9, 27), at: H(0, 0, -4) }, to: { eye: H(2, 5.5, 19), at: H(2, 0.4, -6) } },
-    { from: { eye: H(-15, 1.7, 5), at: H(-4, 0.7, -3) }, to: { eye: H(-9, 1.3, 4), at: H(3, 0.6, -5) } },
-    { from: { eye: H(13, 7, -22), at: H(0, 0.4, 2) }, to: { eye: H(6, 5, -17), at: H(-1, 0.6, 4) } },
+  roost: [
+    // Low past the people who wait, to the ray that lies there, and down from the hill over the wing.
+    { from: { eye: H(-21, 3.4, 25), at: H(0, 2, 2) }, to: { eye: H(-14, 2.2, 21), at: H(0, 2.4, 2) } },
+    { from: { eye: H(26, 13, 24), at: H(0, 1, 4) }, to: { eye: H(18, 7.5, 25), at: H(0, 1.5, 6) } },
   ],
+  basecamp: [
+    // Over the landing place from the south, round past the huts, and from a high branch to the mountains behind.
+    { from: { eye: B(-6, 15, 46), at: B(0, 2, 0) }, to: { eye: B(4, 9, 36), at: B(1, 3, -4) } },
+    { from: { eye: B(-23, 4, 9), at: B(8, 2, 10) }, to: { eye: B(-19, 2.6, 17), at: B(10, 2, 14) } },
+    { from: { eye: B(30, 26, 34), at: B(-20, 12, -80) }, to: { eye: B(22, 18, 30), at: B(-24, 14, -90) } },
+  ],
+  mumblewood: gladeShots('mumblewood'), brrrlands: gladeShots('brrrlands'), grumble: gladeShots('grumble'), gloop: gladeShots('gloop'), sizzle: gladeShots('sizzle'), hollow: gladeShots('hollow'),
   track: [
     // Down from the top of the straight stand to whoever warms up, and across the grass to the arch over the line.
     { from: { eye: V(101.4, 8.4, -9), at: V(116, 4, -30) }, to: { eye: V(102.6, 6, -16), at: V(116, 2.4, -34) } },

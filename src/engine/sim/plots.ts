@@ -35,7 +35,8 @@ export const PLOTS = {
   forest: { place: 'forest', x: -20, z: -110, w: 70, d: 60, y: 0, gate: { x: -20, z: -80 } },
   mine: { place: 'mine', x: 80, z: -186, w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: 80, z: -175 } },
   kitchen: { place: 'kitchen', x: 62, z: 13, w: 22, d: 18, y: 0, gate: { x: 62, z: 22 } },
-  meadow: { place: 'meadow', x: 64, z: -110, w: 46, d: 36, y: 0, gate: { x: 50, z: -92 } },
+  /** Where the sky rays to the Wilds leave. */
+  roost: { place: 'roost', x: 64, z: -110, w: 46, d: 36, y: 0, gate: { x: 50, z: -92 } },
   clinic: { place: 'clinic', x: -34, z: 13.5, w: 12, d: 16, y: 0, gate: { x: -28, z: 13.5 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
   harbour: { place: 'harbour', x: 118, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: 118, z: 48.3 }, raised: true },

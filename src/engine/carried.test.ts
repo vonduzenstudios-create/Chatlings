@@ -7,6 +7,7 @@ import { LINES } from './lift/line';
 import { RemoteFeed } from './remoteFeed';
 import { Sim } from './sim/sim';
 import { carAt, OPEN_CARS, trainAt } from './sim/transit';
+import { rayAt, rayPlace } from './wilds/rays';
 import { packPlaces } from './wire';
 
 /** The line between a town and a stream page, without the network. */
@@ -41,11 +42,12 @@ function town(players: number) {
 
 /** What they sit or stand in, as it is drawn. */
 function vehicle(c: Carried, time: number, feed: RemoteFeed) {
-  if (c.by === 'train') return OPEN_CARS.map((car) => carAt(trainAt(time, c.train).s, car));
-  return [c.by === 'bus' ? busAt(feed.status().trip, c.bus, time) : LINES[c.line].cabinAt(c.cabin, time)];
+  if (c.by === 'lift') return [LINES[c.line].cabinAt(c.cabin, time)];
+  if (c.by === 'bus') return [busAt(feed.status().trip, c.bus, time)];
+  return c.by === 'rays' ? [rayPlace(rayAt(time, c.train).s)] : OPEN_CARS.map((car) => carAt(trainAt(time, c.train).s, car));
 }
 
-describe.each([['train', 'mine', null], ['bus', 'chairs', 'chairs'], ['lift', 'ice', 'ice']] as const)('passengers of a %s', (by, command, event) => {
+describe.each([['rail', 'mine', null], ['rays', 'tame', null], ['bus', 'chairs', 'chairs'], ['lift', 'ice', 'ice']] as const)('passengers of a %s', (by, command, event) => {
   it('keep their place in it in every picture', () => {
     const { sim, there, say, watch } = town(12);
     say('birth');

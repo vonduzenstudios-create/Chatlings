@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../shared';
+import type { RayStop } from '../wilds/rays';
 import { MOUNTAIN_RAIL_Z, RAIL, RAIL_Z } from './rail';
 
 /**
@@ -14,10 +15,12 @@ export const TRAIN_LENGTH = TRAIN_CARS * CAR_SPACING;
 /** Open ones, where people can be seen on their seats, counted from the engine. */
 export const OPEN_CARS = [2, 4];
 
-export type StopId = 'town' | 'mountain';
-export const STOPS: StopId[] = ['town', 'mountain'];
+export type RailStop = 'town' | 'mountain';
+/** The stops of the trains, and those of the sky rays, which are in wilds/rays.ts. */
+export type StopId = RailStop | RayStop;
+export const STOPS: RailStop[] = ['town', 'mountain'];
 /** Where the nose of a train is when it stands at each station, in metres along the line, and for how long it stands. */
-const NOSE: Record<StopId, number> = {
+const NOSE: Record<RailStop, number> = {
   // The carriage in the middle of the train stands at the middle of the platform, and nothing blocks the crossing.
   town: RAIL.nearest(-9, RAIL_Z, 5)!.s,
   mountain: RAIL.nearest(54.1, MOUNTAIN_RAIL_Z, 5)!.s,
@@ -33,7 +36,7 @@ const rolling = (metres: number) => metres / SPEED + RAMP;
 const OUT = NOSE.mountain - NOSE.town, BACK = RAIL.length - OUT;
 /** Seconds for one round. */
 export const TRAIN_PERIOD = 2 * STAND + rolling(OUT) + rolling(BACK);
-export const RIDE: Record<StopId, number> = { mountain: rolling(OUT), town: rolling(BACK) };
+export const RIDE: Record<RailStop, number> = { mountain: rolling(OUT), town: rolling(BACK) };
 
 /** How far a train has come, some seconds after setting off for a stop that is `metres` away. */
 function rolled(t: number, metres: number) {
@@ -48,11 +51,11 @@ export interface TrainState {
   s: number;
   speed: number;
   /** The station it stands at. */
-  at: StopId | null;
+  at: RailStop | null;
   /** Seconds until it leaves that station, or until it reaches the next one. */
   left: number;
   /** Where it is going, or where it goes after the station it stands at. */
-  to: StopId;
+  to: RailStop;
 }
 
 export function trainAt(time: number, train = 0): TrainState {
@@ -81,7 +84,7 @@ export function carAt(s: number, car: number): CarPlace {
 }
 
 /** The train that stands at a station now, or else null. */
-export function trainIn(stop: StopId, time: number): number | null {
+export function trainIn(stop: RailStop, time: number): number | null {
   for (let i = 0; i < TRAINS; i++) if (trainAt(time, i).at === stop) return i;
   return null;
 }

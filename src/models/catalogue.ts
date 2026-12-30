@@ -188,6 +188,12 @@ export const MODELS = {
   log_long: { w: 4.5, d: 0.9, h: 0.8, solid: false },
   bush: { w: 1.5, d: 1.5, h: 1, solid: false },
   rock: { w: 2, d: 1.6, h: 1, solid: false },
+  /** The Wilds: crystals that hum, the giant that carries people there, the arch over the way to it, and where the rangers live. */
+  crystal_spire: { w: 3.6, d: 3.6, h: 6, solid: false },
+  sky_ray: { w: 26, d: 19, h: 6, solid: false },
+  ray_arch: { w: 9, d: 1.6, h: 6.4, solid: false },
+  ranger_hut: { w: 6.4, d: 6.4, h: 7, solid: true },
+  orb_lamp: { w: 0.7, d: 0.7, h: 2.7, solid: false },
   boulder: { w: 4.4, d: 3.4, h: 2.7, solid: true },
   ore_rock: { w: 2.6, d: 2.4, h: 1.7, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.5 }] } },
   grass_tuft: { w: 0.6, d: 0.6, h: 0.5, solid: false },
@@ -476,6 +482,17 @@ export const BEAST: { w: number; d: number; h: number; walkSpeed: number; clips:
   },
 };
 
+/** The giant rays that fly to the Wilds, seen from the middle of their belly: x to the left, z towards the nose. */
+export const SKY_RAY = {
+  /** Height of the boards on its back. */
+  deck: 2.1,
+  /** Benches, with y the seat, and inside the little house behind them, where the others are out of sight. */
+  seats: [3.3, 1.9, 0.5, -0.9].flatMap((z) => [-0.5, 0.5, -1.2, 1.2, -1.9, 1.9].map((x) => ({ x, y: 2.55, z }))),
+  howdah: { x: 0, y: 2.55, z: -3.6 },
+  /** How high they lie at the edge of town and at base camp. They only flap above that. */
+  grounds: { roost: 0, camp: 7 },
+} as const;
+
 /** Animals: height in metres, and the speeds in metres per second that match their walk and run at speed 1. */
 export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number }> = {
   cat: { h: 0.56, walk: 0.55, run: 2.6 },
@@ -486,13 +503,26 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   duckling: { h: 0.19, walk: 0.2, run: 0.7 },
   pigeon: { h: 0.29, walk: 0.28, run: 0.9 },
   gull: { h: 0.41, walk: 0.38, run: 1.2 },
-  rabbit: { h: 0.45, walk: 0.5, run: 2.2 },
-  sheep: { h: 0.93, walk: 0.6, run: 2.4 },
-  goat: { h: 1.0, walk: 0.75, run: 3.2 },
-  pig: { h: 0.66, walk: 0.55, run: 2.2 },
-  fox: { h: 0.72, walk: 0.8, run: 3.8 },
-  bear: { h: 0.92, walk: 0.7, run: 2.8 },
-  unicorn: { h: 1.6, walk: 1.1, run: 4.6 },
+  sproutle: { h: 0.72, walk: 0.5, run: 2.2 },
+  capling: { h: 0.86, walk: 0.45, run: 1.8 },
+  thornbuck: { h: 1.62, walk: 1.0, run: 4.4 },
+  flurrit: { h: 0.72, walk: 0.55, run: 2.8 },
+  shiveryak: { h: 1.3, walk: 0.7, run: 2.6 },
+  grizzicle: { h: 1.3, walk: 0.8, run: 3.0 },
+  auroryx: { h: 1.7, walk: 1.1, run: 4.6 },
+  cinderpug: { h: 0.62, walk: 0.55, run: 2.6 },
+  kindlehen: { h: 0.92, walk: 0.5, run: 2.0 },
+  smeltusk: { h: 0.95, walk: 0.7, run: 3.0 },
+  toastwyrm: { h: 1.42, walk: 0.8, run: 3.2 },
+  croakle: { h: 0.66, walk: 0.45, run: 2.0 },
+  mudgeon: { h: 0.86, walk: 0.5, run: 2.2 },
+  murkmaw: { h: 1.0, walk: 0.55, run: 2.6 },
+  pricklet: { h: 0.78, walk: 0.4, run: 1.7 },
+  scootrich: { h: 1.65, walk: 0.9, run: 4.8 },
+  sphinxlet: { h: 0.95, walk: 0.65, run: 3.2 },
+  shardle: { h: 0.72, walk: 0.4, run: 1.7 },
+  boltbeard: { h: 1.15, walk: 0.75, run: 3.4 },
+  prismowl: { h: 1.05, walk: 0.45, run: 1.6 },
   bull: { h: 1.85, walk: 1.3, run: 6 },
 };
 

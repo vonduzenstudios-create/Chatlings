@@ -43,7 +43,7 @@ function finish(sim: Sim, brawl: Brawl): { winner: Character; loser: Character }
 describe('a street fight', () => {
   it('leaves their mobs out of it', () => {
     const { sim, dan, eve, brawl } = fight();
-    for (const c of [dan, eve]) c.mobs = [{ kind: 'bear', name: 'Gus', look: 0 }];
+    for (const c of [dan, eve]) c.mobs = [{ kind: 'grizzicle', name: 'Gus', look: 0 }];
     while (brawl.phase !== 'over') {
       sim.tick(0.1);
       for (const c of [dan, eve]) expect(c.summon).toBeNull();

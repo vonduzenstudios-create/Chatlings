@@ -34,11 +34,13 @@ export interface Build {
   fun?: 'butt' | 'beg' | 'rear';
   /** How much it wags, next to a dog. */
   wags?: number;
+  /** Half its width, which is how high it lies on its side. */
+  flank?: number;
   /** Keeps its mouth shut, unlike a dog. */
   calm?: boolean;
 }
 
-export function fourLegClips({ k, top, walk, run, feline, fun, wags = 1, calm }: Build): ClipSet {
+export function fourLegClips({ k, top, walk, run, feline, fun, wags = 1, flank = 0.13 * k, calm }: Build): ClipSet {
   const wag = (p: AnimalPose, u: number, turns: number, wide: number) => { p.t[Q.tail].y += sin(u, turns) * wide * wags; p.t[Q.tip].y += sin(u, turns, -0.12) * wide * wags * 0.7; };
   const pant = (p: AnimalPose, open: number) => { if (!calm) p.t[Q.jaw].x = open; };
   /** A cat's tail hangs low behind it and sways. A dog's is already up. */
@@ -235,7 +237,7 @@ export function fourLegClips({ k, top, walk, run, feline, fun, wags = 1, calm }:
       pose(p, u) {
         // Flat on its side, legs out, with a last little kick.
         p.t[Q.body].z = -Math.PI / 2;
-        p.t[Q.body].dy = -top + 0.13 * k;
+        p.t[Q.body].dy = -top + flank;
         p.t[Q.body].sx = 1 + 0.02 * sin(u);
         p.t[Q.neck].set(0.2, 0, -0.12);
         p.t[Q.head].set(-0.15, 0, -0.1);

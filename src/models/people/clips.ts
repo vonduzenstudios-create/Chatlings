@@ -1512,7 +1512,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   offer: {
     seconds: 3.4, mood: 'joy',
     pose(p, u, t) {
-      // Low down, so as not to look too big, with the carrot held out as far as it goes.
+      // Low down, so as not to look too big, with the glowberry held out as far as it goes.
       const b = sin(u, 2), nod = key(u, [[0, 0], [0.3, 1], [0.55, 0.2], [0.8, 1], [1, 0]]);
       p.hips.dy = -0.25 + b * 0.004;
       p.hips.x = 0.18;

@@ -6,9 +6,10 @@ import { FLEET, PITCH } from '../coach/roads';
 import { RAIL_TOP } from '../sim/riders';
 import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
 import { STREETS, type Corner } from '../sim/streets';
+import { rayAt, rayPlace, RAYS } from '../wilds/rays';
 import { SEA_LEVEL } from './terrain';
 
-/** The train, the bus, a few cars and boats. Only for show, so each page moves its own. */
+/** The train, the bus, the sky rays, a few cars and boats. Only for show, so each page moves its own. */
 
 interface Point { x: number; z: number }
 
@@ -124,6 +125,7 @@ class Vehicle {
 export class Traffic {
   private trains: number[][] = [];
   private vehicles: Vehicle[] = [];
+  private rays: number[];
 
   /** The buses to events out of town. */
   private coaches: number[];
@@ -143,6 +145,7 @@ export class Traffic {
     boat('ferry', -150, 152, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
+    this.rays = Array.from({ length: RAYS }, (_, i) => field.add('sky_ray', { x: 0, y: -50, z: 0, yaw: 0, seed: i, climb: 0 }));
     this.vehicles.push(
       // Along the shore and round the whole town.
       new Vehicle(field, drive('west', 'station', 'south', 'dojo', 'east', 'farEast', 'hillEast', 'hallEast', 'hall', 'hallWest', 'hillWest', 'farWest'), 'bus', 7, 6, 0.1, 1),
@@ -171,6 +174,7 @@ export class Traffic {
         this.field.move(h, { x, y: y + RAIL_TOP, z, yaw, climb });
       });
     });
+    this.rays.forEach((h, i) => this.field.move(h, rayPlace(rayAt(time, i).s)));
     this.boats.forEach((b, i) => {
       // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east, and Wallop Bay further west.
       const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;

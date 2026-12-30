@@ -1,3 +1,5 @@
+import type { BiomeId } from './mobs';
+
 /** The shape of the town. Everything is in metres; +x is east, +z is south (towards the sea), +y is up. */
 
 export interface Vec3 { x: number; y: number; z: number }
@@ -16,7 +18,7 @@ export interface Placement extends Vec3 {
 }
 
 export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
-  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'meadow' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge' | 'crowfield' | 'splatter' | 'pit'
+  | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge' | 'crowfield' | 'splatter' | 'pit'
   /** Where the town builds together, and the island at the end of the bridge. */
   | 'guesthouse' | 'bridge' | 'island' | 'watchtower' | 'library' | 'skytower'
   /** The amusement park. */
@@ -33,6 +35,8 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   | 'bullring'
   /** The triathlon: where people swim, and where they jump and leave their bikes. */
   | 'whalebay' | 'bikeyard'
+  /** Where the sky rays leave, the camp in the Wilds where they land, and the landscapes round it. */
+  | 'roost' | 'basecamp' | BiomeId
   /** The skatepark in a drained seaside pool, south of Saltmere. */
   | 'deepend';
 
@@ -40,7 +44,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
   station: 'The station', square: 'Town square', tavern: 'Outside the tavern', bank: 'The bank',
   forest: 'The forest', mine: 'The mountain mine', kitchen: 'The kitchen', scrapyard: 'The scrapyard',
-  harbour: 'The harbour', shipyard: 'The shipyard', meadow: 'The meadow',
+  harbour: 'The harbour', shipyard: 'The shipyard',
   depot: 'The trade post', saltmere: 'Saltmere', barleywick: 'Barleywick',
   track: 'The town stadium', clinic: 'The clinic',
   forge: 'The forge', crowfield: 'The Harvest Cathedral', splatter: 'The Paint Works', pit: 'The Titans\u2019 Pit',
@@ -50,4 +54,6 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   cablecar: 'The cable car', crown: 'The Frozen Crown',
   cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End',
+  roost: 'The ray roost', basecamp: 'Base camp in the Wilds',
+  mumblewood: 'Mumblewood', brrrlands: 'The Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'The Sizzle Sands', hollow: 'Humming Hollow',
 };

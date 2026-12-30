@@ -11,12 +11,12 @@ import { buildCheeseLift } from './cheeseMountain';
 import { buildCableCar } from './crown';
 import type { BuildPlace } from './kit';
 import { buildKitchen } from './kitchen';
-import { buildMeadow } from './meadow';
 import { buildMine } from './mine';
 import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildDeepEnd } from './deepEnd';
 import { buildPit } from './pit';
+import { buildRoost } from './roost';
 import { buildScrapyard } from './scrapyard';
 import { buildBullring } from './bullring';
 import { buildStadium } from './stadium';
@@ -34,7 +34,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.scrapyard, build: buildScrapyard },
   { plot: PLOTS.harbour, build: buildHarbour },
   { plot: PLOTS.shipyard, build: buildShipyard },
-  { plot: PLOTS.meadow, build: buildMeadow },
+  { plot: PLOTS.roost, build: buildRoost },
   { plot: PLOTS.depot, build: buildTradePost },
   { plot: PLOTS.saltmere, build: buildSaltmere },
   { plot: PLOTS.barleywick, build: buildBarleywick },

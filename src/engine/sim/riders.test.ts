@@ -6,6 +6,9 @@ import { MOUNTAIN_Y, RAIL } from './rail';
 import { Sim } from './sim';
 import { carAt, RIDE, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
 import { WAITING } from './world';
+import { SKY_RAY } from '../../models/catalogue';
+import { CAMP } from '../wilds/land';
+import { rayAt, rayIn, rayPlace, RAY_PERIOD, RAYS } from '../wilds/rays';
 
 function town(players = 1, seed = 1) {
   const sim = new Sim({ seed, residents: 0 });
@@ -141,5 +144,45 @@ describe('taking the train', () => {
     expect(trains).toBeGreaterThan(0);
     until(() => c.ride?.phase === 'aboard');
     expect(c.finds).toHaveLength(0);
+  });
+});
+
+describe('the sky rays', () => {
+  it('fly without a jump, high enough above the land, and one is soon at each stop', () => {
+    const last: number[] = Array(2).fill(0);
+    for (let t = 0; t < RAY_PERIOD * 2; t += 0.1) {
+      for (let i = 0; i < RAYS; i++) {
+        const a = rayPlace(rayAt(t, i).s), b = rayPlace(rayAt(t + 0.1, i).s), { at } = rayAt(t, i);
+        expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(2.7);
+        if (at) expect(a.y).toBeCloseTo(SKY_RAY.grounds[at]);
+        else expect(a.y - groundHeight(a.x, a.z), `${a.x} ${a.z}`).toBeGreaterThan(-0.1);
+      }
+      (['roost', 'camp'] as const).forEach((stop, i) => { if (rayIn(stop, t) !== null) last[i] = t; else expect(t - last[i]).toBeLessThan(45); });
+    }
+  });
+
+  it('take people to the Wilds and home again, and out of everybody\'s sight only while they fly', () => {
+    const { sim, say, people, until } = town(40, 3);
+    people.forEach((_, i) => say('tame', i));
+    const flown = new Set<number>(), there = new Set<number>();
+    let seats = 0;
+    until(() => {
+      const aboard = people.filter((c) => c.ride?.phase === 'aboard');
+      for (const c of aboard) flown.add(c.id);
+      seats = Math.max(seats, aboard.filter((c) => c.ride!.seat >= 0).length);
+      // Nobody sits on somebody else's lap.
+      const taken = aboard.filter((c) => c.ride!.seat >= 0).map((c) => `${c.ride!.train} ${c.ride!.seat}`);
+      expect(new Set(taken).size).toBe(taken.length);
+      for (const c of people) if (c.taming) there.add(c.id);
+      return there.size === 40;
+    }, 600);
+    expect(flown.size).toBe(40);
+    expect(seats).toBeGreaterThan(8);
+    for (const c of people) expect(sim.placeOf(c)).not.toBe('Out in the streets');
+    const [c] = people;
+    expect(Math.hypot(c.x - CAMP.x, c.z - CAMP.z)).toBeGreaterThan(50);
+    say('fish');
+    until(() => c.phase === 'doing' && c.activity === 'fish', 600);
+    expect(c.z).toBeGreaterThan(0);
   });
 });

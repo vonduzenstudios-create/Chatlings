@@ -194,7 +194,7 @@ function feather(s: Pelt, at: V3, out: number, back: number, long: number, wide:
 }
 
 /** Spread wings for flying. They are shrunk to nothing on the ground. */
-function wings(s: Pelt, rig: Rig, o: Spread) {
+export function wings(s: Pelt, rig: Rig, o: Spread) {
   const elbow = rig.joints[F.tipL].at[0], mid = (elbow - o.root[0]) / o.length;
   for (const k of [1, -1]) {
     const inner = k > 0 ? F.wingL : F.wingR, outer = k > 0 ? F.tipL : F.tipR;
@@ -212,7 +212,7 @@ function wings(s: Pelt, rig: Rig, o: Spread) {
   }
 }
 
-function birdLegs(s: Pelt, rig: Rig, r: number, toe: number, paint: Paint, webbed = false) {
+export function birdLegs(s: Pelt, rig: Rig, r: number, toe: number, paint: Paint, webbed = false) {
   for (const { bone } of rig.legs) {
     const at = (k: number) => rig.joints[bone + k].at, [x, y, z] = at(2);
     s.bone(bone, () => s.tube([at(0), at(1)], [r * 1.9, r], paint, { seg: 7 }));
@@ -225,16 +225,18 @@ function birdLegs(s: Pelt, rig: Rig, r: number, toe: number, paint: Paint, webbe
 }
 
 /** Folded wings: a shoulder of small feathers, and long ones that lie over each other towards the tail. `r` is its half width, height and length. */
-const folded = (s: Pelt, at: V3, r: V3, paint: Paint, tilt = 0.12, o: { ends?: Paint; bars?: Paint } = {}) => {
+export const folded = (s: Pelt, at: V3, r: V3, paint: Paint, tilt = 0.12, o: { ends?: Paint; bars?: Paint; more?: () => void } | (() => void) = {}) => {
+  const { ends, bars, more } = typeof o === 'function' ? { more: o, ends: undefined, bars: undefined } : o;
   for (const k of [1, -1]) s.bone(k > 0 ? F.foldL : F.foldR, () => s.at(k * at[0], at[1], at[2], () => {
     s.ball(0, 0, r[2] * 0.12, [r[0], r[1], r[2] * 0.86], paint, { seg: 14, bend: (x, y, z) => [x, y * (1 - Math.max(0, -z) / r[2] * 0.5) - Math.max(0, -z) * 0.18, z] });
+    more?.();
     if (!s.mid) return;
     const n = s.fine ? 6 : 3;
-    for (let i = 0; i < n; i++) { const q = i / (n - 1); s.at(k * r[0] * (0.62 - q * 0.3), r[1] * (0.5 - q * 0.95), -r[2] * 0.15, () => s.ball(0, 0, -r[2] * 0.42, [r[0] * 0.22, r[1] * 0.24, r[2] * (0.62 - q * 0.17)], q < 0.55 && o.ends ? o.ends : paint, { seg: 9 }), { rx: -0.16 + q * 0.12, ry: k * 0.1 }); }
-    if (o.bars) for (const z of [-0.12, -0.42]) s.ball(k * r[0] * 0.25, -r[1] * 0.1, r[2] * z, [r[0] * 0.95, r[1] * 0.74, r[2] * 0.075], o.bars, { seg: 9 });
+    for (let i = 0; i < n; i++) { const q = i / (n - 1); s.at(k * r[0] * (0.62 - q * 0.3), r[1] * (0.5 - q * 0.95), -r[2] * 0.15, () => s.ball(0, 0, -r[2] * 0.42, [r[0] * 0.22, r[1] * 0.24, r[2] * (0.62 - q * 0.17)], q < 0.55 && ends ? ends : paint, { seg: 9 }), { rx: -0.16 + q * 0.12, ry: k * 0.1 }); }
+    if (bars) for (const z of [-0.12, -0.42]) s.ball(k * r[0] * 0.25, -r[1] * 0.1, r[2] * z, [r[0] * 0.95, r[1] * 0.74, r[2] * 0.075], bars, { seg: 9 });
   }, { rx: tilt, ry: -k * 0.12 }));
 };
-const neckTo = (a: number, b: number) => (_x: number, y: number) => [F.neck, F.head, Math.min(1, Math.max(0, (y - a) / (b - a)))] as const;
+export const neckTo = (a: number, b: number) => (_x: number, y: number) => [F.neck, F.head, Math.min(1, Math.max(0, (y - a) / (b - a)))] as const;
 
 export const HEN_RIG = bird({ body: [0, 0.23, 0], neck: [0, 0.29, 0.09], head: [0, 0.4, 0.14], wing: [0.1, 0.27, 0.05], tip: [0.24, 0.27, 0.03], tail: [0, 0.3, -0.13], eyes: [0, 0.44, 0.18], hip: [0.055, 0.15, 0], knee: 0.085, ankle: 0.015, fold: [0.12, 0.25, 0] });
 export function hen(s: Pelt) {

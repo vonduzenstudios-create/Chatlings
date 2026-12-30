@@ -74,9 +74,11 @@ export const TOOLS = {
     if (s.mid) for (const y of [0.186, 0.216]) s.at(0.036, y, 0.02, () => s.cyl(0, 0, 0, 0.012, 0.011, 0.007, metal(C.steelDark), { seg: 10 }), { rx: Math.PI / 2 });
     s.ball(-0.022, 0.2, 0.014, [0.013, 0.013, 0.006], lit(0xfff6d8, Glow.always), { seg: 8 });
   }),
-  carrot: (s) => inHand(s, () => {
-    s.tube([[0, -0.05, 0], [0, 0.08, 0], [0, 0.25, 0.012]], [0.03, 0.027, 0.004], C.orange, { seg: 9, smooth: 6 });
-    if (s.mid) for (const a of [-0.5, 0, 0.5]) s.at(0, -0.045, 0, () => s.tube([[0, 0, 0], [0, -0.07, 0.012], [0, -0.13, 0.035]], [0.008, 0.013, 0.003], C.green, { seg: 5 }), { rz: a });
+  /** A bunch of three on a sprig, bright enough to be seen from the other side of a glade. */
+  glowberry: (s) => inHand(s, () => {
+    s.tube([[0, -0.07, 0], [0.005, 0.06, 0], [0, 0.17, 0.02]], [0.012, 0.01, 0.007], C.leafDark, { seg: 6, smooth: 4 });
+    for (const [x, y, z, r] of [[0, 0.2, 0.03, 0.052], [0.05, 0.13, 0.03, 0.042], [-0.045, 0.12, 0.02, 0.044]]) s.ball(x, y, z, r, lit(0x7af0e0, Glow.always), { seg: 10 });
+    if (s.mid) for (const k of [-1, 1]) s.at(0, 0.06, 0, () => s.ball(k * 0.045, 0.01, 0, [0.045, 0.01, 0.022], C.green, { seg: 7 }), { rz: k * 0.5 });
   }),
   /** Spoon in the right hand, bowl in the left. The bowl goes with the chest, so it never spills. */
   bowl: (s) => {
