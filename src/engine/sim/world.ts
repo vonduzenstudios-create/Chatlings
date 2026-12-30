@@ -737,8 +737,10 @@ function toBlocker(p: Placement): Blocker[] {
 /** Is the straight line between two points free of buildings, trees and stalls? */
 export function clearView(blockers: Blocker[], a: Vec3, b: Vec3): boolean {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  // Nearly everything in town is nowhere near the line. A hair wider, so that rounding never decides here.
+  const x0 = Math.min(a.x, b.x) - 1e-6, x1 = Math.max(a.x, b.x) + 1e-6, z0 = Math.min(a.z, b.z) - 1e-6, z1 = Math.max(a.z, b.z) + 1e-6;
   for (const k of blockers) {
-    if (k.open) continue;
+    if (k.open || k.x0 > x1 || k.x1 < x0 || k.z0 > z1 || k.z1 < z0) continue;
     let t0 = 0, t1 = 1;
     const cut = (o: number, d: number, lo: number, hi: number) => {
       if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;

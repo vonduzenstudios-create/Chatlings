@@ -55,7 +55,7 @@ import { MOUNTAIN_Y, RAIL } from './rail';
 import { trainNear } from './transit';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
-import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type World } from './world';
+import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNode, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -962,7 +962,21 @@ export class Sim {
   /** The nearest path node with nothing in between, or just the nearest one. */
   private nodeBy(x: number, z: number): number {
     const { nodes } = this.world, { ground } = this.brawls;
-    const far = nodes.map((n) => ({ n, d: Math.hypot(n.x - x, n.z - z) })).sort((a, b) => a.d - b.d).slice(0, 6);
+    // The six nearest, the nearest first. Sorting all of them is slow when a crowd is called together.
+    const far: { n: PathNode; d: number }[] = [];
+    let within = Infinity;
+    for (const n of nodes) {
+      const dx = n.x - x, dz = n.z - z;
+      // Without the root, which is slow. A hair more, so that rounding never decides here.
+      if (dx * dx + dz * dz > within) continue;
+      const d = Math.hypot(dx, dz);
+      if (far.length === 6 && d >= far[5].d) continue;
+      let at = far.length;
+      while (at > 0 && d < far[at - 1].d) at--;
+      far.splice(at, 0, { n, d });
+      if (far.length > 6) far.pop();
+      if (far.length === 6) within = far[5].d ** 2 * (1 + 1e-9);
+    }
     return (far.find(({ n }) => ground.clear({ x, z }, n)) ?? far[0]).n.id;
   }
 

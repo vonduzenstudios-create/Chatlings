@@ -39,6 +39,8 @@ const SLIM = 0.25;
 
 export class Ground {
   private solid = new Uint8Array(COLUMNS * ROWS);
+  /** Heights in the middle of each cell, worked out when first asked for. The land never changes. NaN: not asked for yet. Infinity: nobody can stand there. */
+  private heights = new Float64Array(COLUMNS * ROWS).fill(NaN);
 
   constructor(world: Pick<World, 'placements'>) {
     // Where the town builds together, the ground is kept free from the start.
@@ -89,6 +91,14 @@ export class Ground {
     return x <= X0 || x >= X1 || z <= Z0 || z >= Z1 || this.isTaken({ x, z }) ? null : height(x, z);
   }
 
+  /** Height in the middle of a cell, or Infinity where nobody can stand. */
+  private inCell(column: number, row: number): number {
+    if (column < 0 || column >= COLUMNS || row < 0 || row >= ROWS) return Infinity;
+    const k = row * COLUMNS + column, known = this.heights[k];
+    if (known === known) return known;
+    return (this.heights[k] = this.at(X0 + (column + 0.5) * CELL, Z0 + (row + 0.5) * CELL) ?? Infinity);
+  }
+
   /**
    * Ways to a point from everywhere within some metres of it. Works them all out in one go,
    * so that it costs the same for a hundred people as for one.
@@ -107,19 +117,21 @@ export class Ground {
       }
       return best;
     };
-    const start = nearest(goal, (k) => this.at(centre(k).x, centre(k).z) !== null);
+    const start = nearest(goal, (k) => k >= 0 && this.inCell(k % COLUMNS, Math.floor(k / COLUMNS)) < Infinity);
     if (start < 0) return () => null;
     const next = new Map<number, number>([[start, -1]]);
     const queue = [start];
     for (let head = 0; head < queue.length; head++) {
-      const k = queue[head], here = centre(k), y = this.at(here.x, here.z);
+      const k = queue[head], column = k % COLUMNS, row = Math.floor(k / COLUMNS), y = this.inCell(column, row);
       for (const [dx, dz] of NEIGHBOURS) {
-        const p = { x: here.x + dx * CELL, z: here.z + dz * CELL }, to = this.at(p.x, p.z);
-        if (to === null || y === null || Math.abs(to - y) > STEP || next.has(cell(p)) || Math.hypot(p.x - goal.x, p.z - goal.z) > within) continue;
+        const n = k + dz * COLUMNS + dx, to = this.inCell(column + dx, row + dz);
+        if (to === Infinity || Math.abs(to - y) > STEP || next.has(n)) continue;
+        const { x, z } = centre(n);
+        if (Math.hypot(x - goal.x, z - goal.z) > within) continue;
         // No squeezing diagonally between two corners.
-        if (dx && dz && (this.at(p.x, here.z) === null || this.at(here.x, p.z) === null)) continue;
-        next.set(cell(p), k);
-        queue.push(cell(p));
+        if (dx && dz && (this.inCell(column + dx, row) === Infinity || this.inCell(column, row + dz) === Infinity)) continue;
+        next.set(n, k);
+        queue.push(n);
       }
     }
     return (from) => {
