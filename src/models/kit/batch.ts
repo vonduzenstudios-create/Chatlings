@@ -9,6 +9,8 @@ export class Batch {
   count = 0;
   /** Somebody out of sight to draw once, so that the shape is on the graphics card before it is needed. */
   private nobody: number | null = null;
+  /** Whether the shadow of any of them falls where shadows are drawn. */
+  private shades = false;
 
   /** 'both' is seen and casts a shadow. 'shadow' is never seen: a simpler shape stands in for a detailed one's shadow. More than `room` of them at once is possible, but costs a moment. */
   constructor(shape: THREE.BufferGeometry, materials: MaterialSet, private use: 'both' | 'seen' | 'shadow' = 'both', room = 16) {
@@ -42,8 +44,11 @@ export class Batch {
 
   clear() {
     this.count = 0;
+    this.shades = false;
   }
-  push(i: number) {
+  /** Without `shades`, its shadow falls where no shadows are drawn. When that goes for all of them, this shape is left out of the shadows. */
+  push(i: number, shades = true) {
+    this.shades ||= shades;
     if (this.count === this.list.length) {
       const bigger = new Float32Array(this.list.length * 2);
       bigger.set(this.list);
@@ -59,6 +64,7 @@ export class Batch {
     if (!this.count && this.nobody !== null) this.push(this.nobody);
     this.nobody = null;
     this.mesh.visible = this.count > 0;
+    this.mesh.castShadow = this.use !== 'seen' && this.shades;
     this.mesh.geometry.instanceCount = this.use === 'shadow' ? 0 : this.count;
     if (!this.count) return;
     this.attr.clearUpdateRanges();
@@ -66,6 +72,9 @@ export class Batch {
     this.attr.needsUpdate = true;
   }
 }
+
+/** The sun's shadows are drawn this far around a middle, seen from the sun, which is `towards`. Beyond `haze` everything has the colour of the haze. */
+export interface Daylight { middle: THREE.Vector3; towards: THREE.Vector3; reach: number; haze: number }
 
 const frustum = new THREE.Frustum();
 const pv = new THREE.Matrix4();
@@ -75,6 +84,9 @@ const sphere = new THREE.Sphere();
 export class View {
   private eye = new THREE.Vector3();
   private zoom = 1;
+  private ahead = new THREE.Vector3();
+  /** Without it, everything has a shadow and nothing is lost in the haze. */
+  daylight: Daylight | null = null;
 
   /** `pixels` is how tall the picture is on screen: a small picture needs less detail. */
   set(camera: THREE.Camera, pixels = 1080) {
@@ -82,8 +94,23 @@ export class View {
     pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(pv);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
+    camera.getWorldDirection(this.ahead);
     // projectionMatrix[5] is 1 / tan(half the field of view); 2.14 is a 50 degree lens.
     this.zoom = (2.14 / Math.max(0.1, Math.abs(camera.projectionMatrix.elements[5]))) * (1080 / Math.max(100, pixels));
+  }
+  /** Whether the haze has swallowed something this large. What towers over the horizon still stands out against the sky. */
+  lost(x: number, y: number, z: number, radius: number): boolean {
+    if (!this.daylight) return false;
+    const { eye, ahead } = this, away = (x - eye.x) * ahead.x + (y - eye.y) * ahead.y + (z - eye.z) * ahead.z - radius;
+    return away > this.daylight.haze && radius < away * 0.02;
+  }
+  /** Whether something this large could have its shadow in the picture. */
+  shades(x: number, y: number, z: number, radius: number): boolean {
+    if (!this.daylight) return true;
+    // The square that shadows are drawn in stands upright when seen from the sun.
+    const { middle, towards: t, reach } = this.daylight, room = reach + radius, level = Math.hypot(t.x, t.z);
+    const dx = x - middle.x, dy = y - middle.y, dz = z - middle.z;
+    return Math.abs(dx * t.z - dz * t.x) < room * level && Math.abs(dy * level * level - t.y * (dx * t.x + dz * t.z)) < room * level;
   }
   /** Distance as it looks through a normal lens, or -1 when out of view. */
   distance(x: number, y: number, z: number, radius: number, from: 'edge' | 'middle' = 'edge'): number {

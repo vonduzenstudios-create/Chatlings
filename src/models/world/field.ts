@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Field, FieldClimate, PlaceOptions } from '../../shared';
 import { MODELS, type ModelId } from '../catalogue';
-import { Batch, View } from '../kit/batch';
+import { Batch, View, type Daylight } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { fineMaterials } from '../fine/material';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
@@ -248,8 +248,9 @@ export class WorldField implements Field {
     this.look.flush();
   }
 
-  prepare(camera: THREE.Camera, pixels?: number) {
+  prepare(camera: THREE.Camera, pixels?: number, daylight: Daylight | null = null) {
     this.view.set(camera, pixels);
+    this.view.daylight = daylight;
     for (const b of this.live) b.clear();
     const d = this.move_.data;
     for (let i = 0; i < this.items.length; i++) {
@@ -260,9 +261,11 @@ export class WorldField implements Field {
       const radius = shape.radius * k;
       // A little extra room so that shadows of things just out of view still fall into it.
       const up = shape.centreY * k, tilt = d[o + 8], over = tilt && Math.sin(tilt) * up, way = d[o + 3] + d[o + 9];
-      const far = this.view.distance(d[o] + over * Math.sin(way), d[o + 1] + up * Math.cos(tilt), d[o + 2] + over * Math.cos(way), radius + 6);
-      if (far < 0 || (radius < 1.2 && far > radius * 420)) continue;
-      shape.batch(shape.lodAt(far / k)).push(i);
+      const x = d[o] + over * Math.sin(way), y = d[o + 1] + up * Math.cos(tilt), z = d[o + 2] + over * Math.cos(way);
+      const far = this.view.distance(x, y, z, radius + 6);
+      // Whatever would be a speck of a few pixels is left out.
+      if (far < 0 || far > radius * 420 || this.view.lost(x, y, z, radius)) continue;
+      shape.batch(shape.lodAt(far / k)).push(i, this.view.shades(x, y, z, radius));
     }
     for (const b of this.live) b.done();
   }

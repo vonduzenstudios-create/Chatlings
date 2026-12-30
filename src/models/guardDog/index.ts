@@ -3,8 +3,11 @@ import type { GuardDog as GuardDogApi, GuardDogClip } from '../../shared';
 import { Q, solve } from '../animals/rig';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
-import { LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS } from '../kit/material';
-import { Sculpt, type Lod } from '../kit/sculpt';
+import { fineMaterials } from '../fine/material';
+import { LOOK_CELLS, PEOPLE_MOVE_CELLS } from '../kit/material';
+import { Pelt } from '../animals/pelt';
+import { TILE } from '../fine/tiles';
+import type { Lod } from '../kit/sculpt';
 import { blend, dogPose } from './clips';
 import { guardDog, RING } from './shape';
 
@@ -42,8 +45,8 @@ export class GuardDog implements GuardDogApi {
   constructor() {
     this.object.name = 'guard dog';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.table.uniform, tBones: { value: this.texture as THREE.Texture } };
-    const materials = makeMaterials('people', this.uniforms);
-    const make = (lod: Lod) => { const s = new Sculpt(lod, true); guardDog(s); const b = new Batch(s.build(), materials); this.object.add(b.mesh); return b; };
+    const materials = fineMaterials('people', this.uniforms);
+    const make = (lod: Lod) => { const s = new Pelt(lod, TILE.fur, 3.6); guardDog(s); const b = new Batch(s.build(), materials); this.object.add(b.mesh); return b; };
     this.batches = [make(0), make(1)];
     this.place.set(0, 1, 0, 0, 0, 1);
     this.place.set(0, 2, 1, 0, 0, 0);

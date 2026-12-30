@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GuardDogClip } from '../../shared';
 import { Q, solve } from '../animals/rig';
-import { Sculpt, type Lod } from '../kit/sculpt';
+import { Pelt } from '../animals/pelt';
+import type { Lod } from '../kit/sculpt';
 import { BARK, blend, dogPose } from './clips';
 import { BUBBLE, DOG, guardDog } from './shape';
 
@@ -12,7 +13,7 @@ const where = (bone: number, [x, y, z]: readonly number[]) => [0, 4, 8].map((r) 
 describe('guard dog', () => {
   it('fits its skeleton in the shader, and its shape in the drawing budget', () => {
     expect(BUBBLE).toBeLessThan(24);
-    const count = ([0, 1] as Lod[]).map((lod) => { const s = new Sculpt(lod, true); guardDog(s); return s.build().index!.count / 3; });
+    const count = ([0, 1] as Lod[]).map((lod) => { const s = new Pelt(lod); guardDog(s); return s.build().index!.count / 3; });
     expect(count[0]).toBeLessThan(26000);
     expect(count[1]).toBeLessThan(9000);
   });

@@ -1,5 +1,6 @@
 import { C, darker, Glow, metal, primary, secondary, Slot, type Paint } from '../kit/paint';
-import type { Sculpt } from '../kit/sculpt';
+import type {  } from '../kit/sculpt';
+import type { Pelt } from './pelt';
 import { bigger, coat, flame, glowing, INK, magic, mark, spike, stare } from './magicKit';
 import { bird, F } from './rig';
 import { birdLegs, folded, neckTo, wings } from './shapes';
@@ -10,7 +11,7 @@ const FACE = { eyes: F.eyes, head: F.head };
 
 /** Her eggs come hard-boiled. */
 export const KINDLEHEN_RIG = bird({ body: [0, 0.36, 0], neck: [0, 0.46, 0.13], head: [0, 0.6, 0.17], wing: [0.2, 0.44, 0.06], tip: [0.4, 0.44, 0.03], tail: [0, 0.46, -0.2], eyes: [0, 0.66, 0.25], hip: [0.1, 0.2, 0], knee: 0.12, ankle: 0.02, fold: [0.23, 0.38, 0] });
-export function kindlehen(s: Sculpt) {
+export function kindlehen(s: Pelt) {
   s.bone(F.body, () => {
     // As round as a kettle, and as warm.
     s.ball(0, 0.35, -0.01, [0.24, 0.215, 0.26], coat, { seg: 18, shade: [0.72, 1.05], bend: (x, y, z) => [x * (1 - Math.max(0, -z) * 0.9), y + z * z * 0.8, z] });
@@ -38,7 +39,7 @@ export function kindlehen(s: Sculpt) {
 
 /** All legs, no brakes. */
 export const SCOOTRICH_RIG = bird({ body: [0, 0.88, 0], neck: [0, 0.98, 0.17], head: [0, 1.36, 0.28], wing: [0.17, 0.95, 0.08], tip: [0.36, 0.95, 0.04], tail: [0, 0.98, -0.22], eyes: [0, 1.48, 0.36], hip: [0.1, 0.72, -0.01], knee: 0.4, ankle: 0.035, fold: [0.2, 0.92, 0] });
-export function scootrich(s: Sculpt) {
+export function scootrich(s: Pelt) {
   const feather = (x: number, y: number, z: number, r: number, i: number, paint: Paint = primary(0.86 + (i % 3) * 0.1)) => s.blob(x, y, z, [r, r * 0.8, r * 1.2], paint, { seed: i, detail: 1, lumps: 0.24 });
   s.bone(F.body, () => {
     s.ball(0, 0.91, -0.02, [0.2, 0.185, 0.265], coat, { seg: 16, shade: [0.72, 1.05] });
@@ -76,7 +77,7 @@ export function scootrich(s: Sculpt) {
 
 /** Turns its head all the way round, then keeps going. */
 export const PRISMOWL_RIG = bird({ body: [0, 0.4, 0], neck: [0, 0.62, 0.02], head: [0, 0.68, 0.03], wing: [0.23, 0.55, 0.04], tip: [0.52, 0.55, 0.02], tail: [0, 0.3, -0.2], eyes: [0, 0.77, 0.2], hip: [0.11, 0.17, 0.02], knee: 0.1, ankle: 0.025, fold: [0.26, 0.42, 0] });
-export function prismowl(s: Sculpt) {
+export function prismowl(s: Pelt) {
   const crystal: Paint = { c: 0xffffff, slot: Slot.accent, glow: Glow.ice, shine: 0.7 };
   s.bone(F.body, () => {
     s.ball(0, 0.38, -0.01, [0.265, 0.29, 0.25], coat, { seg: 18, shade: [0.7, 1.05] });

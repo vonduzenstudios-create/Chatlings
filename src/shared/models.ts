@@ -1,5 +1,5 @@
 import type { FightClip } from './fighting';
-import type { Camera, Object3D } from 'three';
+import type { Camera, Object3D, Vector3 } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
 import type { MobKind } from './mobs';
@@ -60,8 +60,8 @@ export interface Field {
   /** Snow on roofs, leaves in their colours, branches in the wind. */
   setClimate(climate: FieldClimate): void;
   update(dt: number): void;
-  /** Choose the level of detail for this camera, whose picture is `pixels` tall. Called before each camera is drawn. */
-  prepare(camera: Camera, pixels?: number): void;
+  /** Choose the level of detail for this camera, whose picture is `pixels` tall. Called before each camera is drawn. In `daylight`, the sun is `towards` and its shadows are drawn within `reach` of the `middle`. Whatever is lost in the haze is left out. */
+  prepare(camera: Camera, pixels?: number, daylight?: { middle: Vector3; towards: Vector3; reach: number; haze: number } | null): void;
   /** Makes every shape that could be needed, one at each step, so that none has to be made in the middle of a shot. */
   rehearse(): Iterable<void>;
 }

@@ -32,7 +32,7 @@ const DRESS: Record<Biome, Dress> = {
 const SAND = C('#ecd9a6'), WET_SAND = C('#cdb684'), BLACK_SAND = C('#6b6266'), MUD = C('#5a4c33'), ICE = [C('#bfe4f2'), C('#d8f1f9'), C('#a5d3e6')], LAVA = [C('#ff8a2b'), C('#ffb43c'), C('#e2521c')], SNOW = C('#f3f7fa');
 const LAKE = { x: ROYALE.x + ICE_LAKE.x, z: ROYALE.z + ICE_LAKE.z }, FIRE = { x: ROYALE.x + VOLCANO.x, z: ROYALE.z + VOLCANO.z }, TOP = { x: ROYALE.x + PEAK.x, z: ROYALE.z + PEAK.z };
 /** Squares in one piece of ground, along each side. The renderer leaves out the pieces that nobody sees. */
-const PIECE = 31;
+const PIECE = 62;
 
 export function royaleGround(): THREE.BufferGeometry[] {
   const color = new THREE.Color(), shade = (set: THREE.Color[], n: number) => color.copy(set[0]).lerp(n > 0 ? set[1] : set[2], Math.min(1, Math.abs(n) * 1.3));

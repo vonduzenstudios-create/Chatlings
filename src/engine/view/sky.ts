@@ -123,6 +123,9 @@ export class Sky {
   /** How far one sees in this weather: where the haze starts, and where it hides everything. */
   private reach: readonly [near: number, far: number] = CLEAR_VIEW;
 
+  /** Where shadows are drawn now, and how far one can see. */
+  get daylight() { return { middle: this.sun.target.position, towards: this.sunDirection, reach: SHADOW_REACH, haze: (this.scene.fog as THREE.Fog).far }; }
+
   /** Before drawing each camera: shadows and the dome belong wherever it is. */
   follow(camera: THREE.Camera) {
     const eye = camera.position, { target } = this.sun;

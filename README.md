@@ -579,6 +579,17 @@ The models in `src/models/world/` are written with plain boxes, tubes and lumps.
 - Something that has to light up together with a window goes into `s.behindGlass`. Every window has a number, which has to be the same at every distance.
 - Look at a model with `sheet.world(['house_1', 'tree_oak'])` in the console of `/models.html`. Keep one under about 100,000 triangles from close by and 20,000 from the street.
 
+Every kind of thing in view costs a draw call, and a second one for its shadow. So `WorldField` leaves out shadows that would fall outside the sun's reach, and things that the haze has swallowed (`View` in `src/models/kit/batch.ts`). Anything new that is drawn in its own way should do the same.
+
+### Animals
+
+Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everything that `Sculpt` does. Whatever takes its colour from the coat gets fur by itself, or feathers when `SPECIES` says so.
+
+- **`melt`** joins balls and tubes into one skin. Legs go in `limbPart`, so that they don't stick to each other. `patch` only adds colour: spots, stripes, socks. Bare skin inside goes in `s.of(TILE.skin, ...)`.
+- **`fuzz`**, the list after that, grows real tufts or feathers. `where` says where and how long, `way` which way they lie. Keep it away from the eyes with the last argument.
+- Melted shapes are bigger than their parts, so put eyes and noses a little further out. One animal takes about half a second to make, so choose `cell` no finer than you need, and stay under about 25,000 triangles from close by.
+- Look at one with `sheet.animals([['cat', 'walk', 0.2, 0]])` or `sheet.guardDogs([['awake', 0.2]])` in the console of `/models.html`.
+
 ### The ground
 
 All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), so its details cost no drawing calls.

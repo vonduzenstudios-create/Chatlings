@@ -69,7 +69,7 @@ export interface RoundOpts extends Common {
   flat?: number;
 }
 
-type SkinFn = (x: number, y: number, z: number) => readonly [number, number, number];
+export type SkinFn = (x: number, y: number, z: number) => readonly [number, number, number];
 
 const tmpV = new THREE.Vector3();
 const tmpN = new THREE.Vector3();
@@ -95,7 +95,7 @@ export class Sculpt {
   protected m = new THREE.Matrix4();
   protected nm = new THREE.Matrix3();
   protected mirrored = false;
-  private skinFn: SkinFn | null = null;
+  protected skinFn: SkinFn | null = null;
   protected motion: [number, number, number, number] = [0, 0, 0, 0];
   private windowSeed = 0;
   private sameWindow = false;

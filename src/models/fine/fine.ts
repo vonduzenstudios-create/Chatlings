@@ -14,7 +14,7 @@ export class Fine extends Sculpt {
   protected place: number[] = [];
   protected face: number[] = [];
   private shift: V3 = [0, 0, 0];
-  private turn: 0 | 1 | 2 = 1;
+  protected turn: 0 | 1 | 2 = 1;
   private count = 0;
 
   constructor(lod: Lod = 0, skinned = false) { super(lod, skinned); }
