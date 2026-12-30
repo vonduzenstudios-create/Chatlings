@@ -836,13 +836,14 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
         float rough = cloudy(place * .55) * .65 + cloudy(place * 2.1) * .35;
         diffuseColor.rgb *= mix(vec3(1.), grass, vLie.x);
         vec2 tilt = vec2(0.);
+        vec3 unworn = max(diffuseColor.rgb, vec3(.001));
         diffuseColor.rgb = surface(diffuseColor.rgb, place, tilt);
         // Stripes across the run, eight metres each, with their edges just a little uneven.
         if (vCheese.z > 1.) {
           float along = vCheese.y / 16. + (rough - .5) * .012, soft = fwidth(vCheese.y) / 16. + .002;
           float stripe = smoothstep(.25 - soft, .25 + soft, abs(fract(along) - .5));
           float mown = smoothstep(${(HILL.half + 0.35).toFixed(2)}, ${(HILL.half - 0.05).toFixed(2)}, ${VERGE.toFixed(1)} - vCheese.z + (rough - .5) * .5) * smoothstep(${(-HILL.back - 4).toFixed(1)}, ${(-HILL.back).toFixed(1)}, vCheese.y) * smoothstep(${(HILL.end + 4).toFixed(1)}, ${HILL.end.toFixed(1)}, vCheese.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${MOWN[0].toArray().map((v) => v.toFixed(4)).join()}), vec3(${MOWN[1].toArray().map((v) => v.toFixed(4)).join()}), stripe) * grass * (.94 + rough * .12), mown);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${MOWN[0].toArray().map((v) => v.toFixed(4)).join()}), vec3(${MOWN[1].toArray().map((v) => v.toFixed(4)).join()}), stripe) * grass * (diffuseColor.rgb / unworn) * (.94 + rough * .12), mown);
         }
         // Cheese Mountain, where the grass has slipped off. Its layers lie almost level.
         vec4 hole = vec4(0.);

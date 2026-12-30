@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { Sculpt, type V3 } from '../../../models/kit/sculpt';
+import { darker, lighter, metal } from '../../../models/kit/paint';
+import { propShape } from '../../../models/fine/props';
+import { TILE } from '../../../models/fine/tiles';
+import type { Sculpt, V3 } from '../../../models/kit/sculpt';
+import type { Structure } from '../../../models/world/structure';
 import {
   BALL, BOUNCERS, BRIDGE, bridgeY, DECK, FISH, GAP, gapAt, HALF, LANE, laneAt, LANES, MALLETS, SEA, SLOPE, START, STEEP, STRETCHES, TOP,
 } from '../../games/gauntlet/course';
@@ -8,31 +12,39 @@ import { BELL } from '../../games/gauntlet/gauntlet';
 
 /** What the gauntlet is made of. East is x, the way out to sea is z, and the start line is at 0. Everything is in metres, where it stands. */
 
-const CREAM = 0xf8ecd2, CORAL = 0xf0604d, TEAL = 0x22a7a0, SUN = 0xf9c22e, PLUM = 0x9a4fb0, SKY = 0x4aa8e0, WHITE = 0xfdfaf2, TIMBER = 0xb77b46, DARK = 0x7a4f2d, ROPE = 0xe6cf9a, GOLD = 0xf3b52a, STEEL = 0x8fa0ac;
+const CREAM = 0xf8ecd2, CORAL = 0xf0604d, TEAL = 0x22a7a0, SUN = 0xf9c22e, PLUM = 0x9a4fb0, SKY = 0x4aa8e0, WHITE = 0xfdfaf2, TIMBER = 0xb77b46, DARK = 0x7a4f2d, ROPE = 0xe6cf9a, GOLD = metal(0xf3b52a, 0.6), STEEL = metal(0x8fa0ac, 0.5), INK = 0x23232b;
 const [mallets, fish, bridges, bouncers, slope] = STRETCHES;
 
-/** Turns a sculpture into a plain shape with a colour at every corner. */
-function shape(build: (s: Sculpt) => void, lod: 0 | 1 = 0): THREE.BufferGeometry {
-  const s = new Sculpt(lod);
-  build(s);
-  const g = s.build(), from = g.getAttribute('aColor'), normal = g.getAttribute('normal'), color = new Float32Array(from.count * 3), flat = new Float32Array(from.count * 3);
-  for (let i = 0; i < from.count; i++) {
-    color.set([from.getX(i), from.getY(i), from.getZ(i)], i * 3);
-    flat.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3);
+/** Padded vinyl and planks. */
+const shape = (build: (s: Structure) => void, lod: 0 | 1 = 0) => propShape(build, lod, { other: TILE.canvas });
+
+/** A fat inflated roll from one place to another along x or z, welded together from pieces, with a strap round every seam. */
+function roll(s: Sculpt, a: V3, b: V3, r: number, paint: number) {
+  s.tube([a, b], r, paint, { seg: 12 });
+  const along = b[0] - a[0] || b[2] - a[2], n = Math.max(1, Math.round(Math.abs(along) / 3.6)), side = b[0] !== a[0];
+  for (let i = 0; i <= n; i++) {
+    const t = Math.min(0.995, Math.max(0.005, i / n)), at: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    s.at(...at, () => {
+      s.lathe(0, -0.09, 0, [[r * 0.96, 0], [r * 1.045, 0.03], [r * 1.045, 0.15], [r * 0.96, 0.18]], darker(paint, 0.22), { seg: 9, smooth: true });
+      // The valve that somebody blows it up through every morning.
+      if (i % 2) s.at(0, 0.45, 0, () => s.at(0, 0, 0, () => { s.cyl(0, r * 0.97, 0, 0.09, 0.075, 0.08, WHITE, { seg: 6, bevel: 0 }); s.cyl(0, r * 0.97 + 0.07, 0, 0.05, 0.05, 0.05, INK, { seg: 5, bevel: 0 }); }, { rz: side ? -Math.PI / 2 : 0, rx: side ? 0 : Math.PI / 2 }));
+    }, side ? { rz: Math.PI / 2 } : { rx: Math.PI / 2 });
   }
-  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(flat, 3));
-  g.deleteAttribute('aColor');
-  g.deleteAttribute('aMat');
-  return g;
+}
+
+/** Welded seams across a deck, every so many metres along z. */
+function seams(s: Sculpt, x: number, wide: number, from: number, to: number, y = DECK) {
+  const n = Math.max(1, Math.round((to - from) / 1.7));
+  for (let i = 1; i < n; i++) s.box(x, y - 0.03, from + ((to - from) * i) / n, wide, 0.042, 0.05, darker(CREAM, 0.13), { bevel: 0 });
 }
 
 /** A float right across the course, with fat rolls round its edge. */
 function float(s: Sculpt, from: number, to: number, paint: number) {
   const long = to - from, middle = (from + to) / 2;
   s.box(0, DECK - 0.5, middle, HALF * 2, 0.5, long, CREAM, { bevel: 0.05 });
-  for (const z of [from + 0.02, to - 0.02]) s.tube([[-HALF, DECK - 0.42, z], [HALF, DECK - 0.42, z]], 0.38, paint, { seg: 10 });
-  for (const x of [-HALF, HALF]) s.tube([[x, DECK - 0.36, from], [x, DECK - 0.36, to]], 0.46, paint, { seg: 10 });
+  for (const z of [from + 0.02, to - 0.02]) roll(s, [-HALF, DECK - 0.42, z], [HALF, DECK - 0.42, z], 0.38, paint);
+  seams(s, 0, HALF * 2 - 0.7, from + 0.75, to - 0.75);
+  for (const x of [-HALF, HALF]) roll(s, [x, DECK - 0.36, from], [x, DECK - 0.36, to], 0.46, paint);
   // A broad stripe along both edges, flat enough to walk over.
   for (const z of [from + 0.55, to - 0.55]) s.box(0, DECK - 0.02, z, HALF * 2 - 0.6, 0.035, 0.35, paint, { bevel: 0 });
 }
@@ -66,7 +78,8 @@ export function courseShape(): THREE.BufferGeometry {
       const x = laneAt(lane);
       // The mallets: a plain float, with a red and white band wherever one comes past.
       s.box(x, DECK - 0.5, (mallets.from + mallets.to) / 2, LANE * 2, 0.5, mallets.to - mallets.from + 0.6, CREAM, { bevel: 0.05 });
-      for (const side of [-1, 1]) s.tube([[x + side * LANE, DECK - 0.34, 0.2], [x + side * LANE, DECK - 0.34, mallets.to - 0.2]], 0.3, CORAL, { seg: 8 });
+      for (const side of [-1, 1]) roll(s, [x + side * LANE, DECK - 0.34, 0.2], [x + side * LANE, DECK - 0.34, mallets.to - 0.2], 0.3, CORAL);
+      seams(s, x, LANE * 2 - 0.5, mallets.from, mallets.to);
       for (const z of MALLETS.rows) for (let k = 0; k < 7; k++) s.box(x - LANE + 0.35 + k * 0.58, DECK - 0.02, z, 0.58, 0.036, MALLETS.round * 2, k % 2 ? CORAL : WHITE, { bevel: 0 });
       arrow(s, x, 1.6, SUN);
       arrow(s, x, 6.6, SUN);
@@ -74,10 +87,14 @@ export function courseShape(): THREE.BufferGeometry {
       // The fish: a narrow walk, and round pads for them to spin on, a little higher so that the two never flicker.
       s.box(x, DECK - 0.5, (fish.from + fish.to) / 2, 2.8, 0.46, fish.to - fish.from + 0.6, WHITE, { bevel: 0.05 });
       FISH.floats.forEach((z, i) => {
-        s.lathe(x, DECK - 0.62, z, [[0, 0], [FISH.round + 0.1, 0], [FISH.round + 0.32, 0.3], [FISH.round, 0.62], [0, 0.62]], i ? SKY : TEAL, { seg: 30 });
-        s.lathe(x, DECK - 0.01, z, [[FISH.round - 0.5, 0], [FISH.round - 0.5, 0.025], [FISH.round - 0.8, 0.025], [FISH.round - 0.8, 0]], WHITE, { seg: 30 });
-        s.cyl(x, DECK, z, 0.34, 0.24, 1.7, CORAL, { seg: 10 });
-        s.ball(x, DECK + 1.8, z, 0.34, SUN, { seg: 12 });
+        s.lathe(x, DECK - 0.62, z, [[0, 0], [FISH.round + 0.1, 0], [FISH.round + 0.32, 0.3], [FISH.round, 0.62], [0, 0.62]], i ? SKY : TEAL, { seg: 30, smooth: true });
+        // Wedges welded together, and a rope to climb out by.
+        for (let k = 0; k < 10; k++) s.at(x, DECK - 0.022, z, () => s.box(0, 0, FISH.round / 2, 0.05, 0.034, FISH.round - 0.1, darker(i ? SKY : TEAL, 0.2), { bevel: 0 }), { ry: k * 0.628 });
+        for (let k = 0; k < 10; k++) { const a = k * 0.628 + 0.314, d = FISH.round + 0.3, e = (q: number, dy: number): V3 => [x + Math.sin(a + q) * (d + (dy ? 0.05 : 0)), DECK - 0.28 - dy, z + Math.cos(a + q) * (d + (dy ? 0.05 : 0))]; s.tube([e(-0.3, 0), e(0, 0.24), e(0.3, 0)], 0.04, ROPE, { seg: 3, smooth: 4, caps: 'none' }); }
+        s.lathe(x, DECK - 0.01, z, [[FISH.round - 0.5, 0], [FISH.round - 0.5, 0.025], [FISH.round - 0.8, 0.025], [FISH.round - 0.8, 0]], WHITE, { seg: 40 });
+        for (let k = 0; k < 5; k++) s.lathe(x, DECK + k * 0.34, z, [[0.36 - k * 0.022, 0], [0.385 - k * 0.022, 0.05], [0.36 - k * 0.022, 0.29], [0.33 - k * 0.022, 0.34]], k % 2 ? WHITE : CORAL, { seg: 12, smooth: true });
+        s.lathe(x, DECK + 1.62, z, [[0.24, 0], [0.31, 0.04], [0.31, 0.1], [0.24, 0.14]], ROPE, { seg: 10, smooth: true });
+        s.ball(x, DECK + 1.95, z, 0.34, SUN, { seg: 14 });
       });
       // The bridges hang between these.
       for (const z of [bridges.from - 0.15, bridges.to + 0.15]) for (const side of [-1, 1]) {
@@ -125,8 +142,9 @@ function hillside(s: Sculpt) {
 function summit(s: Sculpt) {
   const from = slope.to, to = slope.rest, middle = (from + to) / 2;
   s.box(0, TOP - 0.55, middle, HALF * 2, 0.55, to - from, CREAM, { bevel: 0.05 });
-  s.tube([[-HALF, TOP - 0.4, to], [HALF, TOP - 0.4, to]], 0.46, SUN, { seg: 10 });
-  for (const x of [-HALF, HALF]) s.tube([[x, TOP - 0.36, from], [x, TOP - 0.36, to]], 0.46, SUN, { seg: 10 });
+  roll(s, [-HALF, TOP - 0.4, to], [HALF, TOP - 0.4, to], 0.46, SUN);
+  seams(s, 0, HALF * 2 - 0.7, from + 1.7, to - 0.5, TOP);
+  for (const x of [-HALF, HALF]) roll(s, [x, TOP - 0.36, from], [x, TOP - 0.36, to], 0.46, SUN);
   checkers(s, from + 0.45, TOP);
   for (const x of [-HALF + 0.6, -HALF / 2, 0, HALF / 2, HALF - 0.6]) for (const z of [from + 2, to - 1]) post(s, x, z, TOP - 0.5, TIMBER, 0.2);
   // The bell hangs in a golden arch.
@@ -151,37 +169,65 @@ function summit(s: Sculpt) {
 
 /** Hangs from its axle at 0. */
 export const malletShape = () => shape((s) => {
-  s.cyl(0, -MALLETS.handle, 0, 0.17, 0.13, MALLETS.handle, TIMBER, { seg: 9 });
-  s.at(0, -MALLETS.handle, 0, () => {
-    const half = MALLETS.long / 2;
-    s.cyl(0, -half, 0, MALLETS.round, MALLETS.round, MALLETS.long, CORAL, { seg: 20, bevel: 0.1 });
-    for (const y of [-half - 0.03, half - 0.3]) s.cyl(0, y, 0, MALLETS.round + 0.07, MALLETS.round + 0.07, 0.33, WHITE, { seg: 20, bevel: 0.08 });
+  const r = MALLETS.round, half = MALLETS.long / 2, low = -MALLETS.handle;
+  s.cyl(0, low, 0, 0.17, 0.13, MALLETS.handle, TIMBER, { seg: 12 });
+  s.cyl(0, -0.5, 0, 0.19, 0.17, 0.34, STEEL, { seg: 12, bevel: 0.03 });
+  // Rope round the foot of the handle.
+  for (let i = 0; i < 5; i++) s.lathe(0, low + r + 0.06 + i * 0.1, 0, [[0.14, 0], [0.215, 0.025], [0.215, 0.075], [0.14, 0.1]], ROPE, { seg: 8, smooth: true });
+  s.at(0, low, 0, () => {
+    // Stuffed, so it bulges a little between the straps.
+    s.lathe(0, -half, 0, [[0, 0], [r * 0.9, 0.02], [r, 0.12], [r * 1.045, half * 0.5], [r * 1.05, half], [r * 1.045, half * 1.5], [r, half * 2 - 0.12], [r * 0.9, half * 2 - 0.02], [0, half * 2]], CORAL, { seg: 22, smooth: true });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.39; s.tube([[Math.sin(a) * r, -half + 0.3, Math.cos(a) * r], [Math.sin(a) * r * 1.052, 0, Math.cos(a) * r * 1.052], [Math.sin(a) * r, half - 0.3, Math.cos(a) * r]], 0.02, darker(CORAL, 0.28), { seg: 3, smooth: 5 }); }
+    for (const e of [-1, 1]) {
+      s.lathe(0, e * half - (e > 0 ? 0.3 : 0.03), 0, [[r * 0.98, 0], [r + 0.09, 0.05], [r + 0.11, 0.165], [r + 0.09, 0.28], [r * 0.98, 0.33]], WHITE, { seg: 22, smooth: true });
+      // The end: a pad with a star of stitches, worn where it has hit people.
+      s.at(0, e * (half + 0.005), 0, () => {
+        s.lathe(0, 0, 0, [[r + 0.02, 0], [r * 0.86, 0.07], [r * 0.45, 0.12], [0, 0.13]], CREAM, { seg: 18, smooth: true });
+        s.lathe(0, 0.075, 0, [[r * 0.8, 0], [r * 0.79, 0.03], [r * 0.72, 0.04], [r * 0.7, 0.01]], CORAL, { seg: 18 });
+        s.ball(0, 0.125, 0, [0.11, 0.045, 0.11], GOLD, { seg: 8 });
+      }, { rx: e > 0 ? 0 : Math.PI });
+    }
   }, { rz: Math.PI / 2 });
   // A cross face, looking at whoever comes.
   for (const side of [-1, 1]) {
-    s.ball(side * 0.28, -MALLETS.handle + 0.14, -MALLETS.round + 0.02, [0.17, 0.2, 0.09], WHITE, { seg: 10 });
-    s.ball(side * 0.25, -MALLETS.handle + 0.12, -MALLETS.round - 0.05, 0.08, 0x23232b, { seg: 8 });
-    s.at(side * 0.3, -MALLETS.handle + 0.4, -MALLETS.round + 0.04, () => s.box(0, -0.05, 0, 0.42, 0.1, 0.12, 0x23232b), { rz: side * 0.45 });
+    s.ball(side * 0.27, low + 0.15, -r * 0.98, [0.2, 0.23, 0.11], WHITE, { seg: 11 });
+    s.ball(side * 0.22, low + 0.11, -r * 0.98 - 0.085, [0.1, 0.115, 0.05], INK, { seg: 8 });
+    s.ball(side * 0.25, low + 0.16, -r * 0.98 - 0.125, 0.026, WHITE, { seg: 4 });
+    s.tube([[side * 0.04, low + 0.26, -r - 0.1], [side * 0.3, low + 0.41, -r - 0.07], [side * 0.55, low + 0.55, -r * 0.86]], [0.05, 0.07, 0.035], INK, { seg: 5, smooth: 5 });
   }
-  s.box(0, -MALLETS.handle - 0.34, -MALLETS.round - 0.01, 0.5, 0.09, 0.1, 0x23232b);
+  s.ball(0, low - 0.3, -r * 0.97, [0.32, 0.14, 0.09], INK, { seg: 11 });
+  for (let i = 0; i < 4; i++) for (const e of [1, -1]) s.box(-0.195 + i * 0.13, low - 0.3 + e * 0.052, -r * 0.97 - 0.06, 0.115, 0.075, 0.05, WHITE, { bevel: 0.015, round: 1, centre: true });
 });
 
 /** Two of them, held by the tail on a pole at 0. The first one points out to sea. */
 export const fishShape = () => shape((s) => {
-  s.cyl(0, 0.62, 0, 0.42, 0.42, 0.4, SUN, { seg: 12 });
+  s.lathe(0, 0.6, 0, [[0.36, 0], [0.45, 0.04], [0.45, 0.38], [0.36, 0.42]], SUN, { seg: 12, smooth: true });
   for (const [turn, body, belly] of [[0, SKY, 0xd9f1fb], [Math.PI, 0xf58a3c, 0xffe3c0]] as const) s.at(0, 0.62, 0, () => {
     // Bent like a fish that would rather be somewhere else.
-    const bend = (z: number) => 0.16 * Math.sin(z * 2.1);
-    s.tube([[0, 0.15, 0.3], [bend(0.8), 0.08, 0.8], [bend(1.3), 0, 1.3], [bend(1.9), -0.05, 1.9], [bend(2.5), -0.04, 2.5], [bend(2.86), 0, 2.86]], [0.13, 0.15, 0.34, 0.46, 0.34, 0.13], body, { seg: 14, smooth: 18 });
-    s.tube([[bend(1.2), -0.16, 1.2], [bend(1.9), -0.24, 1.9], [bend(2.6), -0.16, 2.6]], [0.18, 0.31, 0.16], belly, { seg: 10, smooth: 8 });
-    s.slab(0, 0.1, 0.62, [[-0.05, 0], [-0.62, 0.42], [-0.4, 0], [-0.62, -0.42]], 0.1, body);
-    s.slab(0, 0.1, 0.62, [[0.05, 0], [0.62, 0.42], [0.4, 0], [0.62, -0.42]], 0.1, body);
-    s.at(bend(1.8), 0.32, 1.8, () => s.slab(0, 0, 0, [[-0.45, 0], [0.5, 0], [-0.3, 0.42]], 0.08, belly), { ry: Math.PI / 2 });
-    for (const side of [-1, 1]) {
-      s.ball(bend(2.45) + side * 0.27, 0.13, 2.45, 0.14, WHITE, { seg: 10 });
-      s.ball(bend(2.5) + side * 0.36, 0.14, 2.51, 0.075, 0x1d1d25, { seg: 8 });
+    const bend = (z: number) => 0.16 * Math.sin(z * 2.1), dark = darker(body, 0.2);
+    const thick = (z: number) => { const line = [[0.3, 0.13], [0.8, 0.15], [1.3, 0.34], [1.9, 0.46], [2.5, 0.36], [2.86, 0.16]]; for (let i = 1; i < line.length; i++) if (z <= line[i][0]) { const [a, p] = line[i - 1], [b, q] = line[i], k = (z - a) / (b - a); return p + (q - p) * (k * k * (3 - 2 * k)); } return 0.16; };
+    s.tube([[0, 0.15, 0.3], [bend(0.8), 0.08, 0.8], [bend(1.3), 0, 1.3], [bend(1.9), -0.05, 1.9], [bend(2.5), -0.04, 2.5], [bend(2.86), 0, 2.86]], [0.13, 0.15, 0.34, 0.46, 0.36, 0.16], body, { seg: 13, smooth: 16, shade: [0.9, 1.05] });
+    s.tube([[bend(1.1), -0.13, 1.1], [bend(1.9), -0.2, 1.9], [bend(2.62), -0.13, 2.62]], [0.2, 0.35, 0.2], belly, { seg: 10, smooth: 8 });
+    // Scales in rows that overlap from the head to the tail.
+    for (let i = 0; i < 9; i++) for (let k = -2; k <= 2; k++) {
+      const z = 0.85 + i * 0.155, a = (k + (i % 2) / 2) * 0.46, r = thick(z) + 0.004, y = z > 1.3 ? -0.05 * Math.min(1, (z - 1.3) / 0.6) : 0.08 * ((1.3 - z) / 0.5);
+      s.at(bend(z) + Math.sin(a) * r, y + Math.cos(a) * r, z, () => s.ball(0, 0, 0, [0.03 + r * 0.24, 0.022, 0.12], (i + k) % 2 ? dark : lighter(body, 0.12), { seg: 5, to: 0.5 }), { rz: -a, rx: 0.2 });
     }
-    s.lathe(bend(2.9), 0, 2.9, [[0.06, -0.05], [0.16, 0], [0.06, 0.05]], 0xe8506a, { seg: 10 });
+    // Fins with rays in them.
+    const fin = (spread: number, long: number, n: number, paint: number, back = 0.35) => s.cloth(n * 2, 1, (u, v) => { const a = (u - 0.5) * spread, l = v * long * (Math.round(u * n * 2) % 2 ? 0.88 : 1); return [Math.sin(a) * l, Math.cos(a) * l, (Math.round(u * n * 2) % 2 ? 0.035 : 0) - v * back * long * 0.2] as V3; }, paint, { back: darker(paint, 0.15) });
+    s.at(0, 0.12, 0.66, () => { for (const e of [1, -1]) s.at(0, 0, 0, () => fin(1.0, 0.78, 6, dark), { rz: e * 1.1 }); }, { ry: Math.PI });
+    s.at(bend(1.75), 0.3, 1.72, () => s.at(0, 0, 0, () => fin(1.5, 0.52, 7, belly), { ry: Math.PI / 2 }), { rx: -0.25 });
+    for (const side of [-1, 1]) {
+      s.at(bend(2.05) + side * 0.4, -0.1, 2.02, () => fin(1.0, 0.46, 5, dark), { rz: side * -1.9, rx: -0.5 });
+      // Gills, and eyes that have seen the mallets from below.
+      for (let i = 0; i < 2; i++) s.tube([[bend(2.2) + side * 0.36, 0.2, 2.2 - i * 0.09], [bend(2.2) + side * 0.445, 0, 2.17 - i * 0.09], [bend(2.2) + side * 0.35, -0.22, 2.2 - i * 0.09]], 0.018, dark, { seg: 3, smooth: 5 });
+      s.ball(bend(2.45) + side * 0.27, 0.15, 2.47, 0.165, WHITE, { seg: 11 });
+      s.ball(bend(2.5) + side * 0.375, 0.16, 2.54, 0.085, INK, { seg: 8 });
+      s.ball(bend(2.5) + side * 0.43, 0.2, 2.58, 0.024, WHITE, { seg: 4 });
+      s.ball(bend(2.45) + side * 0.27, 0.165, 2.46, 0.182, dark, { seg: 9, from: 0, to: 0.36 });
+    }
+    s.lathe(bend(2.9), 0, 2.9, [[0.06, -0.06], [0.17, -0.03], [0.185, 0.0], [0.17, 0.03], [0.06, 0.06]], 0xe8506a, { seg: 9, smooth: true });
+    s.ball(bend(2.9), 0, 2.9, [0.09, 0.07, 0.09], 0x7a1f33, { seg: 6 });
   }, { ry: turn });
 });
 
@@ -202,20 +248,30 @@ export const bridgeShape = () => shape((s) => {
 
 /** A big red ball with a face, looking back at whoever dares. The middle is at 0. */
 export const bouncerShape = () => shape((s) => {
-  const r = BOUNCERS.round;
-  s.ball(0, 0, 0, r, 0xe8392f, { seg: 30, shade: [0.82, 1.08] });
-  s.lathe(0, 0, 0, [[r * 0.35, r * 0.945], [r * 0.3, r * 0.985]], WHITE, { seg: 24 });
+  const r = BOUNCERS.round, red = 0xe8392f, on = (a: number, y: number, out = 1): V3 => { const w = Math.sqrt(Math.max(0, 1 - y * y)); return [Math.sin(a) * w * r * out, y * r * out, -Math.cos(a) * w * r * out]; };
+  s.ball(0, 0, 0, r, { c: red, shine: 0.25 }, { seg: 24, shade: [0.82, 1.08] });
+  // Its seams, and the cap that it is blown up through.
+  for (let k = 0; k < 10; k++) { const a = (k + 0.5) * 0.628; s.tube(Array.from({ length: 9 }, (_, i) => on(a, -0.4 + i * 0.165, 1.001)), 0.018, darker(red, 0.25), { seg: 3 }); }
+  s.lathe(0, 0, 0, [[r * 0.38, r * 0.93], [r * 0.37, r * 0.955], [r * 0.2, r * 1.0], [0, r * 1.012]], WHITE, { seg: 16, smooth: true });
+  s.cyl(0, r * 1.0, 0, 0.09, 0.075, 0.07, INK, { seg: 6 });
   for (const side of [-1, 1]) {
-    s.ball(side * 0.42, 0.42, -r * 0.88, [0.26, 0.32, 0.14], WHITE, { seg: 12 });
-    s.ball(side * 0.38, 0.4, -r * 0.88 - 0.12, [0.11, 0.14, 0.06], 0x1d1d25, { seg: 8 });
+    s.ball(side * 0.42, 0.42, -r * 0.88, [0.28, 0.34, 0.15], WHITE, { seg: 12 });
+    s.ball(side * 0.35, 0.37, -r * 0.88 - 0.125, [0.13, 0.165, 0.06], INK, { seg: 9 });
+    s.ball(side * 0.4, 0.45, -r * 0.88 - 0.17, 0.04, WHITE, { seg: 5 });
+    s.tube([on(side * 0.1, 0.38, 1.06), on(side * 0.38, 0.52, 1.08), on(side * 0.66, 0.58, 1.03)], [0.06, 0.09, 0.04], darker(red, 0.45), { seg: 6, smooth: 5 });
+    s.ball(...on(side * 0.72, -0.02, 0.985), [0.16, 0.12, 0.08], 0xff7a62, { seg: 8 });
   }
-  s.tube([[-0.5, -0.12, -r * 0.94], [-0.25, -0.34, -r * 0.965], [0, -0.41, -r * 0.965], [0.25, -0.34, -r * 0.965], [0.5, -0.12, -r * 0.94]], 0.06, 0x3a0f12, { seg: 6, smooth: 10 });
+  // It grins. That should have been a warning.
+  s.at(0, -0.3, 0, () => {
+    s.cloth(10, 2, (u, v) => { const a = (u - 0.5) * 1.05, dip = 1 - (2 * u - 1) ** 2; return on(a, (-0.02 - dip * (0.04 + v * 0.24)) / r + 0.02, 1.012) as V3; }, 0x4a1015);
+    for (let i = 0; i < 6; i++) { const a = -0.34 + i * 0.136, dip = 1 - (a / 0.525) ** 2, p = on(a, (-0.04 - dip * 0.04) / r, 1.02); s.at(p[0], p[1] - 0.04, p[2], () => s.box(0, 0, 0, 0.13, 0.1, 0.05, WHITE, { bevel: 0.025, centre: true }), { ry: -a }); }
+  });
 });
 
 export const ballShape = () => shape((s) => {
   // Six wedges, two white caps.
   const paints = [CORAL, WHITE, SKY, WHITE, SUN, WHITE], step = (Math.PI * 2) / 6, rim = Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return [Math.sin(a) * BALL.round, -Math.cos(a) * BALL.round] as const; });
-  paints.forEach((p, i) => s.lathe(0, 0, 0, rim, p, { seg: 5, arc: step, from: i * step, smooth: true }));
+  paints.forEach((p, i) => s.lathe(0, 0, 0, rim, p, { seg: 7, arc: step, from: i * step, smooth: true }));
   for (const side of [-1, 1]) s.ball(0, side * BALL.round * 0.97, 0, [0.2, 0.06, 0.2], WHITE, { seg: 8 });
 });
 
@@ -252,7 +308,7 @@ export const wheelShape = () => shape((s) => {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; s.at(Math.sin(a) * (round + 0.16), 0, Math.cos(a) * (round + 0.16), () => s.box(0, -0.2, 0, 0.52, 0.4, 0.55, SUN, { bevel: 0.08, taper: 0.9 }), { ry: a }); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; s.at(0, 0, 0, () => s.box(0, -0.12, round * 0.42, 0.34, 0.26, round * 0.84, GOLD, { bevel: 0.05 }), { ry: a }); }
   }, { rx: Math.PI / 2 });
-  s.at(0, crank, 0, () => { s.cyl(0, 0, 0, 0.2, 0.2, 1.3, STEEL, { seg: 10 }); s.ball(0, 1.35, 0, 0.32, CORAL, { seg: 10 }); }, { rx: Math.PI / 2 });
+  s.at(0, crank, 0, () => { s.cyl(0, 0, 0, 0.2, 0.2, 1.3, STEEL, { seg: 14 }); s.ball(0, 1.35, 0, 0.32, CORAL, { seg: 18 }); }, { rx: Math.PI / 2 });
 });
 
 /** A pennant on its pole. It turns round the pole. */

@@ -6,7 +6,7 @@ import { Fine } from '../fine/fine';
 import { TILE, type TileId } from '../fine/tiles';
 
 /** What the three colours that every copy of a model picks for itself are painted on. */
-export interface Surfaces { primary?: TileId; secondary?: TileId; accent?: TileId; /** What its browns, greys and pale sandy colours are, where that isn't wood, stone and nothing special. */ brown?: TileId; grey?: TileId; sand?: TileId }
+export interface Surfaces { /** What everything is that has no surface of its own. */ other?: TileId; primary?: TileId; secondary?: TileId; accent?: TileId; /** What its browns, greys and pale sandy colours are, where that isn't wood, stone and nothing special. */ brown?: TileId; grey?: TileId; sand?: TileId }
 
 /** The surfaces of the game's own colours. */
 const KNOWN = new Map<number, TileId>([
@@ -49,7 +49,7 @@ export class Structure extends Fine {
     if (p.slot === Slot.accent) return this.made.accent ?? TILE.none;
     let t = seen.get(p.c);
     if (t === undefined) seen.set(p.c, (t = looksLike(p.c)));
-    return typeof t === 'string' ? (this.made[t] ?? USUAL[t]) : t;
+    return (typeof t === 'string' ? (this.made[t] ?? USUAL[t]) : t) || (this.made.other ?? TILE.none);
   }
 
   /** Every lump on a tree is leaves, whatever its colour. */

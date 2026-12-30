@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { fineMaterials } from './fine/material';
+import { TILE } from './fine/tiles';
 import { Batch } from './kit/batch';
 import { DataTable } from './kit/dataTexture';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from './kit/material';
-import { Sculpt, type Lod } from './kit/sculpt';
+import type { Lod, Sculpt } from './kit/sculpt';
 import { cheeseWheel } from './world/cheese';
 import { scarecrowBody, scarecrowHat, scarecrowHead } from './world/crowField';
+import { Structure } from './world/structure';
 
 export interface Clock { uTime: { value: number }; uNight: { value: number } }
 const stopped = (): Clock => ({ uTime: { value: 0 }, uNight: { value: 0 } });
@@ -28,7 +30,7 @@ export function soloShape(name: string, shape: THREE.BufferGeometry, clock = sto
 }
 
 /** One model as an object of its own, for things that turn in ways a Field can't, such as a wheel that falls over. Give it a clock for its flags and lamps, and a kit of its own if it needs one. */
-export function solo<S extends Sculpt = Sculpt>(name: string, build: (s: S) => void, lod: Lod = 0, clock = stopped(), kit: S = new Sculpt(lod) as S): THREE.Object3D {
+export function solo<S extends Sculpt = Sculpt>(name: string, build: (s: S) => void, lod: Lod = 0, clock = stopped(), kit: S = new Structure(lod) as Sculpt as S): THREE.Object3D {
   build(kit);
   return soloShape(name, kit.build(), clock);
 }
@@ -36,5 +38,18 @@ export function solo<S extends Sculpt = Sculpt>(name: string, build: (s: S) => v
 /** The wheel of cheese: its origin is in its middle, its axle lies along x, and it is 2.2 m across and 1 m wide. */
 export const createCheese = () => solo('cheese', cheeseWheel);
 
+/** Sackcloth and old coats, woven as coarsely as suits a giant. Only what is painted C.wood is wood. */
+class Sackcloth extends Structure {
+  constructor() { super(0, { brown: TILE.canvas, sand: TILE.canvas, other: TILE.canvas }); }
+  protected override vert(...a: Parameters<Structure['vert']>) {
+    const i = super.vert(...a);
+    if (this.place[i * 4 + 3] === TILE.canvas) for (let c = 0; c < 3; c++) this.place[i * 4 + c] /= 5;
+    return i;
+  }
+}
+
 /** The giant scarecrow: its body stands on the ground facing +z, its head turns about its own middle, and the hat sits on that. */
-export const createScarecrow = () => ({ body: solo('scarecrow', scarecrowBody), head: solo('scarecrow head', scarecrowHead), hat: solo('scarecrow hat', scarecrowHat) });
+export function createScarecrow() {
+  const part = (name: string, build: (s: Sculpt) => void) => solo(name, build, 0, stopped(), new Sackcloth());
+  return { body: part('scarecrow', scarecrowBody), head: part('scarecrow head', scarecrowHead), hat: part('scarecrow hat', scarecrowHat) };
+}
