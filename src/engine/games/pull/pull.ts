@@ -95,7 +95,7 @@ const SWINGS = 2;
 /** Seconds between two of them that the camera goes to. */
 const NEXT_HANGS = 9;
 /** From the ground to the feet of somebody who hangs from the rope. */
-const HANGS_AT = -1.3;
+const HANGS_AT = -0.65;
 
 const SLIPS = ['slipped', 'sneezed', 'lost a shoe', 'swallowed a fly', 'let go to wave at somebody', 'stepped on a shoelace'];
 

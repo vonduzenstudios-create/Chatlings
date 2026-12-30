@@ -80,8 +80,9 @@ export function lineup(most: number): Lineup {
 /** Where a strand is on its way from the big rope to the first of its people: how far across, so many metres from the flag. */
 export function strandAt({ lanes, across, front, frays }: Lineup, lane: number, far: number): number {
   if (lanes === 1 || far >= front - 0.9) return across(lane);
-  const parts = frays + (front - frays) * PARTS[0];
-  return across(lane) * Math.max(0, far < parts ? ((far - frays) / (parts - frays)) * PARTS[1] : PARTS[1] + ((far - parts) / (front - 0.9 - parts)) * (1 - PARTS[1]));
+  const parts = frays + (front - frays) * PARTS[0], k = (far - parts) / (front - 0.9 - parts);
+  // The rope is a curve, so it bulges a little between the points that it goes through.
+  return across(lane) * Math.max(0, k < 0 ? ((far - frays) / (parts - frays)) * PARTS[1] : PARTS[1] + k * (1 - PARTS[1]) + 0.032 * Math.sin(k * Math.PI));
 }
 /** A point that all the strands go through on that way: how much of it they have behind them, along and across. */
 export const PARTS = [0.35, 0.42] as const;
