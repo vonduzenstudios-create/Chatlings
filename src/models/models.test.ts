@@ -8,6 +8,7 @@ import { poseOf } from './beast/clips';
 import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
 import { createFigure, createItem } from './figure';
 import { Glow } from './kit/paint';
+import { View } from './kit/batch';
 import { rng } from './kit/rng';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { garment } from './fine/cloth';
@@ -341,6 +342,46 @@ describe('buildings that rise piece by piece', () => {
       expect(shape.drawRange.count, id).toBe(count);
       expect(Array.from(y.array), id).toEqual(Array.from(whole.getAttribute('position').array));
     }
+  });
+
+  it('cast no shadow when it would fall where none are drawn', () => {
+    const field = new WorldField(), camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 3000), towards = new THREE.Vector3(0.6, 0.5, 0.42).normalize(), middle = new THREE.Vector3(10, 0, -20);
+    camera.position.set(0, 5, 0);
+    field.add('library', { x: 0, y: 0, z: -400, yaw: 0 });
+    const casts = (z: number, reach: number) => {
+      field.prepare(camera, 1080, { middle: middle.clone().setZ(z), towards, reach, haze: 1000 });
+      return field.live.filter((b) => b.count > 0).map((b) => b.mesh.castShadow);
+    };
+    casts(-400, 90);
+    expect(casts(-400, 90)).toEqual([true]);
+    expect(casts(-20, 90)).toEqual([false]);
+    // The same as what the sun's own camera says, all around the edge.
+    const sun = new THREE.OrthographicCamera(-90, 90, 90, -90, 1, 5000), view = new View(), seen = new THREE.Frustum(), ball = new THREE.Sphere(undefined, 6);
+    sun.position.copy(middle).addScaledVector(towards, 2500);
+    sun.lookAt(middle);
+    sun.updateMatrixWorld();
+    seen.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
+    view.daylight = { middle, towards, reach: 90, haze: 1000 };
+    let inside = 0;
+    for (let x = -300; x <= 300; x += 15) for (let z = -300; z <= 300; z += 15) {
+      ball.center.set(x, 3, z);
+      const shades = view.shades(x, 3, z, 6);
+      expect(shades, `${x} ${z}`).toBe(seen.intersectsSphere(ball));
+      if (shades) inside++;
+    }
+    expect(inside).toBeGreaterThan(50);
+  });
+
+  it('are left out once the haze has swallowed them, unless they are huge', () => {
+    const field = new WorldField(), camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 3000), towards = new THREE.Vector3(0.6, 0.5, 0.42).normalize();
+    camera.position.set(0, 5, 0);
+    field.add('library', { x: 0, y: 0, z: -600, yaw: 0 });
+    const drawn = (haze: number) => { field.prepare(camera, 1080, { middle: camera.position, towards, reach: 90, haze }); return field.live.some((b) => b.count > 0 && b.mesh.name.startsWith('library')); };
+    expect(drawn(1000)).toBe(true);
+    drawn(1000);
+    expect(drawn(430)).toBe(false);
+    field.move(1, { x: 0, y: 0, z: -600, yaw: 0, scale: 4 });
+    expect(drawn(430)).toBe(true);
   });
 
   it('leave nothing behind when they are finished or taken away', () => {

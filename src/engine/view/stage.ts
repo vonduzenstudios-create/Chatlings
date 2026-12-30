@@ -283,7 +283,7 @@ export class Stage {
       this.weather.follow(camera);
       this.fightLight.follow(camera.position, camera.getWorldDirection(AHEAD));
       this.games.prepare(camera, r.height * ratio);
-      this.models.field.prepare(camera, r.height * ratio);
+      this.models.field.prepare(camera, r.height * ratio, this.sky.daylight);
       this.models.crowd.prepare(camera, r.height * ratio, clearing);
       this.models.animals.prepare(camera, r.height * ratio);
       this.dog.prepare(camera);
