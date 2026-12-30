@@ -481,3 +481,29 @@ it.each(CONTESTS)('films contest %i in its own way', (n) => {
   expect([...kinds].some((k) => own.test(k)), [...kinds].join()).toBe(true);
   expect([...kinds].some((k) => k.startsWith('contest-'))).toBe(true);
 });
+
+it('opens every round of a cup with a picture of all its rings, and then films duels', () => {
+  const { sim, feed, director } = film(4);
+  sim.schedule.bringForward('duels', sim.time + 1);
+  for (let i = 0; i < 20; i++) for (const command of ['birth', 'duel'] as const) sim.hear({ userId: `u${i}`, name: `v${i}`, color: null, command });
+  const titles: string[] = [], rounds = new Map<number, string[]>();
+  for (let i = 0; i < 6000 && sim.arena.phase !== 'won'; i++) {
+    sim.tick(STEP);
+    feed.sync();
+    const status = feed.status(), { battle } = status;
+    director.update(STEP, feed.takeMoments(), status);
+    if (!battle?.cup) continue;
+    const { kind } = director.showing('main'), { round } = battle.cup, seen = rounds.get(round) ?? [];
+    if (seen.at(-1) !== kind) rounds.set(round, [...seen, kind]);
+    const title = director.title()?.text;
+    if (title && titles.at(-1) !== title) titles.push(title);
+  }
+  const all = [...rounds.values()];
+  expect(all.length).toBeGreaterThan(4);
+  for (const seen of all.slice(0, -1)) {
+    expect(seen).toContain('cup-round');
+    expect(seen).toContain('duel');
+  }
+  expect(all.at(-1)).toContain('last-two');
+  expect(titles.slice(-3)).toEqual(['Quarterfinals', 'Semifinals', 'The final']);
+}, 40_000);

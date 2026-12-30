@@ -32,8 +32,9 @@ export function headline(state: Shown): [title: string, value: string, note: str
   return [next?.name ?? '', clock(next?.startsIn ?? 0), 'Coming up next', ''];
 }
 
-function battle({ name, phase, left, storm, winner }: ArenaState): [string, string, string, string] {
+function battle({ name, phase, left, storm, round, winner }: ArenaState): [string, string, string, string] {
   if (phase === 'won') return [name, 'Over', winner ? `${winner} won` : '', ''];
+  if (phase === 'fight' && round) return [name, `${count(left)} left`, round.name, round.fighting ? clock(round.seconds) : ''];
   if (phase === 'fight' && !storm) return [name, `${count(left)} left`, 'Last one standing wins', ''];
   if (phase !== 'fight' || !storm) return [name, count(left), 'Entries are closed', 'fighters'];
   return [name, `${count(left)} left`, storm.closing ? 'The storm is closing in' : 'Storm closes in', clock(storm.seconds)];

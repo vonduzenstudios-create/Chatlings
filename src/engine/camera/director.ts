@@ -3,6 +3,7 @@ import { ITEMS, PLACE_NAMES, type CameraInfo, type NameTag, type PlaceId, type P
 import { MODELS } from '../../models/catalogue';
 import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
+import { cupReach, roundName } from '../arena/bouts';
 import { groundsAt, venueOf, type Grounds } from '../arena/venues';
 import type { Spot } from '../arena/report';
 import { circleAt, type Circle } from '../arena/storm';
@@ -25,7 +26,7 @@ import { pickAerial, rollingTrain } from './aerials';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
 import { ElbowRoom } from './elbowRoom';
-import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
+import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { closeCallRig, valleyRig } from './royaleShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
@@ -196,6 +197,8 @@ export class Director {
   private near = '';
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
+  /** The round of a cup that has had its wide shot. */
+  private roundOf = 0;
   /** Titles that a game has already had on screen, and when that game began. */
   private told = { of: -1, titles: new Set<string>() };
   /** The street fight on each camera, and how many shots of it there have been. */
@@ -510,7 +513,7 @@ export class Director {
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
     const { shot, age } = this.ops[MAIN];
-    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
+    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
@@ -777,7 +780,11 @@ export class Director {
   /** Has the fight in this shot ended, or is there a much better one? */
   private fightMovedOn({ shot, age }: Operator, which: number): boolean {
     const { left, phaseAt, spots } = this.fight!;
-    if (which === MAIN && left === 2 && this.finalOf !== phaseAt) return age > 1.6;
+    const { cup } = this.status.battle!;
+    if (which === MAIN && cup && cup.round !== this.roundOf) return true;
+    // The rings were only on screen until somebody was ready.
+    if (which === MAIN && cup && cup.rings <= 8 && shot!.kind === 'aerial-island' && age > 2 && spots.some((s) => s.kind === 'duel')) return true;
+    if (which === MAIN && left === 2 && this.finalOf !== phaseAt && (!cup || cup.round === cup.of)) return age > 1.6;
     if (shot!.wide || shot!.kind === 'last-two' || age < SHORTEST + 1) return false;
     // Give a knockout time to land, unless the winner of it is already off to the next one.
     const pair = shot!.subjects.map((id) => this.feed.people[id]);
@@ -800,15 +807,27 @@ export class Director {
         kind: 'arena-dash', subjects: [], seconds: DASH, weight: 80, wide: true, tagRange: 60, rig: dashRig(field), place: () => this.grounds.name,
         caption: () => 'Everybody runs for a weapon', title: { text: 'Run for a weapon!', note: `${entered.toLocaleString('en')} fighters, nothing in their hands` },
       };
-      if (left === 2 && this.finalOf !== phaseAt) {
+      const { cup } = this.status.battle!;
+      if (cup && cup.round !== this.roundOf) {
+        this.roundOf = cup.round;
+        const { round, of, rings } = cup, final = round === of;
+        if (!final) return {
+          kind: 'cup-round', subjects: [], seconds: round === 1 ? DASH : 4, weight: 80, wide: true, tagRange: 60, place: () => this.grounds.name,
+          rig: round === 1 ? dashRig(field) : islandRig(random, { ...field, r: cupReach(rings) }, false),
+          caption: () => this.stillIn(), title: { text: roundName(cup), note: rings > 4 ? `${rings.toLocaleString('en')} duels at once` : `The last ${left}` },
+        };
+      }
+      if (left === 2 && this.finalOf !== phaseAt && (!cup || cup.round === cup.of)) {
         const pair = people.filter((p) => p.inEvent && p.visible && p.pose !== 'down').map((p) => p.id);
         const shot = pair.length === 2 && this.duelShot(pair, () => this.fightCaption(pair, `${people[pair[0]].name} or ${people[pair[1]].name}`), 90, true);
         if (shot) this.finalOf = phaseAt;
-        if (shot) return { ...shot, kind: 'last-two', seconds: 14, title: { text: 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
+        if (shot) return { ...shot, kind: 'last-two', ...(cup ? { rig: finalRig(random, field), seconds: 8.5 } : { seconds: 14 }), title: { text: cup ? 'The final' : 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
       }
-      if (left > 2 && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+      // With a few duels left, they are the show.
+      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
     }
-    const taken = this.busyElsewhere(which);
+    // The last duels of a cup belong on the main camera, also when the other one found them first.
+    const taken = which === MAIN && (this.status.battle!.cup?.rings ?? 9) <= 4 ? [] : this.busyElsewhere(which);
     const ranked = spots
       .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
       // The second camera likes the quiet ones: someone in a bush, someone running for a crate.
@@ -854,8 +873,10 @@ export class Director {
   private fightCaption(ids: number[], otherwise: string): string {
     const loser = ids.map((id) => this.feed.people[id]).find((p) => p.pose === 'down');
     if (!loser) return otherwise;
-    const by = this.status.arena?.knockouts.find((k) => k.name === loser.name)?.by;
-    return by ? `${by} knocked out ${loser.name}` : `The storm got ${loser.name}`;
+    // The list is short, so in a crowd they may be gone from it already.
+    const out = this.status.arena?.knockouts.find((k) => k.name === loser.name), other = ids.map((id) => this.feed.people[id]).find((p) => p.pose !== 'down');
+    const by = out ? out.by : other?.name;
+    return by ? `${by} knocked out ${loser.name}` : out ? `The storm got ${loser.name}` : `${loser.name} is out`;
   }
 
   // --- Games such as hide and seek ----------------------------------------
@@ -951,24 +972,25 @@ export class Director {
   /** All of the battlefield, so people can see who is left and where the storm is. */
   private islandShot(op: Operator): Shot {
     const { random } = this.around;
-    const { storm } = this.status.battle!;
-    const circle = storm ? circleAt(storm, this.feed.time + 3) : this.crowded();
-    const standing = () => {
-      const { battle } = this.status;
-      return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still standing` : '';
-    };
-    const { wild } = venueOf(this.status.battle!.venue);
+    const { storm, cup, field, venue } = this.status.battle!;
+    const circle = storm ? circleAt(storm, this.feed.time + 3) : cup ? { ...field, r: cupReach(cup.rings) } : this.crowded();
+    const { wild } = venueOf(venue);
     if (wild && circle.r > 40 && op.shot?.kind !== 'island-flight' && random() < 0.6) {
       const seconds = 7 + random() * 2, flight = valleyRig(random, this.grounds, wild, circle, seconds);
-      if (flight) return { kind: 'island-flight', subjects: [], seconds, weight: 20, wide: true, tagRange: 60, rig: flight, place: () => this.grounds.name, caption: () => `${standing()}. This is ${wild.nameOf(op.pose.at)}` };
+      if (flight) return { kind: 'island-flight', subjects: [], seconds, weight: 20, wide: true, tagRange: 60, rig: flight, place: () => this.grounds.name, caption: () => `${this.stillIn()}. This is ${wild.nameOf(op.pose.at)}` };
     }
-    const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => k !== op.shot?.kind && (k !== 'island-stands' || (circle.r > 24 && this.grounds === ISLAND)));
+    const kinds = (['aerial-island', 'island-above', 'island-stands'] as const).filter((k) => (cup ? k !== 'island-above' : k !== op.shot?.kind) && (k !== 'island-stands' || (circle.r > 24 && this.grounds === ISLAND)));
     const kind = kinds[Math.floor(random() * kinds.length)];
     return {
       kind, subjects: [], seconds: 6 + random() * 2, weight: 20, wide: true, tagRange: 120,
       rig: kind === 'island-stands' ? standsRig(random, circle) : islandRig(random, circle, kind === 'island-above', this.grounds.cliffs ? 240 : 140), place: () => this.grounds.name,
-      caption: standing,
+      caption: () => this.stillIn(),
     };
+  }
+
+  private stillIn(): string {
+    const { battle } = this.status;
+    return battle ? `${battle.left.toLocaleString('en')} of ${battle.entered.toLocaleString('en')} are still ${battle.cup ? `in the ${battle.prize}` : 'standing'}` : '';
   }
 
   private birthShot(m: Moment): Shot | null {

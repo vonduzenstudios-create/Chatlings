@@ -1,6 +1,7 @@
 import type { Placement } from '../../shared';
 import { between, type Rng } from '../sim/rng';
 import type { Blocker } from '../sim/world';
+import { cupReach } from './bouts';
 import { openness, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
 import { AT_THE_WALL, ISLAND, type Bulk, type Obstacle } from './island';
 import { type Circle, type Pace } from './storm';
@@ -85,6 +86,10 @@ export interface Venue {
   storm: Pace | null;
   /** Seconds that going up and coming down last, where that differs from ARENA_TIMING. */
   takes?: { lift: number; drop: number };
+  /** A cup of duels, see bouts.ts. Then where people land follows from who meets whom. */
+  duels?: boolean;
+  /** How hard every blow is with this many people left, where that differs. */
+  harm?: (left: number) => number;
   /** Seconds at the start in which nearly everybody runs for a weapon, however far away it is. */
   dash(field: Circle): number;
   crossing?: Crossing;
@@ -138,6 +143,19 @@ export const VENUES = {
     weapons: (...all) => allRound(ISLAND, ...all),
     storm: null,
     dash: () => 26,
+  },
+  /** One against one with bare hands, all duels of a round at once. */
+  duels: {
+    grounds: ISLAND,
+    rule: 'One against one. Winners go on',
+    field: (_random, entered) => ({ x: ISLAND.x, z: ISLAND.z, r: Math.max(20, cupReach(Math.ceil(entered / 2)) + 4) }),
+    landsWithin: (field) => field.r,
+    weapons: () => [],
+    storm: null,
+    dash: () => 0,
+    duels: true,
+    // Short work in the crowded rounds, and a fight worth watching at the end.
+    harm: (left) => (left > 8 ? 2.8 : left > 2 ? 2 : 1.6),
   },
 } satisfies Record<string, Venue>;
 

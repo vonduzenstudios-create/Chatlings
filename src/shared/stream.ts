@@ -30,6 +30,8 @@ export interface ArenaState {
   entered: number;
   /** Seconds until the storm starts to close in, or until it stops. Null when there is no storm. */
   storm: { closing: boolean; seconds: number } | null;
+  /** In a cup of duels: which round it is, and the seconds until it is over, or until the next one begins. */
+  round?: { name: string; fighting: boolean; seconds: number } | null;
   /** Latest first. `by` is null when the storm did it. */
   knockouts: { name: string; player: boolean; by: string | null }[];
   winner: string | null;
