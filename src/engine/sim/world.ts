@@ -24,6 +24,7 @@ import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
+import { buildWildCorners, nearWildCorner } from './places/wildCorners';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
@@ -103,7 +104,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -553,6 +554,7 @@ export function makeWorld(seed = 7): World {
   const { x0, x1, z1 } = RAY_WAITING.roost, roost = node((x0 + x1) / 2 - 6, z1 + 0.4);
   link(toRoost, roost);
   const wilds = buildWilds({ put, node, link, tracks, spots });
+  buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
   const flight = Math.min(FLIGHT_TIME.camp, FLIGHT_TIME.roost) + RAY_PERIOD / RAYS / 2;
   for (const [a, b] of [[roost, wilds], [wilds, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
 

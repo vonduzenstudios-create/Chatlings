@@ -29,8 +29,10 @@ describe('at night', () => {
     // Some are still on their way, from as far as the villages along the coast.
     until(sim, 3.5);
     const beds = sim.characters.filter(inBed);
-    expect(beds.length).toBeGreaterThan(26);
-    expect(beds.length).toBeLessThan(47);
+    const abed = sim.characters.filter((c) => c.abed);
+    expect(abed.length).toBeGreaterThan(26);
+    expect(abed.length).toBeLessThan(47);
+    expect(beds.length).toBeGreaterThan(abed.length * 0.6);
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);

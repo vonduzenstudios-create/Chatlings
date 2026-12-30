@@ -20,7 +20,7 @@ import { YARD } from '../sneak/yard';
 import { newMob } from '../taming/mobs';
 import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons';
 import { Wilds } from '../taming/taming';
-import { biomeAt, CAMP, GLADES, inWilds } from '../wilds/land';
+import { biomeAt, CAMP, EVERY_GLADE, inWilds } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Games } from '../games/runner';
 import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
@@ -279,7 +279,7 @@ export class Sim {
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       say: (who, text) => this.ticker.push({ priority: PRIORITY.big, names: [who], text }, this.time),
       moment: (c, caption, score, title) => this.moment({ kind: 'tame', score, subjects: [c.id], caption, title, place: this.placeOf(c) }),
-      find: (c, item) => this.find(c, item, 'under a bush in the Wilds'),
+      find: (c, item) => this.find(c, item, `under a bush in ${c.taming?.glade.where ?? 'the Wilds'}`),
     }, opts.seed ?? 1);
     this.packs = new Packs({
       get time() { return sim.time; },
@@ -728,7 +728,7 @@ export class Sim {
     if (activity === 'sail') this.packs.address(c, true);
     // Not during the derby, or those who go would have an unfair advantage.
     if (activity === 'fish' && this.projects.has('footbridge') && activityOf(this.schedule.open) !== 'fish' && this.r() < TO_ISLAND) return this.standing.find(['island', 'beach'], this.r);
-    if (activity === 'tame') { const g = this.wilds.gladeFor(c, c.spot?.glade === undefined ? undefined : GLADES[c.spot.glade].biome); return this.standing.findWhere(g.biome, (s) => s.glade === g.id, this.r); }
+    if (activity === 'tame') { const g = this.wilds.gladeFor(c, c.spot?.glade === undefined ? undefined : EVERY_GLADE[c.spot.glade]); return this.standing.findWhere(g.biome, (s) => s.glade === g.id, this.r); }
     const options: Record<Exclude<Activity, 'home' | 'chop' | 'ride'>, Place[]> = {
       pack: [c.pack ? (c.pack.to as Place) : 'depot'],
       // With goods to sell they pack those first. Without any they go along as guards.
@@ -1239,7 +1239,7 @@ export class Sim {
         break;
       case 'tame':
         this.drift(c, 'kind', 3 * minutes);
-        if (!c.taming) this.wilds.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading }, GLADES[c.spot!.glade!]);
+        if (!c.taming) this.wilds.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading }, EVERY_GLADE[c.spot!.glade!]);
         if (this.wilds.isBusy(c)) return;
         // Then on to another landscape, with other creatures.
         if (this.time >= c.doingUntil && c.ordered) {
@@ -1996,7 +1996,8 @@ export class Sim {
     if (c.fun) return PLACE_NAMES.park;
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
-    if (c.phase === 'doing' && c.spot && !c.game && !c.care) return PLACE_NAMES[c.spot.place];
+    const corner = c.spot?.glade === undefined ? undefined : EVERY_GLADE[c.spot.glade].title;
+    if (c.phase === 'doing' && c.spot && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
     if (inWilds(c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];

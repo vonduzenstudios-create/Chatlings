@@ -1,3 +1,4 @@
+import type { PlaceId } from '../../shared/layout';
 import type { BiomeId } from '../../shared/mobs';
 import { makeRng, between } from '../sim/rng';
 
@@ -22,7 +23,13 @@ const MIDDLES: readonly [BiomeId, number][] = [['sizzle', 0.52], ['grumble', 1.5
 const HALF_SECTOR = TAU / 12;
 export const middleOf = (biome: BiomeId) => MIDDLES.find(([b]) => b === biome)![1];
 
-export interface Glade { id: number; biome: BiomeId; x: number; z: number; y: number }
+export interface Glade {
+  id: number; biome: BiomeId; x: number; z: number; y: number;
+  /** How large it is, next to one in the Wilds. */
+  size: number;
+  /** When it isn't in the Wilds: where it is, in the middle of a sentence and by itself, and the place that it is next to. */
+  where?: string; title?: string; place?: PlaceId;
+}
 /** Creatures roam this far from the middle of a glade, and nothing grows within `edge` metres of it. */
 export const GLADE = { roam: 11, edge: 19 };
 /** The near glade of each landscape, and the two behind it: how high they lie. */
@@ -31,10 +38,16 @@ const LEVELS: Record<BiomeId, readonly [number, number, number]> = {
 };
 export const GLADES: readonly Glade[] = MIDDLES.flatMap(([biome, a], i) => ([[96, 0], [156, -0.27], [153, 0.27]] as const).map(([d, off], k) => {
   const at = a + off + (k ? 0 : 0.06 * (i % 2 ? 1 : -1)), far = d + (k ? 5 * Math.sin(i * 2.3 + k) : 0);
-  return { id: i * 3 + k, biome, x: WILDS.x + Math.sin(at) * far, z: WILDS.z + Math.cos(at) * far, y: LEVELS[biome][k] };
+  return { id: i * 3 + k, biome, x: WILDS.x + Math.sin(at) * far, z: WILDS.z + Math.cos(at) * far, y: LEVELS[biome][k], size: 1 };
 }));
 /** Glades, near ones first, of a landscape. */
 export const gladesOf = (biome: BiomeId) => GLADES.filter((g) => g.biome === biome);
+/** Wild corners of the mainland, where some of the same creatures live. Nobody has to fly to get there. What grows round them is in sim/places/wildCorners.ts. */
+export const WILD_CORNERS: readonly Glade[] = [
+  { id: GLADES.length, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest' },
+  { id: GLADES.length + 1, biome: 'hollow', x: 113, z: -185, y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine' },
+];
+export const EVERY_GLADE: readonly Glade[] = [...GLADES, ...WILD_CORNERS];
 
 /** Three mountains that nobody climbs. They can be seen from the camp, and from the rays. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });
@@ -67,7 +80,7 @@ type Point = { x: number; y: number; z: number };
 export interface Trail { from: number | null; to: number; points: Point[] }
 /** Eight points round a glade where people walk, by angle: 0 is south. */
 export const ROUND = 17.2;
-export const roundGlade = (g: Glade, k: number) => ({ x: g.x + Math.sin((k * TAU) / 8) * ROUND, z: g.z + Math.cos((k * TAU) / 8) * ROUND });
+export const roundGlade = (g: Glade, k: number) => ({ x: g.x + Math.sin((k * TAU) / 8) * ROUND * g.size, z: g.z + Math.cos((k * TAU) / 8) * ROUND * g.size });
 /** The point round a glade that is nearest to somewhere. */
 export const facing = (g: Glade, p: { x: number; z: number }) => (Math.round(Math.atan2(p.x - g.x, p.z - g.z) / (TAU / 8)) + 8) % 8;
 

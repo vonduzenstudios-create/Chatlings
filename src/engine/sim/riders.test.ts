@@ -7,7 +7,7 @@ import { Sim } from './sim';
 import { carAt, RIDE, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
 import { WAITING } from './world';
 import { SKY_RAY } from '../../models/catalogue';
-import { CAMP } from '../wilds/land';
+import { CAMP, inWilds } from '../wilds/land';
 import { rayAt, rayIn, rayPlace, RAY_PERIOD, RAYS } from '../wilds/rays';
 
 function town(players = 1, seed = 1) {
@@ -167,7 +167,7 @@ describe('the sky rays', () => {
     const flown = new Set<number>(), there = new Set<number>();
     let seats = 0;
     until(() => {
-      const aboard = people.filter((c) => c.ride?.phase === 'aboard');
+      const aboard = people.filter((c) => c.ride?.phase === 'aboard' && c.ride.line === 'rays');
       for (const c of aboard) flown.add(c.id);
       seats = Math.max(seats, aboard.filter((c) => c.ride!.seat >= 0).length);
       // Nobody sits on somebody else's lap.
@@ -176,10 +176,12 @@ describe('the sky rays', () => {
       for (const c of people) if (c.taming) there.add(c.id);
       return there.size === 40;
     }, 600);
-    expect(flown.size).toBe(40);
+    // The others are in the forest, or went up the mountain by train.
+    expect(flown.size).toBe(people.filter((c) => !c.taming?.glade.where || flown.has(c.id)).length);
+    expect(flown.size).toBeGreaterThan(25);
     expect(seats).toBeGreaterThan(8);
     for (const c of people) expect(sim.placeOf(c)).not.toBe('Out in the streets');
-    const [c] = people;
+    const n = people.findIndex((c) => inWilds(c.z)), c = people[n];
     expect(Math.hypot(c.x - CAMP.x, c.z - CAMP.z)).toBeGreaterThan(50);
     say('fish');
     until(() => c.phase === 'doing' && c.activity === 'fish', 600);
