@@ -1,13 +1,15 @@
+import { downhill } from '../../arena/royale/land';
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { BiomeId, Placement } from '../../../shared';
-import { CAMP, facing, GLADES, OASIS, POOLS, roomAt, roundGlade, TRAILS, WILDS, biomeAt, VOLCANO, wildsHeight, wildsShoreAt } from '../../wilds/land';
+import { CAMP, facing, type Glade, GLADES, OASIS, POOLS, roomAt, roundGlade, TRAILS, WILDS, biomeAt, VOLCANO, wildsHeight, wildsShoreAt } from '../../wilds/land';
 import { RAY_WAITING } from '../../wilds/rays';
+import { groundHeight } from '../land';
 import { between, makeRng, pick } from '../rng';
 import type { Spot, Track, World } from '../world';
 
 /** The Wilds: the rangers' camp, the trails, the glades with room to stand round them, and everything that grows there. */
 
-interface Tools {
+export interface Tools {
   put(model: ModelId, x: number, z: number, more?: Partial<Placement>): void;
   node(x: number, z: number, y?: number): number;
   link(a: number, b: number): void;
@@ -33,11 +35,7 @@ function ways({ node, link, tracks, spots }: Tools): number {
   const { x0, x1, z1 } = RAY_WAITING.camp, landing = node((x0 + x1) / 2, z1 + 0.6, CAMP.y);
   for (const i of [0, 1, 11]) link(landing, ring[i]);
 
-  const rounds = GLADES.map((g) => {
-    const round = Array.from({ length: 8 }, (_, k) => { const p = roundGlade(g, k); return node(p.x, p.z, g.y); });
-    round.forEach((n, k) => link(n, round[(k + 1) % 8]));
-    return round;
-  });
+  const rounds = GLADES.map((g) => roundOf(g, { node, link }));
   for (const { from, to, points } of TRAILS) {
     const start = points[0], end = points[points.length - 1];
     const a = from === null ? ring[(Math.round(Math.atan2(start.x - CAMP.x, start.z - CAMP.z) / (TAU / 12)) + 12) % 12] : rounds[from][facing(GLADES[from], end)], b = rounds[to][facing(GLADES[to], start)];
@@ -46,22 +44,32 @@ function ways({ node, link, tracks, spots }: Tools): number {
     tracks.push({ points: points.map((p, i) => (i && i < points.length - 1 ? { ...p, y: wildsHeight(p.x, p.z) + 0.05 } : p)), width: 2.2 });
   }
 
-  // Round every glade, facing in. The best places are on the side where people arrive, with their friends beside them.
-  for (const g of GLADES) {
-    const way = Math.atan2(CAMP.x - g.x, CAMP.z - g.z), here: (Spot & { off: number })[] = [];
-    [13.2, 14.5].forEach((d, row) => {
-      const n = Math.floor((d * TAU) / 1.35);
-      for (let i = 0; i < n; i++) {
-        const a = ((i + row / 2) / n) * TAU, k = Math.round(a / (TAU / 8)) % 8;
-        // The ways in from the ring stay free.
-        if (Math.abs(Math.sin(a - (k * TAU) / 8)) * d < 0.9) continue;
-        here.push({ x: g.x + Math.sin(a) * d, y: g.y, z: g.z + Math.cos(a) * d, node: rounds[g.id][k], heading: a + Math.PI, place: g.biome, glade: g.id, off: Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))) * 13 + row * 9 });
-      }
-    });
-    here.sort((a, b) => a.off - b.off);
-    spots[g.biome].push(...here.map(({ off: _, ...s }) => s));
-  }
+  for (const g of GLADES) standRound(g, rounds[g.id], CAMP, spots);
   return landing;
+}
+
+/** Path nodes round a glade. */
+export function roundOf(g: Glade, { node, link }: Pick<Tools, 'node' | 'link'>): number[] {
+  const round = Array.from({ length: 8 }, (_, k) => { const p = roundGlade(g, k); return node(p.x, p.z, groundHeight(p.x, p.z)); });
+  round.forEach((n, k) => link(n, round[(k + 1) % 8]));
+  return round;
+}
+
+/** Room to stand round a glade, facing in. The best places are on the side where people arrive, with their friends beside them. */
+export function standRound(g: Glade, round: readonly number[], from: { x: number; z: number }, spots: World['spots']) {
+  const way = Math.atan2(from.x - g.x, from.z - g.z), here: (Spot & { off: number })[] = [];
+  [13.2 * g.size, 13.2 * g.size + 1.3].forEach((d, row) => {
+    const n = Math.floor((d * TAU) / 1.35);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + row / 2) / n) * TAU, k = Math.round(a / (TAU / 8)) % 8;
+      // The ways in from the ring stay free.
+      if (Math.abs(Math.sin(a - (k * TAU) / 8)) * d < 0.9) continue;
+      const x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d;
+      here.push({ x, y: groundHeight(x, z), z, node: round[k], heading: a + Math.PI, place: g.biome, glade: g.id, off: Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))) * 13 + row * 9 });
+    }
+  });
+  here.sort((a, b) => a.off - b.off);
+  spots[g.biome].push(...here.map(({ off: _, ...s }) => s));
 }
 
 type Sow = [model: ModelId, count: number, room: number, small: number, large: number];
@@ -78,9 +86,9 @@ function scenery(put: Tools['put']) {
   const r = makeRng(97), taken: { x: number; z: number; room: number }[] = [];
   const steep = (x: number, z: number) => Math.hypot(wildsHeight(x + 2, z) - wildsHeight(x - 2, z), wildsHeight(x, z + 2) - wildsHeight(x, z - 2)) / 4;
   const free = (x: number, z: number, room: number) => roomAt(x, z) > room && taken.every((t) => Math.abs(t.x - x) > t.room + room || Math.abs(t.z - z) > t.room + room || Math.hypot(t.x - x, t.z - z) > t.room + room);
-  const stand = (model: ModelId, x: number, z: number, room: number, scale = 1, yaw = r() * 7, sinks = 0.05) => {
+  const stand = (model: ModelId, x: number, z: number, room: number, scale = 1, yaw = r() * 7, sinks = 0.05, more: Partial<Placement> = {}) => {
     taken.push({ x, z, room });
-    put(model, x, z, { y: wildsHeight(x, z) - sinks * scale, yaw, scale });
+    put(model, x, z, { y: wildsHeight(x, z) - sinks * scale, yaw, scale, ...more });
   };
 
   // Landmarks first, because they need the most room.
@@ -106,7 +114,7 @@ function scenery(put: Tools['put']) {
   put('lava_pool', vx, vz, { y: wildsHeight(vx, vz) - 0.6, scale: 3 });
   for (let i = 0; i < 24; i++) {
     const a = [-1.57, -0.7, -2.5][i % 3] + Math.sin(i * 0.8) * 0.1, d = 13 + Math.floor(i / 3) * 5, x = vx + Math.sin(a) * d, z = vz + Math.cos(a) * d;
-    if (roomAt(x, z) > 5) stand('lava_pool', x, z, 2, 0.8, r() * 7, 0.3);
+    if (roomAt(x, z) > 5) stand('lava_pool', x, z, 2, 0.8, r() * 7, -0.25, downhill(wildsHeight, x, z));
   }
   // Water draws a crowd.
   for (const p of POOLS) {

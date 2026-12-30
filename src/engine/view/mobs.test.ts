@@ -42,7 +42,7 @@ describe('mobs on the page', () => {
     const lands = c.summon!.charge!.lands;
     let jump = 0, near = Infinity, before: { x: number; z: number } | null = null;
     for (let t = start; t < c.summon!.until; t += FRAME) {
-      mobs.update(FRAME, t, feed.people, { herd: [], won: [] }, [new Vector3(0, 2, 20)]);
+      mobs.update(FRAME, t, feed.people, { isle: true, herd: [], won: [] }, [new Vector3(0, 2, 20)]);
       const [a] = mobs.all;
       if (!a) continue;
       if (before) jump = Math.max(jump, Math.hypot(a.x - before.x, a.z - before.z));
@@ -53,7 +53,7 @@ describe('mobs on the page', () => {
     expect(jump).toBeLessThan(0.5);
     c.summon = null;
     feed.sync();
-    mobs.update(FRAME, start + 5, feed.people, { herd: [], won: [] }, [new Vector3(0, 2, 20)]);
+    mobs.update(FRAME, start + 5, feed.people, { isle: true, herd: [], won: [] }, [new Vector3(0, 2, 20)]);
     expect(herd.shown.filter(Boolean)).toHaveLength(0);
   });
 
@@ -70,7 +70,7 @@ describe('mobs on the page', () => {
       sim.tick(0.1);
       feed.sync();
       const at = sea.attitude(ship);
-      mobs.update(0.1, sim.time, feed.people, { herd: [], won: [] }, [new Vector3(at.x, 5, at.z)]);
+      mobs.update(0.1, sim.time, feed.people, { isle: true, herd: [], won: [] }, [new Vector3(at.x, 5, at.z)]);
       for (const c of crew) if (c.summon) thrown.set(c.id, (thrown.get(c.id) ?? new Set()).add(c.summon.at));
       for (const a of mobs.all) {
         const on = fromWorld(at, a);
@@ -93,7 +93,7 @@ describe('mobs on the page', () => {
     sim.tick(60);
     for (const c of sim.characters) c.summon = { mob: { kind: 'croakle', name: 'Gus', look: c.id % 3 }, at: sim.time - 3, until: sim.time + 20, charge: null, caught: null, bout: null };
     feed.sync();
-    const show = (x: number) => { for (let i = 0; i < 20; i++) mobs.update(FRAME, sim.time, feed.people, { herd: [], won: [] }, [new Vector3(x, 2, 0)]); };
+    const show = (x: number) => { for (let i = 0; i < 20; i++) mobs.update(FRAME, sim.time, feed.people, { isle: true, herd: [], won: [] }, [new Vector3(x, 2, 0)]); };
     show(0);
     expect(mobs.all).toHaveLength(24);
     expect(herd.shown.filter(Boolean)).toHaveLength(24);
