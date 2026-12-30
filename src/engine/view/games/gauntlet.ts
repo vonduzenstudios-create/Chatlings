@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { propMaterial } from '../../../models/fine/props';
 import type { Person } from '../../feed';
 import {
   AT_REST, BALL, ballAt, BOUNCERS, bridgeRoll, clockAt, DECK, fishAngle, FISH, gapAt, inWorld, LANES, laneAt, malletAngle, MALLETS, nearestLane, openFor, SLOPE, TOP, type Clock, type GauntletFacts,
@@ -29,7 +30,7 @@ const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 export class GauntletView implements GameView {
   readonly object = new THREE.Group();
   private light = { value: 0 };
-  private material = paint(this.light);
+  private material = propMaterial(this.light, 0.3);
   private course = new THREE.Group();
   private mallets = this.many(malletShape(), MALLETS.rows.length * LANES);
   private fish = this.many(fishShape(), FISH.floats.length * LANES);
@@ -239,16 +240,6 @@ export class GauntletView implements GameView {
       if (at?.wet && before && !before.wet) this.puffs.splash(x0 + gapAt(b.gap), z0 + at.s, time, BALL.round * 1.5, 26);
     }
   }
-}
-
-/** One material for all of it, so that it is ready from the start. The colours come from the shapes. After dark it is lit up. */
-function paint(light: { value: number }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.02 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.lit = light;
-    sh.fragmentShader = `uniform float lit;\n${sh.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * lit;');
-  };
-  return m;
 }
 
 /** Thick and shiny while it is fresh, and in streaks once many people have come down it. It runs down from the top when it is poured. */

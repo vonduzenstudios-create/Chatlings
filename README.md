@@ -598,6 +598,12 @@ Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everyth
 - So is the giant beast (`src/models/beast/shape.ts`), with the island on its back made by a `Structure` that has bones. People stand on it (`BACK` and `FALLEN_HEAD` in `src/engine/games/beast/moves.ts`), and a test checks that their feet still touch it. Look at it with `sheet.beasts([['roar', 0.5]])`.
 - Look at them with `sheet.ships(['galleon', 'brig 2', 'kraken', 'arm'], { sails: 1 })` in the console of `/models.html`.
 
+### Props that move by themselves
+
+- `solo` (`src/models/solo.ts`) makes one model into an object of its own, with surfaces chosen by colour. It is for things that a `Field` can't turn.
+- For ordinary Three.js meshes, such as an `InstancedMesh` with the mallets of the gauntlet, make the shape with `propShape` and the material with `propMaterial` (`src/models/fine/props.ts`). Everything of one game shares one material.
+- `{ other: TILE.canvas }` gives a surface to whatever has none of its own. An instanced shape is drawn in full for every copy, near or far, so keep it light: `props.test.ts` watches the gauntlet.
+
 ### The ground
 
 All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), so its details cost no drawing calls.

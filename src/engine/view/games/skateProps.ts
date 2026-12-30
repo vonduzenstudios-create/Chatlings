@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { propShape } from '../../../models/fine/props';
 import { Glow, lit, metal } from '../../../models/kit/paint';
-import { Sculpt, type V3 } from '../../../models/kit/sculpt';
+import type { V3 } from '../../../models/kit/sculpt';
+import type { Structure } from '../../../models/world/structure';
 import { duck, leaf } from '../../../models/world/deepEnd';
 import { FLAT, FOAM, LIFT, LIP, POOL, profile, SPOUT, STAIRS, TOWER } from '../../skate/pool';
 
@@ -9,21 +11,7 @@ import { FLAT, FOAM, LIFT, LIP, POOL, profile, SPOUT, STAIRS, TOWER } from '../.
 const CREAM = 0xf8ecd2, CORAL = 0xf0705a, TEAL = 0x26a09a, SUN = 0xf9c22e, WHITE = 0xfdfaf2, NAVY = 0x24415f, DARK = 0x18222e;
 const CHROME = metal(0xf2f7fa, 0.95), NEON = (c: number) => lit(c, Glow.always);
 
-/** Turns a sculpture into a plain shape with a colour at every corner. */
-function shape(build: (s: Sculpt) => void): THREE.BufferGeometry {
-  const s = new Sculpt(0);
-  build(s);
-  const g = s.build(), from = g.getAttribute('aColor'), normal = g.getAttribute('normal'), color = new Float32Array(from.count * 3), flat = new Float32Array(from.count * 3);
-  for (let i = 0; i < from.count; i++) {
-    color.set([from.getX(i), from.getY(i), from.getZ(i)], i * 3);
-    flat.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(flat, 3));
-  g.deleteAttribute('aColor');
-  g.deleteAttribute('aMat');
-  return g;
-}
+const shape = (build: (s: Structure) => void) => propShape(build);
 
 // --- The tap -----------------------------------------------------------------
 
@@ -51,7 +39,7 @@ export function chrome() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const c = canvas.getContext('2d')!, g = c.createLinearGradient(0, 0, 0, 256);
-  for (const [k, color] of [[0, '#7fb4d6'], [0.22, '#f7fcff'], [0.42, '#a9cfe2'], [0.5, '#e9f3f6'], [0.535, '#34505f'], [0.6, '#5d7a84'], [0.75, '#d9d2bd'], [0.9, '#8f9a98'], [1, '#4c5f68']] as const) g.addColorStop(k, color);
+  for (const [k, color] of [[0, '#2f5f86'], [0.16, '#8fbcd6'], [0.26, '#f4faff'], [0.4, '#7fa9c0'], [0.5, '#dfeaf0'], [0.535, '#1f3542'], [0.6, '#466472'], [0.74, '#cfc6ae'], [0.88, '#6f7d80'], [1, '#2c3c46']] as const) g.addColorStop(k, color);
   c.fillStyle = g;
   c.fillRect(0, 0, 256, 256);
   c.filter = 'blur(6px)';

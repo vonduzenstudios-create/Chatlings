@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { fineMaterials } from '../../../models/fine/material';
+import { TILE } from '../../../models/fine/tiles';
 import { Batch, View } from '../../../models/kit/batch';
 import { DataTable } from '../../../models/kit/dataTexture';
-import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from '../../../models/kit/material';
+import { LOOK_CELLS, WORLD_MOVE_CELLS } from '../../../models/kit/material';
 import { accent, C, darker, metal, primary, Slot } from '../../../models/kit/paint';
-import { Sculpt, type V2 } from '../../../models/kit/sculpt';
+import type { Sculpt, V2 } from '../../../models/kit/sculpt';
+import { Structure } from '../../../models/world/structure';
 
 /** The things on the stage for musical chairs, made in the same way as everything else in town: chairs and a throne. */
 
@@ -64,11 +67,11 @@ export class Props {
   private view = new View();
 
   constructor() {
-    const materials = makeMaterials('world', {
+    const materials = fineMaterials('world', {
       uTime: this.time, uNight: { value: 0 }, tMove: this.table.uniform, tLook: this.look.uniform, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0 },
     });
     const make = (build: (s: Sculpt) => void, lod: 0 | 1) => {
-      const s = new Sculpt(lod);
+      const s = new Structure(lod, { primary: TILE.wood, accent: TILE.canvas, other: TILE.canvas });
       build(s);
       const b = new Batch(s.build(), materials);
       this.object.add(b.mesh);

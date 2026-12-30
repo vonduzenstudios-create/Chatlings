@@ -136,6 +136,26 @@ const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.to
   return m;
 }
 
+/** Gives an ordinary material with colours at its corners the same surfaces. The shape needs aLoc, aLocN and aShine, see props.ts. */
+export function surfaces(sh: THREE.WebGLProgramParametersWithUniforms, lit: { value: number }, gloss: number) {
+  Object.assign(sh.uniforms, { tTiles: tileTexture(), uBump: { value: 1 }, uLit: lit });
+  const vary = 'varying vec3 vLoc; varying vec3 vLocN; varying float vTile; varying float vAo; varying float vShine;\n';
+  sh.vertexShader = `attribute vec4 aLoc; attribute vec4 aLocN; attribute float aShine;\n${vary}${sh.vertexShader}`
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = aLoc.xyz; vTile = aLoc.w; vLocN = aLocN.xyz; vAo = aLocN.w; vShine = aShine;');
+  sh.fragmentShader = `${vary}uniform highp sampler2DArray tTiles;\nuniform float uBump, uLit;
+#define UNIT 1.
+const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.toFixed(4)).join(', ')} );\n` + sh.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>\nvec4 vPaint = vec4( diffuseColor.rgb, vShine );\n${SURFACE}\ndiffuseColor.rgb = paint;`)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, max( vShine * .85, ${gloss.toFixed(3)} ) ), .08, 1. );`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP}`)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLit;')
+    .replace('#include <opaque_fragment>', /* glsl */ `{
+      float up = dot( reflect( - normalize( vViewPosition ), normal ), ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz );
+      outgoingLight += vShine * diffuseColor.rgb * mix( vec3( .32, .3, .27 ), vec3( .95, 1.02, 1.1 ), smoothstep( -.15, .5, up ) ) * ( 1. - min( 1., uLit * 1.6 ) ) * .75;
+    }
+    #include <opaque_fragment>`);
+}
+
 export function fineMaterials(kind: 'world' | 'people', shared: SharedUniforms): MaterialSet {
   const bump = { value: 1 };
   return {

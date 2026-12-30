@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { propMaterial } from '../../../models/fine/props';
 import { BAY, DEEP_END } from '../../../models/catalogue';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
@@ -32,7 +33,7 @@ export class SkateView implements GameView {
   readonly object = new THREE.Group();
   private shared: Shared = { time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, water: { value: 0 }, drain: { value: 0 } };
   private light = { value: 0 };
-  private paint = paint(this.light);
+  private paint = propMaterial(this.light, 0.45);
   private chrome = chrome();
   private small = new THREE.Group();
   private water: THREE.Mesh;
@@ -408,14 +409,4 @@ function backdrop(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillRect(0, 0, w, h);
   c.fillStyle = 'rgba(127,245,228,.05)';
   for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 3);
-}
-
-/** One material for everything that moves, so that it is ready from the start. The colours come from the shapes. After dark it is lit up. */
-function paint(light: { value: number }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.lit = light;
-    sh.fragmentShader = `uniform float lit;\n${sh.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * lit;');
-  };
-  return m;
 }
