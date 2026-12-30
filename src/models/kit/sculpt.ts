@@ -24,7 +24,14 @@ export const Motion = {
   bob: 6,
   /** Beats around an upright hinge. Wings. */
   flap: 7,
+  /** Part of a face that grows and shrinks around its own pivot. Brows and mouths. */
+  own: 8,
+  /** Part of an eye that stays as it is when the eyes close. */
+  eye: 9,
+  /** An upper eyelid. How far this point goes down to close it, as an angle over LID_TURN, is added to this number. */
+  lid: 10,
 } as const;
+export const LID_TURN = 4;
 
 /** The height of a clump of leaves is kept in steps of this many to a metre. */
 export const SHED_STEPS = 25;

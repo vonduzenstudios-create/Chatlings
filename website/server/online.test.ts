@@ -72,8 +72,8 @@ describe('what a signed-in player can do', () => {
   it.each([
     ['a part that does not exist', 'tail', 'long'],
     ['no part', null, 'long'],
-    ['no value', 'hair', null],
-    ['a very long value', 'hair', 'x'.repeat(41)],
+    ['no value', 'head', null],
+    ['a very long value', 'head', 'x'.repeat(41)],
   ])('cannot restyle %s', async (_, part, value) => {
     await link(new DemoTown()).link.sync();
     expect(await restyle(1, part, value)).toEqual({ refused: 'no-such-look' });
@@ -155,7 +155,7 @@ describe('changing a character with a code from chat', () => {
 
   /** Everything that changes or opens a character is refused, and nothing reaches the town. */
   const expectRefused = async (key: string) => {
-    for (const sql of ['public.my_character()', "public.wear('hat', 'top-hat')", "public.wear('hat', null)", "public.restyle('hair', 'afro')"]) {
+    for (const sql of ['public.my_character()', "public.wear('hat', 'top-hat')", "public.wear('hat', null)", "public.restyle('head', 'curls')"]) {
       await expect(by(key, sql)).rejects.toMatchObject({ code: 'PT401' });
     }
     expect((await db.query('select 1 from private.wishes')).rows).toEqual([]);
@@ -170,10 +170,10 @@ describe('changing a character with a code from chat', () => {
     await l.sync();
     expect(await state(mine.key)).toEqual({ open: true, name: 'Jorm' });
     expect((await by(mine.key, "public.wear('hat', 'top-hat')")).view.gear.hat).toBe('top-hat');
-    expect((await by(mine.key, "public.restyle('hair', 'afro')")).view.appearance.hair).toBe('afro');
+    expect((await by(mine.key, "public.restyle('head', 'curls')")).view.appearance.head).toBe('curls');
     await l.sync();
     await l.sync();
-    expect(town.profileOfUser('demo-jorm')).toMatchObject({ gear: { hat: 'top-hat' }, appearance: { hair: 'afro' } });
+    expect(town.profileOfUser('demo-jorm')).toMatchObject({ gear: { hat: 'top-hat' }, appearance: { head: 'curls' } });
     expect(await state(other.key)).toEqual({ open: true, waiting: true });
     await expectRefused(other.key);
   });
@@ -183,7 +183,7 @@ describe('changing a character with a code from chat', () => {
     const { key, code } = await ask();
     l.openPage(typed.jorm(code));
     await l.sync();
-    await by(key, "public.restyle('hair', 'afro')");
+    await by(key, "public.restyle('head', 'curls')");
     await by(key, "public.wear('hat', null)");
     await l.sync();
     expect(town.profileOfUser('demo-kiki')).toMatchObject({ gear: before.gear, appearance: before.appearance });
@@ -323,26 +323,26 @@ describe('the town', () => {
     const { link: l } = link(town);
     await l.sync();
     await wear(1, 'hat', 'top-hat');
-    await restyle(1, 'hair', 'afro');
-    await restyle(1, 'hair', 'pigtails');
+    await restyle(1, 'head', 'curls');
+    await restyle(1, 'head', 'tail');
     await restyle(1, 'body', 'curvy');
     for (let i = 0; i < 4; i++) {
-      expect((await look(1)).view).toMatchObject({ gear: { hat: 'top-hat' }, appearance: { hair: 'pigtails', body: 'curvy' } });
+      expect((await look(1)).view).toMatchObject({ gear: { hat: 'top-hat' }, appearance: { head: 'tail', body: 'curvy' } });
       await l.sync();
     }
-    expect(town.profileOfUser('demo-jorm')!.appearance).toMatchObject({ hair: 'pigtails', body: 'curvy' });
-    expect(town.profileOfUser('demo-kiki')!.appearance.hair).toBe(new DemoTown().profileOfUser('demo-kiki')!.appearance.hair);
+    expect(town.profileOfUser('demo-jorm')!.appearance).toMatchObject({ head: 'tail', body: 'curvy' });
+    expect(town.profileOfUser('demo-kiki')!.appearance.head).toBe(new DemoTown().profileOfUser('demo-kiki')!.appearance.head);
   });
 
   it('leaves a look alone when it does not know the wish, and the page follows', async () => {
     const town = new DemoTown();
-    const { hair } = town.profileOfUser('demo-jorm')!.appearance;
+    const { head } = town.profileOfUser('demo-jorm')!.appearance;
     const { link: l } = link(town);
     await l.sync();
-    await restyle(1, 'hair', 'on-fire');
+    await restyle(1, 'head', 'on-fire');
     await l.sync();
     await l.sync();
-    expect((await look(1)).view.appearance.hair).toBe(hair);
+    expect((await look(1)).view.appearance.head).toBe(head);
   });
 
   it('refuses what the character no longer owns, and the page follows', async () => {

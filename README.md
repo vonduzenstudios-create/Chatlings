@@ -549,6 +549,18 @@ A page for testing that works on the running town: http://localhost:8787/admin.h
 - **Skipping a countdown** makes the town live 20 times as fast until 6 seconds before the start, so buses and airships are where they belong. Ending an event is fair to those in it: a contest pays by its standings, a game gives everybody the prize for taking part, and in the arena people drop out until there is a winner.
 - **A restart** brings back the usual speed, calendar and events. Only what real players were given stays.
 
+## People up close
+
+Heads, hands and people's own clothes are detailed models that take minutes to work out, so that is done beforehand. `src/models/fine/` has the code that makes them and the finished files (`baked/`). Everything else that people wear or hold is made while the game loads, from the simple shapes in `src/models/people/`, with a surface on top (`fine/cloth.ts` says what each thing is made of).
+
+- **Work them out again** after a change in `fine/heads.ts` or `fine/person.ts`: `node --import tsx src/models/fine/bake.ts quiff` for one head, `body --redo=tee` for one piece of clothing, `--draft` for a quick look, no name for everything (some minutes). Commit the files in `baked/` with the change.
+- **Look at them**: `npm run dev`, open `/models.html`, and type for example `sheet.people(sheet.heads.map(head => ({ head, gear: { hat: 'top-hat' } })), { at: 1.5, size: 0.5 })` in the console.
+- **A new head** is a row in `FACES` in `fine/heads.ts` (a list of numbers: the masses of the head, eyes, brows, mouth, hair), its name in `HEADS` in `people/looks.ts`, and its words in `website/page/words.ts`. Players then find it under Looks. Never take a head out or rename it without telling `headLike` in `looks.ts` who gets which instead, because characters are saved with it.
+- **A new hat** is modelled on one plain skull and fits every head: `people/fit.ts` says how each hat sits (`SITS`) and works out how it is resized for a head, from sizes that were measured when the head was made. The same file picks one of four cuts of hair, so that none pokes through. Look at a new hat on all heads, from the front and from behind.
+- Something that goes round the waist or the shins, over the plain shirt or trousers, belongs in `WAISTS` or `SHINS` in `people/crowd.ts`.
+- People have four levels of detail, by distance: 0 for the few that fill the picture, then 1, 2 and 3. What costs time is the number of different shapes on screen, not the triangles, so everybody with the same head or shirt is drawn at once.
+- Animations close the eyes and move brows and mouths through three bones. Every head has them somewhere else, so the shader moves each around a point of its own (`Motion.own`, `eye` and `lid` in `kit/sculpt.ts`).
+
 ## Ground rules
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.

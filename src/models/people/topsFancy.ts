@@ -9,7 +9,7 @@ import { armHoops, buttons, collar, hoodDown, hoop, lapels, onChest, pads, patch
 export const FANCY_TOPS = {
   'leather-jacket': (s) => {
     const c = { c: 0x33303a, shine: 0.22 }, zip = metal(C.steel);
-    torso(s, C.white);
+    torso(s, C.white, { puff: 0.007 });
     torso(s, c, { puff: 0.015, hem: 0.565 });
     sleeves(s, c, { r: 0.073, cuff: { c: 0x25232b, shine: 0.2 } });
     hoop(s, 0.565, 0.625, { c: 0x25232b, shine: 0.2 }, 0.02);
@@ -18,7 +18,7 @@ export const FANCY_TOPS = {
     s.bone(trunk, () => s.cloth(4, 6, (u, v) => { const y = 0.8 + v * 0.2; return onChest((u * 2 - 1) * 0.062 * v, y, 0.013); }, C.white, { centre: [0, 0.8, -0.2] }));
     lapels(s, { c: 0x45424e, shine: 0.25 }, 0.8, 0.08);
     s.bone(trunk, () => s.tube([0.63, 0.7, 0.8].map((y): V3 => onChest(0.004, y, 0.017)), 0.006, zip, { seg: 5 }));
-    if (s.fine) s.bone(trunk, () => { s.tube([onChest(0.07, 0.75, 0.016), onChest(0.14, 0.77, 0.016)], 0.005, zip, { seg: 5 }); s.tube([onChest(-0.07, 0.72, 0.016), onChest(-0.14, 0.74, 0.016)], 0.005, zip, { seg: 5 }); });
+    if (s.fine) s.bone(trunk, () => { s.tube([onChest(0.07, 0.75, 0.021), onChest(0.14, 0.77, 0.021)], 0.005, zip, { seg: 5 }); s.tube([onChest(-0.07, 0.72, 0.021), onChest(-0.14, 0.74, 0.021)], 0.005, zip, { seg: 5 }); });
     s.bone(B.chest, () => s.lathe(0, 0, 0, [[0.112, 1.03], [0.122, 1.05], [0.112, 1.085], [0.09, 1.08]], c, { seg: 16, flat: 0.9, from: 0.7, arc: Math.PI * 2 - 1.4 }));
   },
   raincoat: (s) => {
@@ -27,7 +27,7 @@ export const FANCY_TOPS = {
     skirt(s, 0.36, 0.262, c, { hem: d, puff: 0.014 });
     sleeves(s, c, { r: 0.076, puff: 0.006, cuff: d });
     placket(s, 0.52, 1.0, 0.05, d, 0.021);
-    if (s.mid) s.bone(skirtSkin, () => s.cloth(2, 3, (u, v) => { const y = 0.55 - v * 0.18, r = 0.212 + v * 0.045; const x = (u - 0.5) * 0.05; return [x, y, r * 0.8 + 0.01]; }, d));
+    if (s.mid) s.bone(skirtSkin, () => s.cloth(2, 3, (u, v) => { const y = 0.55 - v * 0.18, r = 0.212 + v * 0.045; const x = (u - 0.5) * 0.05; return [x, y, r * 0.8 + 0.02]; }, d));
     buttons(s, [0.6, 0.72, 0.84, 0.95], C.navy, 0, 0.03, 0.017);
     hoodDown(s, c);
     if (s.mid) s.both(() => patch(s, 0.105, 0.64, 0.085, 0.07, d, 0.022));

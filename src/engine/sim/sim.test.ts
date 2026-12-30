@@ -84,9 +84,9 @@ describe('looks', () => {
     const sim = new Sim({ residents: 0 });
     const c = say(sim, 'Dan', 'birth')!;
     const before = { ...c.appearance };
-    for (const [part, value] of [['hair', 'toString'], ['skin', '#00ff00'], ['toString', 'x'], ['__proto__', 'x']])
+    for (const [part, value] of [['head', 'toString'], ['skin', '#00ff00'], ['toString', 'x'], ['__proto__', 'x']])
       expect(sim.restyle(c.id, part as keyof Appearance, value!)).toEqual({ ok: false, reason: 'no-such-look' });
-    expect(sim.restyle(99, 'hair', 'bob')).toEqual({ ok: false, reason: 'no-such-character' });
+    expect(sim.restyle(99, 'head', 'bob')).toEqual({ ok: false, reason: 'no-such-character' });
     expect(c.appearance).toEqual(before);
   });
 });

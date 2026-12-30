@@ -77,15 +77,13 @@ type LookPart = keyof Appearance;
 
 /** The shelves of the looks editor. `close` brings the camera to the face, and `off` takes away what would cover the change. */
 export const LOOK_TABS: { name: string; parts: LookPart[]; close?: true; off?: Slot[]; hint?: string }[] = [
-  { name: 'Body', parts: ['body', 'build', 'height', 'skin'] },
-  { name: 'Hair', parts: ['hair', 'hairColor'], close: true, off: ['hat'] },
-  { name: 'Face', parts: ['eyes', 'face', 'beard', 'glasses'], close: true, off: ['hat'] },
+  { name: 'Head', parts: ['head', 'skin', 'hairColor'], close: true, off: ['hat'] },
+  { name: 'Body', parts: ['body', 'build', 'height'] },
   { name: 'Own clothes', parts: ['topColor', 'legsColor'], off: ['top', 'legs', 'back'], hint: 'These show whenever nothing else is worn over them.' },
 ];
 
 export const LOOK_WORDS: Record<LookPart, string> = {
-  body: 'Shape', build: 'Build', height: 'Height', skin: 'Skin', face: 'Face shape', eyes: 'Eyes', beard: 'Beard', glasses: 'Glasses',
-  hair: 'Hairstyle', hairColor: 'Hair color', topColor: 'Top', legsColor: 'Trousers',
+  body: 'Shape', build: 'Build', height: 'Height', head: 'Head', skin: 'Skin', hairColor: 'Hair color', topColor: 'Top', legsColor: 'Trousers',
 };
 
 const colors = (part: LookPart, values: readonly string[], names: string[]) => values.map((value, i) => [`${part} ${value}`, names[i]!]);
@@ -93,8 +91,8 @@ const colors = (part: LookPart, values: readonly string[], names: string[]) => v
 const OPTION_WORDS: Record<string, string> = {
   'body curvy': 'Wide hips', 'body straight': 'Straight', 'body broad': 'Broad shoulders',
   'height small': 'Very short', 'height towering': 'Very tall',
-  'eyes wide': 'Wide open', 'eyes keen': 'Bold brows', 'eyes wide-lashes': 'Wide, long lashes', 'eyes sleepy-lashes': 'Sleepy, long lashes', 'eyes lashes': 'Long lashes',
-  'beard full': 'Full beard', 'beard chops': 'Mutton chops',
+  'head quiff': 'Big jaw and quiff', 'head bun': 'Long nose and bun', 'head beard': 'Bald with a big beard', 'head curls': 'Big curls and gap teeth',
+  'head tail': 'Long face and ponytail', 'head moustache': 'Big ears and moustache', 'head bob': 'Round cheeks and bob', 'head flat': 'Flat top and goatee',
   ...Object.fromEntries([
     ...colors('skin', SKIN_COLORS, ['Porcelain', 'Peach', 'Honey', 'Tan', 'Bronze', 'Brown', 'Deep brown']),
     ...colors('hairColor', [...HAIR_COLORS, ...DYED_HAIR_COLORS], ['Black', 'Dark brown', 'Brown', 'Light brown', 'Dark blond', 'Blond', 'Red', 'Gray', 'Silver', 'Pink', 'Blue', 'Green', 'Purple']),

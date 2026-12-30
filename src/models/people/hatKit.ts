@@ -3,8 +3,8 @@ import type { Sculpt, V3 } from '../kit/sculpt';
 import { headPoint } from './body';
 import { HEAD_Y } from './rig';
 
-/** Hats are modelled in place on the head. `rim` is the height below which hair still shows. */
-export interface HatShape { build(s: Sculpt): void; rim: number | null }
+/** Hats are modelled in place on one plain skull. fit.ts says how they are put on everybody's head. */
+export interface HatShape { build(s: Sculpt): void }
 
 /** A soft cap that hugs the skull down to `down` at the front, sides and back. */
 export function shell(s: Sculpt, paint: Paint, front: number, side: number, back: number, k = 1.1, lift = 0) {

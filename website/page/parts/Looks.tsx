@@ -2,6 +2,7 @@ import type { Appearance } from '../../../src/shared';
 import { LOOKS } from '../../../src/models/people/looks';
 import type { CharacterView } from '../../shared/api';
 import { lookPicture } from '../scene/thumbnails';
+import { useModels } from '../scene/useModels';
 import { isColor, LOOK_TABS, LOOK_WORDS, optionName } from '../words';
 
 type Restyle = (part: keyof Appearance, value: string) => void;
@@ -46,6 +47,7 @@ function Colors({ part, look, onRestyle }: Options) {
 }
 
 function Shapes({ part, look, onRestyle }: Options) {
+  useModels();
   const whole = part === 'body' || part === 'build' || part === 'height';
   return (
     <div class="items small">

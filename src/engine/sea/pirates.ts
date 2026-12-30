@@ -1,6 +1,6 @@
 import { noGear, type ItemId } from '../../shared';
 import { gunsOf, halfAt, HULLS, type ShipType } from '../../models/ships/hulls';
-import { HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
+import { HAIR_COLORS, HEADS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { HEALTH } from '../arena/fighter';
 import { powerOf } from '../arena/weapons';
 import { between, pick, type Rng } from '../sim/rng';
@@ -247,7 +247,7 @@ export class PirateFight extends Fight {
 
 const ARMS: ItemId[] = ['iron-sword', 'iron-sword', 'iron-sword', 'wooden-sword', 'spear', 'katana', 'battle-axe', 'frying-pan'];
 
-const face = (r: Rng) => withFeatures({ skin: pick(r, SKIN_COLORS), hair: pick(r, HAIR_STYLES), hairColor: pick(r, HAIR_COLORS), topColor: pick(r, SHIRT_COLORS), legsColor: pick(r, TROUSER_COLORS) });
+const face = (r: Rng) => withFeatures({ skin: pick(r, SKIN_COLORS), head: pick(r, HEADS), hairColor: pick(r, HAIR_COLORS), topColor: pick(r, SHIRT_COLORS), legsColor: pick(r, TROUSER_COLORS) });
 
 const dress = (r: Rng, held: ItemId, captain: boolean) => ({
   ...noGear(), held, hat: captain || r() < 0.18 ? 'pirate-hat' as const : r() < 0.7 ? 'bandana' as const : null,

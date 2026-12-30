@@ -7,11 +7,12 @@ import { createKraken, HULLS, makeClock, ShipModel, STAGES, type ShipType } from
 import { createCheese } from '../solo';
 import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
+import { fetchPeople } from '../fine/shelf';
 import { rng } from '../kit/rng';
 import type { Lod } from '../kit/sculpt';
 import { CLIPS } from '../people/clips';
 import { PeopleCrowd } from '../people/crowd';
-import { HAIR_COLORS, HAIR_STYLES, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../people/looks';
+import { HAIR_COLORS, HEADS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../people/looks';
 import { WorldField, buildModel } from '../world/field';
 import { RECIPES } from '../world/registry';
 import { Stage } from './stage';
@@ -57,11 +58,11 @@ interface PersonOptions extends SheetOptions {
   /** Moment in the clip, 0 to 1. */
   u?: number;
 }
-interface Figure { clip?: Clip; gear?: Partial<Gear>; hair?: string; tool?: FigureLook['tool']; slung?: ItemId; pack?: FigureLook['pack']; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
+interface Figure { clip?: Clip; gear?: Partial<Gear>; head?: string; tool?: FigureLook['tool']; slung?: ItemId; pack?: FigureLook['pack']; u?: number; seed?: number; look?: Partial<FigureLook['appearance']>; turn?: number }
 
 export function randomLook(seed: number, f: Figure = {}): FigureLook {
   const r = rng(seed * 7919 + 13);
-  const appearance = { ...withFeatures({ skin: r.pick(SKIN_COLORS), hair: f.hair ?? r.pick(HAIR_STYLES), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS) }), ...f.look };
+  const appearance = { ...withFeatures({ skin: r.pick(SKIN_COLORS), head: f.head ?? r.pick(HEADS), hairColor: r.pick(HAIR_COLORS), topColor: r.pick(SHIRT_COLORS), legsColor: r.pick(TROUSER_COLORS) }), ...f.look };
   return { appearance, gear: { ...noGear(), ...f.gear }, tool: f.tool, pack: f.pack, slung: f.slung };
 }
 
@@ -74,9 +75,9 @@ function people(figures: Figure[], o: PersonOptions = {}) {
   crowd.setNight(o.night ?? 0);
   stage.night(o.night ?? 0);
   figures.forEach((f, i) => {
-    crowd.add(randomLook(f.seed ?? (o.seed ?? 1) + i, f));
-    crowd.setTransform(i, i * 50, 0, 0, 0);
-    crowd.pose(i, f.clip ?? 'idle', f.u ?? o.u ?? 0);
+    const who = crowd.add(randomLook(f.seed ?? (o.seed ?? 1) + i, f));
+    crowd.setTransform(who, i * 50, 0, 0, 0);
+    crowd.pose(who, f.clip ?? 'idle', f.u ?? o.u ?? 0);
   });
   crowd.update(0);
   renderer.setSize(cell * cols, cell * rows, false);
@@ -108,9 +109,9 @@ function load(n: number, away: number, draw = true) {
   for (let i = 0; i < n; i++) {
     const gear = noGear();
     for (const slot of Object.keys(all) as Slot[]) if (r.chance(0.5)) gear[slot] = r.pick(all[slot]);
-    crowd.add(randomLook(i, { gear }));
-    crowd.setTransform(i, ((i % side) - side / 2) * 1.4, 0, (Math.floor(i / side) - side / 2) * 1.4, r() * 6);
-    crowd.play(i, r.pick(['idle', 'walk', 'punch', 'cheer'] as Clip[]));
+    const who = crowd.add(randomLook(i, { gear }));
+    crowd.setTransform(who, ((i % side) - side / 2) * 1.4, 0, (Math.floor(i / side) - side / 2) * 1.4, r() * 6);
+    crowd.play(who, r.pick(['idle', 'walk', 'punch', 'cheer'] as Clip[]));
   }
   const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 5000), at = new THREE.Vector3(0, 1, 0);
   renderer.setSize(1280, 720, false);
@@ -347,4 +348,5 @@ function ships(ids: string[], o: SheetOptions & { sails?: number } = {}) {
   scene.remove(all);
 }
 
-Object.assign(window, { sheet: { world, ships, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), hair: HAIR_STYLES } });
+await fetchPeople();
+Object.assign(window, { sheet: { world, ships, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), heads: HEADS } });

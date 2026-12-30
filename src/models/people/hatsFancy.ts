@@ -6,7 +6,6 @@ import { band, feather, gem, horns, shell, star, tilted, type HatShape } from '.
 /** Rare, Epic and Legendary hats. */
 export const FANCY_HATS = {
   'cowboy-hat': {
-    rim: 1.48,
     build(s) {
       const c = 0x9a6a3e;
       // The brim rolls up at the sides and dips at the front and back.
@@ -25,7 +24,6 @@ export const FANCY_HATS = {
     },
   },
   'viking-helmet': {
-    rim: 1.46,
     build(s) {
       const steel = metal(C.steel, 0.7);
       shell(s, steel, 1.2, 1.33, 1.6, 1.15, 0.03);
@@ -38,7 +36,6 @@ export const FANCY_HATS = {
     },
   },
   'propeller-cap': {
-    rim: 1.46,
     build(s) {
       const cs = [C.red, C.yellow, C.blue, C.green, C.red, C.yellow, C.blue, C.green];
       cs.forEach((c, i) => s.cloth(4, 6, (u, v) => {
@@ -54,7 +51,6 @@ export const FANCY_HATS = {
     },
   },
   'frog-hood': {
-    rim: 1.12,
     build(s) {
       const c = 0x6cb552;
       shell(s, c, 0.98, 2.0, 2.45, 1.15, 0.01);
@@ -70,7 +66,6 @@ export const FANCY_HATS = {
     },
   },
   'fish-hat': {
-    rim: 1.47,
     build(s) {
       const c = 0x5b93c9, belly = 0xe6eef0;
       // Swallowing the wearer from the top.
@@ -88,7 +83,6 @@ export const FANCY_HATS = {
     },
   },
   'pirate-hat': {
-    rim: 1.48,
     build(s) {
       const c = 0x2a2c38;
       s.ball(0, 1.53, 0, [0.29, 0.2, 0.26], c, { seg: 18, pow: 2.3 });
@@ -106,7 +100,6 @@ export const FANCY_HATS = {
     },
   },
   crown: {
-    rim: 1.5,
     build(s) {
       const gold = metal(C.gold, 0.85);
       s.ball(0, 1.57, 0, [0.25, 0.15, 0.24], 0xa8324a, { seg: 16, pow: 2.2 });
@@ -120,7 +113,6 @@ export const FANCY_HATS = {
     },
   },
   'knight-helm': {
-    rim: 0,
     build(s) {
       const steel = metal(0xa9b4c2, 0.85), dark = metal(C.steelDark, 0.7);
       shell(s, steel, 1.08, 2.05, 2.4, 1.17, 0.02);
@@ -135,7 +127,6 @@ export const FANCY_HATS = {
     },
   },
   'wizard-hat': {
-    rim: 1.5,
     build(s) {
       const c = 0x3b4a9c, star1 = pulse(0xffd873);
       s.cloth(28, 4, (u, v) => { const a = u * Math.PI * 2, r = 0.24 + v * 0.24; return [Math.sin(a) * r, 1.505 + Math.sin(a * 3 + 0.6) * 0.02 * v + v * 0.035 * Math.cos(a), Math.cos(a) * r]; }, c, { closed: true, back: darker(c, 0.25) });
@@ -145,7 +136,6 @@ export const FANCY_HATS = {
     },
   },
   'jester-hat': {
-    rim: 1.46,
     build(s) {
       const cs = [0x7d3fb0, C.yellow, 0xd23f6b];
       for (let i = 0; i < 6; i++) s.cloth(5, 5, (u, v) => { const p = headPoint(((i + u) / 6) * Math.PI * 2, 0.02 + v * 1.25, 1.14); return p; }, cs[i % 3], { centre: [0, 1.36, 0] });
@@ -158,7 +148,6 @@ export const FANCY_HATS = {
     },
   },
   'golden-halo': {
-    rim: null,
     build(s) {
       const ring = Array.from({ length: 28 }, (_, i): V3 => { const a = (i / 28) * Math.PI * 2; return [Math.sin(a) * 0.21, 1.96, Math.cos(a) * 0.21]; });
       s.moving(Motion.bob, [0, 1.96, 0], () => tilted(s, 1.96, 0.14, () => {
@@ -169,7 +158,6 @@ export const FANCY_HATS = {
     },
   },
   'crown-of-the-deep': {
-    rim: 1.5,
     build(s) {
       const sea = metal(0x2f8f93, 0.5), foam = pulse(0x5ff0e0), coral = 0xff8a73;
       shell(s, darker(0x2f8f93, 0.35), 1.15, 1.2, 1.25, 1.1, 0.0);
@@ -189,7 +177,6 @@ export const FANCY_HATS = {
     },
   },
   'beast-skull': {
-    rim: 1.3,
     build(s) {
       const bone = 0xe9dfc6, dark = 0x3a2c33, eye = pulse(0xff5a36);
       shell(s, bone, 1.0, 1.7, 2.0, 1.17, 0.035);

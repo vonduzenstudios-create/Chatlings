@@ -3,13 +3,14 @@ import type { Appearance, FigureLook, Gear, ItemId, Slot } from '../shared';
 import { noGear } from '../shared';
 import { Batch } from './kit/batch';
 import { DataTable } from './kit/dataTexture';
-import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS } from './kit/material';
-import { buildPart, PeopleCrowd } from './people/crowd';
+import { LOOK_CELLS, WORLD_MOVE_CELLS } from './kit/material';
+import { fineMaterials } from './fine/material';
+import { fetchModels, has, onArrival } from './fine/shelf';
+import { clothes, PeopleCrowd } from './people/crowd';
 import { Slot as Paint } from './kit/paint';
 import type { AnyClip } from './people/clips';
-
+import { HEADS, type HeadId } from './people/looks';
 import { B } from './people/rig';
-import { buildHead, PLAIN, SHAPES } from './people/wardrobe';
 
 const SKIN = Paint.skin;
 
@@ -34,10 +35,20 @@ export interface Figure {
   /** Moves the animation to a time in seconds. Call it before drawing. */
   pose(time: number): void;
   setNight(night: number): void;
+  /** Call it when the figure isn't needed any more. */
+  dispose(): void;
 }
 
-export function createFigure(appearance: Appearance, gear: Gear = noGear()): Figure {
-  const crowd = new PeopleCrowd();
+/** What has to be fetched before somebody can be drawn. */
+export const neededFor = ({ head }: Appearance) => ['body_1', `${headOf(head)}_1`] as const;
+const headOf = (id: string) => (HEADS as readonly string[]).includes(id) ? id as HeadId : HEADS[0];
+
+/**
+ * Their model is fetched when it is first needed: nothing shows until then, and the finest details arrive a moment
+ * later. `small` leaves those out, for little pictures.
+ */
+export function createFigure(appearance: Appearance, gear: Gear = noGear(), small = false): Figure {
+  const crowd = new PeopleCrowd(small ? 1 : 0);
   const look: FigureLook = { appearance, gear: { ...gear }, tool: null };
   const me = crowd.add(look);
   let last = 0;
@@ -46,7 +57,19 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
     last = time;
     crowd.prepare();
   };
-  pose(0);
+  const arrived = () => {
+    crowd.object.visible = has(...neededFor(look.appearance));
+    crowd.setLook(me, look);
+    pose(last);
+  };
+  const fetch = () => {
+    const needed = neededFor(look.appearance), head = headOf(look.appearance.head);
+    // A failed download is tried again when they next change.
+    void fetchModels(...needed).then(() => small || headOf(look.appearance.head) !== head ? undefined : fetchModels('body_0', `${head}_0`)).catch(() => {});
+    arrived();
+  };
+  const stop = onArrival(arrived);
+  fetch();
   return {
     object: crowd.object,
     wear(slot, item) {
@@ -56,8 +79,7 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
     },
     restyle(appearance) {
       look.appearance = appearance;
-      crowd.setLook(me, look);
-      pose(last);
+      fetch();
     },
     carry(tool) {
       look.tool = tool ?? null;
@@ -73,17 +95,17 @@ export function createFigure(appearance: Appearance, gear: Gear = noGear()): Fig
     setAsleep: (asleep) => crowd.play(me, asleep ? 'doze' : 'idle', { fade: 0.5 }),
     pose,
     setNight: (night) => crowd.setNight(night),
+    dispose: stop,
   };
 }
 
 /**
  * One item by itself, turned to its best side. Null when there is no model for it. Clothes come without the arms,
- * legs and feet that would show in them. A null item is what they were born with: their head of hair, plain shirt,
- * trousers or shoes.
+ * legs and feet that would show in them. A null item is what they were born with: their plain shirt, trousers or shoes.
  */
 export function createItem(slot: Slot, item: ItemId | null, appearance: Appearance): THREE.Object3D | null {
-  const build = item ? SHAPES[slot][item] : slot === 'hat' ? buildHead(appearance) : PLAIN[slot];
-  if (!build) return null;
+  const shape = clothes(slot, item, 0)?.clone();
+  if (!shape) return null;
   const place = new DataTable(WORLD_MOVE_CELLS, 1), look = new DataTable(LOOK_CELLS, 1);
   place.set(0, 0, 0, 0, 0, 0);
   place.set(0, 1, 1, 0, 0, 0);
@@ -92,9 +114,8 @@ export function createItem(slot: Slot, item: ItemId | null, appearance: Appearan
     c.set(hex);
     look.set(0, i, c.r, c.g, c.b, 0);
   });
-  const shape = buildPart(build, 0);
-  if (item || slot !== 'hat') hideSkin(shape);
-  const batch = new Batch(shape, makeMaterials('world', { uTime: { value: 0 }, uNight: { value: 0 }, tMove: place.uniform, tLook: look.uniform }));
+  hideSkin(shape);
+  const batch = new Batch(shape, fineMaterials('world', { uTime: { value: 0 }, uNight: { value: 0 }, tMove: place.uniform, tLook: look.uniform }));
   batch.push(0);
   batch.done();
   const turned = new THREE.Group().add(batch.mesh);

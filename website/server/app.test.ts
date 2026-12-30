@@ -77,16 +77,16 @@ describe('who can see and change a character', () => {
   });
 
   it.each([
-    ['a new hairstyle', { part: 'hair', value: 'pigtails' }, 200],
-    ['a hairstyle that does not exist', { part: 'hair', value: 'toString' }, 409],
+    ['a new head', { part: 'head', value: 'curls' }, 200],
+    ['a head that does not exist', { part: 'head', value: 'toString' }, 409],
     ['a part that does not exist', { part: 'constructor', value: 'x' }, 400],
-    ['a value that is not text', { part: 'hair', value: 3 }, 400],
+    ['a value that is not text', { part: 'head', value: 3 }, 400],
   ])('answers a wish for %s', async (_, body, status) => {
     const town = new DemoTown();
     const before = town.profileOfUser('demo-jorm')!.appearance;
     const get = await start({ town });
     expect((await get('/api/character/restyle', post(body))).status).toBe(status);
-    expect(town.profileOfUser('demo-jorm')!.appearance).toEqual(status === 200 ? { ...before, hair: 'pigtails' } : before);
+    expect(town.profileOfUser('demo-jorm')!.appearance).toEqual(status === 200 ? { ...before, head: 'curls' } : before);
   });
 
   it('refuses changes sent from another website', async () => {
