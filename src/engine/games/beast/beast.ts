@@ -83,7 +83,7 @@ function floorAt(x: number, z: number): number {
   if (z > PIER.z0 && z < PIER.z1 && Math.abs(x - PIER.x) < PIER.halfWidth) return 0.5;
   if (x > PLATFORM.x0 && x < PLATFORM.x1 && z > PLATFORM.z0 && z < PLATFORM.z1) return PLATFORM.y;
   if (inSquare(x, z)) return 0.1;
-  if (z > 42) return Math.max(SEA - NECK, sandHeight(z, -0.3 * Math.min(1, (z - 42) / 4)));
+  if (z > 42) return Math.max(SEA - NECK, sandHeight(x, z, -0.3 * Math.min(1, (z - 42) / 4)));
   return 0;
 }
 

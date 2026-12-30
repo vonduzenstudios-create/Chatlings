@@ -1,0 +1,67 @@
+import { MODELS, type ModelId } from '../../../models/catalogue';
+import type { Placement } from '../../../shared';
+import { busRoadAt, ROADSIDE } from '../../coach/roads';
+import { trackAt, VERGE } from '../../run/track';
+import { cheesiness, hillAt } from '../cheeseHill';
+import { offCoast, OUTLINE, sandAt } from '../coast';
+import { crownAt } from '../crown';
+import { fromLine } from '../curve';
+import { groundHeight, noise } from '../land';
+import { onPlot } from '../plots';
+import { RAIL } from '../rail';
+import { makeRng, pick } from '../rng';
+
+/** What grows on the capes, along the cliffs and in the hills round the town, where nobody goes. Nothing else depends on it. */
+
+const HIGHEST = 44;
+
+export function buildCoastline({ placements, tracks }: { placements: Placement[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
+  const r = makeRng(83), taken = new Map<number, { x: number; z: number; room: number }[]>();
+  const key = (x: number, z: number) => Math.floor(x / 12) * 10_000 + Math.floor(z / 12);
+  const steep = (x: number, z: number) => Math.hypot(groundHeight(x + 1.5, z) - groundHeight(x - 1.5, z), groundHeight(x, z + 1.5) - groundHeight(x, z - 1.5)) / 3;
+  const keep = (x: number, z: number, room: number) => { const k = key(x, z), list = taken.get(k); if (list) list.push({ x, z, room }); else taken.set(k, [{ x, z, room }]); };
+  for (const p of placements) keep(p.x, p.z, Math.max(MODELS[p.model as ModelId].w, 1) * p.scale * 0.6);
+  const isFree = (x: number, z: number, room: number) => {
+    if (onPlot(x, z, 7) || busRoadAt(x, z, ROADSIDE + 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
+    const hill = hillAt(x, z);
+    if (hill && hill.d < 34) return false;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.get(key(x + i * 12, z + j * 12))?.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) return false;
+    return !tracks.some(({ points, width }) => points.some((p, i) => i > 0 && Math.abs(p.x - x) + Math.abs(p.z - z) < 40 && fromLine({ x, z }, points[i - 1], p) < width / 2 + 1.5 + room));
+  };
+  const put = (model: ModelId, x: number, z: number, room: number, scale: number, sunk = 0.05) => {
+    if (!isFree(x, z, room)) return;
+    keep(x, z, room);
+    placements.push({ model, x, y: groundHeight(x, z) + 0.05 - sunk, z, yaw: r() * Math.PI * 2, scale, seed: Math.floor(r() * 1e6) });
+  };
+
+  const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  for (let i = 0; i < 17000; i++) {
+    const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), luck = r(), off = offCoast(x, z);
+    // The town and the forest have gardens and trees of their own.
+    if (off > -5 || (x > -150 && x < 120 && z > -165)) continue;
+    // Woods in some places and meadows in others, thinner where the wind blows from the sea.
+    const wood = noise(x * 0.62 + 30, z * 0.62) + 0.35 * noise(x * 2.3, z * 2.3 + 9), open = Math.min(1, (-off - 5) / 26);
+    if (luck > (wood > 0.05 ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
+    const y = groundHeight(x, z);
+    if (y > HIGHEST || y < 0.4 || steep(x, z) > 0.62) continue;
+    const what = r();
+    // Red land round So Long Canyon, where little grows. Its table lands have plants of their own.
+    if (x < -606) {
+      if (what < 0.5) put(pick(r, ['cactus', 'cactus', 'bush', 'red_rock', 'grass_tuft', 'tree_dead'] as const), x, z, 1.2, 0.7 + r() * 0.8);
+      continue;
+    }
+    if (what < 0.7) { const scale = (0.85 + r() * 0.85) * (0.7 + 0.3 * open); put(r() < (y > 14 ? 0.85 : 0.5) ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale, 0.15); }
+    else put(pick(r, ['bush', 'bush', 'rock', 'grass_tuft', 'flowers', 'stump'] as const), x, z, 0.8, 0.8 + r() * 0.8);
+  }
+  // Boulders and palms on the sand of the coves, and boulders at the foot of the cliffs.
+  for (let i = 0; i < OUTLINE.length; i++) {
+    const [ox, oz] = OUTLINE[i], a = OUTLINE[(i + 1) % OUTLINE.length], l = Math.hypot(a[0] - ox, a[1] - oz) || 1;
+    // The outline runs with the land on its left.
+    const at = (inland: number): [number, number] => [ox + ((a[1] - oz) / l) * inland, oz - ((a[0] - ox) / l) * inland];
+    const sand = sandAt(ox, oz), luck = r();
+    if (oz > 40 && ox > -386 && ox < 340) continue;
+    if (sand > 0.8 && luck < 0.14) put('tree_palm', ...at(8 + r() * 4), 1.4, 0.9 + r() * 0.35);
+    else if (sand > 0.6 && luck < 0.3) put('rock', ...at(3 + r() * 6), 0.8, 0.6 + r() * 1.3, 0.2);
+    else if (sand < 0.3 && luck < 0.2) put('rock', ...at(-3 - r() * 4), 1, 1.6 + r() * 2.6, -1.2);
+  }
+}

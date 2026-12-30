@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
-import { EAST_COAST, FARHAVEN } from '../sea/charts';
-import { SHORE_Z } from '../sim/world';
+import { FARHAVEN, SEA_LEVEL } from '../sea/charts';
+import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
 import { WILDS } from '../wilds/land';
 import { ISLE } from '../sim/isle';
@@ -13,8 +13,6 @@ import { ISLE } from '../sim/isle';
  * and near a beach the sand shows through. Whatever floats in it, or stands in it, gets foam round it: see `Afloat`.
  */
 
-/** Where the ground ends in the north and in the west. */
-export const ENDS = { x: -580, z: -380 };
 /** How many things can have foam round them at once. */
 export const MOST_AFLOAT = 24;
 
@@ -68,24 +66,40 @@ export function seaPicture(): THREE.DataTexture {
 }
 
 const g = (n: number) => n.toFixed(1);
-/** Where the ground dips under the water: a little beyond the shore that people keep to. */
-const BEACH = SHORE_Z + 2.1, EAST_BEACH = EAST_COAST + 6;
+/** Up to this many metres from whoever looks at it, the sea has small squares, for the swell. */
+const FINE = 200;
+/** How far out the ground dips under the water: a little beyond the line that people keep to. */
+const DIPS = 2.1;
+
+/** How far each point of the sea is from the mainland, for the shaders. */
+function coastPicture(): THREE.DataTexture {
+  const t = new THREE.DataTexture(Uint16Array.from(DISTANCES, (d) => THREE.DataUtils.toHalfFloat(d)), CHART.w, CHART.d, THREE.RedFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+const OFF_COAST = /* glsl */ `
+  uniform sampler2D coast;
+  float offCoast(vec2 p) { return textureLod(coast, ((p - vec2(${g(CHART.x0)}, ${g(CHART.z0)})) / ${g(CELL)} + .5) / vec2(${g(CHART.w)}, ${g(CHART.d)}), 0.).r - ${g(DIPS)}; }`;
+/** The swell, in the shape of the surface and in its colours alike. */
+const WAVE = /* glsl */ `
+  float wave(vec2 p) {
+    return sin(p.x * .22 + time * .9) * .09 + sin(p.y * .35 - time * 1.1 + p.x * .08) * .08 + sin((p.x + p.y) * .61 + time * 1.7) * .035;
+  }`;
 
 const VERTEX = /* glsl */ `
   uniform float time, swell;
   varying vec3 spot;
-  varying float lift, rough;
+  varying float rough;
   #include <common>
   #include <fog_pars_vertex>
-  float wave(vec2 p) {
-    return sin(p.x * .22 + time * .9) * .09 + sin(p.y * .35 - time * 1.1 + p.x * .08) * .08 + sin((p.x + p.y) * .61 + time * 1.7) * .035;
-  }
+  ${OFF_COAST}
+  ${WAVE}
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.);
-    float calm = smoothstep(${g(SHORE_Z)} - 1., ${g(SHORE_Z)} + 9., max(world.z, world.x - ${g(EAST_COAST - SHORE_Z)}));
-    rough = mix(.35, 1. + swell * .8, calm);
-    lift = wave(world.xz) * rough;
-    world.y += lift;
+    rough = mix(.35, 1. + swell * .8, smoothstep(-3., 7., offCoast(world.xz)));
+    // Further off it is flat, because its squares are too large there, and nobody can tell.
+    world.y += wave(world.xz) * rough * smoothstep(${g(FINE)}, ${g(FINE * 0.7)}, length(position.xz));
     spot = world.xyz;
     vec4 mvPosition = viewMatrix * world;
     gl_Position = projectionMatrix * mvPosition;
@@ -102,9 +116,11 @@ const FRAGMENT = /* glsl */ `
   uniform vec4 afloat[${MOST_AFLOAT}], hulls[${MOST_AFLOAT}];
   uniform int floating;
   varying vec3 spot;
-  varying float lift, rough;
+  varying float rough;
   #include <common>
   #include <fog_pars_fragment>
+  ${OFF_COAST}
+  ${WAVE}
 
   /** How far out from an island with a wavy outline. shoreAt in arena/island.ts, royaleShoreAt, wildsShoreAt and farShoreAt repeat this. */
   float offIsland(vec2 middle, float r) {
@@ -139,6 +155,7 @@ const FRAGMENT = /* glsl */ `
     float far = distance(cameraPosition, spot);
     // How the swell slopes, from the same sum as its height. From high up, nothing may show how regular it is.
     vec2 p = spot.xz;
+    float lift = wave(p) * rough;
     float level = smoothstep(420., 130., far), a = cos(p.x * .22 + time * .9) * .0198, b = cos(p.y * .35 - time * 1.1 + p.x * .08), c = cos((p.x + p.y) * .61 + time * 1.7) * .0214;
     vec2 slope = vec2(a + b * .0064 + c, b * .028 + c) * rough * mix(.3, 1., level);
     // Three layers of ripples that drift across each other.
@@ -148,10 +165,7 @@ const FRAGMENT = /* glsl */ `
     vec3 normal = normalize(vec3(-slope.x, 1., -slope.y));
     vec3 toEye = normalize(cameraPosition - spot);
 
-    float out_ = max(p.y - ${g(BEACH)}, p.x - ${g(EAST_BEACH)});
-    // Behind the mountains and in the far west, where the ground ends.
-    float end = max(${g(ENDS.z)} - p.y, ${g(ENDS.x)} - p.x);
-    out_ = max(out_, end);
+    float out_ = offCoast(p);
     out_ = min(out_, offIsland(isle.xy, isle.z * 1.015));
     // Pools further inland are still water without any surf.
     float inland = offIsland(vec2(${g(ROYALE.x)}, ${g(ROYALE.z)}), ${g(ROYALE.r * 1.015)});
@@ -160,8 +174,11 @@ const FRAGMENT = /* glsl */ `
     inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS.r * 1.015)});
     still = max(still, step(inland, -25.));
     out_ = min(out_, inland < -25. ? 5. : inland);
-    // The river in the canyon.
-    if (p.x > ${g(CANYON.x0)} && p.x < ${g(ENDS.x)} && p.y > ${g(CANYON.z0)} && p.y < ${g(CANYON.z1 - 2)}) { still = 1.; out_ = 4.; }
+    // The river in the canyon, which winds as in bendAt(), and runs out into the waves at both ends.
+    if (p.x > ${g(CANYON.x0)} && p.x < ${g(CANYON.x1)} && p.y > -446. && p.y < 64.) {
+      float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
+      if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(-428., -404., p.y) * smoothstep(52., 34., p.y)); out_ = max(out_, 4.); }
+    }
     out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FARHAVEN.r)}));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});
 
@@ -190,10 +207,10 @@ const FRAGMENT = /* glsl */ `
     color += sunColor * (pow(sparkle, 260.) * 1.6 + pow(sparkle, 40.) * .1) * (1. - grey * .85);
 
     // --- Foam: "much" is how much of the surface it covers here ---
-    float uneven = texture2D(ripples, p / 47.).a - .5, surf = (1. - still) * step(end, 0.);
+    float uneven = texture2D(ripples, p / 47.).a - .5, surf = 1. - still;
     // It runs up the sand in slow, uneven sweeps,
     float edge = out_ + uneven * 3. + sin(time * .7 + uneven * 9.) * .7;
-    float much = smoothstep(1.7, .1, edge) * .95 * surf;
+    float much = smoothstep(1.7, .1, edge) * smoothstep(-5., -2., edge) * .95 * surf;
     // and small breakers come in behind each other, sharp in front and torn behind.
     float roll = fract((out_ + time * .62) / 6.5 + uneven * 1.1);
     much = max(much, exp(-roll * 7.) * smoothstep(.0, .035, roll) * smoothstep(12.5, 3., out_ + uneven * 6.) * .78 * surf);
@@ -213,7 +230,7 @@ const FRAGMENT = /* glsl */ `
     }
 
     // Near a beach the sand shows through.
-    float clear = mix(smoothstep(-.5, 9., out_), 1., max(step(0., end), smoothstep(60., 200., far) * .6));
+    float clear = mix(smoothstep(-.5, 9., out_), 1., smoothstep(60., 200., far) * .6);
     gl_FragColor = vec4(color, max(max(.3 + .7 * clear, foam), mirror));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -236,9 +253,38 @@ export function seaMaterial(): THREE.ShaderMaterial {
     }]),
   });
   sea.uniforms.ripples = { value: seaPicture() };
+  sea.uniforms.coast = { value: coastPicture() };
   sea.uniforms.afloat = { value: none() };
   sea.uniforms.hulls = { value: none() };
   return sea;
+}
+
+/** The sea around whoever looks at it: larger and larger squares up to the horizon. */
+const SQUARES: [size: number, to: number][] = [[4, FINE], [20, 800], [200, 3000]];
+
+/** One sheet of water that comes along with every camera, so it has no end. */
+export function seaSheet(material: THREE.ShaderMaterial): { object: THREE.Mesh; follow(camera: THREE.Camera): void } {
+  const at: number[] = [];
+  SQUARES.forEach(([size, to], i) => {
+    const hole = i ? SQUARES[i - 1][1] : 0;
+    for (let x = -to; x < to; x += size) for (let z = -to; z < to; z += size) {
+      if (x >= -hole && x < hole && z >= -hole && z < hole) continue;
+      at.push(x, 0, z, x, 0, z + size, x + size, 0, z, x + size, 0, z, x, 0, z + size, x + size, 0, z + size);
+    }
+  });
+  const object = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), material);
+  object.position.y = SEA_LEVEL;
+  object.frustumCulled = false;
+  // Under everything else that can be seen through.
+  object.renderOrder = -1;
+  return {
+    object,
+    // In steps of whole squares, or the swell would crawl.
+    follow({ position: { x, z } }) {
+      object.position.set(Math.round(x / 20) * 20, SEA_LEVEL, Math.round(z / 20) * 20);
+      object.updateMatrixWorld();
+    },
+  };
 }
 
 interface Floating { x: number; z: number; yaw: number; long: number; wide: number; speed: number; foam: number; far: number }

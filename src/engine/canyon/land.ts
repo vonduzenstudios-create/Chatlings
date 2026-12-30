@@ -55,10 +55,10 @@ export const footAt = (side: number, z: number) => { const rim = rimAt(side, z);
 /** Where the table land ends, in the west and in the east. The road comes up in the south-east. */
 export const OUTER = {
   run: 34,
-  west: (z: number) => -958 + 12 * Math.sin(z * 0.03) + 5 * Math.sin(z * 0.09),
+  west: (z: number) => -940 - 22 * Math.cos((z - CANYON.z) * 0.022) + 12 * Math.sin(z * 0.03) + 5 * Math.sin(z * 0.09),
   east: (z: number) => -612 + 9 * Math.sin(z * 0.035 + 2) + 4 * Math.sin(z * 0.1),
-  south: (x: number) => 39 + 1.5 * Math.sin(x * 0.12),
-  north: (x: number) => -416 + 6 * Math.sin(x * 0.05),
+  south: (x: number) => 39 - 24 * smooth(-610, -650, x) * smooth(-690, -650, x) + 1.5 * Math.sin(x * 0.12),
+  north: (x: number) => -396 - 16 * Math.cos((x - CANYON.x) * 0.028) + 6 * Math.sin(x * 0.05),
 };
 
 /** The bottom of the canyon: the bed of the river, and sand on both sides. */
@@ -75,16 +75,16 @@ const BELOW = 0.05;
 /** Height of the rock itself, without the arch. `land` is what was there before. */
 export function mesaHeight(x: number, z: number, land: number): number {
   const o = x - CANYON.x - bendAt(z), side = o < 0 ? -1 : 1, foot = footAt(side, z), rim = rimAt(side, z), d = Math.abs(o);
-  // The river flows out into the sea.
-  if (d <= foot && z > OUTER.north(x)) return z > OUTER.south(x) ? Math.min(floor(d), land) : floor(d);
+  // The sea comes in at both ends.
+  if (d <= foot) return z > OUTER.south(x) || z < OUTER.north(x) ? Math.min(floor(d), land) : floor(d);
   const outside = Math.min(x - OUTER.west(z), OUTER.east(z) - x, OUTER.south(x) - z, z - OUTER.north(x)) / OUTER.run;
   return outside <= 0 ? land : Math.max(land, CANYON.top * Math.min(ledge((d - foot) / (rim - foot)), ledge(outside)) - BELOW);
 }
 
 /** The land above and below, all but the arch. */
 export function canyonHeight(x: number, z: number, land: number): number {
-  if (x > CANYON.x1 + 170 || z < CANYON.z0 - 10) return land;
-  let h = x < CANYON.x1 && x > CANYON.x0 ? mesaHeight(x, z, land) : land;
+  if (x > CANYON.x1 + 170 || z < CANYON.z0 - 30) return land;
+  let h = x < CANYON.x1 ? mesaHeight(x, z, land) : land;
   // The road goes up on a ridge of rubble until it reaches the rock.
   const road = CANYON_ROAD.nearest(x, z, 46);
   if (road) h = Math.max(h, road.y - Math.max(0, road.d - ROADSIDE - 2) * 0.58);

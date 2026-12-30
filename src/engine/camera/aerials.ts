@@ -47,7 +47,13 @@ export const FLIGHTS: Flight[] = [
   // Round the pier with the rides on it, from the open sea.
   { kind: 'aerial-pier', seconds: 14, fov: 46, eye: [V(338, 24, 122), V(306, 19, 134), V(262, 16, 132), V(214, 24, 122)], at: [V(294, 11, 86), V(284, 9, 82), V(264, 9, 76), V(250, 8, 70)] },
   // Along the shore to the Grand Gramophone, and over its seats until the record lies below.
-  { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [V(388, 22, 42), V(362, 25, 26), V(330, 30, 20), V(292, 36, 14)], at: [V(300, 16, -60), V(296, 17, -62), V(294, 14, -64), V(294, 12, -66)] },
+  { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [V(386, 38, 38), V(360, 34, 24), V(330, 32, 19), V(292, 36, 14)], at: [V(300, 16, -60), V(296, 17, -62), V(294, 14, -64), V(294, 12, -66)] },
+  // Along the cliffs in the north, past the rocks in the water, until the bay opens with Cheese Mountain behind it.
+  { kind: 'aerial-north-coast', seconds: 15, fov: 52, eye: [V(-346, 34, -506), V(-272, 28, -494), V(-200, 30, -468), V(-150, 44, -440)], at: [V(-262, 8, -424), V(-196, 6, -372), V(-150, 14, -310), V(-60, 40, -262)] },
+  // Past the red cape in the far west, with So Long Canyon's table land above it.
+  { kind: 'aerial-west-cape', seconds: 15, fov: 52, eye: [V(-1090, 40, 190), V(-1128, 36, 60), V(-1146, 40, -80), V(-1110, 60, -230)], at: [V(-930, 20, 60), V(-960, 26, -40), V(-950, 34, -160), V(-900, 40, -300)] },
+  // In from the open sea in the east, round the cape and up over the cliffs of the Frozen Crown.
+  { kind: 'aerial-east-cape', seconds: 15, fov: 50, eye: [V(540, 24, 96), V(494, 26, 40), V(478, 38, -40), V(470, 64, -130)], at: [V(400, 10, 30), V(392, 12, -10), V(340, 24, -110), V(262, 48, -220)] },
   // Over the village in the west and the gate of the paint works, to the giant tin and its falls.
   { kind: 'aerial-paint-works', seconds: 14, fov: 50, eye: [V(-226, 27, 56), V(-262, 28, 36), V(-289, 31, 8), V(-304, 24, -26)], at: [V(-292, 4, -28), V(-299, 8, -60), V(-300, 14, -120), V(-300, 18, -150)] },
   // Over the bulls' field, with the town behind it.

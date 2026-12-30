@@ -6,6 +6,7 @@ import { roundOf } from '../games/paintball/field';
 import { fromLine } from './curve';
 import { HOUSES } from './houses';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
+import { offCoast, shoreAt } from './coast';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
 import type { Builder } from './places/kit';
@@ -22,6 +23,7 @@ import { RIDE, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transi
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
+import { buildCoastline } from './places/coastline';
 import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
 import { buildLaughGlades, isleBlockers } from './places/laughGlades';
@@ -89,9 +91,9 @@ export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 /** How far in front of somebody's feet the float hangs while they fish. */
 export const CAST = 1.9;
 
-/** Height of the sand beside the sea. It dips under the water about two metres past SHORE_Z. */
-export function sandHeight(z: number, beach = -0.3): number {
-  const t = Math.min(1, Math.max(0, (z - SHORE_Z + 1.2) / 23.2));
+/** Height of the sand beside the sea in front of the town. It dips under the water about two metres past the water's edge. */
+export function sandHeight(x: number, z: number, beach = -0.3): number {
+  const t = Math.min(1, Math.max(0, (offCoast(x, z) + 1.2) / 23.2));
   return beach + (-4 - beach) * t * t * (3 - 2 * t);
 }
 export interface Platform { x0: number; x1: number; z0: number; z1: number; y: number }
@@ -345,11 +347,14 @@ export function makeWorld(seed = 7): World {
   // Beach spots nearest the pier fill first. One row stands at the water's edge and casts between those who wade out.
   const byPier = [...sand].sort((a, b) => Math.abs(nodes[a].x - PIER.x) - Math.abs(nodes[b].x - PIER.x));
   for (const row of [0, 1]) for (const n of byPier) {
-    const { x } = nodes[n], z = SHORE_Z + 1.5 + row * 1.9;
+    const { x } = nodes[n];
     // Under the deck of Whale Bay and beside it nobody can cast a line.
     if (Math.abs(x - PIER.x) < 3.5 || x < BAY_DECK.x1 + 3) continue;
     // The trade post stands in the water at one end of the beach.
-    for (const dx of [-1.33, 0, 1.33]) if (!onQuay(x + dx + row * 0.66, z, 1.2)) spots.beach.push({ x: x + dx + row * 0.66, y: sandHeight(z), z, node: n, heading: 0, place: 'beach' });
+    for (const dx of [-1.33, 0, 1.33]) {
+      const at = x + dx + row * 0.66, z = shoreAt(at) + 1.5 + row * 1.9;
+      if (!onQuay(at, z, 1.2)) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
+    }
   }
 
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
@@ -553,6 +558,8 @@ export function makeWorld(seed = 7): World {
   plantGreenery({ r, put, nodes, homes, tracks });
   buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
+
+  buildCoastline({ placements, tracks });
 
   // The sky rays between the edge of town and the Wilds, in the same way.
   const { x0, x1, z1 } = RAY_WAITING.roost, roost = node((x0 + x1) / 2 - 6, z1 + 0.4);

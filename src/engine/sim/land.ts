@@ -1,9 +1,10 @@
 import { GROUNDS } from '../arena/venues';
-import { EAST_COAST, farHeight } from '../sea/charts';
+import { farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { RING } from '../games/bulls/ring';
 import { cheeseMountain } from './cheeseHill';
+import { offCoast, sandAt, SHORE_Z } from './coast';
 import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
@@ -15,9 +16,13 @@ import { inWilds, wildsHeight } from '../wilds/land';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
-export const SHORE_Z = 52.5;
+export { SHORE_Z };
 /** Grass lies this much below what people walk on. */
 const GRASS = -0.05;
+/** The bottom of the sea near the land. */
+const DEEP = -4;
+/** The land rises a little towards its cliffs. */
+const CLIFFS = 7;
 
 export const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -92,29 +97,27 @@ export function groundHeight(x: number, z: number): number {
   }
   const far = farHeight(x, z);
   if (far > -4) return far;
-  if (x < EAST_COAST - 20) return mainland(x, z);
-  // Low land stays a beach right up to the line where the waves break, as in the south.
-  const beach = lerp(-0.3, -4, Math.max(smooth(SHORE_Z - 1.2, SHORE_Z + 22, z), smooth(EAST_COAST - 1.2, EAST_COAST + 22, x)));
-  const h = Math.max(beach, lerp(mainland(x, z), -4, smooth(EAST_COAST - 20, EAST_COAST + 24, x)));
-  // The stalls of the Grand Gramophone reach as far as the beach, and stand on level ground.
-  return lerp(PLOTS.green.y + GRASS, h, smooth(0, 7, outside(GREEN, x, z)));
+  return mainland(x, z);
 }
 
 /** The same for something in the air, which can also be under the arch of So Long Canyon. */
 export const groundBelow = (x: number, y: number, z: number) => (onArch(x, z) && y < CANYON.top - 6 ? canyonHeight(x, z, -4) : groundHeight(x, z));
 
 function mainland(x: number, z: number): number {
-  // The sea again, west of the canyon.
-  if (x < CANYON.x0) return -4;
   if (onArch(x, z)) return archTop(x) + GRASS;
   const gulls = isleAt(x, z);
   if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
-  const beach = lerp(GRASS, -0.3, smooth(42, 46, z));
-  let h = lerp(beach, -4, smooth(SHORE_Z - 1.2, SHORE_Z + 22, z));
-  if (z > 41.5) return x < CANYON.x1 + 150 ? canyonHeight(x, z, h) : h;
-  // Out of town the land rolls, and rises towards the hills. It stays low by the sea.
-  const wild = 1 - smooth(-18, 26, z);
-  h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
+  const off = offCoast(x, z);
+  if (off > 40) return DEEP;
+  // How far down the beach this is, counted as in front of the town, where it runs straight along x.
+  const down = SHORE_Z + off, sand = off > -84 ? sandAt(x, z) : 1;
+  let h = lerp(lerp(GRASS, -0.3, smooth(42, 46, down)), DEEP, smooth(SHORE_Z - 1.2, SHORE_Z + 22, down));
+  // Out of town the land rolls, and rises towards the hills. It stays low by a beach, and breaks off at the cliffs.
+  const cliff = off < -30 ? 1 : 1 - smooth(-7, 3, off + 2.5 * noise(x * 3.1, z * 3.1));
+  const wild = lerp(cliff, 1 - smooth(-18, 26, down), sand);
+  if (sand < 1) h = lerp(lerp(GRASS, DEEP, smooth(-1, 9, off)), h, sand);
+  if (down > 41.5 && !wild) return x < CANYON.x1 + 150 ? canyonHeight(x, z, h) : h;
+  h += (3.5 + 3.5 * noise(x * 1.7, z * 1.7) + 9 * smooth(150, 260, Math.abs(x)) + (1 - sand) * CLIFFS * (1 + 0.5 * noise(x * 2.3 + 40, z * 2.3)) * smooth(-60, -14, off) + mountains(x, z) * (1 + 0.1 * noise(x * 4, z * 4))) * wild;
   // Red rock in the far west.
   if (x < CANYON.x1 + 150) h = canyonHeight(x, z, h);
   // The Frozen Crown is a mountain by itself. Everything around it is level all the same.
