@@ -76,5 +76,5 @@ export const RISING = 11;
 export function headAt(side: 1 | -1, type: ShipType, phase: 'sighted' | 'fight' | 'over', phaseAt: number, time: number): Vec3 & { yaw: number; up: number } {
   const age = time - phaseAt, up = phase === 'sighted' ? ease((age - 5.5) / 5) : phase === 'fight' ? 1 : 1 - ease((age - 0.6) / 3.2);
   const hurt = phase === 'over' ? Math.sin(time * 16) * 0.35 * Math.max(0, 1 - age) : 0;
-  return { x: side * (HULLS[type].beam / 2 + 8.4 + hurt), y: -10.5 * (1 - up) + 0.3 * Math.sin(time * 0.9), z: 1.5 * Math.sin(time * 0.33), yaw: (-side * Math.PI) / 2 + 0.12 * Math.sin(time * 0.7), up };
+  return { x: side * (HULLS[type].beam / 2 + 8.4 + hurt), y: -15.6 * (1 - up) + 0.3 * Math.sin(time * 0.9), z: 1.5 * Math.sin(time * 0.33), yaw: (-side * Math.PI) / 2 + 0.12 * Math.sin(time * 0.7), up };
 }

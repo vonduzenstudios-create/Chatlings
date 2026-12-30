@@ -3,7 +3,7 @@ import { ITEMS, noGear, type AnimalClip, type AnimalKind, GuardDogClip, type Cli
 import { Herd } from '../animals';
 import { Beast } from '../beast';
 import { GuardDog } from '../guardDog';
-import { createKraken, HULLS, makeClock, ShipModel, STAGES, type ShipType } from '../ships';
+import { createKraken, createTentacle, HULLS, makeClock, ShipModel, STAGES, type ShipType } from '../ships';
 import { createCheese } from '../solo';
 import { ANIMALS, BEAST, MODELS, type BeastClip, type ModelId } from '../catalogue';
 import { createFigure, createItem } from '../figure';
@@ -319,8 +319,15 @@ function measure() {
   });
 }
 
-/** Ships, one per cell: "brig", or "brig 2" for one that is still being built. "kraken" works too. */
-function ships(ids: string[], o: SheetOptions & { sails?: number } = {}) {
+/** One arm of the kraken, on its way to somebody. */
+function arm() {
+  const { object, bend } = createTentacle(1.25), points = [[0, -1, 0], [0.4, 3, 0], [1.6, 6.5, 0.4], [4, 8, 1], [6, 6.6, 1.5], [6.2, 4.6, 1.2], [5.2, 4.2, 0.8]].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  bend(points, new THREE.Vector3(1, -0.6, 0));
+  return object;
+}
+
+/** Ships, one per cell: "brig", or "brig 2" for one that is still being built. "kraken" and "arm" work too. `at`, `turns` and `zooms` say where on the ship to look for each cell, from which side and how closely. */
+function ships(ids: string[], o: SheetOptions & { sails?: number; at?: [x: number, y: number, z: number][]; turns?: number[]; zooms?: number[] } = {}) {
   const cell = o.cell ?? 480, cols = o.cols ?? Math.min(4, ids.length), rows = Math.ceil(ids.length / cols);
   const { renderer, scene } = stage, clock = makeClock(), all = new THREE.Group();
   clock.uNight.value = o.night ?? 0;
@@ -331,15 +338,15 @@ function ships(ids: string[], o: SheetOptions & { sails?: number } = {}) {
   const cam = new THREE.PerspectiveCamera(o.fov ?? 25, 1, 0.1, 5000);
   ids.forEach((id, i) => {
     const [type, built] = id.split(' ') as [ShipType, string?];
-    const thing = id === 'kraken' ? createKraken(clock) : new ShipModel(type, built ? Number(built) : STAGES - 1, clock);
+    const thing = id === 'kraken' ? createKraken(clock) : id === 'arm' ? arm() : new ShipModel(type, built ? Number(built) : STAGES - 1, clock);
     if (thing instanceof ShipModel) thing.setSails(o.sails ?? 1);
     const object = thing instanceof ShipModel ? thing.object : thing;
     object.position.x = i * 200;
     all.add(object);
     const { length, masts } = HULLS[type] ?? { length: 12, masts: [{ h: 9 }] }, h = Math.max(...masts.map((m) => m.h));
-    const at = new THREE.Vector3(i * 200, h * 0.42, 0), size = Math.hypot(length, h) * 0.56 / (o.zoom ?? 1);
+    const at = o.at ? new THREE.Vector3(...o.at[i]).setX(i * 200 + o.at[i][0]) : new THREE.Vector3(i * 200, h * 0.42, 0), size = Math.hypot(length, h) * 0.56 / (o.zooms?.[i] ?? o.zoom ?? 1);
     stage.lightAt(at, size);
-    stage.frame(cam, at, size, o.turn ?? 0.9, o.tilt ?? 0.25);
+    stage.frame(cam, at, size, o.turns?.[i] ?? o.turn ?? 0.9, o.tilt ?? 0.25);
     const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
     renderer.setViewport(x, y, cell, cell);
     renderer.setScissor(x, y, cell, cell);
