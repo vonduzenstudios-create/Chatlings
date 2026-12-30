@@ -35,6 +35,7 @@ import { poolOf } from './sim/prizes';
 import { isSeated, sleepsRough, type Moment, type Sim, type Watch } from './sim/sim';
 import { seatOf } from './fair/fair';
 import type { Seat } from './fair/rides';
+import { onLaughIsland } from './wilds/land';
 import { QUENCH } from './sim/smithing';
 import type { ProjectStatus } from './sim/projects';
 import type { Felled } from './sim/woodland';
@@ -189,7 +190,7 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   /** The guard dog at the scrapyard. */
   dog: Dog;
   /** The creatures in the Wilds, and those that were won over a moment ago. */
-  wilds: { herd: readonly WildAnimal[]; won: (Point & { at: number; grade: number })[] };
+  wilds: { /** Whether the sky rays fly to Last Laugh Island: not while there is a battle on it. */ isle: boolean; herd: readonly WildAnimal[]; won: (Point & { at: number; grade: number })[] };
   /** Stretchers out in the town, in the hands of two medics or standing beside them. */
   stretchers: StretcherStatus[];
   /** How many are in bed for the night. */
@@ -335,7 +336,7 @@ export class LocalFeed implements TownFeed {
       sea: this.sim.sea.status(),
       project: this.sim.projects.status(),
       dog: { ...this.sim.scrapyard.dog },
-      wilds: { herd: this.sim.wilds.herd.map(({ id, kind, look, from, to, at, speed, clip, face }) => ({ id, kind, look, from: { x: short(from.x), z: short(from.z) }, to: { x: short(to.x), z: short(to.z) }, at: short(at), speed: short(speed), clip, face: face === null ? null : short(face) })), won: this.sim.wilds.won },
+      wilds: { isle: !this.sim.battleOnIsland, herd: this.sim.wilds.herd.filter((b) => !this.sim.battleOnIsland || !onLaughIsland(b.to.x, b.to.z)).map(({ id, kind, look, from, to, at, speed, clip, face }) => ({ id, kind, look, from: { x: short(from.x), z: short(from.z) }, to: { x: short(to.x), z: short(to.z) }, at: short(at), speed: short(speed), clip, face: face === null ? null : short(face) })), won: this.sim.wilds.won },
       stretchers: this.sim.clinic.stretchers,
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,

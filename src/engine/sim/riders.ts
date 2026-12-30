@@ -4,12 +4,12 @@ import type { Character } from './character';
 import { between, type Rng } from './rng';
 import { carAt, OPEN_CARS, RIDE, TRAIN_CARS, trainAt, trainIn, TRAINS, type RailStop, type StopId } from './transit';
 import { turnTo } from './turn';
-import { FLIGHT_TIME, RAY_WAITING, rayAt, rayIn, rayPlace, RAYS, type RayStop } from '../wilds/rays';
+import { flightTo, RAY_WAITING, rayAt, rayIn, type RayLine, rayPlace, raysOn, type RayStop } from '../wilds/rays';
 import { SEAT, WAITING, type World } from './world';
 
 /** Taking the train, or a sky ray: people wait at a stop, get on, and are carried along to the other one. */
 
-export type LineId = 'rail' | 'rays';
+export type LineId = 'rail' | RayLine;
 
 export interface Ride {
   line: LineId;
@@ -53,6 +53,26 @@ interface Line {
   getsOff(stop: StopId, c: Character, r: Rng): Vec3;
 }
 
+/** They walk up a wing that lies on the ground, and down again on the other side of the sea. */
+const byRay = (line: RayLine, far: RayStop): Line => ({
+  stops: ['roost', far], count: raysOn(line), seats: SKY_RAY.seats.length, needs: 8,
+  standsAt: (stop, time) => rayIn(stop as RayStop, time, line),
+  now: (time, i) => rayAt(time, i, line),
+  ride: (to) => flightTo(line, to as RayStop),
+  seat(_id, time, i, seat) {
+    const ray = rayPlace(rayAt(time, i, line).s, line);
+    return { ...seated({ ...ray, y: ray.y - RAIL_TOP }, seat < 0 ? SKY_RAY.howdah : SKY_RAY.seats[seat]), yaw: ray.yaw };
+  },
+  waits(stop, r) {
+    const p = RAY_WAITING[stop as RayStop];
+    return { x: between(r, p.x0, p.x1), y: p.y, z: p.z0 + Math.floor(r() * 5) * ((p.z1 - p.z0) / 4) };
+  },
+  getsOff(stop, c, r) {
+    const p = RAY_WAITING[stop as RayStop];
+    return { x: Math.max(p.x0, Math.min(p.x1, c.baseX + between(r, -3, 3))), y: p.y, z: p.z0 - 0.8 };
+  },
+});
+
 const LINES: Record<LineId, Line> = {
   rail: {
     stops: ['town', 'mountain'], count: TRAINS, seats: CARRIAGE_SEATS.length, needs: 6,
@@ -74,25 +94,8 @@ const LINES: Record<LineId, Line> = {
       return { x: Math.max(p.x0 + 0.7, Math.min(p.x1 - 0.7, c.baseX + between(r, -1, 1))), y: p.y, z: p.z1 - 0.9 };
     },
   },
-  // They walk up a wing that lies on the ground, and down again on the other side of the sea.
-  rays: {
-    stops: ['roost', 'camp'], count: RAYS, seats: SKY_RAY.seats.length, needs: 8,
-    standsAt: (stop, time) => rayIn(stop as RayStop, time),
-    now: rayAt,
-    ride: (to) => FLIGHT_TIME[to as RayStop],
-    seat(_id, time, i, seat) {
-      const ray = rayPlace(rayAt(time, i).s);
-      return { ...seated({ ...ray, y: ray.y - RAIL_TOP }, seat < 0 ? SKY_RAY.howdah : SKY_RAY.seats[seat]), yaw: ray.yaw };
-    },
-    waits(stop, r) {
-      const p = RAY_WAITING[stop as RayStop];
-      return { x: between(r, p.x0, p.x1), y: p.y, z: p.z0 + Math.floor(r() * 5) * ((p.z1 - p.z0) / 4) };
-    },
-    getsOff(stop, c, r) {
-      const p = RAY_WAITING[stop as RayStop];
-      return { x: Math.max(p.x0, Math.min(p.x1, c.baseX + between(r, -3, 3))), y: p.y, z: p.z0 - 0.8 };
-    },
-  },
+  rays: byRay('rays', 'camp'),
+  laugh: byRay('laugh', 'lake'),
 };
 const LINE_IDS = Object.keys(LINES) as LineId[];
 
@@ -119,7 +122,8 @@ export class Riders {
       if (!from) continue;
       // The way may turn a corner on the platform, so the first point that lies elsewhere counts.
       const next = c.route.find((p) => p.node !== c.lastNode)?.node, to = from === a ? b : a;
-      return next === stops[to] ? { line, from, to } : null;
+      // Two lines leave from the roost, so it may be the other one.
+      if (next === stops[to]) return { line, from, to };
     }
     return null;
   }

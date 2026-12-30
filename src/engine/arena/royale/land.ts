@@ -217,3 +217,9 @@ export function royaleHeight(x: number, z: number): number {
   if (odd(i, j)) return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
   return a < b ? h00 + (h01 - h00) * b + (h11 - h01) * a : h00 + (h10 - h00) * a + (h11 - h10) * b;
 }
+
+/** For something that lies on a steep slope: turned downhill, and leaning over that way until it lies flat on the ground. */
+export function downhill(height: (x: number, z: number) => number, x: number, z: number): { yaw: number; tilt: number } {
+  const east = (height(x + 2, z) - height(x - 2, z)) / 4, south = (height(x, z + 2) - height(x, z - 2)) / 4;
+  return { yaw: Math.atan2(-east, -south), tilt: Math.atan(Math.hypot(east, south)) };
+}

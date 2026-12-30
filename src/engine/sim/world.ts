@@ -17,13 +17,15 @@ import { pitBlockers } from './titansPit';
 import { trackAt, VERGE } from '../run/track';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
-import { FLIGHT_TIME, RAY_PERIOD, RAY_WAITING, RAYS } from '../wilds/rays';
+import { flightTo, RAY_WAITING, raysOn, roundOn } from '../wilds/rays';
 import { RIDE, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
+import { buildLaughGlades, isleBlockers } from './places/laughGlades';
+import { buildWildCorners, nearWildCorner } from './places/wildCorners';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
@@ -103,7 +105,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -553,10 +555,15 @@ export function makeWorld(seed = 7): World {
   const { x0, x1, z1 } = RAY_WAITING.roost, roost = node((x0 + x1) / 2 - 6, z1 + 0.4);
   link(toRoost, roost);
   const wilds = buildWilds({ put, node, link, tracks, spots });
-  const flight = Math.min(FLIGHT_TIME.camp, FLIGHT_TIME.roost) + RAY_PERIOD / RAYS / 2;
-  for (const [a, b] of [[roost, wilds], [wilds, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
+  buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
+  // And those between there and Last Laugh Island.
+  const lake = buildLaughGlades({ put, node, link, tracks, spots });
+  for (const [line, far] of [['rays', wilds], ['laugh', lake]] as const) {
+    const flight = flightTo(line, 'roost') + roundOn(line) / raysOn(line) / 2;
+    for (const [a, b] of [[roost, far], [far, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
+  }
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds }, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds, lake }, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */

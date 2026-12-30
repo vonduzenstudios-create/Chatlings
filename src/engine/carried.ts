@@ -30,7 +30,7 @@ export function carriedOf({ arena, game, ride }: Character): Carried | null {
 
 export function carriedAt(c: Carried, time: number, trip: Trip | null): Vec3 & { yaw: number } {
   switch (c.by) {
-    case 'rail': case 'rays': return seatedOn(c.by, c.train, c.seat, time);
+    case 'rail': case 'rays': case 'laugh': return seatedOn(c.by, c.train, c.seat, time);
     case 'bus': return seatedOnBus(trip, c.bus, c.seat, time);
     case 'lift': return standsInCabin(c.line, c.cabin, c.seat, time);
   }

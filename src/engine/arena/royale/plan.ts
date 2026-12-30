@@ -3,7 +3,7 @@ import { MODELS, type ModelId } from '../../../models/catalogue';
 import { between, makeRng, pick } from '../../sim/rng';
 import type { Blocker } from '../../sim/world';
 import type { Bulk, Obstacle } from '../island';
-import { biomeAt, type Biome, CELL, CORNERS, cornerX, cornerZ, GATES, heights, HORN, ICE_LAKE, PEAK, POOLS, ROYALE, royaleHeight, royaleShoreAt, SIDE, VOLCANO } from './land';
+import { biomeAt, type Biome, CELL, CORNERS, cornerX, cornerZ, downhill, GATES, heights, HORN, ICE_LAKE, PEAK, POOLS, ROYALE, royaleHeight, royaleShoreAt, SIDE, VOLCANO } from './land';
 import { WALK } from './walk';
 
 /**
@@ -41,8 +41,17 @@ export class RoyalePlan {
     this.landmarks();
     this.grow();
     for (const h of this.hides) this.quiet[WALK.cellOf(h.x, h.z)].push(h);
+    this.clear(ROYALE.x + ICE_LAKE.x, ROYALE.z + ICE_LAKE.z, 20);
     this.cliffs();
     this.large.push(...this.obstacles.filter((o) => o.r > 1.2));
+  }
+
+  /** Takes away what has grown here. The sky rays land on the ice of the lake. */
+  private clear(x: number, z: number, room: number) {
+    const drop = <T extends Spot>(list: T[]) => { const kept = list.filter((o) => Math.hypot(o.x - x, o.z - z) > room); list.splice(0, list.length, ...kept); };
+    for (const list of [this.placements, this.obstacles, this.hides, this.bulky, ...this.bumpy, ...this.quiet]) drop<Spot>(list);
+    const kept = this.blockers.filter((b) => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) > room);
+    this.blockers.splice(0, this.blockers.length, ...kept);
   }
 
   /** What someone standing here could bump into. */
@@ -143,7 +152,7 @@ export class RoyalePlan {
     // Lava in the crater, and streams of it down the side.
     const vx = ROYALE.x + VOLCANO.x, vz = ROYALE.z + VOLCANO.z;
     this.placements.push({ model: 'lava_pool', x: vx, y: royaleHeight(vx, vz) - 0.6, z: vz, yaw: 0, scale: 2.9, seed: 3 });
-    for (let i = 0; i < 26; i++) { const a = [0.5, 2.6, 4.6][i % 3] + Math.sin(i * 0.8) * 0.12, d = 13 + Math.floor(i / 3) * 5.2, x = vx + Math.sin(a) * d, z = vz + Math.cos(a) * d; this.put('lava_pool', x, z, 0.75, r() * 6, royaleHeight(x, z) - 0.35); }
+    for (let i = 0; i < 26; i++) { const a = [0.5, 2.6, 4.6][i % 3] + Math.sin(i * 0.8) * 0.12, d = 13 + Math.floor(i / 3) * 5.2, x = vx + Math.sin(a) * d, z = vz + Math.cos(a) * d; this.put('lava_pool', x, z, 0.75, r() * 6, royaleHeight(x, z) + 0.2); Object.assign(this.placements[this.placements.length - 1], downhill(royaleHeight, x, z)); }
     // A ring of ice round the lake in the snow, and spires up the Horn.
     const ix = ROYALE.x + ICE_LAKE.x, iz = ROYALE.z + ICE_LAKE.z;
     for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2 + r() * 0.2, d = ICE_LAKE.r + 5 + r() * 4, x = ix + Math.sin(a) * d, z = iz + Math.cos(a) * d; if (this.free(x, z, 2.5)) this.put('ice_spire', x, z, 0.9 + r() * 0.8); }

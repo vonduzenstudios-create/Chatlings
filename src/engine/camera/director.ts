@@ -11,13 +11,13 @@ import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import { unitOf, type Seat } from '../fair/rides';
-import { pickWeighted } from '../sim/rng';
+import { pick, pickWeighted } from '../sim/rng';
 import { FARHAVEN_NAME } from '../sea/charts';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_LIFT } from '../lift/lift';
 import { ON_RAY, ON_TRAIN } from '../sim/riders';
-import { rayAt, RAYS } from '../wilds/rays';
+import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
 import { viewIn } from '../view/sky';
@@ -1196,16 +1196,16 @@ export class Director {
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
   }
 
-  /** Out over the mountains with whoever is on their way to the Wilds. */
+  /** Out over the mountains or the sea with whoever is on their way to where the magic creatures live. */
   private rayShot(op: Operator): Shot | null {
     const { random } = this.around, { time } = this.feed, seconds = 9;
     if (random() < 0.5 || this.ops.some((o) => o.shot?.kind === 'ray')) return null;
-    const riders = this.feed.people.filter((p) => p.place === ON_RAY).length;
-    if (!riders || op.shot?.kind === 'ray') return null;
-    const ray = Array.from({ length: RAYS }, (_, i) => i).find((i) => { const r = rayAt(time, i); return !r.at && r.speed > 14 && r.left > seconds + 6; });
-    if (ray === undefined) return null;
-    const next = rayAt(time, ray).to === 'camp' ? 'the Wilds' : 'the town';
-    return { kind: 'ray', subjects: [], seconds, weight: 20, wide: true, tagRange: 40, rig: besideRay(this.around, ray, random() < 0.5 ? 1 : -1), place: () => ON_RAY, caption: () => `Next stop: ${next}` };
+    if (op.shot?.kind === 'ray') return null;
+    const flying = RAY_LINES.flatMap((line) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, now: rayAt(time, i, line) })))
+      .filter(({ line, i, now }) => !now.at && now.speed > 14 && now.left > seconds + 6 && this.feed.people.some((p) => p.carried?.by === line && p.carried.train === i));
+    if (!flying.length) return null;
+    const { line, i: ray, now } = pick(random, flying), next = { camp: 'the Wilds', lake: 'Last Laugh Island', roost: 'the town' }[now.to];
+    return { kind: 'ray', subjects: [], seconds, weight: 20, wide: true, tagRange: 40, rig: besideRay(this.around, line, ray, random() < 0.5 ? 1 : -1), place: () => ON_RAY, caption: () => `Next stop: ${next}` };
   }
 
   // --- Telling the screen -------------------------------------------------

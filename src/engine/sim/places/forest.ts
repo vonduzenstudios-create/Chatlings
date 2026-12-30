@@ -5,6 +5,7 @@ import { between, pick } from '../rng';
 import type { Blocker } from '../world';
 import { WOODS, type TreePlan, type WoodId } from '../woodland';
 import type { BuildPlace } from './kit';
+import { inWildCorner } from './wildCorners';
 
 /**
  * The forest north of town: a clearing with a sawmill just inside the gate, trails through the trees, and one giant
@@ -115,6 +116,8 @@ export const buildForest: BuildPlace = (b, plot, gate) => {
   for (let tries = 0; tries < 6000 && places.length < 230; tries++) {
     const p = { x: between(r, x0 + 1, x1 - 1), z: between(r, z0 + 1, z1 - 1) };
     if (inClearing(p) || inLane(p) || inPicture(p) || distance(p, glade) < GLADE.r) continue;
+    // Where the magic creatures live.
+    if (inWildCorner(p.x, p.z, 0)) continue;
     // Nothing should come down on the running track.
     if (trackAt(p.x, p.z, 8)) continue;
     if (places.some((o) => distance(o, p) < 4.5) || trails.some(([a, c]) => fromLine(p, a, c) < 2.1)) continue;
@@ -157,7 +160,7 @@ export const buildForest: BuildPlace = (b, plot, gate) => {
   // Undergrowth.
   for (let i = 0; i < 170; i++) {
     const p = { x: between(r, x0, x1), z: between(r, z0, z1) };
-    if (inClearing(p) || distance(p, glade) < 6.6 || trails.some(([a, c]) => fromLine(p, a, c) < 1.5) || places.some((t) => distance(t, p) < 1.6) || trackAt(p.x, p.z, 5)) continue;
+    if (inClearing(p) || inWildCorner(p.x, p.z, 0.5) || distance(p, glade) < 6.6 || trails.some(([a, c]) => fromLine(p, a, c) < 1.5) || places.some((t) => distance(t, p) < 1.6) || trackAt(p.x, p.z, 5)) continue;
     put(pick(r, ['bush', 'grass_tuft', 'grass_tuft', 'flowers', 'rock', 'stump', 'log'] as const), p.x, p.z, { yaw: r() * 6, scale: between(r, 0.7, 1.1) });
   }
 };
