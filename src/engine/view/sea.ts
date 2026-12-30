@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createKraken, createTentacle, HULLS, makeClock, ShipModel, stageAt, type ShipType, type Tentacle } from '../../models/ships';
 import type { Vec3 } from '../../shared';
 import type { Person } from '../feed';
-import { armLine, type ArmStatus, headAt } from '../sea/arms';
+import { ARM_THICK, armLine, type ArmStatus, headAt } from '../sea/arms';
 import { type Attitude, berthAt, onShip, QUAY, SLIP } from '../sea/charts';
 import { attitudeById, BALL_FLIES, type FightStatus, PIRATE_SHIP, sideBySide, type Volley } from '../sea/fight';
 import type { SeaStatus } from '../sea/sea';
@@ -71,7 +71,7 @@ export class SeaView {
   private limb(i: number): Limb {
     let l = this.limbs[i];
     if (l) return l;
-    l = this.limbs[i] = { arm: createTentacle(1.25), health: 1, hitAt: -9, slamAt: 0, up: false };
+    l = this.limbs[i] = { arm: createTentacle(ARM_THICK), health: 1, hitAt: -9, slamAt: 0, up: false };
     l.arm.object.visible = false;
     this.object.add(l.arm.object);
     return l;
