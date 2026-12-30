@@ -215,7 +215,7 @@ export class Sim {
       random: this.r,
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
-      freeUp: (c) => this.freeUp(c),
+      freeUp: (c) => { this.games.release(c); this.freeUp(c); },
       settle: (c) => this.place(c),
       offIsland: (c) => this.battleOnIsland && this.offIsland(c),
       revive: (dead) => this.revive(dead, CHAMPION_LANDS),

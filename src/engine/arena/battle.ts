@@ -15,7 +15,7 @@ import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fi
 import { describeFighter, findSpots, greeting, type Spot } from './report';
 import { circleAt, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
 import { Bouts } from './bouts';
-import { clearing, venueOf, type Venue, type Wild } from './venues';
+import { clearing, groundsAt, venueOf, type Venue, type Wild } from './venues';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
 
 /**
@@ -477,7 +477,8 @@ export class Arena {
         break;
       case 'gone': break;
       case 'leaving':
-        c.y = this.ground.heightAt(c.x, c.z) + 9 * Math.max(0, age - 0.4) ** 2;
+        // The next battle may have opened by now, and somewhere else.
+        c.y = (groundsAt(c.x, c.z) ?? this.ground).heightAt(c.x, c.z) + 9 * Math.max(0, age - 0.4) ** 2;
         if (age <= LEAVE_TAKES) break;
         this.enterStage(f, 'returning');
         this.host.settle(c);

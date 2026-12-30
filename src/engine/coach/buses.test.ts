@@ -139,3 +139,29 @@ it('brings somebody who entered while they were still on the way home from a bat
   expect(sim.games.stage).toBe('playing');
   for (const c of sim.characters) if (c.userId) expect(c.game, c.name).not.toBeNull();
 });
+
+it('lets a battle have people who are still on the bus home', () => {
+  const sim = new Sim({ seed: 4, residents: 16 }), names = Array.from({ length: 12 }, (_, i) => `V${i}`);
+  const say = (name: string, command: 'birth' | 'melee' | 'pull') => sim.hear({ userId: name, name, color: null, command })!;
+  for (const n of names) say(n, 'birth');
+  sim.schedule.bringForward('pull', sim.time + 1);
+  sim.tick(2);
+  for (const n of names) say(n, 'pull');
+  do sim.tick(0.5); while (sim.games.stage !== 'closed');
+  sim.tick(0.1);
+  expect(sim.schedule.bringForward('melee', sim.time + 0.1)).toBe(true);
+  sim.tick(0.3);
+  for (const n of names) say(n, 'melee');
+  // Long before the bus is back.
+  sim.schedule.open!.start = sim.time + 30;
+  expect(sim.characters.some((c) => c.game?.task === 'leaving')).toBe(true);
+  while (sim.arena.phase === 'entries') sim.tick(0.1);
+  expect(sim.arena.phase).toBe('lift-off');
+  while (sim.arena.phase !== 'closed') {
+    sim.tick(0.1);
+    for (const c of sim.characters) if (c.arena) {
+      expect(c.game, c.name).toBeNull();
+      expect(Number.isFinite(c.y), c.name).toBe(true);
+    }
+  }
+});

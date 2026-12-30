@@ -333,6 +333,15 @@ export class Games {
     this.host.revive([...new Set([...this.order, ...dead])].filter((c) => dead.has(c)));
   }
 
+  /** A battle wants somebody who is still on the way home from the last game. */
+  release(c: Character) {
+    const p = c.game;
+    if (!p) return;
+    if (p.lift) this.lift.bring(p);
+    this.letGo(p);
+    this.players = this.players.filter((o) => o !== p);
+  }
+
   private letGo(p: Player) {
     p.bus = p.lift = null;
     p.c.game = null;
