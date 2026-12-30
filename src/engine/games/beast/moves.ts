@@ -83,11 +83,11 @@ export const LIMB_R = 1.75;
 
 /** Room to stand on its back, best first: beside the lighthouse, by the boat, and right behind its head. */
 export const BACK = [
-  { x: 0, y: 12.95, z: 4 }, { x: 2.9, y: 12.85, z: 2.6 }, { x: -2.9, y: 12.8, z: 3 }, { x: 0.2, y: 14.2, z: 0.4 },
-  { x: 1.5, y: 12.75, z: 4.1 }, { x: -0.1, y: 14.25, z: -1.6 }, { x: 3.4, y: 13.1, z: 0.8 }, { x: -1.4, y: 12.8, z: 4.1 },
+  { x: 0, y: 13.3, z: 4 }, { x: 2.9, y: 13, z: 2.6 }, { x: -2.9, y: 13, z: 3 }, { x: 0.2, y: 14.2, z: 0.4 },
+  { x: 1.5, y: 13.05, z: 4.1 }, { x: -0.1, y: 14.25, z: -1.6 }, { x: 3.4, y: 13.25, z: 0.8 }, { x: -1.4, y: 13.05, z: 4.1 },
 ] as const;
 /** The top of its skull once it lies on the ground. */
-export const FALLEN_HEAD = { x: -0.55, y: 7.45, z: 6.4 };
+export const FALLEN_HEAD = { x: -1.3, y: 7.5, z: 6.4 };
 
 /** Does a train on the line run into one of its limbs here? */
 export const isOnTheRails = (z: number) => LIMBS.some((l) => Math.abs(z - l.z - RAIL_Z) < LIMB_R + 1.1);

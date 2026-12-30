@@ -37,8 +37,8 @@ export class Structure extends Fine {
   private big: number;
 
   /** `size` is how large the whole model is in metres: big trees get bigger leaves, and so fewer. */
-  constructor(lod: Lod, private made: Surfaces = {}, size = 4) {
-    super(lod);
+  constructor(lod: Lod, private made: Surfaces = {}, size = 4, skinned = false) {
+    super(lod, skinned);
     this.big = Math.min(2.4, Math.max(1, Math.sqrt(size / 5)));
   }
   override seg(n: number) { return this.lod === 0 ? Math.round(n * 1.4) : super.seg(n); }

@@ -590,11 +590,12 @@ Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everyth
 - Melted shapes are bigger than their parts, so put eyes and noses a little further out. One animal takes about half a second to make, so choose `cell` no finer than you need, and stay under about 25,000 triangles from close by.
 - Look at one with `sheet.animals([['cat', 'walk', 0.2, 0]])` or `sheet.guardDogs([['awake', 0.2]])` in the console of `/models.html`.
 
-### Ships and the kraken
+### Ships, the kraken and the beast
 
 - Ships are made with `Shipwright` (`src/models/ships/wright.ts`): what is made inside `along` has its grain from bow to stern. All six come from one drawing in `ship.ts`, with the sizes in `hulls.ts`, which the crews walk by. So change how a ship looks, but not where its decks are.
 - A ship is two shapes: the ship, and all its sails together. Single sails are only drawn while they are being set or furled. Ships of a kind share their shapes.
 - The kraken is a `Pelt` with bare skin. Its arms (`createTentacle`) are bent anew in every frame.
+- So is the giant beast (`src/models/beast/shape.ts`), with the island on its back made by a `Structure` that has bones. People stand on it (`BACK` and `FALLEN_HEAD` in `src/engine/games/beast/moves.ts`), and a test checks that their feet still touch it. Look at it with `sheet.beasts([['roar', 0.5]])`.
 - Look at them with `sheet.ships(['galleon', 'brig 2', 'kraken', 'arm'], { sails: 1 })` in the console of `/models.html`.
 
 ### The ground
