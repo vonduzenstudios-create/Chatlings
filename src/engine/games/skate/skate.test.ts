@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../../sim/sim';
-import { FINALISTS, outOf, POOL } from '../../skate/pool';
+import { FINALISTS, outOf, POOL, STAIRS } from '../../skate/pool';
 import { WON_FOR } from '../runner';
 import type { Skate } from './skate';
 
@@ -30,6 +30,8 @@ describe('the big shred', () => {
       for (const { kind } of game.spots) kinds.add(kind);
       if (!game.final.length && game.part !== 'wake' && game.part !== 'ready' && game.part !== 'drop') { expect(game.left).toBeLessThanOrEqual(left); left = game.left; }
       for (const r of game.riders) if (r.task === 'ride' && r.p.task === 'playing') expect(outOf(r.c.x, r.c.z)).toBeLessThan(POOL.r);
+      // From the foam they walk over the ground to the stairs, not through the air.
+      for (const { c, task } of game.riders) if (task === 'walk' && c.x > POOL.x + STAIRS.half) expect(outOf(c.x, c.z) < POOL.deck ? POOL.rim - c.y : c.y).toBeLessThan(1);
       expect(sim.time - began).toBeLessThan(200);
     }
     expect(sim.time - began).toBeGreaterThan(120);

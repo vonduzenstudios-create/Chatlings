@@ -413,6 +413,8 @@ export class Skate implements Game {
         if (time < r.until) break;
         this.set(r, 'walk');
         p.board = true;
+        // On foot again from here, not from where they last walked, which was up on the rim.
+        host.put(p, c.x, c.y, c.z);
         host.send(p, null, [{ ...LANDS, z: LANDS.z + between(random, -2, 2) }, ...upTo(r.home.a), round(r.home.a, r.home.r)], RUNS / c.walkSpeed);
         break;
       case 'walk':
