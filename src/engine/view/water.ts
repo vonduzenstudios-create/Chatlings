@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ISLAND } from '../arena/island';
-import { ROYALE } from '../arena/royale/land';
-import { FARHAVEN, SEA_LEVEL } from '../sea/charts';
+import { ISLAND, ISLAND_SHORE } from '../arena/island';
+import { ROYALE, ROYALE_SHORE } from '../arena/royale/land';
+import { FAR_SHORE, FARHAVEN, SEA_LEVEL } from '../sea/charts';
 import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
-import { WILDS } from '../wilds/land';
+import { WILDS, WILDS_SHORE } from '../wilds/land';
 import { ISLE } from '../sim/isle';
+import { SHORE_STEPS } from '../sim/shores';
 
 /**
  * The sea. The swell is in the shape of its surface, ripples and foam come from one small picture that repeats,
@@ -78,6 +79,15 @@ function coastPicture(): THREE.DataTexture {
   t.needsUpdate = true;
   return t;
 }
+/** The islands whose outlines the shader knows, in this order. */
+const SHORES = [ISLAND_SHORE, ROYALE_SHORE, WILDS_SHORE, FAR_SHORE];
+function shoresPicture(): THREE.DataTexture {
+  const t = new THREE.DataTexture(Uint16Array.from(SHORES.flatMap((s) => [...s.table]), (v) => THREE.DataUtils.toHalfFloat(v)), SHORE_STEPS, SHORES.length, THREE.RGFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.wrapS = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+}
 const OFF_COAST = /* glsl */ `
   uniform sampler2D coast;
   float offCoast(vec2 p) { return textureLod(coast, ((p - vec2(${g(CHART.x0)}, ${g(CHART.z0)})) / ${g(CELL)} + .5) / vec2(${g(CHART.w)}, ${g(CHART.d)}), 0.).r - ${g(DIPS)}; }`;
@@ -111,7 +121,7 @@ const FRAGMENT = /* glsl */ `
   /** The middle of the arena island, and how large it is. */
   uniform vec3 isle;
   uniform vec3 light, shallow, deep, sky, zenith, sunColor, sunDirection;
-  uniform sampler2D ripples;
+  uniform sampler2D ripples, shores;
   /** What floats: where, and the cosine and sine of its heading. Then half its length, half its width, its speed, and how much foam it makes. */
   uniform vec4 afloat[${MOST_AFLOAT}], hulls[${MOST_AFLOAT}];
   uniform int floating;
@@ -122,14 +132,14 @@ const FRAGMENT = /* glsl */ `
   ${OFF_COAST}
   ${WAVE}
 
-  /** How far out from an island with a wavy outline. shoreAt in arena/island.ts, royaleShoreAt, wildsShoreAt and farShoreAt repeat this. */
-  float offIsland(vec2 middle, float r) {
+  /** How far out from an island. The tables of sim/shores.ts are the rows of a picture. */
+  float offIsland(vec2 middle, float most, float row, float further) {
     vec2 off = spot.xz - middle;
     float d = length(off);
-    // Out at sea the outline doesn't matter, and nor does it in the middle of a large island.
-    if (d > r * 1.1 + 50.) return d - r * 1.1;
-    float way = atan(off.x, off.y);
-    return d - r * (1. + .05 * sin(3. * way + 1.) + .035 * sin(5. * way));
+    // Out at sea the outline doesn't matter.
+    if (d > most + 50.) return d - most;
+    vec2 shore = textureLod(shores, vec2(atan(off.x, off.y) / 6.2831853 + ${(0.5 / SHORE_STEPS).toFixed(7)}, (row + .5) / ${g(SHORES.length)}), 0.).rg;
+    return (d - shore.r - further) * shore.g;
   }
 
   /** Foam round one thing in the water, and behind it if it moves. */
@@ -166,12 +176,12 @@ const FRAGMENT = /* glsl */ `
     vec3 toEye = normalize(cameraPosition - spot);
 
     float out_ = offCoast(p);
-    out_ = min(out_, offIsland(isle.xy, isle.z * 1.015));
+    out_ = min(out_, offIsland(isle.xy, isle.z, 0., 4.));
     // Pools further inland are still water without any surf.
-    float inland = offIsland(vec2(${g(ROYALE.x)}, ${g(ROYALE.z)}), ${g(ROYALE.r * 1.015)});
+    float inland = offIsland(vec2(${g(ROYALE.x)}, ${g(ROYALE.z)}), ${g(ROYALE_SHORE.most)}, 1., 5.);
     float still = step(inland, -25.);
     out_ = min(out_, mix(inland, 5., still));
-    inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS.r * 1.015)});
+    inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS_SHORE.most)}, 2., 4.);
     still = max(still, step(inland, -25.));
     out_ = min(out_, inland < -25. ? 5. : inland);
     // The river in the canyon, which winds as in bendAt(), and runs out into the waves at both ends.
@@ -179,7 +189,7 @@ const FRAGMENT = /* glsl */ `
       float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
       if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(-428., -404., p.y) * smoothstep(52., 34., p.y)); out_ = max(out_, 4.); }
     }
-    out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FARHAVEN.r)}));
+    out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FAR_SHORE.most)}, 3., 0.));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});
 
     // Large, slow patches, so that it isn't one flat colour from high up.
@@ -247,13 +257,14 @@ export function seaMaterial(): THREE.ShaderMaterial {
     fog: true,
     transparent: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3(ISLAND.x, ISLAND.z, ISLAND.r) }, light: { value: C('#ffffff') },
+      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3(ISLAND.x, ISLAND.z, ISLAND_SHORE.most) }, light: { value: C('#ffffff') },
       shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') }, zenith: { value: C('#7fb8e0') },
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) }, floating: { value: 0 },
     }]),
   });
   sea.uniforms.ripples = { value: seaPicture() };
   sea.uniforms.coast = { value: coastPicture() };
+  sea.uniforms.shores = { value: shoresPicture() };
   sea.uniforms.afloat = { value: none() };
   sea.uniforms.hulls = { value: none() };
   return sea;

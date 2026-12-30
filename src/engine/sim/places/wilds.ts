@@ -145,8 +145,8 @@ function scenery(put: Tools['put']) {
 
   // Thickest round the glades and along the trails, where people see it from close by.
   for (const [biome, sows] of Object.entries(GROWS) as [BiomeId, readonly Sow[]][]) for (const [model, count, room, small, large] of sows) {
-    for (let tries = 0, n = 0; tries < count * 60 && n < count; tries++) {
-      const a = r() * TAU, d = CAMP.r + Math.sqrt(r()) * (WILDS.r * 0.86 - CAMP.r), x = WILDS.x + Math.sin(a) * d, z = WILDS.z + Math.cos(a) * d, scale = small + (large - small) * r() ** 1.6;
+    for (let tries = 0, n = 0; tries < count * 60 && n < count * 1.25; tries++) {
+      const a = r() * TAU, d = CAMP.r + Math.sqrt(r()) * (wildsShoreAt(a) * 0.86 - CAMP.r), x = WILDS.x + Math.sin(a) * d, z = WILDS.z + Math.cos(a) * d, scale = small + (large - small) * r() ** 1.6;
       if (biomeAt(x, z) !== biome) continue;
       const y = wildsHeight(x, z), k = room * Math.max(0.6, scale), near = roomAt(x, z);
       if (y < (model === 'mangrove' || model === 'reeds' ? 0 : 0.6) || r() > Math.max(0.12, 1 - near / 34) || steep(x, z) > (model === 'crystal_spire' || model === 'ice_spire' ? 1.1 : 0.7) || !free(x, z, k)) continue;

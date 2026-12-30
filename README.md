@@ -374,6 +374,8 @@ The mainland is an island. `src/engine/sim/coast.ts` has its outline: a list of 
 
 - `offCoast(x, z)` is how far out to sea a place is, below 0 on land, and `shoreAt(x)` where the water begins in front of the town. The height of the ground, its colours, the surf and the sound of the waves all go by them, so moving a point of the outline moves everything.
 - In front of the town, the harbour and Wallop Bay the water begins at exactly `SHORE_Z`, because the decks, piers and berths were built for that. For land further out, move the points round it, and keep the coast at least 15 m away from anything built. `coast.test.ts` checks that.
+- No island is round or square. The mainland has a great bay, a narrow neck for the bus road, and arms that reach far out. Keep it that way: when a place needs land, let the coast bulge out there rather than filling up a bay.
+- The other islands get their outlines from `src/engine/sim/shores.ts`: `shoreOf` takes a size and a list of arms, bulges and bays, each a direction, how far it goes and how wide it is. The ground, the trees and the shader of the sea read the same table. Things stand on those islands, so a bay may only go where there is room, and arms where there is open water.
 - Trees and rocks on the capes and along the cliffs are in `places/coastline.ts`. They grow only where nothing else is.
 
 Each place out of town, or with a plot of its own, is built by one function in `src/engine/sim/places/`:

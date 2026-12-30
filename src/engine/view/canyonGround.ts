@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ARCH, archTop, bendAt, CANYON, canyonHeight, footAt, LEDGES, OUTER, rimAt } from '../canyon/land';
 import { busRoadAt } from '../coach/roads';
-import { offCoast } from '../sim/coast';
+import { offCoast, sandAt } from '../sim/coast';
 import { groundHeight, noise, smooth } from '../sim/land';
 import { makeRng } from '../sim/rng';
 import { MADE, meadow } from './terrain';
@@ -19,11 +19,16 @@ const BANDS = ['#74403a', '#8a4634', '#a04b36', '#b8573a', '#e4b488', '#c2603c',
 const SAND = [C('#dd9a62'), C('#e8ad75'), C('#cd8651')], SCRUB = C('#a9a05c'), BANK = [C('#e9c795'), C('#d9b07b')], WET = C('#8d6b4c'), BED = C('#4b6a5c'), VARNISH = C('#5b332f');
 
 /** Points from the edge to the end of the land. There is a road in the east. */
-const WEST = 94, EAST = 62;
+const WEST = 142, EAST = 62;
+/** How far this ground reaches: the arm in the north and the foot in the south-west lie on it as well. */
+const REACH = { x0: -1376, z0: -924, z1: 218 };
 
 type P = [number, number, number];
 const HERE = new THREE.Color();
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Where the red land has given way to grass, from 0 to 1. */
+const greenAt = (x: number, z: number) => Math.max(smooth(OUTER.east(z) + 2, OUTER.east(z) + 26, x), smooth(-430, -490, z));
 
 /** The colour of the rock at a height, a little wavy, darker where water has run down. */
 function rockAt(to: THREE.Color, x: number, y: number, z: number) {
@@ -36,8 +41,8 @@ function rockAt(to: THREE.Color, x: number, y: number, z: number) {
 export function canyonGround(): THREE.BufferGeometry[] {
   const inside = (x: number, z: number) => z < OUTER.south(x) - OUTER.run && z > OUTER.north(x) + OUTER.run;
   const rows: number[] = [], far = (z: number) => Math.abs(z - CANYON.z);
-  for (let z = -446; z < 158; z += far(z) < 46 ? 1.6 : z > CANYON.z && z < 45 ? 2.6 : far(z) < 120 ? 3.4 : 3) rows.push(z);
-  rows.push(158);
+  for (let z = REACH.z0; z < REACH.z1; z += z < -446 ? 4 : z > 158 ? 4 : far(z) < 46 ? 1.6 : z > CANYON.z && z < 45 ? 2.6 : far(z) < 120 ? 3.4 : 3) rows.push(z);
+  rows.push(REACH.z1);
   const r = makeRng(91), color = new THREE.Color(), soft: P = [0, 1, 0];
 
   /** One row: where its points are, and how high. The cliffs are rough, but not right at the edge where people stand. */
@@ -57,7 +62,7 @@ export function canyonGround(): THREE.BufferGeometry[] {
           [o0, y0] = [o, y];
         });
       } else for (let i = 0; i < LEDGES.length + 8; i++) at(foot + (run * i) / (LEDGES.length + 7));
-      const x0 = middle + side * rim, x1 = side < 0 ? CANYON.x0 - 116 : CANYON.x1, n = side < 0 ? WEST : EAST;
+      const x0 = middle + side * rim, x1 = side < 0 ? REACH.x0 : CANYON.x1, n = side < 0 ? WEST : EAST;
       for (let k = 1; k <= n; k++) {
         const t = k / n, x = mix(x0, x1, t * 0.75 + t * t * 0.25);
         half.push([x, groundHeight(x, z) - (k === n ? 0.5 : 0), z]);
@@ -74,7 +79,7 @@ export function canyonGround(): THREE.BufferGeometry[] {
     const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     const l = Math.hypot(nx, ny, nz) || 1, up = ny / l;
     if (l < 1e-6) return;
-    const steep = up < 0.78, y = (a[1] + b[1] + c[1]) / 3, x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3, cliff = steep && (y > 0.6 || band !== undefined || Math.abs(x - CANYON.x - bendAt(z)) > 9) && (arch || band !== undefined || (x < OUTER.east(z) + 3 && !busRoadAt(x, z, 17))), ledge = !cliff && y > 4 && y < CANYON.top - 1 && !arch;
+    const y = (a[1] + b[1] + c[1]) / 3, x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3, own = x > OUTER.west(z) - 20 && z > -446, steep = up < (own ? 0.78 : 0.68), cliff = steep && (y > 0.6 || band !== undefined || Math.abs(x - CANYON.x - bendAt(z)) > 9) && (arch || band !== undefined || ((x < OUTER.east(z) + 3 || offCoast(x, z) > -26) && !busRoadAt(x, z, 17))), ledge = !cliff && own && y > 4 && y < CANYON.top - 1 && !arch;
     for (const p of [a, b, c]) {
       const n = noise(p[0] * 0.83 + p[2] * 0.31, p[2] * 1.07 - p[0] * 0.23), slow = noise(p[0] * 0.17, p[2] * 0.19);
       if (cliff && band !== undefined) color.copy(BANDS[band]).lerp(VARNISH, 0.4 * smooth(0.45, 0.85, noise(p[0] * 0.5 + p[2] * 0.7, p[2] * 0.5 + 9))).multiplyScalar(0.94 + 0.12 * noise(x * 3, z * 3 + y));
@@ -88,15 +93,16 @@ export function canyonGround(): THREE.BufferGeometry[] {
         if (ledge) color.lerp(rockAt(new THREE.Color(), x, y, z), 0.35);
         if (p[1] < 1.2 && Math.abs(x - CANYON.x - bendAt(z)) < 24) color.copy(BANK[0]).lerp(BANK[1], Math.abs(n)).lerp(WET, smooth(0.1, -0.5, p[1])).lerp(BED, smooth(-0.6, -1.6, p[1]));
         // Green hills in the east, where this land ends.
-        const green = smooth(OUTER.east(z) + 2, OUTER.east(z) + 26, x + n * 5);
-        if (green) color.lerp(meadow(HERE, p[0], p[2], p[1]), green);
+        // So does the arm in the north.
+        const green = greenAt(x + n * 5, z + n * 5);
+        if (green) color.lerp(meadow(HERE, p[0], p[2], p[1]), green).lerp(BANK[0], green * smooth(-11, -7, offCoast(p[0], p[2]) + n) * sandAt(p[0], p[2]));
       }
       positions.push(...p);
       colors.push(color.r, color.g, color.b);
       lies.push(0, cliff ? 0.28 : 0.95);
       stones.push(cliff ? 1 : ledge && p[0] < OUTER.east(z) + 2 ? 0.4 : 0);
       softs.push(...(cliff ? [0, 0, 0] : soft));
-      kinds.push(cliff ? MADE.strata : p[0] > OUTER.east(z) + 14 ? MADE.ground : MADE.sand);
+      kinds.push(cliff ? MADE.strata : greenAt(p[0], p[2]) > 0.5 ? MADE.ground : MADE.sand);
     }
   };
   const done = () => {

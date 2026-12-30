@@ -203,7 +203,7 @@ export interface Character {
 }
 
 /** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. */
-export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.z) || onLaughIsland(c.x, c.z);
+export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.x, c.z) || onLaughIsland(c.x, c.z);
 /** Taking part in an event, on the way back from it, or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null || c.fallen !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */

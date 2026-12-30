@@ -168,6 +168,8 @@ export class Arena {
   /** The part of the arena's floor that they fight on. The next battle gets another one. */
   field: Circle = { x: 0, z: 0, r: 40 };
   private cells: Fighter[][] = [];
+  /** Where somebody stands. Most of an island is empty, so only these are cleared again. */
+  private busy: number[] = [];
   /** Everything in the air. */
   private flights: Flight[] = [];
   private round = 0;
@@ -243,6 +245,7 @@ export class Arena {
     this.open = event;
     this.def = event.def as ArenaEvent;
     this.cells = Array.from({ length: this.ground.side ** 2 }, () => []);
+    this.busy = [];
     this.setPhase('entries');
     this.entrants = [];
     this.knockouts = [];
@@ -460,7 +463,9 @@ export class Arena {
         c.x = f.from.x + (f.to.x - f.from.x) * k;
         c.z = f.from.z + (f.to.z - f.from.z) * k;
         const land = this.ground.heightAt(f.to.x, f.to.z);
-        c.y = Math.max(this.ground.heightAt(c.x, c.z), land + (f.from.y - land) * (1 - k) ** 1.25);
+        const path = land + (f.from.y - land) * (1 - k) ** 1.25;
+        // Whoever came down on a cliff glides off it again, rather than dropping down its face.
+        c.y = Math.max(this.ground.heightAt(c.x, c.z), path, u < 1 && c.y <= f.from.y ? c.y - 45 * dt : path);
         f.pose = u < 1 ? 'glide' : 'stand';
         // Where they come down one by one, the last are still in the air when the first already fight.
         if (u >= 1 && this.phase === 'fight') this.enterStage(f, 'fighting');
@@ -498,6 +503,12 @@ export class Arena {
 
   // --- The island ---------------------------------------------------------
 
+  private clearCells() { for (const cell of this.busy) this.cells[cell].length = 0; this.busy.length = 0; }
+  private stands(f: Fighter) {
+    f.cell = this.ground.cellOf(f.c.x, f.c.z);
+    if (this.cells[f.cell].push(f) === 1) this.busy.push(f.cell);
+  }
+
   private drop() {
     const { random, time } = this.host;
     this.setPhase('drop');
@@ -513,7 +524,7 @@ export class Arena {
     this.flights = [];
     this.supplies = [];
     for (const { kind, x, z, yaw } of venue.weapons(random, field, n)) this.supply(kind, x, z, yaw, 0);
-    for (const list of this.cells) list.length = 0;
+    this.clearCells();
     this.bouts?.draw(this.fighting);
     for (const f of this.fighting) {
       const { c } = f;
@@ -531,7 +542,7 @@ export class Arena {
         f.cell = this.ground.cellOf(c.x, c.z);
         if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, open ? 1 : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
       }
-      this.cells[(f.cell = this.ground.cellOf(c.x, c.z))].push(f);
+      this.stands(f);
       // From the hatch, or as near to it as they can glide from.
       const out = gap(c, field), k = Math.min(1, Math.max(Math.min(0.3, HATCH / (out || 1)), 1 - GLIDES / (out || 1)));
       f.to = { x: c.x, z: c.z };
@@ -618,8 +629,8 @@ export class Arena {
   // --- Seeing each other --------------------------------------------------
 
   private sortIntoCells() {
-    for (const list of this.cells) list.length = 0;
-    for (const f of this.fighting) this.cells[(f.cell = this.ground.cellOf(f.c.x, f.c.z))].push(f);
+    this.clearCells();
+    for (const f of this.fighting) this.stands(f);
   }
 
   /** Everyone still fighting within some metres. */

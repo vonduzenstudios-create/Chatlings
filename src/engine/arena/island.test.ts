@@ -25,7 +25,7 @@ describe('the island', () => {
   });
 
   it('stands level under the ring, with dry ground everywhere', () => {
-    for (let a = 0; a < 6.28; a += 0.1) for (let d = 0; d < ISLAND.grass * 0.96; d += 4) {
+    for (let a = 0; a < 6.28; a += 0.1) for (let d = 0; d < ISLAND.shoreAt(a) * 0.77; d += 4) {
       const y = ISLAND.heightAt(ISLAND.x + Math.sin(a) * d, ISLAND.z + Math.cos(a) * d);
       if (d < FLOOR.level - 4) expect(y).toBeCloseTo(FLOOR.y, 1);
       else expect(y).toBeGreaterThan(0.2);

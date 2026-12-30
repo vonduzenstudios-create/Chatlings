@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../shared';
 import { HULLS, type ShipType } from '../../models/ships/hulls';
+import { shoreOf } from '../sim/shores';
 
 /**
  * Charts of the sea: the two harbours, the island overseas and the courses that ships sail between them.
@@ -28,13 +29,14 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far Farhaven's water's edge is from its middle, in a direction. The sea's shader in view/terrain.ts repeats this. */
-export const farShoreAt = (angle: number) => FARHAVEN.r * (1 + 0.05 * Math.sin(3 * angle + 1) + 0.035 * Math.sin(5 * angle));
+/** How far Farhaven's water's edge is from its middle, in a direction. The harbour in the south needs it where it is. Behind it the land runs out into a long horn. */
+export const FAR_SHORE = shoreOf(FARHAVEN.r, 0.4, [[2.1, 1.25, 0.3], [2.6, 0.3, 0.5], [3.6, 0.1, 0.4], [4.4, 0.55, 0.26]]);
+export const farShoreAt = FAR_SHORE.at;
 
 /** Height of the ground on Farhaven, or -Infinity away from it. */
 export function farHeight(x: number, z: number): number {
   const dx = x - FARHAVEN.x, dz = z - FARHAVEN.z, d = Math.hypot(dx, dz);
-  if (d > FARHAVEN.r * 1.5) return -Infinity;
+  if (d > FAR_SHORE.most * 1.5) return -Infinity;
   const k = d / farShoreAt(Math.atan2(dx, dz));
   // A green hill in the north, and level ground behind the harbour.
   const hill = 9 * (1 - smooth(4, 26, Math.hypot(dx + 6, dz + 20)));

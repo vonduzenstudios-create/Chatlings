@@ -68,8 +68,11 @@ const FLATS: Flat[] = [
 const PEAKS: [x: number, z: number, h: number, r: number][] = [
   [66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [-52, -262, 48, 80],
   [-124, -236, 34, 84], [214, -78, 19, 62], [-204, -152, 26, 78], [-226, -58, 20, 70],
-  // Behind the paint works.
-  [-478, -120, 66, 100], [-420, -262, 50, 96], [-330, -300, 38, 84],
+  // Between the paint works and the great bay behind them.
+  [-226, -204, 24, 52],
+  // On the arm in the north-east, on the long one in the north, on the foot in the south-west and south of the canyon.
+  [404, -330, 46, 100], [512, -330, 58, 108], [612, -230, 34, 74],
+  [-948, -480, 40, 92], [-972, -600, 46, 90], [-944, -720, 58, 100], [-836, -776, 78, 106], [-1074, 60, 34, 84], [-1190, 100, 30, 70], [-650, 90, 18, 52],
 ];
 
 const outside = (f: Flat, x: number, z: number) => f.r ? Math.max(0, Math.hypot(x - (f.x0 + f.x1) / 2, z - (f.z0 + f.z1) / 2) - f.r) : Math.hypot(Math.max(f.x0 - x, 0, x - f.x1), Math.max(f.z0 - z, 0, z - f.z1));
@@ -90,7 +93,7 @@ function mountains(x: number, z: number): number {
 }
 
 export function groundHeight(x: number, z: number): number {
-  if (inWilds(z)) return Math.max(-9, wildsHeight(x, z));
+  if (inWilds(x, z)) return Math.max(-9, wildsHeight(x, z));
   for (const g of GROUNDS) {
     const isle = g.heightAt(x, z);
     if (isle > -4) return isle;
