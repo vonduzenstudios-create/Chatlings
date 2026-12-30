@@ -4,24 +4,15 @@ import { Sculpt, type BoxOpts, type Lod, type V3 } from '../kit/sculpt';
 import { emptyShape, type Shape } from './mesh';
 import { TILE, type TileId } from './tiles';
 
-export interface SlabOpts extends BoxOpts {
-  /** Pushes the points about by this much, in metres, so that nothing is quite straight. */
-  worn?: number;
-  /** Cuts large faces into squares of this size, so that they can take shade and dents. */
-  cells?: number;
-  /** How round the edges are: 1 or 2 steps. */
-  round?: 1 | 2;
-  /** Leaves out the bottom, when nobody will ever see it. */
-  open?: boolean;
-}
+export type SlabOpts = BoxOpts;
 
 const wave = (x: number, y: number, z: number, k: number) => Math.sin(x * 5.1 + k) * Math.cos(y * 4.3 - k * 1.7) * 0.6 + Math.sin(z * 6.7 + y * 3.1 + k * 2.3) * 0.4;
 
 /** The game's own modelling kit, with surfaces from tiles.ts, properly rounded edges and a little wear. */
 export class Fine extends Sculpt {
-  private tile: TileId = TILE.none;
-  private place: number[] = [];
-  private face: number[] = [];
+  protected tile: TileId = TILE.none;
+  protected place: number[] = [];
+  protected face: number[] = [];
   private shift: V3 = [0, 0, 0];
   private turn: 0 | 1 | 2 = 1;
   private count = 0;
@@ -29,7 +20,7 @@ export class Fine extends Sculpt {
   constructor(lod: Lod = 0, skinned = false) { super(lod, skinned); }
 
   /** Everything made in `fn` has this surface. The grain runs along the longest side of a box, and up everything else. */
-  of(tile: TileId, fn: () => void) {
+  override of(tile: TileId, fn: () => void) {
     const was = this.tile;
     this.tile = tile;
     fn();
@@ -45,7 +36,8 @@ export class Fine extends Sculpt {
     // Turned so that the grain, which runs up the tile, follows the piece.
     const a = this.turn === 1 ? [x, y, z, nx, ny, nz] : this.turn === 0 ? [y, x, z, ny, nx, nz] : [x, z, y, nx, nz, ny];
     this.place.push(a[0] + this.shift[0], a[1] + this.shift[1], a[2] + this.shift[2], this.tile || this.tileFor(p));
-    this.face.push(a[3], a[4], a[5], 1);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    this.face.push(a[3] / l, a[4] / l, a[5] / l, 1);
     return i;
   }
 
@@ -131,7 +123,7 @@ export class Fine extends Sculpt {
   leaf(at: V3, out: V3, up: V3, lit: V3, long: number, wide: number, paint: Paint) {
     const s: V3 = [out[1] * up[2] - out[2] * up[1], out[2] * up[0] - out[0] * up[2], out[0] * up[1] - out[1] * up[0]];
     this.piece(paint, undefined, (p, rand) => {
-      const rows: [number, number, number][] = this.lod === 0 ? [[0, 0, 0], [0.36, 1, 0.1], [0.72, 0.74, 0.08], [1, 0, -0.06]] : [[0, 0, 0], [0.48, 1, 0.08], [1, 0, -0.04]];
+      const rows: [number, number, number][] = this.lod === 0 ? [[0, 0, 0], [0.36, 1, 0.1], [1, 0, -0.06]] : [[0, 0, 0], [0.48, 1, 0.08], [1, 0, -0.04]];
       const ids = rows.map(([t, w, lift]) => (!w ? [0] : this.lod === 0 ? [-1, 0, 1] : [-1, 1]).map((k) => {
         const e = (k * w * wide) / 2, l = lift * long + Math.abs(k) * w * wide * 0.16;
         const i = this.vert(at[0] + out[0] * t * long + s[0] * e + up[0] * l, at[1] + out[1] * t * long + s[1] * e + up[1] * l, at[2] + out[2] * t * long + s[2] * e + up[2] * l, lit[0] + s[0] * k * 0.25, lit[1] + s[1] * k * 0.25, lit[2] + s[2] * k * 0.25, p, rand);

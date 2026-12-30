@@ -7,6 +7,7 @@ import { BeastPose, BEAST_BONES, solve } from './beast/rig';
 import { poseOf } from './beast/clips';
 import { BEAST, MODELS, type BeastClip, type ModelId } from './catalogue';
 import { createFigure, createItem } from './figure';
+import { Glow } from './kit/paint';
 import { rng } from './kit/rng';
 import { Sculpt, type Lod } from './kit/sculpt';
 import { garment } from './fine/cloth';
@@ -43,6 +44,26 @@ describe('loot', () => {
   it('has an item for every model', () => {
     expect(Object.values(SHAPES).flatMap((s) => Object.keys(s)).filter((id) => !(id in ITEMS))).toEqual([]);
   });
+  it('never has too many triangles for a town full of them', () => {
+    for (const id of Object.keys(RECIPES) as ModelId[]) {
+      expect(buildModel(id, 0, 0).index!.count / 3, id).toBeLessThan(130_000);
+      expect(buildModel(id, 0, 1).index!.count / 3, id).toBeLessThan(25_000);
+    }
+  }, 60_000);
+
+  it('has the same windows lit from near and far', () => {
+    for (const id of ['house_1', 'house_2', 'townhouse_1', 'tavern', 'town_hall'] as const) {
+      const [near, street, far] = ([0, 1, 2] as const).map((lod) => {
+        const mat = buildModel(id, 0, lod).getAttribute('aMat'), seen = new Set<number>();
+        for (let i = 0; i < mat.count; i++) if (mat.getY(i) === Glow.window) seen.add(mat.getZ(i));
+        // 0 is a pane in a door that is made before the first window.
+        return [...seen].filter((n) => n).sort((a, b) => a - b);
+      });
+      expect(street, id).toEqual(near);
+      expect(far.every((n) => near.includes(n)), id).toBe(true);
+    }
+  });
+
   it('gets simpler with distance', () => {
     for (const [id, i] of items) {
       const [close, street, far] = ([0, 1, 2] as Lod[]).map((lod) => garment(id, SHAPES[i.slot][id]!, lod, i.slot));

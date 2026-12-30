@@ -1,6 +1,7 @@
 import { C, darker, Glow, lighter, lit, primary, pulse } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
+import { boughs } from './nature';
 
 /** What stands on Last Laugh Island, where the battle royale is fought. `v` picks one of a few shapes. */
 
@@ -139,6 +140,8 @@ export function snowFir(s: Sculpt, v: number) {
       s.at(0, y, 0, () => {
         s.cyl(0, 0, 0, w, 0.08, tall, [0x2f6a55, 0x3a7656, 0x2a5a50][v % 3], { seg: 9 });
         s.cyl(0, tall * 0.34, 0, w * 0.69, 0.05, tall * 0.7, 0xf0f6fa, { seg: 9 });
+        boughs(s, r, w * 1.05, tall, [0x3a7a62, 0x478a66, 0x356a5e][v % 3], 1);
+        s.at(0, tall * 0.34, 0, () => boughs(s, r, w * 0.86, tall * 0.6, 0xf0f6fa, 2));
       }, { ry: r() * 3, rz: (r() - 0.5) * 0.07 });
     }
   });
