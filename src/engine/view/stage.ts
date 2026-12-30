@@ -19,6 +19,7 @@ import { ForgeView } from './forge';
 import { GameViews } from './games';
 import { BEAT } from '../games/pull/field';
 import { STRANGERS } from '../sea/fight';
+import { NewLand } from './newLand';
 import { SeaView } from './sea';
 import { FightLight } from './fightLight';
 import { ProjectsView } from './projects';
@@ -79,6 +80,7 @@ export class Stage {
   private departed = new Departed();
   private games: GameViews;
   private sea = new SeaView();
+  private newLand: NewLand;
   private fightLight = new FightLight();
   /** Bodies of strangers such as pirates, by how far their id is past STRANGERS. */
   private strangers: Stage['figures'] = [];
@@ -105,12 +107,13 @@ export class Stage {
     this.stretchers = new Stretchers(models.field);
     this.woodland = new WoodlandView(models.field, this.celebration, world.trees);
     this.projects = new ProjectsView(models.field, this.celebration);
+    this.newLand = new NewLand(models.field, this.terrain.matte, this.terrain.sea);
     this.wildlife = new Wildlife(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
-    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.projects.object, this.departed.object);
+    this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.newLand.object, this.projects.object, this.departed.object);
     // Never seen. As long as it is here, the shader of these beams is kept.
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
@@ -185,6 +188,7 @@ export class Stage {
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.sea.update(dt, time, sea, people, others, this.sky.night);
+    this.newLand.update(dt, time, sea.explore, people);
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
     this.audience.update(dt);

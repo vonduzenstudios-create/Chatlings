@@ -38,7 +38,8 @@ export class SeaSounds {
       stages.set(ship.id, ship.stage);
       const changed = news && this.stages.has(ship.id) && this.stages.get(ship.id) !== ship.stage;
       if (changed && (ship.stage === 'leaving' || ship.stage === 'leaving-far')) town.at(scene, 'shipBell', middle, 0.4, 22);
-      if (changed && ship.stage === 'crossing') town.at(scene, 'sail', middle, 0.5, 20);
+      if (changed && (ship.stage === 'crossing' || ship.stage === 'venturing')) town.at(scene, 'sail', middle, 0.5, 20);
+      if (changed && ship.stage === 'nearing') { town.at(scene, 'shipBell', middle, 0.5, REACH); town.at(scene, 'cheer', middle, 0.4, REACH, 0.8); }
       if (ship.motion.leg === 'slide') {
         if (passed(ship.motion.at)) town.at(scene, 'slipway', middle, 0.7, REACH);
         if (passed(ship.motion.at + INTO_WATER)) {

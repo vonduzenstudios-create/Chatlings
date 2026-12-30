@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bowlAt, bowlEdge, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Bulk } from '../arena/island';
 import { groundsAt } from '../arena/venues';
+import { landAt } from '../explore/continents';
 import { groundHeight } from '../view/terrain';
 import { groundBelow } from '../sim/land';
 
@@ -63,7 +64,7 @@ export class ElbowRoom {
   /** On land with cliffs: closer to what it looks at, if the ground gets in the way. False if there is hardly any room left. */
   private inFrontOfCliffs(eye: THREE.Vector3, at: THREE.Vector3, fresh: boolean, dt: number): boolean {
     const far = eye.distanceTo(at);
-    if (far > 45 || !groundsAt(eye.x, eye.z)?.cliffs) { this.arm = 1; return true; }
+    if (far > 45 || !(groundsAt(eye.x, eye.z)?.cliffs || landAt(eye.x, eye.z))) { this.arm = 1; return true; }
     const steps = Math.ceil(far / 0.9), low = Math.max(at.y, groundHeight(at.x, at.z) + 0.6);
     let free = 1;
     for (let k = 1; k <= steps; k++) {

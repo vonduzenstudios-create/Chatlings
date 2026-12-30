@@ -11,13 +11,13 @@ import { biomeAt, CAMP, GLADES, HORNS, VOLCANO, WILDS, wildsShoreAt } from '../w
 const C = (hex: string) => new THREE.Color(hex);
 const set = (...hex: string[]) => hex.map(C);
 
-interface Dress {
+export interface Dress {
   /** The ground in three shades, the cliffs in layers, and the trodden floor of a glade. */
   ground: THREE.Color[]; layers: THREE.Color[]; glade: THREE.Color[];
   /** How much of it is grass, and how well snow stays on it. */
   lie: readonly [number, number];
 }
-const DRESS: Record<BiomeId, Dress> = {
+export const DRESS: Record<BiomeId, Dress> = {
   mumblewood: { ground: set('#3f8f6a', '#56a878', '#2f7560'), layers: set('#6b5f86', '#7c7097', '#5a5075', '#8d82a6'), glade: set('#7fc48a', '#96d79a', '#6bb27c'), lie: [0.7, 1.2] },
   brrrlands: { ground: set('#e4eff6', '#f6fafd', '#c9deee'), layers: set('#7f93a6', '#94a8ba', '#6c8195', '#a9bfd2'), glade: set('#bfe3f2', '#d6f0f9', '#a8d4e8'), lie: [0, 1] },
   grumble: { ground: set('#5b4a4c', '#6c5655', '#463a40'), layers: set('#3a3036', '#4b3d40', '#2c262c', '#5c4642'), glade: set('#8a6257', '#9c7163', '#75524b'), lie: [0, 0.22] },

@@ -3,6 +3,7 @@ import type { Vec3 } from '../../shared';
 import { type Hull, HULLS, type ShipType } from '../../models/ships/hulls';
 import { type ArmAct, armLine, armRadius, headAt } from '../sea/arms';
 import { type Attitude, fromWorld, onShip, SEA_LEVEL, SLIP } from '../sea/charts';
+import { landAt } from '../explore/continents';
 import { attitudeById, type FightStatus, PIRATE_SHIP, sideBySide } from '../sea/fight';
 import type { Scene, SeaStatus } from '../sea/sea';
 import { attitudeOf, SINKS_IN } from '../sea/ships';
@@ -44,6 +45,9 @@ const SAILING: Record<string, Move> = {
   'sail-bow': { from: V(0.55, 0.13, 1.25), to: V(-0.2, 0.2, 1.4), at: V(0, 0.32, 0) },
   'sail-above': { from: V(0.35, 1.05, 0.95), to: V(-0.3, 0.9, 1.05), at: V(0, 0.05, 0) },
 };
+const LAND_HO: Move = { from: V(0.75, 0.42, -1.75), to: V(0.35, 0.72, -1.5), at: V(-0.05, 0.22, 1.5), and: V(0, 0.2, 3), fov: 44, seconds: 11 };
+const HORIZON: Move = { from: V(0.9, 0.3, -1.1), to: V(0.6, 1.6, -2.6), at: V(0, 0.25, 0.4), and: V(0, 0.3, 2), fov: 48, seconds: 9 };
+const OVERBOARD: Move = { from: V(1.55, 0.5, 0.9), to: V(1.7, 0.6, 0.1), at: V(0.45, 0.02, 0), fov: 46, seconds: 10 };
 const LEAVING: Move = { from: V(-0.75, 0.3, 1.3), to: V(-1.1, 0.45, 0.9), at: V(0, 0.2, 0) };
 
 /** In a fight, `x` is towards the side that the enemy is on. */
@@ -83,7 +87,7 @@ function sailing(chart: Chart, id: number, fov: number, where: (t: number, type:
       }
       put(out.eye, onShip(ship, eye));
       put(out.at, onShip(ship, at));
-      out.eye.y = Math.max(out.eye.y, SEA_LEVEL + 1.1);
+      out.eye.y = Math.max(out.eye.y, SEA_LEVEL + 1.1, (landAt(out.eye.x, out.eye.z)?.heightAt(out.eye.x, out.eye.z) ?? -9) + 1.6);
       out.fov = fov;
     },
   };
@@ -176,7 +180,7 @@ export function sailRig(s: Surroundings, chart: Chart, id: number, not = ''): { 
 }
 
 /** What a moment on the water looks like from outside. Null for those that belong to a fight. */
-export function sceneRig(chart: Chart, id: number, what: Scene): { rig: Rig; seconds: number } | null {
+export function sceneRig(s: Surroundings, chart: Chart, id: number, what: Scene): { rig: Rig; seconds: number } | null {
   const ship = steady(chart, id);
   if (!ship) return null;
   if (what === 'launch') {
@@ -197,6 +201,10 @@ export function sceneRig(chart: Chart, id: number, what: Scene): { rig: Rig; sec
       },
     };
   }
+  // Over the stern and past the masts, to what lies ahead.
+  if (what === 'land-ho' || what === 'horizon') return moving(chart, id, what === 'horizon' ? HORIZON : LAND_HO, sunnySide(s, ship.at));
+  // From above the beach, as they come swimming.
+  if (what === 'overboard') { const { x, z } = onShip(ship.at, V(40, 0, 0)); return moving(chart, id, OVERBOARD, landAt(x, z)?.off(x, z)! < 0 ? 1 : -1); }
   // Leaving backwards and coming in are both best seen from ahead of the bow, on the side of the open water.
   if (what === 'departure' || what === 'arrival') return moving(chart, id, LEAVING, Math.sin(ship.at.yaw) >= 0 ? 1 : -1, 9);
   return null;

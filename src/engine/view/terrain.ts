@@ -604,6 +604,8 @@ export interface Terrain {
   object: THREE.Object3D;
   sea: THREE.ShaderMaterial;
   ground: GroundUniforms;
+  /** What most of the ground is drawn with. */
+  matte: THREE.Material;
   /** Before drawing each camera: the sea goes on to the horizon from wherever it is. */
   follow(camera: THREE.Camera): void;
 }
@@ -860,5 +862,5 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
   object.add(farhaven);
   const sheet = seaSheet(sea);
   object.add(sheet.object);
-  return { object, sea, ground: uniforms, follow: sheet.follow };
+  return { object, sea, ground: uniforms, matte, follow: sheet.follow };
 }

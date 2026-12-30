@@ -3,7 +3,8 @@ import { HULLS, type ShipType } from '../../models/ships/hulls';
 import type { Character } from '../sim/character';
 import type { Packs } from '../sim/packs';
 import { between, type Rng } from '../sim/rng';
-import { type Attitude, BERTHS, berthAt, courseOf, FARHAVEN, FARHAVEN_NAME, farHeight, fromWorld, type Leg, mirrored, onShip, type Port, QUAY } from './charts';
+import { type Attitude, BERTHS, berthAt, courseOf, FARHAVEN, FARHAVEN_NAME, farHeight, fromWorld, type Leg, mirrored, onShip, type Port, QUAY, SEA_LEVEL } from './charts';
+import { Expeditions, type ExploreStatus, MOST_EXPLORERS, type Look, type SavedMap } from '../explore/expedition';
 import { drift, type Fight, type FightStatus, pirateAttitude } from './fight';
 import { KrakenFight } from './kraken';
 import { PirateFight } from './pirates';
@@ -14,12 +15,15 @@ import { Yard, type SavedYard, type YardStatus } from './yard';
 /**
  * Everything that happens on the water. People sign on in the harbour, and whoever goes together is a crew: they sail to Farhaven,
  * sell their packs there and come home. On the way out pirates or a sea beast may turn up, and then the crew fights as one party.
+ * Explorers leave from the same harbour, on the same ships, for lands that nobody has seen yet: see explore/expedition.ts.
  */
 
 /** Seconds that a ship waits for more people, at least and at most. */
 const CALLS: [number, number] = [22, 78];
 /** Residents help out until a crew is about this large: for players, and when they go by themselves. */
 const FEWEST = 8, AMONG_THEMSELVES = 5;
+/** The same for explorers, who never go without a player. */
+const EXPLORERS = 6;
 /** How likely trouble is on the way out, and how far along it waits, in metres. */
 const TROUBLE = 0.75, TROUBLE_AT: [number, number] = [135, 190];
 /** A beast only comes for a ship that is worth it. */
@@ -57,34 +61,37 @@ export interface SeaTown {
   /** A line on the ticker that is about a ship, or about pirates. */
   announce(name: string, text: string, priority: number): void;
   note(c: Character, text: string): void;
-  moment(m: { kind: 'ship'; score: number; subjects: number[]; caption: string; place: string; title?: { text: string; note: string }; ship: { id: number; what: Scene } }): void;
+  moment(m: { score: number; subjects: number[]; caption: string; place: string; title?: { text: string; note: string } } & ({ kind: 'ship'; ship: { id: number; what: Scene } } | { kind: 'explore'; look: Look })): void;
   /** Breaks off whatever somebody is caught up in and gives their spot to the next. */
   freeUp(c: Character): void;
   put(c: Character, x: number, y: number, z: number, heading: number): void;
   resume(c: Character): void;
   /** Sends a resident with nothing better to do to the harbour. */
-  volunteer(near: number): boolean;
+  volunteer(near: number, activity: 'sail' | 'explore'): boolean;
   /** Two people like each other a little more. */
   befriend(a: Character, b: Character): void;
 }
 
 /** What there is to see of a ship when the cameras are called to it. */
-export type Scene = 'launch' | 'departure' | 'trouble' | 'arrival' | 'won' | 'robbed' | 'sunk';
+export type Scene = 'horizon' | 'land-ho' | 'overboard' | 'launch' | 'departure' | 'trouble' | 'arrival' | 'won' | 'robbed' | 'sunk';
 
+export interface VesselStatus extends ShipStatus { stage: Ship['stage']; crew: number; captain: string | null }
 export interface SeaStatus {
-  ships: (ShipStatus & { stage: Ship['stage']; crew: number; captain: string | null })[];
+  ships: VesselStatus[];
   yard: YardStatus;
   fight: FightStatus | null;
+  explore: ExploreStatus;
 }
 
 /** What is kept of the fleet while the town is off. Ships at sea are back in the harbour when it opens again. */
-export interface SavedFleet { ships: { name: string; type: ShipType }[]; yard: SavedYard }
+export interface SavedFleet { ships: { name: string; type: ShipType }[]; yard: SavedYard; /** What explorers have found. */ map?: SavedMap }
 
 const OLD_TUB = 'The Old Tub';
 
 export class Sea {
   readonly ships: Ship[] = [];
   readonly yard: Yard;
+  readonly expeditions: Expeditions;
   fight: Fight | null = null;
   /** For trying things out: what every ship meets on its way from now on, instead of leaving it to luck. */
   expects: 'pirates' | 'kraken' | 'nothing' | null = null;
@@ -99,6 +106,15 @@ export class Sea {
 
   constructor(private town: SeaTown) {
     this.yard = new Yard(town);
+    this.expeditions = new Expeditions({
+      town,
+      go: (ship, leg, cruise = SPEEDS.sail) => this.go(ship, leg, cruise),
+      setStage: (ship, stage) => this.setStage(ship, stage),
+      walk: (s, speed, dt) => this.walk(s, speed, dt),
+      takePost: (s) => this.takePost(s),
+      attitude: (ship) => this.attitude(ship),
+      bringHome: (ship) => this.cross(ship, 'homeward'),
+    });
     this.add(OLD_TUB, 'tub', 0);
     this.add('The Salty Biscuit', 'sloop', 1);
     this.yard.begin(this.ships.map((s) => s.type), 0);
@@ -107,7 +123,7 @@ export class Sea {
   private add(name: string, type: ShipType, berth: number, leg: Leg = 'sail-home'): Ship {
     const motion = order(leg, type, berth, this.town.time, SPEEDS.sail);
     if (leg === 'sail-home') motion.s = motion.to;
-    const ship: Ship = { id: this.nextId++, name, type, motion, sunkAt: null, stage: 'moored', since: this.town.time, crew: [], captain: null, trouble: null, fought: false, retires: false };
+    const ship: Ship = { id: this.nextId++, name, type, motion, sunkAt: null, stage: 'moored', since: this.town.time, crew: [], captain: null, trouble: null, fought: false, retires: false, explores: false };
     this.ships.push(ship);
     return ship;
   }
@@ -134,8 +150,8 @@ export class Sea {
     const learns = time >= this.learnsAt;
     if (learns) this.learnsAt = time + 2;
     for (const ship of [...this.ships]) {
-      this.sail(ship);
-      if (learns) for (const { c } of ship.crew) this.town.gain(c, 'Sailing', 2 / 60);
+      this.sail(ship, dt);
+      if (learns) for (const { c } of ship.crew) this.town.gain(c, ship.explores ? 'Exploring' : 'Sailing', 2 / 60);
     }
     if (this.fight) this.battle(dt);
     for (const ship of this.ships) for (const s of ship.crew) {
@@ -168,39 +184,48 @@ export class Sea {
   // --- The harbour ---------------------------------------------------------
 
   /** Everyone who stands in the harbour and wants to go. */
-  private waiting(): Character[] {
-    return this.town.characters.filter((c) => c.activity === 'sail' && c.phase === 'doing' && c.spot?.place === 'harbour' && !c.voyage && !c.arena && !c.game && !c.brawl && !c.show && !c.asleep && !c.social);
+  private waiting(activity: 'sail' | 'explore'): Character[] {
+    return this.town.characters.filter((c) => c.activity === activity && c.phase === 'doing' && c.spot?.place === 'harbour' && !c.voyage && !c.arena && !c.game && !c.brawl && !c.show && !c.asleep && !c.social);
   }
 
   private harbour() {
-    const { town } = this, { time } = town;
-    const waiting = this.waiting();
-    const calling = this.ships.find((s) => s.stage === 'calling');
+    this.muster('sail');
+    if (!this.expeditions.isOut) this.muster('explore');
+  }
+
+  /** Gets a ship ready for those who want to sail to Farhaven, or for those who want to go further than that. */
+  private muster(activity: 'sail' | 'explore') {
+    const { town } = this, { time } = town, explores = activity === 'explore';
+    const all = this.waiting(activity), waiting = explores && !all.some((c) => c.userId) ? [] : all;
+    const calling = this.ships.find((s) => s.stage === 'calling' && s.explores === explores);
+    // Residents go along, but never by themselves. Explorers go out one ship at a time, from when they climb aboard.
+    if (explores && this.ships.some((s) => s.explores && s.crew.length)) return;
     if (!calling) {
       if (!waiting.length) return;
-      const fewest = waiting.some((c) => c.userId) ? FEWEST : AMONG_THEMSELVES;
+      const fewest = explores ? EXPLORERS : waiting.some((c) => c.userId) ? FEWEST : AMONG_THEMSELVES;
       // Residents don't all go to sea at once, or the town would be empty.
-      if (fewest < FEWEST && this.ships.some((s) => s.crew.length)) return;
+      if (!explores && fewest < FEWEST && this.ships.some((s) => s.crew.length)) return;
       // The smallest ship that they all fit on, or else the largest one there.
       const free = this.ships.filter((s) => s.stage === 'moored' && !s.retires).sort((a, b) => room(a) - room(b));
-      const coming = waiting.length + this.onTheWay(), ship = free.find((s) => room(s) >= Math.max(coming, fewest) + 2) ?? free.at(-1);
+      const coming = waiting.length + this.onTheWay(activity), ship = free.find((s) => room(s) >= Math.max(coming, fewest) + 2) ?? free.at(-1);
       if (!ship) return;
+      ship.explores = explores;
       this.setStage(ship, 'calling');
-      for (let n = coming; n < Math.min(fewest, room(ship)) && town.volunteer(CALLS[1] - 3); n++);
+      for (let n = coming; n < Math.min(fewest, room(ship)) && town.volunteer(CALLS[1] - 3, activity); n++);
       return;
     }
     const age = time - calling.since;
     if (!waiting.length) return void (age > CALLS[1] && this.setStage(calling, 'moored'));
-    const full = waiting.length >= room(calling);
-    if (!full && (age < CALLS[0] || (this.onTheWay() > 0 && age < CALLS[1]))) return;
+    const full = waiting.length >= (explores ? MOST_EXPLORERS : room(calling));
+    if (!full && (age < CALLS[0] || (this.onTheWay(activity) > 0 && age < CALLS[1]))) return;
     // Players first, then whoever has something to sell.
     waiting.sort((a, b) => Number(!!b.userId) - Number(!!a.userId) || Number(!!b.pack) - Number(!!a.pack) || a.id - b.id);
     // A crowd that no fleet could carry still gets to go: they sit closer together below.
-    const most = Math.max(room(calling), calling.type === 'galleon' ? Math.ceil(waiting.length / 3) : 0);
+    const most = explores ? MOST_EXPLORERS : Math.max(room(calling), calling.type === 'galleon' ? Math.ceil(waiting.length / 3) : 0);
     this.board(calling, waiting.slice(0, most));
   }
 
-  private onTheWay() { return this.town.characters.reduce((n, c) => n + Number(c.activity === 'sail' && !c.voyage && (c.phase === 'going' ? c.spot?.place === 'harbour' && !c.asleep && !c.game && !c.arena : c.spot?.place === 'depot')), 0); }
+  private onTheWay(activity: 'sail' | 'explore') { return this.town.characters.reduce((n, c) => n + Number(c.activity === activity && !c.voyage && (c.phase === 'going' ? c.spot?.place === 'harbour' && !c.asleep && !c.game && !c.arena : c.spot?.place === 'depot')), 0); }
 
   /** The crew comes aboard: the best sailor takes the wheel, and those there is no room for on deck go below. */
   private board(ship: Ship, crew: Character[]) {
@@ -242,13 +267,13 @@ export class Sea {
   private free(port: Port, ship: Ship) { if (this.locks[port] === ship.id) this.locks[port] = null; }
 
   /** Out to sea. It stops short of the other harbour until that one is clear. */
-  private cross(ship: Ship, leg: 'sail-out' | 'sail-home') {
+  private cross(ship: Ship, leg: 'sail-out' | 'sail-home' | 'homeward') {
     this.go(ship, leg, SPEEDS.sail);
     ship.motion.to = holdAt(leg, ship);
     this.setStage(ship, leg === 'sail-out' ? 'crossing' : 'returning');
   }
 
-  private sail(ship: Ship) {
+  private sail(ship: Ship, dt: number) {
     const { town } = this, { time } = town, { motion } = ship;
     const age = time - ship.since, there = travel(motion, time), arrived = there.s >= motion.to - 0.02;
     const all = (task: Task[]) => ship.crew.every((s) => task.includes(s.task));
@@ -273,9 +298,17 @@ export class Sea {
         break;
       case 'leaving':
         if (!arrived) break;
+        if (ship.explores) { ship.fought = false; this.expeditions.leave(ship); break; }
         this.cross(ship, 'sail-out');
         ship.fought = false;
         ship.trouble = ship.crew.length && (this.expects ? this.expects !== 'nothing' : town.random() < TROUBLE) ? between(town.random, ...TROUBLE_AT) : null;
+        break;
+      case 'venturing':
+        if (there.s > CLEAR) this.free('home', ship);
+        this.expeditions.sail(ship, arrived, dt);
+        break;
+      case 'open-sea': case 'nearing': case 'anchored': case 'departing':
+        this.expeditions.sail(ship, arrived, dt);
         break;
       case 'crossing': case 'returning': {
         const out = ship.stage === 'crossing', from = out ? 'home' : 'far', to = out ? 'far' : 'home';
@@ -331,11 +364,12 @@ export class Sea {
   private depart(ship: Ship) {
     const { town } = this, n = ship.crew.length, packs = ship.crew.filter((s) => s.c.pack).length;
     const cargo = packs ? ` and ${packs} ${packs === 1 ? 'pack' : 'packs'}` : '';
-    town.announce(ship.name, `sets sail for ${FARHAVEN_NAME} with ${n} aboard${cargo}`, PRIORITY.milestone);
+    const goal = ship.explores ? 'the edge of the map' : FARHAVEN_NAME;
+    town.announce(ship.name, `sets sail for ${goal} with ${n} aboard${ship.explores ? '' : cargo}`, PRIORITY.milestone);
     const players = ship.crew.filter((s) => s.c.userId).length;
     town.moment({
       kind: 'ship', score: 46 + Math.min(20, players * 5) + Math.min(8, n / 4), subjects: ship.crew.slice(0, 5).map((s) => s.c.id), place: 'The harbour',
-      caption: `${ship.name} sets sail for ${FARHAVEN_NAME} with ${ship.captain!.name} at the wheel`, ship: { id: ship.id, what: 'departure' },
+      caption: `${ship.name} sets sail for ${goal} with ${ship.captain!.name} at the wheel`, ship: { id: ship.id, what: 'departure' },
     });
   }
 
@@ -398,10 +432,10 @@ export class Sea {
   private ashore(s: Sailor) {
     const { town } = this, { c, ship } = s;
     if (s.aboard) Object.assign(s, { aboard: false, x: berthAt('home', ship.motion.berth, ship.type).jetty, y: JETTY_Y, z: QUAY.z1 - 2 });
-    const pay = WAGES + (ship.fought ? DANGER_MONEY : 0);
+    const pay = WAGES + (ship.fought ? DANGER_MONEY : 0), from = ship.explores ? 'beyond the map' : FARHAVEN_NAME;
     c.coins += pay;
     town.earn(c, VOYAGE_XP);
-    if (c.userId) town.emit(PRIORITY.progress, 'sail', [c], `came home from ${FARHAVEN_NAME} on ${ship.name} with ${pay} coins for the voyage`, { group: 'voyage', plural: `came home from ${FARHAVEN_NAME}` });
+    if (c.userId) town.emit(PRIORITY.progress, 'sail', [c], `came home from ${from} on ${ship.name}${ship.explores ? '' : ` with ${pay} coins for the voyage`}`, { group: `voyage ${from}`, plural: `came home from ${from}` });
     this.leave(s);
     town.resume(c);
   }
@@ -436,7 +470,7 @@ export class Sea {
       s.pose = time < c.cheerUntil || (waves && Math.sin(time * 1.3 + c.id * 2.7) > 0.2) ? 'cheer' : 'stand';
       return;
     }
-    if (s.task === 'below' || time < s.since) return;
+    if (s.task === 'below' || s.task === 'exploring' || time < s.since) return;
     if (s.task === 'selling') {
       s.pose = c.pack ? 'sell' : 'cheer';
       if (time < c.doingUntil) return;
@@ -449,6 +483,12 @@ export class Sea {
       const back = this.offShip(ship, postsOf(ship.type)[s.post] ?? hatchOf(HULLS[ship.type]), 'far', c.id, []).reverse();
       // The other way round, and to their own post at the end of it.
       s.way = [...back, { p: postsOf(ship.type)[s.post] ?? hatchOf(HULLS[ship.type]), aboard: true }];
+      return;
+    }
+    if (ship.stage === 'anchored') {
+      if (this.expeditions.wade(s, dt)) return;
+      if (s.task !== 'landing') return this.takePost(s);
+      Object.assign(s, { task: 'exploring', since: time });
       return;
     }
     s.visible = true;
@@ -580,12 +620,12 @@ export class Sea {
         if (s.aboard) {
           // Off the nearest side, and away from the ship.
           const a = attitudeOf(s.ship, time), side = Math.sign(s.x) || 1, p = onShip(a, { ...s, x: side * (HULLS[s.ship.type].beam / 2 + 1) });
-          Object.assign(s, { aboard: false, x: p.x, y: -0.5, z: p.z, yaw: a.yaw + (side * Math.PI) / 2 + between(town.random, -0.6, 0.6), visible: true });
+          Object.assign(s, { aboard: false, x: p.x, y: SEA_LEVEL - 1.15, z: p.z, yaw: a.yaw + (side * Math.PI) / 2 + between(town.random, -0.6, 0.6), visible: true });
         }
         s.speed = 1.5;
         s.x += Math.sin(s.yaw) * s.speed * dt;
         s.z += Math.cos(s.yaw) * s.speed * dt;
-        s.y = -0.5;
+        s.y = SEA_LEVEL - 1.15;
         s.pose = 'swim';
         if (age < SWIMS) return;
         Object.assign(s, { task: 'washed-up', since: time + between(town.random, 0, 6), x: between(town.random, 28, 62), z: between(town.random, 49.5, 51.5), yaw: between(town.random, 0, 6.28), visible: false });
@@ -658,16 +698,18 @@ export class Sea {
   status(): SeaStatus {
     return {
       ships: this.ships.map(({ id, name, type, motion, sunkAt, stage, crew, captain }) => ({ id, name, type, motion, sunkAt, stage, crew: crew.length, captain: captain?.name ?? null })),
-      yard: this.yard.status, fight: this.fight?.status() ?? null,
+      yard: this.yard.status, fight: this.fight?.status() ?? null, explore: this.expeditions.status(),
     };
   }
 
   /** Changes with whatever has to be on screen at once. */
-  urgentKey(): string { return this.ships.map((s) => `${s.id}${s.stage}${s.motion.at}`).join() + (this.fight?.urgentKey() ?? ''); }
+  urgentKey(): string { return this.ships.map((s) => `${s.id}${s.stage}${s.motion.at}`).join() + (this.fight?.urgentKey() ?? '') + this.expeditions.status().regions; }
 
-  placeOf({ task, ship }: Sailor): string {
+  placeOf({ task, ship, c, aboard }: Sailor): string {
     if (task === 'washed-up' || task === 'getting-up') return 'The beach';
     if (ship.stage === 'boarding' || ship.stage === 'ready' || ship.stage === 'unloading') return 'The harbour';
+    if (ship.stage === 'anchored' && !aboard) return this.expeditions.regionAt(c.x, c.z) ?? 'In the mist';
+    if (BEYOND.has(ship.stage)) return 'Beyond the map';
     return ship.stage === 'trading' || ship.stage === 'ready-home' ? FARHAVEN_NAME : 'At sea';
   }
 
@@ -677,6 +719,14 @@ export class Sea {
     if (task === 'swimming') return 'swimming for the shore';
     if (task === 'washed-up' || task === 'getting-up') return 'washed up on the beach';
     if (this.fight?.ship === ship && !this.fight.released) return this.fight.describe(s);
+    if (ship.explores && BEYOND.has(ship.stage)) {
+      const { goal } = this.expeditions, mark = this.expeditions.landmarkFor(s);
+      if (task === 'landing') return `swimming ashore in ${goal}`;
+      if (task === 'returning') return `on the way back to ${name}`;
+      if (task === 'exploring') return mark ? `looking at ${mark.text}` : this.expeditions.isGoingBack(s) ? `heading back to ${name}` : `exploring ${goal}`;
+      if (ship.stage === 'anchored') return `waiting for the others on ${name}`;
+      return ship.stage === 'departing' ? `leaving ${goal} on ${name}` : `sailing to ${goal} on ${name}`;
+    }
     switch (task) {
       case 'boarding': if (ship.stage === 'boarding') return `climbing aboard ${name}`; break;
       case 'landing': return `carrying ${c.pack ? aPack(c.pack.goods) : 'a pack'} ashore in ${FARHAVEN_NAME}`;
@@ -685,27 +735,29 @@ export class Sea {
       case 'leaving': return `coming home on ${name}`;
     }
     const home = ship.stage === 'ready-home' || ship.stage === 'leaving-far' || ship.stage === 'returning';
-    return `${c === ship.captain ? `at the wheel of ${name}` : `sailing ${home ? 'home' : `to ${FARHAVEN_NAME}`} on ${name}`}`;
+    return `${c === ship.captain ? `at the wheel of ${name}` : `sailing ${home ? 'home' : `to ${ship.explores ? 'the edge of the map' : FARHAVEN_NAME}`} on ${name}`}`;
   }
 
-  save(): SavedFleet { return { ships: this.ships.filter((s) => s.stage !== 'sinking' && !s.retires).map(({ name, type }) => ({ name, type })), yard: this.yard.save() }; }
+  save(): SavedFleet { return { ships: this.ships.filter((s) => s.stage !== 'sinking' && !s.retires).map(({ name, type }) => ({ name, type })), yard: this.yard.save(), map: this.expeditions.save() }; }
 
-  restore({ ships, yard }: SavedFleet) {
+  restore({ ships, yard, map }: SavedFleet) {
     this.ships.length = 0;
     this.locks = { home: null, far: null };
     for (const [i, { name, type }] of ships.slice(0, BERTHS).entries()) if (HULLS[type]) this.add(name, type, i);
     this.yard.restore(yard);
+    if (map) this.expeditions.restore(map);
   }
 }
 
+const BEYOND = new Set<Ship['stage']>(['open-sea', 'nearing', 'anchored', 'departing']);
 const room = ({ type }: Pick<Ship, 'type'>) => HULLS[type].onDeck + HULLS[type].below;
 
 const holds = new Map<string, number>();
 /** How far along the way a ship waits for the harbour to clear. */
-function holdAt(leg: 'sail-out' | 'sail-home', { type, motion: { berth } }: Ship): number {
+function holdAt(leg: 'sail-out' | 'sail-home' | 'homeward', { type, motion: { berth } }: Ship): number {
   const key = `${leg} ${type} ${berth}`, known = holds.get(key);
   if (known !== undefined) return known;
-  const middle = leg === 'sail-home' ? (QUAY.x0 + QUAY.x1) / 2 : mirrored((QUAY.x0 + QUAY.x1) / 2);
+  const middle = leg !== 'sail-out' ? (QUAY.x0 + QUAY.x1) / 2 : mirrored((QUAY.x0 + QUAY.x1) / 2);
   const s = courseOf(leg, type, berth).points.find((p) => Math.abs(p.x - middle) < HOLD)!.s;
   holds.set(key, s);
   return s;

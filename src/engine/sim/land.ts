@@ -1,4 +1,5 @@
 import { GROUNDS } from '../arena/venues';
+import { isBeyond, landAt } from '../explore/continents';
 import { farHeight } from '../sea/charts';
 import { TRACK, VERGE } from '../run/track';
 import { KITCHEN } from '../games/cookoff/kitchen';
@@ -93,6 +94,8 @@ function mountains(x: number, z: number): number {
 }
 
 export function groundHeight(x: number, z: number): number {
+  // New continents, and the deep sea between them and home.
+  if (isBeyond(x, z)) return landAt(x, z)?.heightAt(x, z) ?? -9;
   if (inWilds(x, z)) return Math.max(-9, wildsHeight(x, z));
   for (const g of GROUNDS) {
     const isle = g.heightAt(x, z);

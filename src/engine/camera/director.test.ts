@@ -7,6 +7,7 @@ import { groundsAt } from '../arena/venues';
 import { Ground } from '../brawl/ground';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
+import { groundHeight } from '../sim/land';
 import { PLANS } from '../sim/projects';
 import { BUILT_SHOT } from './projectShots';
 import { Sim } from '../sim/sim';
@@ -590,3 +591,29 @@ it('keeps the arms of the kraken from standing in front of the camera', () => {
   expect(behind / steps).toBeLessThan(0.08);
   expect(longest).toBeLessThan(1.5);
 }, 40_000);
+
+it('shows new land from the ship, and every new region from the air', () => {
+  const { sim, feed, director } = film(12);
+  sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+  const say = (command: 'birth' | 'explore') => Array.from({ length: 7 }, (_, i) => sim.hear({ userId: `${i}`, name: `Dan${i}`, color: null, command })!);
+  say('birth');
+  say('explore');
+  while (!sim.sea.ships.some((s) => s.explores && s.stage === 'open-sea') && sim.time < 900) sim.tick(STEP);
+  feed.sync();
+  feed.takeMoments();
+  const kinds = new Set<string>(), titles = new Set<string>();
+  while (!sim.sea.ships.some((s) => s.explores && s.stage === 'returning') && sim.time < 2000) {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const { kind } = director.showing('main'), { position: p } = director.mainCamera;
+    kinds.add(kind);
+    titles.add(director.title()?.text ?? '');
+    expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
+    if (kind === 'discovery' || kind === 'new-land') expect(p.y).toBeGreaterThan(groundHeight(p.x, p.z) + 5);
+  }
+  const [land] = sim.sea.expeditions.lands;
+  expect([...kinds]).toEqual(expect.arrayContaining(['ship-land-ho', 'discovery']));
+  expect(titles).toContain(land.name);
+  expect(land.regions.filter((o) => titles.has(o.name)).length).toBeGreaterThan(0);
+}, 60_000);

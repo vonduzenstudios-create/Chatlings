@@ -73,7 +73,7 @@ describe('ChatInbox', () => {
 
   it('merges each viewer to one entry with their latest command', () => {
     const inbox = new ChatInbox();
-    for (const text of ['!fish', '!work', 'hello', '!explore']) say(inbox, '1', text);
+    for (const text of ['!fish', '!work', 'hello', '!dance']) say(inbox, '1', text);
     say(inbox, '2', 'just talking');
     expect(drained(inbox)).toEqual([['1', 'work'], ['2', null]]);
     expect(drained(inbox)).toEqual([]);

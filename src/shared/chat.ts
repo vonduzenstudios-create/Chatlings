@@ -41,7 +41,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   smith: { ready: true, activity: 'smith', help: 'Forge ore and logs into weapons, armor and tools' },
   shop: { ready: true, activity: 'shop', help: 'Buy a better tool or armor at the forge, then carry on' },
   build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },
-  explore: { ready: false, activity: null, help: 'Go and look for something' },
+  explore: { ready: true, activity: 'explore', help: 'Sail past the edge of the map, and put your name on whatever you find there first' },
   arena: { ready: true, activity: null, help: 'Fight in the next arena battle' },
   melee: { ready: true, activity: null, help: 'Grab a weapon and fight everybody in the middle of the Colosseum' },
   duel: { ready: true, activity: null, help: 'Fight one against one in the Colosseum. Winners go on to the final' },

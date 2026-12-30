@@ -10,6 +10,8 @@ export type Task =
   | 'boarding' | 'aboard' | 'below'
   /** Overseas: to the market with their pack, selling it there, and back to the ship. */
   | 'landing' | 'selling' | 'returning'
+  /** On new land, with their group: explore/expedition.ts says where. */
+  | 'exploring'
   /** Back home, off the ship. */
   | 'leaving'
   /** Their ship went down: in the water, and then on the beach at home. */
@@ -46,12 +48,16 @@ export type Stage =
   | 'ready' | 'leaving' | 'crossing' | 'trading' | 'ready-home' | 'leaving-far' | 'returning' | 'unloading'
   /** New from the yard. */
   | 'launching' | 'maiden'
+  /** With explorers: past the edge of the map, far out, in sight of a new coast, at anchor there, and away again. */
+  | 'venturing' | 'open-sea' | 'nearing' | 'anchored' | 'departing'
   | 'sinking';
 
 export interface Ship extends ShipStatus {
   stage: Stage;
   since: number;
   crew: Sailor[];
+  /** Out to find new land, rather than to sell something. */
+  explores: boolean;
   captain: Character | null;
   /** How far along the way out trouble waits for it, or null on a quiet trip. */
   trouble: number | null;

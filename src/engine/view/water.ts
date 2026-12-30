@@ -7,7 +7,7 @@ import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
 import { WILDS, WILDS_SHORE } from '../wilds/land';
 import { ISLE } from '../sim/isle';
-import { SHORE_STEPS } from '../sim/shores';
+import { SHORE_STEPS, type Shore } from '../sim/shores';
 
 /**
  * The sea. The swell is in the shape of its surface, ripples and foam come from one small picture that repeats,
@@ -80,7 +80,14 @@ function coastPicture(): THREE.DataTexture {
   return t;
 }
 /** The islands whose outlines the shader knows, in this order. */
-const SHORES = [ISLAND_SHORE, ROYALE_SHORE, WILDS_SHORE, FAR_SHORE];
+const SHORES = [ISLAND_SHORE, ROYALE_SHORE, WILDS_SHORE, FAR_SHORE, ISLAND_SHORE];
+/** The last row is for the new continent that is in sight. */
+const NEW = SHORES.length - 1;
+export function drawShore(sea: THREE.ShaderMaterial, { table }: Shore) {
+  const t = sea.uniforms.shores.value as THREE.DataTexture;
+  (t.image.data as unknown as Uint16Array).set(Uint16Array.from(table, (v) => THREE.DataUtils.toHalfFloat(v)), NEW * SHORE_STEPS * 2);
+  t.needsUpdate = true;
+}
 function shoresPicture(): THREE.DataTexture {
   const t = new THREE.DataTexture(Uint16Array.from(SHORES.flatMap((s) => [...s.table]), (v) => THREE.DataUtils.toHalfFloat(v)), SHORE_STEPS, SHORES.length, THREE.RGFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
@@ -120,6 +127,8 @@ const FRAGMENT = /* glsl */ `
   uniform float time, swell, grey;
   /** The middle of the arena island, and how large it is. */
   uniform vec3 isle;
+  /** The new continent: its middle and how far it reaches. Far away as long as there is none. Its outline is the last row of shores. */
+  uniform vec3 island;
   uniform vec3 light, shallow, deep, sky, zenith, sunColor, sunDirection;
   uniform sampler2D ripples, shores;
   /** What floats: where, and the cosine and sine of its heading. Then half its length, half its width, its speed, and how much foam it makes. */
@@ -184,6 +193,9 @@ const FRAGMENT = /* glsl */ `
     inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS_SHORE.most)}, 2., 4.);
     still = max(still, step(inland, -25.));
     out_ = min(out_, inland < -25. ? 5. : inland);
+    inland = offIsland(island.xy, island.z, ${g(NEW)}, 0.);
+    still = max(still, step(inland, -30.));
+    out_ = min(out_, inland < -30. ? 5. : inland);
     // The river in the canyon, which winds as in bendAt(), and runs out into the waves at both ends.
     if (p.x > ${g(CANYON.x0)} && p.x < ${g(CANYON.x1)} && p.y > -446. && p.y < 64.) {
       float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
@@ -257,7 +269,7 @@ export function seaMaterial(): THREE.ShaderMaterial {
     fog: true,
     transparent: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3(ISLAND.x, ISLAND.z, ISLAND_SHORE.most) }, light: { value: C('#ffffff') },
+      time: { value: 0 }, swell: { value: 0 }, grey: { value: 0 }, isle: { value: new THREE.Vector3(ISLAND.x, ISLAND.z, ISLAND_SHORE.most) }, island: { value: new THREE.Vector3(0, 9e5, 1) }, light: { value: C('#ffffff') },
       shallow: { value: C('#6cc7c4') }, deep: { value: C('#2f86a8') }, sky: { value: C('#bfe3ee') }, zenith: { value: C('#7fb8e0') },
       sunColor: { value: C('#fff1d2') }, sunDirection: { value: new THREE.Vector3(0, 1, 0) }, floating: { value: 0 },
     }]),

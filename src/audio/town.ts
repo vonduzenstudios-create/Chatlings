@@ -13,6 +13,7 @@ import { CROWN } from '../engine/sim/crown';
 import { PLOTS } from '../engine/sim/plots';
 import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
+import { landAt } from '../engine/explore/continents';
 import { offCoast, REACH } from '../engine/sim/coast';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, MobKind, Vec3 } from '../shared';
@@ -258,7 +259,7 @@ export class TownSounds {
     const { battle } = status;
     const island = groundsAt(eye.x, eye.z, 90), onIsland = island !== null && eye.z > 150;
     const up = Math.max(0, eye.y);
-    const off = offCoast(eye.x, eye.z), toWater = off > -REACH ? Math.max(0, 3 - off) : Math.min(Math.max(REACH, SHORE_Z + 3 - eye.z), 999);
+    const off = landAt(eye.x, eye.z)?.off(eye.x, eye.z) ?? offCoast(eye.x, eye.z), toWater = off > -REACH ? Math.max(0, 3 - off) : Math.min(Math.max(REACH, SHORE_Z + 3 - eye.z), 999);
     const inland = onIsland ? Math.max(0, island.r - Math.hypot(eye.x - island.x, eye.z - island.z)) : toWater;
     const near = 1 / (1 + (Math.hypot(inland, up * 0.8) / 17) ** 2);
     this.loop('shore', 0.3 * near);

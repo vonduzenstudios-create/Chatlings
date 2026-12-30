@@ -6,6 +6,8 @@ import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
 import { cupReach, roundName } from '../arena/bouts';
 import { groundsAt, venueOf, type Grounds } from '../arena/venues';
+import { continentOf, landAt } from '../explore/continents';
+import { growthOf } from '../explore/growth';
 import { goneAt } from '../heal/fallen';
 import type { Spot } from '../arena/report';
 import { circleAt, type Circle } from '../arena/storm';
@@ -14,6 +16,7 @@ import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import { unitOf, type Seat } from '../fair/rides';
 import { pick, pickWeighted } from '../sim/rng';
 import { FARHAVEN_NAME } from '../sea/charts';
+import type { VesselStatus } from '../sea/sea';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_LIFT } from '../lift/lift';
@@ -92,8 +95,10 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14, explore: 14 };
 const INTERRUPTS = 74;
+/** The first sight of a new continent happens far less often than a fight. The main camera leaves nearly anything for it, and it waits this long for its turn. */
+const isNewLand = (m: Moment) => m.ship?.what === 'land-ho' && !!m.title, LAND_WAITS = 14;
 /** No point in turning to a find that will be put away sooner than this. */
 const SHOW_LEFT = 3.5;
 /** The title makes way in time to see them put it on. */
@@ -121,6 +126,11 @@ const TAKE_IT_IN = 6.5;
 const CANT_WAIT = new Set<Moment['kind']>(['winner', 'built', 'birth', 'revive']);
 /** How often a wide shot is of a ship under way, if there is one. */
 const SAILS = 0.2;
+/** What a ship does in each part of a voyage that is worth a picture. */
+const UNDER_WAY: Partial<Record<VesselStatus['stage'], (land: string) => string>> = {
+  crossing: () => `is on its way to ${FARHAVEN_NAME}`, returning: () => 'is sailing home', venturing: () => 'is on its way to the edge of the map',
+  'open-sea': () => 'is out where no map goes', nearing: (land) => `is closing in on ${land}`, departing: (land) => `is leaving ${land}`,
+};
 /** How often it is of a train on the rollercoaster. */
 const THRILLS = 0.2;
 /** How often the main camera shows the world rather than one place from close by. */
@@ -165,7 +175,8 @@ class Operator {
     this.pose.up!.set(0, 1, 0);
     this.shot!.rig.move(this.age, dt, this.pose);
     const { camera, pose } = this;
-    if (groundsAt(pose.eye.x, pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, pose.at, bulky, fresh, dt);
+    const land = landAt(pose.eye.x, pose.eye.z);
+    if (land || groundsAt(pose.eye.x, pose.eye.z)) this.stuck = !this.elbows.clear(pose.eye, pose.at, land ? growthOf(land.id)?.bulky ?? [] : bulky, fresh, dt);
     camera.position.copy(pose.eye);
     camera.fov = pose.fov;
     camera.up.copy(pose.up!);
@@ -232,9 +243,11 @@ export class Director {
   update(dt: number, moments: Moment[], status: TownStatus) {
     this.now += dt;
     this.status = status;
+    // The ground there is known from its number.
+    if (status.sea.explore.land) continentOf(status.sea.explore.land.id);
     this.mindTheCrates();
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
-    this.waiting = this.waiting.filter((w) => this.now - w.since < FRESH[w.moment.kind]);
+    this.waiting = this.waiting.filter((w) => this.now - w.since < (isNewLand(w.moment) ? LAND_WAITS : FRESH[w.moment.kind]));
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
       if (this.isOver(op, which)) this.cut(op, which);
@@ -279,10 +292,12 @@ export class Director {
 
   /** Among the thousands of rocks and trees of a large island, only those near the subject are worth asking about. Everywhere else all of them count, because the camera may be far away from whoever was filmed last. */
   private lookNear(at: { x: number; z: number } | undefined) {
-    const cell = 12, key = at && this.status.battle && this.grounds.cliffs ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
+    const cell = 12, land = at && landAt(at.x, at.z), growth = land && growthOf(land.id), key = at && (growth || (this.status.battle && this.grounds.cliffs)) ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
     if (key === this.near) return;
     this.near = key;
-    this.around.blockers = !key ? this.all : this.all.filter((b) => b.x1 > at!.x - 58 && b.x0 < at!.x + 58 && b.z1 > at!.z - 58 && b.z0 < at!.z + 58);
+    // On a new continent nothing is in the way but what grows there.
+    const all = growth ? growth.bulky.filter((b) => Math.abs(b.x - at.x) < 70 && Math.abs(b.z - at.z) < 70).map(({ x, z, r, top }) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, h: top })) : this.all;
+    this.around.blockers = !key ? all : all.filter((b) => b.x1 > at!.x - 58 && b.x0 < at!.x + 58 && b.z1 > at!.z - 58 && b.z0 < at!.z + 58);
   }
 
   // --- When to cut --------------------------------------------------------
@@ -295,6 +310,7 @@ export class Director {
     const opening = which === MAIN ? this.opening : null;
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
+    if ((shot.brawl ?? shot.sea) !== undefined && age > SHORTEST && this.newLand(which)) return true;
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
     if (shot.sea !== undefined) return this.seaMovedOn(op, which);
     // The main camera has just taken over whoever this one was on.
@@ -326,10 +342,11 @@ export class Director {
     const urgent = this.bestMoment(which);
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !(this.status.battle || this.status.game) || this.now - urgent.since > LAST_BLOW;
     if (age < SHORTEST) return false;
+    if (this.newLand(which) && shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot') return true;
     // The world gets to be looked at.
     if (shot.wide && !this.covering && age < TAKE_IT_IN && !(urgent && (CANT_WAIT.has(urgent.moment.kind) || urgent.moment.medal))) return false;
     // A newborn, a winner and a find get to finish.
-    if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && (this.seaFight(which) || this.brawlToFilm(which))) return true;
+    if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && shot.kind !== 'ship-land-ho' && (this.seaFight(which) || this.brawlToFilm(which))) return true;
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
@@ -448,6 +465,12 @@ export class Director {
       if (shot) return shot;
     }
     const next = this.bestMoment(which)?.moment, winner = next?.kind === 'winner' || next?.kind === 'built';
+    const land = winner ? undefined : this.newLand(which);
+    if (land) {
+      this.waiting.splice(this.waiting.indexOf(land), 1);
+      const shot = this.momentShot(op, land.moment);
+      if (shot) return shot;
+    }
     // A fight at sea takes long enough to join it after somebody's medal.
     const sea = winner || (next?.medal && !this.afloat[which]) ? null : this.seaFight(which);
     if (sea) return this.seaShot(which, sea);
@@ -540,7 +563,7 @@ export class Director {
       // Winners belong on the main camera, even though the event is over by the time they are named. So do the other medals.
       // Neither waits for the other camera to be done with the same person, or the winner would still be on when their prize comes.
       const first = kind === 'winner' || medal;
-      if ((first || kind === 'built') && which === ALT) continue;
+      if ((first || kind === 'built' || (isNewLand(w.moment) && !this.covering)) && which === ALT) continue;
       // How a fight at sea ends goes over the picture of it on the main camera.
       if (kind === 'ship' && which === ALT && this.seaBattle?.ship === w.moment.ship!.id) continue;
       if (subjects.some((id) => (taken.includes(id) && !first) || !(kind === 'winner' || this.mayFilm(which, this.feed.people[id])))) continue;
@@ -573,6 +596,7 @@ export class Director {
     if (m.kind === 'revive') return this.reviveShot(m);
     if (m.kind === 'timber') return this.timberShot(m) ?? this.personShot(op, m.subjects.slice(0, 2), () => m.caption, m.score);
     if (m.kind === 'loot') return this.lootShot(op, m);
+    if (m.kind === 'explore') return this.discoveryShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
     if (m.kind === 'ship') return this.shipShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
     const ids = [...m.subjects], first = people[ids[0]], { pose } = first;
     const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length ? m.caption : sentence(first)), m.score);
@@ -582,6 +606,11 @@ export class Director {
       shot.rig = { move(t, dt, out) { if (first.pose !== pose) ids.length = 1; rig.move(t, dt, out); } };
     }
     return shot;
+  }
+
+  /** A new continent that the main camera has to turn to. A fight that it leaves for this is taken up again afterwards. */
+  private newLand(which: number): Waiting | undefined {
+    return which === MAIN && !this.covering ? this.waiting.find((w) => isNewLand(w.moment)) : undefined;
   }
 
   /** Is somebody on this camera about to bring their tree down? */
@@ -777,19 +806,42 @@ export class Director {
 
   /** A launch, a departure or an arrival. */
   private shipShot(m: Moment): Shot | null {
-    const { id, what } = m.ship!, scene = sceneRig(this.chart, id, what);
+    const { id, what } = m.ship!, scene = sceneRig(this.around, this.chart, id, what);
     return scene && { kind: `ship-${what}`, subjects: [], ...scene, weight: m.score, wide: false, tagRange: 40, title: m.title, place: () => m.place, caption: () => m.caption };
   }
+
+  /** Up from a place that nobody has seen before, while the mist rolls back from it. */
+  private discoveryShot(m: Moment): Shot | null {
+    const { land, site } = m.look!, { x, y, z } = continentOf(land).sites[site ?? 0];
+    const view = this.vistas.film('away', { name: m.place, x, y, z, reach: 20, top: 8 }, this.around, this.sees());
+    return view && { kind: 'discovery', subjects: [], rig: view.rig, seconds: 10.5, weight: m.score, wide: true, tagRange: 60, title: m.title, place: () => m.place, caption: () => m.caption };
+  }
+
+  /** The newest continent, as far as people know it. */
+  private newLandShot(op: Operator): Shot | null {
+    const { land } = this.status.sea.explore, { random } = this.around;
+    if (!land?.name || !land.opened.length || op.shot?.kind === 'new-land') return null;
+    const { sites, x, z, r } = continentOf(land.id), part = sites[land.opened[Math.floor(random() * land.opened.length)].site];
+    const kind = random() < 0.5 ? 'round' : random() < 0.5 ? 'away' : 'towards';
+    const view = this.vistas.film(kind, random() < 0.3 ? { name: land.name, x, y: 0, z, reach: r * 0.6, top: 20 } : { ...part, name: land.name, reach: 45, top: 10 }, this.around, this.sees());
+    return view && {
+      kind: 'new-land', subjects: [], rig: view.rig, seconds: view.seconds, weight: 20, wide: true, tagRange: 90, place: () => land.name!,
+      caption: () => `Discovered by ${land.by}. ${land.opened.length} of ${land.regions} regions explored`,
+    };
+  }
+
+  /** How far one can see in this weather. */
+  private sees() { return viewIn(weatherAt(this.feed.time - this.status.opened))[1]; }
 
   /** A ship on the open sea with people on it. */
   private sailShot(op: Operator): Shot | null {
     if (this.ops.some((o) => o.shot?.kind.startsWith('sail-'))) return null;
     const { random } = this.around, { sea } = this.status;
-    const ships = sea.ships.filter((s) => s.crew && s.id !== sea.fight?.ship && (s.stage === 'crossing' || s.stage === 'returning')).map((s) => ({ s, key: random() * (3 + s.crew) })).sort((a, b) => b.key - a.key);
+    const ships = sea.ships.filter((s) => s.crew && s.id !== sea.fight?.ship && s.stage in UNDER_WAY).map((s) => ({ s, key: random() * (3 + s.crew) })).sort((a, b) => b.key - a.key);
     const ship = ships[0]?.s, view = ship && sailRig(this.around, this.chart, ship.id, op.shot?.kind);
     return view ? {
-      ...view, subjects: [], weight: 20, wide: true, tagRange: 40, place: () => 'At sea',
-      caption: () => `${ship.name} is ${ship.stage === 'crossing' ? `on its way to ${FARHAVEN_NAME}` : 'sailing home'} with ${ship.crew} aboard`,
+      ...view, subjects: [], weight: 20, wide: true, tagRange: 40, place: () => (ship.stage === 'open-sea' || ship.stage === 'nearing' || ship.stage === 'departing' ? 'Beyond the map' : 'At sea'),
+      caption: () => `${ship.name} ${(UNDER_WAY[ship.stage] ?? UNDER_WAY.returning)!(sea.explore.land?.name ?? 'something in the haze')} with ${ship.crew} aboard`,
     } : null;
   }
 
@@ -1133,6 +1185,10 @@ export class Director {
       if (sail) return sail;
     }
     if (covering && this.play) return this.playShot(op, which);
+    if (!covering && random() < (this.status.sea.ships.some((s) => s.stage === 'anchored') ? 0.4 : 0.07)) {
+      const land = this.newLandShot(op);
+      if (land) return land;
+    }
     if (!covering && random() < THRILLS) {
       const coaster = this.coasterShot(op);
       if (coaster) return coaster;
@@ -1184,7 +1240,7 @@ export class Director {
   }
 
   private aerialShot(): Shot {
-    const { kind, rig, seconds, place, seen } = pickAerial(this.around, this.flown, this.vistas, viewIn(weatherAt(this.feed.time - this.status.opened))[1]);
+    const { kind, rig, seconds, place, seen } = pickAerial(this.around, this.flown, this.vistas, this.sees());
     this.flown = [seen, ...this.flown].slice(0, REMEMBERS);
     return {
       kind, rig, seconds, subjects: [], weight: 10, wide: true, tagRange: 170,
