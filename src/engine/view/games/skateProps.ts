@@ -347,14 +347,14 @@ export function waterPaint(shared: Shared, reach: { value: number }) {
 export const jetShape = () => new THREE.CylinderGeometry(0.5, 0.62, 1, 20, 6, true).translate(0, -0.5, 0);
 export function jetPaint(shared: Shared) {
   return new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, uniforms: { time: shared.time, night: shared.night, long: { value: 15 } },
+    transparent: true, side: THREE.DoubleSide, uniforms: { time: shared.time, night: shared.night, reach: { value: 15 } },
     vertexShader: `uniform float time; varying vec2 at; void main() { at = uv; vec3 p = position; p.xz *= 1. + .06 * sin(uv.y * 9. + time * 14.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
-    fragmentShader: /* glsl */ `uniform float time, night, long; varying vec2 at;
+    fragmentShader: /* glsl */ `uniform float time, night, reach; varying vec2 at;
       float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y); }
       void main() {
         float ring = at.x * 6.2832; vec2 p = vec2(sin(ring), cos(ring)) * 3.;
-        float s = soft(p * 1.6 + vec2(0., at.y * long * .5 + time * 9.)) * .6 + soft(p * 4. + vec2(3., at.y * long * .9 + time * 13.)) * .4;
+        float s = soft(p * 1.6 + vec2(0., at.y * reach * .5 + time * 9.)) * .6 + soft(p * 4. + vec2(3., at.y * reach * .9 + time * 13.)) * .4;
         vec3 c = mix(vec3(.18, .62, .72), vec3(.95, 1., 1.), smoothstep(.35, .7, s));
         gl_FragColor = vec4(c * mix(1., .55, night), .8 + .2 * smoothstep(.45, .6, s));
         #include <colorspace_fragment>
