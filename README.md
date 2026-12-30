@@ -370,6 +370,12 @@ With a real channel and the database key in `town.env`, the town saves everybody
 
 `src/engine/sim/land.ts` has the height of the ground anywhere, for the simulation and the pictures alike. `plots.ts` lists the level ground that is set aside for places, `rail.ts` the railway's line.
 
+The mainland is an island. `src/engine/sim/coast.ts` has its outline: a list of points round all of it (`SOUTH` and `AROUND`), the coves with a sandy beach (`COVES`), and the rocks in the water (`STACKS`). Everywhere else it ends in cliffs.
+
+- `offCoast(x, z)` is how far out to sea a place is, below 0 on land, and `shoreAt(x)` where the water begins in front of the town. The height of the ground, its colours, the surf and the sound of the waves all go by them, so moving a point of the outline moves everything.
+- In front of the town, the harbour and Wallop Bay the water begins at exactly `SHORE_Z`, because the decks, piers and berths were built for that. For land further out, move the points round it, and keep the coast at least 15 m away from anything built. `coast.test.ts` checks that.
+- Trees and rocks on the capes and along the cliffs are in `places/coastline.ts`. They grow only where nothing else is.
+
 Each place out of town, or with a plot of its own, is built by one function in `src/engine/sim/places/`:
 
 - It gets a `Builder` (`put`, `node`, `link`, `track`, `spot`, `extra`), its `Plot`, and the path node of its gate. Read positions from the plot, never write them out, so that a plot can move.
@@ -631,7 +637,8 @@ Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everyth
 - The swell is in the shape of the surface, and `wave` has to stay as low as it is, because boats and swimmers go by `SEA_LEVEL`. Ripples, foam and the net of light on the sand all come from one small picture that repeats (`seaPicture`).
 - Whatever floats or stands in the sea calls `afloat.add` in every frame, with its size at the waterline and its speed. The sea then draws foam round it, and a wake behind it. The nearest `MOST_AFLOAT` get it.
 - The sand shows through near a beach, so the sea is drawn after everything solid. Anything else that can be seen through comes later, so leave `renderOrder` at 0 or above.
-- The outlines of the islands are repeated in the shader. If one changes, change `offIsland` too.
+- The sea has no end: it is one sheet of rings that follows each camera (`seaSheet`), fine near it and coarse at the horizon.
+- The mainland's coast comes to the shader as a small picture made from `sim/coast.ts`. The outlines of the islands are repeated in the shader, so if one of those changes, change `offIsland` too. The river in So Long Canyon has a line of its own there, which repeats `bendAt`.
 - Texture reads are what the shader costs. What is only needed near a beach or in foam is read inside an `if`, with `textureGrad`.
 
 ### Props that move by themselves

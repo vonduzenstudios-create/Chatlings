@@ -210,7 +210,7 @@ const FRAGMENT = /* glsl */ `
     float uneven = texture2D(ripples, p / 47.).a - .5, surf = 1. - still;
     // It runs up the sand in slow, uneven sweeps,
     float edge = out_ + uneven * 3. + sin(time * .7 + uneven * 9.) * .7;
-    float much = smoothstep(1.7, .1, edge) * .95 * surf;
+    float much = smoothstep(1.7, .1, edge) * smoothstep(-5., -2., edge) * .95 * surf;
     // and small breakers come in behind each other, sharp in front and torn behind.
     float roll = fract((out_ + time * .62) / 6.5 + uneven * 1.1);
     much = max(much, exp(-roll * 7.) * smoothstep(.0, .035, roll) * smoothstep(12.5, 3., out_ + uneven * 6.) * .78 * surf);

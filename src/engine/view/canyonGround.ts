@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARCH, archTop, bendAt, CANYON, canyonHeight, footAt, LEDGES, OUTER, rimAt } from '../canyon/land';
 import { busRoadAt } from '../coach/roads';
+import { offCoast } from '../sim/coast';
 import { groundHeight, noise, smooth } from '../sim/land';
 import { makeRng } from '../sim/rng';
 import { MADE, meadow } from './terrain';
@@ -18,7 +19,7 @@ const BANDS = ['#74403a', '#8a4634', '#a04b36', '#b8573a', '#e4b488', '#c2603c',
 const SAND = [C('#dd9a62'), C('#e8ad75'), C('#cd8651')], SCRUB = C('#a9a05c'), BANK = [C('#e9c795'), C('#d9b07b')], WET = C('#8d6b4c'), BED = C('#4b6a5c'), VARNISH = C('#5b332f');
 
 /** Points from the edge to the end of the land. There is a road in the east. */
-const WEST = 56, EAST = 62;
+const WEST = 94, EAST = 62;
 
 type P = [number, number, number];
 const HERE = new THREE.Color();
@@ -33,9 +34,10 @@ function rockAt(to: THREE.Color, x: number, y: number, z: number) {
 }
 
 export function canyonGround(): THREE.BufferGeometry[] {
+  const inside = (x: number, z: number) => z < OUTER.south(x) - OUTER.run && z > OUTER.north(x) + OUTER.run;
   const rows: number[] = [], far = (z: number) => Math.abs(z - CANYON.z);
-  for (let z = -446; z < 142; z += far(z) < 46 ? 1.6 : z > CANYON.z && z < 45 ? 2.6 : far(z) < 120 ? 3.4 : 4.5) rows.push(z);
-  rows.push(142);
+  for (let z = -446; z < 158; z += far(z) < 46 ? 1.6 : z > CANYON.z && z < 45 ? 2.6 : far(z) < 120 ? 3.4 : 3) rows.push(z);
+  rows.push(158);
   const r = makeRng(91), color = new THREE.Color(), soft: P = [0, 1, 0];
 
   /** One row: where its points are, and how high. The cliffs are rough, but not right at the edge where people stand. */
@@ -43,9 +45,9 @@ export function canyonGround(): THREE.BufferGeometry[] {
     const middle = CANYON.x + bendAt(z), out: P[] = [];
     for (const side of [-1, 1]) {
       const foot = footAt(side, z), rim = rimAt(side, z), run = rim - foot, half: P[] = [];
-      const at = (o: number, y?: number) => { const x = middle + side * o; half.push([x, y ?? canyonHeight(x, z, -4), z]); };
+      const at = (o: number, y?: number) => { const x = middle + side * o; half.push([x, y ?? (inside(middle, z) ? canyonHeight(x, z, -4) : groundHeight(x, z)), z]); };
       for (const o of [0, 2.2, 3.6, CANYON.river, CANYON.river + 1.4]) at(o);
-      if (z < OUTER.south(middle) - OUTER.run) {
+      if (inside(middle, z)) {
         // One rough number for each layer, so that a whole cliff leans in or out together.
         let o0 = 0, y0 = 0;
         LEDGES.forEach(([s, h], i) => {
@@ -55,7 +57,7 @@ export function canyonGround(): THREE.BufferGeometry[] {
           [o0, y0] = [o, y];
         });
       } else for (let i = 0; i < LEDGES.length + 8; i++) at(foot + (run * i) / (LEDGES.length + 7));
-      const x0 = middle + side * rim, x1 = side < 0 ? CANYON.x0 - 84 : CANYON.x1, n = side < 0 ? WEST : EAST;
+      const x0 = middle + side * rim, x1 = side < 0 ? CANYON.x0 - 116 : CANYON.x1, n = side < 0 ? WEST : EAST;
       for (let k = 1; k <= n; k++) {
         const t = k / n, x = mix(x0, x1, t * 0.75 + t * t * 0.25);
         half.push([x, groundHeight(x, z) - (k === n ? 0.5 : 0), z]);
@@ -113,8 +115,10 @@ export function canyonGround(): THREE.BufferGeometry[] {
   lines.slice(1).forEach((b, j) => {
     const a = lines[j];
     for (let i = 1; i < a.length; i++) {
+      // The bottom of the open sea can't be seen.
+      if ([a[i], b[i], a[i - 1], b[i - 1]].every(([x, , z]) => offCoast(x, z) > 26)) continue;
       // From the river outwards on either side, five points for the bed, then for each ledge a cliff in three bands and a slope.
-      const k = (i > HALF ? i - HALF : HALF + 1 - i) - 6, step = k % 4, band = k >= 0 && k < 16 && step < 3 && rows[j + 1] < OUTER.south(b[i][0]) - OUTER.run && Math.min(a[i][1], b[i][1], a[i - 1][1], b[i - 1][1]) > -1 ? Math.floor(k / 4) * 3 + step : undefined;
+      const k = (i > HALF ? i - HALF : HALF + 1 - i) - 6, step = k % 4, band = k >= 0 && k < 16 && step < 3 && inside(b[i][0], rows[j]) && inside(b[i][0], rows[j + 1]) && Math.min(a[i][1], b[i][1], a[i - 1][1], b[i - 1][1]) > -1 ? Math.floor(k / 4) * 3 + step : undefined;
       if ((i + j) % 2) { triangle(a[i - 1], b[i - 1], a[i], false, band); triangle(a[i], b[i - 1], b[i], false, band); }
       else { triangle(a[i - 1], b[i - 1], b[i], false, band); triangle(a[i - 1], b[i], a[i], false, band); }
     }
