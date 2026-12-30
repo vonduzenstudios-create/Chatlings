@@ -577,6 +577,8 @@ The models in `src/models/world/` are written with plain boxes, tubes and lumps.
 - Something that has to light up together with a window goes into `s.behindGlass`. Every window has a number, which has to be the same at every distance.
 - Look at a model with `sheet.world(['house_1', 'tree_oak'])` in the console of `/models.html`. Keep one under about 100,000 triangles from close by and 20,000 from the street.
 
+Every kind of thing in view costs a draw call, and a second one for its shadow. So `WorldField` leaves out shadows that would fall outside the sun's reach, and things that the haze has swallowed (`View` in `src/models/kit/batch.ts`). Anything new that is drawn in its own way should do the same.
+
 ### Animals
 
 Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everything that `Sculpt` does. Whatever takes its colour from the coat gets fur by itself, or feathers when `SPECIES` says so.
