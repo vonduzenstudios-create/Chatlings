@@ -26,8 +26,8 @@ export interface CabinPlace extends Vec3 { yaw: number; /** Metres along the lin
 interface Plan {
   /** The middles of the big wheels that the cable goes round, on the ground of each station. */
   base: Vec3; top: Vec3;
-  /** Where the masts stand, in metres from the lower wheel. */
-  masts: number[];
+  /** Where the masts stand, in metres from the lower wheel, and how high the floor of a cabin is there. In between the cable hangs down a little. */
+  masts: [t: number, y: number][];
   cabins: number;
 }
 
@@ -51,7 +51,8 @@ export class CableLine {
   readonly ride: Record<Way, number>;
   private ahead: { x: number; z: number };
   private right: { x: number; z: number };
-  private holds: number[];
+  /** Where the cable is held up, and how high that is. */
+  private holds: [t: number, y: number][];
   /** Seconds that it takes from the lower wheel to each quarter of a metre. */
   private times: number[] = [0];
   /** Exactly how long those are, so that they add up to one round. */
@@ -59,12 +60,12 @@ export class CableLine {
   private at: Record<Way, { on: number; off: number }>;
 
   constructor({ base, top, masts, cabins }: Plan) {
-    [this.base, this.top, this.masts, this.cabins] = [base, top, masts, cabins];
+    [this.base, this.top, this.masts, this.cabins] = [base, top, masts.map(([t]) => t), cabins];
     const dx = top.x - base.x, dz = top.z - base.z, span = (this.span = Math.hypot(dx, dz));
     this.heading = Math.atan2(dx, dz);
     this.ahead = { x: dx / span, z: dz / span };
     this.right = { x: -this.ahead.z, z: this.ahead.x };
-    this.holds = [LEVEL, ...masts, span - LEVEL];
+    this.holds = [[LEVEL, base.y + FLOOR], ...masts, [span - LEVEL, top.y + FLOOR]];
     this.round = 2 * span + 2 * BEND;
     const { times } = this, steps = Math.round(this.round * 4), step = (this.step = this.round / steps);
     for (let i = 0; i < steps; i++) {
@@ -84,10 +85,8 @@ export class CableLine {
     const { base, top, span, holds } = this, low = base.y + FLOOR, high = top.y + FLOOR;
     if (t <= LEVEL) return low;
     if (t >= span - LEVEL) return high;
-    // Up a little faster at first, to be well over the trains.
-    const up = (at: number) => { const k = (at - LEVEL) / (span - 2 * LEVEL); return low + (high - low) * (k + 0.07 * Math.sin(k * Math.PI)); };
-    const i = holds.findIndex((h) => h >= t), a = holds[i - 1], b = holds[i], k = (t - a) / (b - a);
-    return up(a) + (up(b) - up(a)) * k - 4 * SAG * (b - a) * k * (1 - k);
+    const i = holds.findIndex(([at]) => at >= t), [a, from] = holds[i - 1], [b, to] = holds[i], k = (t - a) / (b - a);
+    return from + (to - from) * k - 4 * SAG * (b - a) * k * (1 - k);
   }
 
   /** A point beside the line: metres along it, to the right of it, and above the floor of the cabins. */
@@ -132,9 +131,9 @@ export class CableLine {
 export type Way = 'up' | 'down';
 
 export const LINES = {
-  // The rails are at about 66 metres.
-  crown: new CableLine({ base: { x: 115, y: 0, z: -78 }, top: onWay(104, 0, CROWN.terrace), masts: [30, 88], cabins: 12 }),
-  /** It goes over the railway and the mine to a bastion on the south side of the castle. */
-  cheese: new CableLine({ base: { x: 27, y: 0, z: -107 }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [36, 112], cabins: 16 }),
+  // High enough over the railway by the mine, which it crosses at about 330 metres.
+  crown: new CableLine({ base: { x: 115, y: 0, z: -78 }, top: onWay(104, 0, CROWN.terrace), masts: [[32, 13], [122, 33], [212, 38], [296, 39], [384, 47], [470, 44], [560, 43], [650, 42], [740, 47.6]], cabins: 12 }),
+  /** It goes over the railway and the peaks along the north coast to a bastion on the south side of the castle. */
+  cheese: new CableLine({ base: { x: 27, y: 0, z: -107 }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [[36, 13], [112, 25], [216, 26], [316, 27], [400, 36], [470, 50], [540, 44], [608, 60], [690, 56], [780, 47], [862, 71]], cabins: 16 }),
 };
 export type LineId = keyof typeof LINES;

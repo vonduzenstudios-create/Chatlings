@@ -4,6 +4,7 @@ import type { GameStatus } from '../../games/game';
 import type { RaceFacts } from '../../games/race/race';
 import { HOME_STRAIGHT } from '../../run/track';
 import { APRON, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, STAND, TAIL, TRACK, type TriathlonFacts } from '../../games/triathlon/course';
+import { sheet } from '../../sim/atlas';
 import { GO } from '../../games/triathlon/triathlon';
 import { fly } from '../aerials';
 import { aboveGround, type Rig, type Surroundings } from '../rigs';
@@ -23,6 +24,8 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const factsOf = (g: GameStatus) => g.facts as TriathlonFacts;
 const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'athlete' : 'athletes'}`;
 const place = PLACE_NAMES.whalebay;
+/** A point on the sheet of Whale Bay, and the middle of the whale. */
+const W = sheet('whalebay').at, WHALE = W(-61, 0, 107);
 /** Where people are when they swim, seen from their feet: their heads are out of the water. */
 const chest = (y: number) => (y < -1 ? 0.1 : y + 1.1);
 
@@ -74,13 +77,13 @@ const LINE_UP = GO - 3.6;
 
 export const TRIATHLON_CAMERA: GameCamera = {
   // Over the whale and its tail, down to the people at the edge, with what they have to swim round next to them.
-  meets: { eye: { x: DECK.x1 + 5.5, y: 3.4, z: 80.4 }, at: { x: -52, y: 1.9, z: 84.6 }, place, from: { x: -128, y: 58, z: 188 }, by: { x: -70, y: 22, z: 128 } },
+  meets: { eye: { x: DECK.x1 + 5.5, y: 3.4, z: 80.4 }, at: W(-52, 1.9, 84.6), place, from: W(-128, 58, 188), by: W(-70, 22, 128) },
 
   // Past the whale, from its tail to its eye, with the deck and the town behind it.
   invites: (seconds) => fly({
     kind: 'whale', seconds: seconds + 1.5, fov: 50,
-    eye: [{ x: -119, y: 5, z: 124 }, { x: -97, y: 8, z: 137 }, { x: -62, y: 12, z: 141 }, { x: -30, y: 11, z: 130 }],
-    at: [{ x: -80, y: 5, z: 103 }, { x: -70, y: 4, z: 103 }, { x: -60, y: 4, z: 102 }, { x: -56, y: 4, z: 101 }],
+    eye: [W(-119, 5, 124), W(-97, 8, 137), W(-62, 12, 141), W(-30, 11, 130)],
+    at: [W(-80, 5, 103), W(-70, 4, 103), W(-60, 4, 102), W(-56, 4, 101)],
   }),
 
   opening: ({ part }) => (part === 'race' ? null : part),
@@ -94,8 +97,8 @@ export const TRIATHLON_CAMERA: GameCamera = {
         // Low over the water towards the eye of the whale, over its back past the turning key, and down to the bikes and the people.
         move(t, _dt, out) {
           const k = ease((t + since) / LINE_UP), a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k;
-          out.eye.set(a * -14 + b * -24 + c * -40, a * 7 + b * 27 + c * 3, a * 134 + b * 116 + c * 89);
-          out.at.set(mix(-58, APRON.x - 3, k), mix(4.5, 1.2, k), mix(107, 77, ease(k * 1.15)));
+          out.eye.set(WHALE.x + a * 47 + b * 37 + c * 21, a * 7 + b * 27 + c * 3, a * 134 + b * 116 + c * 89);
+          out.at.set(mix(WHALE.x + 3, APRON.x - 3, k), mix(4.5, 1.2, k), mix(107, 77, ease(k * 1.15)));
           out.fov = mix(54, 50, k);
         },
       },
@@ -136,14 +139,14 @@ export const TRIATHLON_CAMERA: GameCamera = {
     };
     if (lead < FROM.fetch - 8) {
       // The whole whale, from the side of it that they are on.
-      const p = s.people[id], from = Math.atan2(p.x + 61, p.z - 107);
+      const p = s.people[id], from = Math.atan2(p.x - WHALE.x, p.z - WHALE.z);
       return {
         place, seconds, tagRange: 60, caption,
         rig: {
           move(t, _dt, out) {
             const now = s.people[id], a = from + 0.5 - t * 0.05;
-            out.eye.set(-61 + Math.sin(a) * 44, 17 + t * 0.3, 107 + Math.cos(a) * 33);
-            out.at.set(mix(-61, now.x, 0.55), 0.5, mix(107, now.z, 0.55));
+            out.eye.set(WHALE.x + Math.sin(a) * 44, 17 + t * 0.3, WHALE.z + Math.cos(a) * 33);
+            out.at.set(mix(WHALE.x, now.x, 0.55), 0.5, mix(WHALE.z, now.z, 0.55));
             out.fov = 50;
           },
         },
@@ -151,7 +154,7 @@ export const TRIATHLON_CAMERA: GameCamera = {
     }
     if (lead < FROM.ride + 6) return {
       place, seconds, tagRange: 45, caption,
-      rig: { move(t, _dt, out) { out.eye.set(-101 + t * 0.5, 9 - t * 0.35, 83 - t * 0.9); out.at.set(-80, 0.2, 66); out.fov = 50; } },
+      rig: { move(t, _dt, out) { out.eye.set(WHALE.x - 40 + t * 0.5, 9 - t * 0.35, 83 - t * 0.9); out.at.set(WHALE.x - 19, 0.2, 66); out.fov = 50; } },
     };
     return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52, soft: 0.5 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48, soft: 0.5 }) };
   },
@@ -165,7 +168,7 @@ export const TRIATHLON_CAMERA: GameCamera = {
         // Across the water, with the flukes against the sky.
         return post(s, id, { x: TAIL.x - 13, y: 1.5, z: TAIL.z + side * 7 }, { fov: 58, toward: { x: TAIL.x + 3, y: 4.5, z: TAIL.z }, share: 0.5 });
       case 'racks': case 'lost':
-        if (swims || p.z > DECK.z1) return post(s, id, { x: -76.5, y: 2.3, z: 77.4 }, { fov: 50 });
+        if (swims || p.z > DECK.z1) return post(s, id, W(-76.5, 2.3, 77.4), { fov: 50 });
         return chase(s, id, { far: 4.2, side: side * 0.9, up: 1.9, fov: 52, look: -0.8, clear: true });
       case 'jump': {
         // From right beside the lane, with the big wheel behind them.

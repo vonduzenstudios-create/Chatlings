@@ -21,7 +21,7 @@ const PATIENCE = 14;
 /** Their size at the waterline. */
 const BOATS: Record<string, { long: number; wide: number }> = { rowboat: { long: 3.6, wide: 1.4 }, fishing_boat: { long: 7.4, wide: 2.7 }, ferry: { long: 17.6, wide: 5.8 } };
 /** How far boats go along the coast. */
-const WEST = -125, EAST = 50;
+const WEST = -125, EAST = 12;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
@@ -53,7 +53,7 @@ export function drive(...corners: Corner[]): Point[] {
 }
 
 /** The long loop that a fishing boat makes off the pier, between the island in the west and the harbour in the east. */
-const TRAWLS = { x: 44, z: 92, along: 42, across: 8, speed: 1.1 };
+const TRAWLS = { x: 0, z: 92, along: 36, across: 8, speed: 1.1 };
 
 class Vehicle {
   private lengths: number[] = [];
@@ -145,9 +145,9 @@ export class Traffic {
   constructor(private field: Field) {
     const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ model, handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
     this.coaches = Array.from({ length: FLEET }, (_, i) => field.add('tour_bus', { x: 0, y: -50, z: 0, yaw: 0, seed: i + 1, climb: 0 }));
-    boat('fishing_boat', 52, 72, 0, 2.4);
+    boat('fishing_boat', 14, 73, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
-    boat('rowboat', 41, 62, 0, 0.7);
+    boat('rowboat', 38, 60, 0, 0.7);
     boat('ferry', -150, 152, 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
@@ -183,7 +183,7 @@ export class Traffic {
     // Nobody flies to Last Laugh Island while there is a battle on it.
     for (const { line, i, handle } of this.rays) this.field.move(handle, line === 'laugh' && battle ? AWAY : rayPlace(rayAt(time, i, line).s, line));
     this.boats.forEach((b, i) => {
-      // Up and down the coast, turning slowly at both ends. The harbour and the lanes of the big ships are further east, and Wallop Bay further west.
+      // Up and down the coast, turning slowly at both ends. There is a cape in the west, and the bridge to Arena Island in the east.
       const far = b.speed ? (((b.x - WEST + b.speed * time) % (2 * (EAST - WEST))) + 2 * (EAST - WEST)) % (2 * (EAST - WEST)) : 0, back = far > EAST - WEST;
       const x = b.speed ? (back ? 2 * EAST - WEST - far : WEST + far) : b.x, turned = b.speed ? Math.min(1, (back ? far - (EAST - WEST) : far) / 14) : 1;
       const yaw = b.yaw + (back ? Math.PI * turned : -Math.PI * (1 - turned)) * Number(b.speed > 0);

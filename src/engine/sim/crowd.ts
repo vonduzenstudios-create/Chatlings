@@ -32,20 +32,22 @@ const TRACK = 3;
 /** How far back from it a queue may reach, also round a corner. */
 const QUEUE = 20;
 
-const CELL = 2;
-// From the mountain mine to the sea.
-const X0 = -130, Z0 = -210;
-const COLUMNS = 130, ROWS = 145;
+/** The railway runs straight from west to east for this many metres either way from the square. */
+const IN_TOWN = 84;
 
-const cellX = (x: number) => Math.max(0, Math.min(COLUMNS - 1, Math.floor((x - X0) / CELL)));
-const cellZ = (z: number) => Math.max(0, Math.min(ROWS - 1, Math.floor((z - Z0) / CELL)));
+const CELL = 2;
+/** The grid is laid out again and again over the whole world, 256 metres each time. People that far apart are never close, and there are too few of them to matter. */
+const SIDE = 128;
+
+const cell = (v: number) => Math.floor(v / CELL);
+const keyOf = (i: number, j: number) => (j & (SIDE - 1)) * SIDE + (i & (SIDE - 1));
 
 const isAsleep = (c: Character) => c.abed && c.phase === 'doing';
 const isKnockedOut = (c: Character) => (c.brawl !== null && (c.brawl.task === 'out' || c.brawl.task === 'getting-up')) || c.care?.part === 'patient';
 
 /** How far someone still has to walk to the railway, or infinity if that is not where they are going next. */
 function wayToTrack({ route, baseX, baseZ }: Character): number {
-  if (Math.abs(baseZ - RAIL_Z) > QUEUE) return Infinity;
+  if (Math.abs(baseZ - RAIL_Z) > QUEUE || Math.abs(baseX) > IN_TOWN) return Infinity;
   let x = baseX, z = baseZ, far = 0;
   for (const p of route) {
     if ((z - RAIL_Z) * (p.z - RAIL_Z) < 0) return far + Math.abs(z - RAIL_Z);
@@ -58,7 +60,7 @@ function wayToTrack({ route, baseX, baseZ }: Character): number {
 
 export class Crowd {
   /** The first person in each cell, and the next one after each person. -1 is nobody. */
-  private first = new Int32Array(COLUMNS * ROWS);
+  private first = new Int32Array(SIDE * SIDE);
   private next = new Int32Array(1024);
   private sortedAt = -Infinity;
   private lookEvery = LOOK_EVERY;
@@ -82,7 +84,7 @@ export class Crowd {
       const c = characters[i];
       if (isGone(c)) continue;
       if (c.phase === 'going') walkers++;
-      const k = cellZ(c.z) * COLUMNS + cellX(c.x);
+      const k = keyOf(cell(c.x), cell(c.z));
       this.next[i] = first[k];
       first[k] = i;
     }
@@ -92,8 +94,8 @@ export class Crowd {
   /** Distance from a point to the nearest person, up to 2 metres. Stops looking once it is no more than `enough`, and in a throng after a handful of people. */
   roomAt(x: number, z: number, enough = 0): number {
     let room = 2, left = 40;
-    for (let j = cellZ(z - CELL); j <= cellZ(z + CELL); j++) for (let i = cellX(x - CELL); i <= cellX(x + CELL); i++)
-      for (let k = this.first[j * COLUMNS + i]; k >= 0 && room > enough && left > 0; k = this.next[k]) {
+    for (let j = cell(z - CELL); j <= cell(z + CELL); j++) for (let i = cell(x - CELL); i <= cell(x + CELL); i++)
+      for (let k = this.first[keyOf(i, j)]; k >= 0 && room > enough && left > 0; k = this.next[k]) {
         const o = this.characters[k];
         left--;
         if (!isGone(o)) room = Math.min(room, Math.hypot(o.x - x, o.z - z));
@@ -122,8 +124,8 @@ export class Crowd {
 
     let n = 0, left = 60;
     const eyeX = c.x + ux * 1.3, eyeZ = c.z + uz * 1.3;
-    for (let j = cellZ(eyeZ - CELL); j <= cellZ(eyeZ + CELL); j++) for (let i = cellX(eyeX - CELL); i <= cellX(eyeX + CELL); i++) {
-      for (let k = first[j * COLUMNS + i]; k >= 0 && n < MOST && left > 0; k = next[k]) {
+    for (let j = cell(eyeZ - CELL); j <= cell(eyeZ + CELL); j++) for (let i = cell(eyeX - CELL); i <= cell(eyeX + CELL); i++) {
+      for (let k = first[keyOf(i, j)]; k >= 0 && n < MOST && left > 0; k = next[k]) {
         left--;
         if (k === c.id) continue;
         const o = characters[k];
@@ -209,7 +211,7 @@ export class Crowd {
 
   private canStand(x: number, z: number, level: number | null): boolean {
     // The boards over the railway. The people who work out where fights fit don't count that as ground.
-    if (Math.abs(z - RAIL_Z) < 2.7) return Math.abs(x) < 4 || Math.abs(x - 24) < 4;
+    if (Math.abs(z - RAIL_Z) < 2.7 && Math.abs(x) < IN_TOWN) return Math.abs(x) < 4 || Math.abs(x - 24) < 4;
     // Nor do they count the shallows, where the anglers wade.
     if (z > SHORE_Z + 1.5 && offCoast(x, z) > 1.5 && Math.abs(x - PIER.x) > PIER.halfWidth + 0.5) return offCoast(x, z) < 6;
     const y = this.ground.at(x, z);

@@ -16,13 +16,14 @@ import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { busRoadAt, STATION_LANE } from '../coach/roads';
-import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
+import { halfAt, onTrack, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { CROWN, crownAt } from '../sim/crown';
-import { HOMEWARD_LINE, LEVEL_CROSSING } from '../sim/cheesePath';
+import { HOMEWARD_LINE } from '../sim/cheesePath';
+import { LEVEL_CROSSINGS } from '../sim/crossings';
 import { BULL_LANE } from '../games/bulls/herd';
 import { offCoast, sandAt } from '../sim/coast';
 import { ISLE, isleHeight } from '../sim/isle';
@@ -506,7 +507,7 @@ function runningTrack(): THREE.BufferGeometry[] {
     const { x, z, heading } = onTrack((j - 0.5) * w, (i - (n - 1) / 2) * w);
     line.add(new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2).rotateY(heading).translate(x, ROAD + 0.014, z), (i + j) % 2 ? chalk : '#2b3138');
   }
-  for (const { rail } of [...RAILWAY, LEVEL_CROSSING]) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
+  for (const { rail } of LEVEL_CROSSINGS) for (const [aside, width] of [[-1.25, 0.85], [0, 1.2], [1.25, 0.85]])
     red.ribbon(Array.from({ length: 13 }, (_, i) => {
       const { x, y, z, heading } = RAIL.at(rail - 6 + i);
       return { x: x + Math.cos(heading) * aside, y, z: z - Math.sin(heading) * aside };

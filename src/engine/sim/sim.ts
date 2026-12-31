@@ -13,8 +13,8 @@ import { Fair } from '../fair/fair';
 import { Skatepark } from '../skate/park';
 import { RIDE_IDS, RIDES, waitFor, type RideId } from '../fair/rides';
 import { paceOf, RunningTrack, strideOf } from '../run/running';
-import { LAP, RAILWAY, trackAt } from '../run/track';
-import { LEVEL_CROSSING } from './cheesePath';
+import { LAP, trackAt } from '../run/track';
+import { LEVEL_CROSSINGS } from './crossings';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
 import { newMob } from '../taming/mobs';
@@ -152,7 +152,6 @@ interface PayOut {
   ranks?: { place: number; joint: boolean }[];
 }
 
-const SLANTED = [...RAILWAY, LEVEL_CROSSING];
 
 export class Sim {
   time = 0;
@@ -1124,8 +1123,8 @@ export class Sim {
   private trainInTheWay(c: Character): boolean {
     const next = c.route[0];
     if (!next) return false;
-    // Where the running track crosses the rails, at a slant, and the footpath from Cheese Mountain.
-    for (const { x, z, rail } of SLANTED) {
+    // Where the running track, the country roads and the footpath from Cheese Mountain cross the rails, mostly at a slant.
+    for (const { x, z, rail } of LEVEL_CROSSINGS) {
       if (Math.abs(c.baseX - x) > 14 || Math.abs(c.baseZ - z) > 14) continue;
       const here = RAIL.nearest(c.baseX, c.baseZ, 4), there = RAIL.nearest(next.x, next.z, 40);
       return !!here && !!there && here.d > 3 && (there.side !== here.side || there.d < here.d - 0.5) && trainNear(rail, 5, this.time, 6);

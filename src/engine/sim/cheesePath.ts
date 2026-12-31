@@ -21,5 +21,3 @@ export const HOMEWARD_LINE = new Curve([byHill(168, -8), P(-894.5, -547), P(-898
 const PIECES = Math.round(HOMEWARD_LINE.length / APART);
 /** The footpath, from the bowl to the road. */
 export const HOMEWARD: Vec3[] = Array.from({ length: PIECES + 1 }, (_, i) => { const { x, z } = HOMEWARD_LINE.at((i / PIECES) * HOMEWARD_LINE.length); return { x, y: over(x, z) + 0.06, z }; });
-/** Where it goes over the rails. */
-export const LEVEL_CROSSING = (() => { const { x, z } = CROSSES; return { x, z, rail: RAIL.nearest(x, z, 6)!.s }; })();

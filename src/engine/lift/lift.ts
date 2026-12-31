@@ -2,7 +2,7 @@ import { MODELS } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
 import type { GameHost, Player } from '../games/game';
 import type { Character } from '../sim/character';
-import { byHill, HILL, LANDING } from '../sim/cheeseHill';
+import { byHill, HILL, hillHeight, LANDING } from '../sim/cheeseHill';
 import { CROWN, onWay, STEPS } from '../sim/crown';
 import { groundHeight } from '../sim/land';
 import { ASIDE, LINES, type CableLine, type LineId } from './line';
@@ -29,11 +29,10 @@ export interface LiftRide {
   late?: true;
 }
 
-/**
- * Seconds before the start: the last cabin that gets people there in time leaves, those who can't catch one begin to get off at the
- * top, and the last of them do.
- */
-export const LIFT_TIMING = { leaves: 46, there: 32, last: 25 };
+/** Seconds before the start: those who can't catch a cabin in time begin to get off at the top, and the last of them do. */
+export const LIFT_TIMING = { there: 32, last: 25 };
+/** Seconds before the start that the last cabin leaves which gets people there in time. */
+export const lastCabin = (id: LineId) => LIFT_TIMING.there + LINES[id].ride.up;
 /** How fast people walk to the station, as a multiple of their usual speed, and how fast they run at the top in metres per second. */
 const HASTE = 1.7, RUN = 5.8;
 /** Seconds that it takes to step into a cabin that is going past, or out of it. */
@@ -72,6 +71,11 @@ export const ROUTES: Record<LineId, Route> = {
     up(random) {
       const side = aside(random), yard = (s: number, u: number) => { const p = byHill(s, u); return { ...p, y: groundHeight(p.x, p.z) + 0.05 }; };
       return [LINES.cheese.beside(LINES.cheese.span + 5.2, 4.6 + side * 1.2), yard(-42.5 + side * 1.6, -15.5), yard(-34 + side * 1.4, -10.6 - side)];
+    },
+    // Back up the grass, through the castle gate and between the tower and the keep.
+    down(random) {
+      const side = aside(random), on = (s: number, u: number) => { const p = byHill(s, u); return { x: p.x, y: hillHeight(s, u), z: p.z }; }, yard = (s: number, u: number) => { const p = byHill(s, u); return { ...p, y: groundHeight(p.x, p.z) + 0.05 }; };
+      return [...Array.from({ length: 27 }, (_, i) => on(HILL.finish - 4 - i * 6.6, side * 5)), on(-6, side * 3), yard(-14, side * 2), yard(-28, -6 - side), yard(-34 + side * 1.4, -10.6 - side), yard(-42.5 + side * 1.6, -15.5), LINES.cheese.beside(LINES.cheese.span + 5.2, -4.6 - side * 1.2)];
     },
     door: { ...byHill(-34.4, 0), y: LANDING.y + 0.05 },
   },
@@ -113,7 +117,7 @@ export class Lift {
   get takesHome() { return !!this.route.down; }
   get hasDoor() { return !!this.route.door; }
 
-  canCatch(c: Character) { return this.host.wayTo(c, this.station) / (c.walkSpeed * HASTE) < this.start - LIFT_TIMING.leaves - 4 - this.host.time; }
+  canCatch(c: Character) { return this.host.wayTo(c, this.station) / (c.walkSpeed * HASTE) < this.start - lastCabin(this.id) - 4 - this.host.time; }
 
   private begin(p: Player, home: boolean, phase: LiftRide['phase']) {
     p.lift = { line: this.id, home, phase, cabin: 0, seat: -1, on: Infinity, off: Infinity };
@@ -196,7 +200,7 @@ export class Lift {
           p.speed = 0;
           p.doing = 'waiting for the next cabin';
           this.book(p);
-        } else if (!l.home && time > this.start - LIFT_TIMING.leaves + 6) this.stepOff(p, Math.max(0, this.there - time) + host.random() * 5);
+        } else if (!l.home && time > this.start - lastCabin(this.id) + 6) this.stepOff(p, Math.max(0, this.there - time) + host.random() * 5);
         return false;
       }
       case 'wait': {

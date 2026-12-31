@@ -10,6 +10,7 @@ import { deckAt } from '../engine/games/triathlon/course';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
+import { sheet } from '../engine/sim/atlas';
 import { PLOTS } from '../engine/sim/plots';
 import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
@@ -93,6 +94,7 @@ const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
 
+const WALLOP = sheet('wallop');
 const HEARTH = { x: PLOTS.forge.x - 1.5, y: PLOTS.forge.y + 1.2, z: PLOTS.forge.z - 7 };
 
 /** Where the tunnel goes into the mountain. */
@@ -671,7 +673,7 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
   // The course at Wallop Bay.
-  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
+  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < WALLOP.z(185) && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
   // The deck of Whale Bay, where the triathlon begins.
   if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
   // Tiles, paving and planks round the pool of the Deep End.

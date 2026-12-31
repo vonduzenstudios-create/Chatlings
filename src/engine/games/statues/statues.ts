@@ -650,6 +650,9 @@ export const STATUES: GameRules = {
     const { x, z } = onField(spot.s + between(random, -squeeze, squeeze), spot.u + between(random, -squeeze, squeeze));
     return { x, y: 0, z, node: nodeBy(INSIDE.x, INSIDE.z), heading: Math.PI + between(random, -0.2, 0.2) };
   },
+  bus: 'crowfield',
+  /** In through the middle of the front. */
+  way: () => [{ x: CROW_FIELD.x, z: CROW_FIELD.z + 28 }, INSIDE],
   /** The winner is still up there. */
   home: ({ c }) => (isRemote(c) ? 'beam' : 'walk'),
   start: (host, players) => new Statues(host, players),

@@ -4,6 +4,7 @@ import { LET_GO, type CheeseFacts } from '../../games/cheese/cheeseRoll';
 import { wheelAt, wheelInWorld } from '../../games/cheese/wheel';
 import type { GameStatus } from '../../games/game';
 import { HILL, hillAt, onHill, SNAP, SPANS, TRAP } from '../../sim/cheeseHill';
+import { sheet } from '../../sim/atlas';
 import { aboveGround, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera } from './index';
 
@@ -185,6 +186,8 @@ const TRAP_SHOT = { from: 0.75, until: SNAP.after + 2.3 };
 
 const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'runner' : 'runners'}`;
 
+/** The mountain's own sheet. */
+const M = sheet('cheese');
 /** Where the countdown ends. */
 const CALLED = at(15, -4, 5.5);
 
@@ -196,20 +199,20 @@ export const cheeseCamera: GameCamera = {
     // Along the mountain, far enough out for all of it: the bowl with the trap, the arches, the fall, and the castle.
     move(t, _dt, out) {
       const k = ease((t / seconds) * 0.8 + 0.1);
-      out.eye.set(mix(-218, -146, k), mix(64, 60, k), mix(-104, -104, k));
-      out.at.set(mix(-112, -76, k), mix(25, 38, k), -224);
+      out.eye.set(M.x(mix(-218, -146, k)), mix(64, 60, k), M.z(-104));
+      out.at.set(M.x(mix(-112, -76, k)), mix(25, 38, k), M.z(-224));
       out.fov = 52;
     },
   }),
 
   arrives: (seconds) => {
     // Up over the terraces, round the front of the castle, and down to its gate, where the cheese is waiting.
-    const eye = new THREE.CatmullRomCurve3([[-66, 44, -148], [-46, 62, -178], [-26, 76, -214], [CALLED.x, CALLED.y, CALLED.z]].map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+    const eye = new THREE.CatmullRomCurve3([M.at(-66, 44, -148), M.at(-46, 62, -178), M.at(-26, 76, -214), CALLED].map((p) => new THREE.Vector3(p.x, p.y, p.z)), false, 'centripetal');
     return {
       move(t, _dt, out) {
         const k = ease(t / seconds);
         eye.getPoint(k, out.eye);
-        out.at.set(mix(8, 23, k), mix(78, 74.5, k), mix(-250, -255, k));
+        out.at.set(M.x(mix(8, 23, k)), mix(78, 74.5, k), M.z(mix(-250, -255, k)));
         out.fov = mix(52, 50, k);
       },
     };

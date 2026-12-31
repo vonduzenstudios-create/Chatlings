@@ -7,11 +7,12 @@ import { ROYALE } from '../arena/royale/land';
 import { RING } from '../games/bulls/ring';
 import { PARK } from '../games/paintball/field';
 import { POOL } from '../skate/pool';
+import { sheet } from '../sim/atlas';
 import { PLOTS } from '../sim/plots';
 import { PIT } from '../sim/titansPit';
 
 /** Between the start and the far side of the whale. */
-const BAY = { x: -62, z: 92 };
+const BAY = sheet('whalebay').at(-62, 0, 92);
 
 /** A lamp over each street fight after dark, so that the two of them stand out from the crowd and the street. While there is none near the camera, it lights the place it is needed at: the faces in the forge, the titans over the pit, both edges of So Long Canyon, the field of the Paint Works, the home straight, the sand of the Bullring, Whale Bay, or the floor of the Colosseum. */
 

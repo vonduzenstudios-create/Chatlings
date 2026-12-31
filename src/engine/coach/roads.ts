@@ -102,7 +102,7 @@ const HOME_FROM_EAST: At[] = [...reverse(HARBOUR_LANE), [86.6, 17.8], [82.6, 22.
 const facing = (sheet: ReturnType<typeof sheetOf>, x: number, z: number, way: 1 | -1) => ({ x: sheet.x(x), z: sheet.z(z), end: sheet.x(x) + way * ROW });
 const KITCHEN_ON = sheetOf('gorgon'), PAINT_ON = sheetOf('paintworks');
 /** In front of the cathedral, at the end of a road of its own, and in front of the beach at Wallop Bay. */
-const CROWFIELD = { x: CROW_FIELD.x - 15, z: CROW_FIELD.z + 48, end: CROW_FIELD.x - 15 + ROW }, GAUNTLET = { x: START_LINE.x - 15, z: START_LINE.z - 55, end: START_LINE.x - 15 + ROW };
+const CROWFIELD = { x: CROW_FIELD.x - 15, z: CROW_FIELD.z + 48, end: CROW_FIELD.x - 15 + ROW }, GAUNTLET = { x: START_LINE.x + 15, z: START_LINE.z - 55, end: START_LINE.x + 15 - ROW };
 const SPLATTER = facing(PAINT_ON, -317, 13.4, 1), GREEN = facing(sheetOf('gramophone'), 262, 8, 1);
 /** Facing east, with their doors to the pool in the south. */
 const DEEP_END = facing(sheetOf('deepend'), -290, 43, -1);
@@ -110,7 +110,8 @@ const DEEP_END = facing(sheetOf('deepend'), -290, 43, -1);
 const COOKOFF = facing(KITCHEN_ON, -449, 33, 1);
 
 const TO_CROWFIELD: At[] = [[-616, 12], [-607, -8], [-597, -60], [-582, -110], [-568, -150], [-567, -168], [-574, -177]], FROM_CROWFIELD: At[] = [[-625, -175], [-630, -165], [-624, -154], [-608, -140], [-594, -126], [-586, -110]];
-const TO_GAUNTLET: At[] = [[-772, -89]], FROM_GAUNTLET: At[] = [[-829, -84], [-841, -85], [-848, -91], [-844, -98.6], [-832, -100], [-812, -96]];
+/** Past it, once round, and in from the other side, because the beach is in the south. */
+const TO_GAUNTLET: At[] = [[-822, -94.4], [-838, -99.4], [-849, -97.6], [-853, -90.4], [-847, -83.6], [-836, GAUNTLET.z]], FROM_GAUNTLET: At[] = [[-778, -84.4]];
 const TO_SPLATTER: At[] = [[-918, -100], [-960, -130], [-1020, -160], [-1080, -176], [-1140, -200], [-1190, -236], [-1206, -250], [-1216, -255.6]];
 const FROM_SPLATTER: At[] = [[-1268, -255], [-1277, -248], [-1276, -238], [-1264, -232.6], [-1240, -232], [-1212, -232]];
 /** Past it, once round, and in from the other side. */
@@ -126,10 +127,10 @@ export const BUS_STOPS: Record<BusStopId, BusStop> = {
     home: [...FROM_CROWFIELD, ...reverse(TO_CROWFIELD.slice(0, 3)), ...west([-592, 62], WEST_END), ...HOME_FROM_WEST],
   }, [[[-592, 62], ...TO_CROWFIELD, ...STAND(CROWFIELD), ...FROM_CROWFIELD, TO_CROWFIELD[2]]]),
   gauntlet: stop('Wallop Bay', GAUNTLET, [[START_LINE.x, START_LINE.z - 27.6]], {
-    out: [...OUT_WEST, ...west(WEST_END, [-760, -92])],
+    out: [...OUT_WEST, ...west(WEST_END, [-800, -92])],
     there: TO_GAUNTLET,
-    home: [...FROM_GAUNTLET, ...west([-800, -92], WEST_END), ...HOME_FROM_WEST],
-  }, [[[-760, -92], ...TO_GAUNTLET, ...STAND(GAUNTLET), ...FROM_GAUNTLET, [-800, -92]]]),
+    home: [...FROM_GAUNTLET, ...west([-760, -92], WEST_END), ...HOME_FROM_WEST],
+  }, [[[-800, -92], ...TO_GAUNTLET, ...STAND(GAUNTLET), ...FROM_GAUNTLET, [-760, -92]]]),
   splatter: stop('The Paint Works', SPLATTER, [[PAINT_ON.x(-300), PAINT_ON.z(4)]], {
     out: [...OUT_WEST, ...west(WEST_END, [-900, -88])],
     there: TO_SPLATTER,
