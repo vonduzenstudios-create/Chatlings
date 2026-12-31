@@ -1,3 +1,4 @@
+import { sheet } from '../sim/atlas';
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import type { Person } from '../feed';
@@ -10,7 +11,7 @@ import type { Rig, Surroundings } from './rigs';
 export type RideShot = 'ride-face' | 'ride-over' | 'ride-chase' | 'ride-planted' | 'ride-cabin' | 'ride-view' | 'ride-horse' | 'ride-turning';
 
 /** Good places to watch the train go by from. All stand clear of the track. */
-const TRIPODS: Vec3[] = [{ x: 281, y: 2.6, z: 107 }, { x: 316, y: 7, z: 110 }, { x: 250, y: 4, z: 107 }, { x: 214, y: 6, z: 103 }, { x: 304, y: 3.4, z: 70 }];
+const TRIPODS: Vec3[] = [{ x: 281, y: 2.6, z: 107 }, { x: 316, y: 7, z: 110 }, { x: 250, y: 4, z: 107 }, { x: 214, y: 6, z: 103 }, { x: 304, y: 3.4, z: 70 }].map(({ x, y, z }) => sheet('pier').at(x, y, z));
 const set = (out: THREE.Vector3, { x, y, z }: Vec3) => out.set(x, y, z);
 const approach = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 

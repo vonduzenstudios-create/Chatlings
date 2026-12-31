@@ -391,7 +391,7 @@ export class Director {
     if (game) {
       if (game.stage !== 'gathering') return this.camera?.opening(game, this.feed.time) ?? null;
       const left = event.startsAt - this.feed.time;
-      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : this.camera?.lift ? liftPart(event.startsAt, this.feed.time) : busPart(this.status.trip, event.startsAt, this.feed.time);
+      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : this.camera?.lift ? liftPart(this.camera.lift, event.startsAt, this.feed.time) : busPart(this.status.trip, event.startsAt, this.feed.time);
     }
     const startsIn = event.startsAt - this.feed.time;
     return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);

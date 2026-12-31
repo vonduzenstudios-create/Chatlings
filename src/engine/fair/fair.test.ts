@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BERTHS, courseOf, type Leg } from '../sea/charts';
+import { sheet } from '../sim/atlas';
 import { isAboard, type Character } from '../sim/character';
 import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
@@ -10,8 +11,9 @@ const far = (a: { x: number; y: number; z: number }, b: { x: number; y: number; 
 const say = (sim: Sim, name: string, command: 'birth' | 'ride' | 'fish' | 'home') => sim.hear({ userId: name, name, color: null, command })!;
 const run = (sim: Sim, seconds: number, each: () => void = () => {}) => { for (let t = 0; t < seconds; t += 0.1) { sim.tick(0.1); each(); } };
 /** Straight to the gate, so that nobody has to watch them walk. */
+const GATE = sheet('pier').at(240, 0, 54.5);
 function atTheGate(sim: Sim, c: Character) {
-  const node = sim.world.nodes.reduce((best, n) => (Math.hypot(n.x - 240, n.z - 54.5) < Math.hypot(best.x - 240, best.z - 54.5) ? n : best));
+  const node = sim.world.nodes.reduce((best, n) => (Math.hypot(n.x - GATE.x, n.z - GATE.z) < Math.hypot(best.x - GATE.x, best.z - GATE.z) ? n : best));
   Object.assign(c, { x: node.x, y: node.y, z: node.z, baseX: node.x, baseY: node.y, baseZ: node.z, offX: 0, offZ: 0, lastNode: node.id, route: [], inside: false });
 }
 /** Somebody in line, whatever ride they picked. */
@@ -115,8 +117,8 @@ describe('Whirligig Pier', () => {
     run(sim, 260, () => crowd.forEach((c, i) => {
       if (c.fun) stages.add(c.fun.stage);
       if (c.fun?.stage === 'riding') rode.add(i);
-      // Nobody ever jumps from one place to another.
-      expect(far(c, was[i]), `${c.name} ${c.fun?.stage}`).toBeLessThan(2.6);
+      // Nobody ever jumps from one place to another. Afterwards some go home by train.
+      expect(far(c, was[i]), `${c.name} ${c.fun?.stage}`).toBeLessThan(c.fun ? 2.6 : 4);
       was[i] = { x: c.x, y: c.y, z: c.z };
     }));
     expect(rode.size).toBe(12);

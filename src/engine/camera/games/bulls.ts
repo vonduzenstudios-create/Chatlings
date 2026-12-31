@@ -4,6 +4,7 @@ import { OPENS, type BullFacts } from '../../games/bulls/bullRun';
 import { bullAt, FLOWERS, herdAt, LOOP, onRoute, PEN, RING_GATE, routeAt } from '../../games/bulls/herd';
 import { inRing } from '../../games/bulls/ring';
 import type { GameStatus } from '../../games/game';
+import { sheet } from '../../sim/atlas';
 import { aboveGround, glide, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera } from './index';
 
@@ -18,6 +19,7 @@ const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * 
 const softly = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const RING_AT = sheet('bullring').at;
 const factsOf = (g: GameStatus) => g.facts as BullFacts;
 
 /** Somebody's place on the way, followed softly. */
@@ -154,7 +156,7 @@ const place = PLACE_NAMES.station;
 export const BULLS_CAMERA: GameCamera = {
   meets: { eye: at(PEN.gate + 17, 2.2, 3.4), at: at(PEN.gate, 0, 1.3), place },
   // Up the lane to the ring where it is going to end, and the giant on its gate.
-  invites: (seconds) => glide({ eye: { x: -45, y: 15, z: -30 }, at: { x: -73, y: 14, z: -86 } }, { eye: { x: -58, y: 6, z: -52 }, at: { x: -73, y: 17, z: -86 } }, 50, seconds + 1),
+  invites: (seconds) => glide({ eye: RING_AT(-45, 15, -30), at: RING_AT(-73, 14, -86) }, { eye: RING_AT(-58, 9, -52), at: RING_AT(-73, 17, -86) }, 50, seconds + 1),
 
   opening: ({ part }) => (part === 'land' || part === 'ready' || part === 'away' ? part : null),
 

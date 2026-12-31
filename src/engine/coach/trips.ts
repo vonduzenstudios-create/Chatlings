@@ -19,7 +19,7 @@ export interface Trip {
 }
 
 /** Metres per second in town and on the open road, and how hard they pull and brake. */
-const IN_TOWN = 11, OPEN_ROAD = 19, PULL = 2.6;
+const IN_TOWN = 11, OPEN_ROAD = 33, PULL = 2.6;
 /** How fast a bend may push people sideways. */
 const SIDEWAYS = 6;
 const inTown = (x: number, z: number) => x > -84 && x < 92 && z < 40;

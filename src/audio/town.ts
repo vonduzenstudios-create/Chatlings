@@ -10,11 +10,13 @@ import { deckAt } from '../engine/games/triathlon/course';
 import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
+import { sheet } from '../engine/sim/atlas';
+import { offCoast, sandAt } from '../engine/sim/coast';
 import { PLOTS } from '../engine/sim/plots';
 import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
 import { landAt } from '../engine/explore/continents';
-import { offCoast, REACH } from '../engine/sim/coast';
+import { REACH } from '../engine/sim/coast';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, MobKind, Vec3 } from '../shared';
 import { ScrapyardSounds } from './scrapyard';
@@ -93,6 +95,7 @@ const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', 
 /** Seconds from when a tree begins to topple. */
 const FALL: [number, 'creak' | 'shout' | 'fall'][] = [[-CREAKS, 'creak'], [-1.5, 'shout'], [0, 'fall']];
 
+const WALLOP = sheet('wallop');
 const HEARTH = { x: PLOTS.forge.x - 1.5, y: PLOTS.forge.y + 1.2, z: PLOTS.forge.z - 7 };
 
 /** Where the tunnel goes into the mountain. */
@@ -671,12 +674,11 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   // Decks, and the jetties at both ends of the crossing.
   if (aboard !== null) return 'wood';
   // The course at Wallop Bay.
-  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < 185 && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
+  if (z > PLOTS.gauntlet.z - PLOTS.gauntlet.d / 2 + 8 && z < WALLOP.z(185) && Math.abs(x - PLOTS.gauntlet.x) < PLOTS.gauntlet.w / 2 + 1 && y > -0.35) return 'wood';
   // The deck of Whale Bay, where the triathlon begins.
   if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
   // Tiles, paving and planks round the pool of the Deep End.
   if (onPlot(PLOTS.deepend, x, z)) return 'stone';
-  if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
@@ -684,7 +686,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';
   const track = trackAt(x, z);
   if (track && Math.abs(track.u) < HALF) return 'dirt';
-  if (z > 41) return 'sand';
+  const off = offCoast(x, z);
+  if (off > -11.5 && off < 60 && sandAt(x, z) > 0.5) return 'sand';
   if (onPlot(PLOTS.mine, x, z)) return 'stone';
   if (onPlot(PLOTS.scrapyard, x, z) || onPlot(PLOTS.forge, x, z)) return 'dirt';
   return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';

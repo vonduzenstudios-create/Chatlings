@@ -1,6 +1,7 @@
 import type { PlaceId, Vec3 } from '../../shared';
 import { HALF, inWorld } from '../games/gauntlet/course';
 import { DECK } from '../fair/rides';
+import { sheet } from './atlas';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
 import { STATION } from '../coach/roads';
@@ -16,6 +17,8 @@ import { MOUNTAIN_Y } from './rail';
 import { PIT } from './titansPit';
 
 const GATE = inRing(-GATEHOUSE.to - 1.6, 0);
+
+const MINE = sheet('mine'), HARBOUR = sheet('harbour'), DEPOT = sheet('depot'), SALT = sheet('saltmere'), BARLEY = sheet('barleywick'), PAINT = sheet('paintworks'), PIER = sheet('pier'), GREEN = sheet('gramophone');
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
 export interface Plot {
@@ -34,26 +37,26 @@ export interface Plot {
 
 export const PLOTS = {
   forest: { place: 'forest', x: -20, z: -110, w: 70, d: 60, y: 0, gate: { x: -20, z: -80 } },
-  mine: { place: 'mine', x: 80, z: -186, w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: 80, z: -175 } },
+  mine: { place: 'mine', x: MINE.x(80), z: MINE.z(-186), w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: MINE.x(80), z: MINE.z(-175) } },
   kitchen: { place: 'kitchen', x: 62, z: 13, w: 22, d: 18, y: 0, gate: { x: 62, z: 22 } },
   /** Where the sky rays to the Wilds leave. */
   roost: { place: 'roost', x: 64, z: -110, w: 46, d: 36, y: 0, gate: { x: 50, z: -92 } },
   clinic: { place: 'clinic', x: -34, z: 13.5, w: 12, d: 16, y: 0, gate: { x: -28, z: 13.5 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
-  harbour: { place: 'harbour', x: 118, z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: 118, z: 48.3 }, raised: true },
-  shipyard: { place: 'shipyard', x: SLIP.x, z: 54.5, w: 38, d: 14, y: -0.3, gate: { x: SLIP.x, z: 47.6 }, raised: true },
+  harbour: { place: 'harbour', x: HARBOUR.x(118), z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: HARBOUR.x(118), z: HARBOUR.z(48.3) }, raised: true },
+  shipyard: { place: 'shipyard', x: SLIP.x, z: HARBOUR.z(54.5), w: 38, d: 14, y: -0.3, gate: { x: SLIP.x, z: HARBOUR.z(47.6) }, raised: true },
   /** The trade post is a quay at the water's edge. */
-  depot: { place: 'depot', x: 77, z: 53.2, w: 22, d: 11, y: 0, gate: { x: 77, z: 47.7 }, raised: true },
-  // Far-off lands, at either end of the coast road.
-  saltmere: { place: 'saltmere', x: -262, z: 27, w: 44, d: 28, y: 0, gate: { x: -240, z: 35 } },
-  barleywick: { place: 'barleywick', x: 262, z: 27, w: 44, d: 28, y: 0, gate: { x: 240, z: 35 } },
-  // The paintball field in the hills behind Saltmere, and the ruined factory round it, most of which is in the north. The bus stops in front of its gate.
-  splatter: { place: 'splatter', x: -302, z: -88, w: 144, d: 184, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
+  depot: { place: 'depot', x: DEPOT.x(77), z: 53.2, w: 22, d: 11, y: 0, gate: { x: DEPOT.x(77), z: 47.7 }, raised: true },
+  // Far-off lands, on the roads to the west and the east.
+  saltmere: { place: 'saltmere', x: SALT.x(-262), z: SALT.z(27), w: 44, d: 28, y: 0, gate: { x: SALT.x(-240), z: SALT.z(35) } },
+  barleywick: { place: 'barleywick', x: BARLEY.x(262), z: BARLEY.z(27), w: 44, d: 28, y: 0, gate: { x: BARLEY.x(240), z: BARLEY.z(35) } },
+  // The paintball field in the hills far to the west, and the ruined factory round it, most of which is in the north. The bus stops in front of its gate.
+  splatter: { place: 'splatter', x: PAINT.x(-302), z: PAINT.z(-88), w: 144, d: 184, y: 0, gate: { x: PARK.x, z: PARK.z + 64 } },
   forge: { place: 'forge', x: -102, z: -16, w: 26, d: 20, y: 0, gate: { x: -89, z: -9 } },
-  /** The Harvest Cathedral with the scarecrow in it, off the coast road in the west, with some level ground round it. */
+  /** The Harvest Cathedral with the scarecrow in it, in the hills on the way to Saltmere, with some level ground round it. */
   crowfield: {
     place: 'crowfield', x: CROW_FIELD.x, z: CROW_FIELD.z + (CROW_FIELD.front - CROW_FIELD.length - CROW_FIELD.behind) / 2, w: (CROW_FIELD.half + CROW_FIELD.beside) * 2, d: CROW_FIELD.length + CROW_FIELD.behind + CROW_FIELD.front, y: 0,
-    gate: { x: CROW_FIELD.x, z: 36 },
+    gate: { x: CROW_FIELD.x, z: sheet('cathedral').z(36) },
   },
   // What the town builds together. What stands on these, and when, is in sites.ts.
   guesthouse: { place: 'guesthouse', x: -75.5, z: 26.4, w: 17, d: 12.2, y: 0, gate: { x: -72.5, z: 19.6 } },
@@ -63,7 +66,7 @@ export const PLOTS = {
   library: { place: 'library', x: 45.5, z: -8.1, w: 17, d: 6, y: 0, gate: { x: 45.5, z: -4.4 } },
   skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
   /** The amusement park, on a boardwalk over the sea. The rollercoaster goes out further than this. */
-  park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: 240, z: 49.6 }, raised: true },
+  park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: PIER.x(240), z: PIER.z(49.6) }, raised: true },
   // Events. The lane where the buses stand, and the green north of Barleywick with the Grand Gramophone.
   busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
   /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
@@ -71,31 +74,31 @@ export const PLOTS = {
   crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
   /** Where the other one leaves, to the castle on Cheese Mountain. */
   cheeselift: { place: 'cheeselift', x: 27.4, z: -106.4, w: 21, d: 22, y: 0, gate: { x: 24.4, z: -97 } },
-  green: { place: 'green', ...GROUNDS, y: 0, gate: { x: 280, z: 4.6 } },
+  green: { place: 'green', ...GROUNDS, y: 0, gate: { x: GREEN.x(280), z: GREEN.z(4.6) } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
-  gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: 46.8 }, raised: true },
+  gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: sheet('wallop').z(46.8) }, raised: true },
   /** The skatepark: a round pool out in the water, with its forecourt up to the road. How high people stand differs, see skate/pool.ts. */
   deepend: {
     place: 'deepend', x: POOL.x, z: (FORECOURT.z0 + POOL.z + POOL.wall) / 2, w: (POOL.wall + 1) * 2, d: POOL.z + POOL.wall - FORECOURT.z0, y: FORECOURT.y,
     gate: { x: POOL.x, z: STAIRS.foot - 1 }, raised: true,
   },
-  /** The Titans' Pit, between Barleywick and the town. No event is held there. The way in is between the legs of the titan in the south. */
-  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: 35.4 }, floor: { w: 30, d: 130 } },
+  /** The Titans' Pit, on a headland far in the east. No event is held there. The way in is between the legs of the titan in the south. */
+  pit: { place: 'pit', x: PIT.x, z: PIT.z, w: 74, d: 136, y: 0, gate: { x: PIT.x, z: sheet('pit').z(35.4) }, floor: { w: 30, d: 130 } },
   /** The stands round the home straight of the running track. The land behind the curved one is levelled as well. */
   stadium: { place: 'track', x: 110, z: -26, w: 24, d: 80, y: 0, gate: { x: 97.6, z: 5.2 } },
   bullring: { place: 'bullring', x: RING.x, z: RING.z, w: 44, d: 44, y: 0, gate: GATE },
-  // The triathlon: the deck over the water where it starts, and the yard beside the coast road with the jump.
+  // The triathlon: the deck over the water where it starts, and the yard at the edge of town with the jump.
   whalebay: { place: 'whalebay', x: (BAY_DECK.x0 + BAY_DECK.x1) / 2, z: (BAY_DECK.z0 + BAY_DECK.z1) / 2, w: BAY_DECK.x1 - BAY_DECK.x0, d: BAY_DECK.z1 - BAY_DECK.z0, y: BAY_DECK.y, gate: { x: WAY_IN.x, z: BAY_DECK.z0 + 1 }, raised: true },
   bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
   /** The Gorgon's Kitchen, a round stadium past the Paint Works, with a yard in front of it for the bus. */
-  cookoff: { place: 'cookoff', x: KITCHEN.x, z: -32, w: 116, d: 116, floor: { w: 76, d: 76 }, y: 0, gate: GATE_OF_KITCHEN },
+  cookoff: { place: 'cookoff', x: KITCHEN.x, z: sheet('gorgon').z(-32), w: 116, d: 116, floor: { w: 76, d: 76 }, y: 0, gate: GATE_OF_KITCHEN },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */
 export const onQuay = (x: number, z: number, margin = 0) => isOn(PLOTS.depot, x, z, margin);
 
 /** Where miners sleep, beside the mine. */
-export const BOARDING_HOUSE: Vec3 = { x: 50, y: MOUNTAIN_Y, z: -181 };
+export const BOARDING_HOUSE: Vec3 = { x: MINE.x(50), y: MOUNTAIN_Y, z: MINE.z(-181) };
 
 export const isOn = (p: Plot, x: number, z: number, margin = 0) => Math.abs(x - p.x) < p.w / 2 + margin && Math.abs(z - p.z) < p.d / 2 + margin;
 export const onPlot = (x: number, z: number, margin = 0) => Object.values(PLOTS).some((p) => isOn(p, x, z, margin));

@@ -1,6 +1,7 @@
 import { SKY_RAY } from '../../models/catalogue';
 import type { Vec3 } from '../../shared';
 import { ICE_LAKE, ROYALE } from '../arena/royale/land';
+import { sheet } from '../sim/atlas';
 import { Curve } from '../sim/curve';
 import { CAMP } from './land';
 
@@ -19,6 +20,8 @@ export type RayStop = 'roost' | 'camp' | 'lake';
 /** `rays` go to the Wilds, and `laugh` to Last Laugh Island. */
 export type RayLine = 'rays' | 'laugh';
 export const RAY_LINES: readonly RayLine[] = ['rays', 'laugh'];
+
+const LAUGH = sheet('laugh');
 
 /** Seconds on the ground. */
 const STAND = 18;
@@ -45,10 +48,10 @@ const TO_THE_WILDS = flight([
 /** Up and round over the stadium, over the town and the sea, in from the east beside the Horn, and home a little further north. */
 const TO_THE_LAKE = flight([
   ROOST, { x: 86, z: -110, y: 9 }, { x: 102, z: -99, y: 25 }, { x: 109, z: -78, y: 43 }, { x: 103, z: -54, y: 60 }, { x: 80, z: -34, y: 76 }, { x: 40, z: -14, y: 90 }, { x: -60, z: 28, y: 104 },
-  { x: -200, z: 100, y: 108 }, { x: -340, z: 190, y: 102 }, { x: -460, z: 292, y: 86 }, { x: -540, z: 360, y: 60 }, { x: -600, z: 392, y: 43 }, { x: -640, z: 402, y: 23 },
+  { x: -190, z: 150, y: 112 }, { x: -340, z: 310, y: 114 }, { x: -520, z: 530, y: 110 }, LAUGH.at(-460, 86, 292), LAUGH.at(-540, 60, 360), LAUGH.at(-600, 43, 392), LAUGH.at(-640, 23, 402),
   LAKE, { x: LAKE.x - 20, z: LAKE.z - 2, y: 21 }, { x: LAKE.x - 40, z: LAKE.z - 16, y: 42 }, { x: LAKE.x - 48, z: LAKE.z - 44, y: 56 }, { x: LAKE.x - 32, z: LAKE.z - 76, y: 76 }, { x: LAKE.x + 14, z: LAKE.z - 100, y: 92 },
-  { x: -560, z: 268, y: 106 }, { x: -430, z: 170, y: 116 }, { x: -290, z: 62, y: 116 }, { x: -150, z: -38, y: 104 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
-], LAKE, 'lake', 2, { speed: 36, pull: 2.6 }, TO_THE_WILDS.period / TO_THE_WILDS.count);
+  LAUGH.at(-560, 106, 268), { x: -650, z: 510, y: 118 }, { x: -470, z: 290, y: 120 }, { x: -300, z: 100, y: 118 }, { x: -160, z: -34, y: 106 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
+], LAKE, 'lake', 2, { speed: 48, pull: 3.2 }, TO_THE_WILDS.period / TO_THE_WILDS.count);
 const FLIGHTS: Record<RayLine, Flight> = { rays: TO_THE_WILDS, laugh: TO_THE_LAKE };
 
 /** How many rays fly on each line, and the seconds for one round. */

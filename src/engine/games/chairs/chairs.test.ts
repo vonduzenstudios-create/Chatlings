@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isOn, PLOTS } from '../../sim/plots';
 import { Sim } from '../../sim/sim';
 import type { Part } from './chairs';
 import { chairsFor, layoutOf, STAGE, type ChairsFacts } from './stage';
@@ -114,10 +115,10 @@ describe.each([[3, 1], [40, 2], [300, 3]])('a game with %i players', (players, s
 
   it('gives everybody their life back', () => {
     // The bus waits for a moment, and then it is a long way home.
-    sim.tick(75);
+    sim.tick(130);
     expect(sim.games.stage).toBe('closed');
     // Whoever is out there now has gone to the pier or has a pack to deliver.
-    expect(sim.characters.filter((c) => c.x > 200 && c.z < 16 && !c.voyage && !c.pack && c.activity !== 'ride')).toHaveLength(0);
+    expect(sim.characters.filter((c) => isOn(PLOTS.green, c.x, c.z) && !c.voyage && !c.pack && c.activity !== 'ride')).toHaveLength(0);
     expect(sim.characters.filter((c) => c.game)).toHaveLength(0);
     expect(sim.characters.filter((c) => c.y > 12 && Math.hypot(c.x, c.z - STAGE.z) < 30)).toHaveLength(0);
   });

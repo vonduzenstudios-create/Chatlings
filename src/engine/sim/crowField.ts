@@ -1,5 +1,8 @@
+import { sheet } from './atlas';
 import type { Vec3 } from '../../shared';
 import { rowSeats, type Seat } from './seats';
+
+const ON = sheet('cathedral');
 
 /**
  * Crow Field and the Harvest Cathedral on it: a ruined cathedral without a roof, west of the town, with wheat growing where
@@ -8,9 +11,9 @@ import { rowSeats, type Seat } from './seats';
  */
 export const CROW_FIELD = {
   name: 'The Harvest Cathedral',
-  x: -196,
+  x: ON.x(-196),
   /** Where the starting line is. */
-  z: -3,
+  z: ON.z(-3),
   /** From there to the post. */
   length: 58,
   /** From the middle to the hedges between the pillars. */

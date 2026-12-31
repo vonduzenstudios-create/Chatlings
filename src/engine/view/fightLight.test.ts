@@ -6,7 +6,7 @@ import { PIT } from '../sim/titansPit';
 import { PARK } from '../games/paintball/field';
 import { FightLight } from './fightLight';
 
-const fight = (id: number, x: number) => ({ id, x, y: 0, z: 0, front: 0 }) as BrawlStatus;
+const fight = (id: number, x: number, z = 0) => ({ id, x, y: 0, z, front: 0 }) as BrawlStatus;
 
 it('lights the fight nearest to each camera after dark, and fades away after it', () => {
   const lamp = new FightLight();
@@ -39,7 +39,7 @@ it('shines on the titans after dark, unless there is a fight right in front of t
   expect(full).toBeGreaterThan(1);
   expect(at(PIT.x - 160)).toBeLessThan(full);
   expect(at(PIT.x + 230)).toBe(0);
-  lamp.update(5, [fight(1, PIT.x - 140)], 1);
+  lamp.update(5, [fight(1, PIT.x - 140, PIT.z)], 1);
   expect(at(PIT.x - 40)).toBe(full);
   expect(light.target.position.z).toBe(PIT.z);
   at(PIT.x - 141);

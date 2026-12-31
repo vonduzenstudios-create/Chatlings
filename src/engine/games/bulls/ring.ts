@@ -1,3 +1,4 @@
+import { sheet } from '../../sim/atlas';
 import { askew } from '../../run/stadium';
 import { arcSeats, type Seat } from '../../sim/seats';
 import type { Blocker } from '../../sim/world';
@@ -7,10 +8,12 @@ import type { Blocker } from '../../sim/world';
  * an alley behind it, and stands under arches all the way round. A giant bull looks over the gate. No three.js in here.
  */
 
+const ON = sheet('bullring');
+
 export const RING = {
-  x: -80, z: -104,
+  x: ON.x(-80), z: ON.z(-104),
   /** Which way the gate looks from the middle. Angles as everywhere: 0 is +z, a quarter turn is +x. */
-  gate: 0.332,
+  gate: 0.8,
   /** Metres from the middle: the circle that the herd runs, the fence, the front of the stands, their back, and the outer wall. */
   run: 8.6, fence: 14.2, front: 16.3, back: 23.2, wall: 25.8,
   /** Half the width of the way through the gate. */

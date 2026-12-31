@@ -6,7 +6,7 @@ import { depthOf, HIGH, LOW, outOfPit, PIT, pitToWorld, STAND_PIECES, worldToPit
 import type { BuildPlace } from './kit';
 
 /**
- * The Titans' Pit, off the coast road on the way to Barleywick. The tug of war was held here once, and now it is a sight to see: two
+ * The Titans' Pit, on a headland in the far east, at the end of a footpath. The tug of war was held here once, and now it is a sight to see: two
  * stone titans with a rope between them, stands cut from the rock, and in the middle the mud, which is drawn by view/titans.ts.
  * Everybody comes in from the south, between the legs of the blue titan. The measurements are in sim/titansPit.ts.
  */
@@ -24,7 +24,6 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
     const wall = PIT.half + depthOf(tier);
     for (let out = PIT.half + 2.6; out < wall + 2; out += 4.4) {
       const a = 0.83 + r() * 0.05, high = (out - PIT.half) / (tier === HIGH ? 14 : 8);
-      // The road to Barleywick goes past the corner in the south-east.
       const tight = end > 0 && tier === HIGH && out > wall - 3;
       put('pit_crag', end * (PIT.straight + Math.sin(a) * out), side * Math.cos(a) * out, r() * 6, tight ? 0.8 : 0.5 + Math.min(1, high) * (tier === HIGH ? 0.75 : 0.3), plot.y - 0.5);
     }
@@ -52,7 +51,7 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
   for (let i = 0; i < 520; i++) {
     const { x, z } = { x: PIT.x - 38 + r() * 92, z: PIT.z - 92 + r() * 140 }, { along, across } = worldToPit(x, z), out = outOfPit(along, across);
     const wall = PIT.half + depthOf(across < 0 ? HIGH : LOW) + (across < 0 ? 5 : 9);
-    if (out < wall || (Math.abs(along) > PIT.titan - 16 && Math.abs(across) < 26 && along > -80) || z > 14 || RAIL.nearest(x, z, 7) || busRoadAt(x, z, 8) || (across > 0 && along > -50 && r() < 0.8)) continue;
+    if (out < wall || (Math.abs(along) > PIT.titan - 16 && Math.abs(across) < 26 && along > -80) || z > PIT.z + 48 || RAIL.nearest(x, z, 7) || busRoadAt(x, z, 8) || (across > 0 && along > -50 && r() < 0.8)) continue;
     const what = r(), y = groundHeight(x, z) - 0.05;
     b.put(what < 0.62 ? 'tree_pine' : what < 0.84 ? 'tree_oak' : 'boulder', x, z, { y, yaw: r() * 6.3, scale: 0.9 + r() * 0.8 });
   }

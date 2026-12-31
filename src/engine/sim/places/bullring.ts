@@ -15,7 +15,7 @@ export const buildBullring: BuildPlace = (b, _plot, gate) => {
   // Low fences on either side, with gaps where people come across: at the street, where the herd cuts the corner, at the running track and on the way to the sky tower.
   const step = 2.5, gaps = (x: number, z: number) => !!trackAt(x, z, 5.4) || Math.abs(routeAt(x, z)?.u ?? 9) < HALF + 0.6 || Math.hypot(x + 70, z + 62) < 4;
   for (let s = 7.5; s < BULL_LANE.length - 12; s += step) for (const side of [-1, 1]) {
-    const p = BULL_LANE.at(s + step / 2), x = p.x - Math.cos(p.heading) * side * 3.75, z = p.z + Math.sin(p.heading) * side * 3.75;
+    const p = BULL_LANE.at(s + step / 2), x = p.x - Math.cos(p.heading) * side * 3.95, z = p.z + Math.sin(p.heading) * side * 3.95;
     if (gaps(x, z)) continue;
     b.put('fence', x, z, { yaw: p.heading + Math.PI / 2, scale: 1.25 });
   }

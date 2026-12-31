@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sheet } from '../../sim/atlas';
 import { AISLE, BAY, bayAt, BAYS, crowPerches, CROW_FIELD, FRONT, GIANT, onField, POST, ROSE, STOREY } from '../../sim/crowField';
 import { makeRng } from '../../sim/rng';
+
+const FIELD = sheet('cathedral');
 
 /** What lives and shines in the Harvest Cathedral: the glass of the round window, the light on the walls at night, and a hundred crows. */
 
@@ -105,7 +108,7 @@ function washes(): THREE.BufferGeometry {
     // Around the window it is the glass that lights the stone.
     add(new THREE.ShapeGeometry(wall, 20).translate(CROW_FIELD.x, 0, z), (x, y) => 0.5 * Math.max(0, 1 - (Math.hypot(x - CROW_FIELD.x, y - ROSE.y) - ROSE.r) / 15) + 0.1);
   }
-  for (const z of [22.8, 25.8, 28.8, 31.8]) for (const side of [-1, 1]) { add(new THREE.CircleGeometry(2.6, 20).rotateX(-Math.PI / 2).translate(POST.x + side * 5, 0.09, z), () => 0); radial(parts.at(-1)!, POST.x + side * 5, z, 2.6, 0.5); }
+  for (const z of [22.8, 25.8, 28.8, 31.8]) for (const side of [-1, 1]) { add(new THREE.CircleGeometry(2.6, 20).rotateX(-Math.PI / 2).translate(POST.x + side * 5, 0.09, FIELD.z(z)), () => 0); radial(parts.at(-1)!, POST.x + side * 5, FIELD.z(z), 2.6, 0.5); }
   return mergeGeometries(parts)!;
 
   function radial(g: THREE.BufferGeometry, x: number, z: number, r: number, most: number) {

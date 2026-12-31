@@ -27,7 +27,7 @@ export interface BusRide {
 /** Everybody is out this many seconds before the start, at the latest, and running to their place. */
 export const BUS_TIMING = { early: 21, alights: 5, waits: 16 };
 /** At So Long Canyon half of them have to go round by the arch. */
-const FAR_WALK: Partial<Record<BusStopId, { early: number; waits: number }>> = { canyon: { early: 37, waits: 28 } };
+const FAR_WALK: Partial<Record<BusStopId, { early: number; waits: number }>> = { canyon: { early: 37, waits: 28 }, green: { early: 34, waits: 20 } };
 export const timingOf = (stop: BusStopId) => ({ ...BUS_TIMING, ...FAR_WALK[stop] });
 /** How fast people walk to the station, as a multiple of their usual speed, and how fast they run from the bus in metres per second. */
 const HASTE = 1.7, RUN = 5.2;

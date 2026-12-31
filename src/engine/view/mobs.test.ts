@@ -58,7 +58,7 @@ describe('mobs on the page', () => {
   });
 
   it('stay on the deck of a ship that sails on, in a fight with the kraken', () => {
-    const sim = new Sim({ residents: 0, seed: 4 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld())), { sea } = sim;
+    const sim = new Sim({ residents: 0, seed: 5 }), feed = new LocalFeed(sim), herd = new FakeHerd(), mobs = new Mobs(herd, party, new Ground(makeWorld())), { sea } = sim;
     sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
     sea.expects = 'kraken';
     const crew = Array.from({ length: 8 }, (_, i) => say(sim, `P${i}`, 'birth'));

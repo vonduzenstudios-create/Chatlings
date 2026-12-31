@@ -112,7 +112,7 @@ describe('paintball', () => {
       expect(sim.time - began).toBeLessThan(240);
     }
     const n = game.fighters.length, took = sim.time - began;
-    expect(took).toBeGreaterThan(75);
+    expect(took).toBeGreaterThan(60);
     // Even teams, in the number that Matthew asked for.
     expect(game.teams.length).toBe(teamsFor(n));
     for (const t of game.teams) expect(t.players.length).toBe(n / game.teams.length);

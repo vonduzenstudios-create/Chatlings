@@ -6,6 +6,7 @@ import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { UP, type SkateFacts } from '../../games/skate/skate';
 import { clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, liftY, POOL, profile, RAMP, SPOUT, STAIRS, TOWER, waterQ, waterY } from '../../skate/pool';
+import { sheet } from '../../sim/atlas';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
@@ -125,7 +126,7 @@ export class SkateView implements GameView {
     field.add('deep_end_gateway', { x: GATE.x, y: FORECOURT.y, z: GATE.z, yaw: 0 });
     field.add('deep_end_yard', { x: (FORECOURT.x0 + FORECOURT.x1) / 2, y: 0, z: FORECOURT.z0, yaw: 0 });
     for (const j of JUDGES) field.add('judge_chair', { x: POOL.x + Math.sin(j.a) * j.r, y: POOL.rim, z: POOL.z + Math.cos(j.a) * j.r, yaw: j.a + Math.PI });
-    for (const [x, z, seed] of [[-358, 47.6, 1], [-331, 47.4, 2], [-292, 47.4, 3], [-284, 58.2, 4], [-256.4, 47.6, 5], [-363.6, 57, 6]]) field.add('tree_palm', { x, y: FORECOURT.y - 0.1, z, yaw: seed * 1.3, scale: 1.25, seed });
+    for (const [x, z, seed] of sheet('deepend').line([[-358, 47.6, 1], [-331, 47.4, 2], [-292, 47.4, 3], [-284, 58.2, 4], [-256.4, 47.6, 5], [-363.6, 57, 6]])) field.add('tree_palm', { x, y: FORECOURT.y - 0.1, z, yaw: seed * 1.3, scale: 1.25, seed });
   }
 
   private judges() {
@@ -335,7 +336,7 @@ export class SkateView implements GameView {
     const { poses, loose, put, boards } = this;
     let budget = 24;
     for (const p of people) {
-      if (Math.abs(p.x - POOL.x) > 64 || p.z < 46 || p.z > 172 || !p.visible) continue;
+      if (Math.abs(p.x - POOL.x) > 64 || p.z < FORECOURT.z0 || p.z > POOL.z + 58 || !p.visible) continue;
       const was = poses.get(p.id);
       if (p.pose !== was) {
         poses.set(p.id, p.pose);
@@ -346,10 +347,10 @@ export class SkateView implements GameView {
           if (boards.instanceColor) boards.instanceColor.needsUpdate = true;
           if (budget-- > 0) for (let i = 0; i < 6; i++) this.puffs.add({ x: p.x, y: p.y + 0.3, z: p.z }, { x: (Math.random() - 0.5) * 5, y: 0.8 + Math.random() * 1.8, z: (Math.random() - 0.5) * 5 }, DUSTY[i % 2], 0.6, time, 0.6 + Math.random() * 0.4, 0.7);
           if (budget > 10) this.celebration.burst({ x: p.x, y: p.y + 0.8, z: p.z }, time, GOLD, 0.18, FOAMY[0]);
-        } else if (p.pose === 'tumble' && was !== undefined && p.z < 75) {
+        } else if (p.pose === 'tumble' && was !== undefined && p.z < FORECOURT.z1 + 1) {
           // Out of the pipe.
           for (let i = 0; i < 7; i++) this.spray(SPOUT.x, SPOUT.y - 0.4, SPOUT.z, time, 3, 0.8);
-        } else if (p.pose === 'hide' && p.z < 75) for (let i = 0; i < 12; i++) this.spray(p.x, FOAM.y + 0.4, p.z, time, 7, 0.9);
+        } else if (p.pose === 'hide' && p.z < FORECOURT.z1 + 1) for (let i = 0; i < 12; i++) this.spray(p.x, FOAM.y + 0.4, p.z, time, 7, 0.9);
       }
       if (p.pose === 'swim' && Math.random() < dt * 3) this.spray(p.x, p.y + 1.2, p.z, time, 1.6, 0.6);
       else if (p.pose === 'slide' && this.shared.wet.value > 0.3 && Math.random() < dt * 6) this.spray(p.x, p.y + 0.2, p.z, time, 2.4, 0.4);

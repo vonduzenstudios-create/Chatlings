@@ -1,6 +1,6 @@
 import { PLACE_NAMES, type Vec3 } from '../../shared';
 import { LINES, type LineId } from '../lift/line';
-import { LIFT_TIMING } from '../lift/lift';
+import { lastCabin, LIFT_TIMING } from '../lift/lift';
 import { byHill, LANDING } from '../sim/cheeseHill';
 import { CROWN, onWay } from '../sim/crown';
 import { COUNTDOWN } from './games';
@@ -11,12 +11,12 @@ import { aboveGround, glide, type Rig, type Surroundings } from './rigs';
 export type LiftPart = 'lift-board' | 'lift-ride' | 'lift-top' | 'lift-gate';
 
 /** When each begins, in seconds before the start, and how long it takes. In between, the camera is free for whatever goes on in town. */
-const TIMES: Record<LiftPart, [before: number, seconds: number]> = { 'lift-board': [LIFT_TIMING.leaves + 22, 9], 'lift-ride': [LIFT_TIMING.leaves + 6, 12], 'lift-top': [LIFT_TIMING.there - 1, 11], 'lift-gate': [LIFT_TIMING.there - 12, 12] };
+const TIMES = Object.fromEntries((Object.keys(LINES) as LineId[]).map((id) => [id, { 'lift-board': [lastCabin(id) + 22, 9], 'lift-ride': [lastCabin(id) + 6, 12], 'lift-top': [LIFT_TIMING.there - 1, 11], 'lift-gate': [LIFT_TIMING.there - 12, 12] }])) as Record<LineId, Record<LiftPart, [before: number, seconds: number]>>;
 
-export function liftPart(startsAt: number, time: number): LiftPart | null {
-  const left = startsAt - time;
+export function liftPart(id: LineId, startsAt: number, time: number): LiftPart | null {
+  const left = startsAt - time, times = TIMES[id];
   if (left <= COUNTDOWN) return null;
-  return (Object.keys(TIMES) as LiftPart[]).find((part) => left <= TIMES[part][0] && left > TIMES[part][0] - TIMES[part][1]) ?? null;
+  return (Object.keys(times) as LiftPart[]).find((part) => left <= times[part][0] && left > times[part][0] - times[part][1]) ?? null;
 }
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -47,7 +47,7 @@ const { crown } = LINES;
 const WAYS: Record<LineId, Way> = {
   crown: {
     place: PLACE_NAMES.cablecar, summit: PLACE_NAMES.crown,
-    captions: { 'lift-board': 'All aboard for the Frozen Crown', 'lift-ride': 'Up over the forest', 'lift-top': 'Everybody out at the Frozen Crown', 'lift-gate': 'Onto the ice' },
+    captions: { 'lift-board': 'All aboard for the Frozen Crown', 'lift-ride': 'Up into the mountains', 'lift-top': 'Everybody out at the Frozen Crown', 'lift-gate': 'Onto the ice' },
     // People pour out of the cabins, with the town and the sea far below.
     top: [{ eye: crown.beside(crown.span + 21, -5, 6), at: crown.beside(crown.span, 0, 2) }, { eye: crown.beside(crown.span + 15, 1.5, 3.4), at: crown.beside(crown.span, 2.4, 1.6) }, 50],
     // Over their heads, through the gate, and the whole lake opens up.
@@ -55,7 +55,7 @@ const WAYS: Record<LineId, Way> = {
   },
   cheese: {
     place: PLACE_NAMES.cheeselift, summit: PLACE_NAMES.cheese,
-    captions: { 'lift-board': 'All aboard for Cheese Mountain', 'lift-ride': 'Up over the mine', 'lift-top': 'Everybody out at the castle', 'lift-gate': 'Through the castle to the starting line' },
+    captions: { 'lift-board': 'All aboard for Cheese Mountain', 'lift-ride': 'Up along the north coast', 'lift-top': 'Everybody out at the castle', 'lift-gate': 'Through the castle to the starting line' },
     // Behind the station, where they come out between the tower and the keep.
     top: [{ eye: yard(-42.5, -12, 5), at: yard(-49.5, -24, 1.8) }, { eye: yard(-40, -12.2, 3.3), at: yard(-49, -22, 1.4) }, 56],
     // From those who come running into the yard over to the crowd that waits in the gate.
@@ -64,7 +64,7 @@ const WAYS: Record<LineId, Way> = {
 };
 
 export function liftShot(id: LineId, part: LiftPart, s: Surroundings): { rig: Rig; place: string; caption: string } {
-  const [, seconds] = TIMES[part], { place, summit, captions, top, gate } = WAYS[id], line = LINES[id], caption = captions[part];
+  const [, seconds] = TIMES[id][part], { place, summit, captions, top, gate } = WAYS[id], line = LINES[id], caption = captions[part];
   switch (part) {
     // From the way in, over the ones who wait, with the cabins going up the mountain behind them.
     case 'lift-board': return { rig: glide({ eye: line.beside(-15, 7, 5), at: line.beside(4, 1, 2.4) }, { eye: line.beside(-13.5, 0.5, 3), at: line.beside(4, 1, 2.6) }, 50, seconds + 1), place, caption };

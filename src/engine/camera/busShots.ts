@@ -87,6 +87,10 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
       // Over the buses at the giant knife and fork, and then up until the pot behind them is in the picture.
       rig: glide({ eye: P(stand.x + 34, 6.5, stand.z + 13), at: P(stand.x + 14, 3.5, stand.z - 6) }, { eye: P(stand.x + 19, 15, stand.z + 25), at: P(stand.x + 15, 9, stand.z - 24) }, 11, 54),
       place, caption: `Everybody off at ${name}`,
+    } : trip.stop === 'gauntlet' ? {
+      // From the beach, up over those who run past, until the fortress in the sea is in the picture.
+      rig: glide({ eye: P(stand.x + 9, 4.6, stand.z + 13), at: P(stand.x - long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x + 4, 17, stand.z - 9), at: P(stand.x - 15, 6, stand.z + 52) }, 11, 54),
+      place, caption: `Everybody off at ${name}`,
     } : {
       // From the event's side of the buses, where people run past the camera.
       rig: glide({ eye: P(stand.x - 9, 7, stand.z - 15), at: P(stand.x + long * 0.6, 1.6, stand.z) }, { eye: P(stand.x - 3, 4.2, stand.z - 13), at: P(stand.x + long * 0.4, 1.4, stand.z - 1) }, 12, 50),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MODELS } from '../../models/catalogue';
+import { isOn, PLOTS } from '../sim/plots';
 import { Sim } from '../sim/sim';
 import { trainNear } from '../sim/transit';
 import { makeWorld } from '../sim/world';
@@ -25,7 +26,7 @@ describe.each(stops)('the buses to %s', (stop) => {
         const first = last;
         for (let t = trip.off; t < trip.back! + 1; t += 0.1) {
           const b = busAt(trip, bus, t);
-          expect(Math.hypot(b.x - last.x, b.z - last.z)).toBeLessThan(2.3);
+          expect(Math.hypot(b.x - last.x, b.z - last.z)).toBeLessThan(3.4);
           last = b;
         }
         expect(Math.hypot(last.x - first.x, last.z - first.z)).toBeLessThan(0.5);
@@ -112,7 +113,7 @@ describe.each([[10, [16, 17, 18, 19, 20, 21]], [400, [16]]])('a trip to the gree
     sim.tick(trip.back! + BUS_TIMING.alights + 1 - sim.time);
     expect(sim.characters.filter((c) => c.game).length).toBe(0);
     // Nobody is left at the green or by the stand.
-    expect(sim.characters.filter((c) => c.x > 250 && c.x < 336 && c.z < 16).length).toBe(0);
+    expect(sim.characters.filter((c) => isOn(PLOTS.green, c.x, c.z)).length).toBe(0);
   });
   // Where they happen to be when it is announced differs from town to town, and whoever is far away gets off at the green with the others.
   it('has people on the bus to look at', () => {

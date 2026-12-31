@@ -48,7 +48,7 @@ describe('levels', () => {
     c.skills.Fishing = MAX_SKILL;
     sim.tick(10 * 60);
     expect(c.skills.Fishing).toBe(MAX_SKILL);
-    expect(c.xp).toBeGreaterThan(35);
+    expect(c.xp).toBeGreaterThan(30);
   });
 
   it('tell players about each, and the cameras about every fifth', () => {

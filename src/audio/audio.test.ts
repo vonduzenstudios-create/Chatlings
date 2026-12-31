@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from '../engine';
 import type { TownStatus } from '../engine/feed';
+import { sheet } from '../engine/sim/atlas';
 import { makeRng } from '../engine/sim/rng';
 import { CLIPS } from '../models/people/clips';
 import type { Clip } from '../shared';
@@ -72,17 +73,18 @@ describe('what goes with the picture', () => {
   });
 
   it('knows the ground', () => {
+    const WALLOP = sheet('wallop');
     expect(groundUnder({ x: 30, z: 60 })).toBe('wood');
     expect(groundUnder({ x: 0, z: 50 })).toBe('sand');
     // On the course at Wallop Bay, and on the beach in front of it.
-    expect(groundUnder({ x: -186, y: 0.3, z: 80 })).toBe('wood');
-    expect(groundUnder({ x: -186, y: 8.3, z: 172 })).toBe('wood');
-    expect(groundUnder({ x: -186, y: -0.3, z: 48 })).toBe('sand');
+    expect(groundUnder(WALLOP.at(-186, 0.3, 80))).toBe('wood');
+    expect(groundUnder(WALLOP.at(-186, 8.3, 172))).toBe('wood');
+    expect(groundUnder(WALLOP.at(-186, -0.3, 48))).toBe('sand');
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
     expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
     expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
-    expect(groundUnder({ x: 250, y: 46, z: -230 }, 'ice')).toBe('iceStep');
-    expect(groundUnder({ x: 292, y: 15, z: -38 }, 'chairs')).toBe('wood');
+    expect(groundUnder(sheet('crown').at(250, 46, -230), 'ice')).toBe('iceStep');
+    expect(groundUnder(sheet('gramophone').at(292, 15, -38), 'chairs')).toBe('wood');
   });
 
   it('knows what a rubber chicken says', () => {

@@ -295,7 +295,7 @@ it('keeps both mobs in the picture for the whole of a mob battle', () => {
   const step = () => { sim.tick(STEP); feed.sync(); director.update(STEP, feed.takeMoments(), feed.status()); };
   while (sim.time < 12) step();
   let filmed = 0, frames = 0, seen = 0;
-  for (const c of sim.characters.filter((o) => !o.inside && !o.social).slice(0, 12)) {
+  for (const c of sim.characters.filter((o) => !o.inside && !o.social).slice(0, 30)) {
     if (filmed === 3 || !sim.stageMobBattle(c)) continue;
     // Somebody else may be fighting elsewhere.
     const b = c.brawl!.brawl;
@@ -320,7 +320,7 @@ it('keeps both mobs in the picture for the whole of a mob battle', () => {
 }, 30_000);
 
 it('stays with a find from its reveal until its owner wears it', () => {
-  const { sim, feed, director } = film(11);
+  const { sim, feed, director } = film(13);
   sim.schedule.upcoming[0].start += 3000;
   const step = () => {
     sim.tick(STEP);

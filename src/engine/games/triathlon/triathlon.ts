@@ -102,7 +102,7 @@ export const TRIATHLON: GameRules = {
     return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, 64), heading: 0 };
   },
   // Out of the water by beam. Everybody else is somewhere on or near the paths.
-  home: ({ c }) => (c.z > DECK.z1 - 0.5 && c.x > DECK.x0 - 20 && c.x < 0 ? 'beam' : 'walk'),
+  home: ({ c }) => (c.z > DECK.z1 - 0.5 && c.x > DECK.x0 - 20 && c.x < DECK.x1 + 34 ? 'beam' : 'walk'),
   start: (host, players) => new Triathlon(host, players),
 };
 

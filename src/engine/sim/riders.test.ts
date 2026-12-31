@@ -4,7 +4,7 @@ import { LocalFeed } from '../feed';
 import { groundHeight } from './land';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { Sim } from './sim';
-import { carAt, RIDE, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
+import { carAt, HALTS, rideBetween, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
 import { WAITING } from './world';
 import { SKY_RAY } from '../../models/catalogue';
 import { CAMP, inWilds } from '../wilds/land';
@@ -21,17 +21,20 @@ function town(players = 1, seed = 1) {
 }
 
 describe('the trains', () => {
-  it('go round without a jump, stop at both stations and never meet', () => {
+  it('go round without a jump, stop at every station and never meet', () => {
     const stood = new Set<string>();
     for (let t = 0; t < TRAIN_PERIOD * 2; t += 0.1) {
       const now = Array.from({ length: TRAINS }, (_, i) => trainAt(t, i)), next = Array.from({ length: TRAINS }, (_, i) => trainAt(t + 0.1, i));
       now.forEach((a, i) => {
         const b = next[i], moved = (((b.s - a.s) % RAIL.length) + RAIL.length) % RAIL.length;
-        expect(moved).toBeLessThan(1.6);
+        // A train that stands may be a hair further back, because of rounding.
+        expect(moved > RAIL.length - 0.001 ? 0 : moved).toBeLessThan(3.9);
         if (a.at) stood.add(`${i} ${a.at}`);
       });
-      const apart = Math.abs(now[0].s - now[1].s);
-      expect(Math.min(apart, RAIL.length - apart)).toBeGreaterThan(100);
+      now.forEach((a, i) => now.slice(0, i).forEach((b) => {
+        const apart = Math.abs(a.s - b.s);
+        expect(Math.min(apart, RAIL.length - apart)).toBeGreaterThan(100);
+      }));
     }
     expect(stood.size).toBe(TRAINS * STOPS.length);
   });
@@ -43,7 +46,7 @@ describe('the trains', () => {
       const { s } = trainAt(t, trainIn(stop, t)!), p = WAITING[stop];
       const cars = Array.from({ length: TRAIN_CARS }, (_, k) => carAt(s, k));
       expect(cars.filter((c) => c.x > p.x0 && c.x < p.x1).length).toBeGreaterThanOrEqual(2);
-      for (const c of cars) expect(Math.abs(c.z - p.z1 - 1.7)).toBeLessThan(0.3);
+      for (const c of cars) expect(HALTS[stop].side < 0 ? Math.abs(c.z - p.z1 - 1.7) : Math.abs(p.z0 - c.z - 1.7)).toBeLessThan(0.3);
     }
   });
 });
@@ -67,13 +70,13 @@ describe('taking the train', () => {
       const start = sim.time;
       until(watch);
       // From as far as the forest.
-      expect(sim.time - start).toBeLessThan(200);
+      expect(sim.time - start).toBeLessThan(260);
       expect(c.y).toBeCloseTo(MOUNTAIN_Y);
       expect(seen).toContain('On the train');
       expect(seen).toContain('The mountain station');
       say('fish');
-      until(watch);
-      expect(c.y).toBeLessThan(1);
+      // By the time they get back it may be night, when people go to bed.
+      until(() => { watch(); return !c.ride && c.y < 1; });
       // There and back, without going round in circles.
       expect(trips).toBe(2);
     }
@@ -87,7 +90,7 @@ describe('taking the train', () => {
       // Some change their mind on the way.
       if (Math.round(t * 10) % 130 === 0) say(t % 2 < 1 ? 'fish' : 'mine', Math.floor(t) % 40);
       sim.tick(0.1);
-      people.forEach((c, i) => { if (!c.brawl) expect(Math.hypot(c.x - last[i].x, c.z - last[i].z), `${c.name} ${sim.describe(c)}`).toBeLessThan(1.7); });
+      people.forEach((c, i) => { if (!c.brawl) expect(Math.hypot(c.x - last[i].x, c.z - last[i].z), `${c.name} ${sim.describe(c)}`).toBeLessThan(4); });
       last = people.map(({ x, z }) => ({ x, z }));
     }
   });
@@ -112,7 +115,7 @@ describe('taking the train', () => {
     until(() => c.ride?.phase === 'aboard' && trainAt(sim.time, c.ride.train).speed > 10);
     say('fish');
     expect(c.ride?.phase).toBe('aboard');
-    until(() => c.phase === 'doing', 2 * TRAIN_PERIOD + RIDE.town);
+    until(() => c.phase === 'doing', 2 * TRAIN_PERIOD + rideBetween('town', 'mountain'));
     expect(c.activity).toBe('fish');
     expect(c.y).toBeLessThan(1);
   });

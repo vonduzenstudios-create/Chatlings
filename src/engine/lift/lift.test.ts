@@ -14,7 +14,7 @@ describe.each(Object.keys(LINES) as LineId[])('the cabins of the line to the %s'
     let last = line.cabinAt(0, 0);
     for (let t = 0.1; t < lap + 0.1; t += 0.1) {
       const c = line.cabinAt(0, t), step = Math.hypot(c.x - last.x, c.y - last.y, c.z - last.z);
-      expect(step).toBeLessThan(1.3);
+      expect(step).toBeLessThan(1.7);
       expect(step).toBeGreaterThan(0.1);
       last = c;
     }
@@ -84,7 +84,7 @@ describe.each([10, 400])('the way up for %i viewers', (viewers) => {
 
     while (sim.games.stage !== 'closed' && sim.time < start + 500) sim.tick(0.25);
     expect(sim.games.stage).toBe('closed');
-    sim.tick(90);
+    sim.tick(130);
     expect(sim.characters.filter((c) => c.game).length).toBe(0);
     expect(sim.characters.filter((c) => c.y > 30 && !c.ride).length).toBe(0);
   });

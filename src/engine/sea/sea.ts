@@ -19,7 +19,7 @@ import { Yard, type SavedYard, type YardStatus } from './yard';
  */
 
 /** Seconds that a ship waits for more people, at least and at most. */
-const CALLS: [number, number] = [22, 78];
+const CALLS: [number, number] = [26, 100];
 /** Residents help out until a crew is about this large: for players, and when they go by themselves. */
 const FEWEST = 8, AMONG_THEMSELVES = 5;
 /** The same for explorers, who never go without a player. */
@@ -42,7 +42,7 @@ const NEXT = 0.45, ALL = 32;
 /** Nobody is waited for longer than this. */
 const PATIENCE = 75;
 const SWIMS = 8, LIES = 4, GETS_UP = 2.6;
-const MARKET = { x: FARHAVEN.x - 8.5, z: 46.1 };
+const MARKET = { x: FARHAVEN.x - 8.5, z: FARHAVEN.z + 37.1 };
 
 /** What the sea needs from the town. */
 export interface SeaTown {
@@ -424,7 +424,7 @@ export class Sea {
     ship.crew.forEach((s, i) => {
       s.task = 'leaving';
       s.since = this.town.time + 0.5 + i * next;
-      s.way = this.offShip(ship, s, 'home', i, [{ x: berthAt('home', ship.motion.berth, ship.type).jetty + between(this.town.random, -7, 7), y: JETTY_Y, z: between(this.town.random, 51, 57) }]);
+      s.way = this.offShip(ship, s, 'home', i, [{ x: berthAt('home', ship.motion.berth, ship.type).jetty + between(this.town.random, -7, 7), y: JETTY_Y, z: QUAY.z0 + between(this.town.random, 3.5, 9.5) }]);
     });
   }
 
@@ -454,7 +454,7 @@ export class Sea {
   drop(c: Character) {
     const s = c.voyage;
     if (!s) return;
-    Object.assign(s, { aboard: false, x: between(this.town.random, 108, 126), y: JETTY_Y, z: between(this.town.random, 51, 56), yaw: 0 });
+    Object.assign(s, { aboard: false, x: QUAY.x0 + between(this.town.random, 14, 32), y: JETTY_Y, z: QUAY.z0 + between(this.town.random, 3.5, 8.5), yaw: 0 });
     this.leave(s);
   }
 

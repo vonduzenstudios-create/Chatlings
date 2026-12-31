@@ -1,3 +1,4 @@
+import { sheet } from './atlas';
 import type { Vec3 } from '../../shared';
 
 /**
@@ -6,8 +7,10 @@ import type { Vec3 } from '../../shared';
  * from its middle.
  */
 
+const ON = sheet('crown');
+
 export const CROWN = {
-  x: 240, z: -236,
+  x: ON.x(240), z: ON.z(-236),
   /** The top of the ice, which people walk on. */
   y: 46,
   /** The sheet of ice reaches this far out. */

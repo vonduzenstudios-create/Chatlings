@@ -46,13 +46,14 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
 /**
  * Shorter than the 15 minutes planned for the real game, so a test session sees several.
  * The arena's entries stay open for longer than a contest's; the real game gives them 5 minutes.
- * The gold rush needs time for a train ride, a game out of town for one by bus or cable car, and the cathedral in Crow Field for a walk along the coast.
+ * Whatever is out of town also leaves time for the way there: about a minute to get to the bus station, the cable car or the train, and then
+ * the ride itself, which is up to two and a half minutes. events.test.ts sends people to each of them.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
  * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
  * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 360, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, busGathers: 130, rushGathers: 170, fieldGathers: 110, forgives: 5 };
+export const EVENT_TIMING = { first: 120, every: 480, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, forgives: 5 };
 
 /** They come round in this order, contests and games in turn. There are too many games for that, so from the town race on, games follow each other. */
 export const EVENTS: EventDef[] = [
@@ -63,29 +64,27 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'beast', name: 'Beast attack', command: '!defend', places: ['beach', 'square'], gathers: EVENT_TIMING.gameGathers },
   { kind: 'contest', gathers: EVENT_TIMING.gathers, id: 'market', name: 'Market rush', activity: 'work', command: '!work', places: ['market', 'station'], score: (n) => `${Math.floor(n)} coins`, prize: 'market rush', wonWith: (n) => `${Math.floor(n)} coins` },
   { kind: 'arena', id: 'duels', name: 'Duel Cup', command: '!duel', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'duels', prize: 'Duel Cup' },
-  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['green'], gathers: EVENT_TIMING.busGathers, prize: 'game of musical chairs' },
-  { kind: 'contest', gathers: EVENT_TIMING.rushGathers, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
-  { kind: 'game', gathers: EVENT_TIMING.busGathers, id: 'ice', name: 'Thin ice', command: '!ice', places: ['crown'], prize: 'thin ice contest' },
+  { kind: 'game', id: 'chairs', name: 'Musical chairs', command: '!chairs', places: ['green'], gathers: 180, prize: 'game of musical chairs' },
+  { kind: 'contest', gathers: 220, id: 'gold-rush', name: 'Gold rush', activity: 'mine', command: '!mine', places: ['mine'], score: (n) => `${Math.floor(n)} ore`, prize: 'gold rush', wonWith: (n) => `${Math.floor(n)} ore` },
+  { kind: 'game', gathers: 175, id: 'ice', name: 'Thin ice', command: '!ice', places: ['crown'], prize: 'thin ice contest' },
   // It is a long walk, so people get more time to come.
   { kind: 'contest', gathers: 80, id: 'timber', name: 'Timber contest', activity: 'chop', command: '!chop', places: ['forest'], score: (n) => `${Math.floor(n)} blows`, prize: 'timber contest', wonWith: (n) => `${Math.floor(n)} blows of the axe` },
   // The whole field walks to the start, right by the town.
   { kind: 'game', id: 'race', name: 'Town race', command: '!race', places: ['track'], gathers: EVENT_TIMING.gameGathers },
-  // Swimming, a long bike ride and most of the way round the town. It starts from a deck at the western end of the beach.
-  { kind: 'game', id: 'triathlon', name: 'Triathlon', command: '!triathlon', places: ['whalebay'], gathers: 90 },
-  { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: EVENT_TIMING.busGathers, prize: 'paintball match' },
+  // Swimming, a long bike ride and most of the way round the town. It starts from a deck a good walk west of the town.
+  { kind: 'game', id: 'triathlon', name: 'Triathlon', command: '!triathlon', places: ['whalebay'], gathers: 130 },
+  { kind: 'game', id: 'paintball', name: 'Paintball', command: '!paintball', places: ['splatter'], gathers: 175, prize: 'paintball match' },
   { kind: 'game', id: 'bulls', name: 'Bull run', command: '!bulls', places: ['station', 'bullring'], gathers: EVENT_TIMING.gameGathers },
-  // A round stadium in the hills beyond Saltmere, by bus.
-  { kind: 'game', id: 'cookoff', name: 'The cook-off', command: '!cookoff', places: ['cookoff'], gathers: EVENT_TIMING.busGathers, prize: 'cook-off' },
+  // A round stadium in the hills far to the west.
+  { kind: 'game', id: 'cookoff', name: 'The cook-off', command: '!cookoff', places: ['cookoff'], gathers: 190, prize: 'cook-off' },
   { kind: 'arena', id: 'melee', name: 'Grand Melee', command: '!melee', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'Grand Melee' },
-  // Out along the coast road, so that most of the town has time to walk there.
-  { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 130, prize: 'gauntlet' },
+  { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 155, prize: 'gauntlet' },
   { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },
-  { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['cheese'], gathers: EVENT_TIMING.busGathers },
-  { kind: 'game', id: 'skate', name: 'The big shred', command: '!shred', places: ['deepend'], gathers: EVENT_TIMING.busGathers, prize: 'big shred' },
-  // Crow Field is a good walk along the coast road.
-  { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: EVENT_TIMING.fieldGathers, prize: 'game of statues' },
+  { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['cheese'], gathers: 180 },
+  { kind: 'game', id: 'skate', name: 'The big shred', command: '!shred', places: ['deepend'], gathers: 195, prize: 'big shred' },
+  { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: 160, prize: 'game of statues' },
   // The road up to the canyon is a long one.
-  { kind: 'game', id: 'pull', name: 'Tug of war', command: '!pull', places: ['canyon'], gathers: EVENT_TIMING.rushGathers },
+  { kind: 'game', id: 'pull', name: 'Tug of war', command: '!pull', places: ['canyon'], gathers: 235 },
 ];
 
 export interface ScheduledEvent { def: EventDef; start: number }

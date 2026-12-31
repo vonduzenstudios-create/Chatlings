@@ -89,7 +89,7 @@ export function buildCheeseMountain(placements: Placement[]) {
   for (let i = 0; i < 260; i++) {
     const s = 10 + luck() * 215, u = (luck() < 0.75 ? 1 : -1) * (24 + luck() * 34), p = level(s, u);
     const steep = Math.abs(groundHeight(p.x + 1, p.z) - groundHeight(p.x - 1, p.z)) + Math.abs(groundHeight(p.x, p.z + 1) - groundHeight(p.x, p.z - 1));
-    if (steep > 1 || p.z > -176 || Math.hypot(p.x - BOWL.x, p.z - BOWL.z) < BOWL.outer + 4 || Math.hypot(p.x - TRAP_AT.x, p.z - TRAP_AT.z) < 26 || inMilk(s, u)) continue;
+    if (steep > 1 || p.z > BOWL.z + 20 || Math.hypot(p.x - BOWL.x, p.z - BOWL.z) < BOWL.outer + 4 || Math.hypot(p.x - TRAP_AT.x, p.z - TRAP_AT.z) < 26 || inMilk(s, u)) continue;
     put('tree_pine', { ...p, y: p.y - 0.05 }, luck() * 6, { scale: 0.9 + luck() * 0.9 });
   }
 }

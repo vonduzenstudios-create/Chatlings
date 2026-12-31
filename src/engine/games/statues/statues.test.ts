@@ -62,6 +62,8 @@ describe('statues', () => {
       is.forEach((v, k) => { if (v !== was[k] && sim.characters[k].z < CROW_FIELD.z - bayAt(1) - 0.5) crossed++; });
       was = is;
     }
+    // And home by bus.
+    sim.tick(70);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     expect(crossed).toBe(0);
   }, 60_000);

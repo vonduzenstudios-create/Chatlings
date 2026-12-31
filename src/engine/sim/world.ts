@@ -1,9 +1,10 @@
-import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
+import { WAY_IN } from '../games/triathlon/course';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
-import { BUS_ROADS, busRoadAt, COAST_EAST, COAST_WEST, ROADSIDE, STATION_LANE } from '../coach/roads';
+import { BUS_ROADS, BUS_STOPS, busRoadAt, EAST_ROAD, ROADSIDE, STATION_LANE, TO_EAST_ROAD, TO_WEST_ROAD, WEST_ROAD } from '../coach/roads';
 import { roundOf } from '../games/paintball/field';
-import { fromLine } from './curve';
+import { Curve, fromLine } from './curve';
+import { sheet } from './atlas';
 import { HOUSES } from './houses';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
@@ -16,11 +17,12 @@ import { CASE } from '../games/chairs/venue';
 import { BOARDING_HOUSE, onPlot, onQuay, PLOTS } from './plots';
 import { pitBlockers } from './titansPit';
 import { trackAt, VERGE } from '../run/track';
-import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
+import { MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { flightTo, RAY_WAITING, raysOn, roundOn } from '../wilds/rays';
-import { RIDE, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transit';
+import { HALTS, rideBetween, STOPS, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
+import { underLift } from '../lift/line';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildCoastline } from './places/coastline';
@@ -104,11 +106,11 @@ export function sandHeight(x: number, z: number, beach = -0.3): number {
 export interface Platform { x0: number; x1: number; z0: number; z1: number; y: number }
 /** Where goods are loaded. */
 export const PLATFORM: Platform = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
-/** Where people wait for the train, at each station. The rails run along the south side of both. */
-export const WAITING: Record<RailStop, Platform> = {
-  town: { x0: -43.5, x1: -26.5, z0: 30.2, z1: 33.8, y: 0.5 },
-  mountain: { x0: 71.5, x1: 88.5, z0: MOUNTAIN_RAIL_Z - 5.3, z1: MOUNTAIN_RAIL_Z - 1.7, y: MOUNTAIN_Y + 0.5 },
-};
+/** Where people wait for the train, at each station. */
+export const WAITING = Object.fromEntries(STOPS.map((stop) => {
+  const { x, z, side } = HALTS[stop], near = z + side * 1.7, far = z + side * 5.3;
+  return [stop, { x0: x - 8.5, x1: x + 8.5, z0: Math.min(near, far), z1: Math.max(near, far), y: (stop === 'mountain' ? MOUNTAIN_Y : 0) + 0.5 }];
+})) as Record<RailStop, Platform>;
 export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
@@ -353,12 +355,12 @@ export function makeWorld(seed = 7): World {
   const byPier = [...sand].sort((a, b) => Math.abs(nodes[a].x - PIER.x) - Math.abs(nodes[b].x - PIER.x));
   for (const row of [0, 1]) for (const n of byPier) {
     const { x } = nodes[n];
-    // Under the deck of Whale Bay and beside it nobody can cast a line.
-    if (Math.abs(x - PIER.x) < 3.5 || x < BAY_DECK.x1 + 3) continue;
+    if (Math.abs(x - PIER.x) < 3.5) continue;
     // The trade post stands in the water at one end of the beach.
     for (const dx of [-1.33, 0, 1.33]) {
       const at = x + dx + row * 0.66, z = shoreAt(at) + 1.5 + row * 1.9;
-      if (!onQuay(at, z, 1.2) && !bridgeAt(at, z, 3)) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
+      // Where the coast turns away, a float would lie on the sand.
+      if (!onQuay(at, z, 1.2) && !bridgeAt(at, z, 3) && sandHeight(at, z + CAST) < -0.6) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
     }
   }
 
@@ -447,46 +449,52 @@ export function makeWorld(seed = 7): World {
   // On the far side of the running track another path turns off, to the cable car to Cheese Mountain.
   link(track(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [{ x: 42, z: -89.4 }, { x: 34.5, z: -91 }, { x: 28.6, z: -92.6 }, { x: 25.4, z: -96.4 }, { x: 25.2, z: -100.6 }], 0).at(-1)!, toCheeseLift);
 
-  // The coast road: along the sand to the trade post, and from both ends of the beach to the lands far away.
-  const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
-  link(sand.at(-1)!, beforeDepot);
-  link(beforeDepot, toDepot);
-  const coastRoad = (from: number, to: number, through: readonly (readonly [x: number, z: number])[]) => {
+  // Along the sand to the trade post, and from both ends of the beach to the roads out of town, which people walk on as well.
+  const far = (n: number, p: { x: number; z: number }) => Math.hypot(nodes[n].x - p.x, nodes[n].z - p.z);
+  /** Whichever of these points is nearest to a place. */
+  const closest = (row: number[], p: { x: number; z: number }) => row.reduce((a, b) => (far(b, p) < far(a, p) ? b : a));
+  const footpath = (from: number, through: readonly (readonly [x: number, z: number])[]) => {
     const made = through.map(([x, z]) => node(x, z, groundHeight(x, z) + 0.05));
-    [...made, to].forEach((n, i) => link(i ? made[i - 1] : from, n));
-    // The last stretch, over the village green to the trader, is the way people walk there anyway.
-    const green = nodes[to].links.map((l) => l.to).find((n) => n !== made.at(-1))!, counter = nodes[green].links.map((l) => l.to).find((n) => n !== to)!;
-    tracks.push({ points: [from, ...made, to, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+    made.forEach((n, i) => link(i ? made[i - 1] : from, n));
+    tracks.push({ points: [from, ...made].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
     return made;
   };
-  const westwards = coastRoad(sand[0], toSaltmere, COAST_WEST);
-  link(westwards[8], toCrowField);
-  // Round behind Saltmere to the paintball field.
-  link(track(toSaltmere, [{ x: -230.8, z: 22.5 }, { x: -236, z: 12.5 }, { x: -243, z: 6.5 }, { x: -256, z: 5.5 }, { x: -268, z: 6.4 }, { x: -277, z: 7.6 }, { x: -299, z: 7.8 }], 0).at(-1)!, toSplatter);
-  // And on past its gate to the Gorgon's Kitchen.
-  link(track(toSplatter, [{ x: -318, z: 6.6 }, { x: -331, z: 9 }, { x: -341, z: 18 }, { x: -351, z: 25.6 }, { x: -376, z: 27 }, { x: -408, z: 26.4 }], 0).at(-1)!, toCookoff);
-  // On the way it passes the harbour and the shipyard.
-  const east = coastRoad(beforeDepot, toBarleywick, COAST_EAST);
-  // From Barleywick straight to the boardwalk.
-  const down = track(toBarleywick, [{ x: 240, z: 40 }, { x: 240, z: 45 }], PLOTS.barleywick.y)[1];
-  nodes[down].y = groundHeight(240, 45) + 0.05;
-  link(down, toPark);
-  link(east[4], toHarbour);
-  link(east[7], toShipyard);
-  // And, in the west, the obstacle course.
-  for (const n of [westwards[7], westwards[8]]) link(n, toGauntlet);
-  // Round the south of Saltmere, beside the road for the buses.
-  let last = westwards[10];
-  for (const [x, z] of [[-233, 40.6], [-242, 45], [-262, 45.8], [-290, 45.8]]) { const n = node(x, z, groundHeight(x, z) + 0.05); link(last, n); last = n; }
-  link(last, toDeepEnd);
-  for (const n of [east[8], east[9]]) link(n, toPit);
-  // Up to the deck at Whale Bay from the sand, and to the bike yard.
-  link(nodes[toWhaleBay].links[0].to, sand.reduce((a, b) => (Math.abs(nodes[b].x - WAY_IN.x) < Math.abs(nodes[a].x - WAY_IN.x) ? b : a)));
-  link(westwards[5], toBikeYard);
+  /** Points along a road, or as far along it as some place is. The road itself is drawn with those of the buses. */
+  const road = (from: number, curve: Curve, until?: { x: number; z: number }) => {
+    const long = until ? curve.nearest(until.x, until.z, 60)!.s : curve.length, pieces = Math.ceil(long / 14);
+    let last = from;
+    return Array.from({ length: pieces + 1 }, (_, i) => { const { x, y, z } = curve.at((long * i) / pieces), n = node(x, z, y); link(last, n); return (last = n); });
+  };
+  const paved = (points: typeof WEST_ROAD) => new Curve(points.map(([x, z, y = 0]) => ({ x, y, z })));
+  const toWest = footpath(sand[0], TO_WEST_ROAD), west = road(toWest.at(-1)!, paved(WEST_ROAD));
+  const toEast = footpath(sand.at(-1)!, TO_EAST_ROAD), east = road(toEast.at(-1)!, paved(EAST_ROAD));
+  const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
+  link(toEast.at(-1)!, beforeDepot);
+  link(beforeDepot, toDepot);
+  for (const [gate, way] of [[toSaltmere, west], [toBarleywick, east]] as const) {
+    const from = closest(way, nodes[gate]);
+    link(from, gate);
+    // The last stretch, over the village green to the trader, is the way people walk there anyway.
+    const green = nodes[gate].links[0].to, counter = nodes[green].links.map((l) => l.to).find((n) => n !== gate)!;
+    tracks.push({ points: [from, gate, green, counter].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.8 });
+  }
+  // Places beside those roads, and places at the end of a road of their own.
+  for (const gate of [toGauntlet, toDeepEnd, toCookoff]) link(closest(west, nodes[gate]), gate);
+  for (const gate of [toHarbour, toShipyard]) link(closest(east, nodes[gate]), gate);
+  for (const [gate, way, stop] of [[toCrowField, west, 'crowfield'], [toSplatter, west, 'splatter'], [toGreen, east, 'green']] as const) {
+    const [spur] = BUS_STOPS[stop].roads, made = road(closest(way, spur.points[0]), spur, nodes[gate]);
+    link(made.at(-1)!, gate);
+    // From Gramophone Green a footpath goes on to the Titans' Pit.
+    if (gate === toGreen) link(footpath(made.at(-1)!, [[940, -58], [972, -78], [992, -120], [996, -170], [990, -224], [1004, -274], [1040, -306], [1084, -314], [1126, -302], [1150, -297]]).at(-1)!, toPit);
+  }
+  // From the road past Barleywick straight to the boardwalk, and up to the deck at Whale Bay.
+  link(footpath(closest(east, PLOTS.park.gate), [[PLOTS.park.gate.x, 45.4]]).at(-1)!, toPark);
+  link(nodes[toWhaleBay].links[0].to, closest(west, { x: WAY_IN.x, z: 40 }));
+  link(closest(toWest, nodes[toBikeYard]), toBikeYard);
 
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
-  // What the town builds together. The footbridge will start beside the coast road in the west.
+  // What the town builds together. The footbridge will start at the west end of the beach.
   link(streetAt(-69, 16), toGuestHouse);
   const bedroom = MODELS.boarding_house.anchors.door[0];
   const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
@@ -494,8 +502,6 @@ export function makeWorld(seed = 7): World {
   link(streetAt(84, 19.2), toWatchtower);
   link(streetAt(45.5, -1), toLibrary);
   link(streetAt(PLOTS.busstation.gate.x, 26), toBuses);
-  // On foot it is a long way round the village to the green.
-  link(track(toBarleywick, [{ x: 236, z: 24 }, { x: 238, z: 13 }, { x: 252, z: 9.5 }], 0).at(-1)!, toGreen);
   // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
   link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
   const along: number[] = [];
@@ -504,7 +510,7 @@ export function makeWorld(seed = 7): World {
   tracks.push({ points: BULL_LANE.points.map(({ x, z }) => ({ x, y: 0, z })), width: 6.6 });
   const turn = along.reduce((a, b) => (Math.hypot(nodes[b].x + 66, nodes[b].z + 62) < Math.hypot(nodes[a].x + 66, nodes[a].z + 62) ? b : a));
   link(track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
-  for (const n of westwards) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
+  for (const n of toWest) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
   let deck = toBridge;
   for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
     const n = node(BRIDGE.x, z, z < BRIDGE.z0 - 1 ? -0.3 : BRIDGE.y);
@@ -516,19 +522,28 @@ export function makeWorld(seed = 7): World {
   const walk = (points: readonly Vec3[]) => points.map(({ x, y, z }) => node(x, z, y)).map((n, i, all) => { if (i) link(all[i - 1], n); return n; });
   const run = walk(RUN_DOWN), homeward = walk(HOMEWARD);
   link(run.reduce((a, b) => (Math.hypot(nodes[b].x - HOMEWARD[0].x, nodes[b].z - HOMEWARD[0].z) < Math.hypot(nodes[a].x - HOMEWARD[0].x, nodes[a].z - HOMEWARD[0].z) ? b : a)), homeward[0]);
-  link(homeward.at(-1)!, nodes.find((n) => n && Math.hypot(n.x + 99.5, n.z + 73.5) < 0.6)!.id);
+  link(homeward.at(-1)!, closest(west, HOMEWARD.at(-1)!));
   tracks.push({ points: [...HOMEWARD], width: 2.6 });
+  // Out of town to the bridge to the Wilds.
+  const uphill = walk(HILL_PATH);
+  link(closest(nodes.slice(0, uphill[0]).map((n) => n.id), HILL_PATH[0]), uphill[0]);
+  tracks.push({ points: [...HILL_PATH], width: 2.4 });
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
-  const { town, mountain } = WAITING;
-  const stations = { town: node((town.x0 + town.x1) / 2, 31.6, town.y), mountain: node((mountain.x0 + mountain.x1) / 2, mountain.z0 + 1.4, mountain.y) };
-  for (const p of [town, mountain]) put('platform', (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, { y: p.y - 0.5, seed: 5 });
+  const stations = Object.fromEntries(STOPS.map((stop) => {
+    const { x0, x1, z0, z1, y } = WAITING[stop], { x, side } = HALTS[stop];
+    put('platform', (x0 + x1) / 2, (z0 + z1) / 2, { y: y - 0.5, yaw: side < 0 ? 0 : Math.PI, seed: 5 });
+    return [stop, node(x, side < 0 ? z0 + 1.4 : z1 - 1.4, y)];
+  })) as Record<RailStop, number>;
   const beforePlatform = node(nodes[stations.town].x, 28.9);
   link(streetAt(nodes[stations.town].x, 26), beforePlatform);
   link(beforePlatform, stations.town);
-  link(track(stations.mountain, [{ x: 80, z: -168.5 }], MOUNTAIN_Y, 2.8)[0], toMine);
-  const seconds = (Math.min(RIDE.town, RIDE.mountain) + TRAIN_PERIOD / TRAINS / 2);
-  for (const [a, b] of [[stations.town, stations.mountain], [stations.mountain, stations.town]]) nodes[a].links.push({ to: b, cost: seconds * 2.2, rail: true });
+  link(track(stations.mountain, [{ x: PLOTS.mine.gate.x, z: (PLOTS.mine.gate.z + nodes[stations.mountain].z) / 2 }], MOUNTAIN_Y, 2.8)[0], toMine);
+  // From the others down to the nearest road.
+  link(footpath(stations.barley, [[572, -10], [548, -6], [524, -3]]).at(-1)!, closest(east, { x: 506, z: 4 }));
+  link(footpath(stations.pool, [[-1200, 201.6]]).at(-1)!, closest(west, { x: -1200, z: 211 }));
+  link(footpath(stations.salt, [[-487, 55.4], [-468, 57.6], [-450, 63]]).at(-1)!, closest(west, { x: -436, z: 66 }));
+  for (const a of STOPS) for (const b of STOPS) if (a !== b) nodes[stations[a]].links.push({ to: stations[b], cost: (rideBetween(a, b) + TRAIN_PERIOD / TRAINS / 2) * 2.2, rail: true });
   put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });
   const door = MODELS.boarding_house.anchors.door[0];
   const boardingHouse = node(BOARDING_HOUSE.x + door.x, BOARDING_HOUSE.z + door.z + 0.4, BOARDING_HOUSE.y);
@@ -572,11 +587,8 @@ export function makeWorld(seed = 7): World {
   const wilds = buildWilds({ put, node, link, tracks, spots });
   buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
   buildCanyon({ put });
-  // The bridges start from the beach, and from the hills behind Cheese Mountain.
+  // The bridges start from the beach, and from the headland behind the forest.
   const { from } = BRIDGES.gladiator, near = [...sand].sort((a, b) => Math.hypot(nodes[a].x - from.x, nodes[a].z - from.z) - Math.hypot(nodes[b].x - from.x, nodes[b].z - from.z)).slice(0, 2);
-  const uphill = walk(HILL_PATH);
-  link(homeward[0], uphill[0]);
-  tracks.push({ points: [...HILL_PATH], width: 2.4 });
   const overWobbly = buildBridges({ put, node, link, tracks, spots, nodes, placements }, near, [uphill.at(-1)!]);
   // And those between there and Last Laugh Island.
   const lake = buildLaughGlades({ put, node, link, tracks, spots });
@@ -587,6 +599,8 @@ export function makeWorld(seed = 7): World {
 
   return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds, lake }, homes, boardingHouse, lap, guestHouse, tracks, overWobbly, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
+
+const LIGHT = sheet('lighthouse');
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */
 function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: ModelId, x: number, z: number, more?: Partial<Placement>) => void; nodes: PathNode[]; homes: number[]; tracks: Track[] }) {
@@ -611,7 +625,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     put(model, x, z, { y: z > 28 ? 0 : groundHeight(x, z) + 0.05, yaw: r() * Math.PI * 2, scale });
     return true;
   };
-  const tree = (x: number, z: number, scale: number) => plant(r() < 0.55 ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale);
+  const tree = (x: number, z: number, scale: number) => !underLift(x, z, scale, 0) && plant(r() < 0.55 ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale);
 
   // Where the buses turn round, beside their station.
   const onBusLane = (x: number, z: number, room: number) => STATION_LANE.some((lane) => lane.nearest(x, z, ROADSIDE - 0.6 + room));
@@ -631,8 +645,8 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     }
   }
   // Landmarks at the edges of the map, to see from afar.
-  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', 193, 49.5, -2.4]] as const) {
-    put(model, x, z, { y: z > 40 ? -0.2 : groundHeight(x, z) + 0.05, yaw });
+  for (const [model, x, z, yaw] of [['windmill', -96, -44, 0.9], ['lighthouse', LIGHT.x(193), LIGHT.z(49.5), -2.4]] as const) {
+    put(model, x, z, { y: groundHeight(x, z) + 0.05, yaw });
     taken.push({ x, z, room: 6 });
   }
   // The bulls' field, with a fence all round, hay for the winter and a tree beside it.

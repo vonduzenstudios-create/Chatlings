@@ -116,13 +116,15 @@ const LINE_UP = Array.from({ length: 16 * Math.floor((HALF * 2 - 1.4) / APART) }
 }).sort((a, b) => Math.max(0, Math.abs(a.u) - 9) * 0.6 - a.s - Math.max(0, Math.abs(b.u) - 9) * 0.6 + b.s || Math.abs(a.u) - Math.abs(b.u));
 
 export const GAUNTLET: GameRules = {
-  id: 'gauntlet', fewest: 14,
+  id: 'gauntlet', fewest: 14, bus: 'gauntlet',
+  /** Up the ramp to the first float. */
+  way: () => [{ ...inWorld(START.from - 1.6, 0), y: -0.3 }, { ...inWorld(START.from + 1, 0), y: DECK }],
   meet(i, { world, random }): Meeting {
     const { s, u } = LINE_UP[i % LINE_UP.length], j = i < LINE_UP.length ? 0.06 : 0.3;
     const { x, z } = inWorld(s + between(random, -j, 0), u + between(random, -j, j));
     return { x, y: DECK, z, node: world.spots.gauntlet[0].node, heading: between(random, -0.2, 0.2) };
   },
-  // Whoever is still on the first float walks. There is no way back over the course for the others.
+  // Whoever is still on the first float runs back to the bus. There is no way back over the course for the others.
   home: (p) => (onCourse(p.c.x, p.c.z).s <= START.to && p.c.y > SEA ? 'walk' : 'beam'),
   start: (host, players) => new Gauntlet(host, players),
 };

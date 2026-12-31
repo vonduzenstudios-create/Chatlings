@@ -3,6 +3,7 @@ import { Curve } from './curve';
 import { groundHeight } from './land';
 import { PLACES } from './places';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
+import { HALTS } from './transit';
 import { Ground } from '../brawl/ground';
 import { Lanes } from './lanes';
 import { makeWorld } from './world';
@@ -22,7 +23,7 @@ describe('the land', () => {
       expect(Math.abs(next.y - p.y) / 3).toBeLessThan(0.14);
     }
     expect(RAIL.at(100).z).toBeCloseTo(RAIL_Z);
-    const top = RAIL.nearest(80, MOUNTAIN_RAIL_Z, 5)!;
+    const top = RAIL.nearest(HALTS.mountain.x, MOUNTAIN_RAIL_Z, 5)!;
     expect(top.y).toBeCloseTo(MOUNTAIN_Y);
   });
 });

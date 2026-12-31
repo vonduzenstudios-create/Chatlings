@@ -1,7 +1,10 @@
 import { AISLE, BAY, bayAt, BAYS, CROW_FIELD, FRONT, INSIDE, onField, ROSE, STOREY, type Bay } from '../crowField';
 import { noise } from '../land';
 import { between } from '../rng';
+import { sheet } from '../atlas';
 import type { BuildPlace } from './kit';
+
+const { z: Z } = sheet('cathedral');
 
 /** The flagstones of the floor: rows from the front to the window, 29 across. */
 export const FLAGS = { size: 2.35, from: FRONT.s - 0.8, rows: Math.floor((ROSE.s - FRONT.s) / 2.35), across: 14 } as const;
@@ -64,17 +67,17 @@ export const buildCrowField: BuildPlace = (b, _plot, gate) => {
   // The way in: an avenue between burning pumpkins, with wheat on both sides.
   const { x } = CROW_FIELD;
   for (const side of [-1, 1]) {
-    for (const z of [22.8, 25.8, 28.8, 31.8]) b.put('jack_lantern', x + side * 5.4, z, { yaw: -side * 0.6, seed: z > 27 ? 1 : 0 });
-    b.put('banner', x + side * 7.4, 33.6, { yaw: 0 });
-    for (const [bx, bz] of [[9.2, 24.4], [9.2, 29.4]]) b.put('bench', x + side * bx, bz, { yaw: (-side * Math.PI) / 2 });
-    b.put('street_lamp', x + side * 9.2, 26.9, { yaw: (-side * Math.PI) / 2 });
-    for (let i = 0; i < 46; i++) b.put(r() < 0.9 ? 'wheat' : r() < 0.6 ? 'pumpkin' : 'hay', x + side * between(r, 11.5, side < 0 ? 26 : 31), between(r, 26.2, 32), { yaw: r() * 6, scale: between(r, 1, 1.4) });
+    for (const z of [22.8, 25.8, 28.8, 31.8]) b.put('jack_lantern', x + side * 5.4, Z(z), { yaw: -side * 0.6, seed: z > 27 ? 1 : 0 });
+    b.put('banner', x + side * 7.4, Z(33.6), { yaw: 0 });
+    for (const [bx, bz] of [[9.2, 24.4], [9.2, 29.4]]) b.put('bench', x + side * bx, Z(bz), { yaw: (-side * Math.PI) / 2 });
+    b.put('street_lamp', x + side * 9.2, Z(26.9), { yaw: (-side * Math.PI) / 2 });
+    for (let i = 0; i < 46; i++) b.put(r() < 0.9 ? 'wheat' : r() < 0.6 ? 'pumpkin' : 'hay', x + side * between(r, 11.5, side < 0 ? 26 : 31), Z(between(r, 26.2, 32)), { yaw: r() * 6, scale: between(r, 1, 1.4) });
   }
 
   // Ways for people who end up anywhere in the building. They go to whichever point is nearest, so the points on both sides of a hedge
   // are equally far from it: nobody walks through. In and out of the aisles they go where the first pews would be.
   const node = (s: number, u: number) => { const p = onField(s, u); return b.node(p.x, p.z); };
-  const [porch] = b.track(gate, [{ x, z: 27 }], 0), inside = b.node(INSIDE.x, INSIDE.z);
+  const [porch] = b.track(gate, [{ x, z: Z(27) }], 0), inside = b.node(INSIDE.x, INSIDE.z);
   b.link(porch, inside);
   const middles = Array.from({ length: BAY.count }, (_, i) => bayAt(i) + BAY.long / 2).filter((s) => s < length + 5);
   const way = (u: number, first: number) => middles.reduce((last, s) => { const n = node(s, u); b.link(last, n); return n; }, first);
@@ -86,5 +89,5 @@ export const buildCrowField: BuildPlace = (b, _plot, gate) => {
     for (const list of [nave, aisle]) for (let i = 1; i < list.length; i++) b.link(list[i - 1], list[i]);
   }
   // Somewhere to stand and wonder about it.
-  for (let i = 0; i < 6; i++) b.spot({ x: x - 3.4 + i * 1.35, z: 29.6 + (i % 2) * 1.2, node: porch, heading: Math.PI });
+  for (let i = 0; i < 6; i++) b.spot({ x: x - 3.4 + i * 1.35, z: Z(29.6) + (i % 2) * 1.2, node: porch, heading: Math.PI });
 };

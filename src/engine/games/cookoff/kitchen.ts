@@ -1,3 +1,4 @@
+import { sheet } from '../../sim/atlas';
 import { makeRng } from '../../sim/rng';
 
 /**
@@ -8,8 +9,10 @@ import { makeRng } from '../../sim/rng';
  * Angles start in the south and go round by the east, so x is the sine and z the cosine.
  */
 
+const ON = sheet('gorgon');
+
 export const KITCHEN = {
-  name: 'The Gorgon\u2019s Kitchen', x: -434, z: -26,
+  name: 'The Gorgon\u2019s Kitchen', x: ON.x(-434), z: ON.z(-26),
   /** The stage in the middle, and how high it is. */
   stage: 5.6, high: 0.9,
   /** Where the serving counters of the teams stand, round the stage. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ISLAND } from '../arena/island';
 import { HULLS } from '../../models/ships/hulls';
 import { berthAt, BERTHS, courseOf, FARHAVEN, farHeight, fromWorld, laneOf, mirrored, onShip, type Leg } from './charts';
 
@@ -22,7 +23,7 @@ describe('courses', () => {
       points.slice(1).forEach((p, i) => {
         const q = points[i], turn = Math.abs(Math.atan2(Math.sin(p.yaw - q.yaw), Math.cos(p.yaw - q.yaw)));
         expect(turn).toBeLessThan(0.2);
-        expect(p.z + HULLS[type].beam / 2).toBeLessThan(180);
+        expect(Math.hypot(p.x - ISLAND.x, p.z - ISLAND.z) - HULLS[type].beam / 2).toBeGreaterThan(290);
       });
     }
   });
@@ -41,5 +42,5 @@ it('knows its way about on a ship', () => {
 
 it('has dry land overseas', () => {
   expect(farHeight(FARHAVEN.x, FARHAVEN.z + 25)).toBeGreaterThan(0);
-  expect(farHeight(FARHAVEN.x, 72)).toBeLessThan(-1.5);
+  expect(farHeight(FARHAVEN.x, FARHAVEN.z + 63)).toBeLessThan(-1.5);
 });

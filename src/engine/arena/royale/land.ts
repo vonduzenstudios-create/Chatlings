@@ -1,3 +1,4 @@
+import { sheet } from '../../sim/atlas';
 import { between, makeRng } from '../../sim/rng';
 import { shoreOf } from '../../sim/shores';
 
@@ -8,7 +9,9 @@ import { shoreOf } from '../../sim/shores';
  * of the mountain. No three.js in here: the battle, the cameras and the pictures all go by the same grid of heights.
  */
 
-export const ROYALE = { x: -760, z: 560, r: 336 };
+const ON = sheet('laugh');
+
+export const ROYALE = { x: ON.x(-760), z: ON.z(560), r: 336 };
 /** One square of ground, in metres. The picture is drawn from the same squares, so nobody's feet sink in. */
 export const CELL = 4;
 export const SIDE = 280;
