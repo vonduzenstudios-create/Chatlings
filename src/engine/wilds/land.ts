@@ -72,7 +72,7 @@ export const ISLE_GLADES: readonly Glade[] = ([
   ['grumble', -932, 344, 'the Embers', 'The Embers'], ['gloop', -920, 388, 'the Glum Marsh', 'The Glum Marsh'],
 ] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x: LAUGH.x(x), z: LAUGH.z(z), y: royaleHeight(LAUGH.x(x), LAUGH.z(z)), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
 /** Is this on Last Laugh Island, or in the sea around it? */
-export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && z > LAUGH.z(190);
+export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && x > LAUGH.x(-1180) && z > LAUGH.z(190) && z < LAUGH.z(990);
 
 /** Three mountains that nobody climbs. They can be seen from the camp. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });

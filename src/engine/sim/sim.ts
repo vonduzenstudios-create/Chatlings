@@ -65,7 +65,7 @@ import { trainNear, type RailStop } from './transit';
 import type { RayStop } from '../wilds/nests';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
-import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNode, type World } from './world';
+import { FOUNTAIN, inSquare, theWorld, PLATFORM, RAIL_Z, type Spot, type PathNode, type World } from './world';
 
 /** Something worth pointing a camera at. */
 export interface Moment {
@@ -220,7 +220,7 @@ export class Sim {
 
   constructor(opts: { seed?: number; residents?: number; world?: World } = {}) {
     this.r = makeRng(opts.seed ?? 1);
-    this.world = opts.world ?? makeWorld();
+    this.world = opts.world ?? theWorld();
     this.season = seasonAt(0);
     this.weather = weatherKindAt(0);
     this.woodland = new Woodland(this.world.trees, this.world.spots.forest.filter((s) => s.tree === undefined));
@@ -657,8 +657,11 @@ export class Sim {
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }
 
+  /** On a train that has left, or is about to. */
+  private onTheirWay({ ride }: Character) { return !!ride && ride.phase !== 'wait'; }
+
   /** The mine puts people up for the night, because home is a train ride away: whoever works there, or is still up there. */
-  private sleepsAtMine(c: Character) { return c.activity === 'mine' || (c.lastNode >= 0 && Math.hypot(this.world.nodes[c.lastNode].x - BOARDING_HOUSE.x, this.world.nodes[c.lastNode].z - BOARDING_HOUSE.z) < 160); }
+  private sleepsAtMine(c: Character) { return c.activity === 'mine' || (!this.onTheirWay(c) && c.lastNode >= 0 && Math.hypot(this.world.nodes[c.lastNode].x - BOARDING_HOUSE.x, this.world.nodes[c.lastNode].z - BOARDING_HOUSE.z) < 160); }
 
   /** Has no home, but the town has built a guest house. */
   private isGuest(c: Character) { return c.homeless && c.habit < TAKES_A_BED && this.projects.has('guesthouse'); }

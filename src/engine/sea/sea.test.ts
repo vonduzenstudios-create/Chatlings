@@ -131,7 +131,9 @@ describe('trouble at sea', () => {
     until(() => sea.fight?.phase === 'fight');
     sim.sea.drop(crew[2]);
     expect(crew[2].voyage).toBeNull();
-    until(() => home(sim));
+    // Some of them set sail again before the others are back.
+    const back = new Set<number>();
+    until(() => { for (const c of crew) if (!c.voyage) back.add(c.id); return back.size === crew.length; }, 900);
   });
 
   it('lets go of whoever the arena calls, even after they were told to do something else on land', () => {
@@ -147,8 +149,9 @@ describe('trouble at sea', () => {
     until(() => !dan.arena);
     sim.tick(1);
     // Off to the water, not fishing where they stand.
-    expect(dan.activity).toBe('fish');
-    expect(dan.spot).not.toBeNull();
+    // Or to bed first, when it's late.
+    expect(dan.activity === 'home' ? dan.resume : dan.activity).toBe('fish');
+    if (dan.activity === 'fish') expect(dan.spot).not.toBeNull();
   });
 });
 

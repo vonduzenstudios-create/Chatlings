@@ -12,7 +12,7 @@ export type { Scene } from './scene';
 import { Sim } from './sim/sim';
 import { PLANS } from './sim/projects';
 import { SITES, towerHeight } from './sim/sites';
-import { makeWorld } from './sim/world';
+import { theWorld } from './sim/world';
 import { Stage } from './view/stage';
 import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt } from './sim/climate';
 export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/climate';
@@ -51,7 +51,7 @@ export class Show implements StreamSource {
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
-    const world = makeWorld();
+    const world = theWorld();
     this.trees = world.trees;
     this.stage = new Stage(canvas, models, world);
     this.rehearsal = this.stage.rehearse();

@@ -129,6 +129,10 @@ const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && 
 /** How high a seat is for someone sitting with their feet on the ground. */
 export const SEAT = 0.45;
 
+let built: World | null = null;
+/** The world that every town is in. It never changes, so it is only laid out once. */
+export const theWorld = () => (built ??= makeWorld());
+
 export function makeWorld(seed = 7): World {
   const r = makeRng(seed);
   const placements: Placement[] = [];
