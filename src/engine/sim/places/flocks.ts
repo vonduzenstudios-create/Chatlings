@@ -1,7 +1,7 @@
 import type { AnimalKind, Placement } from '../../../shared';
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import { LINES_TO } from '../../coach/express';
-import { regionOf, SETTLEMENTS, toFresh, toSea, type RegionId } from '../country';
+import { regionOf, regionsAt, SETTLEMENTS, toFresh, toSea, type RegionId } from '../country';
 import { roadAt, ROADSIDE } from '../countryRoads';
 import { groundHeight } from '../land';
 import { onPlot } from '../plots';
@@ -29,6 +29,8 @@ export function flocksOf(placements: readonly Placement[]): Flock[] {
       if (Object.values(LINES_TO).some((l) => l.nearest(x, z, wide + 5)) || out.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + wide + 4)) continue;
       if (near.some((p) => Math.hypot(p.x - x, p.z - z) < wide + 0.6 + (Math.max(MODELS[p.model as ModelId].w, MODELS[p.model as ModelId].d) * p.scale) / 2)) continue;
       const y = groundHeight(x, z);
+      // On dry land, and not on what somebody has sown.
+      if (y < 0.5 || regionsAt(x, z).some(([id, share]) => id === 'fields' && share > 0.4)) continue;
       if ([0, 1, 2, 3, 4, 5, 6, 7].some((i) => Math.abs(groundHeight(x + Math.sin(i * 0.785) * wide, z + Math.cos(i * 0.785) * wide) - y) > 1.6)) continue;
       const kind = pickWeighted(r, [['sheep', kept.sheep], ['cow', kept.cow]] as const);
       out.push({ kind, many: kind === 'cow' ? 2 + Math.floor(r() * 3) : 4 + Math.floor(r() * 4), x, y, z, r: wide });
