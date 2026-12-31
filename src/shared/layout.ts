@@ -40,7 +40,9 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   /** The skatepark in a drained seaside pool, south of Saltmere. */
   | 'deepend' | 'cookoff'
   /** Red rock country in the far west, where the tug of war is held. */
-  | 'canyon';
+  | 'canyon'
+  /** The long bridges to Arena Island and to the Wilds, and the square in front of the Colosseum. */
+  | 'gladiator' | 'wobbly' | 'colosseum';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -56,6 +58,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   cablecar: 'The cable car', crown: 'The Frozen Crown',
   cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End', cookoff: 'The Gorgon\u2019s Kitchen', canyon: 'So Long Canyon',
+  gladiator: 'The Gladiator Bridge', wobbly: 'The Wobbly Bridge', colosseum: 'The Colosseum',
   roost: 'The ray roost', basecamp: 'Base camp in the Wilds',
   mumblewood: 'Mumblewood', brrrlands: 'The Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'The Sizzle Sands', hollow: 'Humming Hollow',
 };

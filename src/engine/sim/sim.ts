@@ -22,6 +22,7 @@ import { callBack, gradeOf, lessonsWith, summonForWork } from '../taming/summons
 import { Wilds } from '../taming/taming';
 import { CANYON } from '../canyon/land';
 import { groundHeight } from './land';
+import { bridgeAt } from '../bridges/plan';
 import { biomeAt, CAMP, EVERY_GLADE, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Afterlife } from '../heal/fallen';
@@ -738,10 +739,21 @@ export class Sim {
   }
 
   private setOut(c: Character, goal: number, end: Vec3 | null) {
+    c.via = this.overBridge(c, goal);
     this.route(c, goal, end);
     c.phase = 'going';
     c.hurry = this.packs.pace(c) * (c.activity === 'tame' ? EAGER : 1);
     c.inside = false;
+  }
+
+  /** To the Wilds and back, some walk over the Wobbly Bridge instead of taking a ray. Gives the end of it that they go to first. */
+  private overBridge(c: Character, goal: number): number | null {
+    const { x, z } = this.world.nodes[goal], here = inWilds(c.x, c.z);
+    // Whoever waits for a train or a ray stays with that, and those on Last Laugh Island are too far away.
+    if (here === inWilds(x, z) || c.ride || onLaughIsland(c.x, c.z) || onLaughIsland(x, z)) return null;
+    // Whoever was told to go there takes the quickest way.
+    if ((c.ordered && !here) || this.r() >= ON_FOOT) return null;
+    return this.world.overWobbly[here ? 1 : 0];
   }
 
   /** By the fire: a place to lie down or to rest for the homeless, and a seat for some of those who stay up. */
@@ -756,6 +768,8 @@ export class Sim {
     if (activity === 'ride') return this.pickRide();
     // Some go for a stroll on the pier.
     if (activity === 'hangout' && this.r() < TO_PARK && this.standing.free('park', 1).length) return this.standing.find(['park'], this.r);
+    // Or to the islands' bridges, for the view. Not in the dark.
+    if (activity === 'hangout' && !this.night && this.r() < TO_BRIDGE) return this.standing.find(this.r() < 0.6 ? ['gladiator', 'colosseum'] : ['colosseum', 'gladiator'], this.r, VIEWS);
     if (activity === 'pack') this.packs.address(c, false);
     if (activity === 'sail') this.packs.address(c, true);
     // Not during the derby, or those who go would have an unfair advantage.
@@ -860,7 +874,8 @@ export class Sim {
     // Part-way along a path, the character may also carry on to the node ahead.
     const ahead = c.route[0] && c.route[0].node >= 0 && c.route[0].node !== c.lastNode ? c.route[0].node : null;
     if (ahead !== null) starts.push({ node: ahead, cost: dist(nodes[ahead]) });
-    const path = this.lanes.path(starts, goal);
+    const first = c.via === null ? null : this.lanes.path(starts, c.via);
+    const path = first ? [...first, ...this.lanes.path([{ node: c.via!, cost: 0 }], goal).slice(1)] : this.lanes.path(starts, goal);
     if (path.length === 1 && end && ahead === null && this.brawls.ground.clear(c, end)) {
       c.route = [{ ...end, node: -1 }];
       return;
@@ -910,6 +925,7 @@ export class Sim {
         [c.baseX, c.baseY, c.baseZ] = [next.x, next.y, next.z];
         left -= d;
         if (next.node >= 0) c.lastNode = next.node;
+        if (next.node === c.via) c.via = null;
         c.route.shift();
         continue;
       }
@@ -976,6 +992,7 @@ export class Sim {
       Object.assign(c, { x: exit.way[exit.way.length - 1].x, z: exit.way[exit.way.length - 1].z, lastNode: exit.ends[0] });
       c.route = [{ ...this.world.nodes[exit.ends[1]], node: exit.ends[1] }];
     }
+    c.via = null;
     if (node === null) c.route = off(way);
     else {
       this.route(c, node, way[0] ?? null);
@@ -2135,8 +2152,12 @@ export class Sim {
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
     const corner = c.spot?.glade === undefined ? undefined : EVERY_GLADE[c.spot.glade].title;
     if (c.phase === 'doing' && c.spot && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
+    const bridge = bridgeAt(c.x, c.z)?.bridge.id;
+    if (bridge) return PLACE_NAMES[bridge];
     const plot = plotAt(c.x, c.z);
     if (plot) return PLACE_NAMES[plot.place];
+    const isle = groundsAt(c.x, c.z);
+    if (isle) return isle.name;
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
     if (inWilds(c.x, c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
     if (c.x < CANYON.x1 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
@@ -2222,6 +2243,8 @@ export class Sim {
       // Without a home, and with no room by the fire, they rest where others hang around.
       // falls through
       case 'hangout': if (c.spot?.sit) return `sitting ${place.startsWith('outside') ? place : `in ${place}`}`;
+        if (c.spot?.place === 'gladiator') return 'looking out to sea from the Gladiator Bridge';
+        if (c.spot?.place === 'colosseum') return 'admiring the gate of the Colosseum';
         return !place || this.time - c.bornAt < 12 ? 'new in town' : place.startsWith('outside') ? `standing ${place}` : `hanging around ${place}`;
     }
   }
@@ -2270,7 +2293,7 @@ export class Sim {
       walkSpeed: 0, walked: 0, style: 'box', stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, via: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);
@@ -2474,6 +2497,10 @@ const APPEAL: Record<RideId, number> = { coaster: 1, wheel: 0.4, carousel: 0.32 
 const LONG_LINE = 3;
 /** The share of those hanging around who do it at Whirligig Pier, and the chance that a resident goes on another ride. */
 const TO_PARK = 0.12, ONCE_MORE = 0.45;
+/** The share who go for a walk to Arena Island by day, or stop on the bridge there, and how many of the best places they choose from. */
+const TO_BRIDGE = 0.1, VIEWS = 9;
+/** The share who go to the Wilds or come back from there over the bridge. */
+const ON_FOOT = 0.3;
 
 /** It is a long way to the Wilds, and nobody wants to miss anything there. */
 const EAGER = 1.7;
