@@ -5,9 +5,9 @@ import { Batch, View, type Daylight } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { fineMaterials } from '../fine/material';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
-import { Slot } from '../kit/paint';
+import { primary, Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
-import { Sculpt, type Lod } from '../kit/sculpt';
+import { Motion, Sculpt, type Lod } from '../kit/sculpt';
 import { Growing } from './growing';
 import { bareness, leafColor } from './foliage';
 import { TILE } from '../fine/tiles';
@@ -31,6 +31,17 @@ class Shape {
     this.radii = this.radius;
     this.leafy = RECIPES[id].made?.primary === TILE.leaf;
   }
+  /** The simplest shape there is, a dozen triangles, for trees that are kilometres away. */
+  speck(): Batch {
+    let b = this.batches[SPECK];
+    if (!b) {
+      b = this.batches[SPECK] = new Batch(speckOf(this.id), this.field.farMaterials, 'seen', 256);
+      b.introduce(NOBODY);
+      this.field.object.add(b.mesh);
+      this.field.live.push(b);
+    }
+    return b;
+  }
   batch(lod: Lod): Batch {
     let b = this.batches[lod];
     if (!b) {
@@ -42,6 +53,10 @@ class Shape {
       this.field.live.push(b);
     }
     return b;
+  }
+  /** The same for what grows wild, where there can be hundreds at once. */
+  wildLodAt(distance: number): Lod | typeof SPECK {
+    return distance < 9 + this.radii * 2.2 ? 0 : distance < 26 + this.radii * 6 ? 1 : distance < 240 ? 2 : SPECK;
   }
   /** How far away each level of detail holds up, bigger things for longer. */
   lodAt(distance: number): Lod {
@@ -84,8 +99,26 @@ class Unfinished extends Shape {
   }
 }
 
+/** One step below the least detail that models have. */
+const SPECK = 3;
+const NEEDLES = new Set<ModelId>(['tree_pine', 'tree_tall_pine', 'snow_fir']);
+/** A tree as a cone or a lump, in the colours that its simplest model has. */
+function speckOf(id: ModelId): THREE.BufferGeometry {
+  const { w, h } = MODELS[id], s = new Sculpt(2), r = w * 0.46, needles = NEEDLES.has(id);
+  const model = buildModel(id, 0, 2), at = model.getAttribute('position'), color = model.getAttribute('aColor'), mat = model.getAttribute('aMat'), mean = new THREE.Color(0, 0, 0);
+  let n = 0, own = 0;
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > h * 0.4) { mean.r += color.getX(i); mean.g += color.getY(i); mean.b += color.getZ(i); own += Number(mat.getX(i) === Slot.primary); n++; }
+  const paint = id === 'snow_fir' ? { c: 0x9dbcc0 } : own ? primary() : { c: mean.multiplyScalar(1 / Math.max(1, n)).getHex() };
+  const shape = () => (needles ? s.lathe(0, 0, 0, [[r, h * 0.13], [0, h]], paint, { seg: 12, shade: [0.62, 1.05] }) : s.lathe(0, 0, 0, [[r * 0.35, h * 0.2], [r, h * 0.55], [r * 0.62, h * 0.88], [0, h]], paint, { seg: 14, smooth: true, shade: [0.55, 1.12] }));
+  if (SEASONAL.has(id)) s.moving(Motion.sway, [0, h * 0.2, 0], () => s.shedding([0, h * 0.5, 0], shape)); else shape();
+  return s.build();
+}
+
 /** The first instance is never seen. See Batch.introduce. */
 const NOBODY = 0;
+
+/** From here on all trees of a grove are specks, and further away than the other nobody can see one. */
+const ALL_SPECKS = 330, FARTHEST_WOOD = 5200;
 
 const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers']);
 
@@ -113,8 +146,13 @@ export class WorldField implements Field {
   private view = new View();
   /** Everything whose leaves change with the seasons: its model, its own colour, and a number of its own from 0 to 1. */
   private plants = new Map<number, { id: ModelId; color: number; own: number }>();
+  /** The same for those in groves, which only change when somebody looks. */
+  private wild = new Map<number, { id: ModelId; color: number; own: number }>();
   /** The time of year that the plants show now. */
   private year = NaN;
+
+  /** Groves of wild plants: where each is, and which instances. The tall ones come first. */
+  private groves: { x: number; y: number; z: number; r: number; from: number; tall: number; to: number; year: number }[] = [];
 
   constructor() {
     this.object.name = 'field';
@@ -167,6 +205,27 @@ export class WorldField implements Field {
       this.year = NaN;
     }
     return i;
+  }
+
+  /** Plants a whole grove, which stays for good: `count` plants with six numbers each, from `first` on. They are which of `kinds`, x, y, z, heading and size. The first `tall` of them can be seen from kilometres away. */
+  plant(kinds: readonly string[], data: Float32Array, first: number, count: number, tall: number) {
+    if (!count) return;
+    const from = this.items.length, box = new THREE.Box3(), spot = new THREE.Vector3();
+    this.move_.ensure(from + count);
+    this.look.ensure(from + count);
+    const { free, year } = this;
+    // They have to lie side by side, so no gaps are filled.
+    this.free = [];
+    for (let k = first; k < first + count; k++) {
+      const o = k * 6, [x, y, z] = [data[o + 1], data[o + 2], data[o + 3]], i = this.add(kinds[data[o]], { x, y, z, yaw: data[o + 4], scale: data[o + 5], seed: Math.floor(Math.abs(x * 31 + z * 17)) });
+      const plant = this.plants.get(i);
+      if (plant) { this.wild.set(i, plant); this.plants.delete(i); }
+      box.expandByPoint(spot.set(x, y, z));
+    }
+    // Nothing else has to catch up with the year because of them.
+    Object.assign(this, { free, year });
+    const { x, y, z } = box.getCenter(spot);
+    this.groves.push({ x, y: y + 4, z, r: box.min.distanceTo(box.max) / 2 + 8, from, tall: from + tall, to: from + count, year: NaN });
   }
 
   /** Repaints one thing, for example a chest in the colour of its grade. */
@@ -234,12 +293,15 @@ export class WorldField implements Field {
     // Leaves turn over hours, so a few small steps a minute are enough.
     if (Math.abs(year - this.year) < 0.001) return;
     this.year = year;
-    for (const [i, { id, color, own }] of this.plants) {
-      if (color) this.tint(i, { primary: leafColor(id, color, own, year) });
-      if (id === 'bush' || id === 'grass_tuft') continue;
-      this.move_.data[this.move_.offset(i, 1) + 3] = bareness(own, year);
-      this.move_.touch(i);
-    }
+    for (const [i, plant] of this.plants) this.age(i, plant);
+  }
+
+  /** Gives a plant its leaves for this time of year. */
+  private age(i: number, { id, color, own }: { id: ModelId; color: number; own: number }) {
+    if (color) this.tint(i, { primary: leafColor(id, color, own, this.year) });
+    if (id === 'bush' || id === 'grass_tuft') return;
+    this.move_.data[this.move_.offset(i, 1) + 3] = bareness(own, this.year);
+    this.move_.touch(i);
   }
 
   update(dt: number) {
@@ -253,7 +315,10 @@ export class WorldField implements Field {
     this.view.daylight = daylight;
     for (const b of this.live) b.clear();
     const d = this.move_.data;
+    let next = 0, turned = 0;
     for (let i = 0; i < this.items.length; i++) {
+      // Groves have a way of their own, below.
+      if (next < this.groves.length && i === this.groves[next].from) { i = this.groves[next++].to - 1; continue; }
       const shape = this.items[i];
       if (!shape) continue;
       const o = this.move_.offset(i, 0);
@@ -267,6 +332,27 @@ export class WorldField implements Field {
       if (far < 0 || far > radius * 420 || this.view.lost(x, y, z, radius)) continue;
       shape.batch(shape.lodAt(far / k)).push(i, this.view.shades(x, y, z, radius));
     }
+    for (const g of this.groves) {
+      const away = this.view.distance(g.x, g.y, g.z, g.r);
+      if (away < 0 || away > FARTHEST_WOOD || this.view.lost(g.x, g.y, g.z, g.r)) continue;
+      // Its leaves turn a little at a time, or at once if they are far behind.
+      const late = Math.abs(g.year - this.year);
+      if (!(late < 0.002) && (!(late < 0.03) || turned++ < 4)) {
+        g.year = this.year;
+        for (let i = g.from; i < g.to; i++) { const plant = this.wild.get(i); if (plant) this.age(i, plant); }
+      }
+      if (away > ALL_SPECKS) { for (let i = g.from; i < g.tall; i++) this.items[i]!.speck().push(i, false); continue; }
+      for (let i = g.from; i < g.to; i++) {
+        const shape = this.items[i]!, o = this.move_.offset(i, 0), k = d[o + 4], radius = shape.radius * k, x = d[o], y = d[o + 1] + shape.centreY * k, z = d[o + 2];
+        const far = this.view.distance(x, y, z, radius + 6);
+        if (far < 0 || far > radius * 260) continue;
+        const lod = shape.wildLodAt(far / k);
+        if (lod === SPECK) { if (i < g.tall) shape.speck().push(i, false); } else shape.batch(lod).push(i, this.view.shades(x, y, z, radius));
+      }
+    }
+    // Leaves that have just turned go to the graphics card now, before anything is drawn.
+    this.move_.flush();
+    this.look.flush();
     for (const b of this.live) b.done();
   }
 }

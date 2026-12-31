@@ -22,12 +22,12 @@ const GRASS_HOLDS = 1.35;
 export interface Dress { shades: THREE.Color[]; grass: number; crags: number; made: number }
 const DRESS: Record<RegionId, Dress> = {
   meadow: { shades: GRASSES, grass: 1, crags: 0, made: MADE.ground },
-  forest: { shades: set('#5d8d4d', '#6c9b56', '#4c7a42'), grass: 1, crags: 0, made: MADE.ground },
+  forest: { shades: set('#4f7f43', '#5e8e4c', '#406d39'), grass: 1, crags: 0, made: MADE.ground },
   fields: { shades: set('#8db45c', '#a0c069', '#7da552'), grass: 1, crags: 0, made: MADE.ground },
   redrock: { shades: set('#d8925c', '#e4a872', '#c67c4c'), grass: 0.06, crags: 0.12, made: MADE.strata },
   steppe: { shades: set('#bdb068', '#cdc07a', '#a59c58'), grass: 0.8, crags: 0.05, made: MADE.ground },
   snow: { shades: set('#eef4f9', '#f8fbfd', '#dce8f1'), grass: 0, crags: 0.02, made: MADE.ground },
-  pines: { shades: set('#56845a', '#658f62', '#47744d'), grass: 0.95, crags: 0.08, made: MADE.ground },
+  pines: { shades: set('#4a7650', '#598459', '#3d6645'), grass: 0.95, crags: 0.08, made: MADE.ground },
   pastures: { shades: set('#8cc565', '#a0d174', '#7ab657'), grass: 1, crags: 0, made: MADE.ground },
   birches: { shades: set('#7eb358', '#97c56b', '#6ba24c'), grass: 1, crags: 0, made: MADE.ground },
   moor: { shades: set('#8d7690', '#76804f', '#a08a58'), grass: 0.7, crags: 0.12, made: MADE.ground },

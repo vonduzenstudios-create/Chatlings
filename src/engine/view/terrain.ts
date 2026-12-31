@@ -4,7 +4,8 @@ import { AVENUE, FLOOR } from '../arena/colosseum';
 import { ISLAND, type Island } from '../arena/island';
 import { tileTexture } from '../../models/fine/material';
 import { TILE, TILE_SIZE } from '../../models/fine/tiles';
-import type { Vec3 } from '../../shared';
+import { MODELS, type ModelId } from '../../models/catalogue';
+import type { Field, Vec3 } from '../../shared';
 import type { Climate } from '../scene';
 import { canyonGround } from './canyonGround';
 import { royaleGround } from './royaleGround';
@@ -12,7 +13,7 @@ import { GRASSES, lie, MADE, meadow, SAND, WET_SAND } from './groundColors';
 import { MOWN, TILE_WIDE, VERGE } from './groundTile';
 import { Mainland } from './mainland';
 import { trailColor, wildsGround } from './wildsGround';
-import { inWilds, type Glade } from '../wilds/land';
+import { GLADE, inWilds } from '../wilds/land';
 import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { HILL } from '../sim/cheeseHill';
@@ -27,7 +28,7 @@ import { Curve } from '../sim/curve';
 import { groundHeight, noise, smooth } from '../sim/land';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
-import { FOUNTAIN, PIER, RAIL_Z, SQUARE, type Track } from '../sim/world';
+import { FOUNTAIN, PIER, RAIL_Z, SQUARE, type Track, type World } from '../sim/world';
 import { seaMaterial, seaSheet } from './water';
 
 export { groundHeight, MADE, meadow };
@@ -691,7 +692,20 @@ function railway(land: Mainland) {
 }
 const SLEEPERS = 1.15;
 
-export function makeTerrain(tracks: readonly Track[], homes: readonly Glade[] = []): Terrain {
+/** Where nothing wild may grow: on paths, in the homes of magic creatures, and where something stands already. */
+function takenBy({ tracks, glades, placements }: World): Float32Array {
+  const out: number[] = [];
+  for (const { points, width } of tracks) for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 3));
+    for (let k = 0; k <= n; k++) out.push(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n, width / 2 + 1);
+  }
+  for (const g of glades) out.push(g.x, g.z, GLADE.edge * g.size + 1);
+  for (const p of placements) { const m = MODELS[p.model as ModelId]; if (m) out.push(p.x, p.z, (Math.max(m.w, m.d) / 2) * p.scale); }
+  return new Float32Array(out);
+}
+
+export function makeTerrain(world: World, field: Field): Terrain {
+  const { tracks, glades: homes } = world;
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() }, night: { value: 0 } };
   const matte = groundMaterial(uniforms);
@@ -701,7 +715,7 @@ export function makeTerrain(tracks: readonly Track[], homes: readonly Glade[] = 
     object.add(m);
   };
   const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
-  const land = new Mainland(matte, homes.filter((g) => g.land === 'sand').map(({ x, z, size }) => ({ x, z, size })));
+  const land = new Mainland(matte, homes.filter((g) => g.land === 'sand').map(({ x, z, size }) => ({ x, z, size })), takenBy(world), field);
   object.add(land.object);
   railway(land);
   trails(land, tracks);

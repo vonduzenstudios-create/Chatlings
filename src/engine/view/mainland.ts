@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import type { Vec3 } from '../../shared';
+import type { Field, Vec3 } from '../../shared';
 import { CROWN } from '../sim/crown';
 import type { Ask, Made } from './ground.worker';
+import { KIND_LIST } from './plants';
 import { TILE_WIDE, type Dune, type Hard, type Soft } from './groundTile';
 
 /** The ground of the mainland on the graphics card: tiles that a worker makes, in full from close by, and simple ones for the distance. */
@@ -10,6 +11,8 @@ import { TILE_WIDE, type Dune, type Hard, type Soft } from './groundTile';
 const NEAR = 2200;
 /** How close to a camera everything must be there before the town is shown for the first time. */
 const FIRST = 420;
+
+const MODELS_OF_KINDS = KIND_LIST.map((k) => k.model);
 
 const attribute = (from: ArrayLike<number> & ArrayBufferView, size: number, normalized = false) => new THREE.BufferAttribute(from as unknown as THREE.TypedArray, size, normalized);
 
@@ -46,10 +49,10 @@ export class Mainland {
   private told = { x: 0, z: 0 };
   private waiting: { near: { x: number; z: number }; done: () => void }[] = [];
 
-  constructor(private material: THREE.Material, homes: readonly Dune[]) {
+  constructor(private material: THREE.Material, homes: readonly Dune[], taken: Float32Array, private field: Field) {
     this.worker = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }: MessageEvent<Made>) => this.take(data);
-    this.ask({ homes });
+    this.ask({ homes, taken });
   }
 
   private ask(what: Ask) { this.worker.postMessage(what); }
@@ -85,6 +88,7 @@ export class Mainland {
       else {
         if (mesh) spot.near.add(mesh);
         if (hard) spot.near.add(this.mesh(hardShape(hard)));
+        if (made.plants) for (let k = 0, { data, groves } = made.plants; k < groves.length; k += 3) this.field.plant(MODELS_OF_KINDS, data, groves[k], groves[k + 1], groves[k + 2]);
         spot.ready = true;
       }
     }
