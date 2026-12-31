@@ -101,6 +101,11 @@ export function banked(x: number, z: number, h: number): number {
 export const PIER = { half: 1.9, balcony: 2.1, long: 2.3 };
 /** How far along the middles of the piers are, both banks included. */
 export const piersOf = (b: Bridge) => Array.from({ length: b.pieces + 1 }, (_, i) => (b.length * i) / b.pieces);
+/** Where a boat that sails to the east or west at about this z goes through the middle of an arch. */
+export function throughArch(z: number): number {
+  const b = BRIDGES.gladiator, a = b.length / b.pieces, i = Math.floor(alongBridge(b, b.from.x + ((z - b.from.z) / (b.to.z - b.from.z)) * (b.to.x - b.from.x), z).s / a);
+  return onBridge(b, (Math.max(0, Math.min(b.pieces - 1, i)) + 0.5) * a).z;
+}
 /** The top of an arch is this far below the deck. */
 export const CROWN = 1.7;
 /** The towers of the gates at both ends stand this far along, and the arch between them is this wide and high. */

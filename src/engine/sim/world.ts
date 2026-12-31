@@ -30,7 +30,7 @@ import { buildLaughGlades, isleBlockers } from './places/laughGlades';
 import { buildCanyon } from './places/canyon';
 import { buildBridges } from './places/bridges';
 import { HILL_PATH } from '../bridges/ways';
-import { BRIDGES } from '../bridges/plan';
+import { bridgeAt, BRIDGES } from '../bridges/plan';
 import { buildWildCorners, nearWildCorner } from './places/wildCorners';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
@@ -113,7 +113,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || !!bridgeAt(x, z, 3 + room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);

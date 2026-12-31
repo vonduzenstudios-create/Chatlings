@@ -180,7 +180,7 @@ export function wobblyPiece(s: Sculpt, v: number) {
   for (const k of [-1, 1]) {
     s.tube(line(n, (z) => [k * (rope.half - 0.1), deck(z) - 0.2, z]), 0.09, HEMP, { seg: 6, caps: 'flat' });
     // The big rope from tower to tower.
-    s.tube(line(n, (z) => [k * wideAt(from + z), ropeAt(rope, from + z), z], a, e), 0.13, HEMP, { seg: 8, caps: 'flat' });
+    s.tube(line(n, (z) => [k * wideAt(from + z), ropeAt(rope, from + z), z], a, e), 0.15, HEMP, { seg: 8, caps: 'flat' });
     if (!s.mid) continue;
     for (const up of [1.05, 0.56]) s.tube(line(n, (z) => [k * (rope.half + 0.22), deck(z) + up, z]), up > 1 ? 0.055 : 0.035, HEMP, { seg: 5, caps: 'flat' });
     // The ropes that it hangs on, and a knot at the foot of each.

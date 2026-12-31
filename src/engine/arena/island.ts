@@ -89,7 +89,9 @@ export class Island implements Grounds {
     // Level under the colosseum and along the avenue.
     const level = Math.max(1 - smooth(FLOOR.level, FLOOR.level + 14, d), dz < 0 ? 1 - smooth(AVENUE.half + 2, AVENUE.half + 9, Math.abs(dx)) : 0);
     land += (FLOOR.y - land) * level;
-    return banked(x, z, -0.35 + (land + 0.35) * (1 - smooth(0.78, 0.98, k)) - 6 * smooth(0.96, 1.4, k));
+    const h = -0.35 + (land + 0.35) * (1 - smooth(0.78, 0.98, k)) - 6 * smooth(0.96, 1.4, k);
+    // Out in deep water the bridge is none of the island's business, least of all its other end.
+    return h > -4 ? banked(x, z, h) : h;
   }
 
   cellOf(x: number, z: number): number {

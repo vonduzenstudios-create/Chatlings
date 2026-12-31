@@ -35,6 +35,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/lift/` | The cable cars to the Frozen Crown and to Cheese Mountain: their lines, their cabins, and the people on them. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `LINES` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/wilds/` | The Wilds: the island in the north with its six landscapes, glades and trails, the glades elsewhere, and the sky rays that fly there. No three.js. Its ground is drawn by `view/wildsGround.ts`, the rays by `view/traffic.ts` | `GLADES`, `biomeAt`, `rayAt` |
+| `src/engine/bridges/` | The bridges to Arena Island and to the Wilds: where they begin and end, the height of their decks, the pieces they are drawn in, and the footpath through the hills. No three.js | `ENDS`, `BRIDGES`, `onBridge`, `banked` |
 | `src/engine/taming/` | The creatures in the glades, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Wilds`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
@@ -569,6 +570,16 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 - A mob out of its orb is not simulated and never comes to harm: one that faints in a mob battle is fine again when the next one starts. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
 - Everybody has one of a kind at most.
 - Clips of all animals and people share a texture each, folded into columns (`src/models/kit/boneTexture.ts`), because graphics cards refuse one that is taller than 8192.
+
+## The bridges to the islands
+
+Two bridges that people really cross: the Gladiator Bridge, in stone, from the beach to Arena Island, and the Wobbly Bridge, in rope and timber, from the hills behind Cheese Mountain to the Wilds.
+
+- **To move or stretch one**, change its two ends in `ENDS` (`src/engine/bridges/plan.ts`). The arch, the number of pieces, the land at both ends, the paths, the pictures, the boats' arch and the cameras follow. `HILL_PATH` (`bridges/ways.ts`) is the way through the hills to the Wobbly Bridge, `TO_COLOSSEUM` the one from the stone bridge to the avenue. Then run `src/engine/bridges/bridges.test.ts`: it checks that both ends are on level, dry land, that nothing stands on the decks, that people get across without a ray, and that boats, ships, rays and the airship stay clear.
+- The land is made level where a bridge comes down, and never sticks out through a deck: `banked`, the last step of `groundHeight`. Trees and rocks keep off (`bridgeAt`).
+- Every piece is a model of its own (`gladiator_piece`, `wobbly_piece`), because no two are at the same height. Its variant is its number, counted from the mainland, so `pieces.ts` looks for a seed that gives it.
+- By day some of those who hang around walk to a balcony on the stone bridge or to the gate of the Colosseum (`TO_BRIDGE` in `sim/sim.ts`). Half of the people without an order from their player who go to the Wilds, and half of all who come back, take the Wobbly Bridge (`ON_FOOT`), and the rest fly. Whoever has been told to `!tame` takes the quickest way there. `Character.via` is the end of the bridge they go to first.
+- The ferry sails through an arch (`throughArch`). Ships with masts are too tall for that, so their lanes stay east of the bridge.
 
 ## Musical chairs
 

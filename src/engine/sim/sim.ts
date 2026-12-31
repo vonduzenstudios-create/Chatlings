@@ -769,7 +769,11 @@ export class Sim {
     // Some go for a stroll on the pier.
     if (activity === 'hangout' && this.r() < TO_PARK && this.standing.free('park', 1).length) return this.standing.find(['park'], this.r);
     // Or to the islands' bridges, for the view. Not in the dark.
-    if (activity === 'hangout' && !this.night && this.r() < TO_BRIDGE) return this.standing.find(this.r() < 0.6 ? ['gladiator', 'colosseum'] : ['colosseum', 'gladiator'], this.r, VIEWS);
+    if (activity === 'hangout' && !this.night) {
+      // Half-way over, most people want to see the rest as well.
+      if (bridgeAt(c.x, c.z)?.bridge.id === 'gladiator' && this.r() < ONWARDS) return this.standing.find(['colosseum'], this.r, VIEWS);
+      if (this.r() < TO_BRIDGE) return this.standing.find(this.r() < 0.6 ? ['gladiator', 'colosseum'] : ['colosseum', 'gladiator'], this.r, VIEWS);
+    }
     if (activity === 'pack') this.packs.address(c, false);
     if (activity === 'sail') this.packs.address(c, true);
     // Not during the derby, or those who go would have an unfair advantage.
@@ -1180,6 +1184,8 @@ export class Sim {
     const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [170, 320], cook: [120, 240], eat: [14, 22], pack: [0, 0], sail: [150, 260], ship: [110, 240], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300], ride: [0, 0], skate: [0, 0], explore: [150, 260] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
+    // Nobody walks all that way for half a minute.
+    if (c.activity === 'hangout' && (c.spot?.place === 'gladiator' || c.spot?.place === 'colosseum')) c.doingUntil += between(this.r, 40, 110);
     c.nextResult = this.time + between(this.r, 8, 22);
     if (c.activity === 'cook') this.kitchen.start(c);
     if (c.activity === 'eat') this.kitchen.serve(c);
@@ -2497,10 +2503,10 @@ const APPEAL: Record<RideId, number> = { coaster: 1, wheel: 0.4, carousel: 0.32 
 const LONG_LINE = 3;
 /** The share of those hanging around who do it at Whirligig Pier, and the chance that a resident goes on another ride. */
 const TO_PARK = 0.12, ONCE_MORE = 0.45;
-/** The share who go for a walk to Arena Island by day, or stop on the bridge there, and how many of the best places they choose from. */
-const TO_BRIDGE = 0.1, VIEWS = 9;
+/** The share who go for a walk to Arena Island by day, or stop on the bridge there, how many of the best places they choose from, and the share who go on from the bridge to the island. */
+const TO_BRIDGE = 0.24, VIEWS = 9, ONWARDS = 0.5;
 /** The share who go to the Wilds or come back from there over the bridge. */
-const ON_FOOT = 0.3;
+const ON_FOOT = 0.5;
 
 /** It is a long way to the Wilds, and nobody wants to miss anything there. */
 const EAGER = 1.7;

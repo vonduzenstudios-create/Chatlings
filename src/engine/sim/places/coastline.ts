@@ -1,5 +1,6 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { Placement } from '../../../shared';
+import { bridgeAt } from '../../bridges/plan';
 import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { trackAt, VERGE } from '../../run/track';
 import { cheesiness, hillAt } from '../cheeseHill';
@@ -24,7 +25,7 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
   const keep = (x: number, z: number, room: number) => { const k = key(x, z), list = taken.get(k); if (list) list.push({ x, z, room }); else taken.set(k, [{ x, z, room }]); };
   for (const p of placements) keep(p.x, p.z, Math.max(MODELS[p.model as ModelId].w, 1) * p.scale * 0.6);
   const isFree = (x: number, z: number, room: number) => {
-    if (onPlot(x, z, 7) || busRoadAt(x, z, ROADSIDE + 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
+    if (onPlot(x, z, 7) || bridgeAt(x, z, 4 + room) || busRoadAt(x, z, ROADSIDE + 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
     const hill = hillAt(x, z);
     if (hill && hill.d < 34) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.get(key(x + i * 12, z + j * 12))?.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) return false;

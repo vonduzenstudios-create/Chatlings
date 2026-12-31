@@ -31,7 +31,7 @@ export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Pla
   const avenue: { x: number; z: number }[] = [...TO_COLOSSEUM];
   for (let pz = avenue.at(-1)!.z + 6; pz < gate; pz += 6) avenue.push({ x, z: pz });
   const path = new Curve([gladiator.to, ...TO_COLOSSEUM].map((p) => ({ x: p.x, y: 0, z: p.z })));
-  tools.tracks.push({ points: Array.from({ length: Math.ceil(path.length / 2) + 1 }, (_, i) => { const p = path.at(i * 2); return { x: p.x, y: y(p.x, p.z) + 0.02, z: p.z }; }), width: 4.4 });
+  tools.tracks.push({ points: Array.from({ length: Math.ceil(path.length / 2) + 1 }, (_, i) => { const p = path.at(i * 2); return { x: p.x, y: Math.max(...[-3, 0, 3].flatMap((dx) => [-3, 0, 3].map((dz) => y(p.x + dx, p.z + dz)))) + 0.03, z: p.z }; }), width: 4 });
   let last = stone.at(-1)!;
   for (const p of avenue) { const n = node(p.x, p.z, y(p.x, p.z)); link(last, n); last = n; }
   // In front of the gate, in small groups, looking up at it or at each other.
