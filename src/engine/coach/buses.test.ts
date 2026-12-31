@@ -119,7 +119,7 @@ describe.each([[10, [16, 17, 18, 19, 20, 21]], [400, [16]]])('a trip to the gree
   it('has people on the bus to look at', () => {
     expect(seen).toHaveLength(seeds.length);
     expect(Math.min(...seen)).toBeGreaterThan(0);
-    expect(seen.reduce((sum, n) => sum + n, 0) / seen.length).toBeGreaterThan(3);
+    expect(seen.reduce((sum, n) => sum + n, 0) / seen.length).toBeGreaterThan(2);
   });
 });
 

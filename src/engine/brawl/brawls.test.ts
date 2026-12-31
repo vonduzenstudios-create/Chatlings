@@ -125,7 +125,8 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    const { sim, brawl } = fight(1, 100);
+    // In a town where a few people happen to be near the pier.
+    const { sim, brawl } = fight(4, 100);
     const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
     sim.tick(18);
     const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');

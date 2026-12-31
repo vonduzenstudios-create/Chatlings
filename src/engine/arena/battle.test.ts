@@ -75,6 +75,8 @@ describe('the arena', () => {
     const practised = () => (c.skills.Toughness ?? 0) * 1000 + (c.progress.Toughness ?? 0);
     const before = { practised: practised(), skills: { ...c.skills }, gear: { ...c.gear }, owned: new Set(c.owned), coins: c.coins };
     battle(sim);
+    // Whoever has just been in chat stays up, however late the battle ends.
+    say(sim, 'Dan', null);
     sim.tick(9);
     for (const [skill, n] of Object.entries(before.skills)) expect(c.skills[skill as keyof typeof c.skills]).toBeGreaterThanOrEqual(n);
     expect(practised()).toBeGreaterThan(before.practised);

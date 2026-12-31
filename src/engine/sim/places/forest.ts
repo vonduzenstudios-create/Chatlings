@@ -5,7 +5,7 @@ import { between, pick } from '../rng';
 import type { Blocker } from '../world';
 import { WOODS, type TreePlan, type WoodId } from '../woodland';
 import type { BuildPlace } from './kit';
-import { inWildCorner } from './wildCorners';
+import { inWildCorner } from './mobHomes';
 
 /**
  * The forest north of town: a clearing with a sawmill just inside the gate, trails through the trees, and one giant

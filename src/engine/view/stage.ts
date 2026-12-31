@@ -95,7 +95,7 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
-    this.terrain = makeTerrain(world.tracks);
+    this.terrain = makeTerrain(world.tracks, world.glades);
     this.sky = new Sky(this.scene);
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);

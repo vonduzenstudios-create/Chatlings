@@ -10,7 +10,7 @@ import { CANYON } from '../canyon/land';
 import { canyonGround } from './canyonGround';
 import { royaleGround } from './royaleGround';
 import { trailColor, wildsGround } from './wildsGround';
-import { inWilds } from '../wilds/land';
+import { GLADE, inWilds, type Glade } from '../wilds/land';
 import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
@@ -76,6 +76,8 @@ const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 const SNOW_CAP = C('#f1f5f8');
 const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
+/** Sand goes on this far beyond the edge of a home in the dunes, in metres. */
+const DUNES = 15;
 /** The colour of ordinary land: grass, darker up on the hills, and sand by the sea. */
 export function meadow(to: THREE.Color, x: number, z: number, h: number): THREE.Color {
   const n = noise(x * 2.1, z * 2.1), off = offCoast(x, z), down = SHORE_Z + off, sand = off > -14 ? sandAt(x, z) : 0;
@@ -85,8 +87,8 @@ export function meadow(to: THREE.Color, x: number, z: number, h: number): THREE.
 /** How much of the ground is grass, and how well snow stays on it. */
 const lie = (sand: number, wet: number) => [1 - sand, lerp(HOLDS.grass, HOLDS.sand, sand) * (1 - wet)] as const;
 
-/** The mainland, in tiles, so that only what a camera looks at gets drawn. */
-function ground(): THREE.BufferGeometry[] {
+/** The mainland, in tiles, so that only what a camera looks at gets drawn. `homes` are those of the magic creatures. */
+function ground(homes: readonly Glade[]): THREE.BufferGeometry[] {
   // Fine squares where people get to see it up close, coarse ones out in the hills.
   const steps = (...stretches: [to: number, step: number][]) => {
     const out = [stretches[0][0]];
@@ -103,8 +105,11 @@ function ground(): THREE.BufferGeometry[] {
     return tile;
   };
   const color = new THREE.Color();
+  /** Dunes, where creatures of the sand live a little way in from the beach: 1 in the middle of them, and 0 out in the grass. */
+  const dunes = homes.filter((g) => g.land === 'sand').map((g) => ({ x: g.x, z: g.z, r: GLADE.edge * g.size + DUNES }));
+  const duneAt = (x: number, z: number) => dunes.reduce((most, d) => { const far = Math.hypot(x - d.x, z - d.z); return far < d.r ? Math.max(most, 1 - smooth(d.r - 9, d.r - 3, far + noise(x * 5, z * 5) * 3)) : most; }, 0);
   /** Grass, dry sand or wet sand here. */
-  const lieAt = (x: number, z: number) => { const down = SHORE_Z + offCoast(x, z); return lie(smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sandAt(x, z), smooth(SHORE_Z - 2.2, SHORE_Z, down)); };
+  const lieAt = (x: number, z: number) => { const down = SHORE_Z + offCoast(x, z); return lie(Math.max(duneAt(x, z), smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sandAt(x, z)), smooth(SHORE_Z - 2.2, SHORE_Z, down)); };
   let rock = 0, cheese = 0, /** How much of the ground is the mountain of the Frozen Crown. */ slate = 0;
   /**
    * Where on the run of the cheese roll a point is: metres down it, how far inside a strip of twice `VERGE` metres, and how the ground
@@ -147,6 +152,9 @@ function ground(): THREE.BufferGeometry[] {
     color.lerp(SNOW_CAP, cap);
     rock *= 1 - cap;
     slate = 0;
+    const dune = duneAt(x, z);
+    color.lerp(SAND, dune);
+    rock *= 1 - dune;
     if (down > 40) { color.lerp(SAND, smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sand); color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, down) * sand); }
     // The Frozen Crown is white all year, with bare rock where it is steep and blue ice in the cracks.
     const crown = crownAt(x, z);
@@ -211,7 +219,7 @@ function ground(): THREE.BufferGeometry[] {
   };
   // People run down Cheese Mountain, the cliffs round it are steep, the Titans' Pit is cut steeply into the hills, the coast winds, and so do
   // the roads and the railway on their way through the hills. So their squares are cut up into smaller ones.
-  const onWay = (x: number, z: number) => (z > 40 && z < 78 && x > -170 && x < 130 ? false : !!busRoadAt(x, z, 9) || !!RAIL.nearest(x, z, 9) || !!HOMEWARD_LINE.nearest(x, z, 7) || !!BULL_LANE.nearest(x, z, 9));
+  const onWay = (x: number, z: number) => (z > 40 && z < 78 && x > -170 && x < 130 ? false : !!busRoadAt(x, z, 9) || !!RAIL.nearest(x, z, 9) || !!HOMEWARD_LINE.nearest(x, z, 7) || !!BULL_LANE.nearest(x, z, 9)) || dunes.some((d) => Math.hypot(x - d.x, z - d.z) < d.r + 6);
   const PARTS = 4;
   const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0 || ((x - xs[i - 1] > 4.5 || z - zs[j - 1] > 4.5) && onWay((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || ((z < 40 || z > 80) && Math.abs(offCoast((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) - 1) < 17))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
@@ -855,7 +863,7 @@ function railway(): THREE.BufferGeometry {
   return p.join();
 }
 
-export function makeTerrain(tracks: readonly Track[]): Terrain {
+export function makeTerrain(tracks: readonly Track[], homes: readonly Glade[] = []): Terrain {
   const object = new THREE.Group();
   const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() }, night: { value: 0 } };
   const matte = groundMaterial(uniforms);
@@ -865,7 +873,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     object.add(m);
   };
   const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
-  for (const g of [...ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
+  for (const g of [...ground(homes), gulls, places(), railway(), trails(tracks)]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = seaMaterial();
   for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround(), ...canyonGround()]) lay(g);

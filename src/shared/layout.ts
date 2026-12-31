@@ -35,7 +35,7 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   | 'bullring'
   /** The triathlon: where people swim, and where they jump and leave their bikes. */
   | 'whalebay' | 'bikeyard'
-  /** Where the sky rays leave, the camp in the Wilds where they land, and the landscapes round it. */
+  /** Where the sky rays leave, the camp in the middle of the Wilds, and the country where each family of magic creatures lives, wherever that is. */
   | 'roost' | 'basecamp' | BiomeId
   /** The skatepark in a drained seaside pool, south of Saltmere. */
   | 'deepend' | 'cookoff'
