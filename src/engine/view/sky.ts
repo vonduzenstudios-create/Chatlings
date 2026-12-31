@@ -137,7 +137,8 @@ export class Sky {
       if (island.r > SHADOW_REACH) {
         // Too large to have shadows everywhere, so they go where the camera looks. In steps, or their edges would crawl.
         const ahead = Math.min(70, look.y < -0.05 ? eye.y / -look.y : 70);
-        const step = (v: number, middle: number) => middle + Math.max(-island.r + 50, Math.min(island.r - 50, Math.round((v - middle) / 6) * 6));
+        const most = (island.shore?.most ?? island.r) - 50;
+        const step = (v: number, middle: number) => middle + Math.max(-most, Math.min(most, Math.round((v - middle) / 6) * 6));
         target.position.set(step(eye.x + look.x * ahead, island.x), 0, step(eye.z + look.z * ahead, island.z));
       }
     } else {

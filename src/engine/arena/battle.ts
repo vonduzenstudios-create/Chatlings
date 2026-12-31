@@ -103,6 +103,8 @@ const SPRINT = 4.7;
 const WINDED = 2.8;
 /** Everybody races for the first weapon. */
 const RUSH = 5.6;
+/** In the wild: from this many on, people get a feeling for where others are. */
+const FAINT = 60;
 /** Without a storm: when this many are left, they go for each other from wherever they are. */
 const FEW = 6;
 /** Without a storm: after this many seconds every blow gets harder, twice as hard after as many again, so that no fight goes on for ever. */
@@ -517,7 +519,7 @@ export class Arena {
     this.crossesAt = crossing ? time + crossing.arrives : Infinity;
     this.outAt = time + (crossing ? crossing.arrives + crossing.seconds : JUMPS.first + JUMPS.spread + 0.6);
     const radius = venue.landsWithin(field, n);
-    const roomy = Math.min(venue.wild ? 24 : 4, (radius / Math.sqrt(n)) * (venue.wild ? 0.8 : 1));
+    const roomy = venue.apart?.(n) ?? Math.min(4, radius / Math.sqrt(n));
     this.round = 0;
     this.bouts = venue.duels ? new Bouts(random, field, n) : null;
     this.storm = venue.storm && nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
@@ -534,13 +536,13 @@ export class Arena {
       // The one that the camera waits for lands where it can see them coming.
       const open = venue.wild && c.id === this.star, inTheOpen = (reach: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => this.ground.isClear(c.x + Math.sin(k * 0.785) * reach, c.z + Math.cos(k * 0.785) * reach, 0.6));
       if (this.bouts) Object.assign(c, this.bouts.cornerOf(f));
-      else for (let tries = 0; tries < (open ? 60 : 12); tries++) {
+      else for (let tries = 0; tries < (venue.wild ? 60 : 12); tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
         const to = venue.landing?.(random, field) ?? { x: field.x + Math.sin(a) * d, z: field.z + Math.cos(a) * d };
         c.x = to.x;
         c.z = to.z;
         f.cell = this.ground.cellOf(c.x, c.z);
-        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, open ? 1 : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
+        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, venue.wild ? roomy * 0.95 ** tries : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
       }
       this.stands(f);
       // From the hatch, or as near to it as they can glide from.
@@ -793,7 +795,9 @@ export class Arena {
     if (!list.length) list = there(wild.haunts, Infinity);
     if (list.length && safe.r > 24) {
       // Mostly onwards, rather than back to where they have just been.
-      const ahead = (h: { x: number; z: number }) => Math.cos(Math.atan2(h.x - c.x, h.z - c.z) - c.heading) * 22 - gap(h, c) * 0.4 + random() * 40;
+      // With only a few on a whole island they would never meet, so many of them have a feeling where the nearest one is.
+      const scent = this.left <= FAINT && random() < 0.6 ? this.fighting.reduce<Fighter | null>((a, o) => (o !== f && (!a || gap(o.c, c) < gap(a.c, c)) ? o : a), null) : null;
+      const ahead = (h: { x: number; z: number }) => Math.cos(Math.atan2(h.x - c.x, h.z - c.z) - c.heading) * 22 - gap(h, c) * 0.4 + random() * 40 - (scent ? gap(h, scent.c) : 0);
       return list.map((h) => ({ h, worth: ahead(h) })).reduce((a, b) => (b.worth > a.worth ? b : a)).h;
     }
     for (let tries = 0; tries < 6; tries++) {
