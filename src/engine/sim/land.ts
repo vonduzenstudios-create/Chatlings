@@ -7,6 +7,7 @@ import { RING } from '../games/bulls/ring';
 import { cheeseMountain } from './cheeseHill';
 import { sheet } from './atlas';
 import { offCoast, sandAt, SHORE_Z } from './coast';
+import { countryAt, toFresh } from './country';
 import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
@@ -81,22 +82,10 @@ const FLATS: Flat[] = [
 const PEAKS: [x: number, z: number, h: number, r: number][] = [
   // Cheese Mountain, with its castle, and the ridge that goes on to the west.
   ...sheet('cheese').line([[66, -268, 104, 96], [128, -252, 84, 82], [6, -252, 66, 76], [-52, -262, 48, 80], [-124, -236, 34, 84], [-204, -152, 26, 78]] as const),
-  [-540, -560, 58, 104], [-470, -470, 40, 92], [-430, -610, 34, 80],
-  // Behind the mine.
-  [326, -396, 82, 92], [392, -376, 60, 80], [274, -372, 40, 70],
-  // Round the Frozen Crown and along its bay.
-  [486, -500, 42, 84], [906, -500, 40, 104], [962, -780, 62, 116], [1066, -780, 48, 92], [868, -380, 30, 92], [640, -350, 26, 84], [752, -260, 34, 96], [1000, -330, 28, 80],
+  // Behind the mine, and round the Frozen Crown.
+  ...sheet('mine').line([[66, -266, 82, 92], [132, -246, 60, 80], [14, -242, 40, 70]] as const),
+  ...sheet('crown').line([[-34, -96, 42, 84], [386, -96, 40, 104], [442, -376, 62, 116], [348, 24, 30, 92], [232, 144, 34, 96]] as const),
   sheet('pit').line([[214, -78, 19, 62]] as const)[0],
-  // On the cape in the south-east.
-  [898, 40, 26, 66], [1070, -84, 22, 60],
-  // The middle of the island, between the town and the Paint Works.
-  [-300, -190, 28, 84], [-420, -190, 36, 96], [-410, -70, 20, 64], [-740, -260, 38, 104], [-860, -230, 30, 88], [-330, -420, 44, 76],
-  // Behind the Paint Works, and on to So Long Canyon.
-  [-1190, -500, 34, 60], [-1330, -470, 40, 76], [-1140, -330, 24, 56], [-1400, -200, 46, 104], [-1560, -90, 52, 116], [-1480, 10, 28, 80], [-1730, -80, 44, 110], [-1180, -80, 30, 88],
-  // On the capes in the south-west.
-  [-1700, 330, 54, 112], [-1800, 214, 28, 80], [-1430, 60, 24, 68], [-1040, 262, 28, 56], [-196, 100, 9, 44], [-590, 160, 12, 44],
-  // On the long arm in the north-west, on the foot, and south of the canyon.
-  ...sheet('canyon').line([[-948, -480, 40, 92], [-972, -600, 46, 90], [-944, -720, 58, 100], [-836, -776, 78, 106], [-1074, 60, 34, 84], [-1190, 100, 30, 70], [-650, 90, 18, 52]] as const),
 ];
 
 const peaksNear = nearby(PEAKS, ([x, z, , r]) => [x - r, x + r, z - r, z + r]);
@@ -135,29 +124,38 @@ export function groundHeight(x: number, z: number): number {
 /** The same for something in the air, which can also be under the arch of So Long Canyon. */
 export const groundBelow = (x: number, y: number, z: number) => (onArch(x, z) && y < CANYON.top - 6 ? canyonHeight(x, z, -4) : groundHeight(x, z));
 
-function mainland(x: number, z: number): number {
+/** The mainland before any road or railway, for whoever plans one. */
+export function bareGround(x: number, z: number): number {
   if (onArch(x, z)) return archTop(x) + GRASS;
   const gulls = isleAt(x, z);
   if (gulls !== null && gulls > -4 && z > SHORE_Z) return Math.max(gulls, -4);
   const off = offCoast(x, z);
   if (off > 40) return DEEP;
   // How far down the beach this is, counted as in front of the town, where it runs straight along x.
-  const down = SHORE_Z + off, sand = off > -84 ? sandAt(x, z) : 1;
+  const down = SHORE_Z + off, sand = off > -84 ? (toFresh(x, z) < 90 ? 1 : sandAt(x, z)) : 1;
   let h = lerp(lerp(GRASS, -0.3, smooth(42, 46, down)), DEEP, smooth(SHORE_Z - 1.2, SHORE_Z + 22, down));
   // Out of town the land rolls, and rises towards the hills. It stays low by a beach, and breaks off at the cliffs.
   const cliff = off < -30 ? 1 : 1 - smooth(-7, 3, off + 2.5 * noise(x * 3.1, z * 3.1));
   const wild = lerp(cliff, 1 - smooth(-18, 26, down), sand);
   if (sand < 1) h = lerp(lerp(GRASS, DEEP, smooth(-1, 9, off)), h, sand);
-  if (down > 41.5 && !wild) return x < CANYON.x1 + 150 ? canyonHeight(x, z, h) : h;
-  h += (3.5 + 4.5 * knolls(x, z) + (8 + 6 * Math.sin(x * 0.0081 + 0.6) * Math.cos(z * 0.0093 + 1)) * smooth(150, 260, Math.hypot(x, z * 0.8)) + (1 - sand) * CLIFFS * (1 + 0.6 * knolls(x * 1.2 + 40, z * 1.2)) * smooth(-60, -14, off) + mountains(x, z) * (1 + 0.14 * knolls(x * 1.6, z * 1.6))) * wild;
+  if (down > 41.5 && !wild) return canyonHeight(x, z, h);
+  // Open country has hills of its own. Round the places that people go to, the land rolls gently.
+  const country = countryAt(x, z), gentle = country.share < 1 ? 3.5 + 4.5 * knolls(x, z) + (8 + 6 * Math.sin(x * 0.0081 + 0.6) * Math.cos(z * 0.0093 + 1)) * smooth(150, 260, Math.hypot(x, z * 0.8)) + mountains(x, z) * (1 + 0.14 * knolls(x * 1.6, z * 1.6)) : 0;
+  h += (lerp(gentle, country.y, country.share) + (1 - sand) * CLIFFS * (1 + 0.6 * knolls(x * 1.2 + 40, z * 1.2)) * smooth(-60, -14, off)) * wild;
   // Red rock in the far west.
-  if (x < CANYON.x1 + 150) h = canyonHeight(x, z, h);
+  h = canyonHeight(x, z, h);
   // The Frozen Crown is a mountain by itself. Everything around it is level all the same.
   const crown = crownAt(x, z);
   if (crown) h = lerp(h, crown.y, crown.share);
   for (const f of flatsNear(x, z)) h = lerp(f.y + GRASS, h, smooth(0, f.edge, outside(f, x, z)));
   h = cheeseMountain(x, z, h - GRASS) + GRASS;
   h = pitGround(x, z, h, GRASS);
+  return h;
+}
+
+function mainland(x: number, z: number): number {
+  let h = bareGround(x, z);
+  if (onArch(x, z) || h <= DEEP) return h;
   // The running track is level all the way round.
   const track = TRACK.nearest(x, z, 15);
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));

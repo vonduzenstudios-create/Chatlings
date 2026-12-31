@@ -87,7 +87,7 @@ export function mesaHeight(x: number, z: number, land: number): number {
 
 /** The land above and below, all but the arch. */
 export function canyonHeight(x: number, z: number, land: number): number {
-  if (x > CANYON.x1 + 170 || z < CANYON.z0 - 30) return land;
+  if (x > CANYON.x1 + 170 || x < CANYON.x0 - 40 || z < CANYON.z0 - 30 || z > CANYON.z1 + 50) return land;
   let h = x < CANYON.x1 ? mesaHeight(x, z, land) : land;
   // The road goes up on a ridge of rubble until it reaches the rock.
   const road = CANYON_ROAD.nearest(x, z, 46);
