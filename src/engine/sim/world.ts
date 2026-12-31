@@ -1,6 +1,6 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
-import { FEET, HALT } from '../coach/roads';
+import { FEET, HALT, STATION } from '../coach/roads';
 import { roundOf } from '../games/paintball/field';
 import { fromLine, type Curve } from './curve';
 import { ROADS, roadAt, ROADSIDE, TO_EAST_ROAD, TO_WEST_ROAD } from './countryRoads';
@@ -667,7 +667,9 @@ export function makeWorld(seed = 7): World {
   const lake = buildLaughGlades(wild);
   fly('laugh', roost, lake);
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers(),
+    // The platform of the express with its roof, which people walk under.
+    { x0: HALT.x0, x1: HALT.x1, z0: HALT.z0 - 0.3, z1: 34, from: STATION.y - 1.6, h: STATION.y + 4 }] };
 }
 
 const LIGHT = sheet('lighthouse');
