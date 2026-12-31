@@ -36,6 +36,7 @@ import { bridgeAt, BRIDGES } from '../bridges/plan';
 import { buildHomes, buildWildCorners, nearWildCorner } from './places/mobHomes';
 import type { Glade } from '../wilds/land';
 import { treeBlockers } from './places/forest';
+import { TO_BARLEYWICK } from './places/villages';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
 import { inStadium, stadiumBlockers } from '../run/stadium';
@@ -541,7 +542,7 @@ export function makeWorld(seed = 7): World {
   link(beforePlatform, stations.town);
   link(track(stations.mountain, [{ x: PLOTS.mine.gate.x, z: (PLOTS.mine.gate.z + nodes[stations.mountain].z) / 2 }], MOUNTAIN_Y, 2.8)[0], toMine);
   // From the others down to the nearest road.
-  link(footpath(stations.barley, [[572, -10], [548, -6], [524, -3]]).at(-1)!, closest(east, { x: 506, z: 4 }));
+  link(footpath(stations.barley, TO_BARLEYWICK).at(-1)!, closest(east, { x: 506, z: 4 }));
   link(footpath(stations.pool, [[-1200, 201.6]]).at(-1)!, closest(west, { x: -1200, z: 211 }));
   link(footpath(stations.salt, [[-487, 55.4], [-468, 57.6], [-450, 63]]).at(-1)!, closest(west, { x: -436, z: 66 }));
   for (const a of STOPS) for (const b of STOPS) if (a !== b) nodes[stations[a]].links.push({ to: stations[b], cost: (rideBetween(a, b) + TRAIN_PERIOD / TRAINS / 2) * 2.2, rail: true });

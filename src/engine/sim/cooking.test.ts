@@ -125,11 +125,10 @@ describe('a meal', () => {
   });
 
   it('is made and eaten by residents too', () => {
-    const sim = new Sim({ seed: 3 });
-    sim.tick(40 * 60);
-    // About 7 of them on average, from one town to the next. Now and then only one.
-    expect(sim.characters.filter((c) => c.fed > 0.05).length).toBeGreaterThan(2);
-  });
+    // About 6 of them on average, from one town to the next. Now and then only one, so this looks at three towns.
+    const fed = [3, 4, 5].map((seed) => { const sim = new Sim({ seed }); sim.tick(40 * 60); return sim.characters.filter((c) => c.fed > 0.05).length; });
+    expect(fed.reduce((a, b) => a + b), fed.join()).toBeGreaterThan(6);
+  }, 90_000);
 });
 
 /** Minutes of practice that a level stands for. */
