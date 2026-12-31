@@ -29,7 +29,9 @@ describe('the cameras in the stadium and the Bullring', () => {
   });
 
   it('keep out of the walls all the way round in the race', () => {
-    for (const from of [...Array.from({ length: 14 }, (_, i) => i * 5 + 1), ...Array.from({ length: 18 }, (_, i) => LAP - 100 + i * 5)]) for (const dice of [0.2, 0.8]) {
+    for (const from of [...Array.from({ length: 14 }, (_, i) => i * 5 + 1), ...Array.from({ length: 18 }, (_, i) => LAP - 100 + i * 5),
+      // Under the track of the express, west and east of the town.
+      ...Array.from({ length: 12 }, (_, i) => 290 + i * 6), ...Array.from({ length: 10 }, (_, i) => 490 + i * 6)]) for (const dice of [0.2, 0.8]) {
       const people = [{ id: 0, name: 'Dana', x: 0, y: 0, z: 0, inEvent: true, visible: true }];
       const run = (t: number) => { const { x, z } = onTrack(Math.min(from + t * 5.2, LAP + 14) % LAP, 0.5); Object.assign(people[0], { x, z }); };
       run(0);

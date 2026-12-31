@@ -1,12 +1,13 @@
 import { MODELS, type ModelId } from '../../models/catalogue';
 import type { ModelInfo, PlaceId, Placement, Vec3 } from '../../shared';
 import { FEET, HALT, STATION } from '../coach/roads';
+import { SETTLEMENTS } from './country';
 import { roundOf } from '../games/paintball/field';
 import { fromLine, type Curve } from './curve';
 import { ROADS, roadAt, ROADSIDE, TO_EAST_ROAD, TO_WEST_ROAD } from './countryRoads';
 import { sheet } from './atlas';
 import { HOUSES } from './houses';
-import { LINES_TO } from '../coach/express';
+import { LINES_TO, TRACKS } from '../coach/express';
 import { type Chore, villages } from './places/settlements';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
@@ -135,6 +136,12 @@ export const SEAT = 0.45;
 let built: World | null = null;
 /** The world that every town is in. It never changes, so it is only laid out once. */
 export const theWorld = () => (built ??= makeWorld());
+
+/** The track of the express, wherever people live close by. It hangs in the air, and nobody can look through it. */
+const trackBlockers = (): Blocker[] => TRACKS.flatMap((line) => line.slice(1).flatMap((b, i) => {
+  const a = line[i], near = a.x > -170 && a.x < 150 && a.z > -120 || SETTLEMENTS.some((s) => Math.hypot(s.x - a.x, s.z - a.z) < s.r + 90);
+  return near ? [{ x0: Math.min(a.x, b.x) - 1.4, x1: Math.max(a.x, b.x) + 1.4, z0: Math.min(a.z, b.z) - 1.4, z1: Math.max(a.z, b.z) + 1.4, from: Math.min(a.y, b.y) - 1.4, h: Math.max(a.y, b.y) + 0.1 }] : [];
+}));
 
 export function makeWorld(seed = 7): World {
   const r = makeRng(seed);
@@ -668,6 +675,7 @@ export function makeWorld(seed = 7): World {
   fly('laugh', roost, lake);
 
   return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers(),
+    ...trackBlockers(),
     // The platform of the express with its roof, which people walk under.
     { x0: HALT.x0, x1: HALT.x1, z0: HALT.z0 - 0.3, z1: 34, from: STATION.y - 1.6, h: STATION.y + 4 }] };
 }
