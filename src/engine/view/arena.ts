@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Field, PlaceOptions, Vec3 } from '../../shared';
 import { CRATE_FALLS_FOR } from '../arena/battle';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
-import { seatsAt } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
 import { ringAt } from '../arena/bouts';
 import { circleAt } from '../arena/storm';
@@ -27,8 +26,6 @@ const MOST_ROPES = 1500, MOST_RINGS = 1024;
 const ROPE_TAKES = 0.35;
 const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
 const STORM_HEIGHT = 34;
-/** What the spectators wear. */
-const COLORS = ['#d9483b', '#f1d15c', '#3f77c4', '#f4efe4', '#e8863d', '#5fa35a'];
 
 interface Beam { x: number; y: number; z: number; strength: number; phase: number; on: boolean }
 
@@ -54,13 +51,11 @@ export class ArenaView {
   /** Where the battle is that goes on, or where the last one was. */
   private ground: Grounds = ISLAND;
 
-  /** The stand in each quarter of the ring, and how each of them feels. */
-  private stands: number[];
+  /** How the stand in each quarter of the ring feels. */
   private mood = [0, 0, 0, 0];
   private lastKnock = -1;
 
   constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
-    this.stands = seatsAt(ISLAND.x, ISLAND.z).map((seats, i) => audience.add(seats, { full: 0.72, colors: COLORS, seed: i + 40 }));
     for (const g of GROUNDS) for (const p of g.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
@@ -124,9 +119,9 @@ export class ArenaView {
     storm.material.uniforms.strength.value = this.stormShows;
   }
 
-  /** The house fills up while people enter, goes quiet for the storm, and jumps up when somebody goes down in front of it. */
+  /** The house goes quiet for the storm, and jumps up when somebody goes down in front of it. */
   private cheer(dt: number, time: number, any: BattleStatus | null, people: readonly Person[]) {
-    const { audience, mood, stands } = this;
+    const { audience, mood } = this;
     // They only come for what goes on in here.
     const battle = this.ground === ISLAND ? any : null;
     const calm = !battle || battle.phase === 'entries' ? 0.12 : battle.phase === 'won' ? 1 : battle.phase === 'fight' ? 0.3 : 0.75;
@@ -137,10 +132,9 @@ export class ArenaView {
     });
     if (battle?.phase === 'fight' && time !== this.lastKnock) for (const p of people) if (p.pose === 'down' && !this.down.has(p.id) && p.z > 200) thrill(p.x, p.z, battle.left < 6 ? 0.8 : 0.35);
     this.lastKnock = time;
-    stands.forEach((stand, i) => {
-      mood[i] = Math.max(calm, mood[i] - dt * 0.16);
-      audience.cheer(stand, mood[i]);
-      audience.fill(stand, battle ? 1 : 0);
+    mood.forEach((was, i) => {
+      mood[i] = Math.max(calm, was - dt * 0.16);
+      audience.cheer('colosseum', mood[i], i);
     });
   }
 

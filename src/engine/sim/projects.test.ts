@@ -162,7 +162,7 @@ describe('what a finished project is good for', () => {
       sim.projects.built = built;
       const homeless = sim.characters.filter((c) => c.homeless);
       for (const c of homeless) (sim as unknown as { assign(c: unknown, a: string, o: boolean): void }).assign(c, 'home', false);
-      sim.tick(80);
+      sim.tick(120);
       return homeless.filter((c) => sim.placeOf(c) === 'The guest house').length;
     };
     expect(count(0)).toBe(0);

@@ -65,8 +65,8 @@ export const middleOfBay = (s: number) => bayAt(Math.min(BAY.count - 1, Math.max
 /** Pews for the spectators, in every bay but the first, where people go in and out of the aisles. */
 export const PEWS = { rows: 5, rise: 0.42, deep: 0.8, y: 0.35, wide: 8.2 };
 export const pewSeats = (side: -1 | 1): Seat[] => Array.from({ length: BAY.count - 1 }, (_, i) => {
-  const { x, z } = onField(bayAt(i + 1) + BAY.long / 2, side * (AISLE.pews + 0.12)), along = (n: number) => (i + n) / (BAY.count - 1);
-  return rowSeats({ x, z, y: PEWS.y, yaw: (-side * Math.PI) / 2, wide: PEWS.wide, rows: PEWS.rows, rise: PEWS.rise, deep: PEWS.deep }).map((seat) => ({ ...seat, along: along(side > 0 ? 1 - seat.along! : seat.along!) }));
+  const { x, z } = onField(bayAt(i + 1) + BAY.long / 2, side * (AISLE.pews + 0.12));
+  return rowSeats({ x, z, y: PEWS.y, yaw: (-side * Math.PI) / 2, wide: PEWS.wide, rows: PEWS.rows, rise: PEWS.rise, deep: PEWS.deep });
 }).flat();
 
 /** Where crows sit: on whatever is left of the walls. */

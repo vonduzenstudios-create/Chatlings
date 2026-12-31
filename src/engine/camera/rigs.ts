@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { sheet } from '../sim/atlas';
+import { ISLAND } from '../arena/island';
+import { type Bridge, BRIDGES, onBridge } from '../bridges/plan';
 import { POST } from '../sim/crowField';
 import { POOL } from '../skate/pool';
 import { KITCHEN } from '../games/cookoff/kitchen';
@@ -304,6 +306,9 @@ export const BACK_TO_LIFE = { from: { eye: new THREE.Vector3(-15, 12, 31), at: n
 
 /** Places that were measured on a sheet of their own. */
 const PIER = sheet('pier').at, BULLS = sheet('bullring').at, WHALES = sheet('whalebay').at, WALLOP = sheet('wallop').at, HARBOUR = sheet('harbour').at, CHEESE = sheet('cheese').at;
+/** A point beside a bridge: this share of the way over it, metres to the left, and metres above the deck. */
+const beside = (b: Bridge) => (share: number, side: number, up: number): Vec3 => { const p = onBridge(b, b.length * share, side); return V(p.x, p.y + up, p.z); };
+const onStone = beside(BRIDGES.gladiator), onRopes = beside(BRIDGES.wobbly);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
@@ -516,6 +521,21 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   bridge: [
     { from: { eye: V(BRIDGE.x + 22, 9, 58), at: V(BRIDGE.x, 0.5, 72) }, to: { eye: V(BRIDGE.x + 15, 4.5, 64), at: V(BRIDGE.x, 1, 78) } },
     { from: { eye: V(BRIDGE.x + 6, 6, 42), at: V(BRIDGE.x, 1, 60) }, to: { eye: V(BRIDGE.x + 2.5, 3.6, 47), at: V(BRIDGE.x, 1, 66) } },
+  ],
+  gladiator: [
+    // In from the sea to the balcony in the middle, and along the deck to the gate with the Colosseum behind it.
+    { from: { eye: onStone(0.3, 46, 9), at: onStone(0.5, 0, 1) }, to: { eye: onStone(0.42, 22, 5), at: onStone(0.5, 0, 1.4) } },
+    { from: { eye: onStone(0.62, 7, 5), at: onStone(1.05, 0, 4) }, to: { eye: onStone(0.74, 1.5, 3), at: onStone(1.05, 0, 6) } },
+  ],
+  wobbly: [
+    // Beside the ropes over the water, and out between them from the tower on the mainland.
+    { from: { eye: onRopes(0.2, 30, 9), at: onRopes(0.55, 0, 2) }, to: { eye: onRopes(0.36, 15, 4), at: onRopes(0.62, 0, 2) } },
+    { from: { eye: onRopes(-0.09, 5, 6), at: onRopes(0.25, 0, 1) }, to: { eye: onRopes(0.02, 0.6, 2.6), at: onRopes(0.4, 0, 1.6) } },
+  ],
+  colosseum: [
+    // Up at the gate over the heads of those who stand in front of it, then down past its banners to them.
+    { from: { eye: V(ISLAND.x + 15, 9, ISLAND.z - 196), at: V(ISLAND.x, 9, ISLAND.z - 160) }, to: { eye: V(ISLAND.x + 8, 4.2, ISLAND.z - 186), at: V(ISLAND.x, 9, ISLAND.z - 160) } },
+    { from: { eye: V(ISLAND.x - 20, 7, ISLAND.z - 180), at: V(ISLAND.x, 3, ISLAND.z - 162) }, to: { eye: V(ISLAND.x - 12, 4, ISLAND.z - 178), at: V(ISLAND.x + 1, 2.8, ISLAND.z - 162) } },
   ],
   island: [
     { from: { eye: V(ISLE.x + 27, 11, ISLE.z + 16), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x + 14, 6, ISLE.z + 15), at: V(ISLE.x, 1.4, ISLE.z) } },

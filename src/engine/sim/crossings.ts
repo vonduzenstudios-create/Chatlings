@@ -1,12 +1,13 @@
 import { BUS_ROADS } from '../coach/roads';
+import { HILL_LINE } from '../bridges/ways';
 import { RAILWAY } from '../run/track';
 import { HOMEWARD_LINE } from './cheesePath';
 import type { Curve } from './curve';
 import { RAIL } from './rail';
 
 /**
- * Where people cross the railway outside the streets: with the running track, on the country roads and on the footpath from Cheese
- * Mountain. Everybody waits there when a train is coming. The streets have crossings of their own, see streets.ts.
+ * Where people cross the railway outside the streets: with the running track, on the country roads and on the footpaths from Cheese
+ * Mountain and to the bridge to the Wilds. Everybody waits there when a train is coming. The streets have crossings of their own, see streets.ts.
  */
 export interface LevelCrossing { x: number; z: number; /** Metres along the railway. */ rail: number }
 
@@ -19,6 +20,7 @@ export const LEVEL_CROSSINGS: readonly LevelCrossing[] = (() => {
     }
   };
   add(HOMEWARD_LINE);
+  add(HILL_LINE);
   for (const road of BUS_ROADS) add(road);
   return all;
 })();

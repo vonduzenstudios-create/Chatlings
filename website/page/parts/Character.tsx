@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { ITEMS, MAX_LEVEL, type Appearance, type ItemId, type Slot } from '../../../src/shared';
 import type { CharacterView, Contact } from '../../shared/api';
-import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, USED_SLOTS } from '../words';
+import { awakeLine, born, doing, inBed, LOOK_TABS, number, packShown, pastime, USED_SLOTS, watching } from '../words';
 import { Becoming } from './Becoming';
 import { Diary } from './Diary';
 import { Looks } from './Looks';
@@ -34,7 +34,7 @@ export function Character({ character: c, contact, note, onWear, onRestyle, chil
   const pose = looks || slot === 'held' ? { clip: 'idle' as const, tool: null } : pastime(c);
   // The page may be newer than the town, which then says nothing about levels.
   const known = c.level !== undefined;
-  const asleep = c.asleep || inBed(c);
+  const asleep = (c.asleep && !watching(c)) || inBed(c);
   const shown = { ...c.gear };
   for (const covering of looks?.off ?? []) shown[covering] = null;
   const wearing = USED_SLOTS.flatMap((s) => {

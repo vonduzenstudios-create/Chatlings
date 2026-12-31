@@ -7,7 +7,6 @@ import type { GameStatus } from '../../games/game';
 import { UP, type SkateFacts } from '../../games/skate/skate';
 import { clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, liftY, POOL, profile, RAMP, SPOUT, STAIRS, TOWER, waterQ, waterY } from '../../skate/pool';
 import { sheet } from '../../sim/atlas';
-import { arcSeats } from '../../sim/seats';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
@@ -54,7 +53,6 @@ export class SkateView implements GameView {
   private screen = new Board(SCREEN.wide, SCREEN.high, 1024, 506);
   private puffs = new Puffs();
   private poses = new Map<number, string>();
-  private stands: number[];
   private folded = 1;
   private bobs = 0;
   private marked = '';
@@ -62,9 +60,6 @@ export class SkateView implements GameView {
 
   constructor(models: Models, private celebration: Celebration, private audience: Audience) {
     this.build(models);
-    const { stands, pieces } = DEEP_END, seats = (from: number, to: number) => arcSeats({ x: POOL.x, z: POOL.z, ...stands, r: stands.r + 0.62, from: (from - 0.47) * BAY_ARC, to: (to + 0.47) * BAY_ARC, apart: 0.8 });
-    const [a, b] = [pieces.indexOf('stand'), pieces.lastIndexOf('stand')];
-    this.stands = [seats(a, a + 2), seats(a + 3, a + 4), seats(a + 5, a + 6), seats(b - 2, b)].map((s, i) => audience.add(s, { full: 0.85, seed: i + 70 }));
 
     const { object, small } = this, middle = new THREE.Group();
     middle.position.set(POOL.x, 0, POOL.z);
@@ -319,10 +314,7 @@ export class SkateView implements GameView {
     const mood = !game ? 0.05 : game.stage === 'won' ? 1 : game.stage === 'gathering' ? 0.15
       : part === 'wake' || part === 'ready' ? 0.4 : part === 'drop' ? (f?.jumps.length ? 0.25 : 0.9) : part === 'tap' ? 0.1 : part === 'air' ? 0.8
         : part === 'land' ? (last?.lands ? 1 : 0.1) : part === 'score' ? (last?.lands && since > 1.6 ? 1 : 0.3) : 0.55;
-    this.stands.forEach((s) => {
-      this.audience.fill(s, game ? 1 : 0.04);
-      this.audience.cheer(s, mood);
-    });
+    this.audience.cheer('deepend', mood);
   }
 
   private bob(time: number) {

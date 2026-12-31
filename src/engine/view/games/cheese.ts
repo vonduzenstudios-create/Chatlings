@@ -3,10 +3,10 @@ import { createCheese } from '../../../models';
 import type { Models, PlaceOptions } from '../../../shared';
 import type { Person } from '../../feed';
 import { LET_GO, type CheeseFacts } from '../../games/cheese/cheeseRoll';
+import { cheeseStands } from '../../games/cheese/stands';
 import { wheelAt, wheelInWorld } from '../../games/cheese/wheel';
 import type { GameStatus } from '../../games/game';
-import { BENCHES, BOWL, byHill, SNAP, SPANS, TIER, TRAP, TRAP_AT } from '../../sim/cheeseHill';
-import { arcSeats, rowSeats, type Seat } from '../../sim/seats';
+import { byHill, SNAP, TRAP, TRAP_AT } from '../../sim/cheeseHill';
 import type { Audience } from '../audience';
 import { Milk } from './cheeseMilk';
 import type { GameView } from './index';
@@ -44,27 +44,11 @@ export class CheeseView implements GameView {
   private bar: number;
   /** How far the trap is shut. */
   private trap = 0;
-  /** The stands, and which metre of the run each of them is at. */
-  private stands: { id: number; s: number; near: number }[];
+  private stands = cheeseStands();
 
   constructor(private models: Models, private audience: Audience) {
     this.object.add(this.wheel, this.bits.mesh, this.milk.object);
     this.bar = models.field.add('mousetrap_bar', this.barAt(0));
-    const stand = (s: number, near: number, seats: Seat[], full: number) => ({ id: audience.add(seats, { full, seed: Math.round(s) + 40 }), s, near });
-    const bowl = (from: number, to: number) => arcSeats({ x: BOWL.x, z: BOWL.z, r: BOWL.inner + 0.3 + TIER.deep * 0.55, y: BOWL.y + TIER.first, rows: BOWL.rows, rise: TIER.rise, deep: TIER.deep, from: BOWL.heading + from, to: BOWL.heading + to });
-    /** Rows on something that stands `y` above the run. `turn` is away from looking down the hill, to the left. */
-    const rows = (s: number, u: number, turn: number, wide: number, y: number, many = 1, more = {}) => {
-      const p = byHill(s, u);
-      return rowSeats({ x: p.x, z: p.z, yaw: p.heading + turn, wide, y, rows: many, rise: 0, deep: 1, ...more });
-    };
-    const inCastle = [-10, -18, -26].flatMap((s) => [-1, 1].flatMap((side) => rows(s, side * 16.9, side * Math.PI / 2, 7.6, 80, 1, { apart: 0.95 })));
-    this.stands = [
-      stand(185, 60, bowl(BOWL.from, BOWL.to), 0.92),
-      stand(186, 60, bowl(-BOWL.to, -BOWL.from), 0.92),
-      stand(74, 26, BENCHES.at.flatMap((s) => { const p = byHill(s, BENCHES.u); return rowSeats({ x: p.x, z: p.z, yaw: p.heading + Math.PI / 2, wide: 7.6, y: p.y + 0.35, rows: 5, rise: 0.6, deep: 1.05 }); }), 0.94),
-      ...SPANS.map(({ s }) => stand(s, 30, [0, Math.PI].flatMap((turn) => rows(s + (turn ? -1.6 : 1.6), 0, turn, 15, byHill(s, 0).y + 19.15)), 0.9)),
-      stand(-2, 24, [...inCastle, ...rows(-0.6, 8.6, 0, 9, 88), ...rows(-0.6, -8.6, 0, 9, 88)], 0.9),
-    ];
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
@@ -73,7 +57,6 @@ export class CheeseView implements GameView {
       this.on = !!game;
       this.hits.clear();
       this.down.clear();
-      for (const { id } of this.stands) this.audience.fill(id, game ? 1 : 0);
     }
     const facts = (game?.facts ?? null) as CheeseFacts | null;
     const w = wheelAt(facts?.legs ?? REST, time), p = wheelInWorld(w);
@@ -115,7 +98,7 @@ export class CheeseView implements GameView {
 
   /** Everybody cheers when the race comes past, and all of them when it is won. */
   private cheer(time: number, facts: CheeseFacts | null) {
-    for (const { id, s, near } of this.stands) {
+    this.stands.forEach(({ s, near }, i) => {
       let mood = 0.12;
       if (facts?.wonAt != null) mood = 1;
       else if (facts && time > facts.letGo - LET_GO * 0.3) {
@@ -124,8 +107,8 @@ export class CheeseView implements GameView {
         // Those at the start see the cheese go.
         if (s < 0 && time < facts.letGo + 3) mood = 0.95;
       }
-      this.audience.cheer(id, mood);
-    }
+      this.audience.cheer('cheese', mood, i);
+    });
   }
 }
 

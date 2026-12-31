@@ -48,11 +48,6 @@ const AROUND: At[] = [
     [-710, 60], [-700, 82], [-688, 106], [-664, 124], [-630, 128], [-598, 116], [-574, 96], [-548, 78], [-516, 70], [-486, 74],
   ] as const),
 ];
-/** Where the bridges to the islands leave the mainland: the first point of each on the ground, its height, and which way it goes. */
-export const BRIDGE_HEADS = {
-  arena: { x: 64, z: 90, y: 0, heading: 0 },
-  wilds: { x: 12, z: -352, y: 11, heading: Math.PI },
-} as const;
 /** Rocks that stand in the sea, and how large they are. */
 const STACKS: [x: number, z: number, r: number][] = [
   [356, 104, 6], [372, 92, 4], [384, -56, 6], [404, -40, 4], [508, 96, 5], [952, 104, 7], [968, 96, 4], [1186, -60, 6], [1096, -210, 9], [1112, -222, 5], [1284, -400, 8], [1278, -424, 5], [1050, -560, 9], [1070, -574, 5], [1186, -800, 7], [1000, -916, 8], [660, -826, 6], [560, -668, 6], [316, -528, 7], [330, -540, 4],

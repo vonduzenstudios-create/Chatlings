@@ -9,7 +9,7 @@ import type { Vec3 } from '../../shared';
 /** Metres between two points, close enough to follow the ground. */
 const APART = 3;
 /** The land is drawn in flat pieces, so the path has to lie on the highest of what is round it. */
-const over = (x: number, z: number) => Math.max(...[[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].map(([dx, dz]) => groundHeight(x + dx, z + dz)));
+export const over = (x: number, z: number) => Math.max(...[[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].map(([dx, dz]) => groundHeight(x + dx, z + dz)));
 
 /** Down the middle of the grass, from the castle gate to where the footpath leaves it. */
 export const RUN_DOWN: Vec3[] = Array.from({ length: 32 }, (_, i) => { const s = -12 + i * 5.8, { x, z } = byHill(s, 0); return { x, y: hillHeight(s, 0), z }; });

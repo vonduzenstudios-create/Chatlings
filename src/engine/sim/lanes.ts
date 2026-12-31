@@ -62,7 +62,8 @@ export class Lanes {
     const p = this.nodes[a], q = this.nodes[b];
     const d = Math.hypot(q.x - p.x, q.z - p.z) || 1;
     const room = this.roomOn(a, b);
-    const [near, far] = room === null ? PAVEMENT : [Math.min(PATH[0], room), Math.min(PATH[1], room)];
+    const wide = Math.min(p.wide ?? 0, q.wide ?? 0);
+    const [near, far] = room === null ? PAVEMENT : wide ? [PATH[0], wide] : [Math.min(PATH[0], room), Math.min(PATH[1], room)];
     return { x: (q.x - p.x) / d, z: (q.z - p.z) / d, lane: near + (far - near) * habit };
   }
 

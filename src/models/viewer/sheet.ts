@@ -16,6 +16,8 @@ import { HAIR_COLORS, HEADS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeat
 import { WorldField, buildModel } from '../world/field';
 import { RECIPES } from '../world/registry';
 import { Stage } from './stage';
+import { BRIDGE_PARTS } from '../../engine/bridges/pieces';
+import { BRIDGES, onBridge, type BridgeId } from '../../engine/bridges/plan';
 
 /** Contact sheets for checking models. Run `npm run dev` and open models.html, or call these from a script. */
 
@@ -356,5 +358,33 @@ function ships(ids: string[], o: SheetOptions & { sails?: number; at?: [x: numbe
   scene.remove(all);
 }
 
+/** A bridge to the islands, by itself over plain ground: from `eye` to `look`, both as how far along it, how high and how far to the left of its middle. */
+function bridge(id: BridgeId, eye: [s: number, y: number, side: number], look: [s: number, y: number, side: number], o: { night?: number; fov?: number; w?: number; h?: number; sea?: boolean } = {}) {
+  const { renderer, scene } = stage, field = new WorldField(), b = BRIDGES[id], V = ([s, y, side]: [number, number, number]) => { const p = onBridge(b, s, side); return new THREE.Vector3(p.x, y, p.z); };
+  scene.add(field.object);
+  field.setNight(o.night ?? 0);
+  stage.night(o.night ?? 0);
+  for (const p of BRIDGE_PARTS) field.add(p.model, p);
+  field.update(1);
+  const w = o.w ?? 1280, h = o.h ?? 720, cam = new THREE.PerspectiveCamera(o.fov ?? 40, w / h, 0.1, 5000);
+  renderer.setSize(w, h, false);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, w, h);
+  cam.position.copy(V(eye));
+  cam.lookAt(V(look));
+  cam.updateMatrixWorld();
+  stage.lightAt(V(look), Math.min(60, V(look).distanceTo(V(eye)) * 0.6));
+  stage.ground.position.y = -0.5;
+  (stage.ground.material as THREE.MeshStandardMaterial).color.set(o.sea === false ? 0x8fbb6b : 0x2b8fb0);
+  field.prepare(cam);
+  renderer.info.autoReset = false;
+  renderer.info.reset();
+  renderer.render(scene, cam);
+  const { triangles, calls } = renderer.info.render;
+  renderer.info.autoReset = true;
+  scene.remove(field.object);
+  return { triangles, calls };
+}
+
 await fetchPeople();
-Object.assign(window, { sheet: { world, ships, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), heads: HEADS } });
+Object.assign(window, { sheet: { world, bridge, ships, people, wear, load, beasts, guardDogs, animals, items, figure, scene, measure, ids: Object.keys(MODELS), clips: Object.keys(CLIPS), heads: HEADS } });

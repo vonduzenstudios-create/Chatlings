@@ -1,6 +1,7 @@
 import { sheet } from '../sim/atlas';
 import type { PlaceId } from '../../shared/layout';
 import type { BiomeId } from '../../shared/mobs';
+import { alongBridge, banked, BRIDGES } from '../bridges/plan';
 import { royaleHeight } from '../arena/royale/land';
 import { makeRng, between } from '../sim/rng';
 import { offCoast } from '../sim/coast';
@@ -112,10 +113,17 @@ export const TRAILS: readonly Trail[] = MIDDLES.flatMap(([biome, a], i) => {
   const on = (g: Glade, p: { x: number; z: number }): Point => ({ ...roundGlade(g, facing(g, p)), y: g.y });
   return [{ from: null, to: near.id, points: way(out, on(near, out), i % 2 ? 4.5 : -4.5) }, ...far.map((g, k) => ({ from: near.id, to: g.id, points: way(on(near, g), on(g, near), k ? 4 : -4) }))];
 });
+/** From the end of the bridge to the nearest glade of the two landscapes on either side of it. */
+export const BRIDGE_TRAILS: readonly Trail[] = (['mumblewood', 'sizzle'] as const).map((biome) => {
+  const { to, yaw } = BRIDGES.wobbly, far = (g: Glade) => Math.hypot(g.x - to.x, g.z - to.z), g = gladesOf(biome).reduce((a, b) => (far(a) < far(b) ? a : b));
+  const start = { x: to.x + Math.sin(yaw) * 10, y: to.y, z: to.z + Math.cos(yaw) * 10 }, end = { ...roundGlade(g, facing(g, start)), y: g.y }, n = Math.max(3, Math.round(Math.hypot(end.x - start.x, end.z - start.z) / 7));
+  return { from: null, to: g.id, points: Array.from({ length: n + 1 }, (_, k) => ({ x: mix(start.x, end.x, k / n) + 2.5 * Math.sin((k / n) * Math.PI), y: mix(start.y, end.y, smooth(0.05, 0.95, k / n)), z: mix(start.z, end.z, k / n) })) };
+});
+const EVERY_TRAIL = [...TRAILS, ...BRIDGE_TRAILS];
 /** How far a place is from the nearest trail, and how high the trail is there. */
-function nearTrail(x: number, z: number): { d: number; y: number } {
+function nearTrail(x: number, z: number, trails: readonly Trail[] = EVERY_TRAIL): { d: number; y: number } {
   let best = { d: Infinity, y: 0 };
-  for (const { points } of TRAILS) for (let i = 1; i < points.length; i++) {
+  for (const { points } of trails) for (let i = 1; i < points.length; i++) {
     const p = points[i - 1], q = points[i], dx = q.x - p.x, dz = q.z - p.z;
     if (Math.abs(x - p.x) > 30 || Math.abs(z - p.z) > 30) continue;
     const t = clamp(((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz)), d = Math.hypot(p.x + dx * t - x, p.z + dz * t - z);
@@ -123,9 +131,12 @@ function nearTrail(x: number, z: number): { d: number; y: number } {
   }
   return best;
 }
-/** Metres from anything that has to stay level and empty: the camp, the glades and the trails. */
+/** Metres from the camp, the glades and the trails between them. */
+const roomInside = (x: number, z: number, trails: readonly Trail[] = TRAILS) => Math.min(Math.hypot(x - CAMP.x, z - CAMP.z) - CAMP.r, nearTrail(x, z, trails).d - 1.6, ...GLADES.map((g) => Math.hypot(x - g.x, z - g.z) - GLADE.edge));
+/** Metres from anything that has to stay level and empty: those, and the bridge with its trails. */
 export function roomAt(x: number, z: number): number {
-  return Math.min(Math.hypot(x - CAMP.x, z - CAMP.z) - CAMP.r, nearTrail(x, z).d - 1.6, ...GLADES.map((g) => Math.hypot(x - g.x, z - g.z) - GLADE.edge));
+  const { s, side } = alongBridge(BRIDGES.wobbly, x, z), past = s - BRIDGES.wobbly.length;
+  return Math.min(roomInside(x, z, EVERY_TRAIL), past > 14 ? Infinity : Math.max(Math.abs(side) - 5, past - 12));
 }
 
 // --- Rocks and pools ----------------------------------------------------------
@@ -138,7 +149,7 @@ export const POOLS: { x: number; z: number; r: number }[] = [];
 {
   const r = makeRng(61);
   const many: Partial<Record<BiomeId, [n: number, wide: number, stretch: number, h: number]>> = { sizzle: [9, 7, 1.7, 15], grumble: [9, 6, 2.2, 13], hollow: [10, 6, 1.8, 14], brrrlands: [7, 6, 2.6, 13], mumblewood: [5, 6, 1.8, 8], gloop: [2, 5, 1.5, 6] };
-  const free = (x: number, z: number, room: number) => roomAt(x + WILDS.x, z + WILDS.z) > room && CRAGS.every((c) => Math.hypot(c.x - x, c.z - z) > c.long + room + 6) && POOLS.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + room + 4)
+  const free = (x: number, z: number, room: number) => roomInside(x + WILDS.x, z + WILDS.z) > room && CRAGS.every((c) => Math.hypot(c.x - x, c.z - z) > c.long + room + 6) && POOLS.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + room + 4)
     && [VOLCANO, ...HORNS].every((m) => Math.hypot(m.x - x, m.z - z) > m.r * 0.75 + room);
   const place = () => { const a = r() * TAU, d = 62 + r() * 158; return { x: Math.sin(a) * d, z: Math.cos(a) * d }; };
   for (let tries = 0, n = 0; tries < 4000 && n < 12; tries++) {
@@ -211,6 +222,8 @@ function shape(dx: number, dz: number): { y: number; rock: number } {
   if (trail.d < 16) level(trail.y, 3.6, 13, trail.d);
   for (const g of GLADES) { const e = Math.hypot(x - g.x, z - g.z); if (e < 34) level(g.y, GLADE.edge + 1.5, 32, e); }
   level(CAMP.y, CAMP.r + 1, CAMP.r + 20, Math.hypot(x - CAMP.x, z - CAMP.z));
+  const near = banked(x, z, y);
+  if (near !== y) { rock *= Math.max(0, 1 - Math.abs(near - y)); y = near; }
   return { y, rock };
 }
 

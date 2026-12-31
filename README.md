@@ -35,6 +35,7 @@ Each job stays in its own folder, so work can go on side by side.
 | `src/engine/lift/` | The cable cars to the Frozen Crown and to Cheese Mountain: their lines, their cabins, and the people on them. No three.js. The cabins are drawn by `view/lift.ts` and the shots are in `camera/liftShots.ts` | `Lift`, `LINES` |
 | `src/engine/sneak/` | The scrapyard: its plan, the dog's moods, and everybody who tiptoes past it. No three.js. The dog is drawn by `view/guardDog.ts` and the shots are in `camera/sneakShots.ts` | `Scrapyard`, `YARD` |
 | `src/engine/wilds/` | The Wilds: the island in the north with its six landscapes, glades and trails, the glades elsewhere, and the sky rays that fly there. No three.js. Its ground is drawn by `view/wildsGround.ts`, the rays by `view/traffic.ts` | `GLADES`, `biomeAt`, `rayAt` |
+| `src/engine/bridges/` | The bridges to Arena Island and to the Wilds: where they begin and end, the height of their decks, the pieces they are drawn in, and the footpath through the hills. No three.js | `ENDS`, `BRIDGES`, `onBridge`, `banked` |
 | `src/engine/taming/` | The creatures in the glades, everybody who creeps up on them, and the orbs that mobs come out of. No three.js. The animals, mobs and orbs on the page are drawn by `view/mobs.ts` and the shots are in `camera/tameShots.ts` | `Wilds`, `summons.ts` |
 | `src/engine/run/` | The running track (`track.ts`), how people get round it together (`pack.ts`), training on it (`running.ts`), and the plan of the stadium that it starts in (`stadium.ts`). No three.js. The town race uses all but the training | `RunningTrack`, `Pack` |
 | `src/engine/sea/` | The sea: the chart and the ships' courses (`charts.ts`, `ships.ts`), voyages and their crews (`sea.ts`), fights with pirates and the kraken, and the shipyard (`yard.ts`). No three.js. The ships are in `src/models/ships/`, their picture in `view/sea.ts` and the shots in `camera/seaShots.ts` | `Sea`, `SeaStatus` |
@@ -155,7 +156,7 @@ Arena Island is 500 m across, the Colosseum 286 m, and people see it from the be
 - There is no storm in the Colosseum: Matthew decided against it. A battle there still ends, because people look for each other closer to the middle the fewer are left (`roams`), the last six go for each other from wherever they are (`FEW`), and blows get harder when it takes long (`LONG`), all in `battle.ts`. No crates fall either.
 - `!duel`, the Duel Cup, is a tournament with bare hands in the same place. `bouts.ts` draws the rounds: everybody is in a duel, all duels of a round are fought at the same time, each in a chalk ring, and the winners go on. Every round halves the crowd, so 18 people take about two minutes and 1,000 take under four. A duel that isn't over in time goes to whoever has more health left. Blows are harder the more people are left (`harm` of the venue), so that the crowded rounds are short and the final is not. The fighting itself is that of every battle, in `battle.ts`.
 - The measures of the building are `COLOSSEUM` in `src/models/catalogue.ts`. The model (`src/models/world/colosseum.ts`) is one slice of the ring, 48 of which stand in a circle. `bayAt` says which slices are gates and which have lost their top. The seats, the ground, the cameras and the fighters all use the same measures.
-- The stands fill up with the shared spectators (see "Full stands") as soon as people can enter, and empty after the battle.
+- Players who are away from chat watch from the stands (see "People in the stands").
 - `bowlAt` and `bowlEdge` tell how high the stands are, this far from the middle. `ElbowRoom` uses them to keep cameras out of the stands, so a new shot on the floor needs nothing for that.
 
 ## Fighting styles
@@ -176,14 +177,15 @@ Nobody picks how they fight. It comes from how they spend their days, and `fight
 - No style may win more than another. A slow blow hurts more than a quick one (`weightOf`), and `power` evens out the rest. `moves.test.ts` plays all of them against each other, so change `power` until it passes.
 - In a clip, a foot may never pass close by its own hip on the way up. The knee would flip over. Take it around the front or the side.
 
-## Full stands
+## People in the stands
 
-`src/engine/view/audience.ts` fills the stands of the event venues with spectators. They are scenery that moves on the graphics card, not people of the town, so thousands of them cost next to nothing.
+Matthew: no made-up crowds at the events, only limited seating for players who have a character but aren't active in chat. So whoever sits in a stand is a real player's character, in their own clothes, and with few of them the seats stay mostly empty.
 
-- `arcSeats` and `rowSeats` in `src/engine/sim/seats.ts` work out where everybody sits. `audience.add(seats, { full, colors })` fills a stand once, when the view is made, and returns its number. A `GameView` gets the audience as its third argument.
-- `audience.cheer(stand, mood)` sets how excited it is, from 0 to 1. Above about 0.4 a wave goes round now and then. Neighbouring stands that always feel the same can share a number.
-- `audience.freeze(stand, true)` stops a stand dead, for as long as it is true. Statues uses it.
-- `audience.fill(stand, share)` lets people in and out. A stand starts with a few strays in it. Fill it from when entries open, and send people home with 0 when it is over. Either takes about 25 seconds.
+- `src/engine/sim/stands.ts` decides who sits where. When people can enter an event, everybody who is `asleep` (silent for half an hour) and home gets one of its `SEATS`, 100 over all its stands. When there are more of them than seats, lots are drawn for each event. They stay until 20 seconds after the end, or until their player says something. Residents and test players never come.
+- It costs those players nothing and changes nothing for them. To the town they are still asleep at home: `Person.visible` is false, so cameras, sounds and other people take no notice. Only `Person.stall` says where to draw them, with their name when the camera is near enough. Their page says that they are watching.
+- `HALLS` there has all the seats of each building, worked out by `arcSeats` and `rowSeats` in `sim/seats.ts`, and `AT` says which buildings an event uses. For a new event with stands, add it to both. The seats in the middle of the front row are taken first, eight in one stand and then eight in the next.
+- `src/engine/view/audience.ts` is what they do. The view of each event calls `audience.cheer(hall, mood, stand)` every frame: at 0 they sit and look, at 1 everybody is up and cheering. Leave out `stand` for the whole building. `audience.freeze(hall, true)` stops them dead, which Statues uses.
+- To try it, `npm run dev` with `?away=60&event=race` adds 60 players who are away from chat.
 
 ## Levels
 
@@ -294,7 +296,7 @@ The Deep End is a skatepark in a giant drained seaside pool, south of Saltmere (
 It starts and finishes in the Town Stadium, which stands at the eastern end of town all year:
 
 - `src/engine/run/stadium.ts` says where everything in it is: the straight stand and the curved one, the gates over the track, the arch over the line, the tower with the golden shoe, the seats, and what a camera can't look through. `src/engine/sim/places/stadium.ts` puts it up from the models in `src/models/world/stadium.ts`.
-- `src/engine/view/stadium.ts` has what moves: the flame, the spectators, and the board over the line. A few people always watch the training. Another event that comes through the stadium calls `hostInStadium({ mood, lines, racing })` every frame from its `GameView`, which fills the stands and writes on the board, and `hostInStadium(null)` when it isn't being played.
+- `src/engine/view/stadium.ts` has what moves: the flame, the board over the line, and the mood of the people in the stands. Another event that comes through the stadium calls `hostInStadium({ mood, lines, racing })` every frame from its `GameView`, which sets the mood and writes on the board, and `hostInStadium(null)` when it isn't being played.
 - Cameras on the track have to stay under 5 m at the arch and under 8 m at the gates.
 
 ### The triathlon
@@ -569,6 +571,16 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 - A mob out of its orb is not simulated and never comes to harm: one that faints in a mob battle is fine again when the next one starts. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
 - Everybody has one of a kind at most.
 - Clips of all animals and people share a texture each, folded into columns (`src/models/kit/boneTexture.ts`), because graphics cards refuse one that is taller than 8192.
+
+## The bridges to the islands
+
+Two bridges that people really cross: the Gladiator Bridge, in stone, from the beach to Arena Island, and the Wobbly Bridge, in rope and timber, from the hills behind Cheese Mountain to the Wilds.
+
+- **To move or stretch one**, change its two ends in `ENDS` (`src/engine/bridges/plan.ts`). The arch, the number of pieces, the land at both ends, the paths, the pictures, the boats' arch and the cameras follow. `HILL_PATH` (`bridges/ways.ts`) is the way through the hills to the Wobbly Bridge, `TO_COLOSSEUM` the one from the stone bridge to the avenue. Then run `src/engine/bridges/bridges.test.ts`: it checks that both ends are on level, dry land, that nothing stands on the decks, that people get across without a ray, and that boats, ships, rays and the airship stay clear.
+- The land is made level where a bridge comes down, and never sticks out through a deck: `banked`, the last step of `groundHeight`. Trees and rocks keep off (`bridgeAt`).
+- Every piece is a model of its own (`gladiator_piece`, `wobbly_piece`), because no two are at the same height. Its variant is its number, counted from the mainland, so `pieces.ts` looks for a seed that gives it.
+- By day some of those who hang around walk to a balcony on the stone bridge or to the gate of the Colosseum (`TO_BRIDGE` in `sim/sim.ts`). Half of the people without an order from their player who go to the Wilds, and half of all who come back, take the Wobbly Bridge (`ON_FOOT`), and the rest fly. Whoever has been told to `!tame` takes the quickest way there. `Character.via` is the end of the bridge they go to first.
+- The ferry sails through an arch (`throughArch`). Ships with masts are too tall for that, so their lanes stay east of the bridge.
 
 ## Musical chairs
 

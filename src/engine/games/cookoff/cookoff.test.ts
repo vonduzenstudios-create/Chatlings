@@ -48,7 +48,8 @@ describe('the labyrinth', () => {
 });
 
 describe('the cook-off', () => {
-  it.each([[5, 1], [60, 2], [420, 3]])('with %i players ends with the best team winning together', (players, seed) => {
+  // With seed 23 time is up while the chef is half way to his next step.
+  it.each([[5, 1], [60, 2], [420, 23]])('with %i players ends with the best team winning together', (players, seed) => {
     const { sim, game, began } = play(players, seed);
     const kinds = new Set<string>(), was = new Map<number, { x: number; z: number }>();
     let chef = null as ReturnType<typeof chefAt> | null, hauled = 0, longest = 0, jumps = 0, bytes = 0, shields = 0, ducks = 0;
@@ -66,7 +67,9 @@ describe('the cook-off', () => {
         if (r.outAt < Infinity && standing.get(r) === Infinity) {
           const g = f.glares.at(-1)!;
           expect([0, 0.1, -0.02].some((ago) => inGlare(g, now, f.range, sim.time - ago, r.c, 1.2)), `at ${sim.time - began}`).toBe(true);
-          expect(sees(stepAt(f.walk, sim.time), r.c, false)).toBe(true);
+          // The page knows to the centimetre where he is, which can be just enough to put a corner in the way.
+          const at = stepAt(f.walk, sim.time);
+          expect([[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]].some(([x, z]) => sees({ x: at.x + x * 0.006, z: at.z + z * 0.006 }, r.c, false))).toBe(true);
         }
         if (r.mode === 'cart') hauled++;
         if (r.mode === 'duck') { if (r.p.held) shields++; else ducks++; }

@@ -7,6 +7,7 @@ import { fromLine } from '../sim/curve';
 import { offCoast } from '../sim/coast';
 import { groundHeight } from '../sim/land';
 import { onQuay, PLOTS } from '../sim/plots';
+import { bridgeAt } from '../bridges/plan';
 import { ISLE, isleAt } from '../sim/isle';
 import { RAIL } from '../sim/rail';
 import { BRIDGE, STANDING } from '../sim/sites';
@@ -27,7 +28,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate', 'wobbly_piece', 'wobbly_tower']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -180,6 +181,9 @@ function height(x: number, z: number): number | null {
     const isle = isleAt(x, z);
     if (isle !== null && isle > -0.45) return isle;
   }
+  // The deck of a bridge, up to its walls. At the ends people step off it anywhere.
+  const over = bridgeAt(x, z, 0.9);
+  if (over && over.s > 0 && over.s < over.bridge.length) return Math.abs(over.side) < over.bridge.half - BODY ? over.bridge.deck(over.s) : null;
   // The level middle of town, where nearly everybody is.
   if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
   if (x > QUAY.x0 - BODY && x < QUAY.x1 + BODY && z > QUAY.z0 - BODY) return x > QUAY.x0 + BODY && x < QUAY.x1 - BODY && z < QUAY.z1 - BODY ? QUAY.y : null;

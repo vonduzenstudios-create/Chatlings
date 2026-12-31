@@ -7,6 +7,7 @@ import { RAIL_TOP } from '../sim/riders';
 import { carAt, OPEN_CARS, TRAIN_CARS, trainAt, TRAINS } from '../sim/transit';
 import { STREETS, type Corner } from '../sim/streets';
 import { RAY_LINES, rayAt, type RayLine, rayPlace, raysOn } from '../wilds/rays';
+import { throughArch } from '../bridges/plan';
 import { SEA_LEVEL } from './terrain';
 import { afloat } from './water';
 
@@ -21,7 +22,7 @@ const PATIENCE = 14;
 /** Their size at the waterline. */
 const BOATS: Record<string, { long: number; wide: number }> = { rowboat: { long: 3.6, wide: 1.4 }, fishing_boat: { long: 7.4, wide: 2.7 }, ferry: { long: 17.6, wide: 5.8 } };
 /** How far boats go along the coast. */
-const WEST = -125, EAST = 12;
+const WEST = -125, EAST = 78;
 const KEEP_AWAY = 9;
 const IN_THE_ROAD = new Set<Pose>(['down', 'out-cold', 'get-up', 'film', 'egg-on', 'sob', 'cheer']);
 
@@ -148,7 +149,8 @@ export class Traffic {
     boat('fishing_boat', 14, 73, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
     boat('rowboat', 38, 60, 0, 0.7);
-    boat('ferry', -150, 152, 3.2, Math.PI / 2);
+    // Through one of the arches of the bridge to Arena Island.
+    boat('ferry', -150, throughArch(152), 3.2, Math.PI / 2);
     for (let t = 0; t < TRAINS; t++) this.trains.push(Array.from({ length: TRAIN_CARS }, (_, i) =>
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
     this.rays = RAY_LINES.flatMap((line, k) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, handle: field.add('sky_ray', { ...AWAY, seed: k * 2 + i }) })));

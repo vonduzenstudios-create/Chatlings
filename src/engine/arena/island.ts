@@ -2,6 +2,8 @@ import type { Placement } from '../../shared';
 import { MODELS, type ModelId } from '../../models/catalogue';
 import { makeRng, pick } from '../sim/rng';
 import { shoreOf } from '../sim/shores';
+import { fromLine } from '../sim/curve';
+import { banked, BRIDGES, TO_COLOSSEUM } from '../bridges/plan';
 import type { Blocker } from '../sim/world';
 import { AVENUE, buildColosseum, FLOOR } from './colosseum';
 import type { Grounds } from './venues';
@@ -30,6 +32,10 @@ export const AT_THE_WALL = FLOOR.r - 1.6;
 export interface Obstacle { x: number; z: number; r: number }
 
 const CELL = 4;
+
+/** The end of the bridge from the town, and the path from there to the avenue. Nothing grows on it. */
+const WAY = [BRIDGES.gladiator.from, BRIDGES.gladiator.to, ...TO_COLOSSEUM];
+const onTheWay = (x: number, z: number, room: number) => WAY.some((p, i) => i > 0 && fromLine({ x, z }, WAY[i - 1], p) < room + (i === 1 ? 7 : 3));
 
 /** Something round to keep a camera out of. */
 export interface Bulk { x: number; z: number; r: number; /** Height of its top. */ top: number; /** Low enough to rise over it. Around anything else, a camera has to go. */ low: boolean }
@@ -83,7 +89,9 @@ export class Island implements Grounds {
     // Level under the colosseum and along the avenue.
     const level = Math.max(1 - smooth(FLOOR.level, FLOOR.level + 14, d), dz < 0 ? 1 - smooth(AVENUE.half + 2, AVENUE.half + 9, Math.abs(dx)) : 0);
     land += (FLOOR.y - land) * level;
-    return -0.35 + (land + 0.35) * (1 - smooth(0.78, 0.98, k)) - 6 * smooth(0.96, 1.4, k);
+    const h = -0.35 + (land + 0.35) * (1 - smooth(0.78, 0.98, k)) - 6 * smooth(0.96, 1.4, k);
+    // Out in deep water the bridge is none of the island's business, least of all its other end.
+    return h > -4 ? banked(x, z, h) : h;
   }
 
   cellOf(x: number, z: number): number {
@@ -149,7 +157,7 @@ export class Island implements Grounds {
 
     // Outside the walls: woods and rocks down to the beach.
     const giants = ring.bulky.filter((b) => b.r > 5);
-    const outside = (x: number, z: number, room: number) => free(x, z, room) && giants.every((g) => Math.hypot(g.x - x, g.z - z) > g.r + room + 2) && (z > this.z || Math.abs(x - this.x) > 15 + room);
+    const outside = (x: number, z: number, room: number) => free(x, z, room) && !onTheWay(x, z, room) && giants.every((g) => Math.hypot(g.x - x, g.z - z) > g.r + room + 2) && (z > this.z || Math.abs(x - this.x) > 15 + room);
     const edge = () => { const a = r() * Math.PI * 2, d = 153 + Math.sqrt(r()) * (this.shoreAt(a) * GRASS - 153); return { x: this.x + Math.sin(a) * d, z: this.z + Math.cos(a) * d }; };
     for (let i = 0; i < 90; i++) {
       const c = edge();
@@ -165,7 +173,7 @@ export class Island implements Grounds {
     for (let i = 0; i < 90; i++) {
       const a = (i / 90) * Math.PI * 2 + r() * 0.05, d = this.shoreAt(a) * (0.86 + r() * 0.06);
       const x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d;
-      if (z > this.z || Math.abs(x - this.x) > 12) put(r() < 0.65 ? 'tree_palm' : 'rock', x, z, 0.9 + r() * 0.4);
+      if ((z > this.z || Math.abs(x - this.x) > 12) && !onTheWay(x, z, 2)) put(r() < 0.65 ? 'tree_palm' : 'rock', x, z, 0.9 + r() * 0.4);
     }
   }
 }

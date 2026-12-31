@@ -6,7 +6,7 @@ import { KITCHEN } from '../games/cookoff/kitchen';
 import { RING } from '../games/bulls/ring';
 import { cheeseMountain } from './cheeseHill';
 import { sheet } from './atlas';
-import { BRIDGE_HEADS, offCoast, sandAt, SHORE_Z } from './coast';
+import { offCoast, sandAt, SHORE_Z } from './coast';
 import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { busRoadAt, ROADSIDE } from '../coach/roads';
@@ -16,6 +16,7 @@ import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { pitGround } from './titansPit';
 import { inWilds, wildsHeight } from '../wilds/land';
+import { banked, ENDS } from '../bridges/plan';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -51,6 +52,7 @@ const MINE = sheet('mine');
 /** The way into the stadium, the track through it and the foot of its tower. */
 const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the lawn of the sky rays. */
+const HEADLAND = ENDS.wobbly.from;
 const FLATS: Flat[] = [
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
@@ -72,7 +74,7 @@ const FLATS: Flat[] = [
   { x0: 90, x1: 146, z0: -66, z1: 14, y: 0, edge: 26 },
   { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: RING.z + 23, y: 0, edge: 30 },
   // Where the bridge to the Wilds leaves, on top of its headland.
-  { x0: BRIDGE_HEADS.wilds.x - 10, x1: BRIDGE_HEADS.wilds.x + 10, z0: BRIDGE_HEADS.wilds.z, z1: BRIDGE_HEADS.wilds.z + 22, y: BRIDGE_HEADS.wilds.y, edge: 24 },
+  { x0: HEADLAND.x - 10, x1: HEADLAND.x + 10, z0: HEADLAND.z, z1: HEADLAND.z + 22, y: HEADLAND.y, edge: 24 },
 ];
 
 /** Peaks: where, how high, and how far they reach. */
@@ -127,7 +129,7 @@ export function groundHeight(x: number, z: number): number {
   }
   const far = farHeight(x, z);
   if (far > -4) return far;
-  return mainland(x, z);
+  return banked(x, z, mainland(x, z));
 }
 
 /** The same for something in the air, which can also be under the arch of So Long Canyon. */

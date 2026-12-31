@@ -75,7 +75,7 @@ export const rowsOf = (from: number, to: number) => ([-1, 1] as const).flatMap((
   from: side < 0 ? -TIERS.to : TIERS.from, to: side < 0 ? -TIERS.from : TIERS.to,
 }));
 
-/** All of them in the order that those who are out get them: row by row from the front, and anywhere in a row. */
+/** All but the last row, which is for people who only watch (sim/stands.ts), in the order that those who are out get them: row by row from the front, and anywhere in a row. */
 export const STALLS: Stall[] = Array.from({ length: TIERS.rows - 1 }, (_, row) => {
   const r = makeRng(row + 71);
   return rowsOf(row, row + 1).map((s) => ({ s, at: r() })).sort((a, b) => a.at - b.at).map(({ s }): Stall => {
@@ -83,14 +83,6 @@ export const STALLS: Stall[] = Array.from({ length: TIERS.rows - 1 }, (_, row) =
     return { x: s.x - sin * back, y: s.y, z: s.z - cos * back, yaw: s.yaw, row, stand: { x: s.x, z: s.z } };
   });
 }).flat();
-
-/**
- * Rows that fill up with players in a game of this many, in the groups that the spectators sit in. The first row is always kept
- * for them. A group makes room before anybody lands in it.
- */
-export const GROUPS = [[1, 3], [3, 6], [6, 9], [9, TIERS.rows]] as const;
-const FILLED = GROUPS.map(([from]) => STALLS.filter((s) => s.row < from).length);
-export const makesRoom = (group: number, out: number) => out > FILLED[group];
 
 /** What people walk past between the gate and a spot in here: up the steps, and along the front of the seats if it is one of those. In the world. */
 export function wayTo(x: number, z: number): Vec3[] {

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
 import { sheet, type Sheet } from '../sim/atlas';
+import { ISLAND } from '../arena/island';
+import { type BridgeId, BRIDGES, onBridge } from '../bridges/plan';
 import { trainAt, TRAINS } from '../sim/transit';
 import { besideTrain, city, sideOfTrain, type Rig, type Surroundings } from './rigs';
 import { TOWN, type Vistas } from './vistas';
@@ -8,6 +10,8 @@ import { TOWN, type Vistas } from './vistas';
 /** Drone flights that show the world rather than one person. All stay well above the rooftops. */
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+/** A point beside a bridge: this share of the way over it, metres to the left, and metres above the deck. */
+const beside = (id: BridgeId, share: number, side: number, up: number): Vec3 => { const b = BRIDGES[id], p = onBridge(b, b.length * share, side); return V(p.x, p.y + up, p.z); };
 
 /** Places that were measured on a sheet of their own. */
 const on = (name: Sheet) => sheet(name).at;
@@ -79,6 +83,10 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [MINE(8, 52, -128), MINE(38, 50, -138), MINE(70, 52, -148), MINE(98, 58, -170)], at: [MINE(60, 26, -180), MINE(72, 26, -182), MINE(66, 22, -164), V(14, 0, -62)] },
   // Up beside the cable car, over the gate, and round the lake to the palace.
   { kind: 'aerial-crown', seconds: 15, fov: 50, eye: [CROWN(120, 46, -66), CROWN(150, 66, -112), CROWN(173, 82, -149), CROWN(209, 76, -196)], at: [CROWN(172, 44, -150), CROWN(196, 50, -180), CROWN(232, 50, -226), CROWN(262, 58, -266)] },
+  // Beside the stone bridge from the town to Arena Island, low over the sea at first, then up over the gate to the Colosseum.
+  { kind: 'aerial-gladiator-bridge', seconds: 16, fov: 52, eye: [beside('gladiator', -0.12, -46, 20), beside('gladiator', 0.2, -44, 3), beside('gladiator', 0.55, -36, 4), beside('gladiator', 0.95, -18, 24)], at: [beside('gladiator', 0.35, 0, 0), beside('gladiator', 0.6, 0, 1), beside('gladiator', 0.98, 0, 4), V(ISLAND.x, 24, ISLAND.z - 130)] },
+  // Out from the hills over the first tower of the rope bridge, along it, and up over the Wilds.
+  { kind: 'aerial-wobbly-bridge', seconds: 16, fov: 54, eye: [beside('wobbly', -0.22, 26, 24), beside('wobbly', 0.12, 32, 13), beside('wobbly', 0.55, 30, 9), beside('wobbly', 0.98, 26, 28)], at: [beside('wobbly', 0.25, 0, 2), beside('wobbly', 0.5, 0, 2), beside('wobbly', 1, 0, 5), beside('wobbly', 1.6, 0, 6)] },
 ];
 
 /** `back` flies it the other way round. */
