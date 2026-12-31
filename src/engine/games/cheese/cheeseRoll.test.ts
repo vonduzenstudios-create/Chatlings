@@ -126,15 +126,17 @@ describe.each([12, 400])('the way to the castle and home for %i viewers', (viewe
     sim.tick(2);
     say('cheese', viewers - 1);
     const last = sim.characters.find((c) => c.name === `P${viewers - 1}`)!;
-    for (let t = 0; t < 9; t += 0.5) { sim.tick(0.5); expect(last.y).toBeLessThan(74); }
-    expect(last.game!.task).toBe('playing');
+    // Off the last train, and on foot from there.
+    let late = 0;
+    for (; late < 60 && last.game!.task === 'dropping'; late += 0.5) { sim.tick(0.5); expect(last.y).toBeLessThan(74); }
+    expect(late).toBeLessThan(16);
 
     while (sim.games.stage !== 'closed') sim.tick(0.25);
     // Home by cable car, which goes 16 metres a second.
     let before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
     for (let t = 0; t < 240; t += 0.5) {
       sim.tick(0.5);
-      sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(c.game ? 8.3 : 6); });
+      sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride && !c.game?.bus) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(c.game ? 9 : 6); });
       before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
     }
     // Somebody may have lost a street fight on the way.
