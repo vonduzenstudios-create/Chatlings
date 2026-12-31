@@ -9,6 +9,9 @@ const FRESH = 0x9ccc58;
 const GOLD = [0xf0c23f, 0xe8b13a, 0xf5cf55];
 const STRAW = 0xc4b073;
 
+/** What dries up in fall but keeps its shape in winter. */
+export const LOW: ReadonlySet<ModelId> = new Set<ModelId>(['grass_tuft', 'tall_grass', 'bush', 'gorse', 'hedgerow', 'heather']);
+
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
 /** `color` is the plant's colour in summer. */
@@ -16,8 +19,10 @@ export function leafColor(id: ModelId, color: number, own: number, year: number)
   const pick = (list: number[]) => list[Math.floor(own * 97) % list.length];
   // Maples are red all year.
   if (id === 'tree_maple') return color;
-  if (id === 'grass_tuft' || id === 'bush') {
-    const dry = id === 'bush' ? 0.45 : 0.85;
+  // Heather flowers all year.
+  if (id === 'heather') return color;
+  if (LOW.has(id)) {
+    const dry = id === 'grass_tuft' || id === 'tall_grass' ? 0.85 : 0.45;
     if (year < 1) return mix(mix(color, STRAW, dry), mix(color, FRESH, 0.4 * (1 - ramp(0.7, 1, year))), ramp(0, 0.2, year));
     return mix(color, STRAW, dry * ramp(2.1 + own * 0.3, 2.7, year));
   }
@@ -26,7 +31,7 @@ export function leafColor(id: ModelId, color: number, own: number, year: number)
     const young = mix(color, FRESH, 0.55 * (1 - ramp(0.6, 1, year)));
     return id === 'tree_oak' && own < 0.38 ? mix(pick(BLOSSOM), young, ramp(0.5 + own * 0.5, 0.75 + own * 0.5, year)) : young;
   }
-  return mix(color, pick(id === 'tree_birch' ? GOLD : FALL), ramp(2 + own * 0.25, 2.18 + own * 0.3, year));
+  return mix(color, pick(id === 'tree_birch' || id === 'tree_willow' || id === 'tree_poplar' ? GOLD : FALL), ramp(2 + own * 0.25, 2.18 + own * 0.3, year));
 }
 
 /** 0 in full leaf, 1 with none left. The first trees lose theirs late in fall, and all are green again early in spring. */

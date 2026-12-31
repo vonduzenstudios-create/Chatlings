@@ -5,11 +5,11 @@ import { Batch, View, type Daylight } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { fineMaterials } from '../fine/material';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
-import { primary, Slot } from '../kit/paint';
+import { C, primary, Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
 import { Motion, Sculpt, type Lod } from '../kit/sculpt';
 import { Growing } from './growing';
-import { bareness, leafColor } from './foliage';
+import { bareness, leafColor, LOW } from './foliage';
 import { TILE } from '../fine/tiles';
 import { RECIPES } from './registry';
 import { Structure } from './structure';
@@ -109,7 +109,14 @@ function speckOf(id: ModelId): THREE.BufferGeometry {
   let n = 0, own = 0;
   for (let i = 0; i < at.count; i++) if (at.getY(i) > h * 0.4) { mean.r += color.getX(i); mean.g += color.getY(i); mean.b += color.getZ(i); own += Number(mat.getX(i) === Slot.primary); n++; }
   const paint = id === 'snow_fir' ? { c: 0x9dbcc0 } : own ? primary() : { c: mean.multiplyScalar(1 / Math.max(1, n)).getHex() };
-  const shape = () => (needles ? s.lathe(0, 0, 0, [[r, h * 0.13], [0, h]], paint, { seg: 12, shade: [0.75, 1.2] }) : s.lathe(0, 0, 0, [[r * 0.35, h * 0.2], [r, h * 0.55], [r * 0.62, h * 0.88], [0, h]], paint, { seg: 14, smooth: true, shade: [0.72, 1.3] }));
+  const lump = (x: number, y: number, z: number, k: number, up: number) => s.blob(x, y, z, [k, up, k], paint, { detail: 2, shade: [0.6, 1.3] });
+  // A few lumps look more like a tree than one, and a trunk keeps it from floating.
+  const shape = () => {
+    if (needles) s.lathe(0, 0, 0, [[r, h * 0.13], [r * 0.52, h * 0.5], [r * 0.6, h * 0.48], [0, h]], paint, { seg: 9, shade: [0.7, 1.2] });
+    else if (h > w * 2.4) lump(0, h * 0.58, 0, r, h * 0.42);
+    else { lump(0, h * 0.7, 0, r * 0.72, h * 0.27); lump(r * 0.45, h * 0.53, r * 0.2, r * 0.58, h * 0.2); lump(-r * 0.4, h * 0.5, -r * 0.3, r * 0.62, h * 0.21); }
+  };
+  s.cyl(0, 0, 0, w * 0.05, w * 0.035, h * 0.5, id === 'tree_birch' ? 0xe4ddcd : C.bark, { seg: 3 });
   if (SEASONAL.has(id)) s.moving(Motion.sway, [0, h * 0.2, 0], () => s.shedding([0, h * 0.5, 0], shape)); else shape();
   return s.build();
 }
@@ -120,7 +127,7 @@ const NOBODY = 0;
 /** From here on all trees of a grove are specks, and further away than the other nobody can see one. */
 const ALL_SPECKS = 330, FARTHEST_WOOD = 5200;
 
-const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers']);
+const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers', 'tree_willow', 'tree_poplar', 'gorse', 'tall_grass', 'hedgerow', 'wildflowers']);
 
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {
@@ -299,7 +306,7 @@ export class WorldField implements Field {
   /** Gives a plant its leaves for this time of year. */
   private age(i: number, { id, color, own }: { id: ModelId; color: number; own: number }) {
     if (color) this.tint(i, { primary: leafColor(id, color, own, this.year) });
-    if (id === 'bush' || id === 'grass_tuft') return;
+    if (LOW.has(id)) return;
     this.move_.data[this.move_.offset(i, 1) + 3] = bareness(own, this.year);
     this.move_.touch(i);
   }
@@ -341,7 +348,12 @@ export class WorldField implements Field {
         g.year = this.year;
         for (let i = g.from; i < g.to; i++) { const plant = this.wild.get(i); if (plant) this.age(i, plant); }
       }
-      if (away > ALL_SPECKS) { for (let i = g.from; i < g.tall; i++) this.items[i]!.speck().push(i, false); continue; }
+      if (away > ALL_SPECKS) {
+        // They stand in no order, so when the last ones are left out one by one the wood only grows a little thinner.
+        const last = g.from + Math.ceil((g.tall - g.from) * Math.max(0.4, Math.min(1, 1.35 - away / 3200)));
+        for (let i = g.from; i < last; i++) this.items[i]!.speck().push(i, false);
+        continue;
+      }
       for (let i = g.from; i < g.to; i++) {
         const shape = this.items[i]!, o = this.move_.offset(i, 0), k = d[o + 4], radius = shape.radius * k, x = d[o], y = d[o + 1] + shape.centreY * k, z = d[o + 2];
         const far = this.view.distance(x, y, z, radius + 6);

@@ -398,6 +398,9 @@ The mainland is a continent of about 41 km², more than 10 km from coast to coas
 - **Things to come across** (`places/landmarks.ts`): about 120 of some 23 kinds, such as stone circles, watchtowers, a giant laughing head and scarecrows at tea. They stand beside roads, rails and trodden paths and keep clear of everything else. To add a kind, add an entry to `KINDS`. The wide shots film the first of each kind by themselves.
 - **Flocks** of sheep and cows graze round the settlements (`places/flocks.ts`). They aren't simulated: `view/flocks.ts` moves them, and only within 420 m of a camera.
 - **Seeing for kilometres**: a tile of ground is 512 m wide and comes in two versions, in full up to 2.2 km from the camera and a simple one beyond. A worker makes them (`view/ground.worker.ts`), so the page never stops for it. Near the town that takes a few seconds after the page opens, and `Show.ready()` waits for it. Wild trees and bushes are made together with the ground they stand on, in groves of 128 m. The simulation knows nothing of them, and people walk through them, so anything to bump into belongs into the plan of the world.
+- **What grows in each landscape** is a table in `view/plants.ts`: `GROWTH` for woods, open land and thickets, `LINES` for the hedges, walls and fences, `ROWS` for the trees along roads. The plants themselves are in `src/models/world/wayside.ts` and `nature.ts`.
+- **Fields** (`view/fields.ts`): one pattern of fields lies over the whole continent. Farmers plough it round villages (`ploughed`), and further out it is pasture (`grazed`). The shader in `terrain.ts` paints the crops with the same formulas and the same `dice`, so change both together, or hedges end up in the middle of a field.
+- **Grass and flowers near the camera** (`view/cover.ts`): up to 900 tufts for every 16 m, within 92 m of a camera (further through a long lens), in two drawing calls. The worker of the ground stays alive to make them (`view/cover.sow.ts`), in the colours that the shader gives the ground there. `REACH` and `MOST` are the numbers to lower if a graphics card can't keep up.
 - Leave wild country without buildings and roads in every region, because the creatures for `!tame` live there.
 
 ### Building a place
@@ -704,7 +707,7 @@ Animals are made with `Pelt` (`src/models/animals/pelt.ts`), which knows everyth
 All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), so its details cost no drawing calls.
 
 - **Paving, roads, paths and floors**: a new colour in `Paint` also goes into `MADE_OF`, which says what it is made of (slabs, setts, asphalt, soil, wood, sand...). A colour that isn't listed looks like plain stone.
-- **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
+- **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through, where crops grow and where there is pasture. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
 - The surfaces themselves are layers in `src/models/fine/tiles.ts`. A layer that only the town needs goes into `WORLD_ONLY`, so that the player website doesn't have to make it.
 
 ## Ground rules

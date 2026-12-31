@@ -182,6 +182,7 @@ export class Stage {
     afloat.clear();
     this.sky.update(this.dayTime, time, this.terrain, dt, battle && omenOf(battle.phase, event ? event.startsAt - time : 0), this.climate);
     dressGround(this.terrain, this.climate, this.sky.night);
+    this.terrain.cover.update(dt);
     this.weather.update(dt, this.climate, this.sky.night, this.sky.air);
     this.models.field.setClimate(this.climate);
     this.models.field.setNight(this.sky.night);

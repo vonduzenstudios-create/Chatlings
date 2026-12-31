@@ -203,6 +203,21 @@ export const MODELS = {
   /** Its trunk is 3 m thick. `stand` is a ring of 24 places to chop at it from, all facing the middle. */
   tree_elder: { w: 14, d: 14, h: 18.8, solid: false, anchors: { stand: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 12) * 2.7, y: 0, z: Math.cos((i * Math.PI) / 12) * 2.7 })) } },
   stump_big: { w: 7.4, d: 7.4, h: 1.7, solid: false },
+  // What fills the country between the places: see world/wayside.ts.
+  tree_willow: { w: 6.2, d: 6.2, h: 6, solid: false },
+  tree_poplar: { w: 2.6, d: 2.6, h: 10.6, solid: false },
+  gorse: { w: 2.2, d: 2.2, h: 1.3, solid: false },
+  tall_grass: { w: 2.5, d: 2.5, h: 1.3, solid: false },
+  heather: { w: 2.2, d: 2.2, h: 0.7, solid: false },
+  wildflowers: { w: 3, d: 3, h: 0.7, solid: false },
+  fallen_tree: { w: 6.2, d: 2.2, h: 1.7, solid: false },
+  haystack: { w: 3.7, d: 3.7, h: 3.7, solid: false },
+  milestone: { w: 0.6, d: 0.3, h: 0.9, solid: false },
+  /** Pieces of what goes round a field, along x. The next one goes 4 m on. */
+  hedgerow: { w: 5, d: 1.6, h: 2, solid: false },
+  stone_wall: { w: 4.1, d: 0.7, h: 1.1, solid: false },
+  rail_fence: { w: 4.3, d: 0.3, h: 1.3, solid: false },
+  field_gate: { w: 3.9, d: 0.3, h: 1.5, solid: false },
   log_long: { w: 4.5, d: 0.9, h: 0.8, solid: false },
   bush: { w: 1.5, d: 1.5, h: 1, solid: false },
   rock: { w: 2, d: 1.6, h: 1, solid: false },

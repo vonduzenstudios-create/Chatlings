@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Field, Vec3 } from '../../shared';
 import { CROWN } from '../sim/crown';
 import type { Ask, Made } from './ground.worker';
+import type { Patch } from './cover.sow';
 import { KIND_LIST } from './plants';
 import { TILE_WIDE, type Dune, type Hard, type Soft } from './groundTile';
 
@@ -49,10 +50,10 @@ export class Mainland {
   private told = { x: 0, z: 0 };
   private waiting: { near: { x: number; z: number }; done: () => void }[] = [];
 
-  constructor(private material: THREE.Material, homes: readonly Dune[], taken: Float32Array, private field: Field) {
+  constructor(private material: THREE.Material, homes: readonly Dune[], taken: Float32Array, clear: Float32Array, private field: Field) {
     this.worker = new Worker(new URL('./ground.worker.ts', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }: MessageEvent<Made>) => this.take(data);
-    this.ask({ homes, taken });
+    this.ask({ homes, taken, clear });
   }
 
   private ask(what: Ask) { this.worker.postMessage(what); }
@@ -79,7 +80,12 @@ export class Mainland {
     return m;
   }
 
+  /** Asks for patches of grass, which come to `sown`. */
+  sow(patches: readonly (readonly [number, number])[]) { this.ask({ patches }); }
+  sown: (patch: Patch) => void = () => {};
+
   private take(made: Made) {
+    if (made.kind === 'patch') return this.sown(made.patch);
     this.left = made.left;
     if (made.kind === 'crown') this.spot(Math.floor(CROWN.x / TILE_WIDE), Math.floor(CROWN.z / TILE_WIDE)).near.add(this.mesh(hardShape(made.hard)));
     else {
@@ -92,7 +98,6 @@ export class Mainland {
         spot.ready = true;
       }
     }
-    if (!this.left) this.worker.terminate();
     this.waiting = this.waiting.filter(({ near, done }) => { if (!this.settled(near)) return true; done(); return false; });
   }
 
