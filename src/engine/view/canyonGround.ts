@@ -1,7 +1,7 @@
 import { sheet } from '../sim/atlas';
 import * as THREE from 'three';
 import { ARCH, archTop, bendAt, CANYON, canyonHeight, footAt, LEDGES, OUTER, rimAt } from '../canyon/land';
-import { busRoadAt } from '../coach/roads';
+import { roadAt } from '../sim/countryRoads';
 import { offCoast, sandAt } from '../sim/coast';
 import { groundHeight, noise, smooth } from '../sim/land';
 import { makeRng } from '../sim/rng';
@@ -80,7 +80,7 @@ export function canyonGround(): THREE.BufferGeometry[] {
     const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     const l = Math.hypot(nx, ny, nz) || 1, up = ny / l;
     if (l < 1e-6) return;
-    const y = (a[1] + b[1] + c[1]) / 3, x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3, own = x > OUTER.west(z) - 20 && z > ON.z(-446), steep = up < (own ? 0.78 : 0.68), cliff = steep && (y > 0.6 || band !== undefined || Math.abs(x - CANYON.x - bendAt(z)) > 9) && (arch || band !== undefined || ((x < OUTER.east(z) + 3 || offCoast(x, z) > -26) && !busRoadAt(x, z, 17))), ledge = !cliff && own && y > 4 && y < CANYON.top - 1 && !arch;
+    const y = (a[1] + b[1] + c[1]) / 3, x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3, own = x > OUTER.west(z) - 20 && z > ON.z(-446), steep = up < (own ? 0.78 : 0.68), cliff = steep && (y > 0.6 || band !== undefined || Math.abs(x - CANYON.x - bendAt(z)) > 9) && (arch || band !== undefined || ((x < OUTER.east(z) + 3 || offCoast(x, z) > -26) && !roadAt(x, z, 17))), ledge = !cliff && own && y > 4 && y < CANYON.top - 1 && !arch;
     for (const p of [a, b, c]) {
       const n = noise(p[0] * 0.83 + p[2] * 0.31, p[2] * 1.07 - p[0] * 0.23), slow = noise(p[0] * 0.17, p[2] * 0.19);
       if (cliff && band !== undefined) color.copy(BANDS[band]).lerp(VARNISH, 0.4 * smooth(0.45, 0.85, noise(p[0] * 0.5 + p[2] * 0.7, p[2] * 0.5 + 9))).multiplyScalar(0.94 + 0.12 * noise(x * 3, z * 3 + y));

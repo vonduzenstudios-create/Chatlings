@@ -1,4 +1,7 @@
+import type { Placement } from '../../../shared';
+import { NESTS, type RayStop } from '../../wilds/nests';
 import { RAY_WAITING, ROOST } from '../../wilds/rays';
+import type { ModelId } from '../../../models/catalogue';
 import { between } from '../rng';
 import type { BuildPlace } from './kit';
 
@@ -17,3 +20,16 @@ export const buildRoost: BuildPlace = (b, plot) => {
     if (clear(x, z)) b.put(i % 3 ? 'grass_tuft' : 'flowers', x, z, { yaw: b.r() * 6, scale: between(b.r, 0.7, 1.15) });
   }
 };
+
+type Out = Exclude<RayStop, 'roost' | 'lake'>;
+/** The nests on the ray meadow and out in the wild country: an arch, some lamps, and a node where people wait. */
+export function buildPerches({ put, node }: { put(model: ModelId, x: number, z: number, more?: Partial<Placement>): void; node(x: number, z: number, y?: number): number }): Record<Out, number> {
+  return Object.fromEntries((['forsnow', 'snow', 'forred', 'red', 'fordunes', 'dunes'] as const).map((stop) => {
+    const { x0, x1, z0, z1, y } = RAY_WAITING[stop], south = NESTS[stop].side > 0, at = south ? z1 : z0, out = south ? 1 : -1, x = (x0 + x1) / 2;
+    put('ray_arch', x0 - 2.6, (z0 + z1) / 2, { y, yaw: Math.PI / 2 });
+    for (const lx of [x0 - 1, x1 + 1.6]) put('orb_lamp', lx, at + out * 1.4, { y });
+    put('banner', x1 + 3, at + out * 0.4, { y, yaw: south ? 0 : Math.PI });
+    put('hay', x1 + 4.4, (z0 + z1) / 2, { y, yaw: 0.7 });
+    return [stop, node(x, at + out * 0.6, y)];
+  })) as Record<Out, number>;
+}

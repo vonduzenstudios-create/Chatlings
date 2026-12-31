@@ -1,6 +1,6 @@
-import { PRIORITY, type GameBoard } from '../../../shared';
+import { PRIORITY, type GameBoard, type Vec3 } from '../../../shared';
 import type { Pose } from '../../feed';
-import { HILL, hillAt, onHill, steepness } from '../../sim/cheeseHill';
+import { byHill, HILL, hillAt, hillHeight, LANDING, onHill, steepness } from '../../sim/cheeseHill';
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
@@ -93,15 +93,23 @@ export interface CheeseFacts {
 }
 
 export const cheeseRoll: GameRules = {
-  // Up to the castle by cable car, and home over the footpath from the bowl.
-  id: 'cheese', fewest: 14, home: 'walk', lift: 'cheese',
+  // To the castle and home with the express. Afterwards everybody has to go up the grass again.
+  id: 'cheese', fewest: 14, home: 'walk', bus: 'cheese', way: fromCastle,
   meet(i, host): Meeting {
     // Shoulder to shoulder on the summit, the first to enter in front.
     const { s, u } = gridAt(i), p = onHill(s, u);
-    return { x: p.x, y: p.y, z: p.z, node: host.world.spots.cheeselift[0].node, heading: p.heading };
+    return { x: p.x, y: p.y, z: p.z, node: host.world.spots.busstation[0].node, heading: p.heading };
   },
   start: (host, players) => new CheeseRoll(host, players),
 };
+
+/** From the yard of the castle through its gate, and down the run as far as somebody has come. */
+function fromCastle(x: number, z: number): Vec3[] {
+  const s = hillAt(x, z)?.s ?? HILL.finish;
+  if (s < 6) return [];
+  const yard = [[-28, -6], [-14, 0]].map(([a, u]) => ({ ...byHill(a, u), y: LANDING.y + 0.05 })), down = Array.from({ length: Math.ceil(Math.min(s, HILL.finish - 4) / 8) + 1 }, (_, i) => { const a = -6 + i * 8; return { ...byHill(a, 0), y: hillHeight(a, 0) }; });
+  return [...yard, ...down];
+}
 
 /** The place on the starting grid. Nobody knows yet how many will come. */
 function gridAt(i: number) {

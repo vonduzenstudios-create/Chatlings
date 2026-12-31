@@ -8,6 +8,8 @@ import { crownAt } from './crown';
 import { isleAt } from './isle';
 import { archTop, canyonHeight, onArch } from '../canyon/land';
 import { nearby } from './nearby';
+import { FIELDS } from '../wilds/nests';
+import { BUS_STOPS } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, STATIONS } from './railMarks';
 import { pitGround } from './titansPit';
@@ -70,6 +72,10 @@ const FLATS: Flat[] = [
   { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: RING.z + 23, y: 0, edge: 30 },
   // The platforms of the railway stations out in the country.
   ...STATIONS.map(([x, z, y]) => ({ x0: x - 24, x1: x + 24, z0: z - 8, z1: z + 8, y, edge: 30 })),
+  // Where the sky rays lie down out in the country, and people wait for them.
+  ...FIELDS.map((n) => ({ x0: n.x - 20, x1: n.x + 20, z0: n.z - (n.side < 0 ? 21 : 15), z1: n.z + (n.side > 0 ? 21 : 15), y: n.y, edge: 40 })),
+  // Where the trains of the express stand at the event places.
+  ...Object.values(BUS_STOPS).filter((b) => !b.raised && b.stand.y === 0).map(({ stand: { x, end, z } }) => ({ x0: Math.min(x, end) - 6, x1: Math.max(x, end) + 6, z0: z - 5, z1: z + 5, y: 0, edge: 24 })),
   // Where the bridge to the Wilds leaves, on top of its headland.
   { x0: HEADLAND.x - 10, x1: HEADLAND.x + 10, z0: HEADLAND.z, z1: HEADLAND.z + 22, y: HEADLAND.y, edge: 24 },
 ];

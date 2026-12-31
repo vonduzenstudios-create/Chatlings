@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { cheeseCamera } from '../../camera/games/cheese';
-import { ON_LIFT } from '../../lift/lift';
+import { ON_BUS } from '../../coach/buses';
 import { HILL, hillAt, onHill } from '../../sim/cheeseHill';
 import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
@@ -80,8 +80,8 @@ describe('the cheese roll', () => {
     expect(flat.kind).toBe('flat');
     expect(Math.hypot(there.s - flat.s, there.u - flat.u)).toBeLessThan(0.3);
     expect(winner.y - there.y).toBeCloseTo(1, 1);
-    // Down by cable car.
-    sim.tick(150);
+    // Up the grass again, and home with the express.
+    sim.tick(200);
     expect(sim.characters.every((c) => c.game === null && groundHeight(c.x, c.z) < 30)).toBe(true);
   });
 
@@ -112,10 +112,10 @@ describe.each([12, 400])('the way to the castle and home for %i viewers', (viewe
     let rode = 0;
     while (sim.time < start - 30) {
       sim.tick(0.25);
-      rode = Math.max(rode, sim.characters.filter((c) => c.game?.place === ON_LIFT).length);
+      rode = Math.max(rode, sim.characters.filter((c) => c.game?.place === ON_BUS).length);
     }
     expect(rode).toBeGreaterThan(viewers / 12);
-    // Too late for any cabin, and then even for the start.
+    // Too late for the train, and then even for the start.
     say('cheese', viewers - 3, viewers - 1);
     sim.tick(start - 0.5 - sim.time);
     for (const c of sim.characters) if (c.game) {

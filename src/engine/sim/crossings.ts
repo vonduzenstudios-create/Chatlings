@@ -1,4 +1,4 @@
-import { BUS_ROADS } from '../coach/roads';
+import { ROADS } from './countryRoads';
 import { HILL_LINE } from '../bridges/ways';
 import { RAILWAY } from '../run/track';
 import { HOMEWARD_LINE } from './cheesePath';
@@ -21,6 +21,6 @@ export const LEVEL_CROSSINGS: readonly LevelCrossing[] = (() => {
   };
   add(HOMEWARD_LINE);
   add(HILL_LINE);
-  for (const road of BUS_ROADS) add(road);
+  for (const { line } of ROADS) add(line);
   return all;
 })();

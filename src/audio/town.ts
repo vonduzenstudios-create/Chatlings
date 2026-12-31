@@ -7,7 +7,7 @@ import { circleAt } from '../engine/arena/storm';
 import { DECK } from '../engine/fair/rides';
 import { isHurt, isMove, type MoveId, MOVES } from '../engine/fight/moves';
 import { deckAt } from '../engine/games/triathlon/course';
-import { onFarhaven, QUAY } from '../engine/sea/charts';
+import { FARHAVEN, JETTY, onFarhaven, OVERSEAS, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
 import { sheet } from '../engine/sim/atlas';
@@ -679,8 +679,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
   // Tiles, paving and planks round the pool of the Deep End.
   if (onPlot(PLOTS.deepend, x, z)) return 'stone';
-  if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
-  if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
+  if (onFarhaven(x, z)) return y > 0.4 && z > QUAY.z0 + OVERSEAS ? 'wood' : z > FARHAVEN.z + 34 ? 'sand' : 'grass';
+  if (y > 0.4 && z > QUAY.z0 && x > QUAY.x0 && z < JETTY.z1 && x < QUAY.x1 + 2) return 'wood';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
   if (y > CROWN.y - 1 && Math.hypot(x - CROWN.x, z - CROWN.z) < CROWN.lake) return 'iceStep';
   if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';

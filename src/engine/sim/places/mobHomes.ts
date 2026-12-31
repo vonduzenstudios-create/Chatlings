@@ -1,8 +1,9 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import { BIOME_IDS, LIVES_IN, type BiomeId, type Landscape, type Placement } from '../../../shared';
 import { bridgeAt } from '../../bridges/plan';
-import { busRoadAt, ROADSIDE } from '../../coach/roads';
+import { roadAt, ROADSIDE } from '../countryRoads';
 import { GLADE, WILD_CORNERS, type Glade } from '../../wilds/land';
+import { onNest } from '../../wilds/nests';
 import { offCoast } from '../coast';
 import { fromLine } from '../curve';
 import { groundHeight } from '../land';
@@ -47,7 +48,7 @@ function suits(x: number, z: number, size: number, wild: readonly Landscape[]): 
   const here = (px: number, pz: number) => { const l = landscapeAt(px, pz); return l !== null && wild.includes(l); };
   if (!here(x, z)) return false;
   const y = groundHeight(x, z), edge = GLADE.edge * size;
-  if (y < -0.2 || onPlot(x, z, QUIET + edge) || busRoadAt(x, z, ROADSIDE + 9 + edge) || RAIL.nearest(x, z, 12 + edge) || bridgeAt(x, z, 12 + edge)) return false;
+  if (y < -0.2 || onNest(x, z, 18 + edge) || onPlot(x, z, QUIET + edge) || roadAt(x, z, ROADSIDE + 9 + edge) || RAIL.nearest(x, z, 12 + edge) || bridgeAt(x, z, 12 + edge)) return false;
   for (const [far, most] of [[0.45, LEVEL * 0.6], [0.95, LEVEL]]) for (let k = 0; k < 8; k++) {
     const px = x + Math.sin((k * TAU) / 8) * edge * far, pz = z + Math.cos((k * TAU) / 8) * edge * far;
     if (Math.abs(groundHeight(px, pz) - y) > most || offCoast(px, pz) > -5) return false;
@@ -63,7 +64,7 @@ function wayIn(from: PathNode, to: Point, size: number): Point[] | null {
   let last = from.y;
   for (let i = 0; i <= steps; i++) {
     const t = ((i / steps) * long) / d, aside = Math.sin((i / steps) * Math.PI) * bend, x = from.x + (to.x - from.x) * t + ((to.z - from.z) / d) * aside, z = from.z + (to.z - from.z) * t - ((to.x - from.x) / d) * aside, y = heightOf(x, z);
-    if (i && (Math.abs(y - last) > STEEP * (long / steps) || offCoast(x, z) > -4 || onPlot(x, z, 3) || RAIL.nearest(x, z, 5) || (i > 1 && busRoadAt(x, z, ROADSIDE + 1)))) return null;
+    if (i && (Math.abs(y - last) > STEEP * (long / steps) || offCoast(x, z) > -4 || onPlot(x, z, 3) || RAIL.nearest(x, z, 5) || (i > 1 && roadAt(x, z, ROADSIDE + 1)))) return null;
     last = y;
     way.push({ x, z });
   }

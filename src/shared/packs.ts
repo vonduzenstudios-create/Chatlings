@@ -11,7 +11,7 @@ export interface Land {
   name: string;
   /** Can only be reached by ship. */
   overseas: boolean;
-  /** Metres of road or sea between the trade post and there. The pay goes by it. */
+  /** How far it feels: as many metres as people could have walked in the time that it takes to get there, by train or by ship. The pay goes by it. */
   far: number;
   /** How many times more they pay than a land with a road to it, for the danger on the way. */
   danger: number;
@@ -19,9 +19,9 @@ export interface Land {
 
 /** A new land needs a row here, and a way to get there. */
 export const LANDS: Record<LandId, Land> = {
-  saltmere: { name: 'Saltmere', overseas: false, far: 350, danger: 1 },
-  barleywick: { name: 'Barleywick', overseas: false, far: 190, danger: 1 },
-  farhaven: { name: 'Farhaven', overseas: true, far: 600, danger: 2 },
+  saltmere: { name: 'Saltmere', overseas: false, far: 480, danger: 1 },
+  barleywick: { name: 'Barleywick', overseas: false, far: 300, danger: 1 },
+  farhaven: { name: 'Farhaven', overseas: true, far: 800, danger: 2 },
 };
 export const LAND_IDS = Object.keys(LANDS) as LandId[];
 

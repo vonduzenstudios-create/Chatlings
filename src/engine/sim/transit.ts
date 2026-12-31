@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../shared';
 import { sheet } from './atlas';
-import type { RayStop } from '../wilds/rays';
+import type { RayStop } from '../wilds/nests';
 import { BARLEYWICK_RAIL_Z, DEEPEND_RAIL_Z, MOUNTAIN_RAIL_Z, RAIL, RAIL_Z, SALTMERE_RAIL_Z } from './rail';
 
 /**
@@ -8,7 +8,7 @@ import { BARLEYWICK_RAIL_Z, DEEPEND_RAIL_Z, MOUNTAIN_RAIL_Z, RAIL, RAIL_Z, SALTM
  * the same thing. All trains go round the loop the same way, evenly spread out over the time that one round takes.
  */
 
-export const TRAINS = 5;
+export const TRAINS = 8;
 /** The engine, then closed and open carriages in turn. */
 export const TRAIN_CARS = 5;
 export const CAR_SPACING = 7.4;
@@ -34,9 +34,9 @@ export const HALTS: Record<RailStop, { x: number; z: number; way: 1 | -1; /** Th
 const NOSE = Object.fromEntries(STOPS.map((stop) => { const { x, z, way } = HALTS[stop]; return [stop, RAIL.nearest(x + 26 * way, z, 5)!.s]; })) as Record<RailStop, number>;
 /** Seconds that a train stands at every station. */
 const STAND = 12;
-const SPEED = 38;
+const SPEED = 90;
 /** Metres per second, every second. */
-const PULL = 3;
+const PULL = 4;
 
 const RAMP = SPEED / PULL;
 /** Seconds to roll from one stop to the next over some metres. */

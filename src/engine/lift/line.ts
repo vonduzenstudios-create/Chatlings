@@ -1,10 +1,11 @@
 import type { Vec3 } from '../../shared';
 import { byHill, LANDING } from '../sim/cheeseHill';
+import { sheet } from '../sim/atlas';
 import { CROWN, onWay } from '../sim/crown';
 
 /**
- * The cable cars: one from the edge of town up to the Frozen Crown, and one to the castle on Cheese Mountain. They run all day and
- * all year. Where a cabin is follows from the time alone, like the trains, so the simulation, the cameras and the drawing all agree.
+ * The cable cars: one from the foot of its mountain up to the Frozen Crown, and one to the castle on Cheese Mountain. They run all day and
+ * all year. Where a cabin is follows from the time alone, like the trains, so the cameras and the drawing agree.
  */
 
 /** Metres from the middle of a line to either cable. On the way up cabins hang from the right one. */
@@ -130,11 +131,11 @@ export class CableLine {
 
 export type Way = 'up' | 'down';
 
+const ICE = sheet('crown'), CHEESE = sheet('cheese');
 export const LINES = {
-  // High enough over the railway by the mine, which it crosses at about 330 metres.
-  crown: new CableLine({ base: { x: 115, y: 0, z: -78 }, top: onWay(104, 0, CROWN.terrace), masts: [[32, 13], [122, 33], [212, 38], [296, 39], [384, 47], [470, 44], [560, 43], [650, 42], [740, 47.6]], cabins: 12 }),
-  /** It goes over the railway and the peaks along the north coast to a bastion on the south side of the castle. */
-  cheese: new CableLine({ base: { x: 27, y: 0, z: -107 }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [[36, 16], [112, 25], [216, 26], [316, 27], [400, 36], [470, 50], [540, 44], [608, 60], [690, 56], [780, 47], [862, 71]], cabins: 16 }),
+  crown: new CableLine({ base: { x: ICE.x(115), y: 11, z: ICE.z(-78) }, top: onWay(104, 0, CROWN.terrace), masts: [[32, 25]], cabins: 4 }),
+  /** To a bastion on the south side of the castle. */
+  cheese: new CableLine({ base: { x: CHEESE.x(27), y: 7, z: CHEESE.z(-107) }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [[40, 29]], cabins: 6 }),
 };
 export type LineId = keyof typeof LINES;
 

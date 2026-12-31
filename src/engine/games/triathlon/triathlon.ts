@@ -14,7 +14,7 @@ import { flow, type Mover } from './flow';
 
 /**
  * The triathlon. Everybody dives off the deck at Whale Bay, swims round the giant whale and past its tail, runs up the ramp to
- * find their own bike among all the others, rides out to Saltmere and back, flies over a jump underneath a giant penny-farthing,
+ * find their own bike among all the others, rides all the way back to town, flies over a jump underneath a giant penny-farthing,
  * leaves the bike on the heap, and runs round the town into the stadium. The run is the same as in the town race: see run/pack.ts.
  * No three.js in here.
  */
@@ -96,7 +96,7 @@ export interface Triathlete extends Body {
 interface Mishap { r: Triathlete; at: number; kind: 'tail' | 'bend' | 'pile' | 'jump' | 'hurdle' | 'chain' | 'lost'; by: Triathlete | null }
 
 export const TRIATHLON: GameRules = {
-  id: 'triathlon', fewest: 14,
+  id: 'triathlon', fewest: 14, bus: 'whalebay', endsInTown: true,
   meet(i, host): Meeting {
     const { x, z } = gridAt(i);
     return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, DECK.z0 + 14), heading: 0 };

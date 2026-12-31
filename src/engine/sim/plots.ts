@@ -4,7 +4,7 @@ import { DECK } from '../fair/rides';
 import { sheet } from './atlas';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { QUAY, SLIP } from '../sea/charts';
-import { STATION } from '../coach/roads';
+import { FEET, STATION } from '../coach/roads';
 import { CROW_FIELD } from './crowField';
 import { DECK as BAY_DECK, WAY_IN } from '../games/triathlon/course';
 import { FORECOURT, POOL, STAIRS } from '../skate/pool';
@@ -18,7 +18,7 @@ import { PIT } from './titansPit';
 
 const GATE = inRing(-GATEHOUSE.to - 1.6, 0);
 
-const MINE = sheet('mine'), HARBOUR = sheet('harbour'), DEPOT = sheet('depot'), SALT = sheet('saltmere'), BARLEY = sheet('barleywick'), PAINT = sheet('paintworks'), PIER = sheet('pier'), GREEN = sheet('gramophone');
+const MINE = sheet('mine'), HARBOUR = sheet('harbour'), DEPOT = sheet('depot'), SALT = sheet('saltmere'), BARLEY = sheet('barleywick'), PAINT = sheet('paintworks'), PIER = sheet('pier'), GREEN = sheet('gramophone'), CROWN_ON = sheet('crown'), CHEESE_ON = sheet('cheese');
 
 /** Level, empty ground set aside for places. What stands on each is up to its file in places/. */
 export interface Plot {
@@ -67,13 +67,13 @@ export const PLOTS = {
   skytower: { place: 'skytower', x: -92, z: -66, w: 22, d: 22, y: 0, gate: { x: -81, z: -64 } },
   /** The amusement park, on a boardwalk over the sea. The rollercoaster goes out further than this. */
   park: { place: 'park', x: (DECK.x0 + DECK.x1) / 2, z: (DECK.z0 + DECK.z1) / 2, w: DECK.x1 - DECK.x0, d: DECK.z1 - DECK.z0, y: DECK.y, gate: { x: PIER.x(240), z: PIER.z(49.6) }, raised: true },
-  // Events. The lane where the buses stand, and the green north of Barleywick with the Grand Gramophone.
-  busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: STATION.z, w: STATION.end - STATION.x + 4, d: 3.2, y: 0, gate: { x: (STATION.x + STATION.end) / 2, z: 29.6 } },
-  /** Where the cable car to the Frozen Crown leaves, and the crown itself, which only the cable car goes to. */
-  cablecar: { place: 'cablecar', x: 114.6, z: -77.4, w: 22, d: 22, y: 0, gate: { x: 108.6, z: -70.4 } },
+  // Events. The platform of the express, and the green north of Barleywick with the Grand Gramophone.
+  busstation: { place: 'busstation', x: (STATION.x + STATION.end) / 2, z: 30.8, w: STATION.end - STATION.x + 4, d: 5.6, y: 0, gate: FEET.west },
+  /** Where the cable car to the Frozen Crown leaves, at the foot of its mountain, and the crown itself. */
+  cablecar: { place: 'cablecar', x: CROWN_ON.x(114.6), z: CROWN_ON.z(-77.4), w: 22, d: 22, y: 11, gate: { x: CROWN_ON.x(108.6), z: CROWN_ON.z(-70.4) } },
   crown: { place: 'crown', x: CROWN.x, z: CROWN.z, w: CROWN.rim * 2, d: CROWN.rim * 2, y: CROWN.y, gate: onWay(94, 0), raised: true },
   /** Where the other one leaves, to the castle on Cheese Mountain. */
-  cheeselift: { place: 'cheeselift', x: 27.4, z: -106.4, w: 21, d: 22, y: 0, gate: { x: 24.4, z: -97 } },
+  cheeselift: { place: 'cheeselift', x: CHEESE_ON.x(27.4), z: CHEESE_ON.z(-106.4), w: 21, d: 22, y: 7, gate: { x: CHEESE_ON.x(24.4), z: CHEESE_ON.z(-97) } },
   green: { place: 'green', ...GROUNDS, y: 0, gate: { x: GREEN.x(280), z: GREEN.z(4.6) } },
   /** The obstacle course. Only its first float is here, on the beach. The rest is in the sea. */
   gauntlet: { place: 'gauntlet', x: inWorld(0, 0).x, z: inWorld(-12.5, 0).z, w: HALF * 2, d: 25, y: 0.3, gate: { x: inWorld(0, 0).x, z: sheet('wallop').z(46.8) }, raised: true },

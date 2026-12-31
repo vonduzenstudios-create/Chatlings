@@ -3,7 +3,7 @@ import { HULLS, type ShipType } from '../../models/ships/hulls';
 import type { Character } from '../sim/character';
 import type { Packs } from '../sim/packs';
 import { between, type Rng } from '../sim/rng';
-import { type Attitude, BERTHS, berthAt, courseOf, FARHAVEN, FARHAVEN_NAME, farHeight, fromWorld, type Leg, mirrored, onShip, type Port, QUAY, SEA_LEVEL } from './charts';
+import { type Attitude, BERTHS, berthAt, courseOf, FARHAVEN, FARHAVEN_NAME, farHeight, fromWorld, laneOf, type Leg, mirrored, onShip, OVERSEAS, type Port, QUAY, SEA_LEVEL } from './charts';
 import { Expeditions, type ExploreStatus, MOST_EXPLORERS, type Look, type SavedMap } from '../explore/expedition';
 import { drift, type Fight, type FightStatus, pirateAttitude } from './fight';
 import { KrakenFight } from './kraken';
@@ -398,7 +398,7 @@ export class Sea {
       s.since = town.time + 1 + i * next;
       // Shoulder to shoulder in front of the stalls, and on the quay behind them when it is busy.
       const x = MARKET.x + (i % 10) * 1.3 + (Math.floor(i / 10) % 2) * 0.6, z = MARKET.z + Math.floor(i / 10) * 1.15;
-      s.way = this.offShip(ship, s, 'far', i, [{ x, y: z > QUAY.z0 ? JETTY_Y : farHeight(x, z), z }]);
+      s.way = this.offShip(ship, s, 'far', i, [{ x, y: z > QUAY.z0 + OVERSEAS ? JETTY_Y : farHeight(x, z), z }]);
     });
     if (!ship.crew.length) return;
     town.moment({
@@ -414,7 +414,7 @@ export class Sea {
     const plank = gangway(hull, -side, JETTY_Y).reverse(), foot = onShip(attitudeOf(ship, this.town.time, true), plank[2]), lane = jetty + ((i % 3) - 1) * 0.55;
     return [
       ...[...deckWay(hull, from, plank[0]), ...plank.slice(1)].map((p) => ({ p, aboard: true })),
-      ...[{ x: lane, y: JETTY_Y, z: foot.z - 1.2 }, { x: lane, y: JETTY_Y, z: QUAY.z1 - 1 }, ...to].map((p) => ({ p, aboard: false })),
+      ...[{ x: lane, y: JETTY_Y, z: foot.z - 1.2 }, { x: lane, y: JETTY_Y, z: QUAY.z1 - 1 + (port === 'far' ? OVERSEAS : 0) }, ...to].map((p) => ({ p, aboard: false })),
     ];
   }
 
@@ -758,7 +758,7 @@ function holdAt(leg: 'sail-out' | 'sail-home' | 'homeward', { type, motion: { be
   const key = `${leg} ${type} ${berth}`, known = holds.get(key);
   if (known !== undefined) return known;
   const middle = leg !== 'sail-out' ? (QUAY.x0 + QUAY.x1) / 2 : mirrored((QUAY.x0 + QUAY.x1) / 2);
-  const s = courseOf(leg, type, berth).points.find((p) => Math.abs(p.x - middle) < HOLD)!.s;
+  const z = laneOf(berth) + (leg === 'sail-out' ? OVERSEAS : 0), s = courseOf(leg, type, berth).points.find((p) => Math.hypot(p.x - middle, p.z - z) < HOLD)!.s;
   holds.set(key, s);
   return s;
 }

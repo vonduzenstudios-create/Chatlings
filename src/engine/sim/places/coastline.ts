@@ -1,7 +1,7 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { Placement } from '../../../shared';
 import { bridgeAt } from '../../bridges/plan';
-import { busRoadAt, ROADSIDE } from '../../coach/roads';
+import { roadAt, ROADSIDE } from '../countryRoads';
 import { RIDE } from '../../games/triathlon/course';
 import { BULL_LANE } from '../../games/bulls/herd';
 import { underLift } from '../../lift/line';
@@ -36,7 +36,7 @@ export function buildCoastline({ placements, tracks, glades }: { placements: Pla
   for (const { points, width } of tracks) points.slice(1).forEach((b, i) => { const k = square(b.x, b.z), piece = { a: points[i], b, half: width / 2 }; if (ways.has(k)) ways.get(k)!.push(piece); else ways.set(k, [piece]); });
   const isFree = (x: number, z: number, room: number) => {
     // Trees keep further away from places, where they would stand in front of the cameras.
-    if (onPlot(x, z, room > 1.2 ? 14 : 7) || BULL_LANE.nearest(x, z, 12 + room) || bridgeAt(x, z, 4 + room) || busRoadAt(x, z, ROADSIDE + 3 + room) || RIDE.nearest(x, z, 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
+    if (onPlot(x, z, room > 1.2 ? 14 : 7) || BULL_LANE.nearest(x, z, 12 + room) || bridgeAt(x, z, 4 + room) || roadAt(x, z, ROADSIDE + 3 + room) || RIDE.nearest(x, z, 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
     if (room > 1.2 && underLift(x, z, room, groundHeight(x, z))) return false;
     if (glades.some((g) => Math.hypot(g.x - x, g.z - z) < GLADE.edge * g.size + 1 + room)) return false;
     const hill = hillAt(x, z);

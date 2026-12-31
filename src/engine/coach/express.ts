@@ -2,6 +2,8 @@ import type { Vec3 } from '../../shared';
 import { UP_TO_CANYON } from '../canyon/road';
 import { Curve } from '../sim/curve';
 import { bareGround } from '../sim/bareLand';
+import { ROADS } from '../sim/countryRoads';
+import { RAIL } from '../sim/rail';
 import { BUS_STOPS, ROW, STATION, type BusStop, type BusStopId } from './roads';
 
 /**
@@ -53,7 +55,9 @@ function lay({ stand }: BusStop, via: At[]): Curve {
     if (left <= 0) return stand.y;
     // Above everything beside the track as well, and down to the ground at the very end.
     const under = Math.max(0, ...[[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].map(([dx, dz]) => bareGround(x + dx, z + dz)));
-    return Math.max(under + 0.4 + (CLEAR - 0.4) * Math.min(1, left / DOWN), stand.y - left * STEEPEST);
+    // Trains, and people on the roads, pass underneath.
+    const crossed = Math.max(...[RAIL, ...ROADS.map((r) => r.line)].map((l) => l.nearest(x, z, 11)?.y ?? -Infinity));
+    return Math.max(under + 0.4 + (CLEAR - 0.4) * Math.min(1, left / DOWN), crossed + CLEAR - 1, stand.y - left * STEEPEST);
   });
   const y = need.map((v, i) => shared[i] ?? v);
   for (let i = 1; i <= n; i++) if (shared[i] === null) y[i] = Math.max(y[i], y[i - 1] - step * STEEPEST);

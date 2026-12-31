@@ -19,7 +19,6 @@ import { FARHAVEN_NAME } from '../sea/charts';
 import type { VesselStatus } from '../sea/sea';
 import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
-import { ON_LIFT } from '../lift/lift';
 import { ON_RAY, ON_TRAIN } from '../sim/riders';
 import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
@@ -47,11 +46,10 @@ import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
-import { liftPart, liftShot, type LiftPart } from './liftShots';
 import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
-const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY, ON_LIFT]);
+const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY]);
 
 /**
  * Decides what the two cameras show. It works in real time, whatever speed the town runs at.
@@ -392,7 +390,7 @@ export class Director {
     if (game) {
       if (game.stage !== 'gathering') return this.camera?.opening(game, this.feed.time) ?? null;
       const left = event.startsAt - this.feed.time;
-      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : this.camera?.lift ? liftPart(this.camera.lift, event.startsAt, this.feed.time) : busPart(this.status.trip, event.startsAt, this.feed.time);
+      return this.feed.time - game.partAt < CALL ? 'game-call' : left <= COUNTDOWN ? 'game-countdown' : busPart(this.status.trip, event.startsAt, this.feed.time);
     }
     const startsIn = event.startsAt - this.feed.time;
     return battle ? arenaPart(battle, startsIn, this.feed.time) : openingPart(startsIn);
@@ -957,8 +955,8 @@ export class Director {
     const { name, command, startsAt } = this.status.event!;
     const camera = this.camera, meets = camera?.meets ?? TOWN;
     const latest = () => this.status.game;
-    if (part.startsWith('bus-') || part.startsWith('lift-')) {
-      const { rig, place, caption } = part.startsWith('bus-') ? busShot(part as BusPart, this.around, this.status.trip!) : liftShot(camera!.lift!, part as LiftPart, this.around);
+    if (part.startsWith('bus-')) {
+      const { rig, place, caption } = busShot(part as BusPart, this.around, this.status.trip!);
       return { kind: part, subjects: [], seconds: 99, weight: 100, wide: true, tagRange: 34, opening: part, rig, place: () => place, caption: () => caption, titled: () => null };
     }
     const own: GamePart = part === 'game-call'
@@ -1276,7 +1274,7 @@ export class Director {
     const flying = RAY_LINES.flatMap((line) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, now: rayAt(time, i, line) })))
       .filter(({ line, i, now }) => !now.at && now.speed > 14 && now.left > seconds + 6 && this.feed.people.some((p) => p.carried?.by === line && p.carried.train === i));
     if (!flying.length) return null;
-    const { line, i: ray, now } = pick(random, flying), next = { lake: 'Last Laugh Island', roost: 'the town' }[now.to];
+    const { line, i: ray, now } = pick(random, flying), next = { lake: 'Last Laugh Island', snow: 'the Snowfields', red: 'the Red Lands', dunes: 'the Dunes', roost: 'the town', forsnow: 'the town', forred: 'the town', fordunes: 'the town' }[now.to];
     return { kind: 'ray', subjects: [], seconds, weight: 20, wide: true, tagRange: 40, rig: besideRay(this.around, line, ray, random() < 0.5 ? 1 : -1), place: () => ON_RAY, caption: () => `Next stop: ${next}` };
   }
 

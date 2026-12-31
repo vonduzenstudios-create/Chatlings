@@ -17,15 +17,16 @@ const ON = sheet('harbour');
 export const QUAY = { x0: ON.x(94), x1: ON.x(142), z0: ON.z(47.5), z1: ON.z(60), y: 0.5 };
 export const JETTIES = [ON.x(104), ON.x(130)];
 export const JETTY = { half: 2, z1: ON.z(89) };
-/** The harbour overseas is the same one in a mirror. This is where the mirror stands. */
-const MIRROR = 884;
+/** The harbour overseas is the same one in a mirror, and this far to the south. This is where the mirror stands. */
+const MIRROR = 714;
 export const mirrored = (x: number) => 2 * MIRROR - x;
+export const OVERSEAS = 1290;
 
 /** Where ships are built, with its slip into the water. The hull lies along the shore, its bow to the east. */
 export const SLIP = { x: ON.x(162), z0: ON.z(49.6), x0: ON.x(145), x1: ON.x(179), z1: ON.z(64), y: -0.1 };
 
-/** The island overseas. Its south shore is as far south as the town's. */
-export const FARHAVEN = { x: mirrored(ON.x(118)), z: ON.z(9), r: 47 };
+/** The island overseas, out in the southern sea. */
+export const FARHAVEN = { x: mirrored(ON.x(118)), z: ON.z(9) + OVERSEAS, r: 47 };
 export const FARHAVEN_NAME = 'Farhaven';
 
 const smooth = (a: number, b: number, v: number) => {
@@ -46,7 +47,7 @@ export function farHeight(x: number, z: number): number {
   const hill = 9 * (1 - smooth(4, 26, Math.hypot(dx + 6, dz + 20)));
   return -0.35 + (0.8 + hill) * (1 - smooth(0.74, 0.96, k)) - 6 * smooth(0.94, 1.4, k);
 }
-export const onFarhaven = (x: number) => x > FARHAVEN.x - 120;
+export const onFarhaven = (x: number, z: number) => Math.abs(x - FARHAVEN.x) < 120 && Math.abs(z - FARHAVEN.z) < 120;
 
 /** Berths are numbered from the open sea inwards: 0 is the one in the east at home, and the one in the west overseas. */
 export const BERTHS = 4;
@@ -57,7 +58,7 @@ const GAP = 0.7;
 export function berthAt(port: Port, berth: number, type: ShipType): { x: number; z: number; jetty: number; side: 1 | -1 } {
   const j = berth < 2 ? JETTIES[1] : JETTIES[0], east = berth % 2 === 0;
   const x = j + (east ? 1 : -1) * (JETTY.half + GAP + HULLS[type].beam / 2);
-  return port === 'home' ? { x, z: BERTH_Z, jetty: j, side: east ? -1 : 1 } : { x: mirrored(x), z: BERTH_Z, jetty: mirrored(j), side: east ? 1 : -1 };
+  return port === 'home' ? { x, z: BERTH_Z, jetty: j, side: east ? -1 : 1 } : { x: mirrored(x), z: BERTH_Z + OVERSEAS, jetty: mirrored(j), side: east ? 1 : -1 };
 }
 /** Each berth has a lane of its own across the sea. */
 export const laneOf = (berth: number) => ON.z(140) + 20 * berth;
@@ -154,13 +155,25 @@ function intoBerth(pen: Pen, type: ShipType, berth: number) {
   return pen.straight(pen.at().z - z);
 }
 
-const flipped = (points: Omit<CoursePoint, 's'>[]) => points.map((p) => ({ ...p, x: mirrored(p.x), yaw: -p.yaw }));
+const flipped = (points: Omit<CoursePoint, 's'>[]) => points.map((p) => ({ ...p, x: mirrored(p.x), z: p.z + OVERSEAS, yaw: -p.yaw }));
 
-/** From overseas to the berth at home. The way out is this one in the mirror. */
+/** Between these two the ships cross over to the lanes of the other harbour, each one beside the others all the way. */
+const CROSS = { from: ON.x(265), to: mirrored(ON.x(265)) - 60 };
+const crossesFrom = (berth: number) => CROSS.from + 20 * (BERTHS - 1 - berth);
+
+/** From overseas to the berth at home. */
 function sailHome(type: ShipType, berth: number) {
-  const from = leaveHome(type, berth).at();
-  const pen = new Pen(mirrored(from.x), from.z, -HALF_TURN).shift(laneOf(berth) - from.z, 84);
-  return intoBerth(pen, type, berth).points;
+  const from = leaveHome(type, berth).at(), lane = laneOf(berth), start = crossesFrom(berth) + CROSS.to - CROSS.from;
+  const pen = new Pen(mirrored(from.x), from.z + OVERSEAS, -HALF_TURN).shift(lane - from.z, 84);
+  return intoBerth(pen.straight(Math.max(0.1, pen.at().x - start)).shift(-OVERSEAS, CROSS.to - CROSS.from), type, berth).points;
+}
+/** From the harbour at home to a berth overseas. */
+function sailOut(type: ShipType, berth: number) {
+  const from = leaveHome(type, berth).at(), to = berthAt('far', berth, type);
+  const pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 84);
+  pen.straight(Math.max(0.1, crossesFrom(berth) - pen.at().x)).shift(OVERSEAS, CROSS.to - CROSS.from);
+  pen.straight(Math.max(0.1, to.x - TURN_IN - pen.at().x)).bend(HALF_TURN, TURN_IN);
+  return pen.straight(pen.at().z - to.z).points;
 }
 
 /** Sideways down the slip, faster and faster, until it floats. */
@@ -192,7 +205,7 @@ export function courseOf(leg: Leg, type: ShipType, berth: number): Course {
     case 'leave-home': course = new Course(leaveHome(type, berth).points); break;
     case 'leave-far': course = new Course(flipped(leaveHome(type, berth).points)); break;
     case 'sail-home': course = new Course(sailHome(type, berth)); break;
-    case 'sail-out': course = new Course(flipped(sailHome(type, berth))); break;
+    case 'sail-out': course = new Course(sailOut(type, berth)); break;
     // East between the pier and the other lanes, and then south, past Arena Island into the mist.
     case 'beyond': {
       const from = leaveHome(type, berth).at(), pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 84);

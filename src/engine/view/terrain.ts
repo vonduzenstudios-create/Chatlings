@@ -15,7 +15,7 @@ import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
-import { busRoadAt, STATION_LANE } from '../coach/roads';
+import { roadAt } from '../sim/countryRoads';
 import { halfAt, onTrack, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
@@ -219,7 +219,7 @@ function ground(homes: readonly Glade[]): THREE.BufferGeometry[] {
   };
   // People run down Cheese Mountain, the cliffs round it are steep, the Titans' Pit is cut steeply into the hills, the coast winds, and so do
   // the roads and the railway on their way through the hills. So their squares are cut up into smaller ones.
-  const onWay = (x: number, z: number) => (z > 40 && z < 78 && x > -170 && x < 130 ? false : !!busRoadAt(x, z, 9) || !!RAIL.nearest(x, z, 9) || !!HOMEWARD_LINE.nearest(x, z, 7) || !!BULL_LANE.nearest(x, z, 9)) || dunes.some((d) => Math.hypot(x - d.x, z - d.z) < d.r + 6);
+  const onWay = (x: number, z: number) => (z > 40 && z < 78 && x > -170 && x < 130 ? false : !!roadAt(x, z, 9) || !!RAIL.nearest(x, z, 9) || !!HOMEWARD_LINE.nearest(x, z, 7) || !!BULL_LANE.nearest(x, z, 9)) || dunes.some((d) => Math.hypot(x - d.x, z - d.z) < d.r + 6);
   const PARTS = 4;
   const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0 || ((x - xs[i - 1] > 4.5 || z - zs[j - 1] > 4.5) && onWay((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || ((z < 40 || z > 80) && Math.abs(offCoast((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) - 1) < 17))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
@@ -488,11 +488,6 @@ function streets(): THREE.BufferGeometry[] {
       const at = way.at(start + 2 + (i + 0.5) * (room / dashes));
       if (!onCrossing(at.x, at.z, 1)) stripe(at, 0, 0.14, 1.5);
     }
-  }
-  // The lane where the buses out of town stand.
-  for (const lane of STATION_LANE) {
-    kerb.ribbon(lane.points, 3.9, KERB + 0.004, '#aea692');
-    asphalt.ribbon(lane.points, 3.6, ROAD, '#73777d');
   }
   for (const [corner, [x, z]] of Object.entries(CORNERS)) {
     if (corner === 'sand' || corner === 'pier') continue;

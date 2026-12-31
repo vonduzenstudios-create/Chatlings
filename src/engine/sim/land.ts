@@ -30,6 +30,9 @@ export function groundHeight(x: number, z: number): number {
 /** The same for something in the air, which can also be under the arch of So Long Canyon. */
 export const groundBelow = (x: number, y: number, z: number) => (onArch(x, z) && y < CANYON.top - 6 ? canyonHeight(x, z, -4) : groundHeight(x, z));
 
+/** The land beside a road or the railway: `h` without it, `made` with it. Over a river it is on a bridge, and nothing fills up the water. */
+const bank = (h: number, made: number, { x, z }: { x: number; z: number }) => (made <= h ? made : lerp(made, h, smooth(-11, -7, offCoast(x, z))));
+
 function mainland(x: number, z: number): number {
   let h = bareGround(x, z);
   if (onArch(x, z) || h <= DEEP) return h;
@@ -38,10 +41,10 @@ function mainland(x: number, z: number): number {
   if (track) h = lerp(GRASS, h, smooth(VERGE, 15, track.d));
   // So are the country roads, but where they cross a river on a bridge the banks stay as they are.
   const road = roadAt(x, z, 14);
-  if (road) h = lerp(road.y + GRASS, h, smooth(ROADSIDE + 1.4, 14, road.d));
+  if (road) h = bank(h, lerp(road.y + GRASS, h, smooth(ROADSIDE + 1.4, 14, road.d)), road);
   // The railway keeps an even slope, so the land comes up or down to meet it.
   const rail = RAIL.nearest(x, z, 17);
-  if (rail) h = lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d));
+  if (rail) h = bank(h, lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d)), rail);
   // Where it climbs beside the running track, that stays level all the same.
   if (rail && track) h = lerp(GRASS, h, smooth(VERGE, 10, track.d));
   // It passes close to the stadium, which has to stay level right up to its corner.

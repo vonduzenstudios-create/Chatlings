@@ -3,7 +3,7 @@ import type { Vec3 } from '../../shared';
 import type { GameHost, GameRules, Player } from '../games/game';
 import type { Character } from '../sim/character';
 import { SEAT } from '../sim/world';
-import { BUS_STOPS, FLEET, upstairs, type BusStopId } from './roads';
+import { BUS_STOPS, FLEET, type BusStopId } from './roads';
 import { busAt, openSide, planReturn, planTrip, type BusPlace, type Trip } from './trips';
 
 /**
@@ -25,9 +25,11 @@ export interface BusRide {
 }
 
 /** Everybody is out this many seconds before the start, at the latest, and running to their place. */
-export const BUS_TIMING = { early: 21, alights: 5, waits: 16 };
+export const BUS_TIMING = { early: 26, alights: 5, waits: 18 };
 /** At So Long Canyon half of them have to go round by the arch. */
-const FAR_WALK: Partial<Record<BusStopId, { early: number; waits: number }>> = { canyon: { early: 37, waits: 28 }, green: { early: 34, waits: 20 } };
+const FAR_WALK: Partial<Record<BusStopId, { early: number; waits: number }>> = {
+  canyon: { early: 62, waits: 36 }, crown: { early: 52, waits: 36 }, green: { early: 34, waits: 20 }, deepend: { early: 39, waits: 24 }, cheese: { early: 32, waits: 40 }, cookoff: { early: 33, waits: 22 }, splatter: { early: 34, waits: 22 },
+};
 export const timingOf = (stop: BusStopId) => ({ ...BUS_TIMING, ...FAR_WALK[stop] });
 /** How fast people walk to the station, as a multiple of their usual speed, and how fast they run from the bus in metres per second. */
 const HASTE = 1.7, RUN = 5.2;
@@ -100,8 +102,7 @@ export class Buses {
   walk(p: Player) {
     this.begin(p, false, this.book(), 'walk');
     p.doing = `on the way to the express to ${this.name}`;
-    const door = this.doorOf(p.bus!.bus);
-    this.host.send(p, this.station, [...upstairs(p.c.x), door], HASTE);
+    this.host.send(p, this.station, [this.doorOf(p.bus!.bus)], HASTE);
   }
 
   /** Has somebody step off the last bus, which is there already or on its way. */

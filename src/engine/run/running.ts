@@ -64,8 +64,6 @@ export interface Host {
   emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string): void;
   moment(who: Character, caption: string, score: number, title?: { text: string; note: string }): void;
   find(c: Character, item: Item): void;
-  /** Where buses cross the track now, or within some seconds: metres from the start line. */
-  busesCross?(seconds: number): number[];
 }
 
 export class RunningTrack {

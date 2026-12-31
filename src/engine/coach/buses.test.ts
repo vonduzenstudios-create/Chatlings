@@ -2,16 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { MODELS } from '../../models/catalogue';
 import { isOn, PLOTS } from '../sim/plots';
 import { Sim } from '../sim/sim';
-import { trainNear } from '../sim/transit';
 import { makeWorld } from '../sim/world';
 import { BUS_TIMING, ON_BUS } from './buses';
-import { BUS_STOPS, FLEET, PITCH, railCrossings, trackCrossings, type BusStopId } from './roads';
-import { busAt, DRIVES, planReturn, planTrip, trackClosedAt } from './trips';
+import { groundHeight } from '../sim/land';
+import { ROADS } from '../sim/countryRoads';
+import { RAIL } from '../sim/rail';
+import { nearestStreet } from '../sim/streets';
+import { LINES_TO } from './express';
+import { BUS_STOPS, FLEET, ROW, STATION, type BusStopId } from './roads';
+import { busAt, DRIVES, planReturn, planTrip } from './trips';
 
 const stops = Object.keys(BUS_STOPS) as BusStopId[];
 const BUS = MODELS.tour_bus;
 
-describe.each(stops)('the buses to %s', (stop) => {
+describe.each(stops)('the express to %s', (stop) => {
   it('are there in time, keep a fair speed and end up where they started', () => {
     for (let by = 200; by < 900; by += 37) {
       const trip = planTrip(stop, by);
@@ -26,7 +30,7 @@ describe.each(stops)('the buses to %s', (stop) => {
         const first = last;
         for (let t = trip.off; t < trip.back! + 1; t += 0.1) {
           const b = busAt(trip, bus, t);
-          expect(Math.hypot(b.x - last.x, b.z - last.z)).toBeLessThan(3.4);
+          expect(Math.hypot(b.x - last.x, b.z - last.z)).toBeLessThan(9.5);
           last = b;
         }
         expect(Math.hypot(last.x - first.x, last.z - first.z)).toBeLessThan(0.5);
@@ -34,41 +38,33 @@ describe.each(stops)('the buses to %s', (stop) => {
     }
   });
 
-  it('never meet a train', () => {
-    const { out, back } = DRIVES[stop];
-    for (let by = 200; by < 1500; by += 61) {
-      const trip = planTrip(stop, by);
-      planReturn(trip, by + 150);
-      for (const [drive, off] of [[out, trip.off], [back, trip.leaves!]] as const) {
-        for (const { s, at } of railCrossings(drive.way)) {
-          for (let t = off + drive.when(s); t < off + drive.when(Math.min(drive.way.length, s + PITCH * FLEET)); t += 0.5) expect(trainNear(at, 4, t, 0)).toBe(false);
-        }
-      }
+  it('gets there in less than two minutes', () => expect(DRIVES[stop].seconds).toBeLessThan(120));
+
+  it('is high above everything that people walk, drive and ride on', () => {
+    const way = LINES_TO[stop], { stand } = BUS_STOPS[stop], over = (at: { x: number; z: number; y: number } | null, room: number, what: string) => { if (at) expect(way.nearest(at.x, at.z, 20)!.y - at.y, `${what} at ${at.x.toFixed(0)}, ${at.z.toFixed(0)}`).toBeGreaterThan(room); };
+    for (let s = 0; s < way.length; s += 3) {
+      const p = way.at(s), left = way.length - s;
+      if (left > ROW + 110) expect(p.y - groundHeight(p.x, p.z), `over the ground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(5);
+      else if (left > ROW) expect(p.y - groundHeight(p.x, p.z), `over the ground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(-0.1);
+      if (nearestStreet(p.x, p.z, 3)) expect(p.y).toBeGreaterThan(5);
+      over(RAIL.nearest(p.x, p.z, 3), 5, 'the railway');
+      for (const { line } of ROADS) over(line.nearest(p.x, p.z, 3), 4.5, 'a road');
     }
+    expect(way.at(ROW).y).toBeCloseTo(STATION.y, 1);
+    expect(way.at(way.length).y).toBeCloseTo(stand.y, 1);
   });
 
-  it('have the running track to themselves when they cross it', () => {
-    const { out } = DRIVES[stop], trip = planTrip(stop, 300);
-    for (const { s, at } of trackCrossings(out.way)) {
-      expect(trackClosedAt(trip, trip.off + out.when(s), 0)).toContain(at);
-      expect(trackClosedAt(trip, trip.there + 5, 0)).toEqual([]);
-    }
-  });
-
-  it('drive over nothing', () => {
-    // What lies flat, hangs overhead, or is a road or a building's grounds itself.
-    const flat = /^(grass_tuft|flowers|platform|pier|quay|harbour_quay|yard_ground|string_lights|road|crossing|rail)/;
-    const hits = new Set<string>();
-    const { placements } = makeWorld(), sizes: Record<string, { w: number; d: number }> = MODELS;
-    for (const way of [BUS_STOPS[stop].out, BUS_STOPS[stop].back]) {
-      for (const p of placements) {
-        if (flat.test(p.model) || !way.nearest(p.x, p.z, 14)) continue;
-        const m = sizes[p.model], tree = p.model.startsWith('tree'), w = tree ? 0.5 : (m.w / 2) * p.scale, d = tree ? 0.5 : (m.d / 2) * p.scale;
-        for (const { x, z } of way.points) {
-          const dx = x - p.x, dz = z - p.z, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-          const away = Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - w), Math.max(0, Math.abs(dx * sin + dz * cos) - d));
-          if (away < BUS.w / 2) hits.add(`${p.model} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
-        }
+  it('runs through nothing', () => {
+    // What lies flat on the ground.
+    const flat = /^(grass_tuft|flowers|platform|pier|quay|harbour_quay|yard_ground|road|crossing|rail)/, hits = new Set<string>();
+    const { placements } = makeWorld(), sizes: Record<string, { w: number; d: number; h: number }> = MODELS, way = LINES_TO[stop];
+    for (const p of placements) {
+      if (flat.test(p.model) || !way.nearest(p.x, p.z, 14)) continue;
+      const m = sizes[p.model], tree = p.model.startsWith('tree'), w = tree ? 0.5 : (m.w / 2) * p.scale, d = tree ? 0.5 : (m.d / 2) * p.scale;
+      for (const { x, y, z } of way.points) {
+        const dx = x - p.x, dz = z - p.z, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        const away = Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - w), Math.max(0, Math.abs(dx * sin + dz * cos) - d));
+        if (away < BUS.w / 2 && p.y + m.h * p.scale > y - 1.2) hits.add(`${p.model} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
       }
     }
     expect([...hits]).toEqual([]);

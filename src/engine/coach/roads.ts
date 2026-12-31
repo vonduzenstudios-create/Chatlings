@@ -24,14 +24,11 @@ export const FLEET = 3;
 export const ROW = PITCH * FLEET;
 
 /** The station in town: a track on posts beside the shore street, with a platform north of it. Trains to the west stand with their nose at `x`, those to the east at `end`. */
-export const STATION = { x: 36, z: 31.9, end: 36 + ROW, y: 5.6 };
+export const STATION = { x: 40, z: 31.9, end: 40 + ROW, y: 5.6 };
 /** The platform, and the stairs at both of its ends, from the pavement up. */
 export const HALT = { x0: STATION.x - 1, x1: STATION.end + 1, z0: 28.1, z1: 30.3, stairs: 9.4 };
-/** On foot from the street up to the platform. */
-export function upstairs(x: number): Vec3[] {
-  const west = x < (HALT.x0 + HALT.x1) / 2, end = west ? HALT.x0 : HALT.x1, way = west ? 1 : -1, z = (HALT.z0 + HALT.z1) / 2;
-  return [{ x: end - way * (HALT.stairs + 0.6), y: 0, z }, { x: end, y: STATION.y, z }];
-}
+/** On the ground, at the foot of the stairs. */
+export const FEET = { west: { x: HALT.x0 - HALT.stairs - 0.6, z: 29.2 }, east: { x: HALT.x1 + HALT.stairs + 0.6, z: 29.2 } };
 
 export interface BusStop {
   /** What is on the front of the train, and on the sign at the stand. */

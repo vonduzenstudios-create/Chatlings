@@ -25,7 +25,6 @@ const TOUGH = 0.12;
 /** Where people stop for a train, in metres before the rails are too close. */
 const STOP = 0.5;
 /** Metres from the middle of a road for buses to where runners are out of their way. */
-const BUS_ROOM = 2.4;
 
 export type RunTask = 'run' | 'tumble' | 'lie' | 'rise'
   /** Moved by somebody else: not running yet, or any more. */
@@ -73,17 +72,15 @@ const nearRails = (s: number, before: number, after: number) => RAILWAY.find((r)
 
 export class Pack<B extends Body> {
   private cells = new Map<number, B[]>();
-  /** Places to stop at now, where the rails or a road for buses cross: from how far round, and may somebody quick still go? */
+  /** Places to stop at now, where the rails cross: from how far round, and may somebody quick still go? */
   private shut: { from: number; quick: boolean }[] = [];
 
-  constructor(private host: { readonly time: number; random: Rng; /** Where buses cross the track now, or within some seconds. */ busesCross?(seconds: number): number[] }, private fell: (b: B, by: B | null) => void) {}
+  constructor(private host: { readonly time: number; random: Rng; }, private fell: (b: B, by: B | null) => void) {}
 
   /** Moves everybody on who is running or on the ground. */
   step(bodies: readonly B[], dt: number) {
     const { time } = this.host;
     this.shut = RAILWAY.filter(({ rail }) => trainNear(rail, 5, time, 6)).map(({ from, rail }) => ({ from, quick: trainNear(rail, 5, time, 3) }));
-    const soon = this.host.busesCross?.(5) ?? [], now = soon.length ? this.host.busesCross!(2.5) : [];
-    for (const at of soon) this.shut.push({ from: at - BUS_ROOM, quick: now.includes(at) });
     this.cells.clear();
     for (const b of bodies) {
       if (b.task === 'off') continue;

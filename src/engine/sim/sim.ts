@@ -27,7 +27,6 @@ import { biomeAt, CAMP, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
-import { busAt, trackClosedAt, type BusPlace } from '../coach/trips';
 import { inTown } from '../arena/fighter';
 import { roundTheMonument } from './monument';
 import { isAboard, isAway, isTester, type Character, type Find, type Social } from './character';
@@ -46,7 +45,7 @@ import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
 import type { Look } from '../explore/expedition';
-import { plotAt, PLOTS } from './plots';
+import { BOARDING_HOUSE, plotAt, PLOTS } from './plots';
 import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
@@ -58,9 +57,10 @@ import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
 import { Stands } from './stands';
 import { Ticker } from './ticker';
-import { MOUNTAIN_Y, RAIL } from './rail';
+import { countryName } from './landscapes';
+import { RAIL } from './rail';
 import { trainNear, type RailStop } from './transit';
-import { busRoadAt } from '../coach/roads';
+import type { RayStop } from '../wilds/nests';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
 import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNode, type World } from './world';
@@ -347,7 +347,6 @@ export class Sim {
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       moment: (c, caption, score, title) => this.moment({ kind: 'run', score: score + (c.userId ? 6 : 0), subjects: [c.id], caption, title, place: PLACE_NAMES.track }),
       find: (c, item) => this.find(c, item, 'beside the running track'),
-      busesCross: (seconds) => trackClosedAt(this.games.buses.trip, this.time, seconds),
     });
     this.projects = new Projects({
       get time() { return sim.time; },
@@ -570,7 +569,6 @@ export class Sim {
     this.afterlife.step();
     this.projects.step();
     this.crowd.sort(this.time);
-    this.lookOutForBuses();
     for (const c of this.characters) {
       if (c.summon && this.time >= c.summon.until) c.summon = null;
       if (!isAway(c) && !c.brawl && !c.care && !isAboard(c)) this.live(c, dt);
@@ -640,7 +638,7 @@ export class Sim {
   }
 
   /** The mine puts people up for the night, because home is a train ride away: whoever works there, or is still up there. */
-  private sleepsAtMine(c: Character) { return c.activity === 'mine' || (c.lastNode >= 0 && this.world.nodes[c.lastNode].y > MOUNTAIN_Y - 1); }
+  private sleepsAtMine(c: Character) { return c.activity === 'mine' || (c.lastNode >= 0 && Math.hypot(this.world.nodes[c.lastNode].x - BOARDING_HOUSE.x, this.world.nodes[c.lastNode].z - BOARDING_HOUSE.z) < 160); }
 
   /** Has no home, but the town has built a guest house. */
   private isGuest(c: Character) { return c.homeless && c.habit < TAKES_A_BED && this.projects.has('guesthouse'); }
@@ -905,7 +903,6 @@ export class Sim {
   private stride(c: Character, dt: number): boolean {
     this.crowd.look(c, this.time);
     if (this.trainInTheWay(c) || this.games.game?.blocks?.(c, this.aheadOf(c))) c.queues = true;
-    if (this.busWay.length && !c.game?.bus) this.makeWay(c);
     if (c.queues) {
       // Shuffle up sideways to make room, and otherwise stand still.
       const { x, z } = c.route[0], d = Math.hypot(x - c.baseX, z - c.baseZ) || 1;
@@ -1012,12 +1009,12 @@ export class Sim {
   /** After somebody was put down anywhere: which path are they on? */
   private findFeet(c: Character) {
     if (c.lastNode >= 0) return;
-    c.lastNode = this.nodeBy(c.x, c.z);
+    c.lastNode = this.nodeBy(c.x, c.z, c.y);
     c.baseY = c.y;
   }
 
   /** The nearest path node with nothing in between, or just the nearest one. */
-  private nodeBy(x: number, z: number): number {
+  private nodeBy(x: number, z: number, y?: number): number {
     const { nodes } = this.world, { ground } = this.brawls;
     // The six nearest, the nearest first. Sorting all of them is slow when a crowd is called together.
     const far: { n: PathNode; d: number }[] = [];
@@ -1026,7 +1023,8 @@ export class Sim {
       const dx = n.x - x, dz = n.z - z;
       // Without the root, which is slow. A hair more, so that rounding never decides here.
       if (dx * dx + dz * dz > within) continue;
-      const d = Math.hypot(dx, dz);
+      // Not what is right under a platform that they stand on, or over them.
+      const d = Math.hypot(dx, dz) + (y !== undefined && Math.abs(n.y - y) > 3 ? 20 : 0);
       if (far.length === 6 && d >= far[5].d) continue;
       let at = far.length;
       while (at > 0 && d < far[at - 1].d) at--;
@@ -1102,38 +1100,6 @@ export class Sim {
     c.offX += x * k;
     c.offZ += z * k;
     return far;
-  }
-
-  /** Where the buses are, and where the first of them will be in the next few seconds. */
-  private busWay: BusPlace[] = [];
-
-  private lookOutForBuses() {
-    this.busWay = [];
-    const { trip } = this.games.buses, { time } = this;
-    if (!trip) return;
-    for (let i = 0; i < trip.buses; i++) this.busWay.push(busAt(trip, i, time));
-    for (const later of [0.6, 1.2, 1.8, 2.4]) this.busWay.push(busAt(trip, 0, time + later));
-    this.busWay = this.busWay.filter((b) => b.speed > 0);
-  }
-
-  /** People let buses pass before they cross a road, and step to the side of it when they are on it. */
-  private makeWay(c: Character) {
-    const next = c.route[0], along = Math.hypot(next.x - c.baseX, next.z - c.baseZ);
-    if (along < 0.01) return;
-    const ux = (next.x - c.baseX) / along, uz = (next.z - c.baseZ) / along;
-    for (const b of this.busWay) {
-      const x = c.x - b.x, z = c.z - b.z;
-      if (Math.abs(x) + Math.abs(z) > 10) continue;
-      const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), across = z * fx - x * fz;
-      if (Math.abs(x * fx + z * fz) > 6.5 || Math.abs(across) > 2.6) continue;
-      if (Math.abs(ux * fx + uz * fz) > 0.6) {
-        if (Math.abs(across) > 2.1) continue;
-        // How far to the right of the road's middle their own line runs, and how far they have to be from it.
-        const line = (c.baseZ - b.z) * fx - (c.baseX - b.x) * fz, to = across < 0 ? -2.3 : 2.3;
-        c.aside = (to - line) * Math.sign(ux * fx + uz * fz);
-      } else if (Math.abs(across) > 1.6 && (uz * fx - ux * fz) * across < 0) c.queues = true;
-      return;
-    }
   }
 
   /** Stop at the level crossing when the train is there or about to be. */
@@ -2162,10 +2128,9 @@ export class Sim {
     if (isle) return isle.name;
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
     if (inWilds(c.x, c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
-    if (c.x < CANYON.x1 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
-    if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
+    if (c.x > CANYON.x0 && c.x < CANYON.x1 && c.z > CANYON.z0 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.z > 43 && c.x > -72 && c.x < 130) return PLACE_NAMES.beach;
-    if (c.x < -128 || c.x > 128 || c.z < -165) return busRoadAt(c.x, c.z, 8) ? `The road to the ${c.x < 0 ? 'west' : 'east'}` : 'Out in the hills';
+    if (c.x < -165 || c.x > 150 || c.z < -165) return countryName(c.x, c.z);
     if (c.z > BRIDGE.z0 && Math.abs(c.x - BRIDGE.x) < 20) return c.z < BRIDGE.z1 - 3 ? PLACE_NAMES.bridge : PLACE_NAMES.island;
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
@@ -2196,7 +2161,7 @@ export class Sim {
     if (lodging) return `${c.asleep || c.abed ? 'asleep' : 'resting'} ${c.lastNode === guestHouse ? 'at' : 'in'} ${lodging}`;
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
-    if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'lake' ? 'to Last Laugh Island' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'lake' ? 'over the sea' : 'back to town'}`;
+    if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${BY_RAY[c.ride.to as RayStop]}` : `riding a sky ray ${BY_RAY[c.ride.to as RayStop]}`;
     if (c.ride?.phase === 'wait') return `waiting for the train ${BY_TRAIN[c.ride.to as RailStop]}`;
     if (c.ride) return `riding the train ${BY_TRAIN[c.ride.to as RailStop]}`;
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -2507,8 +2472,9 @@ const TO_BRIDGE = 0.24, VIEWS = 9, ONWARDS = 0.5;
 const EAGER = 1.7;
 /** Where a train takes them, as the end of a sentence. */
 const BY_TRAIN: Record<RailStop, string> = { town: 'back to town', barley: 'out to Barleywick', mountain: 'up into the mountains', pool: 'out to the Deep End', salt: 'out to Saltmere' };
+const BY_RAY: Record<RayStop, string> = { roost: 'back to town', lake: 'to Last Laugh Island', forsnow: 'back to town', snow: 'to the Snowfields', forred: 'back to town', red: 'to the Red Lands', fordunes: 'back to town', dunes: 'to the Dunes' };
 /** Where people wait for trains and sky rays. */
-const STATIONS = { town: PLACE_NAMES.station, barley: 'Barleywick station', mountain: 'The mountain station', pool: 'The Deep End station', salt: 'Saltmere station', roost: PLACE_NAMES.roost, lake: 'The frozen lake, Last Laugh Island' };
+const STATIONS = { town: PLACE_NAMES.station, barley: 'Barleywick station', mountain: 'The mountain station', pool: 'The Deep End station', salt: 'Saltmere station', roost: PLACE_NAMES.roost, lake: 'The frozen lake, Last Laugh Island', forsnow: 'The ray meadow', forred: 'The ray meadow', fordunes: 'The ray meadow', snow: 'The ray perch in the Snowfields', red: 'The ray perch in the Red Lands', dunes: 'The ray perch by the Dunes' };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

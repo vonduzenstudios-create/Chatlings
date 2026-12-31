@@ -4,8 +4,8 @@ import { BUS_STOPS } from '../coach/roads';
 import { EVENTS } from './events';
 import { Sim } from './sim';
 
-/** The games that people take a bus or a cable car to. */
-const AWAY = EVENTS.filter((e) => e.kind === 'game' && (e.places[0] in BUS_STOPS || e.id === 'ice' || e.id === 'cheese'));
+/** The games that people take the express to. */
+const AWAY = EVENTS.filter((e) => e.kind === 'game' && (e.places[0] in BUS_STOPS));
 
 describe('events out of town', () => {
   it('are the ones that need the time', () => expect(AWAY.length).toBeGreaterThan(8));
