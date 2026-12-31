@@ -122,6 +122,17 @@ export class Stage {
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
     this.scene.add(beam);
+    // The graphics card can lose what was drawn on it, and nobody else has a copy.
+    canvas.addEventListener('webglcontextrestored', () => void this.photograph());
+  }
+
+  /** Takes the pictures of the trees for wide shots, in small steps so that everything else goes on. */
+  async photograph(): Promise<void> {
+    let since = performance.now();
+    for (const _ of this.models.field.photograph(this.renderer)) if (performance.now() - since > 30) {
+      await new Promise((done) => setTimeout(done));
+      since = performance.now();
+    }
   }
 
   /** When the ground round a place is there. */

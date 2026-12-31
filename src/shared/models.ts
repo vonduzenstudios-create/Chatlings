@@ -1,5 +1,5 @@
 import type { FightClip } from './fighting';
-import type { Camera, Object3D, Vector3 } from 'three';
+import type { Camera, Object3D, Vector3, WebGLRenderer } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
 import type { MobKind } from './mobs';
@@ -66,6 +66,8 @@ export interface Field {
   prepare(camera: Camera, pixels?: number, daylight?: { middle: Vector3; towards: Vector3; reach: number; haze: number } | null): void;
   /** Makes every shape that could be needed, one at each step, so that none has to be made in the middle of a shot. */
   rehearse(): Iterable<void>;
+  /** Takes the pictures that trees far away are drawn with, one tree at each step. Until it is done they are plain lumps. */
+  photograph(renderer: WebGLRenderer): Iterable<void>;
 }
 
 export type Clip =

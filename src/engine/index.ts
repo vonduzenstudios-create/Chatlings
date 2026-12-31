@@ -107,9 +107,9 @@ export class Show implements StreamSource {
     };
   }
 
-  /** When the ground of the town is there. Should it take too long, the show begins without. */
+  /** When the ground of the town and the pictures of its trees are there. Should it take too long, the show begins without. */
   ready(): Promise<void> {
-    return Promise.race([this.stage.groundReady({ x: 0, z: 0 }), new Promise<void>((done) => setTimeout(done, 10_000))]);
+    return Promise.race([Promise.all([this.stage.groundReady({ x: 0, z: 0 }), this.stage.photograph()]).then(() => {}), new Promise<void>((done) => setTimeout(done, 10_000))]);
   }
 
   /** Call this after every frame: for some milliseconds it prepares things that will be needed later, until all of them are ready. */

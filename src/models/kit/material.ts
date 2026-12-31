@@ -9,7 +9,8 @@ import { LID_TURN, Motion, SHED_STEPS } from './sculpt';
 
 /** Cells per instance in the two data tables. */
 export const LOOK_CELLS = 8;
-export const WORLD_MOVE_CELLS = 3;
+/** The last one is only for what has a card, see world/cards.ts: its sheet, its radius, how high up its middle is and half of what its picture shows. */
+export const WORLD_MOVE_CELLS = 4;
 export const PEOPLE_MOVE_CELLS = 3;
 
 export interface SharedUniforms {
