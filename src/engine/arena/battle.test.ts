@@ -4,7 +4,7 @@ import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { airshipAt, MOORED, OVER_SQUARE } from './airship';
-import { royaleRadius } from './royale/grounds';
+import { ROYALE_FIELD } from './royale/grounds';
 import { FLOOR } from './colosseum';
 import { groundsAt, VENUES, type Venue } from './venues';
 
@@ -38,7 +38,7 @@ describe('the arena', () => {
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
         fought.add(c.id);
         // Nobody ends up in the sea.
-        expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThan(ISLAND.r + 0.001);
+        expect(groundsAt(c.x, c.z, 0)).toBe(ISLAND);
       }
     });
     expect(sim.arena.left).toBe(1);
@@ -112,16 +112,14 @@ describe('the arena', () => {
     expect(sim.arena.left).toBe(1);
   });
 
-  it('fits the field to a crowd that enters late, and to the island', () => {
+  it('counts a crowd that enters late, and takes all of the island for it', () => {
     const sim = new Sim({ seed: 6 });
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
     sim.tick(EVENT_TIMING.first + 1 - sim.time);
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'arena');
     sim.tick(EVENT_TIMING.forgives);
     expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
-    const { x, z, r } = sim.arena.field;
-    expect(r).toBe(royaleRadius(sim.arena.entered));
-    expect(Math.hypot(x - ISLAND.x, z - ISLAND.z) + r).toBeLessThanOrEqual(ISLAND.r);
+    expect(sim.arena.field).toEqual(ROYALE_FIELD);
   });
 
   it('takes people from the square to the island by airship, and back', () => {

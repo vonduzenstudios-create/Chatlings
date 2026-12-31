@@ -3,7 +3,7 @@ import type { BrawlStatus } from '../feed';
 import { CANYON } from '../canyon/land';
 import { FLOOR } from '../arena/colosseum';
 import { ISLAND } from '../arena/island';
-import { ROYALE } from '../arena/royale/land';
+import { ROYALE, royaleShoreAt } from '../arena/royale/land';
 import { RING } from '../games/bulls/ring';
 import { PARK } from '../games/paintball/field';
 import { POOL } from '../skate/pool';
@@ -90,7 +90,7 @@ export class FightLight {
       return;
     }
     this.light.intensity = 0;
-    const out = Math.hypot(eye.x - ROYALE.x, eye.z - ROYALE.z) - ROYALE.r, moon = this.night * Math.min(1, Math.max(0, 1 - out / 60)) * Math.min(1, Math.max(0, (150 - eye.y) / 50));
+    const dx = eye.x - ROYALE.x, dz = eye.z - ROYALE.z, out = Math.hypot(dx, dz) - royaleShoreAt(Math.atan2(dx, dz)), moon = this.night * Math.min(1, Math.max(0, 1 - out / 60)) * Math.min(1, Math.max(0, (150 - eye.y) / 50));
     if (ahead && moon > 0) {
       this.set(MOON.color, MOON.power * moon, MOON.cone, HERE.copy(eye).addScaledVector(ahead, -MOON.back).setY(eye.y + MOON.up), THERE.copy(eye).addScaledVector(ahead, MOON.ahead));
       return;

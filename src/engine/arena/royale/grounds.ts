@@ -1,7 +1,7 @@
 import type { Rng } from '../../sim/rng';
 import type { Circle } from '../storm';
 import type { Grounds, Lying, Wild } from '../venues';
-import { biomeAt, BIOME_NAMES, CELL, ROYALE, royaleHeight, royaleShoreAt, SIDE } from './land';
+import { biomeAt, BIOME_NAMES, CELL, ROYALE, royaleHeight, ROYALE_SHORE, royaleShoreAt, SIDE } from './land';
 import { RoyalePlan } from './plan';
 import { Trail, WALK } from './walk';
 
@@ -23,7 +23,7 @@ export function overLand(a: Spot, b: Spot): boolean {
 }
 
 export const ROYALE_GROUNDS: Grounds = {
-  name: 'Last Laugh Island', x: ROYALE.x, z: ROYALE.z, r: ROYALE.r,
+  name: 'Last Laugh Island', x: ROYALE.x, z: ROYALE.z, r: ROYALE.r, shore: ROYALE_SHORE,
   placements: PLAN.placements, blockers: PLAN.blockers, bulky: PLAN.bulky, cell: CELL, side: SIDE, cliffs: true,
   heightAt: royaleHeight,
   cellOf: (x, z) => WALK.cellOf(x, z),
@@ -95,32 +95,40 @@ export function openness(c: Circle): number {
   return n / 40;
 }
 
-/** Everybody gets much more room than in the colosseum, so it takes them a while to find each other. */
-export const royaleRadius = (entered: number) => Math.min(330, 100 + 9.5 * Math.sqrt(entered));
-
-/** The mountain is always in it, or at least at the edge of it. */
-export function royaleField(random: Rng, entered: number): Circle {
-  // Which ways are known has a small say in which way people go, so every battle starts without any.
-  trails.clear();
-  const r = royaleRadius(entered), far = Math.max(0, Math.min(r * 0.8, ROYALE.r * 0.93 - r));
-  let best: Circle = { x: ROYALE.x, z: ROYALE.z, r }, score = -1;
-  for (let i = 0; i < 5; i++) {
-    const a = random() * Math.PI * 2, d = Math.sqrt(random()) * far, c = { x: ROYALE.x + Math.sin(a) * d, z: ROYALE.z + Math.cos(a) * d, r }, open = openness({ ...c, r: r * 0.99 });
-    if (open > score) { best = c; score = open; }
-  }
-  return best;
-}
-
 const onLand = (x: number, z: number) => Math.hypot(x - ROYALE.x, z - ROYALE.z) < royaleShoreAt(Math.atan2(x - ROYALE.x, z - ROYALE.z)) * 0.95;
 
-/** Where somebody comes down: anywhere, or near a camp with better weapons, where the first fights break out. */
-export function royaleLanding(random: Rng, field: Circle): Spot {
-  const near = random() < 0.16 ? PLAN.camps.filter((c) => gap(c, field) < field.r - 14) : [], camp = near.length ? near[Math.floor(random() * near.length)] : null;
-  for (let tries = 0; ; tries++) {
-    const a = random() * Math.PI * 2, d = camp ? 9 + random() * 20 : Math.sqrt(random()) * field.r, x = (camp ?? field).x + Math.sin(a) * d, z = (camp ?? field).z + Math.cos(a) * d;
-    if ((onLand(x, z) && royaleHeight(x, z) > 0.15 && PLAN.isClear(x, z, 0.7)) || tries > 60) return tries > 60 ? { x: field.x, z: field.z } : { x, z };
+/** Every square of the island that somebody can come down on, out to the ends of its arms. */
+const LAND: readonly Spot[] = Array.from(WALK.free, (free, cell) => ({ free, at: WALK.middleOf(cell) })).filter(({ free, at }) => free && onLand(at.x, at.z) && royaleHeight(at.x, at.z) > 0.15).map(({ at }) => at);
+
+/** The smallest circle, more or less, with all of that in it. It isn't round the middle of the island, because the island isn't round. */
+export const ROYALE_FIELD: Circle = (() => {
+  let x = ROYALE.x, z = ROYALE.z;
+  const furthest = () => LAND.reduce((a, b) => (gap(b, { x, z }) > gap(a, { x, z }) ? b : a));
+  // Always a little towards whatever is furthest away, in smaller and smaller steps.
+  for (let k = 1; k <= 300; k++) { const far = furthest(); x += (far.x - x) / (k + 1); z += (far.z - z) / (k + 1); }
+  return { x, z, r: gap(furthest(), { x, z }) + CELL };
+})();
+
+/** All of the island, however few they are. */
+export function royaleField(): Circle {
+  // Which ways are known has a small say in which way people go, so every battle starts without any.
+  trails.clear();
+  return { ...ROYALE_FIELD };
+}
+
+/** Metres that people keep from each other when they come down: three quarters of the side of the square that everybody would get if the land were shared out. */
+export const royaleApart = (entered: number) => 0.75 * CELL * Math.sqrt(LAND.length / entered);
+
+/** Where somebody comes down: anywhere at all. */
+export function royaleLanding(random: Rng): Spot {
+  for (;;) {
+    const at = LAND[Math.floor(random() * LAND.length)], x = at.x + (random() - 0.5) * CELL, z = at.z + (random() - 0.5) * CELL;
+    if (royaleHeight(x, z) > 0.15 && PLAN.isClear(x, z, 0.7)) return { x, z };
   }
 }
+
+/** Heaps of weapons on the island. */
+const HEAPS = 320;
 
 /** Racks at the camps, and heaps all over the place, but never so close that everybody has one at once. */
 export function royaleWeapons(random: Rng, field: Circle, entered: number): Lying[] {
@@ -129,7 +137,6 @@ export function royaleWeapons(random: Rng, field: Circle, entered: number): Lyin
     const a = 2.1 * k + c.x, x = c.x + Math.sin(a) * 4.6, z = c.z + Math.cos(a) * 4.6;
     if (PLAN.isClear(x, z, 0.8)) out.push({ kind: 'rack', x, z, yaw: a + Math.PI });
   }
-  const piles = Math.min(320, Math.max(entered * 0.4, field.r ** 2 / 330));
-  for (let k = 0; k < piles; k++) out.push({ kind: 'pile', ...royaleLanding(random, field), yaw: random() * 7 });
+  for (let k = 0; k < HEAPS; k++) out.push({ kind: 'pile', ...royaleLanding(random), yaw: random() * 7 });
   return out;
 }
