@@ -1,16 +1,16 @@
 import { ANIMALS } from '../../models/catalogue';
-import { BIOME_IDS, BIOMES, GRADES, MAX_SKILL, MOB_KINDS, MOB_LOOKS, MOBS, PRIORITY, type AnimalClip, type BiomeId, type GameEvent, type Item, type MobKind, type Skill } from '../../shared';
+import { BIOME_IDS, GRADES, MAX_SKILL, MOB_KINDS, MOB_LOOKS, MOBS, PRIORITY, type AnimalClip, type BiomeId, type GameEvent, type Item, type MobKind, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { article, rollLoot } from '../sim/loot';
 import { between, makeRng, pick, pickWeighted, type Rng } from '../sim/rng';
 import { turnTo } from '../sim/turn';
 import { groundHeight } from '../sim/land';
-import { EVERY_GLADE, GLADE, gladesOf, type Glade, onLaughIsland } from '../wilds/land';
+import { GLADE, type Glade } from '../wilds/land';
 import { newMob } from './mobs';
 import { catchMob } from './summons';
 
 /**
- * Training Taming out in the Wilds. Every landscape has creatures of its own, which show themselves in its glades. People stand
+ * Training Taming out in the wild. Every landscape has creatures of its own, which show themselves in its glades. People stand
  * round the edge and take turns to creep up on one with a glowberry. If it likes them, it may come along in an orb. If it
  * doesn't, it lets them know. Nobody gets hurt. With a crowd in a glade, creatures also come up to people by themselves, so
  * that nobody waits for long. After a while people move on to another landscape.
@@ -42,6 +42,10 @@ const LOOKS_UP = 0.17;
 
 /** How often a kind turns up in its landscape, by grade. */
 const TURNS_UP = [5, 3.4, 1.7, 0.45, 0];
+/** A trip of so many metres halves the odds that somebody goes there. From the town almost everything is further than from the last glade. */
+const FAR = 450;
+/** Most people would rather stay on this side of the sea. */
+const OVERSEAS = 0.4;
 /** Below this the odds never fall, by grade, so that anyone may be lucky. */
 const LUCKY = [0.25, 0.14, 0.06, 0.035, 0.02];
 const BEST_ODDS = 0.93;
@@ -147,12 +151,16 @@ export interface Tamer {
   seen: boolean;
 }
 
-/** What the Wilds need from the town. */
+/** What the wild needs from the town. */
 export interface Host {
   readonly time: number;
   readonly night: boolean;
   /** Whether anybody may set out for Last Laugh Island. */
   readonly isle: boolean;
+  /** Everywhere that creatures live. */
+  readonly glades: readonly Glade[];
+  /** How far somebody would have to go to a glade, in metres on foot. */
+  trip(c: Character, glade: Glade): number;
   /** How many have a place in a landscape, or are on their way to it. */
   crowd(biome: BiomeId): number;
   skill(c: Character, s: Skill): number;
@@ -181,29 +189,27 @@ export class Wilds {
     // Luck of its own, so that the creatures change nothing else in town.
     this.r = makeRng(seed * 31 + 5);
     this.legendAt = between(this.r, 8 * 60, 20 * 60);
-    for (const g of EVERY_GLADE) for (let i = 0; i < HERD.alone; i++) this.arrive(this.somebody(g), g, true);
+    for (const g of host.glades) for (let i = 0; i < HERD.alone; i++) this.arrive(this.somebody(g), g, true);
   }
 
   get herd(): readonly WildAnimal[] { return this.beasts; }
 
   // --- Coming and going ---------------------------------------------------
 
-  /** Where somebody goes next: mostly where they have not made friends with everybody yet, where there is room, and never twice in a row to the same landscape. */
+  /** Where somebody goes next: mostly where they have not made friends with everybody yet, where there is room, not too far away, and never twice in a row to the same landscape. */
   gladeFor(c: Character, last?: Glade): Glade {
-    const { r, host: { isle } } = this, has = new Set(c.mobs.map((m) => m.kind));
+    const { r, host } = this, has = new Set(c.mobs.map((m) => m.kind)), open = host.glades.filter((g) => host.isle || !g.isle);
+    const legends = new Set(this.beasts.filter((b) => gradeOf(b.kind) === 4 && !has.has(b.kind)).map((b) => b.glade)), many = new Map<Glade, number>();
+    for (const t of this.people) many.set(t.glade, (many.get(t.glade) ?? 0) + 1);
+    /** How much somebody likes a glade, next to others in the same landscape. */
+    const likes = new Map(open.map((g) => [g, ((legends.has(g) ? 8 : 1) * (g.isle ? OVERSEAS : 1)) / (1 + (host.trip(c, g) / FAR) ** 2) / (1 + (many.get(g) ?? 0) / (12 * g.size))]));
     const biome = pickWeighted(r, BIOME_IDS.map((id) => {
-      const here = MOB_KINDS.filter((k) => MOBS[k].biome === id), legend = this.beasts.some((b) => MOBS[b.kind].grade === 'Legendary' && b.glade.biome === id && !has.has(b.kind));
-      return [id, ((1 + here.filter((k) => !has.has(k)).length) * (legend ? 4 : 1) * (id === last?.biome ? 0.05 : 1)) / (1 + this.host.crowd(id) / 40)] as const;
+      const here = open.filter((g) => g.biome === id), kinds = MOB_KINDS.filter((k) => MOBS[k].biome === id && !has.has(k)).length;
+      // Nothing to see for them, nor the same again. A place far away is still worth it for creatures that they don't have.
+      const best = Math.max(0, ...here.map((g) => likes.get(g)!));
+      return [id, ((1 + kinds) * (here.some((g) => legends.has(g)) ? 4 : 1) * (id === last?.biome ? 0.05 : 1) * Math.min(1, best) ** 0.5) / (1 + host.crowd(id) / 40)] as const;
     }));
-    const legend = this.beasts.find((b) => MOBS[b.kind].grade === 'Legendary' && b.glade.biome === biome);
-    if (legend && r() < 0.8) return legend.glade;
-    const glades = EVERY_GLADE.filter((g) => g.biome === biome && (isle || !g.isle)), many = (g: Glade) => this.people.filter((t) => t.glade === g).length;
-    // Whoever sets out from town may well try the wild corners there, and whoever has just landed mostly tries the near glade first,
-    // unless it is crowded. Nobody flies home only to try another glade.
-    return pickWeighted(r, glades.map((g, i) => {
-      const likes = last?.isle ? (g.isle ? 5 : 0.1) : g.isle ? (last ? 0.05 : 4) : g.where ? (!last ? 5 : last.where ? 1 : 0.05) : i ? 0.7 : last && !last.where ? 1 : 4;
-      return [g, likes / (1 + many(g) / (12 * g.size))] as const;
-    }));
+    return pickWeighted(r, open.filter((g) => g.biome === biome).map((g) => [g, likes.get(g)!] as const));
   }
 
   /** Someone has arrived at their place at the edge of a glade. */
@@ -247,15 +253,18 @@ export class Wilds {
     for (const b of this.beasts) if (!b.leaving && !b.tamer && time >= b.leavesAt) this.sendOff(b);
     this.beasts = this.beasts.filter((b) => !b.leaving || time < b.until);
     if (time >= this.legendAt) {
+      // Somewhere that people can get to for long enough, and rather not on Last Laugh Island.
+      const kind = pick(r, MOB_KINDS.filter((k) => MOBS[k].grade === 'Legendary')), all = this.host.glades.filter((g) => g.biome === MOBS[kind].biome), near = all.filter((g) => !g.isle);
+      if (!near.length && !this.host.isle) { this.legendAt = time + 60; return; }
       this.legendAt = time + between(r, ...LEGEND.every);
-      const kind = pick(r, MOB_KINDS.filter((k) => MOBS[k].grade === 'Legendary')), glade = pick(r, gladesOf(MOBS[kind].biome));
+      const glade = pick(r, near.length ? near : all);
       this.arrive(kind, glade);
-      this.host.say(`${article(MOBS[kind].name) === 'an' ? 'An' : 'A'} ${MOBS[kind].name}`, `has been seen in ${BIOMES[glade.biome]}`);
+      this.host.say(`${article(MOBS[kind].name) === 'an' ? 'An' : 'A'} ${MOBS[kind].name}`, `has been seen in ${glade.where}`);
       return;
     }
     // One at a time, where the most are missing.
     let glade: Glade | null = null, most = 0;
-    for (const g of EVERY_GLADE) {
+    for (const g of this.host.glades) {
       const people = this.people.filter((t) => t.glade === g).length, size = people ? Math.min(HERD.most * g.size, HERD.least + people * HERD.perTamer) : HERD.alone;
       const missing = size - this.beasts.filter((b) => b.glade === g && !b.leaving).length;
       if (missing >= 1 && missing + people * 0.01 > most) [glade, most] = [g, missing + people * 0.01];
@@ -574,8 +583,8 @@ export class Wilds {
     c.x = c.baseX = x;
     c.z = c.baseZ = z;
     c.offX = c.offZ = 0;
-    // The only glades that aren't quite level.
-    if (onLaughIsland(x, z)) c.y = c.baseY = groundHeight(x, z) + 0.05;
+    // Most glades aren't quite level.
+    c.y = c.baseY = groundHeight(x, z) + 0.05;
   }
 
   // --- Words --------------------------------------------------------------
@@ -584,8 +593,8 @@ export class Wilds {
   describe({ task, kind, glade }: Tamer): string {
     const it = kind ? a(MOBS[kind].name) : '';
     switch (task) {
-      case 'waiting': return `looking for creatures in ${whereabouts(glade)}`;
-      case 'returning': return `catching their breath in ${whereabouts(glade)}`;
+      case 'waiting': return `looking for creatures in ${glade.where}`;
+      case 'returning': return `catching their breath in ${glade.where}`;
       case 'walking': case 'creeping': return `creeping up on ${it} with a glowberry`;
       case 'still': return `standing very still in front of ${it}`;
       case 'offering': return `offering a glowberry to ${it}`;
@@ -600,7 +609,6 @@ export class Wilds {
 /** Whether nothing else has their attention: a chat, a fight, a medic, or a find to show off. */
 const isHere = ({ c }: Tamer) => !c.social && !c.brawl && !c.arena && !c.show && !c.care;
 const a = (name: string) => `${article(name)} ${name}`;
-const whereabouts = (g: Glade) => g.where ?? BIOMES[g.biome];
 const facing = (from: Point, to: Point) => Math.atan2(to.x - from.x, to.z - from.z);
 /** The nearest place in the open middle of a glade. */
 function inGlade(g: Glade, { x, z }: Point): Point {

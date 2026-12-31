@@ -44,10 +44,10 @@ function town(players: number) {
 function vehicle(c: Carried, time: number, feed: RemoteFeed) {
   if (c.by === 'lift') return [LINES[c.line].cabinAt(c.cabin, time)];
   if (c.by === 'bus') return [busAt(feed.status().trip, c.bus, time)];
-  return c.by === 'rays' ? [rayPlace(rayAt(time, c.train).s)] : OPEN_CARS.map((car) => carAt(trainAt(time, c.train).s, car));
+  return c.by === 'laugh' ? [rayPlace(rayAt(time, c.train).s)] : OPEN_CARS.map((car) => carAt(trainAt(time, c.train).s, car));
 }
 
-describe.each([['rail', 'mine', null], ['rays', 'tame', null], ['bus', 'chairs', 'chairs'], ['lift', 'ice', 'ice']] as const)('passengers of a %s', (by, command, event) => {
+describe.each([['rail', 'mine', null], ['laugh', 'tame', null], ['bus', 'chairs', 'chairs'], ['lift', 'ice', 'ice']] as const)('passengers of a %s', (by, command, event) => {
   it('keep their place in it in every picture', () => {
     const { sim, there, say, watch } = town(12);
     say('birth');

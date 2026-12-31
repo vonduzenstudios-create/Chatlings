@@ -19,8 +19,8 @@ function over(b: Bridge, { node, link, nodes }: Pick<Tools, 'node' | 'link'> & {
   return made;
 }
 
-/** `town` and `hills` are the path nodes on the mainland where the two bridges are joined on. Gives the nodes at both ends of the bridge to the Wilds, the mainland's first. */
-export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Placement[] }, town: readonly number[], hills: readonly number[]): [number, number] {
+/** `town` and `hills` are the path nodes on the mainland where the two bridges are joined on. */
+export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Placement[] }, town: readonly number[], hills: readonly number[]) {
   const { node, link, nodes, spots, placements } = tools, { gladiator, wobbly } = BRIDGES;
   placements.push(...BRIDGE_PARTS);
 
@@ -63,5 +63,4 @@ export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Pla
     link(last, round);
     tools.tracks.push({ points: [onBridge(wobbly, wobbly.length), ...points].map((p) => ({ x: p.x, y: wildsHeight(p.x, p.z) + 0.05, z: p.z })), width: 2.2 });
   }
-  return [ropes[0], ropes.at(-1)!];
 }

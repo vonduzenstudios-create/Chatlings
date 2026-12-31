@@ -1,16 +1,23 @@
 import type { Grade } from './items';
 import type { Skill } from './people';
 
+/** What a piece of country can be. Which one is where on the map is in src/engine/sim/landscapes.ts. */
+export type Landscape = 'forest' | 'mountains' | 'snow' | 'redrock' | 'sand' | 'marsh' | 'moor' | 'fields' | 'meadow';
+
 /**
- * Mobs: magic creatures that people meet out in the Wilds, an island of six landscapes far north of town. Each landscape has
+ * Mobs: magic creatures that people meet out in wild country, on the mainland and on the islands. Each landscape has
  * kinds of its own. They live in orbs, out of everybody's way. Now and then their owner lets one out, to help for half a
  * minute with something it is good at, to charge at a giant beast, or to battle the mobs of somebody they have a score to
  * settle with. Mobs never fight people.
  */
 export type BiomeId = 'mumblewood' | 'brrrlands' | 'grumble' | 'gloop' | 'sizzle' | 'hollow';
-/** Read after "in". */
+/** The landscapes that the creatures of each kind of country live in, wherever those are. */
+export const LIVES_IN: Record<BiomeId, readonly Landscape[]> = {
+  mumblewood: ['forest'], brrrlands: ['snow'], grumble: ['redrock'], gloop: ['marsh'], sizzle: ['sand'], hollow: ['mountains', 'moor'],
+};
+/** The same in words. Read after "in". */
 export const BIOMES: Record<BiomeId, string> = {
-  mumblewood: 'Mumblewood', brrrlands: 'the Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'the Sizzle Sands', hollow: 'Humming Hollow',
+  mumblewood: 'the forests', brrrlands: 'the snow', grumble: 'the red rocks', gloop: 'the marshes', sizzle: 'the dunes', hollow: 'the mountains',
 };
 export const BIOME_IDS = Object.keys(BIOMES) as BiomeId[];
 

@@ -37,7 +37,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   heal: { ready: true, activity: 'heal', help: 'Be a medic: run out with a stretcher when somebody is knocked out' },
   mine: { ready: true, activity: 'mine', help: 'Take the train to the mountains and dig for ore and gems' },
   chop: { ready: true, activity: 'chop', help: 'Fell trees in the forest, find loot' },
-  tame: { ready: true, activity: 'tame', help: 'Go out to the forest, the mountains or faraway islands and make friends with magic creatures. Each landscape has its own. Some come along in an orb, to help at work and in battles' },
+  tame: { ready: true, activity: 'tame', help: 'Go out to the woods, the mountains, the dunes or faraway islands and make friends with magic creatures. Each landscape has its own. Some come along in an orb, to help at work and in battles' },
   smith: { ready: true, activity: 'smith', help: 'Forge ore and logs into weapons, armor and tools' },
   shop: { ready: true, activity: 'shop', help: 'Buy a better tool or armor at the forge, then carry on' },
   build: { ready: true, activity: 'build', help: 'Give your logs and stone to what the town is building' },

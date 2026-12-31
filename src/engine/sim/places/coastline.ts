@@ -6,12 +6,14 @@ import { RIDE } from '../../games/triathlon/course';
 import { BULL_LANE } from '../../games/bulls/herd';
 import { underLift } from '../../lift/line';
 import { trackAt, VERGE } from '../../run/track';
+import { GLADE, type Glade } from '../../wilds/land';
 import { sheet } from '../atlas';
 import { cheesiness, hillAt } from '../cheeseHill';
 import { offCoast, OUTLINE, sandAt } from '../coast';
 import { crownAt } from '../crown';
 import { fromLine } from '../curve';
 import { groundHeight, noise } from '../land';
+import { woodsAt } from '../landscapes';
 import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { makeRng, pick } from '../rng';
@@ -22,7 +24,7 @@ const HIGHEST = 44, RED = sheet('canyon');
 /** How often it looks for a place, over the whole rectangle that the coast fits in. */
 const TRIES = 90_000;
 
-export function buildCoastline({ placements, tracks }: { placements: Placement[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
+export function buildCoastline({ placements, tracks, glades }: { placements: Placement[]; glades: readonly Glade[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
   const r = makeRng(83), taken = new Map<number, { x: number; z: number; room: number }[]>();
   const key = (x: number, z: number) => Math.floor(x / 12) * 10_000 + Math.floor(z / 12);
   const steep = (x: number, z: number) => Math.hypot(groundHeight(x + 1.5, z) - groundHeight(x - 1.5, z), groundHeight(x, z + 1.5) - groundHeight(x, z - 1.5)) / 3;
@@ -36,6 +38,7 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
     // Trees keep further away from places, where they would stand in front of the cameras.
     if (onPlot(x, z, room > 1.2 ? 14 : 7) || BULL_LANE.nearest(x, z, 12 + room) || bridgeAt(x, z, 4 + room) || busRoadAt(x, z, ROADSIDE + 3 + room) || RIDE.nearest(x, z, 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
     if (room > 1.2 && underLift(x, z, room, groundHeight(x, z))) return false;
+    if (glades.some((g) => Math.hypot(g.x - x, g.z - z) < GLADE.edge * g.size + 1 + room)) return false;
     const hill = hillAt(x, z);
     if (hill && hill.d < 34) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.get(key(x + i * 12, z + j * 12))?.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) return false;
@@ -55,7 +58,7 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
     // The town and the forest have gardens and trees of their own.
     if (off > -5 || (x > -150 && x < 120 && z > -165 && z < 60)) continue;
     // Woods in some places and meadows in others, most of all on the arm in the north, thinner where the wind blows from the sea.
-    const wood = noise(x * 0.62 + 30, z * 0.62) + 0.35 * noise(x * 2.3, z * 2.3 + 9), open = Math.min(1, (-off - 5) / 26);
+    const wood = woodsAt(x, z), open = Math.min(1, (-off - 5) / 26);
     if (luck > (wood > (x < RED.x(-606) && z < RED.z(-480) ? -0.45 : 0.05) ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
     const y = groundHeight(x, z);
     if (y > HIGHEST || y < 0.4 || steep(x, z) > 0.62) continue;

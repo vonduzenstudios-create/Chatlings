@@ -84,7 +84,8 @@ describe('tools', () => {
       expect(rest[0] / without).toBeGreaterThan(1.1);
       expect(rest[0] / without).toBeLessThan(1.5);
     }
-  });
+    // Half an hour in twenty-four towns takes a while when other tests run beside it.
+  }, 120_000);
 
   it('are a quarter better as a masterwork', () => {
     expect(toolBoost(tool('pick', 'gold', true))).toBeCloseTo(0.25);

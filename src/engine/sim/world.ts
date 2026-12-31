@@ -33,7 +33,8 @@ import { buildCanyon } from './places/canyon';
 import { buildBridges } from './places/bridges';
 import { HILL_PATH } from '../bridges/ways';
 import { bridgeAt, BRIDGES } from '../bridges/plan';
-import { buildWildCorners, nearWildCorner } from './places/wildCorners';
+import { buildHomes, buildWildCorners, nearWildCorner } from './places/mobHomes';
+import type { Glade } from '../wilds/land';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
@@ -55,7 +56,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
 
 export interface PathNode extends Vec3 { id: number; road: boolean; /** How far to the right of the middle people walk here at most, on a bridge that is wider than a path. */ wide?: number; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade in the Wilds that it belongs to. */ glade?: number; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade of magic creatures that it belongs to, in `World.glades`. */ glade?: number; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -83,8 +84,8 @@ export interface World {
   guestHouse: number;
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
-  /** The path nodes at both ends of the bridge to the Wilds, the mainland's first. */
-  overWobbly: [mainland: number, wilds: number];
+  /** Where magic creatures live, on the mainland and on the islands. */
+  glades: Glade[];
   blockers: Blocker[];
 }
 
@@ -579,25 +580,24 @@ export function makeWorld(seed = 7): World {
   buildCheeseMountain(placements);
   for (const { points } of BUS_ROADS) tracks.push({ points, width: ROADSIDE * 2 });
 
-  buildCoastline({ placements, tracks });
+  // Where magic creatures live, before the hills get their trees.
+  const glades: Glade[] = [], wild = { put, node, link, tracks, spots, nodes, trees, placements, glades };
+  buildWildCorners(wild);
+  buildHomes(wild, spots.square[0].node);
+  buildCoastline({ placements, tracks, glades });
 
-  // The sky rays between the edge of town and the Wilds, in the same way.
+  // The sky rays between the edge of town and Last Laugh Island, in the same way.
   const { x0, x1, z1 } = RAY_WAITING.roost, roost = node((x0 + x1) / 2 - 6, z1 + 0.4);
   link(toRoost, roost);
-  const wilds = buildWilds({ put, node, link, tracks, spots });
-  buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
+  buildWilds(wild);
   buildCanyon({ put });
   // The bridges start from the beach, and from the headland behind the forest.
   const { from } = BRIDGES.gladiator, near = [...sand].sort((a, b) => Math.hypot(nodes[a].x - from.x, nodes[a].z - from.z) - Math.hypot(nodes[b].x - from.x, nodes[b].z - from.z)).slice(0, 2);
-  const overWobbly = buildBridges({ put, node, link, tracks, spots, nodes, placements }, near, [uphill.at(-1)!]);
-  // And those between there and Last Laugh Island.
-  const lake = buildLaughGlades({ put, node, link, tracks, spots });
-  for (const [line, far] of [['rays', wilds], ['laugh', lake]] as const) {
-    const flight = flightTo(line, 'roost') + roundOn(line) / raysOn(line) / 2;
-    for (const [a, b] of [[roost, far], [far, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
-  }
+  buildBridges(wild, near, [uphill.at(-1)!]);
+  const lake = buildLaughGlades(wild), flight = flightTo('laugh', 'roost') + roundOn('laugh') / raysOn('laugh') / 2;
+  for (const [a, b] of [[roost, lake], [lake, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds, lake }, homes, boardingHouse, lap, guestHouse, tracks, overWobbly, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, lake }, homes, boardingHouse, lap, guestHouse, tracks, glades, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
 
 const LIGHT = sheet('lighthouse');

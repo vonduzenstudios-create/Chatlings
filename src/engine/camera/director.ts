@@ -21,6 +21,7 @@ import { OVER as SEA_FIGHT_OVER, type FightStatus } from '../sea/fight';
 import type { Moment } from '../sim/sim';
 import { ON_LIFT } from '../lift/lift';
 import { ON_RAY, ON_TRAIN } from '../sim/riders';
+import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
@@ -228,13 +229,13 @@ export class Director {
   private status: TownStatus;
   private trees: readonly TreePlan[];
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[] }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; glades?: readonly Glade[] }) {
     this.trees = opts.trees ?? [];
     this.all = blockers;
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
-    this.vistas = new Vistas(blockers);
+    this.vistas = new Vistas(blockers, opts.glades);
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
@@ -1267,7 +1268,7 @@ export class Director {
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
   }
 
-  /** Out over the mountains or the sea with whoever is on their way to where the magic creatures live. */
+  /** Out over the sea with whoever is on their way to Last Laugh Island. */
   private rayShot(op: Operator): Shot | null {
     const { random } = this.around, { time } = this.feed, seconds = 9;
     if (random() < 0.5 || this.ops.some((o) => o.shot?.kind === 'ray')) return null;
@@ -1275,7 +1276,7 @@ export class Director {
     const flying = RAY_LINES.flatMap((line) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, now: rayAt(time, i, line) })))
       .filter(({ line, i, now }) => !now.at && now.speed > 14 && now.left > seconds + 6 && this.feed.people.some((p) => p.carried?.by === line && p.carried.train === i));
     if (!flying.length) return null;
-    const { line, i: ray, now } = pick(random, flying), next = { camp: 'the Wilds', lake: 'Last Laugh Island', roost: 'the town' }[now.to];
+    const { line, i: ray, now } = pick(random, flying), next = { lake: 'Last Laugh Island', roost: 'the town' }[now.to];
     return { kind: 'ray', subjects: [], seconds, weight: 20, wide: true, tagRange: 40, rig: besideRay(this.around, line, ray, random() < 0.5 ? 1 : -1), place: () => ON_RAY, caption: () => `Next stop: ${next}` };
   }
 

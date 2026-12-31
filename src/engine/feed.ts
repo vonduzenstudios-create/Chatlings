@@ -59,7 +59,7 @@ export type Pose =
   | BrawlPose
   /** At the scrapyard. `box` is under a cardboard box, on the move or not. */
   | SneakPose
-  /** In a glade in the Wilds, with a glowberry. `stalk` is on tiptoe, `offer` holds it out. */
+  /** Where magic creatures live, with a glowberry. `stalk` is on tiptoe, `offer` holds it out. */
   | TamePose
   /** On a rescue. */
   | CarePose
@@ -199,7 +199,7 @@ export type TownStatus = Pick<StreamState, 'upcoming' | 'live' | 'population' | 
   sea: SeaStatus;
   /** The guard dog at the scrapyard. */
   dog: Dog;
-  /** The creatures in the Wilds, and those that were won over a moment ago. */
+  /** The magic creatures in wild country, and those that were won over a moment ago. */
   wilds: { /** Whether the sky rays fly to Last Laugh Island: not while there is a battle on it. */ isle: boolean; herd: readonly WildAnimal[]; won: (Point & { at: number; grade: number })[] };
   /** Stretchers out in the town, in the hands of two medics or standing beside them. */
   stretchers: StretcherStatus[];

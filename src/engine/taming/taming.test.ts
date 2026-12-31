@@ -4,14 +4,14 @@ import { BIOME_IDS, MOB_KINDS, MOB_LOOKS, MOBS, type CommandName, type GameEvent
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
 import { Sim } from '../sim/sim';
-import { EVERY_GLADE, GLADE, GLADES, onLaughIsland, WILD_CORNERS } from '../wilds/land';
+import { GLADE, inWilds, onLaughIsland, WILD_CORNERS } from '../wilds/land';
 import { groundHeight } from '../sim/land';
 import { landsCharge, lessonsWith, ORB, summonToCharge } from './summons';
 import { whereIs } from './taming';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
 
-/** A town of players who are all out in the Wilds already. */
+/** A town of players who are all out in the wild already. */
 function wildsOf(count: number, taming = 0, seed = 3) {
   const sim = new Sim({ residents: 0, seed });
   // No events, so nobody is called away.
@@ -26,7 +26,7 @@ function wildsOf(count: number, taming = 0, seed = 3) {
     return c;
   });
   const been = new Set<Character>();
-  for (let i = 0; i < 900 && been.size < count; i++) { sim.tick(1); for (const c of people) if (c.taming) been.add(c); }
+  for (let i = 0; i < 1200 && been.size < count; i++) { sim.tick(1); for (const c of people) if (c.taming) been.add(c); }
   expect(been.size).toBe(count);
   events.length = 0;
   return { sim, people, events };
@@ -45,7 +45,7 @@ describe('taming', () => {
       const { task, glade, beast } = c.taming;
       seen.add(task);
       expect(Math.hypot(c.x - glade.x, c.z - glade.z)).toBeLessThan(GLADE.edge);
-      expect(Math.abs(c.y - glade.y)).toBeLessThan(0.3);
+      expect(Math.abs(c.y - groundHeight(c.x, c.z))).toBeLessThan(0.3);
       if (beast) expect(MOBS[beast.kind].biome).toBe(glade.biome);
     }
     expect(c.mobs).toHaveLength(1);
@@ -60,7 +60,7 @@ describe('taming', () => {
     for (let i = 0; i < 90 * 60; i++) { sim.tick(1); if (c.taming) been.add(c.taming.glade.biome); }
     expect(been.size).toBeGreaterThan(3);
     for (const id of BIOME_IDS) expect(MOB_KINDS.filter((k) => MOBS[k].biome === id).length).toBeGreaterThan(2);
-    for (const b of sim.wilds.herd) expect(EVERY_GLADE.filter((g) => g.biome === MOBS[b.kind].biome).some((g) => Math.hypot(whereIs(b, sim.time).x - g.x, whereIs(b, sim.time).z - g.z) < GLADE.edge)).toBe(true);
+    for (const b of sim.wilds.herd) expect(sim.world.glades.filter((g) => g.biome === MOBS[b.kind].biome).some((g) => Math.hypot(whereIs(b, sim.time).x - g.x, whereIs(b, sim.time).z - g.z) < GLADE.edge)).toBe(true);
   });
 
   it('pays people for the creatures they befriend, and masters more', () => {
@@ -77,13 +77,13 @@ describe('taming', () => {
     expect(master).toBeLessThan(30);
   });
 
-  it('gives everybody in a big crowd something to do, spread over the island, and only a few in the middle of a glade', () => {
+  it('gives everybody in a big crowd something to do, spread over the country, and only a few in the middle of a glade', () => {
     const { sim, people } = wildsOf(400);
     keepAwake(people);
     let out = 0;
     for (let i = 0; i < 6 * 60; i++) {
       sim.tick(1);
-      for (const g of GLADES) out = Math.max(out, people.filter((c) => c.taming?.glade === g && !['waiting', 'returning'].includes(c.taming.task)).length);
+      for (const g of sim.world.glades) out = Math.max(out, people.filter((c) => c.taming?.glade === g && !['waiting', 'returning'].includes(c.taming.task)).length);
     }
     expect(out).toBeGreaterThan(2);
     expect(out).toBeLessThan(7);
@@ -114,7 +114,7 @@ describe('taming', () => {
     expect(left.size).toBeGreaterThanOrEqual(7);
   });
 
-  it('also happens in the forest and up in the mountains, with the creatures that suit them', () => {
+  it('happens all over the mainland, with the creatures that suit each place', () => {
     const sim = new Sim({ residents: 0, seed: 4 }), met = new Set<string>();
     sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
     const people = Array.from({ length: 40 }, (_, i) => { const c = say(sim, `P${i}`, 'birth')!; say(sim, `P${i}`, 'tame'); return c; });
@@ -123,14 +123,16 @@ describe('taming', () => {
       sim.tick(1);
       for (const c of people) {
         const { glade: g, beast } = c.taming ?? {};
-        if (!g?.where || g.isle) continue;
+        if (!g || g.isle || inWilds(g.x, g.z)) continue;
         expect(sim.placeOf(c)).toBe(g.title);
         expect(Math.hypot(c.x - g.x, c.z - g.z)).toBeLessThan(GLADE.edge * g.size);
         expect(Math.abs(c.y - groundHeight(c.x, c.z))).toBeLessThan(0.3);
         if (beast) { expect(MOBS[beast.kind].biome).toBe(g.biome); met.add(g.title!); }
       }
     }
-    expect([...met].sort()).toEqual(WILD_CORNERS.map((g) => g.title!).sort());
+    for (const g of WILD_CORNERS) expect(met).toContain(g.title);
+    // Those that the game found by itself, too.
+    expect(met.size).toBeGreaterThan(WILD_CORNERS.length + 1);
   });
 
   it('happens on Last Laugh Island too, until a battle starts there', () => {
@@ -164,7 +166,7 @@ describe('taming', () => {
       sim.tick(1);
       for (const b of sim.wilds.herd) {
         const { x, z } = whereIs(b, sim.time);
-        expect(Math.min(...EVERY_GLADE.map((g) => Math.hypot(x - g.x, z - g.z) - GLADE.roam * g.size))).toBeLessThan(3);
+        expect(Math.min(...sim.world.glades.map((g) => Math.hypot(x - g.x, z - g.z) - GLADE.roam * g.size))).toBeLessThan(3);
       }
     }
   });

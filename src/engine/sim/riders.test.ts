@@ -7,7 +7,7 @@ import { Sim } from './sim';
 import { carAt, HALTS, rideBetween, STOPS, TRAIN_CARS, TRAIN_PERIOD, trainAt, trainIn, TRAINS } from './transit';
 import { WAITING } from './world';
 import { SKY_RAY } from '../../models/catalogue';
-import { CAMP, inWilds } from '../wilds/land';
+import { onLaughIsland } from '../wilds/land';
 import { RAY_LINES, rayAt, rayIn, rayPlace, raysOn, roundOn } from '../wilds/rays';
 
 function town(players = 1, seed = 1) {
@@ -58,7 +58,8 @@ describe('taking the train', () => {
       sim.tick(seed * 17);
       say('mine');
       const seen = new Set<string>();
-      let trips = 0, was = false;
+      // They may already be on a train, on a stroll of their own.
+      let trips = 0, was = c.ride?.phase === 'aboard';
       const watch = () => {
         seen.add(sim.placeOf(c));
         if (c.z < 44 && (!c.ride || c.ride.phase === 'wait')) expect(c.y - groundHeight(c.x, c.z), `${c.x} ${c.z}`).toBeLessThan(0.75);
@@ -152,7 +153,7 @@ describe('taking the train', () => {
 
 describe('the sky rays', () => {
   it.each(RAY_LINES)('fly without a jump, high enough above the land, and one is soon at each stop: %s', (line) => {
-    const far = line === 'rays' ? 'camp' : 'lake', last = [0, 0], fast = line === 'rays' ? 2.7 : 4;
+    const far = 'lake', last = [0, 0], fast = 4;
     for (let t = 0; t < roundOn(line) * 2; t += 0.1) {
       for (let i = 0; i < raysOn(line); i++) {
         const a = rayPlace(rayAt(t, i, line).s, line), b = rayPlace(rayAt(t + 0.1, i, line).s, line), { at } = rayAt(t, i, line);
@@ -165,13 +166,13 @@ describe('the sky rays', () => {
   });
 
   it('never come near each other', () => {
-    for (let t = 0; t < roundOn('rays') * 2; t += 0.25) {
+    for (let t = 0; t < roundOn('laugh') * 2; t += 0.25) {
       const all = RAY_LINES.flatMap((line) => Array.from({ length: raysOn(line) }, (_, i) => rayPlace(rayAt(t, i, line).s, line)));
       all.forEach((a, i) => all.slice(0, i).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(40)));
     }
   });
 
-  it('take people to the Wilds and home again, and out of everybody\'s sight only while they fly', () => {
+  it('take people to Last Laugh Island and home again, and out of everybody\'s sight only while they fly', () => {
     const { sim, say, people, until } = town(40, 3);
     people.forEach((_, i) => say('tame', i));
     const flown = new Set<number>(), there = new Set<number>();
@@ -185,17 +186,16 @@ describe('the sky rays', () => {
       expect(new Set(taken).size).toBe(taken.length);
       for (const c of people) if (c.taming) {
         there.add(c.id);
-        // The others are in the forest, or went up the mountain by train.
-        if (!c.taming.glade.where || c.taming.glade.isle) expect(flown).toContain(c.id);
+        // The others walked, or took the train.
+        if (c.taming.glade.isle) expect(flown).toContain(c.id);
       }
       return there.size === 40;
     }, 600);
-    expect(flown.size).toBeGreaterThan(25);
-    expect(seats).toBeGreaterThan(8);
+    expect(flown.size).toBeGreaterThan(5);
+    expect(seats).toBeGreaterThan(2);
     for (const c of people) expect(sim.placeOf(c)).not.toBe('Out in the streets');
-    const n = people.findIndex((c) => inWilds(c.x, c.z)), c = people[n];
-    expect(Math.hypot(c.x - CAMP.x, c.z - CAMP.z)).toBeGreaterThan(50);
-    say('fish');
+    const n = people.findIndex((c) => onLaughIsland(c.x, c.z)), c = people[n];
+    say('fish', n);
     until(() => c.phase === 'doing' && c.activity === 'fish', 600);
     expect(c.z).toBeGreaterThan(0);
   });

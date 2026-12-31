@@ -1,6 +1,6 @@
 import { sheet } from '../sim/atlas';
 import type { PlaceId } from '../../shared/layout';
-import type { BiomeId } from '../../shared/mobs';
+import type { BiomeId, Landscape } from '../../shared/mobs';
 import { alongBridge, banked, BRIDGES } from '../bridges/plan';
 import { royaleHeight } from '../arena/royale/land';
 import { makeRng, between } from '../sim/rng';
@@ -8,9 +8,9 @@ import { offCoast } from '../sim/coast';
 import { shoreOf } from '../sim/shores';
 
 /**
- * The lie of the land in the Wilds, the island far north of the mountains where the magic creatures live. The rangers' base
- * camp is in the middle, where the sky rays land. Six landscapes lie round it, and each has three round glades. That is where
- * people and creatures meet, so nothing stands in them. No three.js in here: feet, cameras and pictures all go by one grid.
+ * The lie of the land in the Wilds, an island at the far end of the Wobbly Bridge. The rangers' base camp is in the middle. Six
+ * landscapes lie round it, and each has three round glades where nothing stands. Magic creatures live in a few of them, as they do
+ * in wild country everywhere: see sim/places/mobHomes.ts. No three.js in here: feet, cameras and pictures all go by one grid.
  */
 
 export const WILDS = { x: -60, z: -4150, r: 258 };
@@ -20,7 +20,7 @@ export const SIDE = 224;
 const HALF = (SIDE * CELL) / 2;
 const TAU = Math.PI * 2;
 
-/** Level ground round the place where the rays land. Its height is what people walk on. */
+/** Level ground in the middle. Its height is what people walk on. */
 export const CAMP = { x: WILDS.x, z: WILDS.z, y: 7, r: 36, /** The path round it. */ ring: 28 };
 
 /** The landscapes, by the angle of their middle seen from the camp. 0 is south, and a quarter turn is east. */
@@ -28,14 +28,22 @@ const MIDDLES: readonly [BiomeId, number][] = [['sizzle', 0.52], ['grumble', 1.5
 const HALF_SECTOR = TAU / 12;
 export const middleOf = (biome: BiomeId) => MIDDLES.find(([b]) => b === biome)![1];
 
+/** An open place where people and magic creatures meet. Those that creatures live in are in `World.glades`, wherever they are. */
 export interface Glade {
+  /** Its number in `World.glades`. In the lists below, only the number in the Wilds. */
   id: number; biome: BiomeId; x: number; z: number; y: number;
   /** How large it is, next to one in the Wilds. */
   size: number;
-  /** When it isn't in the Wilds: where it is, in the middle of a sentence and by itself, and the place that it is next to. */
-  where?: string; title?: string; place?: PlaceId;
+  /** Where it is, in the middle of a sentence and by itself, and the place that it is next to. */
+  where: string; title: string; place?: PlaceId;
   /** On Last Laugh Island. */
   isle?: boolean;
+  /** Where the path there leaves the others, if somebody chose that. */
+  from?: { x: number; z: number };
+  /** What grows round it. */
+  land?: Landscape;
+  /** The path node where people arrive. */
+  node?: number;
 }
 /** Creatures roam this far from the middle of a glade, and nothing grows within `edge` metres of it. */
 export const GLADE = { roam: 11, edge: 19 };
@@ -43,28 +51,30 @@ export const GLADE = { roam: 11, edge: 19 };
 const LEVELS: Record<BiomeId, readonly [number, number, number]> = {
   sizzle: [6.2, 5, 6.6], grumble: [10.5, 16, 14.5], hollow: [10, 14, 12.5], brrrlands: [13.5, 20, 21.5], gloop: [3.4, 1.7, 1.7], mumblewood: [8.2, 10, 8.6],
 };
+/** What the landscapes of this island are called. */
+const NAMES: Record<BiomeId, string> = { mumblewood: 'Mumblewood', brrrlands: 'the Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'the Sizzle Sands', hollow: 'Humming Hollow' };
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const GLADES: readonly Glade[] = MIDDLES.flatMap(([biome, a], i) => ([[96, 0], [156, -0.27], [153, 0.27]] as const).map(([d, off], k) => {
   const at = a + off + (k ? 0 : 0.06 * (i % 2 ? 1 : -1)), far = d + (k ? 5 * Math.sin(i * 2.3 + k) : 0);
-  return { id: i * 3 + k, biome, x: WILDS.x + Math.sin(at) * far, z: WILDS.z + Math.cos(at) * far, y: LEVELS[biome][k], size: 1 };
+  return { id: i * 3 + k, biome, x: WILDS.x + Math.sin(at) * far, z: WILDS.z + Math.cos(at) * far, y: LEVELS[biome][k], size: 1, where: NAMES[biome], title: capital(NAMES[biome]) };
 }));
 /** Glades, near ones first, of a landscape. */
 export const gladesOf = (biome: BiomeId) => GLADES.filter((g) => g.biome === biome);
 const MINE = sheet('mine'), LAUGH = sheet('laugh');
-/** Wild corners of the mainland, where some of the same creatures live. Nobody has to fly to get there. What grows round them is in sim/places/wildCorners.ts. */
+/** Two homes of magic creatures on the mainland that were chosen by hand, close to where people work. All the others find themselves: see sim/places/mobHomes.ts. */
 export const WILD_CORNERS: readonly Glade[] = [
-  { id: GLADES.length, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest' },
-  { id: GLADES.length + 1, biome: 'hollow', x: MINE.x(113), z: MINE.z(-185), y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine' },
+  { id: GLADES.length, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest', from: { x: -26, z: -102 }, land: 'forest' },
+  { id: GLADES.length + 1, biome: 'hollow', x: MINE.x(113), z: MINE.z(-185), y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine', from: { x: MINE.x(85), z: MINE.z(-170) }, land: 'mountains' },
 ];
-/** Open places on Last Laugh Island, for when nobody fights there. The same everywhere as in the Wilds, except that nothing was built. */
+/** Open places on Last Laugh Island, for when nobody fights there. Nothing was built there. */
 export const ISLE_GLADES: readonly Glade[] = ([
   ['sizzle', -692, 444, 'the Red Ravines', 'The Red Ravines'], ['brrrlands', -600, 396, 'Coldshoulder', 'Coldshoulder'], ['mumblewood', -500, 500, 'Tanglewood', 'Tanglewood'],
   ['grumble', -932, 344, 'the Embers', 'The Embers'], ['gloop', -920, 388, 'the Glum Marsh', 'The Glum Marsh'],
 ] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x: LAUGH.x(x), z: LAUGH.z(z), y: royaleHeight(LAUGH.x(x), LAUGH.z(z)), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
-export const EVERY_GLADE: readonly Glade[] = [...GLADES, ...WILD_CORNERS, ...ISLE_GLADES];
 /** Is this on Last Laugh Island, or in the sea around it? */
 export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && z > LAUGH.z(190);
 
-/** Three mountains that nobody climbs. They can be seen from the camp, and from the rays. */
+/** Three mountains that nobody climbs. They can be seen from the camp. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });
 export const VOLCANO = { ...at(1.57, 214), r: 60, h: 74, crater: 12 };
 export const HORNS = [{ ...at(3.72, 226), r: 58, h: 68 }, { ...at(3.36, 222), r: 42, h: 42 }];

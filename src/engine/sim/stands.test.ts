@@ -55,6 +55,8 @@ describe('the stands', () => {
     const sim = quietTown(0), c = say(sim, 'new', 'birth');
     sim.tick(AWAKE_FOR + 240);
     expect(c.asleep).toBe(true);
+    // They may still be on their way home, by train from the other end of the land.
+    for (let i = 0; i < 600 && c.phase !== 'doing'; i++) sim.tick(1);
     sim.schedule.bringForward('race', sim.time + 1);
     sim.tick(3);
     expect(seated(sim).map((p) => [p.name, p.visible])).toEqual([['new', false]]);
