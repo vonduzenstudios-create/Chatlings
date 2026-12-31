@@ -87,7 +87,7 @@ export const CUES: Partial<Record<Clip, { every: number; at: [number, Cue][] }>>
   'out-cold': { every: 4, at: [[0.4, 'snore']] },
 };
 
-const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', bull: 'moo',
+const CALLS: Record<Scene['animals'][number]['kind'], OneShot> = { dog: 'bark', cat: 'meow', chicken: 'cluck', chick: 'peep', duck: 'quack', duckling: 'peep', pigeon: 'coo', gull: 'gull', bull: 'moo', cow: 'moo', sheep: 'baa',
   sproutle: 'sprout', capling: 'pop', thornbuck: 'bellow', flurrit: 'rabbit', shiveryak: 'lowing', grizzicle: 'cub', auroryx: 'whinny', cinderpug: 'cinder', kindlehen: 'cluck', smeltusk: 'oink',
   toastwyrm: 'dragon', croakle: 'croak', mudgeon: 'grumble', murkmaw: 'snap', pricklet: 'giggle', scootrich: 'honk', sphinxlet: 'riddle', shardle: 'hum', boltbeard: 'zap', prismowl: 'hoot',
 };

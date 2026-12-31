@@ -11,6 +11,7 @@ import type { Stall } from '../sim/stands';
 import type { World } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Wildlife } from './animals';
+import { Flocks } from './flocks';
 import { ArenaView } from './arena';
 import { Audience } from './audience';
 import { Celebration } from './celebration';
@@ -68,6 +69,7 @@ export class Stage {
   private fair: FairView;
   private lift: LiftView;
   readonly wildlife: Wildlife;
+  private flocks: Flocks;
   /** What the people in the stands of the event venues do. The views of the events say how exciting it is. */
   readonly audience = new Audience();
   private arena: ArenaView;
@@ -110,6 +112,7 @@ export class Stage {
     this.projects = new ProjectsView(models.field, this.celebration);
     this.newLand = new NewLand(models.field, this.terrain.matte, this.terrain.sea);
     this.wildlife = new Wildlife(models.animals, world);
+    this.flocks = new Flocks(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
@@ -155,7 +158,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
-  get animals() { return [...this.wildlife.all, ...this.mobs.all]; }
+  get animals() { return [...this.wildlife.all, ...this.flocks.near, ...this.mobs.all]; }
 
   clipOf(id: number) {
     const f = this.figures[id];
@@ -187,6 +190,7 @@ export class Stage {
     this.fair.update(time);
     this.lift.update(time);
     this.mobs.update(dt, time, people, wilds, eyes);
+    this.flocks.update(dt, eyes, this.sky.night);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others, airship);
     this.games.update(dt, time, game, people, this.sky.night);

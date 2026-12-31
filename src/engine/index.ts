@@ -59,6 +59,7 @@ export class Show implements StreamSource {
       trees: world.trees,
       placements: world.placements,
       glades: world.glades,
+      landmarks: world.landmarks,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });

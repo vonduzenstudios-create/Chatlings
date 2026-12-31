@@ -8,15 +8,15 @@ import { between } from './shapes';
 
 /** The bulls that run through town. `primary` is the coat and `secondary` the markings. */
 export const BULL_RIG = fourLegs({ top: 0.74, side: 0.27, front: 0.42, back: -0.62, knee: 0.4, ankle: 0.1, neck: [0, 1.12, 0.6], head: [0, 1.22, 0.92], ear: [0.24, 1.38, 0.9], tail: [0, 1.2, -0.9], tip: [0, 0.75, -1.04], eyes: [0, 1.32, 1.12], jaw: [0, 1.04, 1.16] });
-/** All shoulders, with a small temper on top. Variant 1 has patches. */
+/** All shoulders, with a small temper on top. Variant 1 has patches, and 2 is a cow: milder in every way. */
 export function bull(s: Pelt, v: number) {
-  const nose = v ? 0xe3aaa0 : 0xb99387;
+  const nose = v ? 0xe3aaa0 : 0xb99387, cow = v === 2;
   s.melt(0.13, 0.05, () => {
     s.bone(between(Q.body, Q.chest, -0.3, 0.25), () => {
       // All chest and shoulders, on hips that hardly keep up.
       s.tube([[0, 1.0, -0.8], [0, 0.99, -0.45], [0, 0.96, 0.05], [0, 1.06, 0.48]], [0.32, 0.36, 0.41, 0.47], coat, { smooth: 8 });
-      s.ball(0, 1.36, 0.32, [0.33, 0.29, 0.44], coat); s.ball(0, 0.86, 0.66, [0.3, 0.34, 0.26], coat);
-      s.both(() => { s.ball(0.3, 1.05, 0.45, [0.2, 0.33, 0.27], coat); s.ball(0.2, 1.14, -0.72, [0.19, 0.24, 0.24], coat); });
+      s.ball(0, cow ? 1.2 : 1.36, 0.32, [0.33, 0.29, 0.44], coat); s.ball(0, 0.86, 0.66, [0.3, 0.34, 0.26], coat);
+      s.both(() => { if (!cow) s.ball(0.3, 1.05, 0.45, [0.2, 0.33, 0.27], coat); s.ball(0.2, 1.14, -0.72, [0.19, 0.24, 0.24], coat); });
     });
     s.bone(neckBend(1.05, 1.3), () => s.tube([[0, 1.18, 0.45], [0, 1.26, 0.72], [0, 1.28, 0.92]], [0.4, 0.33, 0.24], coat));
     s.bone(Q.head, () => {
@@ -36,6 +36,7 @@ export function bull(s: Pelt, v: number) {
     s.patch(() => {
       s.of(TILE.skin, () => { s.ball(0, 1.07, 1.45, [0.24, 0.115, 0.13], nose); [1, -1].forEach((k) => s.ball(k * 0.35, 1.34, 1.02, [0.08, 0.055, 0.07], nose)); });
       s.ball(0, 0.66, 0.1, [0.3, 0.12, 0.75], primary(1.25));
+      if (cow) s.of(TILE.skin, () => s.ball(0, 0.66, -0.5, [0.26, 0.16, 0.24], nose));
       if (v) {
         s.ball(0.32, 1.2, -0.42, [0.3, 0.27, 0.3], mark); s.ball(-0.36, 0.98, -0.05, [0.24, 0.32, 0.27], mark); s.ball(-0.1, 1.42, -0.62, [0.2, 0.2, 0.16], mark);
         s.ball(0, 1.36, 1.2, [0.075, 0.2, 0.2], mark); s.ball(0, 0.75, 0.78, [0.28, 0.34, 0.3], mark);
@@ -51,11 +52,12 @@ export function bull(s: Pelt, v: number) {
   s.bone(Q.head, () => {
     s.both(() => s.ball(0.07, 1.115, 1.474, [0.036, 0.03, 0.022], INK, { seg: 10 }));
     // A brass ring.
-    if (s.mid) s.tube(Array.from({ length: 13 }, (_, i): V3 => { const a = 0.5 + (i / 12) * (Math.PI * 2 - 1); return [Math.sin(a) * 0.064, 1.015 + Math.cos(a) * 0.064, 1.487]; }), 0.0135, metal(0xe9b949), { seg: 8 });
+    if (s.mid && !cow) s.tube(Array.from({ length: 13 }, (_, i): V3 => { const a = 0.5 + (i / 12) * (Math.PI * 2 - 1); return [Math.sin(a) * 0.064, 1.015 + Math.cos(a) * 0.064, 1.487]; }), 0.0135, metal(0xe9b949), { seg: 8 });
     // Horns: out to the sides, forwards and up, with rings at the root and dark tips.
     s.both(() => {
-      const horn: V3[] = [[0.16, 1.47, 0.95], [0.37, 1.51, 0.96], [0.52, 1.6, 1.06], [0.54, 1.79, 1.17]];
+      const horn: V3[] = cow ? [[0.16, 1.47, 0.95], [0.27, 1.5, 0.95], [0.33, 1.56, 0.99], [0.34, 1.64, 1.03]] : [[0.16, 1.47, 0.95], [0.37, 1.51, 0.96], [0.52, 1.6, 1.06], [0.54, 1.79, 1.17]];
       s.of(TILE.wood, () => s.tube(horn, [0.078, 0.066, 0.045, 0.02], 0xf0e6cf, { seg: 13, smooth: s.mid ? 12 : 5 }));
+      if (cow) return;
       s.tube([[0.548, 1.72, 1.135], [0.542, 1.79, 1.17], [0.525, 1.86, 1.195]], [0.031, 0.024, 0.004], 0x4b3f38, { seg: 11 });
       if (s.fine) for (const q of [0.2, 0.235, 0.27]) s.at(q, 1.473 + (q - 0.16) * 0.2, 0.953, () => s.lathe(0, 0, 0, [[0.068, -0.012], [0.08, 0], [0.068, 0.012]], 0xd9c9a6, { seg: 14, smooth: true }), { rz: Math.PI / 2 - 0.15 });
     });
@@ -67,7 +69,7 @@ export function bull(s: Pelt, v: number) {
     s.ball(-0.008, -0.006, 0.022, [0.03, 0.033, 0.017], { c: 0x3a211a, shine: 0.4 }, { seg: 12 });
     if (s.mid) s.ball(-0.018, 0.012, 0.036, [0.009, 0.01, 0.005], C.white, { seg: 7 });
     // Brows that mean it.
-    if (s.mid) s.at(0, 0.01, 0, () => s.ball(0, 0, 0, [0.066, 0.066, 0.042], primary(0.75), { seg: 14, to: 0.38 }), { rx: 0.5, rz: 0.4 });
+    if (s.mid && !cow) s.at(0, 0.01, 0, () => s.ball(0, 0, 0, [0.066, 0.066, 0.042], primary(0.75), { seg: 14, to: 0.38 }), { rx: 0.5, rz: 0.4 });
   }, { ry: 0.5 })));
   // Hooves, split in two.
   for (const { bone } of BULL_RIG.legs) s.bone(bone + 2, () => { const [x, , z] = BULL_RIG.joints[bone + 2].at; for (const k of s.mid ? [-1, 1] : [0]) s.at(x + k * 0.048, 0, z + 0.035, () => s.cyl(0, 0, 0, s.mid ? 0.064 : 0.11, s.mid ? 0.05 : 0.09, 0.115, { c: HOOF, shine: 0.25 }, { seg: 12, flat: 1.5, bevel: 0.015 }), { ry: k * 0.12 }); });

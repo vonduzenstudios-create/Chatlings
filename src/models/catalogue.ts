@@ -573,6 +573,8 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   boltbeard: { h: 1.15, walk: 0.75, run: 3.4 },
   prismowl: { h: 1.05, walk: 0.45, run: 1.6 },
   bull: { h: 1.85, walk: 1.3, run: 6 },
+  cow: { h: 1.64, walk: 0.8, run: 3.5 },
+  sheep: { h: 1.08, walk: 0.55, run: 3 },
 };
 
 /** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */

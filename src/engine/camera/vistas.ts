@@ -3,6 +3,7 @@ import { PLACE_NAMES, type Vec3 } from '../../shared';
 import { GROUNDS } from '../arena/venues';
 import { FARHAVEN, FARHAVEN_NAME } from '../sea/charts';
 import { SETTLEMENTS } from '../sim/country';
+import type { Landmark } from '../sim/places/landmarks';
 import { PLOTS, type Plot } from '../sim/plots';
 import { clearView, type Blocker } from '../sim/world';
 import { highAir } from '../view/sky';
@@ -29,7 +30,7 @@ const SMALLEST = 17;
 const LARGEST = 170;
 export const TOWN = 'The town';
 
-export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] = []): Sight[] {
+export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] = [], landmarks: readonly Landmark[] = []): Sight[] {
   const highest = (list: readonly Blocker[], x: number, y: number, z: number, w: number, d: number) =>
     list.reduce((top, b) => (b.x1 > x - w / 2 && b.x0 < x + w / 2 && b.z1 > z - d / 2 && b.z0 < z + d / 2 ? Math.max(top, b.h - y) : top), 3);
   const plots: Plot[] = Object.values(PLOTS);
@@ -43,6 +44,8 @@ export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] =
     ...homes.filter((g) => g.land && !g.place).map(({ title, x, y, z, size }) => ({ name: title, x, y, z, reach: 30 * size, top: 8 })),
     // The small towns and hamlets.
     ...SETTLEMENTS.filter((s) => s.name && s.y > 0).map(({ name, x, y, z, r, size }) => ({ name: name!, x, y, z, reach: r * 0.7, top: size === 3 ? 12 : 8 })),
+    // Ruins, stone circles and whatever else there is between them. The first of each kind.
+    ...landmarks.filter((l, i) => landmarks.findIndex((o) => o.id === l.id) === i).map(({ name, x, y, z, reach, top }) => ({ name, x, y, z, reach, top })),
     // The volcano and the highest of the peaks, from their feet to their tops.
     ...[{ ...VOLCANO, name: PLACE_NAMES.grumble }, { ...HORNS[0], name: PLACE_NAMES.brrrlands }].map(({ name, x, z, r, h }) => ({ name, x: WILDS.x + x, y: 12, z: WILDS.z + z, reach: r, top: h - 6 })),
     { name: FARHAVEN_NAME, x: FARHAVEN.x, y: 0, z: FARHAVEN.z, reach: FARHAVEN.r, top: 9 },
@@ -111,7 +114,7 @@ export class Vistas {
   readonly sights: readonly Sight[];
   private eye = new THREE.Vector3();
   private at = new THREE.Vector3();
-  constructor(private blockers: Blocker[], homes?: readonly Glade[]) { this.sights = sightsOf(blockers, homes); }
+  constructor(private blockers: Blocker[], homes?: readonly Glade[], landmarks?: readonly Landmark[]) { this.sights = sightsOf(blockers, homes, landmarks); }
 
   /** Is this course clear the whole way, with its subject in view? `view` is how many metres one can see. */
   private isOpen(course: Course, { x, y, z, top, reach }: Sight, across: boolean, view: number): boolean {

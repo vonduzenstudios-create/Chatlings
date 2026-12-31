@@ -13,6 +13,7 @@ import { birdClips, fourLegClips, type ClipSet } from './clips';
 import { Pelt } from './pelt';
 import { AnimalPose, solve, type Rig } from './rig';
 import { bull, BULL_RIG } from './bull';
+import { sheep, SHEEP_RIG } from './sheep';
 import * as magic from './magic';
 import * as magicBirds from './magicBirds';
 import { cat, CAT_RIG, chick, CHICK_RIG, dog, DOG_RIG, duck, DUCK_RIG, gull, GULL_RIG, hen, HEN_RIG, pigeon, PIGEON_RIG } from './shapes';
@@ -54,6 +55,9 @@ export const SPECIES: Record<AnimalKind, Species> = {
   scootrich: { hide: TILE.feather, grow: 1.8, rig: magicBirds.SCOOTRICH_RIG, build: magicBirds.scootrich, clips: birdClips({ ...ANIMALS.scootrich, k: 1.7, hip: 0.72, peck: 1.5, beats: 5, web: false, sit: 0.84 }), coats: [[0, 0x4a3f4c, 0xf0b0a0, 0xd9483b], [0, 0x9a6a44, 0xf3d0a8, 0x2f8f9f], [0, 0xd8c4a0, 0xe89a8a, 0x6a4fae]] },
   prismowl: { hide: TILE.feather, grow: 1.5, rig: magicBirds.PRISMOWL_RIG, build: magicBirds.prismowl, clips: birdClips({ ...ANIMALS.prismowl, k: 1.8, hip: 0.17, peck: 0.7, beats: 2.4, web: false, sit: 0.7 }), coats: [[0, 0x5a4a8a, 0xc6b9e8, 0x8fe8ff], [0, 0x3f4a5f, 0xb9c6d8, 0xf29af0], [0, 0x8a5a6f, 0xf0d0d8, 0xa6f2b0]] },
   bull: { grow: 3.4, rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.bull, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.5, calm: true }), coats: [[0, 0x4a2f28, 0x2b1d1c, 0], [0, 0x2f2a30, 0x1c191e, 0], [1, 0x8a4b2c, 0xf0e4d0, 0], [0, 0xa86a3e, 0x6a3d26, 0], [1, 0x35303a, 0xf3ece0, 0], [0, 0xd9c3a0, 0xa88d6a, 0]] },
+  // Out in the country. A cow is a bull with patches and nothing to prove.
+  cow: { grow: 3.4, rig: BULL_RIG, build: bull, clips: fourLegClips({ ...ANIMALS.cow, k: 2.1, top: 0.74, feline: false, fun: 'butt', wags: 0.4, calm: true }), coats: [[2, 0xf3ece0, 0x2f2a30, 0], [2, 0xf0e4d0, 0x8a4b2c, 0], [2, 0xb9743f, 0xf3e6d2, 0], [2, 0x35303a, 0xf3ece0, 0]] },
+  sheep: { grow: 2, rig: SHEEP_RIG, build: sheep, clips: fourLegClips({ ...ANIMALS.sheep, k: 1.1, top: 0.44, feline: false, fun: 'butt', wags: 0.4, calm: true }), coats: [[0, 0xf6f1e6, 0x3a3336, 0], [0, 0xefe6d4, 0xe8d5bd, 0], [0, 0xf6f1e6, 0x3a3336, 0], [1, 0xf4ead8, 0x4a3f3c, 0], [0, 0x5b4d47, 0x2f292b, 0]] },
 };
 
 /** Frames per second that clips are kept at. The shader blends between them, so slow ones need fewer. */
@@ -94,7 +98,7 @@ export function buildAnimal(kind: AnimalKind, variant: number, lod: Lod): THREE.
 /** Distances at which simpler shapes are good enough, and where animals are too small to see. Farther ones cast no shadow. */
 const CLOSE = 8, STREET = 26, SHADOWS = 45, GONE = 120;
 /** Big ones can be seen from farther away. */
-const BIG: Partial<Record<AnimalKind, number>> = { bull: 2.4, thornbuck: 1.6, auroryx: 1.7, scootrich: 1.6, toastwyrm: 1.6, grizzicle: 1.5, shiveryak: 1.5, murkmaw: 1.4 };
+const BIG: Partial<Record<AnimalKind, number>> = { bull: 2.4, cow: 2.4, sheep: 1.5, thornbuck: 1.6, auroryx: 1.7, scootrich: 1.6, toastwyrm: 1.6, grizzicle: 1.5, shiveryak: 1.5, murkmaw: 1.4 };
 
 interface Animal { kind: AnimalKind; size: number; visible: boolean; variant: number; clip: AnimalClip; time: number; speed: number; old: { clip: AnimalClip; time: number; speed: number } | null; fade: number; fadeLeft: number }
 

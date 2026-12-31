@@ -103,6 +103,12 @@ const moo = (r: Rng) => {
   return layer(long + 0.3, [mouth(add(tone(long, (t) => hz * (0.88 + 0.32 * Math.sin((t / long) ** 0.7 * Math.PI)), (t) => swell(t, -0.06, long) * rough(t), buzz), shape(noise(long, r), (t) => swell(t, 0, long) * 0.12)), 300, 760), 0, 1.5]);
 };
 
+/** Shakes from beginning to end, and sounds a little offended. */
+const baa = (r: Rng) => {
+  const long = 0.7 + r() * 0.5, hz = 300 + r() * 90, shake = 7.5 + r() * 2;
+  return layer(long + 0.2, [mouth(tone(long, (t) => hz * (1.06 - 0.16 * (t / long)) * (1 + 0.035 * Math.sin(t * TAU * shake)), (t) => swell(t, -0.05, long) * (0.62 + 0.38 * Math.sin(t * TAU * shake)), buzz), 720, 1900), 0, 1.2]);
+};
+
 const rabbit = (r: Rng) => layer(0.4, ...[0, 0.11].map((at): [Sound, number, number] => [tone(0.07, (t) => 1500 + r() * 6 + 700 * (t / 0.07), (t) => swell(t, 0, 0.07)), at, 0.45]));
 
 export const ANIMAL_SOUNDS = {
@@ -121,6 +127,7 @@ export const ANIMAL_SOUNDS = {
   cub: { versions: 3, make: cub },
   whinny: { versions: 2, make: whinny },
   moo: { versions: 4, make: moo },
+  baa: { versions: 5, make: baa },
   /** Down the nose, before it runs. */
   snort: { versions: 3, make: (r) => layer(0.7, [mouth(shape(noise(0.45, r), (t) => swell(t, -0.02, 0.45) * (0.7 + 0.3 * Math.sin(t * TAU * 28))), 500, 1500), 0, 1.3]) },
   rabbit: { versions: 3, make: rabbit },

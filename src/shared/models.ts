@@ -218,7 +218,7 @@ export interface Models {
 }
 
 export type AnimalKind = 'cat' | 'dog' | 'chicken' | 'chick' | 'duck' | 'duckling' | 'pigeon' | 'gull'
-  | 'bull' | MobKind;
+  | 'bull' | 'cow' | 'sheep' | MobKind;
 /** `play` is what each kind does for fun: a cat washes, a dog wags and barks, a bird shakes its feathers. A bull butts whoever is in front of it, and mobs butt, beg or rear. The last three are for mob battles: waiting for a turn, taking a blow, and lying there with nothing left to give. */
 export type AnimalClip = 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'eat' | 'play' | 'fly' | 'glide' | 'swim' | 'guard' | 'flinch' | 'faint';
 

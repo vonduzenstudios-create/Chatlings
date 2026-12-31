@@ -29,6 +29,7 @@ import { underLift } from '../lift/line';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildCoastline } from './places/coastline';
+import { buildLandmarks, type Landmark } from './places/landmarks';
 import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
 import { buildLaughGlades, isleBlockers } from './places/laughGlades';
@@ -91,6 +92,8 @@ export interface World {
   tracks: Track[];
   /** Where magic creatures live, on the mainland and on the islands. */
   glades: Glade[];
+  /** Ruins, stone circles and other things to come across out in the country. */
+  landmarks: Landmark[];
   blockers: Blocker[];
 }
 
@@ -650,6 +653,7 @@ export function makeWorld(seed = 7): World {
   const glades: Glade[] = [], wild = { put, node, link, tracks, spots, nodes, trees, placements, glades };
   buildWildCorners(wild);
   buildHomes(wild, spots.square[0].node);
+  const landmarks = buildLandmarks({ placements, tracks, glades });
   buildCoastline({ placements, tracks, glades });
 
   buildWilds(wild);
@@ -663,7 +667,7 @@ export function makeWorld(seed = 7): World {
   const lake = buildLaughGlades(wild);
   fly('laugh', roost, lake);
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
 
 const LIGHT = sheet('lighthouse');

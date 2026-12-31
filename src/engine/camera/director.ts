@@ -29,6 +29,7 @@ import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
+import type { Landmark } from '../sim/places/landmarks';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
 import { ElbowRoom } from './elbowRoom';
@@ -227,13 +228,13 @@ export class Director {
   private status: TownStatus;
   private trees: readonly TreePlan[];
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; glades?: readonly Glade[] }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; landmarks?: readonly Landmark[]; glades?: readonly Glade[] }) {
     this.trees = opts.trees ?? [];
     this.all = blockers;
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
-    this.vistas = new Vistas(blockers, opts.glades);
+    this.vistas = new Vistas(blockers, opts.glades, opts.landmarks);
   }
 
   get mainCamera() { return this.ops[MAIN].camera; }
