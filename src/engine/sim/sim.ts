@@ -55,6 +55,7 @@ import { ON_RAY, ON_TRAIN, Riders } from './riders';
 import { Forge } from './smithing';
 import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
+import { Stands } from './stands';
 import { Ticker } from './ticker';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { trainNear } from './transit';
@@ -185,6 +186,8 @@ export class Sim {
   /** Those who died in an event, on their way back. */
   readonly afterlife: Afterlife;
   readonly projects: Projects;
+  /** Players who are away from chat, watching an event. */
+  readonly stands = new Stands(this.characters);
   private diggings: Diggings;
   /** Who won what in the latest event. The arena fills it from the bottom up, and `at` is when it was complete. */
   private outcome: EventResults & { at: number } = { event: '', medals: [], brackets: [], at: -Infinity };
@@ -480,6 +483,7 @@ export class Sim {
     c.awakeUntil = this.time + AWAKE_FOR;
     if (c.asleep) {
       c.asleep = false;
+      this.stands.leave(c);
       if (c.activity === 'home') this.choose(c);
     }
     if (m.command === 'home' && this.night) {
@@ -547,6 +551,7 @@ export class Sim {
     this.time += dt;
     this.mindTheHour();
     this.runSchedule();
+    this.stands.step(this.schedule.open, this.time);
     this.lookOutside();
     if (this.arena.step(dt) || this.games.step(dt)) this.schedule.open!.end = this.time;
     this.brawls.step(dt);
@@ -2154,6 +2159,7 @@ export class Sim {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.game) return c.game.doing;
     if (c.fallen) return 'coming back to life at the clinic';
+    if (this.stands.of(c)) return this.stands.describe();
     if (c.voyage) return this.sea.describe(c.voyage);
     if (c.brawl) return this.brawls.describe(c.brawl);
     if (c.show) return `showing off ${oneOf(item(c.show.item))}`;

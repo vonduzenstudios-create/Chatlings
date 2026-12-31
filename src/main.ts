@@ -29,6 +29,11 @@ function localTown(): Source {
   // ?event=derby, or the id of any other event: people start to gather for it right away.
   const event = query.get('event');
   if (event) town.sim.schedule.bringForward(event, town.sim.time + 1);
+  // &away=40 adds players who haven't been in chat for a while, to fill the stands of an event.
+  for (let i = 0; i < (Number(query.get('away')) || 0); i++) {
+    const c = town.sim.hear({ userId: `away:${i}`, name: `AwayViewer${i + 1}`, color: null, command: 'birth' });
+    if (c) town.sim.sendAway(c);
+  }
   void chat.start();
   // For trying things from the browser console: town.say('Dan', '!birth')
   Object.assign(testing, { sim: town.sim, say, visit: (want: Parameters<LocalTown['visit']>[0]) => town.visit(want) });

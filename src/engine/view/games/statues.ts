@@ -6,7 +6,7 @@ import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { COLLAR, headAt, turnAt, type HeadPose, type StatuesFacts, type Visit } from '../../games/statues/gaze';
 import { CROW_FLIES } from '../../games/statues/statues';
-import { GIANT, pewSeats, POST } from '../../sim/crowField';
+import { GIANT, POST } from '../../sim/crowField';
 import type { Audience } from '../audience';
 import { CathedralLight, CROW_SIZE, Flock } from './cathedral';
 import { Bits } from './cheese';
@@ -40,13 +40,11 @@ export class StatuesView implements GameView {
   private crows = PERCHES.map((_, i) => new Crow(i));
   private light = new CathedralLight();
   private flock = new Flock();
-  private stands: number[];
   private bits = new Bits(new THREE.BoxGeometry(0.2, 0.2, 3.2));
   private poses = new Map<number, Person['pose']>();
   private aim = new THREE.Vector3();
 
   constructor(private audience: Audience) {
-    this.stands = ([-1, 1] as const).map((side) => audience.add(pewSeats(side), { full: 0.86, seed: 40 + side }));
     const { body, head, hat } = this.parts;
     body.scale.setScalar(GIANT);
     this.head.scale.setScalar(GIANT);
@@ -89,15 +87,12 @@ export class StatuesView implements GameView {
 
   /** The people in the pews play along: they don't move either while it looks. */
   private watch(game: GameStatus | null, facts: StatuesFacts | null, time: number) {
-    const { audience, stands } = this, won = game?.stage === 'won';
+    const { audience } = this, won = game?.stage === 'won';
     const looks = !!facts && !won && turnAt(facts.turns, time) > 0.45;
     // The closer they get, the harder it is to sit still.
     const mood = !game ? 0.05 : won ? 1 : !facts ? 0.2 : game.part === 'dash' ? 0.95 : 0.25 + 0.4 * Math.max(0, 1 - facts.toGo / 45);
-    for (const stand of stands) {
-      audience.fill(stand, game ? 1 : 0);
-      audience.cheer(stand, mood);
-      audience.freeze(stand, looks);
-    }
+    audience.cheer('cathedral', mood);
+    audience.freeze('cathedral', looks);
   }
 
   private pose(h: HeadPose) {

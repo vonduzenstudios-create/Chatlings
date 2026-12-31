@@ -4,7 +4,7 @@ import type { Person } from '../../feed';
 import {
   AT_REST, BALL, ballAt, BOUNCERS, bridgeRoll, clockAt, DECK, fishAngle, FISH, gapAt, inWorld, LANES, laneAt, malletAngle, MALLETS, nearestLane, openFor, SLOPE, TOP, type Clock, type GauntletFacts,
 } from '../../games/gauntlet/course';
-import { ducklings, seatsIn, SIDES, STANDS, WHEEL, wheelAngle } from '../../games/gauntlet/fortress';
+import { SIDES, WHEEL, wheelAngle } from '../../games/gauntlet/fortress';
 import { BELL } from '../../games/gauntlet/gauntlet';
 import type { GameStatus } from '../../games/game';
 import type { Celebration } from '../celebration';
@@ -14,7 +14,7 @@ import { ballShape, barrierShape, bellShape, bouncerShape, bridgeShape, butterSh
 import { Octopus } from './octopus';
 import { Puffs } from './puffs';
 
-/** The obstacle course at Wallop Bay, with the octopus and the full stands of the Sea Fortress round it. All of it is there all the time, and only runs during the event. The castle itself is part of the town plan: sim/places/gauntlet.ts. */
+/** The obstacle course at Wallop Bay, with the octopus of the Sea Fortress round it. All of it is there all the time, and only runs during the event. The castle itself is part of the town plan: sim/places/gauntlet.ts. */
 
 const BALLS = 16;
 /** Metres from which the smaller parts can be seen. */
@@ -46,7 +46,6 @@ export class GauntletView implements GameView {
   private closed = 0;
   private wheels = this.many(wheelShape(), 2);
   private octopus = new Octopus();
-  private stands: number[];
   /** How much there has been to see lately, from 0 to 1. */
   private thrill = 0;
   private leader = new THREE.Vector3();
@@ -77,8 +76,6 @@ export class GauntletView implements GameView {
     // Splashes are in world coordinates.
     this.object.add(this.course, this.puffs.object);
     FLAGS.forEach(({ color }, i) => this.flags.setColorAt(i, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.08)));
-    const ducks = ducklings();
-    this.stands = SIDES.map((side) => audience.add([...STANDS.filter((q) => q.side === side).flatMap(seatsIn), ...ducks.filter((q) => (q.x - x) * side > 0)], { full: 0.86, seed: 5 + side }));
     this.machinery(AT_REST, 0, null);
     this.hold(0);
     this.squash(0, []);
@@ -122,14 +119,11 @@ export class GauntletView implements GameView {
 
   /** Everybody who only looks on: the people in the stands, and the octopus. */
   private watch(dt: number, time: number, game: GameStatus | null, f: GauntletFacts | null, people: readonly Person[], night: number) {
-    const { audience, stands, leader } = this, won = f?.wonAt ?? null, first = f && people[f.front[0]], { x, z } = this.course.position;
+    const { audience, leader } = this, won = f?.wonAt ?? null, first = f && people[f.front[0]], { x, z } = this.course.position;
     this.thrill = Math.max(0, this.thrill - dt / 3.5);
     if (f) for (const h of f.hits) if (h.at > this.hitAt && time - h.at < 1) this.thrill = Math.min(0.75, this.thrill + 0.12);
     const mood = !game ? 0.05 : !f ? 0.18 : won !== null ? 1 : Math.max(time < f.goAt ? 0.45 : f.lead > 83 ? 0.55 : 0.3, this.thrill, time - f.goAt < 4 && time > f.goAt ? 0.85 : 0);
-    for (const stand of stands) {
-      audience.fill(stand, game ? 1 : 0);
-      audience.cheer(stand, mood);
-    }
+    audience.cheer('fortress', mood);
     const up = !!f && f.players !== undefined && time > f.wakesAt;
     // Before the start it looks at all of them.
     if (first && time > f!.goAt) leader.set(first.x - x, first.y + 1, first.z - z);

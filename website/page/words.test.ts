@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { viewOf } from '../shared/api';
 import { DemoTown } from '../shared/demoTown';
 import { later } from './backend/online';
-import { awakeLine, born, commandFor, doing, foldDiary, gathered, mealLine, minutesLeft, timeLeft, names, packLine, packShown, pastime, portrait, toolLines } from './words';
+import { awakeLine, born, commandFor, doing, foldDiary, gathered, inBed, mealLine, minutesLeft, timeLeft, names, packLine, packShown, pastime, portrait, toolLines } from './words';
 
 const town = new DemoTown();
 const jorm = viewOf(town, 'demo-jorm')!;
 const kiki = viewOf(town, 'demo-kiki')!;
 
 describe('words on the page', () => {
+  it('shows somebody in the stands up and about, although their player is away', () => {
+    const c = { ...jorm, asleep: true, now: 'is watching the bull run from the stands' };
+    expect([doing(c), pastime(c).clip, inBed(c)]).toEqual(['Watching the bull run from the stands', 'cheer', false]);
+    expect(awakeLine(c, true)).toBe('Any message you type in chat brings them back to town.');
+  });
+
   it('describes what someone is doing', () => {
     expect(doing({ ...jorm, now: 'is fishing off the pier' })).toBe('Fishing off the pier');
     expect(doing({ ...jorm, now: 'has gone missing' })).toBe('Jorm has gone missing');

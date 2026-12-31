@@ -41,7 +41,7 @@ export const DUCKS: { s: number; u: number; yaw: number }[] = [
 export const DUCK_SEATS = [-0.34, 0.34].map((x) => ({ x, y: 0.12, z: -0.35 }));
 export const ducklings = (): Seat[] => DUCKS.flatMap(({ s, u, yaw }) => DUCK_SEATS.map(({ x, y, z }) => {
   const at = inWorld(s, u);
-  return { x: at.x + x * Math.cos(yaw) + z * Math.sin(yaw), y: SEA + y, z: at.z - x * Math.sin(yaw) + z * Math.cos(yaw), yaw, along: 0 };
+  return { x: at.x + x * Math.cos(yaw) + z * Math.sin(yaw), y: SEA + y, z: at.z - x * Math.sin(yaw) + z * Math.cos(yaw), yaw };
 }));
 
 /** The big wheel on an engine tower, and the small ones on its axles, in radians. */

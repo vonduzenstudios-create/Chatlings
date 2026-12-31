@@ -7,10 +7,9 @@ import { noGear, type Clip, type Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { cartAt, stepAt, type CookoffFacts } from '../../games/cookoff/gaze';
-import { KITCHEN, LOW, PASS, passAngle, polar, POT, SLICE } from '../../games/cookoff/kitchen';
+import { KITCHEN, PASS, passAngle, polar } from '../../games/cookoff/kitchen';
 import { OPENING } from '../../games/cookoff/cookoff';
 import { TEAMS } from '../../games/paintball/field';
-import { arcSeats } from '../../sim/seats';
 import type { Audience } from '../audience';
 import { Bits } from './cheese';
 import { ChefView } from './gorgon';
@@ -65,7 +64,6 @@ export class CookoffView implements GameView {
   private landed: number[] = [];
   private carts: THREE.InstancedMesh;
   private porters: { index: number; clip: Clip | '' }[];
-  private stands: number[];
   private rubble = new Bits();
   private crumbs = new Bits(new THREE.BoxGeometry(1, 0.4, 1));
   private stones = new Map<number, number>();
@@ -91,9 +89,6 @@ export class CookoffView implements GameView {
       models.crowd.setVisible(index, false);
       return { index, clip: '' };
     });
-    // Four stands, from the way in round to the other side of it.
-    const from = (LOW + 0.5) * SLICE + 0.03, to = Math.PI * 2 - from, { stands } = POT;
-    this.stands = [0, 1, 2, 3].map((i) => audience.add(arcSeats({ x, z, ...stands, r: stands.r + 0.55, from: from + ((to - from) * i) / 4, to: from + ((to - from) * (i + 1)) / 4, apart: 0.82 }), { full: 0.8, seed: 70 + i }));
     this.object.add(this.chef.object, this.lid, ...this.counters, ...this.plates, this.carts, this.rubble.mesh, this.crumbs.mesh);
   }
 
@@ -198,10 +193,7 @@ export class CookoffView implements GameView {
     const won = game?.stage === 'won', hot = facts?.glares.some((g) => time >= g.hit && time < g.until);
     const wanted = !game ? 0.05 : won ? 1 : !facts || time < facts.began + OPENING.lid ? 0.35 : time < facts.cook ? 0.85 : hot ? 0.7 : game.part === 'rush' ? 0.8 : 0.35;
     this.mood += (wanted - this.mood) * Math.min(1, dt * 2);
-    for (const s of this.stands) {
-      this.audience.fill(s, game ? 1 : 0);
-      this.audience.cheer(s, this.mood);
-    }
+    this.audience.cheer('kitchen', this.mood);
     // At the end the whole place throws crumbs.
     if (won && Math.random() < dt * 9) { const p = polar(4 + Math.random() * 22, Math.random() * 6.3); this.crumbs.throw(p.x, 3, p.z, 5, 6, CRUMBS); }
   }

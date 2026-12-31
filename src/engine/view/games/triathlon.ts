@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import type { Field, Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { DECK, FROM, inHeap, rackAt, RACK_ROOM, STAND, TAIL, tailAt, WHALE, type TriathlonFacts } from '../../games/triathlon/course';
-import { rowSeats } from '../../sim/seats';
+import { DECK, FROM, inHeap, rackAt, RACK_ROOM, TAIL, tailAt, WHALE, type TriathlonFacts } from '../../games/triathlon/course';
 import type { Audience } from '../audience';
 import { hostInStadium, type StadiumEvent } from '../stadium';
 import type { GameView } from './index';
@@ -57,23 +56,20 @@ export class TriathlonView implements GameView {
   private bikes = new Map<number, Bike>();
   /** Who was in the air, and who was in the water. */
   private were = new Map<number, string>();
-  private stand: number;
 
   constructor(models: Models, private audience: Audience) {
     this.field = models.field;
     this.tail = this.field.add('whale_tail', { x: ROOT.x, y: ROOT.y, z: WHALE.z, yaw: -Math.PI / 2, tilt: UPRIGHT });
     this.object.add(this.puffs.object);
-    this.stand = audience.add(rowSeats({ x: STAND.x, z: STAND.z, yaw: -Math.PI / 2, wide: STAND.wide - 0.6, y: STAND.y, rows: STAND.rows, rise: STAND.rise, deep: STAND.deep }), { full: 0.92, seed: 77 });
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     this.whale(time);
     this.puffs.update(time, night);
     const facts = game?.facts as TriathlonFacts | null | undefined;
-    this.audience.fill(this.stand, game && game.stage !== 'won' ? 1 : 0.05);
     let mood = game ? 0.2 : 0.04;
     if (facts) mood = time < facts.goAt ? 0.4 : facts.blow && time - facts.blow.at < 3 ? 1 : Math.max(0.2, 0.9 - (time - facts.goAt) / 60);
-    this.audience.cheer(this.stand, mood);
+    this.audience.cheer('whalebay', mood);
     hostInStadium(game && atTheFinish(time, game, people));
     if (!game) {
       for (const b of this.bikes.values()) this.field.remove(b.handle);

@@ -1326,23 +1326,24 @@ export class Director {
   private point = new THREE.Vector3();
 
   private tag(op: Operator, p: Person): NameTag | null {
-    const v = this.point.set(p.x, p.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), p.z).project(op.camera);
+    const at = p.stall ?? p;
+    const v = this.point.set(at.x, at.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), at.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
-    if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !p.visible || (p.fade && goneAt(p.fade, this.feed.time) > 0.5)) return null;
+    if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !(p.visible || p.stall) || (p.fade && goneAt(p.fade, this.feed.time) > 0.5)) return null;
     return { id: p.id, name: p.name, player: p.player, color: p.color, level: p.level, x, y };
   }
 
-  /** Whoever is out of the tomato fight comes after everybody who is still in it. */
+  /** Whoever is out of the tomato fight comes after everybody who is still in it, and so does whoever only watches an event. */
   private chooseTags(op: Operator, which: number): number[] {
     const { shot, pose, camera, tagged } = op;
     const subjects = shot!.subjects;
     const near: { p: Person; order: number }[] = [];
     for (const p of this.feed.people) {
-      if (!p.visible) continue;
-      const main = subjects.includes(p.id);
-      const d = Math.hypot(p.x - pose.eye.x, p.y - pose.eye.y, p.z - pose.eye.z);
+      if (!p.visible && !p.stall) continue;
+      const main = subjects.includes(p.id), at = p.stall ?? p;
+      const d = Math.hypot(at.x - pose.eye.x, at.y - pose.eye.y, at.z - pose.eye.z);
       if (!main && (d > shot!.tagRange || (shot!.kind === 'city' && !p.player))) continue;
-      near.push({ p, order: (main ? 0 : p.player ? 1000 : 2000) + (p.pose === 'slump' ? 1500 : 0) + d - (tagged.includes(p.id) ? 6 : 0) });
+      near.push({ p, order: (main ? 0 : p.player ? 1000 : 2000) + (p.pose === 'slump' ? 1500 : 0) + (p.stall ? 500 : 0) + d - (tagged.includes(p.id) ? 6 : 0) });
     }
     near.sort((a, b) => a.order - b.order);
     const boxes: { x: number; y: number; w: number }[] = [];
@@ -1357,13 +1358,16 @@ export class Director {
       if (fadedBy(clearing, camera, p) > 0.5) continue;
       const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
-      if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, { x: p.x, y: p.y + 1.7, z: p.z })) continue;
+      if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, headOf(p))) continue;
       boxes.push({ x: t.x, y: t.y, w });
       chosen.push(p.id);
     }
     return chosen;
   }
 }
+
+/** What has to be in sight for a name. The stands themselves count as walls, so for people in them it is the air in front of their heads. */
+const headOf = ({ x, y, z, stall }: Person) => (stall ? { x: stall.x + Math.sin(stall.yaw) * 3.5, y: stall.y + 2.2, z: stall.z + Math.cos(stall.yaw) * 3.5 } : { x, y: y + 1.7, z });
 
 /** Fights with players in them come first, then those with the biggest crowd. */
 const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;

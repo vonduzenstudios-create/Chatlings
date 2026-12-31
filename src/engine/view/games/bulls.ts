@@ -4,7 +4,7 @@ import { ANIMALS } from '../../../models/catalogue';
 import type { Person, Pose } from '../../feed';
 import type { BullFacts } from '../../games/bulls/bullRun';
 import { BULLS, bullAt, FLOWERS, herdAt, LOOP, onRoute, PEN, RING_GATE, STOPS } from '../../games/bulls/herd';
-import { GATEHOUSE, inRing, RING, ringSeats } from '../../games/bulls/ring';
+import { GATEHOUSE, inRing, RING } from '../../games/bulls/ring';
 import type { GameStatus } from '../../games/game';
 import { STREETS } from '../../sim/streets';
 import { grazing } from '../../sim/pasture';
@@ -35,14 +35,12 @@ export class BullsView implements GameView {
   private flowers: number[] = [];
   private gate: number[] = [];
   private shown = false;
-  private stands: number[];
   /** Seconds that the ring still goes wild for somebody, and who that was for. */
   private wild = 0;
   private seen = 0;
   private snorts = 0;
 
   constructor(private models: Models, private audience: Audience) {
-    this.stands = ringSeats().map((seats, i) => audience.add(seats, { full: 0.9, colors: ['#c8402c', '#f2bb3f', '#f6e7c6', '#d9693b'], seed: 40 + i }));
     this.object.add(this.puffs.object);
     this.bulls = BULLS.map((_, i) => {
       const handle = models.animals.add('bull', i);
@@ -98,19 +96,18 @@ export class BullsView implements GameView {
 
   /** The people in the stands. They hear the herd long before it is there, and each quarter of the ring gets up as it comes past. */
   private crowd(dt: number, time: number, game: GameStatus | null) {
-    const { audience, stands } = this, facts = game?.facts as BullFacts | null | undefined;
-    for (const stand of stands) audience.fill(stand, game && game.stage !== 'won' ? 1 : 0);
-    if (!facts) { for (const stand of stands) audience.cheer(stand, game ? 0.12 : 0); this.seen = 0; return; }
+    const { audience } = this, facts = game?.facts as BullFacts | null | undefined;
+    if (!facts) { for (let i = 0; i < 4; i++) audience.cheer('bullring', game ? 0.12 : 0, i); this.seen = 0; return; }
     const out = facts.tossed.length + (facts.winner === null ? 0 : 50), herd = herdAt(facts.legs, time).s;
     if (out > this.seen && herd > RING_GATE - 10) this.wild = facts.winner === null ? 2.2 : 9;
     this.seen = out;
     this.wild = Math.max(0, this.wild - dt);
     const near = Math.min(1, Math.max(0, (herd - RING_GATE + 90) / 80)), p = onRoute(herd + 2, 0);
-    stands.forEach((stand, i) => {
+    for (let i = 0; i < 4; i++) {
       // Where the middle of this quarter is, seen from the middle of the ring.
-      const a = RING.gate + 0.36 + ((i + 0.5) / stands.length) * (Math.PI * 2 - 0.72), side = herd > LOOP - 12 ? Math.max(0, Math.cos(Math.atan2(p.x - RING.x, p.z - RING.z) - a)) : 0;
-      audience.cheer(stand, this.wild > 0 ? 1 : 0.15 + near * 0.4 + side * 0.45);
-    });
+      const a = RING.gate + 0.36 + ((i + 0.5) / 4) * (Math.PI * 2 - 0.72), side = herd > LOOP - 12 ? Math.max(0, Math.cos(Math.atan2(p.x - RING.x, p.z - RING.z) - a)) : 0;
+      audience.cheer('bullring', this.wild > 0 ? 1 : 0.15 + near * 0.4 + side * 0.45, i);
+    }
   }
 
   /** Every now and then the giant on the gate breathes out. */
