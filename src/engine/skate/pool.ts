@@ -1,14 +1,18 @@
+import { sheet } from '../sim/atlas';
+
 /**
  * The Deep End: a giant drained seaside pool that skaters have taken over, in the sea south of Saltmere. It is one round
  * bowl with a plughole in the middle, a deck round its rim, and a diving tower in the west with a ramp down into the pool.
  *
  * Places in the bowl are given as the angle `a` round its middle (0 is +z, a quarter turn is +x) and `q`: metres from the
  * middle along the tiles, over the floor and up the wall. Past `LIP` it goes on straight up into the air. That way skaters
- * can be moved as if the bowl were flat. No three.js and no other imports in here, because the town plan needs it.
+ * can be moved as if the bowl were flat. No three.js and no other imports in here but the atlas, because the town plan needs it.
  */
 
+const ON = sheet('deepend');
+
 export const POOL = {
-  x: -312, z: 114,
+  x: ON.x(-312), z: ON.z(114),
   /** Height of the rim and the deck round it. */
   rim: 10,
   /** From the middle to the rim, and the round bend between floor and rim, which ends upright. */
@@ -75,8 +79,8 @@ const OVER = 0.7;
 
 // --- Round the rim ----------------------------------------------------------
 
-/** The stairs go up from the coast road in the north. */
-export const STAIRS = { half: 7, foot: 48, top: POOL.z - POOL.deck + 1.4 };
+/** The stairs go up from the road in the north. */
+export const STAIRS = { half: 7, foot: ON.z(48), top: POOL.z - POOL.deck + 1.4 };
 /** The tower stands in the west, and the giant tap in the south. People keep clear of both. */
 export const TOWER_A = -Math.PI / 2, TAP_A = 0;
 const FREE: [middle: number, half: number][] = [[TOWER_A, 0.2], [TAP_A, 0.13]];
@@ -88,7 +92,7 @@ export function deckY(x: number, z: number): number {
 }
 
 /** The paved part between the road and the pool. */
-export const FORECOURT = { x0: -366, x1: -254, z0: 46.4, z1: 74, y: 0.3 };
+export const FORECOURT = { x0: ON.x(-366), x1: ON.x(-254), z0: ON.z(46.4), z1: ON.z(74), y: 0.3 };
 
 /** Places for everybody round the rim, looking into the bowl. The first are in the north-east, in a small group, and later ones fill the rest. */
 const ROWS = 4, APART = 0.92, FIRST = POOL.r + 1.15, DEEP = 0.95;
@@ -122,14 +126,14 @@ export function upTo(a: number, inside = false): At[] {
 // --- Down the plughole ------------------------------------------------------
 
 /** Whoever goes down the plughole comes out of the overflow in the north-east, and lands in the paddling pool, which is full of foam. */
-export const FOAM = { x: -268.5, z: 60.5, r: 10.5, y: 0.9 };
+export const FOAM = { x: ON.x(-268.5), z: ON.z(60.5), r: 10.5, y: 0.9 };
 const OUT_A = angleOf(FOAM.x, FOAM.z);
 /** The mouth of the pipe. */
 export const SPOUT = { a: OUT_A, ...round(OUT_A, POOL.wall + 2.2, 7.2), r: 2.1 };
 /** Seconds inside the pipes, and in the air after them. */
 export const PIPES = 2.2, SPAT = 1.35;
 /** Where they climb out of the foam, on the way to the stairs. */
-export const LANDS = { x: FOAM.x - FOAM.r - 1.6, y: FORECOURT.y, z: 53 };
+export const LANDS = { x: FOAM.x - FOAM.r - 1.6, y: FORECOURT.y, z: ON.z(53) };
 
 // --- The flood --------------------------------------------------------------
 

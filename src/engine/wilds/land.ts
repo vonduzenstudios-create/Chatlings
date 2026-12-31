@@ -1,7 +1,9 @@
+import { sheet } from '../sim/atlas';
 import type { PlaceId } from '../../shared/layout';
 import type { BiomeId } from '../../shared/mobs';
 import { royaleHeight } from '../arena/royale/land';
 import { makeRng, between } from '../sim/rng';
+import { offCoast } from '../sim/coast';
 import { shoreOf } from '../sim/shores';
 
 /**
@@ -46,19 +48,20 @@ export const GLADES: readonly Glade[] = MIDDLES.flatMap(([biome, a], i) => ([[96
 }));
 /** Glades, near ones first, of a landscape. */
 export const gladesOf = (biome: BiomeId) => GLADES.filter((g) => g.biome === biome);
+const MINE = sheet('mine'), LAUGH = sheet('laugh');
 /** Wild corners of the mainland, where some of the same creatures live. Nobody has to fly to get there. What grows round them is in sim/places/wildCorners.ts. */
 export const WILD_CORNERS: readonly Glade[] = [
   { id: GLADES.length, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest' },
-  { id: GLADES.length + 1, biome: 'hollow', x: 113, z: -185, y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine' },
+  { id: GLADES.length + 1, biome: 'hollow', x: MINE.x(113), z: MINE.z(-185), y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine' },
 ];
 /** Open places on Last Laugh Island, for when nobody fights there. The same everywhere as in the Wilds, except that nothing was built. */
 export const ISLE_GLADES: readonly Glade[] = ([
   ['sizzle', -692, 444, 'the Red Ravines', 'The Red Ravines'], ['brrrlands', -600, 396, 'Coldshoulder', 'Coldshoulder'], ['mumblewood', -500, 500, 'Tanglewood', 'Tanglewood'],
   ['grumble', -932, 344, 'the Embers', 'The Embers'], ['gloop', -920, 388, 'the Glum Marsh', 'The Glum Marsh'],
-] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x, z, y: royaleHeight(x, z), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
+] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x: LAUGH.x(x), z: LAUGH.z(z), y: royaleHeight(LAUGH.x(x), LAUGH.z(z)), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
 export const EVERY_GLADE: readonly Glade[] = [...GLADES, ...WILD_CORNERS, ...ISLE_GLADES];
 /** Is this on Last Laugh Island, or in the sea around it? */
-export const onLaughIsland = (x: number, z: number) => x < -380 && z > 190;
+export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && z > LAUGH.z(190);
 
 /** Three mountains that nobody climbs. They can be seen from the camp, and from the rays. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });
@@ -236,5 +239,5 @@ export function wildsHeight(x: number, z: number): number {
   return a < b ? h00 + (h01 - h00) * b + (h11 - h01) * a : h00 + (h10 - h00) * a + (h11 - h10) * b;
 }
 
-/** Is somebody out here, rather than at home? The mainland has an arm that reaches as far north, but further west. */
-export const inWilds = (x: number, z: number) => z < -470 && x > -440;
+/** Is somebody out here, rather than at home? The mainland reaches as far north on either side. */
+export const inWilds = (x: number, z: number) => z < -470 && Math.abs(x - WILDS.x) < HALF && offCoast(x, z) > 12;

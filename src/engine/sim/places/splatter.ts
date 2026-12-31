@@ -1,7 +1,7 @@
 import type { ModelId } from '../../../models/catalogue';
 import { rng } from '../../../models/kit/rng';
 import { COVERS, FORTS, isFree, PARK, TEAMS } from '../../games/paintball/field';
-import { CROW_FIELD } from '../crowField';
+import { busRoadAt } from '../../coach/roads';
 import { groundHeight } from '../land';
 import type { BuildPlace } from './kit';
 
@@ -70,9 +70,9 @@ export const buildPaintWorks: BuildPlace = (b, _plot, gate) => {
   stand('works_tower', 56, 53, 0.3, 8);
   stand('works_tins', -56, 53, 0.55, 9);
   for (const k of [-1, 1]) {
-    b.put('street_lamp', PARK.x + k * 18.4, 7, { yaw: 0 });
-    b.put('barrel', PARK.x + k * 6.6, 7.2);
-    b.put('crate', PARK.x + k * 7.8, 7.4, { yaw: k * 0.3 });
+    b.put('street_lamp', PARK.x + k * 18.4, PARK.z + 67, { yaw: 0 });
+    b.put('barrel', PARK.x + k * 6.6, PARK.z + 67.2);
+    b.put('crate', PARK.x + k * 7.8, PARK.z + 67.4, { yaw: k * 0.3 });
   }
 
   // Through the gate, and up to the big paint can.
@@ -84,8 +84,8 @@ export const buildPaintWorks: BuildPlace = (b, _plot, gate) => {
   // Woods on the slopes all round, and weeds in the yard.
   for (let i = 0; i < 620; i++) {
     const a = r() * Math.PI * 2, out = PARK.fence + 10 + r() ** 1.2 * 78, p = at(a, out), tree = i % 3 > 0, room = tree ? 3 : 0.5;
-    // Not on the road, nor where the bus turns, nor on Crow Field and the way round it, nor in the sea of hills beyond the edge of the ground.
-    if (p.z > 0 || p.x < -376 || p.x > CROW_FIELD.x - CROW_FIELD.half - CROW_FIELD.beside - 2 || taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.room + room)) continue;
+    // Not on the road, nor where the bus turns.
+    if (p.z > PARK.z + 60 || busRoadAt(p.x, p.z, 6) || taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.room + room)) continue;
     if (tree) b.put(r() < 0.72 ? 'tree_pine' : 'tree_oak', p.x, p.z, { y: groundHeight(p.x, p.z) - 0.05, yaw: r() * 6.3, scale: 0.9 + r() * 0.9 });
     else if (out < 110) b.put((['bush', 'grass_tuft', 'rock', 'barrel'] as const)[Math.floor(r() * 4)], p.x, p.z, { y: groundHeight(p.x, p.z) - 0.02, yaw: r() * 6.3, scale: 0.8 + r() * 0.7 });
   }

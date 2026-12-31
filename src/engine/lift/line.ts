@@ -18,7 +18,7 @@ export const MAST = 34;
 /** How far the cable hangs down between two of them, for each metre from one to the other. */
 const SAG = 0.027;
 /** Metres per second past the platforms and out on the line, and how quickly cabins change from one to the other. */
-const CREEP = 1.8, CRUISE = 7, PULL = 2.4;
+const CREEP = 1.8, CRUISE = 16, PULL = 2.4;
 const BEND = Math.PI * ASIDE;
 
 export interface CabinPlace extends Vec3 { yaw: number; /** Metres along the line. */ t: number; /** On its way up. */ up: boolean }

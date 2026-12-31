@@ -57,7 +57,8 @@ import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
 import { Ticker } from './ticker';
 import { MOUNTAIN_Y, RAIL } from './rail';
-import { trainNear } from './transit';
+import { trainNear, type RailStop } from './transit';
+import { busRoadAt } from '../coach/roads';
 import { turnTo } from './turn';
 import { CREAKS, levelFor, logOf, strength, TOPPLES, woodAt, Woodland, WOODS, type FallenTree, type WoodId } from './woodland';
 import { FOUNTAIN, inSquare, makeWorld, PLATFORM, RAIL_Z, type Spot, type PathNode, type World } from './world';
@@ -2141,7 +2142,8 @@ export class Sim {
     if (inWilds(c.x, c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
     if (c.x < CANYON.x1 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.y > MOUNTAIN_Y - 1) return 'Up in the mountains';
-    if (c.z > 26 && (c.x < -70 || c.x > 88)) return 'The coast road';
+    if (c.z > 43 && c.x > -72 && c.x < 130) return PLACE_NAMES.beach;
+    if (c.x < -128 || c.x > 128 || c.z < -165) return busRoadAt(c.x, c.z, 8) ? `The road to the ${c.x < 0 ? 'west' : 'east'}` : 'Out in the hills';
     if (c.z > BRIDGE.z0 && Math.abs(c.x - BRIDGE.x) < 20) return c.z < BRIDGE.z1 - 3 ? PLACE_NAMES.bridge : PLACE_NAMES.island;
     if (c.z < -66) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
@@ -2172,8 +2174,8 @@ export class Sim {
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
     if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'camp' ? 'to the Wilds' : c.ride.to === 'lake' ? 'to Last Laugh Island' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'camp' ? 'over the mountains' : c.ride.to === 'lake' ? 'over the sea' : 'back to town'}`;
-    if (c.ride?.phase === 'wait') return `waiting for the train ${c.ride.to === 'mountain' ? 'to the mountains' : 'back to town'}`;
-    if (c.ride) return `riding the train ${c.ride.to === 'mountain' ? 'up into the mountains' : 'back to town'}`;
+    if (c.ride?.phase === 'wait') return `waiting for the train ${BY_TRAIN[c.ride.to as RailStop]}`;
+    if (c.ride) return `riding the train ${BY_TRAIN[c.ride.to as RailStop]}`;
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
     if (c.spot && this.world.camp.includes(c.spot)) {
       if (c.phase === 'going') return 'walking to the campfire';
@@ -2477,8 +2479,10 @@ const TO_PARK = 0.12, ONCE_MORE = 0.45;
 
 /** It is a long way to the Wilds, and nobody wants to miss anything there. */
 const EAGER = 1.7;
+/** Where a train takes them, as the end of a sentence. */
+const BY_TRAIN: Record<RailStop, string> = { town: 'back to town', barley: 'out to Barleywick', mountain: 'up into the mountains', pool: 'out to the Deep End', salt: 'out to Saltmere' };
 /** Where people wait for trains and sky rays. */
-const STATIONS = { town: PLACE_NAMES.station, mountain: 'The mountain station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp, lake: 'The frozen lake, Last Laugh Island' };
+const STATIONS = { town: PLACE_NAMES.station, barley: 'Barleywick station', mountain: 'The mountain station', pool: 'The Deep End station', salt: 'Saltmere station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp, lake: 'The frozen lake, Last Laugh Island' };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

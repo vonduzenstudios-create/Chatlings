@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../shared';
+import { sheet } from '../sim/atlas';
 import { CAR_GAP, CARS, LAP_TIME, MARKS, partAt, passes, rolled, STATION, trackAt, type Frame, type Part } from './coaster';
 
 /**
@@ -9,10 +10,12 @@ import { CAR_GAP, CARS, LAP_TIME, MARKS, partAt, passes, rolled, STATION, trackA
 export type RideId = 'coaster' | 'wheel' | 'carousel';
 export const RIDE_IDS: RideId[] = ['coaster', 'wheel', 'carousel'];
 
+const ON = sheet('pier');
+
 /** The boards that everything stands on. The coaster goes out over the sea from here. */
-export const DECK = { x0: 214, x1: 298, z0: 48, z1: 78, y: 0.5 };
-export const WHEEL = { x: 256, y: 15.75, z: 70, r: 13, cabins: 16, /** From where a cabin hangs down to its floor. */ hangs: 2 };
-export const CAROUSEL = { x: 228, z: 65.5, r: 5.4, /** Height of its floor. */ y: DECK.y + 0.3 };
+export const DECK = { x0: ON.x(214), x1: ON.x(298), z0: 48, z1: 78, y: 0.5 };
+export const WHEEL = { x: ON.x(256), y: 15.75, z: 70, r: 13, cabins: 16, /** From where a cabin hangs down to its floor. */ hangs: 2 };
+export const CAROUSEL = { x: ON.x(228), z: 65.5, r: 5.4, /** Height of its floor. */ y: DECK.y + 0.3 };
 
 /** A ride is made of units that come round to let people off and on, each in its turn: trains, cabins, or the carousel as a whole. */
 export interface RideInfo {
@@ -142,7 +145,7 @@ export function platformOf({ ride, seat }: Seat): { on: Vec3; off: Vec3 } {
 
 /** Where people go when they have stepped off, and then on with their day. */
 export const EXITS: Record<RideId, Vec3[]> = {
-  coaster: [{ x: 288.5, y: DECK.y, z: 78.4 }, { x: 294.5, y: DECK.y, z: 75.5 }],
-  wheel: [{ x: 250.4, y: DECK.y, z: 66.5 }],
-  carousel: [{ x: 228, y: DECK.y, z: 57 }],
+  coaster: [ON.at(288.5, DECK.y, 78.4), ON.at(294.5, DECK.y, 75.5)],
+  wheel: [ON.at(250.4, DECK.y, 66.5)],
+  carousel: [ON.at(228, DECK.y, 57)],
 };

@@ -1,8 +1,11 @@
 import { DECK, inWorld, SEA, START } from '../../games/gauntlet/course';
 import { CORNER, DUCKS, ENGINE, facing, GATE, KEEP, MIDDLE, SIDES, STAND, STANDS, TOWER } from '../../games/gauntlet/fortress';
+import { sheet } from '../atlas';
 import type { BuildPlace } from './kit';
 
-/** Wallop Bay: a beach on the coast road, and the Sea Fortress in the water in front of it. The course itself and the octopus are in view/games/gauntlet.ts. */
+const { z: Z } = sheet('wallop');
+
+/** Wallop Bay: a beach far down the road to the west, and the Sea Fortress in the water in front of it. The course itself and the octopus are in view/games/gauntlet.ts. */
 export const buildGauntlet: BuildPlace = (b, plot, gate) => {
   const { r } = b, sand = -0.3, { from, to } = START;
   // Up the ramp and onto the first float.
@@ -15,13 +18,13 @@ export const buildGauntlet: BuildPlace = (b, plot, gate) => {
     return b.node(x, z, y);
   }
   b.spot({ ...inWorld((from + to) / 2, 0), y: DECK, node: middle, heading: 0 });
-  const put = (model: Parameters<typeof b.put>[0], x: number, z: number, yaw = 0) => b.put(model, plot.x + x, z, { yaw, y: sand });
+  const put = (model: Parameters<typeof b.put>[0], x: number, z: number, yaw = 0) => b.put(model, plot.x + x, Z(z), { yaw, y: sand });
   put('sign', 4.6, 46.9, Math.PI);
   for (const x of [-7, 7]) put('banner', x, 47.4);
   for (const x of [-17, 17]) put('parasol_table', x, 48.6, r() * 6);
   for (const [model, x, z] of [['bench', -10.5, 46.9], ['bench', 10.6, 46.9], ['barrel', -13.4, 48.6], ['crate', 13, 48.8], ['crate', 13.8, 48.1]] as const) put(model, x, z, model === 'bench' ? 0 : r() * 6);
   put('rowboat', -26, 49.8, 2.8);
-  for (const x of [-30, -22, 22.5, 29.5]) b.put('tree_palm', plot.x + x + r(), 45.6 + r(), { y: -0.25, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
+  for (const x of [-30, -22, 22.5, 29.5]) b.put('tree_palm', plot.x + x + r(), Z(45.6) + r(), { y: -0.25, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
   fortress();
 
   /** All of it stands in the sea, and counts from the water. */

@@ -1,3 +1,4 @@
+import { sheet } from '../../sim/atlas';
 import type { Vec3 } from '../../../shared';
 import { makeRng } from '../../sim/rng';
 import { arcSeats } from '../../sim/seats';
@@ -9,10 +10,12 @@ import { arcSeats } from '../../sim/seats';
  * y from the lawn. The front is +z, towards the buses. No three.js, and nothing about the map: plots.ts reads it.
  */
 
+const ON = sheet('gramophone');
+
 /** The middle of the record, in the world. */
-export const HALL = { x: 294, z: -56 };
+export const HALL = { x: ON.x(294), z: ON.z(-56) };
 /** The land that it stands on, in the world. */
-export const GROUNDS = { x: 294, z: -58, w: 100, d: 112 };
+export const GROUNDS = { x: HALL.x, z: HALL.z - 2, w: 100, d: 112 };
 
 /** The wooden case. Its corners are round, those in front much more so. */
 export const CASE = { half: 31, front: 31, back: -45, top: 6, corner: 18, behind: 9 };

@@ -5,10 +5,13 @@
  * Everything is given as `along`, metres to the south of the middle, and `across`, metres to the west of it. The cameras
  * are mostly in the west, where the stands are low, and look at the high ones that go up the mountain in the east.
  */
+import { sheet } from './atlas';
 import type { Blocker } from './world';
 
+const ON = sheet('pit');
+
 export const PIT = {
-  x: 190, z: -34,
+  x: ON.x(190), z: ON.z(-34),
   /** The floor is as wide as this to either side. Its long walls are straight up to `straight`, and then they bend towards the titans. */
   half: 21, straight: 36,
   /** Where the titans stand, and how high they hold the rope. */
@@ -79,11 +82,6 @@ export function pitGround(x: number, z: number, natural: number, floor: number):
   const end = Math.hypot(Math.max(0, Math.abs(across) - 15), Math.max(0, Math.abs(along) - PIT.titan - 12));
   const sides = smooth(wall - 2.5, wall + (natural > 14 ? 8 : 1), d);
   return floor + (outside - floor) * Math.min(sides, smooth(0, 13, end));
-}
-/** 0 on the floor and under the rows in the west, and 1 from the back of the stands on out. Whatever comes that close may not bury them. */
-export function besidePit(x: number, z: number): number {
-  const { along, across } = worldToPit(x, z), wall = PIT.half + depthOf(LOW);
-  return Math.abs(along) > PIT.titan + 6 ? 1 : smooth(wall - 1.6, wall + 0.8, outOfPit(along, Math.max(0, across)));
 }
 /** Is this part of the land that needs small triangles, because of the steep cuts? */
 export const nearPit = (x: number, z: number) => Math.abs(x - PIT.x) < 50 && Math.abs(z - PIT.z) < 82;

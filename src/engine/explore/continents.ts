@@ -17,8 +17,8 @@ export const SIDE = 188;
 export const CORNERS = SIDE + 1;
 const HALF = (SIDE * CELL) / 2;
 const TAU = Math.PI * 2;
-/** Everything that has always been on the map lies within this distance of the town. */
-const HOME_WATERS = 1500;
+/** Everything that has always been on the map lies in here, with the open sea round it. */
+const HOME_WATERS = { x0: -3050, x1: 1950, z0: -1450, z1: 1450 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -90,9 +90,9 @@ export class Continent {
   constructor(readonly id: number) {
     const r = makeRng(9176 + id * 131);
     // As the seeds sit in a sunflower: every one has the same room, and there is always a next one further out.
-    const far = 1000 * Math.sqrt(id + 5), way = 1.05 + id * 2.39996;
-    this.x = -170 + Math.sin(way) * far;
-    this.z = -60 + Math.cos(way) * far;
+    const far = 1000 * Math.sqrt(id + 11), way = 1.05 + id * 2.39996;
+    this.x = -550 + Math.sin(way) * far;
+    this.z = Math.cos(way) * far;
     this.r = between(r, 255, 300);
     // All of it has to fit on the grid, with some water round it.
     this.shore = shoreOf(this.r, r() * 9, anyShape(r), HALF - 48);
@@ -373,12 +373,12 @@ export function continentOf(id: number): Continent {
 }
 /** The new land at a place, if there is any that somebody has been to. */
 export function landAt(x: number, z: number): Continent | null {
-  if (Math.abs(x) < HOME_WATERS && Math.abs(z) < HOME_WATERS) return null;
+  if (!isBeyond(x, z)) return null;
   for (const c of made.values()) if (c.covers(x, z)) return c;
   return null;
 }
 /** Is a place beyond the edge of the old map? */
-export const isBeyond = (x: number, z: number) => Math.abs(x) > HOME_WATERS || Math.abs(z) > HOME_WATERS;
+export const isBeyond = (x: number, z: number) => x < HOME_WATERS.x0 || x > HOME_WATERS.x1 || z < HOME_WATERS.z0 || z > HOME_WATERS.z1;
 
 /** Open sea, for the days between home and a new coast. No land is ever made anywhere near. */
 export const OPEN_SEA = { x: 20_000, z: 0 };

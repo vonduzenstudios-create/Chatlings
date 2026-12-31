@@ -2,6 +2,7 @@ import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { Placement } from '../../../shared';
 import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { trackAt, VERGE } from '../../run/track';
+import { sheet } from '../atlas';
 import { cheesiness, hillAt } from '../cheeseHill';
 import { offCoast, OUTLINE, sandAt } from '../coast';
 import { crownAt } from '../crown';
@@ -13,9 +14,9 @@ import { makeRng, pick } from '../rng';
 
 /** What grows on the capes, along the cliffs and in the hills round the town, where nobody goes. Nothing else depends on it. */
 
-const HIGHEST = 44;
+const HIGHEST = 44, RED = sheet('canyon');
 /** How often it looks for a place, over the whole rectangle that the coast fits in. */
-const TRIES = 34000;
+const TRIES = 90_000;
 
 export function buildCoastline({ placements, tracks }: { placements: Placement[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
   const r = makeRng(83), taken = new Map<number, { x: number; z: number; room: number }[]>();
@@ -41,15 +42,15 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
   for (let i = 0; i < TRIES; i++) {
     const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), luck = r(), off = offCoast(x, z);
     // The town and the forest have gardens and trees of their own.
-    if (off > -5 || (x > -150 && x < 120 && z > -165)) continue;
+    if (off > -5 || (x > -150 && x < 120 && z > -165 && z < 60)) continue;
     // Woods in some places and meadows in others, most of all on the arm in the north, thinner where the wind blows from the sea.
     const wood = noise(x * 0.62 + 30, z * 0.62) + 0.35 * noise(x * 2.3, z * 2.3 + 9), open = Math.min(1, (-off - 5) / 26);
-    if (luck > (wood > (z < -480 ? -0.45 : 0.05) ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
+    if (luck > (wood > (x < RED.x(-606) && z < RED.z(-480) ? -0.45 : 0.05) ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;
     const y = groundHeight(x, z);
     if (y > HIGHEST || y < 0.4 || steep(x, z) > 0.62) continue;
     const what = r();
     // Red land round So Long Canyon, where little grows. Its table lands have plants of their own.
-    if (x < -606 && z > -462 + 14 * noise(x * 3, z * 3)) {
+    if (x < RED.x(-606) && z > RED.z(-462) + 14 * noise(x * 3, z * 3)) {
       if (what < 0.5) put(pick(r, ['cactus', 'cactus', 'bush', 'red_rock', 'grass_tuft', 'tree_dead'] as const), x, z, 1.2, 0.7 + r() * 0.8);
       continue;
     }
@@ -62,7 +63,8 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
     // The outline runs with the land on its left.
     const at = (inland: number): [number, number] => [ox + ((a[1] - oz) / l) * inland, oz - ((a[0] - ox) / l) * inland];
     const sand = sandAt(ox, oz), luck = r();
-    if (oz > 40 && ox > -386 && ox < 340) continue;
+    // Nothing in the way on the town's own beach, nor where something stands in the water.
+    if (oz > 40 && ox > -140 && ox < 270) continue;
     if (sand > 0.8 && luck < 0.14) put('tree_palm', ...at(8 + r() * 4), 1.4, 0.9 + r() * 0.35);
     else if (sand > 0.6 && luck < 0.3) put('rock', ...at(3 + r() * 6), 0.8, 0.6 + r() * 1.3, 0.2);
     else if (sand < 0.3 && luck < 0.2) put('rock', ...at(-3 - r() * 4), 1, 1.6 + r() * 2.6, -1.2);

@@ -1,18 +1,27 @@
 import { Curve } from './curve';
 
-/** The railway: a loop round the town, up to the mountain station and back down behind the forest. */
+/**
+ * The railway: one loop round most of the island. From the town it goes east to Barleywick, up to the mountain station, back down behind
+ * the forest, past Cheese Mountain and the Paint Works to the Deep End, and home by Saltmere.
+ */
 
 export const RAIL_Z = 35.5;
 /** The height of the mountain station and the mine. */
 export const MOUNTAIN_Y = 22;
-export const MOUNTAIN_RAIL_Z = -160;
+export const MOUNTAIN_RAIL_Z = -290;
+/** Where the line runs straight past the platforms of the other stations. */
+export const SALTMERE_RAIL_Z = 48, BARLEYWICK_RAIL_Z = -20, DEEPEND_RAIL_Z = 194;
 
-const P = (x: number, z: number, y = 0) => ({ x, y, z });
+const P = (x: number, z: number, y = 0) => ({ x, y, z }), M = MOUNTAIN_RAIL_Z, B = BARLEYWICK_RAIL_Z, D = DEEPEND_RAIL_Z, S = SALTMERE_RAIL_Z;
 
 /** It starts west of town and runs east through the station. */
 export const RAIL = new Curve([
-  P(-94, RAIL_Z), P(-60, RAIL_Z), P(-20, RAIL_Z), P(20, RAIL_Z), P(60, RAIL_Z), P(84, RAIL_Z), P(106, 31), P(132, 13, 2.6), P(147, -14, 5.4), P(151, -46, 8.4),
-  P(157, -78, 11.6), P(155, -108, 14.8), P(143, -134, 18), P(124, -153, 21), P(108, MOUNTAIN_RAIL_Z, MOUNTAIN_Y), P(80, MOUNTAIN_RAIL_Z, MOUNTAIN_Y),
-  P(48, MOUNTAIN_RAIL_Z, MOUNTAIN_Y), P(22, -163, 20.4), P(-8, -169, 17.8), P(-42, -166, 14.8), P(-76, -168, 11.8), P(-108, -154, 8.6), P(-130, -128, 5.6),
-  P(-141, -96, 2.8), P(-153, -62, 0.8), P(-150, -26), P(-141, 6), P(-122, 29),
+  P(-94, RAIL_Z), P(-60, RAIL_Z), P(-20, RAIL_Z), P(20, RAIL_Z), P(60, RAIL_Z), P(84, RAIL_Z), P(106, 31), P(150, 18), P(210, 6), P(262, -20), P(300, -64), P(336, -112), P(384, -140), P(432, -138), P(470, -116), P(496, -80), P(520, -44),
+  // Barleywick, and up into the mountains.
+  P(546, B), P(572, B), P(600, B), P(634, -30, 1), P(666, -60, 3), P(690, -104, 5.4), P(704, -156, 8), P(690, -214, 11), P(650, -262, 14), P(590, -286, 17), P(520, -292, 20), P(470, M, 21.6), P(428, M, MOUNTAIN_Y),
+  P(368, M, MOUNTAIN_Y), P(340, M, MOUNTAIN_Y), P(300, M, MOUNTAIN_Y), P(262, -284, 20.4), P(220, -264, 17), P(160, -234, 12), P(90, -206, 6.6), P(30, -190, 2.6), P(-30, -186, 0.6), P(-100, -200), P(-160, -244),
+  // Below Cheese Mountain to the far west, round by the south to the Deep End, and home.
+  P(-230, -286), P(-310, -316), P(-400, -350), P(-480, -384), P(-560, -410), P(-650, -424), P(-740, -430), P(-830, -428), P(-920, -410), P(-1000, -366), P(-1050, -300), P(-1070, -220), P(-1080, -130), P(-1110, -40), P(-1180, 30),
+  P(-1260, 84), P(-1302, 134), P(-1290, 178), P(-1240, D), P(-1200, D), P(-1160, D), P(-1110, 184), P(-1060, 150), P(-1024, 90), P(-1004, 20), P(-984, -50), P(-940, -104), P(-880, -124), P(-800, -128), P(-720, -122), P(-660, -90),
+  P(-626, -40), P(-600, 2), P(-560, 36), P(-515, S), P(-487, S), P(-460, S), P(-420, 30), P(-380, 6), P(-330, -16), P(-280, -38), P(-235, -58), P(-200, -66), P(-172, -58), P(-156, -38), P(-148, -14), P(-141, 6), P(-122, 29),
 ], true);

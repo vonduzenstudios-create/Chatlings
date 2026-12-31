@@ -14,8 +14,8 @@ export const STOPS: Corner[] = ['station', 'south', 'dojo', 'east', 'farEast', '
 /** How much of a street before and after a corner goes into the bend. */
 const BEND = 6.5;
 const P = (x: number, z: number) => ({ x, y: 0, z });
-/** Off the street in the west, between two gardens and over the running track, to the gate of the Bullring. */
-const LANE = [P(-50.6, -31.6), P(-54.6, -33.6), P(-56.6, -38.5), P(-57.8, -45), P(-60.4, -52.5), P(-64.4, -62), P(-68.2, -70.8), P(inRing(-28, 0).x, inRing(-28, 0).z)];
+/** Off the street in the west, between two gardens, over the running track and through the hills behind the sky tower, to the gate of the Bullring. */
+const LANE = [P(-50.6, -31.6), P(-54.6, -33.6), P(-56.6, -38.5), P(-57.8, -45), P(-60.4, -52.5), P(-64.4, -62), P(-69, -73), P(-76, -86), P(-88, -99), P(-104, -110), P(-122, -120), P(-138, -132), P(-152, -147), P(-166, -160), P(-178, -168.6), P(inRing(-34, 0).x, inRing(-34, 0).z), P(inRing(-28, 0).x, inRing(-28, 0).z)];
 /** Through the gate, and over to the side, where it goes round and round. */
 const THROUGH = 13;
 const WAY_IN = [-24, -20, -16, -13, -10.4, -7.8, -5.2, -2.6, -1.3, 0].map((a) => { const k = Math.max(0, a + THROUGH) / THROUGH, p = inRing(a, RING.run * k * k * (3 - 2 * k)); return P(p.x, p.z); });

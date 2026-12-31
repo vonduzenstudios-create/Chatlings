@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ISLAND, ISLAND_SHORE } from '../arena/island';
 import { ROYALE, ROYALE_SHORE } from '../arena/royale/land';
 import { FAR_SHORE, FARHAVEN, SEA_LEVEL } from '../sea/charts';
+import { sheet } from '../sim/atlas';
 import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
 import { WILDS, WILDS_SHORE } from '../wilds/land';
@@ -16,6 +17,8 @@ import { SHORE_STEPS, type Shore } from '../sim/shores';
 
 /** How many things can have foam round them at once. */
 export const MOST_AFLOAT = 24;
+
+const RED = sheet('canyon');
 
 const PIXELS = 256;
 let picture: THREE.DataTexture | null = null;
@@ -197,9 +200,9 @@ const FRAGMENT = /* glsl */ `
     still = max(still, step(inland, -30.));
     out_ = min(out_, inland < -30. ? 5. : inland);
     // The river in the canyon, which winds as in bendAt(), and runs out into the waves at both ends.
-    if (p.x > ${g(CANYON.x0)} && p.x < ${g(CANYON.x1)} && p.y > -446. && p.y < 64.) {
+    if (p.x > ${g(CANYON.x0)} && p.x < ${g(CANYON.x1)} && p.y > ${g(RED.z(-446))} && p.y < ${g(RED.z(64))}) {
       float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
-      if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(-428., -404., p.y) * smoothstep(52., 34., p.y)); out_ = max(out_, 4.); }
+      if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(${g(RED.z(-428))}, ${g(RED.z(-404))}, p.y) * smoothstep(${g(RED.z(52))}, ${g(RED.z(34))}, p.y)); out_ = max(out_, 4.); }
     }
     out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FAR_SHORE.most)}, 3., 0.));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});

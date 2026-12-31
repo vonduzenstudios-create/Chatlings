@@ -1,3 +1,4 @@
+import { sheet } from './atlas';
 import type { Vec3 } from '../../shared';
 import { Curve } from './curve';
 
@@ -6,7 +7,8 @@ import { Curve } from './curve';
  * Places on it are given as `s`, metres down the hill from the starting line, and `u`, metres to the right of its middle.
  */
 
-const P = (x: number, z: number) => ({ x, y: 0, z });
+const ON = sheet('cheese');
+const P = (x: number, z: number) => ON.at(x, 0, z);
 /** From the back of the summit to the end of the field at the bottom. */
 const LINE = new Curve([P(50, -258), P(20, -255), P(-10, -249), P(-45, -236), P(-80, -220), P(-115, -206), P(-150, -197), P(-184, -195)]);
 /** Metres along the line that the start is. Behind it is the summit, where everybody gathers. */
@@ -71,7 +73,7 @@ export function byHill(s: number, u: number): Vec3 & { heading: number } {
 const BANK = HILL.half + 2;
 /** How far from the middle of the slope the mountain is made of cheese. */
 const REACH = 66;
-const BOX = { x0: -184 - REACH, x1: 50 + REACH, z0: -258 - REACH, z1: -195 + REACH };
+const BOX = { x0: ON.x(-184) - REACH, x1: ON.x(50) + REACH, z0: ON.z(-258) - REACH, z1: ON.z(-195) + REACH };
 
 /** The hill at a point of the world, or null when that is somewhere else. `d` is the distance to the middle of it, sideways or beyond its ends. */
 export function hillAt(x: number, z: number): { s: number; u: number; d: number; y: number } | null {
@@ -157,8 +159,9 @@ export function cheeseMountain(x: number, z: number, h: number): number {
 
 /** How much of the ground here is cheese rather than ordinary rock, from 0 to 1. */
 export function cheesiness(x: number, z: number): number {
+  if (z > BOX.z1 + 20 || z < BOX.z0 - 20 || x < BOX.x0 - 20 || x > BOX.x1 + 20) return 0;
   const castle = Math.hypot(x - CASTLE.x, z - CASTLE.z), hill = hillAt(x, z), n = rough(x * 1.7, z * 1.7) * 7;
   // Not on the hills round the bowl, nor on the railway's side of the valley.
   const wide = hill ? 48 - 26 * smooth(150, 175, hill.s) : 0;
-  return Math.max(1 - smooth(44, 60, castle + n), hill ? 1 - smooth(wide, wide + 14, hill.d + n) : 0) * smooth(-172, -180, z + n * 0.6);
+  return Math.max(1 - smooth(44, 60, castle + n), hill ? 1 - smooth(wide, wide + 14, hill.d + n) : 0) * smooth(ON.z(-172), ON.z(-180), z + n * 0.6);
 }

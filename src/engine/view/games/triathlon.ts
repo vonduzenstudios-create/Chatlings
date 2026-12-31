@@ -111,7 +111,7 @@ export class TriathlonView implements GameView {
   }
 
   private water(p: Person, time: number, dt: number) {
-    if (p.z < DECK.z1 - 1 || p.x > 0 || p.x < DECK.x0 - 12) return;
+    if (p.z < DECK.z1 - 1 || p.x > DECK.x1 + 34 || p.x < DECK.x0 - 12) return;
     const was = this.were.get(p.id), wet = p.pose === 'swim' || p.pose === 'crawl';
     if (p.pose === was) {
       if (p.pose === 'crawl' && Math.random() < dt * 1.6) this.puffs.foam(p.x - Math.sin(p.yaw) * 0.9, p.z - Math.cos(p.yaw) * 0.9, time, 0.35, 1);

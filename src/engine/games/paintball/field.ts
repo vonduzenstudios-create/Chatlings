@@ -1,3 +1,4 @@
+import { sheet } from '../../sim/atlas';
 import { makeRng } from '../../sim/rng';
 
 /**
@@ -6,8 +7,10 @@ import { makeRng } from '../../sim/rng';
  * themselves. The factory round it is in sim/places/splatter.ts. No three.js in here.
  */
 
+const ON = sheet('paintworks');
+
 export const PARK = {
-  name: 'The Paint Works', x: -300, z: -60,
+  name: 'The Paint Works', x: ON.x(-300), z: ON.z(-60),
   /** As far out as anybody can play, and where the wall below the walkways stands. */
   r: 56, fence: 62,
   /** Half the width of the gate, in the south. */

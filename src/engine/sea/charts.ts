@@ -1,3 +1,4 @@
+import { sheet } from '../sim/atlas';
 import type { Vec3 } from '../../shared';
 import { HULLS, type ShipType } from '../../models/ships/hulls';
 import { shoreOf } from '../sim/shores';
@@ -10,19 +11,21 @@ import { continentOf, OPEN_SEA } from '../explore/continents';
 
 export const SEA_LEVEL = -0.5;
 
+const ON = sheet('harbour');
+
 /** The quay on the town's side, and the jetties that stick out from it. */
-export const QUAY = { x0: 94, x1: 142, z0: 47.5, z1: 60, y: 0.5 };
-export const JETTIES = [104, 130];
-export const JETTY = { half: 2, z1: 89 };
+export const QUAY = { x0: ON.x(94), x1: ON.x(142), z0: ON.z(47.5), z1: ON.z(60), y: 0.5 };
+export const JETTIES = [ON.x(104), ON.x(130)];
+export const JETTY = { half: 2, z1: ON.z(89) };
 /** The harbour overseas is the same one in a mirror. This is where the mirror stands. */
-const MIRROR = 408.5;
+const MIRROR = 884;
 export const mirrored = (x: number) => 2 * MIRROR - x;
 
 /** Where ships are built, with its slip into the water. The hull lies along the shore, its bow to the east. */
-export const SLIP = { x: 162, z0: 49.6, x0: 145, x1: 179, z1: 64, y: -0.1 };
+export const SLIP = { x: ON.x(162), z0: ON.z(49.6), x0: ON.x(145), x1: ON.x(179), z1: ON.z(64), y: -0.1 };
 
 /** The island overseas. Its south shore is as far south as the town's. */
-export const FARHAVEN = { x: mirrored(118), z: 9, r: 47 };
+export const FARHAVEN = { x: mirrored(ON.x(118)), z: ON.z(9), r: 47 };
 export const FARHAVEN_NAME = 'Farhaven';
 
 const smooth = (a: number, b: number, v: number) => {
@@ -48,7 +51,7 @@ export const onFarhaven = (x: number) => x > FARHAVEN.x - 120;
 /** Berths are numbered from the open sea inwards: 0 is the one in the east at home, and the one in the west overseas. */
 export const BERTHS = 4;
 export type Port = 'home' | 'far';
-const BERTH_Z = 73;
+const BERTH_Z = ON.z(73);
 const GAP = 0.7;
 /** The x of a berth at home, and which side of the ship the jetty is on: 1 is towards +x. */
 export function berthAt(port: Port, berth: number, type: ShipType): { x: number; z: number; jetty: number; side: 1 | -1 } {
@@ -57,7 +60,7 @@ export function berthAt(port: Port, berth: number, type: ShipType): { x: number;
   return port === 'home' ? { x, z: BERTH_Z, jetty: j, side: east ? -1 : 1 } : { x: mirrored(x), z: BERTH_Z, jetty: mirrored(j), side: east ? 1 : -1 };
 }
 /** Each berth has a lane of its own across the sea. */
-export const laneOf = (berth: number) => 112 + 20 * berth;
+export const laneOf = (berth: number) => ON.z(124) + 20 * berth;
 
 export interface CoursePoint { x: number; y: number; z: number; yaw: number; s: number }
 
@@ -193,10 +196,10 @@ export function courseOf(leg: Leg, type: ShipType, berth: number): Course {
     // East between the pier and the other lanes, and then south, past Arena Island into the mist.
     case 'beyond': {
       const from = leaveHome(type, berth).at(), pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 70);
-      course = new Course(pen.straight(Math.max(1, 250 - pen.at().x)).bend(-1.25, 90).straight(130).points);
+      course = new Course(pen.straight(Math.max(1, ON.x(250) - pen.at().x)).bend(-1.25, 90).straight(130).points);
       break;
     }
-    case 'homeward': course = new Course(intoBerth(new Pen(400, laneOf(berth) + 190, Math.PI).straight(120).bend(HALF_TURN, 70), type, berth).points); break;
+    case 'homeward': course = new Course(intoBerth(new Pen(ON.x(400), laneOf(berth) + 190, Math.PI).straight(120).bend(HALF_TURN, 70), type, berth).points); break;
     case 'open-sea': course = new Course(new Pen(OPEN_SEA.x, OPEN_SEA.z, HALF_TURN).straight(280).points); break;
     default: {
       const [way, land, site] = leg.split(' '), landing = continentOf(Number(land)).sites[Number(site)].landing!;

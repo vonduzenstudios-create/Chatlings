@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../shared';
+import { sheet } from '../sim/atlas';
 
 /**
  * The track of the Sea Serpent, the rollercoaster on the boardwalk, and how a train goes round it.
@@ -12,10 +13,11 @@ const G = 9.81;
 
 /** The height of the rails in the station, which is that of the boards beside it. */
 export const RAIL_Y = 0.5;
+const ON = sheet('pier');
 /** Trains leave the station towards +x, along this line. `stop` is where the middle of a train stands. */
-export const STATION = { z: 80, stop: 278, x0: 265, x1: 291 };
+export const STATION = { z: ON.z(80), stop: ON.x(278), x0: ON.x(265), x1: ON.x(291) };
 /** The place in the world that the model of the track is measured from. */
-export const COASTER_AT = { x: 275, z: 88 };
+export const COASTER_AT = { x: ON.x(275), z: ON.z(88) };
 export const CARS = 6, CAR_GAP = 2.7;
 /** From the middle of the first car to the middle of the last. */
 const HALF_TRAIN = ((CARS - 1) * CAR_GAP) / 2;
@@ -42,9 +44,9 @@ const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const bend = (x: number, z: number, r: number, from: number, to: number, y0: number, y1: number, n: number): Vec3[] =>
   Array.from({ length: n }, (_, i) => { const k = i / (n - 1), a = from + (to - from) * k; return V(x + Math.sin(a) * r, y0 + (y1 - y0) * k, z + Math.cos(a) * r); });
 
-/** The points that the track is drawn through, softly: it only comes near most of them. */
+/** The points that the track is drawn through, softly: it only comes near most of them. They are measured on the sheet of the pier. */
 const POINTS: Vec3[] = (() => {
-  const { z } = STATION, turned = loop(), out = turned[turned.length - 1];
+  const z = 80, turned = loop(), out = turned[turned.length - 1];
   return [
     // Out of the station and up the first hill, over the sea.
     ...line(V(246, RAIL_Y, z), V(294, RAIL_Y, z), 12), V(294, RAIL_Y, z), V(297.5, 1.3, z),
@@ -56,7 +58,7 @@ const POINTS: Vec3[] = (() => {
     ...([[4, 1.7, 91.6], [9, 3, 91.8], [14, 6.2, 92.2], [19, 9.2, 92.8], [24, 10.1, 93.4], [29, 9.2, 94], [34, 6.4, 94.6], [39, 3.8, 95.1], [44, 3.2, 95.6], [48.5, 5, 96]] as const).map(([back, y, side]) => V(out.x - back, y, side)),
     ...bend(228, 88, 8, 0, -Math.PI, 7.6, 8.4, 9),
     V(232, 7.6, z), V(236, 5.4, z), V(240, 2.6, z), V(243, 1, z),
-  ];
+  ].map((p) => ON.at(p.x, p.y, p.z));
 })();
 
 /** Goes round all the points in a curve without any corners, and gives places on it at even distances. */
@@ -145,7 +147,7 @@ export const passes = (s: number) => TIMES[Math.max(0, Math.min(N, Math.round(s 
 
 // --- Which way is up --------------------------------------------------------
 
-const LOOP_TOP = LINE.reduce((best, p, i) => { const inside = p.x < LOOP.x + 7 && p.x > LOOP.x - 14 && p.z > 90; return inside && p.y > (LINE[best]?.y ?? 0) ? i : best; }, -1);
+const LOOP_TOP = LINE.reduce((best, p, i) => { const inside = p.x < ON.x(LOOP.x + 7) && p.x > ON.x(LOOP.x - 14) && p.z > ON.z(90); return inside && p.y > (LINE[best]?.y ?? 0) ? i : best; }, -1);
 /** Where the track is upright again on both sides of the loop, as entries. */
 const [LOOP_FROM, LOOP_TO] = [-1, 1].map((way) => { let i = LOOP_TOP; while (LINE[i + way].y < LINE[i].y || LINE[i].y > LOOP.y + 1.5) i += way; return i; });
 

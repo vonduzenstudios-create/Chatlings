@@ -1,3 +1,4 @@
+import { sheet } from '../atlas';
 import { bendAt, CANYON, footAt, rimAt, toWorld } from '../../canyon/land';
 import { CANYON_ROAD, CANYON_STAND } from '../../canyon/road';
 import { groundHeight } from '../land';
@@ -9,12 +10,14 @@ import type { Tools } from './wilds';
  * fences, because it is a place in the wild. The rock itself is in canyon/land.ts.
  */
 
+const ON = sheet('canyon');
+
 /** The crowd, the rope and everybody's way to it stay clear. */
 const clear = (x: number, z: number) => {
   const along = Math.abs(x - CANYON.x), across = z - CANYON.z;
   if (along < 48 && across > -24 && across < 24) return false;
   // Round the arch, and where the buses turn.
-  if (across >= 24 && across < 100 && x > CANYON.x - 62 && x < -668) return false;
+  if (across >= 24 && across < 100 && x > CANYON.x - 62 && x < ON.x(-668)) return false;
   return !CANYON_ROAD.nearest(x, z, 9);
 };
 

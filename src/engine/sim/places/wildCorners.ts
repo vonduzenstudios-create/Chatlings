@@ -1,3 +1,4 @@
+import { sheet } from '../atlas';
 import type { ModelId } from '../../../models/catalogue';
 import { GLADE, WILD_CORNERS, type Glade } from '../../wilds/land';
 import { groundHeight } from '../land';
@@ -16,8 +17,9 @@ const GROWS: Record<string, readonly Sow[]> = {
   forest: [['giant_mushroom', 14, 1.5, 0.25, 0.6], ['fern', 22, 0.6, 0.8, 1.3], ['flowers', 18, 0.4, 0.8, 1.3]],
   mine: [['crystal_spire', 15, 1.8, 0.35, 1.3], ['boulder', 7, 1.8, 0.5, 1], ['tree_moonwood', 4, 1.8, 0.8, 1.1], ['grass_tuft', 14, 0.4, 0.8, 1.3]],
 };
+const MINE = sheet('mine');
 /** Where the path there leaves the others. */
-const FROM: Record<string, { x: number; z: number }> = { forest: { x: -26, z: -102 }, mine: { x: 85, z: -170 } };
+const FROM: Record<string, { x: number; z: number }> = { forest: { x: -26, z: -102 }, mine: { x: MINE.x(85), z: MINE.z(-170) } };
 const TAU = Math.PI * 2;
 
 /** Whether somewhere has to stay free of the town's own trees. */

@@ -1,3 +1,5 @@
+import { sheet } from '../../sim/atlas';
+
 /**
  * The gauntlet's obstacle course at Wallop Bay, west of town: a string of floats from the beach straight out to sea.
  * It is there all the time and only comes to life for the event. Everything on it that moves is worked out from the time,
@@ -7,7 +9,7 @@
  */
 
 /** The middle of the start line. */
-const X = -186, Z = 71;
+const ON = sheet('wallop'), X = ON.x(-186), Z = ON.z(71);
 export const DECK = 0.3;
 export const SEA = -0.5;
 

@@ -1,11 +1,12 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import { busRoadAt, ROADSIDE } from '../../coach/roads';
-import { groundHeight, SHORE_Z } from '../land';
+import { offCoast, shoreAt } from '../coast';
+import { groundHeight } from '../land';
 import { RAIL } from '../rail';
 import type { BuildPlace, Builder } from './kit';
 import { onPlot, type Plot } from '../plots';
 
-/** The far-off lands at the two ends of the coast road, where people sell their packs. */
+/** The far-off lands on the roads to the west and the east, where people sell their packs. */
 
 /**
  * The trader's shed on the village green, with places to stand in front of it. `side` is where the road comes from: 1 for the east.
@@ -26,12 +27,12 @@ function market(b: Builder, plot: Plot, gate: number, side: 1 | -1) {
   return { front };
 }
 
-/** Trees and bushes along the coast road, which runs through open country. */
-function roadside(b: Builder, x0: number, x1: number, trees: readonly ModelId[]) {
+/** Trees and bushes round about, along the roads through open country. */
+function roadside(b: Builder, plot: Plot, x0: number, x1: number, trees: readonly ModelId[]) {
   const { r } = b;
   for (let i = 0; i < 70; i++) {
-    const x = x0 + (x1 - x0) * r(), z = -6 + r() * 40, big = r() < 0.6;
-    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || onPlot(x, z, 2)) continue;
+    const x = plot.x + x0 + (x1 - x0) * r(), z = plot.z - 33 + r() * 40, big = r() < 0.6;
+    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || onPlot(x, z, 2) || offCoast(x, z) > -10) continue;
     b.put(big ? trees[Math.floor(r() * trees.length)] : (['bush', 'grass_tuft', 'flowers', 'rock'] as const)[Math.floor(r() * 4)], x, z, { y: groundHeight(x, z) + 0.05, yaw: r() * 6.3, scale: big ? 0.9 + r() * 0.7 : 0.8 + r() * 0.5 });
   }
 }
@@ -44,12 +45,13 @@ export const buildSaltmere: BuildPlace = (b, plot, gate) => {
   for (const [model, x, z, yaw] of [['house_4', -12, -8.5, 0.25], ['house_1', -2, -10, -0.05], ['house_6', 9, -9, -0.3], ['house_3', -17, 1, Math.PI / 2 - 0.2], ['house_2', 17.5, -5, -0.9]] as const) put(model, x, z, yaw);
   put('well', -9, front - plot.z + 1);
   for (const [x, z] of [[-16, 7], [7.5, -2], [11, 2.8]]) put('street_lamp', x, z);
-  // Boats on the beach and one at sea, off the village.
-  for (const [x, yaw] of [[-13, 2.9], [-8.5, 3.4], [7, 3.1]] as const) b.put('rowboat', plot.x + x, SHORE_Z - 3.2, { y: -0.3, yaw });
-  b.put('fishing_boat', plot.x + 2, SHORE_Z + 13, { y: -1.35, yaw: 1.9 });
-  for (const x of [-20, -16, 3, 14, 21]) b.put('tree_palm', plot.x + x + r(), 46.2 + r(), { y: -0.28, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
+  // Boats on the beach and one at sea, in the cove past the road.
+  const beach = (at: number) => shoreAt(at, plot.z + 54);
+  for (const [x, yaw] of [[-13, 2.9], [-8.5, 3.4], [7, 3.1]] as const) b.put('rowboat', plot.x + x, beach(plot.x + x) - 3.2, { y: -0.3, yaw });
+  b.put('fishing_boat', plot.x + 2, beach(plot.x + 2) + 13, { y: -1.35, yaw: 1.9 });
+  for (const x of [-20, -16, 3, 14, 21]) b.put('tree_palm', plot.x + x + r(), beach(plot.x + x) - 6.3 + r(), { y: -0.28, yaw: r() * 6, scale: 0.95 + r() * 0.3 });
   for (const [model, x, z] of [['barrel', 5.2, 1.2], ['barrel', 5.9, 0.4], ['crate', -5.4, 0.9], ['crate', -5.6, -0.2], ['barrel', -11.5, -3.2], ['log_pile', 13.6, -10], ['bush', -7, -8], ['bush', 4, -9.4], ['flowers', 13, -4], ['flowers', -14, 5.4]] as const) put(model, x, z, r() * 6);
-  roadside(b, -132, -232, ['tree_pine', 'tree_pine', 'tree_oak']);
+  roadside(b, plot, -100, 90, ['tree_pine', 'tree_pine', 'tree_oak']);
 };
 
 /** Barleywick, in the east: farmers, with a windmill to grind their corn. */
@@ -65,5 +67,5 @@ export const buildBarleywick: BuildPlace = (b, plot, gate) => {
   for (const z of [7.3, 9.35, 11.4]) put('fence', 14.8, z, Math.PI / 2);
   for (const [x, z] of [[-11, 4.4], [7.5, -2.6]]) put('street_lamp', x, z);
   for (const [model, x, z] of [['handcart', -6.6, 0.4], ['crate', 5.4, 0.6], ['barrel', 6.1, -0.4], ['log_pile', 6.5, -8.4], ['flowers', -8, -4.6], ['flowers', -7, -5.4], ['flowers', 3, -7.6], ['bush', -19, -7], ['bush', 20, -4], ['tree_oak', -20, -10], ['tree_oak', 4, -12.4]] as const) put(model, x, z, r() * 6);
-  roadside(b, 160, 232, ['tree_oak', 'tree_oak', 'tree_pine']);
+  roadside(b, plot, -90, 80, ['tree_oak', 'tree_oak', 'tree_pine']);
 };

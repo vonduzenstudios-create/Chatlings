@@ -15,14 +15,15 @@ import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
-import { STATION_LANE } from '../coach/roads';
+import { busRoadAt, STATION_LANE } from '../coach/roads';
 import { halfAt, onTrack, RAILWAY, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { CROWN, crownAt } from '../sim/crown';
-import { LEVEL_CROSSING } from '../sim/cheesePath';
+import { HOMEWARD_LINE, LEVEL_CROSSING } from '../sim/cheesePath';
+import { BULL_LANE } from '../games/bulls/herd';
 import { offCoast, sandAt } from '../sim/coast';
 import { ISLE, isleHeight } from '../sim/isle';
 import { Curve } from '../sim/curve';
@@ -76,26 +77,30 @@ const SAND = C('#ecd9a6');
 const WET_SAND = C('#cdb684');
 /** The colour of ordinary land: grass, darker up on the hills, and sand by the sea. */
 export function meadow(to: THREE.Color, x: number, z: number, h: number): THREE.Color {
-  const n = noise(x * 2.1, z * 2.1);
-  return to.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n)).lerp(HILLSIDE, smooth(2, 14, h)).lerp(SAND, smooth(43, 46, z + noise(x * 5, 0) * 1.2)).lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, z));
+  const n = noise(x * 2.1, z * 2.1), off = offCoast(x, z), down = SHORE_Z + off, sand = off > -14 ? sandAt(x, z) : 0;
+  return to.copy(GRASSES[0]).lerp(n > 0 ? GRASSES[1] : GRASSES[2], Math.abs(n)).lerp(HILLSIDE, smooth(2, 14, h)).lerp(SAND, smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sand).lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, down) * sand);
 }
 
 /** How much of the ground is grass, and how well snow stays on it. */
 const lie = (sand: number, wet: number) => [1 - sand, lerp(HOLDS.grass, HOLDS.sand, sand) * (1 - wet)] as const;
 
-function ground(): THREE.BufferGeometry {
+/** The mainland, in tiles, so that only what a camera looks at gets drawn. */
+function ground(): THREE.BufferGeometry[] {
   // Fine squares where people get to see it up close, coarse ones out in the hills.
   const steps = (...stretches: [to: number, step: number][]) => {
     const out = [stretches[0][0]];
     for (const [to, step] of stretches.slice(1)) while (out[out.length - 1] < to) out.push(Math.min(to, out[out.length - 1] + step));
     return out;
   };
-  const xs = steps([CANYON.x1, 0], [-500, 10], [-366, 5.6], [-234, 5.5], [-188, 9], [-160, 7], [168, 4], [341, 7], [480, 8], [710, 10]);
-  const zs = steps([-468, 0], [-316, 10], [-204, 7], [40, 4], [78, 1.5], [206, 8]);
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const lies: number[] = [];
-  const cheeses: number[] = [], slopes: number[] = [], softs: number[] = [], made: number[] = [], stony: number[] = [];
+  const xs = steps([CANYON.x1, 0], [-1712, 13], [-1590, 8], [-1324, 13], [-1164, 6], [-930, 13], [-640, 11], [-560, 6], [-160, 9], [168, 4], [288, 10], [392, 6], [840, 11], [960, 8], [1290, 13]);
+  const zs = steps([-920, 0], [-462, 13], [-165, 8], [40, 4], [78, 1.5], [230, 8], [450, 12]);
+  const TILE_WIDE = 420, tiles = new Map<number, Record<'positions' | 'colors' | 'lies' | 'cheeses' | 'slopes' | 'softs' | 'made' | 'stony', number[]>>();
+  const tileAt = (x: number, z: number) => {
+    const key = Math.floor(x / TILE_WIDE) * 100 + Math.floor(z / TILE_WIDE);
+    let tile = tiles.get(key);
+    if (!tile) tiles.set(key, (tile = { positions: [], colors: [], lies: [], cheeses: [], slopes: [], softs: [], made: [], stony: [] }));
+    return tile;
+  };
   const color = new THREE.Color();
   /** Grass, dry sand or wet sand here. */
   const lieAt = (x: number, z: number) => { const down = SHORE_Z + offCoast(x, z); return lie(smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sandAt(x, z), smooth(SHORE_Z - 2.2, SHORE_Z, down)); };
@@ -105,7 +110,7 @@ function ground(): THREE.BufferGeometry {
    * slopes there. The shader needs it for a smooth lawn with straight stripes.
    */
   const onRun = (x: number, z: number): [number, number, number, number] => {
-    const hill = z > -150 ? null : hillAt(x, z), inside = hill && hill.s > -HILL.back - 12 && hill.s < HILL.end + 12 ? VERGE - Math.abs(hill.u) : 0;
+    const hill = hillAt(x, z), inside = hill && hill.s > -HILL.back - 12 && hill.s < HILL.end + 12 ? VERGE - Math.abs(hill.u) : 0;
     if (!hill || inside <= 0) return [hill?.s ?? 0, 0, 0, 0];
     return [hill.s, inside, (groundHeight(x + 0.7, z) - groundHeight(x - 0.7, z)) / 1.4, (groundHeight(x, z + 0.7) - groundHeight(x, z - 0.7)) / 1.4];
   };
@@ -125,24 +130,23 @@ function ground(): THREE.BufferGeometry {
       color.lerp(this_.copy(TRODDEN[0]).lerp(TRODDEN[1], Math.abs(noise(x * 6, z * 6))), 0.9 * worn);
     }
     // Soot and gravel in the yard of the paint works, all round the field and between the halls.
-    const yard = Math.max(1 - smooth(74, 84, field + n * 5), Math.abs(x - PARK.x) < 80 && z < PARK.z ? smooth(PARK.z - 126, PARK.z - 104, z + n * 8) : 0) * smooth(PARK.fence - 3, PARK.fence + 1, field) * (1 - smooth(-4, 6, z));
+    const yard = Math.max(1 - smooth(74, 84, field + n * 5), Math.abs(x - PARK.x) < 80 && z < PARK.z ? smooth(PARK.z - 126, PARK.z - 104, z + n * 8) : 0) * smooth(PARK.fence - 3, PARK.fence + 1, field) * (1 - smooth(PARK.z + 56, PARK.z + 66, z));
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), yard * 0.85);
     // Miners and carts keep the ledge by the mine bare.
-    const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z + 181) - 16)) + n * 3);
+    const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z - (mine.z + 5)) - 16)) + n * 3);
     color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
     // There is none on a beach. A cliff is nothing else, right down into the water.
     const off = offCoast(x, z), down = SHORE_Z + off, sand = sandAt(x, z);
     rock = Math.max(smooth(0.62, 0.95, steep + n * 0.1), smooth(38, 56, h + n * 9), smooth(-4, 0, off + n * 2)) * (down > 30 ? 1 - sand : 1);
     // The shader paints the rock itself, with its cracks and ragged edges.
     // Cheese instead of rock. The shader paints it, with its layers and holes.
-    const made = z > -140 ? 0 : cheesiness(x, z);
+    const made = cheesiness(x, z);
     cheese = made * Math.max(rock, smooth(0.5, 0.75, steep));
     const cap = smooth(56, 64, h + n * 9 - steep * 5) * (1 - made);
     color.lerp(SNOW_CAP, cap);
     rock *= 1 - cap;
     slate = 0;
-    color.lerp(SAND, smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sand);
-    color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, down) * sand);
+    if (down > 40) { color.lerp(SAND, smooth(43, 46, down + noise(x * 5, 0) * 1.2) * sand); color.lerp(WET_SAND, smooth(SHORE_Z - 2.2, SHORE_Z, down) * sand); }
     // The Frozen Crown is white all year, with bare rock where it is steep and blue ice in the cracks.
     const crown = crownAt(x, z);
     if (crown) {
@@ -169,6 +173,7 @@ function ground(): THREE.BufferGeometry {
     // The Frozen Crown and the cheese have one colour for each triangle, which makes them look chiselled. Everything else is soft.
     paint((corners[0][0] + corners[1][0] + corners[2][0]) / 3, (corners[0][2] + corners[1][2] + corners[2][2]) / 3, steep);
     const [r, g, b] = [color.r, color.g, color.b], own = rock, hard = Math.max(slate > 0.2 ? 1 : 0, cheese), white = slate > 0.2;
+    const { positions, colors, lies, cheeses, slopes, softs, made, stony } = tileAt(corners[0][0], corners[0][2]);
     for (const [x, y, z] of corners) {
       positions.push(x, y, z);
       const here = hard < 0.3 ? cornerAt(x, z) : null, soft = 1 - smooth(0.05, 0.3, hard);
@@ -203,9 +208,11 @@ function ground(): THREE.BufferGeometry {
     if (odd) { triangle(steep, a, c, b); triangle(steep, b, c, d); }
     else { triangle(steep, a, c, d); triangle(steep, a, d, b); }
   };
-  // People run down Cheese Mountain, the cliffs round it are steep, the Titans' Pit is cut steeply into the hills, and the coast winds, so their squares are cut up into smaller ones.
+  // People run down Cheese Mountain, the cliffs round it are steep, the Titans' Pit is cut steeply into the hills, the coast winds, and so do
+  // the roads and the railway on their way through the hills. So their squares are cut up into smaller ones.
+  const onWay = (x: number, z: number) => (z > 40 && z < 78 && x > -170 && x < 130 ? false : !!busRoadAt(x, z, 9) || !!RAIL.nearest(x, z, 9) || !!HOMEWARD_LINE.nearest(x, z, 7) || !!BULL_LANE.nearest(x, z, 9));
   const PARTS = 4;
-  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && ((z < -150 && cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || ((z < 40 || z > 80) && Math.abs(offCoast((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) - 1) < 17))));
+  const fine = xs.map((x, i) => zs.map((z, j) => i > 0 && j > 0 && (cheesiness((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) > 0 || ((x - xs[i - 1] > 4.5 || z - zs[j - 1] > 4.5) && onWay((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)) || nearPit((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) || ((z < 40 || z > 80) && Math.abs(offCoast((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2) - 1) < 17))));
   /** Squares that lie on the Frozen Crown as a whole, which has a shape of its own below. */
   const onCrown = (i: number, j: number) => [xs[i - 1], xs[i]].every((x) => [zs[j - 1], zs[j]].every((z) => Math.hypot(x - CROWN.x, z - CROWN.z) < 126));
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
@@ -243,17 +250,19 @@ function ground(): THREE.BufferGeometry {
       else { facet(inner[k], outer[k], outer[k + 1]); facet(inner[k], outer[k + 1], inner[k + 1]); }
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
-  g.setAttribute('cheese', new THREE.Float32BufferAttribute(cheeses, 3));
-  g.setAttribute('slope', new THREE.Float32BufferAttribute(slopes, 2));
-  g.setAttribute('soft', new THREE.Float32BufferAttribute(softs, 3));
-  g.setAttribute('made', new THREE.Float32BufferAttribute(made, 1));
-  g.setAttribute('stony', new THREE.Float32BufferAttribute(stony, 1));
-  g.computeVertexNormals();
-  return g;
+  return [...tiles.values()].map(({ positions, colors, lies, cheeses, slopes, softs, made, stony }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('lie', new THREE.Float32BufferAttribute(lies, 2));
+    g.setAttribute('cheese', new THREE.Float32BufferAttribute(cheeses, 3));
+    g.setAttribute('slope', new THREE.Float32BufferAttribute(slopes, 2));
+    g.setAttribute('soft', new THREE.Float32BufferAttribute(softs, 3));
+    g.setAttribute('made', new THREE.Float32BufferAttribute(made, 1));
+    g.setAttribute('stony', new THREE.Float32BufferAttribute(stony, 1));
+    g.computeVertexNormals();
+    return g;
+  });
 }
 
 /** An island: rings of triangles from the middle out to below the water. The sand begins at `beach`, as a share of the way to the shore. */
@@ -543,7 +552,7 @@ function cathedralFloor(p: Paint) {
   // Where the scarecrow stands nothing but earth is left.
   p.add(new THREE.CircleGeometry(4.4, 28).rotateX(-Math.PI / 2).translate(x, 0.04, z - length), soil[1]);
   // Up to it from the road.
-  for (let k = 0; k < 7; k++) for (let i = -2; i <= 2; i++) if (noise(i * 3.3, k * 4.1) < 0.45) p.slab(x + i * 1.95, 21.6 + k * 1.95, 1.8, 1.8, 0.03, STONES[(i + k + 8) % 2], 0.06);
+  for (let k = 0; k < 7; k++) for (let i = -2; i <= 2; i++) if (noise(i * 3.3, k * 4.1) < 0.45) p.slab(x + i * 1.95, z + 24.6 + k * 1.95, 1.8, 1.8, 0.03, STONES[(i + k + 8) % 2], 0.06);
 }
 
 function places(): THREE.BufferGeometry {
@@ -829,7 +838,9 @@ function railway(): THREE.BufferGeometry {
   p.ribbon(line, 3.4, 0.03, '#978d7c', 0.15);
   for (let s = 0; s < RAIL.length; s += 1.15) {
     const { x, y, z, heading } = RAIL.at(s);
-    p.add(new THREE.BoxGeometry(2.3, 0.1, 0.36).rotateY(heading).translate(x, y + 0.04, z), '#63493a');
+    // Only the three sides that show.
+    const top = new THREE.PlaneGeometry(2.3, 0.36).rotateX(-Math.PI / 2).translate(0, 0.05, 0), front = new THREE.PlaneGeometry(2.3, 0.1).translate(0, 0, 0.18), back = front.clone().rotateY(Math.PI);
+    p.add(mergeGeometries([top, front, back]).rotateY(heading).translate(x, y + 0.04, z), '#63493a');
   }
   for (const side of [-0.72, 0.72]) {
     const rail = line.map((p_, i) => {
@@ -853,7 +864,7 @@ export function makeTerrain(tracks: readonly Track[]): Terrain {
     object.add(m);
   };
   const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
-  for (const g of [ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
+  for (const g of [...ground(), gulls, places(), railway(), trails(tracks)]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = seaMaterial();
   for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround(), ...canyonGround()]) lay(g);

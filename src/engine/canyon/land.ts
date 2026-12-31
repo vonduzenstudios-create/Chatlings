@@ -1,3 +1,4 @@
+import { sheet } from '../sim/atlas';
 import { ROADSIDE } from '../coach/roads';
 import { CANYON_ROAD, CANYON_STAND } from './road';
 
@@ -9,8 +10,11 @@ import { CANYON_ROAD, CANYON_STAND } from './road';
  * Places on the field are given as `along`, metres to the east of the middle of the gap, and `across`, metres to the south of it.
  */
 
+/** The bends and bumps below were drawn on the sheet, so they are worked out from there. */
+const ON = sheet('canyon');
+
 export const CANYON = {
-  x: -760, z: -130,
+  x: ON.x(-760), z: ON.z(-130),
   /** How high people stand up there, and half the way from one edge to the other. */
   top: 64, half: 12,
   /** The noses are this wide to either side of the rope. Beyond them the canyon opens up. */
@@ -18,7 +22,7 @@ export const CANYON = {
   /** The sand beside the river, and half the width of the water. */
   bank: 0.25, river: 4.4,
   /** The land itself, up to where the sea or the hills begin. */
-  x0: -1000, x1: -576, z0: -420, z1: 41.5,
+  x0: ON.x(-1000), x1: ON.x(-576), z0: ON.z(-420), z1: ON.z(41.5),
 } as const;
 
 /** A bridge that wind and water made, to the south of the field. `half` is the half that people walk on. */
@@ -41,8 +45,8 @@ export function ledge(s: number): number {
 
 /** How far the edge is from the line of the river, on one side of it: -1 is the west. */
 export function rimAt(side: number, z: number): number {
-  const off = z - CANYON.z, far = Math.abs(off);
-  const wide = 47 + 11 * Math.sin(z * 0.023 + (side > 0 ? 1 : 3.4)) + 6 * Math.sin(z * 0.061 + side) + 2.2 * Math.sin(z * 0.17 + side * 2);
+  const off = z - CANYON.z, far = Math.abs(off), v = z - ON.dz;
+  const wide = 47 + 11 * Math.sin(v * 0.023 + (side > 0 ? 1 : 3.4)) + 6 * Math.sin(v * 0.061 + side) + 2.2 * Math.sin(v * 0.17 + side * 2);
   // The arch stands on two shoulders. The one in the east is long, and that is where the buses turn round.
   const shoulder = side > 0 ? smooth(30, 38, off) * (1 - smooth(94, 108, off)) : smooth(38, 46, off) * (1 - smooth(58, 68, off));
   return mix(mix(wide, ARCH.rim, shoulder), CANYON.half, 1 - smooth(CANYON.nose, CANYON.nose + 13, far));
@@ -50,15 +54,15 @@ export function rimAt(side: number, z: number): number {
 /** How far the river wanders from a straight line. Not where people pull and cross. */
 export const bendAt = (z: number) => { const off = z - CANYON.z; return 30 * Math.sin((off - 90) * 0.017) * smooth(95, 170, off) + 34 * Math.sin((off + 60) * 0.015) * smooth(60, 150, -off); };
 /** How far the foot of the wall is from the middle of the river. */
-export const footAt = (side: number, z: number) => { const rim = rimAt(side, z); return Math.min(rim - 2.6, mix(9.4, 15 + 3 * Math.sin(z * 0.05 + side * 2), smooth(14, 30, rim))); };
+export const footAt = (side: number, z: number) => { const rim = rimAt(side, z); return Math.min(rim - 2.6, mix(9.4, 15 + 3 * Math.sin((z - ON.dz) * 0.05 + side * 2), smooth(14, 30, rim))); };
 
 /** Where the table land ends, in the west and in the east. The road comes up in the south-east. */
 export const OUTER = {
   run: 34,
-  west: (z: number) => -940 - 22 * Math.cos((z - CANYON.z) * 0.022) + 12 * Math.sin(z * 0.03) + 5 * Math.sin(z * 0.09),
-  east: (z: number) => -612 + 9 * Math.sin(z * 0.035 + 2) + 4 * Math.sin(z * 0.1),
-  south: (x: number) => 39 - 24 * smooth(-610, -650, x) * smooth(-690, -650, x) + 1.5 * Math.sin(x * 0.12),
-  north: (x: number) => -396 - 16 * Math.cos((x - CANYON.x) * 0.028) + 6 * Math.sin(x * 0.05),
+  west: (z: number) => ON.x(-940) - 22 * Math.cos((z - CANYON.z) * 0.022) + 12 * Math.sin((z - ON.dz) * 0.03) + 5 * Math.sin((z - ON.dz) * 0.09),
+  east: (z: number) => ON.x(-612) + 9 * Math.sin((z - ON.dz) * 0.035 + 2) + 4 * Math.sin((z - ON.dz) * 0.1),
+  south: (x: number) => ON.z(39) - 24 * smooth(-610, -650, x - ON.dx) * smooth(-690, -650, x - ON.dx) + 1.5 * Math.sin((x - ON.dx) * 0.12),
+  north: (x: number) => ON.z(-396) - 16 * Math.cos((x - CANYON.x) * 0.028) + 6 * Math.sin((x - ON.dx) * 0.05),
 };
 
 /** The bottom of the canyon: the bed of the river, and sand on both sides. */
