@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../shared';
 import { GROUNDS } from '../arena/venues';
 import { FARHAVEN, FARHAVEN_NAME } from '../sea/charts';
+import { SETTLEMENTS } from '../sim/country';
 import { PLOTS, type Plot } from '../sim/plots';
 import { clearView, type Blocker } from '../sim/world';
 import { highAir } from '../view/sky';
@@ -40,6 +41,8 @@ export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] =
     ...GLADES.filter((_, i) => i % 3 === 1).map(({ biome, x, y, z }) => ({ name: PLACE_NAMES[biome], x, y, z, reach: 30, top: 12 })),
     // Out in the country, where magic creatures live.
     ...homes.filter((g) => g.land && !g.place).map(({ title, x, y, z, size }) => ({ name: title, x, y, z, reach: 30 * size, top: 8 })),
+    // The small towns and hamlets.
+    ...SETTLEMENTS.filter((s) => s.name && s.y > 0).map(({ name, x, y, z, r, size }) => ({ name: name!, x, y, z, reach: r * 0.7, top: size === 3 ? 12 : 8 })),
     // The volcano and the highest of the peaks, from their feet to their tops.
     ...[{ ...VOLCANO, name: PLACE_NAMES.grumble }, { ...HORNS[0], name: PLACE_NAMES.brrrlands }].map(({ name, x, z, r, h }) => ({ name, x: WILDS.x + x, y: 12, z: WILDS.z + z, reach: r, top: h - 6 })),
     { name: FARHAVEN_NAME, x: FARHAVEN.x, y: 0, z: FARHAVEN.z, reach: FARHAVEN.r, top: 9 },

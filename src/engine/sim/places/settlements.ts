@@ -213,14 +213,14 @@ class Site {
   private garden(at: Placement, model: ModelId) {
     // On a farm people sit in front of their own door. In a village they do that on the green.
     if (!this.village.green) this.bench(at, MODELS[model].w / 2 - 0.9, MODELS[model].d / 2 + 0.9, 0);
-    const { r, style } = this, m = MODELS[model], put = (id: ModelId, across: number, out: number, yaw: number, room: number, scale = 1) => {
+    const { r, style } = this, m = MODELS[model], door = (m as { anchors: { door: Vec3[] } }).anchors.door[0].x, put = (id: ModelId, across: number, out: number, yaw: number, room: number, scale = 1) => {
       const x = at.x + across * Math.cos(at.yaw) + out * Math.sin(at.yaw), z = at.z - across * Math.sin(at.yaw) + out * Math.cos(at.yaw), box = { x, z, yaw: at.yaw + yaw, w: MODELS[id].w * scale, d: MODELS[id].d * scale };
       if (!this.fits(box, room, 0.3)) return null;
       if (MODELS[id].w > 1) this.boxes.push(box);
       return this.put(id, x, z, at.yaw + yaw, { scale });
     };
     const side = r() < 0.5 ? -1 : 1;
-    if (style.land !== 'dry' && r() < 0.6) for (const k of [-1, 1]) for (let i = 0; i < 2; i++) put('fence', k * (1.9 + i * 2), m.d / 2 + 1.7, 0, 0);
+    if (style.land !== 'dry' && r() < 0.6) for (const k of [-1, 1]) for (let i = 0; i < 2; i++) put('fence', door + k * (1.9 + i * 2), m.d / 2 + 1.7, 0, 0);
     const tree = pick(r, style.trees);
     put(tree, side * (m.w / 2 + 2.6), -1 - r() * 2, r() * 6, 0.2, 0.8 + r() * 0.35);
     if (r() < 0.55) {

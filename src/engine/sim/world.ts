@@ -506,13 +506,20 @@ export function makeWorld(seed = 7): World {
 
   // Everything in the small towns and farms, with the front doors on their streets.
   const villageHomes: number[] = [];
-  for (const { id, houses, things, spots: here } of country) {
+  for (const { id, y, houses, things, green, spots: here } of country) {
     placements.push(...things);
     for (const { door, model, x, y, z, yaw, seed, step, off } of houses) {
       put(model, x, z, { y, yaw, seed });
       nodes[door] = { id: door, ...step, road: false, links: [] };
       link(roadBy(off.x, off.z), door);
       villageHomes.push(door);
+      // A garden path to the door.
+      tracks.push({ points: [off, step].map((p) => ({ ...p, y: p.y + 0.04 })), width: 1.3 });
+    }
+    // Trodden earth round the well, and from there to the street.
+    if (green) {
+      const ring = Array.from({ length: 25 }, (_, i) => ({ x: green.x + Math.sin((i / 24) * Math.PI * 2) * green.r * 0.45, y: y + 0.04, z: green.z + Math.cos((i / 24) * Math.PI * 2) * green.r * 0.45 })), { off } = here.find((s) => s.sit) ?? here[0];
+      tracks.push({ points: ring, width: 2.6 }, { points: [{ x: off.x, y: y + 0.04, z: off.z }, { x: green.x, y: y + 0.04, z: green.z }], width: 2.4 });
     }
     for (const { off, x, y, z, heading, sit, chore } of here) spots.village.push({ x, y, z, heading, sit, chore, village: id, place: 'village', node: roadBy(off.x, off.z) });
   }
