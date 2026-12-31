@@ -136,7 +136,7 @@ export function freshWater(): { x0: number; z0: number; w: number; d: number; ce
 
 /** Places that keep the ground they were built on: a circle, and how far it takes from there to the open country. */
 const [cathedral, cheese, paintworks, gorgon, canyon, mine, crown, pit, whalebay, wallop, deepend, pier, gramophone] = (['cathedral', 'cheese', 'paintworks', 'gorgon', 'canyon', 'mine', 'crown', 'pit', 'whalebay', 'wallop', 'deepend', 'pier', 'gramophone'] as const).map(sheet);
-const KEEPS: readonly (readonly [x: number, z: number, r: number, fade: number])[] = [
+export const KEEPS: readonly (readonly [x: number, z: number, r: number, fade: number])[] = [
   [0, -30, 250, 500], [cathedral.x(-196), cathedral.z(-20), 100, 260], [cheese.x(-55), cheese.z(-225), 210, 420], [paintworks.x(-302), paintworks.z(-80), 160, 300], [gorgon.x(-434), gorgon.z(-26), 95, 260],
   [canyon.x(-790), canyon.z(-190), 270, 300], [mine.x(80), mine.z(-180), 90, 260], [crown.x(240), crown.z(-236), 170, 420], [pit.x(198), pit.z(-34), 100, 280], [whalebay.x(-65), 380, 110, 260], [wallop.x(-187), wallop.z(20), 110, 260],
   [deepend.x(-312), deepend.z(30), 110, 260], [pier.x(270), pier.z(30), 100, 260], [gramophone.x(290), gramophone.z(-35), 110, 260],

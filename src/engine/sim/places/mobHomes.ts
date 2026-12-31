@@ -39,7 +39,7 @@ const QUIET = 26;
 /** Ground that is higher or lower than the middle by more than this is no place for a home, and paths are never steeper than this. */
 const LEVEL = 2, STEEP = 0.5;
 /** Paths are looked at once for every square of the first size, and the country round them once for every square of the second. */
-const SQUARE = 36, PATCH = 12;
+const SQUARE = 36, PATCH = 16;
 
 const heightOf = (x: number, z: number) => groundHeight(x, z) + 0.05;
 
@@ -84,12 +84,12 @@ function findHomes(nodes: readonly PathNode[], town: number, placements: readonl
   }
   const near = [...starts.values()].sort((a, b) => length[a.id] - length[b.id]), found: Home[] = [], taken: { glade: Point & { biome: BiomeId } }[] = WILD_CORNERS.map((glade) => ({ glade }));
   /** All the country within reach, and roughly how far it is from town. */
-  const patches = new Map<string, Point & { cost: number }>(), [nearest, furthest] = OFF_PATH;
+  const patches = new Map<number, Point & { cost: number }>(), [nearest, furthest] = OFF_PATH;
   for (const n of near) for (let i = Math.floor((n.x - furthest) / PATCH); i <= (n.x + furthest) / PATCH; i++) for (let j = Math.floor((n.z - furthest) / PATCH); j <= (n.z + furthest) / PATCH; j++) {
     // Not in rows.
     const x = (i + 0.5 + 0.3 * Math.sin(i * 12.9 + j * 78.2)) * PATCH, z = (j + 0.5 + 0.3 * Math.sin(i * 39.3 + j * 11.1)) * PATCH, d = Math.hypot(x - n.x, z - n.z), cost = length[n.id] + d;
     if (d < nearest || d > furthest) continue;
-    const key = `${i} ${j}`, before = patches.get(key);
+    const key = i * 65_536 + j, before = patches.get(key);
     if (!before) patches.set(key, { x, z, cost }); else if (cost < before.cost) before.cost = cost;
   }
   const country = new Map<Landscape, Point[]>();
@@ -155,9 +155,13 @@ export function buildWildCorners(tools: More) {
   }
 }
 
+/** What was found last. The land is always the same, so whoever makes a second world need not look again. */
+let known: { about: string; homes: Home[] } | null = null;
 /** All the others. This has to come before whatever is planted in the hills, so that the trees leave them free. */
 export function buildHomes(tools: More, town: number) {
-  for (const { glade, way, from } of findHomes(tools.nodes, town, tools.placements)) build(tools, glade, from, way);
+  const about = `${tools.nodes.length} ${tools.placements.length} ${town}`;
+  if (known?.about !== about) known = { about, homes: findHomes(tools.nodes, town, tools.placements) };
+  for (const { glade, way, from } of known.homes) build(tools, { ...glade }, from, way);
 }
 
 function build(tools: More, g: Glade, from: number, line: readonly Point[]) {

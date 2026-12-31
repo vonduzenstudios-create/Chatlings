@@ -10,6 +10,7 @@ import { GLADE, type Glade } from '../../wilds/land';
 import { sheet } from '../atlas';
 import { cheesiness, hillAt } from '../cheeseHill';
 import { offCoast, OUTLINE, sandAt } from '../coast';
+import { KEEPS, openAt } from '../country';
 import { crownAt } from '../crown';
 import { fromLine } from '../curve';
 import { groundHeight, noise } from '../land';
@@ -18,11 +19,13 @@ import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { makeRng, pick } from '../rng';
 
-/** What grows on the capes, along the cliffs and in the hills round the town, where nobody goes. Nothing else depends on it. */
+/** What grows round the town and round the places that people go to, and along the shores. Nothing else depends on it. The woods of the open country are only in the picture: see view/plants.ts. */
 
 const HIGHEST = 44, RED = sheet('canyon');
-/** How often it looks for a place, over the whole rectangle that the coast fits in. */
-const TRIES = 90_000;
+/** How often it looks for a place, for every square metre round a place. */
+const TRIES = 0.005;
+/** Where the country begins, this much of a place's own land has run out. */
+const COUNTRY = 0.35;
 
 export function buildCoastline({ placements, tracks, glades }: { placements: Placement[]; glades: readonly Glade[]; tracks: readonly { points: readonly { x: number; z: number }[]; width: number }[] }) {
   const r = makeRng(83), taken = new Map<number, { x: number; z: number; room: number }[]>();
@@ -52,9 +55,11 @@ export function buildCoastline({ placements, tracks, glades }: { placements: Pla
     placements.push({ model, x, y: groundHeight(x, z) + 0.05 - sunk, z, yaw: r() * Math.PI * 2, scale, seed: Math.floor(r() * 1e6) });
   };
 
-  const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  for (let i = 0; i < TRIES; i++) {
-    const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), luck = r(), off = offCoast(x, z);
+  for (const [mx, mz, inner, fade] of KEEPS) for (let i = 0, reach = inner + fade * 0.45, tries = Math.round(4 * reach * reach * TRIES); i < tries; i++) {
+    const x = mx + (r() * 2 - 1) * reach, z = mz + (r() * 2 - 1) * reach, luck = r();
+    // Where two places meet, each looks after its own side.
+    if (openAt(x, z) >= COUNTRY || KEEPS.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) - or < Math.hypot(mx - x, mz - z) - inner)) continue;
+    const off = offCoast(x, z);
     // The town and the forest have gardens and trees of their own.
     if (off > -5 || (x > -150 && x < 120 && z > -165 && z < 60)) continue;
     // Woods in some places and meadows in others, most of all on the arm in the north, thinner where the wind blows from the sea.
