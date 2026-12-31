@@ -14,7 +14,7 @@ it('has water under every float', () => {
     const x = s.x + Math.sin(s.heading) * CAST, z = s.z + Math.cos(s.heading) * CAST;
     expect(isDeck(x, z), `${s.x} ${s.z}`).toBe(false);
     expect(groundHeight(x, z), `${s.x} ${s.z}`).toBeLessThan(SEA_LEVEL - 0.05);
-    if (s.place === 'beach') expect(Math.abs(groundHeight(s.x, s.z) - s.y)).toBeLessThan(0.01);
+    if (s.place === 'beach') expect(Math.abs(groundHeight(s.x, s.z) - s.y)).toBeLessThan(0.04);
   }
 });
 

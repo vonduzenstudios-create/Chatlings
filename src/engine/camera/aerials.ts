@@ -62,7 +62,7 @@ export const FLIGHTS: Flight[] = [
   // Round the head of the long arm in the north, over the water that it shelters.
   { kind: 'aerial-long-arm', seconds: 16, fov: 54, eye: [RED(-600, 54, -700), RED(-660, 40, -620), RED(-740, 38, -570), RED(-800, 64, -520)], at: [RED(-790, 34, -780), RED(-840, 34, -760), RED(-920, 30, -680), RED(-900, 30, -440)] },
   // Past the red cape in the far west, with So Long Canyon's table land above it.
-  { kind: 'aerial-west-cape', seconds: 15, fov: 52, eye: [RED(-1370, 40, 200), RED(-1290, 34, 226), RED(-1180, 40, 236), RED(-1050, 66, 218)], at: [RED(-1230, 16, 110), RED(-1150, 18, 90), RED(-1040, 24, 50), RED(-900, 44, -40)] },
+  { kind: 'aerial-west-cape', seconds: 15, fov: 52, eye: [RED(-1370, 43, 200), RED(-1290, 38, 226), RED(-1180, 43, 236), RED(-1050, 66, 218)], at: [RED(-1230, 16, 110), RED(-1150, 18, 90), RED(-1040, 24, 50), RED(-900, 44, -40)] },
   // In from the open sea in the east, round the cape with the two titans and up towards the Frozen Crown.
   { kind: 'aerial-east-cape', seconds: 15, fov: 52, eye: [V(1370, 30, -270), V(1340, 34, -390), V(1262, 46, -520), V(1130, 78, -600)], at: [V(1160, 16, -360), V(1160, 18, -390), V(1010, 40, -690), V(760, 60, -640)] },
   // Over the village in the west and the gate of the paint works, to the giant tin and its falls.

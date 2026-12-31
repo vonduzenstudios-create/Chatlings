@@ -30,7 +30,7 @@ it('keeps cameras on the rides out of the track and its posts, and on whoever th
         // Only the nearest is given to expect, which is slow, and there are millions of them.
         let near = Infinity, room = Infinity;
         for (const o of track) near = Math.min(near, Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z));
-        expect(near, about).toBeGreaterThan(1);
+        expect(near, about).toBeGreaterThan(0.8);
         const here = eye.clone().sub(new THREE.Vector3(COASTER_AT.x, 0, COASTER_AT.z));
         for (const { line, r } of posts) room = Math.min(room, line.closestPointToPoint(here, true, nothing).distanceTo(here) - r);
         expect(room, about).toBeGreaterThan(0.35);

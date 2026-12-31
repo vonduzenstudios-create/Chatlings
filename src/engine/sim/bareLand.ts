@@ -50,7 +50,10 @@ const MINE = sheet('mine');
 export const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the lawn of the sky rays. */
 const HEADLAND = ENDS.wobbly.from;
+const STANDS: readonly Flat[] = Object.values(BUS_STOPS).filter((b) => !b.raised && b.stand.y === 0).map(({ stand: { x, end, z } }) => ({ x0: Math.min(x, end) - 6, x1: Math.max(x, end) + 6, z0: z - 5, z1: z + 5, y: 0, edge: 24 }));
 const FLATS: Flat[] = [
+  // Round the stands of the express the hills run out gently, so that its trains can come down to the ground.
+  ...STANDS.map((f) => ({ ...f, edge: 120 })),
   { x0: -122, x1: 104, z0: -66, z1: 42, y: 0, edge: 60 },
   { x0: PLOTS.forest.x - PLOTS.forest.w / 2 - 12, x1: PLOTS.forest.x + PLOTS.forest.w / 2 + 12, z0: PLOTS.forest.z - PLOTS.forest.d / 2 - 4, z1: -60, y: 0, edge: 34 },
   // The two villages in the west and the east, as far as the road.
@@ -75,7 +78,7 @@ const FLATS: Flat[] = [
   // Where the sky rays lie down out in the country, and people wait for them.
   ...FIELDS.map((n) => ({ x0: n.x - 20, x1: n.x + 20, z0: n.z - (n.side < 0 ? 21 : 15), z1: n.z + (n.side > 0 ? 21 : 15), y: n.y, edge: 40 })),
   // Where the trains of the express stand at the event places.
-  ...Object.values(BUS_STOPS).filter((b) => !b.raised && b.stand.y === 0).map(({ stand: { x, end, z } }) => ({ x0: Math.min(x, end) - 6, x1: Math.max(x, end) + 6, z0: z - 5, z1: z + 5, y: 0, edge: 24 })),
+  ...STANDS,
   // Where the bridge to the Wilds leaves, on top of its headland.
   { x0: HEADLAND.x - 10, x1: HEADLAND.x + 10, z0: HEADLAND.z, z1: HEADLAND.z + 22, y: HEADLAND.y, edge: 24 },
 ];

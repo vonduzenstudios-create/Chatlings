@@ -46,7 +46,7 @@ function mainland(x: number, z: number): number {
   const rail = RAIL.nearest(x, z, 17);
   if (rail) h = bank(h, lerp(rail.y + GRASS, h, smooth(3.4, 17, rail.d)), rail);
   // Where it climbs beside the running track, that stays level all the same.
-  if (rail && track) h = lerp(GRASS, h, smooth(VERGE, 10, track.d));
+  if (rail && track && rail.y > 0.2) h = lerp(GRASS, h, smooth(VERGE, 10, track.d));
   // It passes close to the stadium, which has to stay level right up to its corner.
   if (rail && x > 85 && x < 127) h = lerp(GRASS, h, smooth(0, 5, outside(STADIUM, x, z)));
   return h;

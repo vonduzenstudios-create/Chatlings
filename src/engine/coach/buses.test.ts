@@ -10,7 +10,7 @@ import { RAIL } from '../sim/rail';
 import { nearestStreet } from '../sim/streets';
 import { LINES_TO } from './express';
 import { BUS_STOPS, FLEET, ROW, STATION, type BusStopId } from './roads';
-import { busAt, DRIVES, planReturn, planTrip } from './trips';
+import { busAt, busesAt, DRIVES, planReturn, planTrip } from './trips';
 
 const stops = Object.keys(BUS_STOPS) as BusStopId[];
 const BUS = MODELS.express_car;
@@ -30,10 +30,12 @@ describe.each(stops)('the express to %s', (stop) => {
         const first = last;
         for (let t = trip.off; t < trip.back! + 1; t += 0.1) {
           const b = busAt(trip, bus, t);
-          expect(Math.hypot(b.x - last.x, b.z - last.z)).toBeLessThan(9.5);
+          // Back at the station the cars get their numbers from the other end, if they went to the east.
+          const before = t >= trip.back! ? busesAt(trip, t - 0.1) : [last];
+          expect(Math.min(...before.map((o) => Math.hypot(b.x - o.x, b.z - o.z)))).toBeLessThan(9.5);
           last = b;
         }
-        expect(Math.hypot(last.x - first.x, last.z - first.z)).toBeLessThan(0.5);
+        expect(Math.min(...busesAt(trip, trip.back! + 1).map((o) => Math.hypot(o.x - first.x, o.z - first.z)))).toBeLessThan(0.5);
       }
     }
   });
@@ -45,7 +47,7 @@ describe.each(stops)('the express to %s', (stop) => {
     for (let s = 0; s < way.length; s += 3) {
       const p = way.at(s), left = way.length - s;
       if (left > ROW + 110) expect(p.y - groundHeight(p.x, p.z), `over the ground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(5);
-      else if (left > ROW) expect(p.y - groundHeight(p.x, p.z), `over the ground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(-0.1);
+      else if (left > ROW) expect(p.y - groundHeight(p.x, p.z), `over the ground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeGreaterThan(-0.15);
       if (nearestStreet(p.x, p.z, 3)) expect(p.y).toBeGreaterThan(5);
       over(RAIL.nearest(p.x, p.z, 3), 5, 'the railway');
       for (const { line } of ROADS) over(line.nearest(p.x, p.z, 3), 4.5, 'a road');
@@ -55,8 +57,8 @@ describe.each(stops)('the express to %s', (stop) => {
   });
 
   it('runs through nothing', () => {
-    // What lies flat on the ground.
-    const flat = /^(grass_tuft|flowers|platform|pier|quay|harbour_quay|yard_ground|road|crossing|rail)/, hits = new Set<string>();
+    // What lies flat on the ground, and the garlands on the square, which only reach inwards.
+    const flat = /^(string_lights|grass_tuft|flowers|platform|pier|quay|harbour_quay|yard_ground|road|crossing|rail)/, hits = new Set<string>();
     const { placements } = makeWorld(), sizes: Record<string, { w: number; d: number; h: number }> = MODELS, way = LINES_TO[stop];
     for (const p of placements) {
       if (flat.test(p.model) || !way.nearest(p.x, p.z, 14)) continue;

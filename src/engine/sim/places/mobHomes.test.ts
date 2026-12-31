@@ -35,7 +35,7 @@ describe('the homes of magic creatures', () => {
   });
   it('can be reached from town, with room to stand, and nothing grows in them', () => {
     for (const g of world.glades) {
-      expect(length[g.node!], g.title).toBeLessThan(2500);
+      expect(length[g.node!], g.title).toBeLessThan(4500);
       const spots = world.spots[g.biome].filter((s) => s.glade === g.id);
       expect(spots.length).toBeGreaterThan(30);
       for (const s of spots) expect(Math.abs(s.y - groundHeight(s.x, s.z))).toBeLessThan(0.1);

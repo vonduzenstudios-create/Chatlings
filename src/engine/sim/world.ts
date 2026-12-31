@@ -6,6 +6,7 @@ import { fromLine, type Curve } from './curve';
 import { ROADS, roadAt, ROADSIDE, TO_EAST_ROAD, TO_WEST_ROAD } from './countryRoads';
 import { sheet } from './atlas';
 import { HOUSES } from './houses';
+import { LINES_TO } from '../coach/express';
 import { type Chore, villages } from './places/settlements';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
@@ -578,8 +579,8 @@ export function makeWorld(seed = 7): World {
   put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });
   const door = MODELS.boarding_house.anchors.door[0];
   const boardingHouse = node(BOARDING_HOUSE.x + door.x, BOARDING_HOUSE.z + door.z + 0.4, BOARDING_HOUSE.y);
-  track(boardingHouse, [{ x: BOARDING_HOUSE.x + 9, z: BOARDING_HOUSE.z + 6.5 }], BOARDING_HOUSE.y, 2);
-  link(nodes.length - 1, toMine);
+  const toBunks = track(boardingHouse, [{ x: BOARDING_HOUSE.x + 9, z: BOARDING_HOUSE.z + 6.5 }], BOARDING_HOUSE.y, 2);
+  link(toBunks.at(-1)!, toMine);
 
   // The sky rays count as the walk that people could have made in that time, like the trains.
   const fly = (line: RayLine, home: number, far: number) => { const cost = (flightTo(line, RAY_STOPS[line][0]) + roundOn(line) / raysOn(line) / 2) * 2.2; for (const [a, b] of [[home, far], [far, home]]) nodes[a].links.push({ to: b, cost, rail: true }); };
@@ -652,6 +653,9 @@ export function makeWorld(seed = 7): World {
   // The bridges start from the beach, and from the headland behind the forest.
   const { from } = BRIDGES.gladiator, near = [...sand].sort((a, b) => Math.hypot(nodes[a].x - from.x, nodes[a].z - from.z) - Math.hypot(nodes[b].x - from.x, nodes[b].z - from.z)).slice(0, 2);
   buildBridges(wild, near, [uphill.at(-1)!]);
+  // Nobody plants a tree under the express where its track is low.
+  const lines = Object.values(LINES_TO), inTheWay = ({ model, x, z }: Placement) => model.startsWith('tree') && Math.hypot(x, z) > 160 && lines.some((l) => l.nearest(x, z, 4.5));
+  for (let i = placements.length - 1; i >= 0; i--) if (inTheWay(placements[i])) placements.splice(i, 1);
   const lake = buildLaughGlades(wild);
   fly('laugh', roost, lake);
 

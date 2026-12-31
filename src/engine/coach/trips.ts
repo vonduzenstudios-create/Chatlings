@@ -72,9 +72,11 @@ class Drive {
 }
 
 const NOSE_TO_MIDDLE = 4.4;
+/** The nose of a train that leaves for the east. The same cars stand there, whichever way it goes. */
+const FAR_NOSE = STATION.x + 2 * NOSE_TO_MIDDLE + (FLEET - 1) * PITCH;
 export const DRIVES = Object.fromEntries((Object.keys(BUS_STOPS) as BusStopId[]).map((id) => {
   const way = LINES_TO[id];
-  return [id, new Drive(way, way.nearest(goesWest(id) ? STATION.x : STATION.end, STATION.z, 2)!.s)];
+  return [id, new Drive(way, way.nearest(goesWest(id) ? STATION.x : FAR_NOSE, STATION.z, 2)!.s)];
 })) as Record<BusStopId, Drive>;
 
 /** Which way a train to this stop leaves the station in town. */
@@ -112,7 +114,7 @@ export function busAt(trip: Trip | null, bus: number, time: number): BusPlace {
   const west = !trip || (trip.back !== null && time >= trip.back) || goesWest(trip.stop);
   if (!trip || bus >= trip.buses || time < trip.off || (trip.back !== null && time >= trip.back)) {
     const back = bus * PITCH + NOSE_TO_MIDDLE;
-    return { x: west ? STATION.x + back : STATION.end - back, y: STATION.y, z: STATION.z, yaw: west ? -Math.PI / 2 : Math.PI / 2, climb: 0, speed: 0 };
+    return { x: west ? STATION.x + back : FAR_NOSE - back, y: STATION.y, z: STATION.z, yaw: west ? -Math.PI / 2 : Math.PI / 2, climb: 0, speed: 0 };
   }
   const drive = DRIVES[trip.stop], home = trip.leaves !== null && time >= trip.leaves;
   const { s, v } = drive.at(home ? trip.back! - time : time - trip.off);

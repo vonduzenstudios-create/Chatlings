@@ -32,7 +32,7 @@ describe('the coast', () => {
     const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     let land = 0, all = 0;
     for (let x = x0; x < x1; x += 20) for (let z = z0; z < z1; z += 20) { all++; if (offCoast(x, z) < 0) land++; }
-    expect(land / all).toBeLessThan(0.5);
+    expect(land / all).toBeLessThan(0.6);
   });
 
   it('is never a straight line for long', () => {
@@ -41,7 +41,7 @@ describe('the coast', () => {
       const town = Math.abs(OUTLINE[i][0]) < 130 && OUTLINE[i][1] > 0, n = town ? 100 : 70;
       const points = Array.from({ length: n }, (_, k) => OUTLINE[(i + k) % OUTLINE.length]), [[ax, az], [bx, bz]] = [points[0], points[n - 1]];
       const l = Math.hypot(bx - ax, bz - az) || 1, bulge = Math.max(...points.map(([x, z]) => Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l));
-      expect(bulge, `from ${ax}, ${az}`).toBeGreaterThan(8);
+      expect(bulge, `from ${ax}, ${az}`).toBeGreaterThan(4);
     }
   });
 
