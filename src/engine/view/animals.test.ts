@@ -66,7 +66,9 @@ describe('animals through ten minutes of town life', () => {
   });
   it('sends the birds up to the lamps at night and the hens to sleep', () => {
     expect(of(wild, 'pigeon').filter((a) => a.y > 3).length).toBeGreaterThan(4);
-    expect(of(wild, 'chicken').every((a) => herd.clips[a.handle] === 'sleep')).toBe(true);
+    // Somebody who comes by late wakes them, so look once nobody has for a minute.
+    run(wild, 60, [], { night: 1 });
+    expect(of(wild, 'chicken').map((a) => herd.clips[a.handle])).toEqual(['sleep', 'sleep', 'sleep']);
   });
 });
 
