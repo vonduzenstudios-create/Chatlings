@@ -41,6 +41,7 @@ import * as Rural from './countryside';
 import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
+import * as Way from './wayside';
 import * as Wild from './wilds';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -212,6 +213,19 @@ export const RECIPES: Record<ModelId, Recipe> = {
   tree_forest_oak: { build: F.forestOak, variants: 3, tints: leafy, made: TREE },
   tree_elder: { build: F.elder, tints: () => ({ primary: 0x5d9c4a }), made: TREE },
   stump_big: { build: F.bigStump },
+  tree_willow: { build: Way.treeWillow, variants: 3, tints: (r) => ({ primary: r.pick([0x9dbb5c, 0x8db457, 0xa9c267]) }), made: TREE },
+  tree_poplar: { build: Way.treePoplar, variants: 3, tints: (r) => ({ primary: r.pick([0x6f9f4a, 0x7fae52, 0x5f9147]) }), made: TREE },
+  gorse: { build: Way.gorse, variants: 4, tints: (r) => ({ primary: r.pick([0x5c8a44, 0x6a9449, 0x4f7d42]) }), made: TREE },
+  tall_grass: { build: Way.tallGrass, variants: 4, tints: (r) => ({ primary: r.pick([0xa6bd62, 0xbac06c, 0xcabf74, 0x9abb5e]) }), made: TREE, shadow: false },
+  heather: { build: Way.heather, variants: 3, tints: (r) => ({ primary: r.pick([0xb06fb8, 0xc583c0, 0x9a62ad]) }), shadow: false, made: { other: TILE.leaf } },
+  wildflowers: { build: Way.wildflowers, variants: 6, shadow: false },
+  fallen_tree: { build: Way.fallenTree, variants: 3 },
+  haystack: { build: Way.haystack, variants: 2 },
+  milestone: { build: Way.milestone },
+  hedgerow: { build: Way.hedgerow, variants: 5, tints: (r) => ({ primary: r.pick([0x5f9148, 0x6c9c4b, 0x568a4a]) }), made: TREE },
+  stone_wall: { build: Way.stoneWall, variants: 4 },
+  rail_fence: { build: Way.railFence, variants: 3 },
+  field_gate: { build: Way.fieldGate },
   log_long: { build: F.longLog, variants: 4 },
   bush: { build: N.bushModel, variants: 4, tints: leafy, made: TREE },
   hedge: { build: Crow.hedge, variants: 3, tints: () => ({ primary: 0x6a9a4a }), made: TREE },

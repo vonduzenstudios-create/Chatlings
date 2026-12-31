@@ -8,7 +8,7 @@ import { GRASS } from '../sim/bareLand';
 import { cheesiness, HILL, hillAt } from '../sim/cheeseHill';
 import { HOMEWARD_LINE } from '../sim/cheesePath';
 import { CHART, offCoast, sandAt, SHORE_Z } from '../sim/coast';
-import { openAt, SETTLEMENTS } from '../sim/country';
+import { openAt, regionsAt, SETTLEMENTS, type RegionId } from '../sim/country';
 import { roadAt, ROADSIDE } from '../sim/countryRoads';
 import { CROWN, crownAt } from '../sim/crown';
 import { groundHeight, lerp, noise, smooth } from '../sim/land';
@@ -16,6 +16,7 @@ import { PLOTS } from '../sim/plots';
 import { RAIL } from '../sim/rail';
 import { nearPit, outOfPit, worldToPit } from '../sim/titansPit';
 import { GLADE } from '../wilds/land';
+import { grazed, ploughed, woodAt } from './fields';
 import { landscape, lie, MADE, SAND, SNOW_CAP, WET_SAND } from './groundColors';
 
 /**
@@ -66,6 +67,8 @@ const BLUE_ICE = C('#8fc6e2');
 const TRODDEN = [C('#c9b27f'), C('#b79f6d')];
 /** The layers in the red cliffs, from the bottom up. */
 const RED_LAYERS: readonly [number, THREE.Color][] = [[6, C('#8a4634')], [6, C('#a9543a')], [3, C('#e2b184')], [9, C('#c0603c')], [4, C('#d98652')], [8, C('#b0503a')], [3, C('#efc99c')], [7, C('#cf7446')], [6, C('#b8523a')]];
+/** Under the trees: fallen leaves, moss and needles. */
+const FLOOR: Partial<Record<RegionId, THREE.Color>> = { forest: C('#4c5f33'), pines: C('#4d5236'), birches: C('#66803f'), snow: C('#cbd9e2'), meadow: C('#56793a'), pastures: C('#5d833f'), mountains: C('#566a40'), marsh: C('#4d5c36'), storm: C('#5a6a48') };
 const HEATHER = C('#9b6fa0'), MUD = C('#5d5a3c');
 /** Sand goes on this far beyond the edge of a home in the dunes, in metres. */
 const DUNES = 15;
@@ -74,13 +77,19 @@ export const CANYON_GROUND = { x0: CANYON.x0 - 14, x1: CANYON.x1, z0: CANYON.z0 
 /** Everything this close to the middle of the Frozen Crown goes round its lake in rings. */
 const RINGED = 126;
 
-export function painter(homes: readonly Dune[]) {
+/** `clear` are circles where nobody has ploughed: x, z and how wide they are, one after the other. */
+export function painter(homes: readonly Dune[], clear: Float32Array = new Float32Array()) {
   const color = new THREE.Color(), this_ = new THREE.Color();
   const dunes = homes.map((g) => ({ x: g.x, z: g.z, r: GLADE.edge * g.size + DUNES }));
   const duneAt = (x: number, z: number) => dunes.reduce((most, d) => { const far = Math.hypot(x - d.x, z - d.z); return far < d.r ? Math.max(most, 1 - smooth(d.r - 9, d.r - 3, far + noise(x * 5, z * 5) * 3)) : most; }, 0);
   const { forest, mine } = PLOTS;
+  const unploughed = (x: number, z: number) => {
+    let least = 1;
+    for (let k = 0; k < clear.length; k += 3) { const dx = x - clear[k], dz = z - clear[k + 1], r = clear[k + 2] + 9; if (Math.abs(dx) < r && Math.abs(dz) < r) least = Math.min(least, smooth(r - 7, r, Math.hypot(dx, dz))); }
+    return least;
+  };
   /** What `paint` has found out about a place. */
-  const at = { color, rock: 0, /** How much of it is ploughed and sown. */ crops: 0, cheese: 0, slate: 0, grass: 1, holds: 1, made: MADE.ground as number };
+  const at = { color, rock: 0, /** How much of it is ploughed and sown, and how much is pasture. */ crops: 0, grazed: 0, cheese: 0, slate: 0, grass: 1, holds: 1, made: MADE.ground as number };
 
   /** Colours the ground at one point, `h` high and `steep` being how much it rises over a metre. */
   function paint(x: number, z: number, h: number, steep: number) {
@@ -105,6 +114,11 @@ export function painter(homes: readonly Dune[]) {
     // Miners and carts keep the ledge by the mine bare.
     const ledge = smooth(9, 0, Math.hypot(Math.max(0, Math.abs(x - (mine.x - 12)) - 30), Math.max(0, Math.abs(z - (mine.z + 5)) - 16)) + n * 3);
     if (ledge) color.lerp(this_.copy(GRAVEL[0]).lerp(GRAVEL[1], Math.abs(noise(x * 5, z * 5))), ledge);
+    // It is dark under trees.
+    if (open > 0.35 && off < -6) {
+      const [region] = regionsAt(x, z)[0], floor = FLOOR[region];
+      if (floor) color.lerp(floor, 0.8 * woodAt(x, z, region, open, off));
+    }
     // Heather on the moors, and mud in the hollows of the marsh.
     if (crags > 0.05 && grass < 0.85 && !red && !white) color.lerp(HEATHER, 0.35 * smooth(0.2, 0.7, noise(x * 0.33 + 3, z * 0.29)));
     if (h < 1.2 && off < -14 && open > 0.5) color.lerp(MUD, 0.6 * smooth(1, 0.1, h + n * 0.3));
@@ -152,7 +166,12 @@ export function painter(homes: readonly Dune[]) {
     at.grass = g * (1 - rock);
     at.holds = holds * (1 - rock * 0.37);
     // Farmland keeps clear of roads, houses, water and slopes. The shader draws the fields.
-    at.crops = crops ? smooth(0.4, 0.75, crops) * smooth(0.35, 0.2, steep) * smooth(-14, -22, off) * smooth(0.5, 0.8, open) * tilled(x, z) : 0;
+    at.crops = at.grazed = 0;
+    if (open > 0.5 && off < -14 && steep < 0.45 && rock < 0.3) {
+      const level = smooth(-14, -22, off) * smooth(0.5, 0.8, open), sown = Math.max(crops ? smooth(0.4, 0.75, crops) : 0, ploughed(x, z));
+      if (sown) at.crops = sown * level * smooth(0.35, 0.2, steep) * tilled(x, z) * (roadAt(x, z, ROADSIDE + 1.5) ? 0 : 1) * unploughed(x, z);
+      at.grazed = grazed(x, z) * level * smooth(0.45, 0.3, steep) * tilled(x, z);
+    }
     return at;
   }
   return { paint, dunes };
@@ -169,8 +188,8 @@ function drawn(x: number, z: number): number {
   return road && Math.abs(h - road.y) < 1.3 ? road.y + GRASS : h;
 }
 
-export function groundMaker(homes: readonly Dune[]) {
-  const { paint, dunes } = painter(homes);
+export function groundMaker(homes: readonly Dune[], clear?: Float32Array) {
+  const { paint, dunes } = painter(homes, clear);
   /** How large the squares may be here, whatever the lie of the land. `room` is how far the square reaches from its middle. */
   function finest(x: number, z: number, room: number): number {
     if (z > 38 - room && z < 82 + room && x > -185 - room && x < 335 + room) return 2;
@@ -245,7 +264,7 @@ export function groundMaker(homes: readonly Dune[]) {
         for (const v of [p.color.r, p.color.g, p.color.b]) color.push(Math.round(Math.max(0, Math.min(1, v)) * 65535));
         soft.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127), 0);
         lies.push(half(p.grass), half(p.holds));
-        stony.push(byte(p.rock), byte(p.crops), 0, 0);
+        stony.push(byte(p.rock), byte(p.crops), byte(p.grazed), 0);
         made.push(p.made, 0, 0, 0);
         return position.length / 3 - 1;
       },
@@ -260,6 +279,36 @@ export function groundMaker(homes: readonly Dune[]) {
         made: made.some((m) => m) ? new Uint8Array(made) : null, index: position.length / 3 > 65535 ? new Uint32Array(index) : new Uint16Array(index),
       } : null,
     };
+  }
+
+  /** How large the squares of each tile are, and the heights of their corners, which are only kept for a few tiles because they take up room. */
+  const known = new Map<string, { size: Uint8Array; heights: Float32Array | null }>();
+  const forget = () => { const full = [...known.values()].filter((k) => k.heights); for (const k of full.slice(0, -6)) k.heights = null; };
+  /** The height of the ground as it is drawn, which between the corners of the larger squares isn't quite what it is in `groundHeight`. */
+  function heightOn(x: number, z: number): number {
+    const i = Math.floor(x / TILE_WIDE), j = Math.floor(z / TILE_WIDE), tile = known.get(`${i} ${j}`);
+    if (!tile) return groundHeight(x, z);
+    if (!tile.heights) {
+      tile.heights = new Float32Array((N + 1) * (N + 1)).fill(NaN);
+      known.delete(`${i} ${j}`);
+      known.set(`${i} ${j}`, tile);
+      forget();
+    }
+    const { size } = tile, heights = tile.heights!, W = N + 1, p = (x - i * TILE_WIDE) / SMALL, q = (z - j * TILE_WIDE) / SMALL, s = size[Math.floor(q) * N + Math.floor(p)];
+    const a = Math.floor(p / s) * s, b = Math.floor(q / s) * s, u = (p - a) / s, v = (q - b) / s;
+    const at = (c: number, d: number) => { const k = d * W + c; return Number.isNaN(heights[k]) ? (heights[k] = drawn(i * TILE_WIDE + c * SMALL, j * TILE_WIDE + d * SMALL)) : heights[k]; };
+    const h00 = at(a, b), h10 = at(a + s, b), h01 = at(a, b + s), h11 = at(a + s, b + s);
+    const finer = (c: number, d: number) => s > 1 && c >= 0 && d >= 0 && c < N && d < N && size[d * N + c] < s, west = finer(a - 1, b), south = finer(a, b + s), east = finer(a + s, b), north = finer(a, b - 1);
+    if (!west && !south && !east && !north) {
+      if ((a / s + b / s) % 2) return u + v < 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+      return v > u ? h00 + (h11 - h01) * u + (h01 - h00) * v : h00 + (h10 - h00) * u + (h11 - h10) * v;
+    }
+    // Round its middle, with another corner in every side that smaller squares lie beside.
+    const h = s / 2, mid = at(a + h, b + h), du = u - 0.5, dv = v - 0.5, flat = Math.abs(du) > Math.abs(dv), out = Math.max(Math.abs(du), Math.abs(dv)) * 2;
+    if (!out) return mid;
+    const [from, to, has, c, d] = flat ? (du > 0 ? [h10, h11, east, a + s, b + h] : [h00, h01, west, a, b + h]) : dv > 0 ? [h01, h11, south, a + h, b + s] : [h00, h10, north, a + h, b];
+    const t = (flat ? dv : du) / out + 0.5, half = has ? at(c, d) : (from + to) / 2;
+    return mid + ((t < 0.5 ? from + (half - from) * t * 2 : half + (to - half) * (t * 2 - 1)) - mid) * out;
   }
 
   /** A tile as it looks from close by. */
@@ -301,6 +350,8 @@ export function groundMaker(homes: readonly Dune[]) {
         if (least < s / 2) { again = true; for (const [p, q] of [[0, 0], [s / 2, 0], [0, s / 2], [s / 2, s / 2]]) mark(a + p, b + q, s / 2); }
       }
     }
+    known.set(`${i} ${j}`, { size, heights });
+    forget();
     const soft = softPart(X, Z), hard = hardPart(), { index } = soft;
     // First the triangles, by the numbers of their corners in the grid, and which way each corner faces.
     const faces: number[] = [], nx = new Float32Array(W * W), ny = new Float32Array(W * W), nz = new Float32Array(W * W), step = SMALL;
@@ -409,5 +460,5 @@ export function groundMaker(homes: readonly Dune[]) {
     }
     return hard.done()!;
   }
-  return { near, far, crown };
+  return { near, far, crown, heightOn, paint, /** Whether a tile has been made in full. */ has: (i: number, j: number) => known.has(`${i} ${j}`) };
 }

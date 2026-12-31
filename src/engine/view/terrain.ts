@@ -8,6 +8,8 @@ import type { Field } from '../../shared';
 import type { Climate } from '../scene';
 import { canyonGround } from './canyonGround';
 import { royaleGround } from './royaleGround';
+import { Cover } from './cover';
+import { UNCUT } from './fields';
 import { GRASSES, lie, MADE, meadow, SAND, WET_SAND } from './groundColors';
 import { MOWN, VERGE } from './groundTile';
 import { Mainland } from './mainland';
@@ -22,6 +24,7 @@ import { halfAt, onTrack, STADIUM_HALF, TRACK } from '../run/track';
 import { EAST, FLAME } from '../run/stadium';
 import { GATEHOUSE, inRing, RING } from '../games/bulls/ring';
 import { AISLE, CROW_FIELD, FRONT, ROSE } from '../sim/crowField';
+import { flocksOf } from '../sim/places/flocks';
 import { FLAGS, isBare } from '../sim/places/crowField';
 import { LEVEL_CROSSINGS } from '../sim/crossings';
 import { ISLE, isleHeight } from '../sim/isle';
@@ -314,6 +317,8 @@ export interface GroundUniforms {
   grass: { value: THREE.Color };
   /** What puddles mirror. */
   mirror: { value: THREE.Color };
+  /** How many flowers are out, from 0 to 1. */
+  bloom: { value: number };
   /** 1 in the dark. The mice of Cheese Mountain have their lights on then. */
   night: { value: number };
 }
@@ -326,6 +331,8 @@ export interface Terrain {
   matte: THREE.Material;
   /** The ground of the mainland, which comes in pieces. */
   land: Mainland;
+  /** Grass and flowers near the cameras. */
+  cover: Cover;
   /** Before drawing each camera: the sea goes on to the horizon from wherever it is. */
   follow(camera: THREE.Camera): void;
 }
@@ -335,7 +342,8 @@ const GRASS_YEAR: [year: number, color: THREE.Color][] = ([
   [0, [1.3, 1.02, 0.8]], [0.3, [1.02, 1.08, 0.85]], [1, [1, 1, 1]], [2.1, [1, 1, 1]], [2.6, [1.42, 1.02, 0.6]], [3, [1.4, 1, 0.72]], [4, [1.3, 1.02, 0.8]],
 ] as [number, [number, number, number]][]).map(([year, rgb]) => [year, new THREE.Color(...rgb)]);
 
-export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness }: Climate, night: number) {
+export function dressGround({ ground, sea, cover }: Terrain, { year, snowCover, wetness, wind }: Climate, night: number) {
+  cover.wind(wind);
   ground.night.value = night;
   const next = Math.max(1, GRASS_YEAR.findIndex(([at]) => at >= year));
   const [from, a] = GRASS_YEAR[next - 1], [to, b] = GRASS_YEAR[next];
@@ -343,6 +351,7 @@ export function dressGround({ ground, sea }: Terrain, { year, snowCover, wetness
   ground.snow.value = snowCover;
   ground.wet.value = wetness;
   ground.litter.value = Math.max(0, Math.min(1, (year - 2.15) / 0.5, (3.08 - year) / 0.08));
+  ground.bloom.value = Math.max(0, Math.min(1, (year - 0.15) / 0.4, (2.7 - year) / 0.6));
   ground.mirror.value.copy(sea.uniforms.sky.value);
 }
 
@@ -405,6 +414,28 @@ const SURFACES = /* glsl */ `
         tilt.y += .25 * cos(row) * fade * smoothstep(2.4, 3., edge) * (1. - turned) * sown;
         return mix(color, crop, sown);
       }
+      /** Pastures: some mown in stripes, and others where the grass and the flowers stand high. */
+      vec3 pasture(vec3 color, vec2 place, float each) {
+        vec2 p = mat2(.93, .37, -.37, .93) * place + 9. * vec2(sin(place.y * .011), sin(place.x * .013));
+        float strip = floor(p.x / 118.), y = p.y / 82. + .37 * strip + .2 * sin(strip * 5.);
+        vec2 cell = vec2(strip, floor(y)), in_ = vec2(fract(p.x / 118.), fract(y)), to = (.5 - abs(in_ - .5)) * vec2(118., 82.);
+        float edge = min(to.x, to.y), here = smoothstep(.3, .6, vGrazed + (cloudy(place * .11) - .5) * .4), own = dice(cell + 19.);
+        vec3 field;
+        if (dice(cell + vec2(7., 23.)) > ${UNCUT}) field = color * mix(vec3(1.06, 1.1, .9), vec3(.86, .97, .84), own) * (1. + .07 * sin((own > .5 ? p.x : p.y) * 1.05) * clamp(2. - each * .9, 0., 1.));
+        else field = mix(color, vec3(.52, .47, .16), .16 + .34 * own) * (.86 + .28 * cloudy(place * .5));
+        return mix(color, mix(color * .62, field, smoothstep(.4, 2.2, edge + cloudy(place) * .8)), here);
+      }
+      /** Flowers by the thousand, in drifts of one colour. From afar only their colour is left. */
+      vec3 flowered(vec3 color, vec2 place, float each, float much) {
+        float drift = cloudy(place * .023 + 7.) * .6 + cloudy(place * .083 + 31.) * .4, thick = smoothstep(.56, .8, drift) * much;
+        if (thick < .01) return color;
+        float hue = cloudy(place * .006 + 90.) + (cloudy(place * .05 + 13.) - .5) * .5;
+        vec3 petal = hue < .36 ? vec3(.93, .9, .82) : hue < .52 ? vec3(.94, .68, .06) : hue < .66 ? vec3(.52, .28, .68) : vec3(.86, .3, .34);
+        vec2 q = place * 3.4, cell = floor(q);
+        float one = dice(cell + 41.), near = clamp(1.6 - each * 7., 0., 1.);
+        float dot_ = step(one, thick * .5) * smoothstep(.27, .19, length(fract(q) - .5 - (vec2(dice(cell + 7.), dice(cell + 13.)) - .5) * .45));
+        return mix(color, petal, mix(thick * .2, dot_, near));
+      }
       vec3 surface(vec3 color, vec2 place, inout vec2 tilt) {
         int kind = int(vMade + .5);
         // Half is no change, which is all that plain ground needs.
@@ -419,6 +450,13 @@ const SURFACES = /* glsl */ `
             float far = cloudy(place * .06), patch_ = cloudy(place * .31 + 40.);
             t = mix(one, two, .25 + .35 * patch_);
             color *= mix(vec3(1.), mix(vec3(.9, .95, .86), vec3(1.1, 1.06, .98), far) * mix(.93, 1.06, patch_), green);
+            if (kind == ${MADE.ground}) {
+              // Lush in the hollows and dry on the rises, in patches as large as a house and as a village.
+              float each = max(fwidth(place.x), fwidth(place.y)), damp = cloudy(place * .013 + 55.) * .6 + cloudy(place * .047 + 17.) * .4;
+              color *= mix(vec3(1.), mix(vec3(1.2, 1.05, .72), vec3(.76, .94, .84), smoothstep(.3, .7, damp)), green * .75);
+              if (vGrazed > .05) color = pasture(color, place, each);
+              color = flowered(color, place, each, bloom * green * (1. - smoothstep(.1, .4, vCrops)) * smoothstep(.13, .3, color.g));
+            }
           }
           if (vCrops > .05) color = farmland(color, place, tilt);
           if (green < .98 && vStony < .7) t = mix(kind == ${MADE.ash} ? ${tileAt('soil', 'place', 1.6)} : ${tileAt('sand', 'place')}, t, clamp(green + vStony * 2., 0., 1.));
@@ -486,17 +524,17 @@ function groundMaterial(uniforms: GroundUniforms, layer = 0) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, polygonOffset: layer > 0, polygonOffsetFactor: 0, polygonOffsetUnits: -layer * 3 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, { tTiles: tileTexture() });
-    sh.vertexShader = `attribute vec2 lie;\nattribute float made;\nattribute vec2 stony;\nvarying float vStony;\nvarying float vCrops;\nattribute vec3 soft;\nflat varying float vMade;\nvarying vec3 vSoft;\nattribute vec3 cheese;\nattribute vec2 slope;\nvarying vec3 vCheese;\nvarying vec2 vSlope;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvMade = made;\nvStony = stony.x;\nvCrops = stony.y;\nvSoft = soft;\nvCheese = cheese;\nvSlope = slope;\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.vertexShader = `attribute vec2 lie;\nattribute float made;\nattribute vec3 stony;\nvarying float vStony;\nvarying float vCrops;\nvarying float vGrazed;\nattribute vec3 soft;\nflat varying float vMade;\nvarying vec3 vSoft;\nattribute vec3 cheese;\nattribute vec2 slope;\nvarying vec3 vCheese;\nvarying vec2 vSlope;\nvarying vec2 vLie;\nvarying vec3 vSpot;\n${sh.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLie = lie;\nvMade = made;\nvStony = stony.x;\nvCrops = stony.y;\nvGrazed = stony.z;\nvSoft = soft;\nvCheese = cheese;\nvSlope = slope;\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = /* glsl */ `
-      uniform float snow, wet, litter, night;
+      uniform float snow, wet, litter, night, bloom;
       uniform vec3 grass, mirror;
       varying vec2 vLie;
       varying vec3 vCheese;
       varying vec2 vSlope;
       varying vec3 vSpot;
       flat varying float vMade;
-      varying float vStony, vCrops;
+      varying float vStony, vCrops, vGrazed;
       varying vec3 vSoft;
       uniform highp sampler2DArray tTiles;
       float dice(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -603,13 +641,16 @@ function takenBy({ tracks, glades, placements }: World): Float32Array {
   }
   for (const g of glades) out.push(g.x, g.z, GLADE.edge * g.size + 1);
   for (const p of placements) { const m = MODELS[p.model as ModelId]; if (m) out.push(p.x, p.z, (Math.max(m.w, m.d) / 2) * p.scale); }
+  for (const f of flocksOf(placements)) out.push(f.x, f.z, f.r + 1);
   return new Float32Array(out);
 }
+/** Where nobody has ploughed: where sheep graze, magic creatures live and old stones stand. */
+const clearOf = ({ glades, placements, landmarks }: World) => new Float32Array([...flocksOf(placements).map((f) => [f.x, f.z, f.r]), ...glades.map((g) => [g.x, g.z, GLADE.edge * g.size]), ...landmarks.map((l) => [l.x, l.z, l.reach])].flat());
 
 export function makeTerrain(world: World, field: Field): Terrain {
   const { tracks, glades: homes } = world;
   const object = new THREE.Group();
-  const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() }, night: { value: 0 } };
+  const uniforms: GroundUniforms = { snow: { value: 0 }, wet: { value: 0 }, litter: { value: 0 }, grass: { value: new THREE.Color(1, 1, 1) }, mirror: { value: new THREE.Color() }, bloom: { value: 1 }, night: { value: 0 } };
   const matte = groundMaterial(uniforms);
   const lay = (g: THREE.BufferGeometry, layer = 0) => {
     const m = new THREE.Mesh(g, layer ? groundMaterial(uniforms, layer) : matte);
@@ -617,8 +658,9 @@ export function makeTerrain(world: World, field: Field): Terrain {
     object.add(m);
   };
   const gulls = islandGround({ ...ISLE, shoreAt: () => ISLE.r, heightAt: (x, z) => isleHeight(Math.hypot(x - ISLE.x, z - ISLE.z)) }, 3, 0.6);
-  const land = new Mainland(matte, homes.filter((g) => g.land === 'sand').map(({ x, z, size }) => ({ x, z, size })), takenBy(world), field);
-  object.add(land.object);
+  const land = new Mainland(matte, homes.filter((g) => g.land === 'sand').map(({ x, z, size }) => ({ x, z, size })), takenBy(world), clearOf(world), field);
+  const cover = new Cover(land, uniforms);
+  object.add(land.object, cover.object);
   railway(land);
   trails(land, tracks);
   layExpress(land);
@@ -632,5 +674,5 @@ export function makeTerrain(world: World, field: Field): Terrain {
   object.add(farhaven);
   const sheet = seaSheet(sea);
   object.add(sheet.object);
-  return { object, sea, ground: uniforms, matte, land, follow(camera) { sheet.follow(camera); land.follow(camera); } };
+  return { object, sea, ground: uniforms, matte, land, cover, follow(camera) { sheet.follow(camera); land.follow(camera); cover.follow(camera); } };
 }
