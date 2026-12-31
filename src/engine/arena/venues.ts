@@ -1,8 +1,9 @@
 import type { Placement } from '../../shared';
 import { between, type Rng } from '../sim/rng';
+import type { Shore } from '../sim/shores';
 import type { Blocker } from '../sim/world';
 import { cupReach } from './bouts';
-import { openness, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
+import { openness, royaleApart, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
 import { AT_THE_WALL, ISLAND, type Bulk, type Obstacle } from './island';
 import { type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
@@ -21,6 +22,8 @@ export interface Grounds {
   readonly x: number; readonly z: number;
   /** How far it reaches. */
   readonly r: number;
+  /** Where it isn't round: how far the water's edge is at an angle, and at most. */
+  readonly shore?: Pick<Shore, 'at' | 'most'>;
   readonly placements: readonly Placement[];
   /** Things that a camera can't look through, and things that it must not end up in. */
   readonly blockers: readonly Blocker[];
@@ -88,13 +91,15 @@ export interface Venue {
   takes?: { lift: number; drop: number };
   /** A cup of duels, see bouts.ts. Then where people land follows from who meets whom. */
   duels?: boolean;
-  /** How hard every blow is with this many people left, where that differs. */
+  /** How hard every blow is with this many people left, where that differs. Twice as hard is the same as half the health. */
   harm?: (left: number) => number;
   /** Seconds at the start in which nearly everybody runs for a weapon, however far away it is. */
   dash(field: Circle): number;
   crossing?: Crossing;
   /** Where somebody comes down. Left out, anywhere within `landsWithin`. */
   landing?(random: Rng, field: Circle): Spot;
+  /** How far from each other they come down, as long as there is room. Left out, a few metres. */
+  apart?(entered: number): number;
   /** Left out where only distance counts. */
   wild?: Wild;
 }
@@ -127,12 +132,16 @@ function allRound(ground: Grounds, random: Rng, field: Circle, entered: number):
   return out;
 }
 
+/** On Last Laugh Island people have this share of the health they have elsewhere, so that a fight is over soon after two of them have met. */
+const HARDY = 0.6;
+
 export const VENUES = {
   /** Battle royale on an island of its own, with a mountain, valleys and seven landscapes. */
   royale: {
-    grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, weapons: royaleWeapons,
-    storm: { shrink: 0.6, shrinkLarge: 0.4, fastest: 3.3, waits: [30, 12, 9, 7, 6], opening: (from) => Math.min(38, 30 + (330 - from.r) / 18), suits: openness, hurts: [2, 3] },
+    grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, apart: royaleApart, weapons: royaleWeapons,
+    storm: { shrink: 0.52, shrinkLarge: 0.4, fastest: 3.3, waits: [18, 9, 7, 5, 4], suits: openness, hurts: [2, 3] },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 12, drop: 17 }, dash: () => 0,
+    harm: () => 1 / HARDY,
   },
   /** A circle of dirt. Everybody comes down in the middle with nothing in their hands, the weapons are along the wall, and then they come back to fight. */
   colosseum: {
@@ -166,6 +175,9 @@ export const venueOf = (id: VenueId): Venue => VENUES[id];
 export const GROUNDS: readonly Grounds[] = [...new Set<Grounds>(Object.values(VENUES).map((v) => v.grounds))];
 /** The one at this place, with so many metres of sea around it, or null. */
 export function groundsAt(x: number, z: number, around = 48): Grounds | null {
-  for (const g of GROUNDS) if (Math.abs(x - g.x) < g.r + around && Math.hypot(x - g.x, z - g.z) < g.r + around) return g;
+  for (const g of GROUNDS) {
+    const dx = x - g.x, dz = z - g.z, most = (g.shore?.most ?? g.r) + around;
+    if (Math.abs(dx) < most && Math.hypot(dx, dz) < (g.shore?.at(Math.atan2(dx, dz)) ?? g.r) + around) return g;
+  }
   return null;
 }
