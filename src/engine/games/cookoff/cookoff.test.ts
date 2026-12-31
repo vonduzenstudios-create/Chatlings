@@ -102,7 +102,7 @@ describe('the cook-off', () => {
     const out = game.all.filter((r) => r.outAt < Infinity), back = new Set<number>();
     sim.tick(1);
     expect(game.all.filter((r) => r.p.task === 'dead')).toHaveLength(out.length);
-    for (let i = 0; i < 160; i++) { sim.tick(1); for (const c of sim.characters) if (c.fallen) back.add(c.id); }
+    for (let i = 0; i < 220; i++) { sim.tick(1); for (const c of sim.characters) if (c.fallen) back.add(c.id); }
     expect([...back].sort()).toEqual(out.map((r) => r.c.id).sort());
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
   }, 120_000);

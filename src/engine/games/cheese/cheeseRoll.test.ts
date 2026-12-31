@@ -80,7 +80,8 @@ describe('the cheese roll', () => {
     expect(flat.kind).toBe('flat');
     expect(Math.hypot(there.s - flat.s, there.u - flat.u)).toBeLessThan(0.3);
     expect(winner.y - there.y).toBeCloseTo(1, 1);
-    sim.tick(15);
+    // Down by cable car.
+    sim.tick(150);
     expect(sim.characters.every((c) => c.game === null && groundHeight(c.x, c.z) < 30)).toBe(true);
   });
 
@@ -129,11 +130,11 @@ describe.each([12, 400])('the way to the castle and home for %i viewers', (viewe
     expect(last.game!.task).toBe('playing');
 
     while (sim.games.stage !== 'closed') sim.tick(0.25);
-    // Home on foot, down the grass and along the path.
+    // Home by cable car, which goes 16 metres a second.
     let before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
     for (let t = 0; t < 240; t += 0.5) {
       sim.tick(0.5);
-      sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(6); });
+      sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(c.game ? 8.3 : 6); });
       before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
     }
     const left = sim.characters.filter((c) => hillAt(c.x, c.z) && c.z < -150 && c.x < 40);

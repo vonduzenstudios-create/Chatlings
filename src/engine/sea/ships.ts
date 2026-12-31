@@ -32,7 +32,7 @@ export interface ShipStatus {
 }
 
 /** Metres per second: backing out of a berth, on the open sea, coming in, and while others climb aboard. */
-export const SPEEDS = { back: 3.4, sail: 9.5, slip: 6, drift: 1.6 } as const;
+export const SPEEDS = { back: 3.4, sail: 18, slip: 6, drift: 1.6 } as const;
 /** Metres per second per second. */
 const EASY = 0.55, SLIDES = 1.3;
 export const SINKS_IN = 15;

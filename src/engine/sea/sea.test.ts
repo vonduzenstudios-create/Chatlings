@@ -37,7 +37,7 @@ describe('a voyage', () => {
     until(() => home(sim), 700, () => {
       crew.forEach((c, i) => {
         places.add(sim.placeOf(c));
-        expect(Math.hypot(c.x - last[i].x, c.z - last[i].z), `${c.name} ${sim.describe(c)}`).toBeLessThan(1.6);
+        expect(Math.hypot(c.x - last[i].x, c.z - last[i].z), `${c.name} ${sim.describe(c)}`).toBeLessThan(2);
         // On board they stay on board.
         if (c.voyage?.aboard && c.voyage.task === 'aboard') expect(Math.abs(fromWorld(sea.attitude(c.voyage.ship), c).x)).toBeLessThan(5);
       });
@@ -92,7 +92,8 @@ describe('trouble at sea', () => {
     expect(won).toBeDefined();
     expect(won.crew.every((c) => c.pack)).toBe(true);
     expect(won.largest).toBeLessThan(4000);
-    won.until(() => home(won.sim));
+    // Whoever missed this ship may be out on the next one.
+    won.until(() => won.crew.every((c) => !c.voyage));
     for (const c of won.crew) expect(c.coins).toBeGreaterThan(100);
     expect(won.heard.join('\n')).toMatch(/pirates packing|sank the ship of Captain/);
   });

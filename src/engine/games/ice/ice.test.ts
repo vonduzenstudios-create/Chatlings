@@ -78,7 +78,7 @@ describe('thin ice', () => {
       expect(y).toBeCloseTo(ICE_TOP);
     }
     // Then everybody goes down by cable car, and nobody is left up there.
-    sim.tick(90);
+    sim.tick(140);
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     expect(sim.characters.every((c) => c.voyage || c.y < 30)).toBe(true);
   });
