@@ -13,7 +13,7 @@ import { GROUNDS } from '../games/chairs/venue';
 import { GATE as GATE_OF_KITCHEN, KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { ISLE } from './isle';
-import { MOUNTAIN_Y } from './rail';
+import { MOUNTAIN_Y } from './railMarks';
 import { PIT } from './titansPit';
 
 const GATE = inRing(-GATEHOUSE.to - 1.6, 0);

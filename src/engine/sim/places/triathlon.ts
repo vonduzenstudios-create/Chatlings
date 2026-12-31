@@ -2,14 +2,14 @@ import { APRON, BIKE_GATE, DECK, FOOT_Z, HEAP, KICKER, PENNY, RAILS, RAMP, RIDE,
 import { sheet } from '../atlas';
 import type { BuildPlace } from './kit';
 
-const { x: X } = sheet('whalebay');
+const { x: X, z: Z } = sheet('whalebay');
 
 /** Whale Bay: the deck over the water with the racks for a thousand bikes, and the giant whale that people swim round. The course is in games/triathlon/course.ts. */
 export const buildWhaleBay: BuildPlace = (b, _plot, gate) => {
-  const foot = b.node(WAY_IN.x, FOOT_Z - 0.4, -0.3), middle = b.node(APRON.x, 64), edge = b.node(APRON.x, 76), racks = b.node(X(-62), 78.2), ramp = b.node(RAMP.x, 78.2);
+  const foot = b.node(WAY_IN.x, FOOT_Z - 0.4, -0.3), middle = b.node(APRON.x, Z(64)), edge = b.node(APRON.x, Z(76)), racks = b.node(X(-62), Z(78.2)), ramp = b.node(RAMP.x, Z(78.2));
   for (const [a, c] of [[gate, foot], [gate, middle], [middle, edge], [edge, racks], [racks, ramp]]) b.link(a, c);
   // Along the edge, to look out over the bay.
-  for (let i = 0; i < 9; i++) b.spot({ x: APRON.x - 10 + i * 2.5, z: 78.4, node: i < 3 ? racks : edge, heading: (4 - i) * 0.06 });
+  for (let i = 0; i < 9; i++) b.spot({ x: APRON.x - 10 + i * 2.5, z: Z(78.4), node: i < 3 ? racks : edge, heading: (4 - i) * 0.06 });
   b.put('bay_deck', (DECK.x0 + DECK.x1) / 2, (DECK.z0 + DECK.z1) / 2, { y: DECK.y });
   b.put('bay_ramp', RAMP.x, DECK.z1, { y: DECK.y });
   b.put('bay_whale', WHALE.x, WHALE.z, { y: 0, yaw: Math.PI / 2 });
@@ -18,10 +18,10 @@ export const buildWhaleBay: BuildPlace = (b, _plot, gate) => {
   for (const x of RAILS.x) for (let i = 0; i < 4; i++) b.put('bike_rack', x, RAILS.z0 + (i + 0.5) * long, { yaw: Math.PI / 2 });
   b.put('bay_arch', WAY_IN.x, DECK.z0 + 0.5, { yaw: Math.PI });
   b.put('bike_arch', BIKE_GATE.x, DECK.z0 + 0.5, { yaw: Math.PI });
-  for (const [x, z] of [[-60.6, 52], [-34.6, 52], [-94.6, 52], [-60.6, 78.4], [-34.6, 78.4]] as const) b.put('street_lamp', X(x), z);
-  for (const x of [-57, -54.6, -39.4, -37]) b.put('banner', X(x), 51);
-  for (const [x, z, yaw] of [[-35, 58, -Math.PI / 2], [-35, 63, -Math.PI / 2], [-35, 68, -Math.PI / 2]] as const) b.put('bench', X(x), z, { yaw });
-  for (const [x, z] of [[-35, 55.4], [-35, 70.6]] as const) b.put('planter', X(x), z, { yaw: Math.PI / 2 });
+  for (const [x, z] of [[-60.6, 52], [-34.6, 52], [-94.6, 52], [-60.6, 78.4], [-34.6, 78.4]] as const) b.put('street_lamp', X(x), Z(z));
+  for (const x of [-57, -54.6, -39.4, -37]) b.put('banner', X(x), Z(51));
+  for (const [x, z, yaw] of [[-35, 58, -Math.PI / 2], [-35, 63, -Math.PI / 2], [-35, 68, -Math.PI / 2]] as const) b.put('bench', X(x), Z(z), { yaw });
+  for (const [x, z] of [[-35, 55.4], [-35, 70.6]] as const) b.put('planter', X(x), Z(z), { yaw: Math.PI / 2 });
 };
 
 /** The bike yard: a kicker, a penny-farthing as tall as a church across the lane, and room for the heap. */

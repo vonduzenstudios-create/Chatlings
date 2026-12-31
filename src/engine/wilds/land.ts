@@ -13,7 +13,7 @@ import { shoreOf } from '../sim/shores';
  * people and creatures meet, so nothing stands in them. No three.js in here: feet, cameras and pictures all go by one grid.
  */
 
-export const WILDS = { x: 10, z: -764, r: 258 };
+export const WILDS = { x: -60, z: -4150, r: 258 };
 /** One square of ground, in metres. The picture is drawn from the same squares, so nobody's feet sink in. */
 export const CELL = 4;
 export const SIDE = 224;
@@ -253,4 +253,4 @@ export function wildsHeight(x: number, z: number): number {
 }
 
 /** Is somebody out here, rather than at home? The mainland reaches as far north on either side. */
-export const inWilds = (x: number, z: number) => z < -470 && Math.abs(x - WILDS.x) < HALF && offCoast(x, z) > 12;
+export const inWilds = (x: number, z: number) => Math.abs(x - WILDS.x) < HALF && Math.abs(z - WILDS.z) < HALF && offCoast(x, z) > 12;

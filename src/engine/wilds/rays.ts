@@ -38,20 +38,22 @@ function flight(points: Vec3[], nest: Vec3, far: RayStop, count: number, pace: P
   return { curve, count, pace, far, halt, out, back, stays, period: STAND + stays + out + back, ahead: every ? every / 2 : 0 };
 }
 
-/** Up from town, through the gap between Cheese Mountain and the Frozen Crown, down to the camp, and back higher up. */
+/** Near the Wilds the way was drawn round a camp at 10, -764. */
+const over = ([x, z, y]: readonly [number, number, number]) => ({ x: x - 10 + CAMP.x, z: z + 764 + CAMP.z, y });
+/** Up from town, over the forest and Long Water to the north coast, down to the camp, and back higher up. */
 const TO_THE_WILDS = flight([
-  ROOST, { x: 86, z: -113, y: 9 }, { x: 99, z: -127, y: 25 }, { x: 105, z: -155, y: 52 }, { x: 103, z: -200, y: 84 }, { x: 102, z: -245, y: 101 },
-  { x: 114, z: -310, y: 106 }, { x: 132, z: -400, y: 106 }, { x: 138, z: -490, y: 98 }, { x: 134, z: -580, y: 82 }, { x: 118, z: -665, y: 58 }, { x: 88, z: -730, y: 34 }, { x: 47, z: -759, y: 15 },
-  NEST, { x: -18, z: -763, y: 17 }, { x: -40, z: -744, y: 32 }, { x: -48, z: -700, y: 54 }, { x: -38, z: -620, y: 82 }, { x: -6, z: -510, y: 116 }, { x: 44, z: -400, y: 138 },
-  { x: 90, z: -305, y: 142 }, { x: 101, z: -250, y: 131 }, { x: 88, z: -205, y: 103 }, { x: 70, z: -165, y: 65 }, { x: 57, z: -134, y: 27 }, { x: 55, z: -118, y: 8 },
-], NEST, 'camp', 2, { speed: 25, pull: 1.7 });
+  ROOST, { x: 86, z: -113, y: 9 }, { x: 99, z: -127, y: 25 }, { x: 105, z: -155, y: 52 }, { x: 103, z: -200, y: 84 }, { x: 102, z: -280, y: 108 }, { x: 110, z: -460, y: 124 }, { x: 130, z: -900, y: 128 }, { x: 150, z: -1500, y: 130 }, { x: 140, z: -2100, y: 112 },
+  { x: 120, z: -2700, y: 118 }, { x: 100, z: -3200, y: 132 }, { x: 74, z: -3560, y: 128 }, ...([[132, -400, 106], [138, -490, 98], [134, -580, 82], [118, -665, 58], [88, -730, 34], [47, -759, 15]] as const).map(over),
+  NEST, ...([[-18, -763, 17], [-40, -744, 32], [-48, -700, 54], [-38, -620, 82], [-6, -510, 116], [14, -400, 138]] as const).map(over), { x: -76, z: -3500, y: 148 }, { x: -60, z: -3200, y: 150 }, { x: -20, z: -2700, y: 140 }, { x: 0, z: -2100, y: 130 },
+  { x: 10, z: -1500, y: 148 }, { x: 20, z: -900, y: 146 }, { x: 60, z: -460, y: 142 }, { x: 88, z: -300, y: 136 }, { x: 99, z: -250, y: 126 }, { x: 88, z: -205, y: 103 }, { x: 70, z: -165, y: 65 }, { x: 57, z: -134, y: 27 }, { x: 55, z: -118, y: 8 },
+], NEST, 'camp', 4, { speed: 62, pull: 3.4 });
 /** Up and round over the stadium, over the town and the sea, in from the east beside the Horn, and home a little further north. */
 const TO_THE_LAKE = flight([
   ROOST, { x: 86, z: -110, y: 9 }, { x: 102, z: -99, y: 25 }, { x: 109, z: -78, y: 43 }, { x: 103, z: -54, y: 60 }, { x: 80, z: -34, y: 76 }, { x: 40, z: -14, y: 90 }, { x: -60, z: 28, y: 104 },
-  { x: -190, z: 150, y: 112 }, { x: -340, z: 310, y: 114 }, { x: -520, z: 530, y: 110 }, LAUGH.at(-460, 86, 292), LAUGH.at(-540, 60, 360), LAUGH.at(-600, 43, 392), LAUGH.at(-640, 23, 402),
+  { x: -240, z: 170, y: 114 }, { x: -600, z: 420, y: 118 }, { x: -1000, z: 700, y: 118 }, { x: -1340, z: 930, y: 112 }, LAUGH.at(-460, 86, 292), LAUGH.at(-540, 60, 360), LAUGH.at(-600, 43, 392), LAUGH.at(-640, 23, 402),
   LAKE, { x: LAKE.x - 20, z: LAKE.z - 2, y: 21 }, { x: LAKE.x - 40, z: LAKE.z - 16, y: 42 }, { x: LAKE.x - 48, z: LAKE.z - 44, y: 56 }, { x: LAKE.x - 32, z: LAKE.z - 76, y: 76 }, { x: LAKE.x + 14, z: LAKE.z - 100, y: 92 },
-  LAUGH.at(-560, 106, 268), { x: -650, z: 510, y: 118 }, { x: -470, z: 290, y: 120 }, { x: -300, z: 100, y: 118 }, { x: -160, z: -34, y: 106 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
-], LAKE, 'lake', 2, { speed: 48, pull: 3.2 }, TO_THE_WILDS.period / TO_THE_WILDS.count);
+  LAUGH.at(-560, 106, 268), { x: -1360, z: 800, y: 124 }, { x: -1000, z: 520, y: 128 }, { x: -600, z: 260, y: 124 }, { x: -320, z: 80, y: 120 }, { x: -160, z: -34, y: 106 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
+], LAKE, 'lake', 2, { speed: 58, pull: 3.4 }, TO_THE_WILDS.period / TO_THE_WILDS.count);
 const FLIGHTS: Record<RayLine, Flight> = { rays: TO_THE_WILDS, laugh: TO_THE_LAKE };
 
 /** How many rays fly on each line, and the seconds for one round. */
@@ -102,6 +104,6 @@ export function rayIn(stop: RayStop, time: number, line: RayLine = 'rays'): numb
 export interface Waiting { x0: number; x1: number; z0: number; z1: number; y: number }
 export const RAY_WAITING: Record<RayStop, Waiting> = {
   roost: { x0: 56, x1: 80, z0: -97, z1: -93.6, y: 0 },
-  camp: { x0: 0, x1: 20, z0: CAMP.z + 14.2, z1: CAMP.z + 18.6, y: CAMP.y },
+  camp: { x0: CAMP.x - 10, x1: CAMP.x + 10, z0: CAMP.z + 14.2, z1: CAMP.z + 18.6, y: CAMP.y },
   lake: { x0: LAKE.x - 7, x1: LAKE.x + 7, z0: LAKE.z + 15, z1: LAKE.z + 19, y: LAKE.y + 0.05 },
 };

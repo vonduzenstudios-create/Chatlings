@@ -99,7 +99,7 @@ export const TRIATHLON: GameRules = {
   id: 'triathlon', fewest: 14,
   meet(i, host): Meeting {
     const { x, z } = gridAt(i);
-    return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, 64), heading: 0 };
+    return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, DECK.z0 + 14), heading: 0 };
   },
   // Out of the water by beam. Everybody else is somewhere on or near the paths.
   home: ({ c }) => (c.z > DECK.z1 - 0.5 && c.x > DECK.x0 - 20 && c.x < DECK.x1 + 34 ? 'beam' : 'walk'),
@@ -362,14 +362,14 @@ export class Triathlon implements Game {
   /** Up the ramp to where the bike stands. */
   private ashore(r: Triathlete) {
     const rack = rackAt(r.rack), x = RAMP.x - r.u;
-    r.way = [{ x, z: RAMP.z }, { x: x + (rack.aisle - x) * 0.25, z: DECK.z1 - 0.8 }, { x: rack.aisle, z: 77.6 }, { x: rack.aisle, z: rack.z }];
+    r.way = [{ x, z: RAMP.z }, { x: x + (rack.aisle - x) * 0.25, z: DECK.z1 - 0.8 }, { x: rack.aisle, z: DECK.z1 - 2 }, { x: rack.aisle, z: rack.z }];
     r.done = 0;
     this.turn(r, 'climb');
   }
 
   private wayOut(r: Triathlete) {
     const rack = rackAt(r.rack), gate = BIKE_GATE.x + Math.max(-1, Math.min(1, r.lane / 3.4)) * (BIKE_GATE.half - 0.8), start = beside(RIDE, 0, r.u = Math.max(-1.2, Math.min(1, r.lane / 3)));
-    return [{ x: rack.aisle, z: rack.z }, { x: rack.aisle, z: 52 }, { x: gate, z: 50.4 }, { x: start.x, z: start.z }];
+    return [{ x: rack.aisle, z: rack.z }, { x: rack.aisle, z: DECK.z0 + 2 }, { x: gate, z: DECK.z0 + 0.4 }, { x: start.x, z: start.z }];
   }
 
   /** On along their way. False at the end of it. */

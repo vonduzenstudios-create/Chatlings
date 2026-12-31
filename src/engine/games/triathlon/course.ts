@@ -1,14 +1,14 @@
 import type { Vec3 } from '../../../shared';
 import { LAP, trackAt } from '../../run/track';
 import { sheet } from '../../sim/atlas';
-import { offCoast, SHORE_Z } from '../../sim/coast';
+import { offCoast } from '../../sim/coast';
 import { Curve } from '../../sim/curve';
-import { WEST_ROAD } from '../../coach/roads';
+import { alongRoads } from '../../sim/countryRoads';
 
 /**
- * The course of the triathlon: off the deck at Whale Bay and round the giant whale, up the ramp to the bikes, out round Saltmere and
- * back on the same road, over a jump underneath a penny-farthing as tall as a church, and on foot along the running track into
- * the stadium. Bikes keep left, so those on the way out and those on the way back pass each other. No three.js in here.
+ * The course of the triathlon: off the deck at Whale Bay and round the giant whale, up the ramp to the bikes, along the country road
+ * into town, over a jump underneath a penny-farthing as tall as a church, and on foot along the running track into
+ * the stadium. Bikes keep left on the road. No three.js in here.
  */
 
 const line = (...points: (readonly [number, number])[]) => new Curve(points.map(([x, z]) => ({ x, y: 0, z })));
@@ -21,18 +21,18 @@ export const SWIMS_AT = SEA - 1.15;
 
 // --- Whale Bay --------------------------------------------------------------
 
-const { x: X } = sheet('whalebay');
+const { x: X, z: Z } = sheet('whalebay');
 
 /** The deck over the water. Bikes stand on the western part of it, and the start is in the east. */
-export const DECK = { x0: X(-96), x1: X(-33.5), z0: 50, z1: 79.6, y: 0.45 };
+export const DECK = { x0: X(-96), x1: X(-33.5), z0: Z(50), z1: Z(79.6), y: 0.45 };
 /** Where people stand before the start. They dive off the southern edge. */
-export const APRON = { x: X(-47), half: 12.4, z: 78.9 };
+export const APRON = { x: X(-47), half: 12.4, z: Z(78.9) };
 /** Up out of the water, from its foot to the edge of the deck. */
-export const RAMP = { x: X(-80.5), half: 5.2, z: 86.4 };
+export const RAMP = { x: X(-80.5), half: 5.2, z: Z(86.4) };
 /** Where the bikes leave the deck, and where people come on. */
 export const BIKE_GATE = { x: X(-82), half: 5 }, WAY_IN = { x: X(-47), half: 2.2 };
 /** How far the ramps on the side of the beach reach. */
-export const FOOT_Z = 48.2;
+export const FOOT_Z = Z(48.2);
 
 /** Height of the deck and of its ramps, or null next to them. */
 export function deckAt(x: number, z: number): number | null {
@@ -45,13 +45,13 @@ export function deckAt(x: number, z: number): number | null {
 /** One place in the racks. The bike's front wheel is in the rail at `x + side * …`, and its owner comes along the aisle. */
 export interface Rack { x: number; z: number; yaw: number; aisle: number }
 /** The rails that the bikes stand in run from north to south. */
-export const RAILS = { x: [-92, -88, -84, -80, -76, -72, -68, -64].map(X), z0: 53, z1: 76.4 };
+export const RAILS = { x: [-92, -88, -84, -80, -76, -72, -68, -64].map(X), z0: Z(53), z1: Z(76.4) };
 const PITCH = 0.42;
 /** Those nearest to the ramp are taken first. */
 const RACKS: Rack[] = RAILS.x.flatMap((x) => [-1, 1].flatMap((side) => Array.from({ length: Math.floor((RAILS.z1 - RAILS.z0) / PITCH) + 1 }, (_, i): Rack => (
   { x: x + side * 0.72, z: RAILS.z0 + (i + (side > 0 ? 0.5 : 0)) * PITCH, yaw: (-side * Math.PI) / 2, aisle: x + side * 1.98 }
 )))).sort((a, b) => far(a) - far(b));
-function far(r: Rack) { return Math.abs(r.aisle - RAMP.x) + Math.abs(r.z - 69) * 0.62; }
+function far(r: Rack) { return Math.abs(r.aisle - RAMP.x) + Math.abs(r.z - Z(69)) * 0.62; }
 export const RACK_ROOM = RACKS.length;
 /** In a huge field some bikes share a place. */
 export const rackAt = (i: number): Rack => { const r = RACKS[i % RACKS.length]; return i < RACKS.length ? r : { ...r, z: r.z + PITCH / 2 }; };
@@ -59,16 +59,16 @@ export const rackAt = (i: number): Rack => { const r = RACKS[i % RACKS.length]; 
 // --- The swim ---------------------------------------------------------------
 
 /** The whale: its middle, and half its length and width. It looks east. */
-export const WHALE = { x: X(-61), z: 107, long: 19, wide: 6.6 };
+export const WHALE = { x: X(-61), z: Z(107), long: 19, wide: 6.6 };
 /** From the edge of the deck round the head of the whale, along its far side, round its tail and to the ramp. */
-export const SWIM = line([X(-47), DECK.z1], [X(-46.8), 84], [X(-44.5), 90], [X(-37.5), 98], [X(-34), 107], [X(-37), 116], [X(-47), 121], [X(-61), 122], [X(-75), 120.5], [X(-86), 115], [X(-90.5), 106], [X(-88), 96.5], [X(-82.5), 90.5], [RAMP.x, RAMP.z]);
+export const SWIM = line([X(-47), DECK.z1], [X(-46.8), Z(84)], [X(-44.5), Z(90)], [X(-37.5), Z(98)], [X(-34), Z(107)], [X(-37), Z(116)], [X(-47), Z(121)], [X(-61), Z(122)], [X(-75), Z(120.5)], [X(-86), Z(115)], [X(-90.5), Z(106)], [X(-88), Z(96.5)], [X(-82.5), Z(90.5)], [RAMP.x, RAMP.z]);
 /** How far to either side of the line people swim. They start all along the edge. */
 export const swimHalf = (s: number) => mix(APRON.half, 4, smooth(3, 28, s));
 
 /** The whale's tail comes down on the water again and again, and throws whoever is under it. */
 export const TAIL = {
   /** Where the flukes land, and how far round there they throw people. */
-  x: X(-89), z: 106.5, r: 6.2,
+  x: X(-89), z: Z(106.5), r: 6.2,
   /** Seconds from one blow to the next, how long it takes to come down, and how long to rise again. */
   every: 8, falls: 0.42, rises: 3.2,
 };
@@ -81,21 +81,21 @@ export function tailAt(time: number): { up: number; blow: number; since: number 
 }
 
 /** A floating stand for the people of the bay, open to the west. */
-export const STAND = { x: X(-26.5), z: 100, wide: 33, rows: 6, deep: 0.95, rise: 0.55, y: 0.75 };
+export const STAND = { x: X(-26.5), z: Z(100), wide: 33, rows: 6, deep: 0.95, rise: 0.55, y: 0.75 };
 
 // --- The bikes --------------------------------------------------------------
 
-/** The road that they share with everybody else, and points on it from one place to another, on the left of whoever goes that way. */
-const ROAD = new Curve(WEST_ROAD.map(([x, z, y = 0]) => ({ x, y, z })));
-function along(from: number, to: number): [number, number][] {
-  const at = (x: number) => { let s = 0; while (ROAD.at(s).x > x) s += 0.5; return s; }, a = at(from), b = at(to), n = Math.ceil(Math.abs(b - a) / 11), way = Math.sign(b - a);
-  return Array.from({ length: n + 1 }, (_, i) => { const { x, z, heading } = ROAD.at(a + ((b - a) * i) / n); return [x + Math.cos(heading) * 1.45 * way, z - Math.sin(heading) * 1.45 * way]; });
-}
-/** From the gate of the deck out along the road to the west, round Saltmere, back on the same road and into the bike yard. */
-export const RIDE = line(
-  [X(-80.5), 49], [X(-83.5), 45], [X(-90), 38.4], ...along(-364, -505), [-516, 107], [-523, 102.6], [-528, 95], [-529, 86], [-525.4, 77], [-517, 69.6], [-505, 64.8], [-490, 62.4], [-474, 61.8], [-460, 62.6], [-448, 64], [-438.6, 63.8], ...along(-429, -181),
-  [-170, 38.2], [-163, 33.2], [-157, 28.6], [-151, 26.8], [-145, 26.6], [-140, 26.9], [-136.4, 28.4],
-);
+/** The road that they share with everybody else: all the way from the bay to the edge of town, on its left. */
+const ROAD = (() => {
+  const points = alongRoads('whalebay', 'beachwest').filter((p) => p.x < -181);
+  return new Curve(points.length > 1 ? points : [{ x: BIKE_GATE.x, y: 0, z: FOOT_Z - 12 }, { x: -181, y: 0, z: 42 }]);
+})();
+const LEFT = Array.from({ length: Math.floor(ROAD.length / 11) - 1 }, (_, i): Vec3 => { const { x, y, z, heading } = ROAD.at((i + 1.4) * 11); return { x: x + Math.cos(heading) * 1.3, y, z: z - Math.sin(heading) * 1.3 }; });
+/** From the gate of the deck up to the road, along it into town, and into the bike yard. */
+export const RIDE = new Curve([
+  { x: X(-80.5), y: 0, z: Z(49) }, { x: X(-81), y: 0, z: Z(43) }, { x: X(-84), y: 0, z: Z(36) }, ...LEFT,
+  ...([[-170, 38.2], [-163, 33.2], [-157, 28.6], [-151, 26.8], [-145, 26.6], [-140, 26.9], [-136.4, 28.4]] as const).map(([x, z]) => ({ x, y: 0, z })),
+]);
 /** The ramp that they take off from: where it begins and ends, and how high it is there. */
 const lipAt = RIDE.nearest(-149.6, 26.75, 3)!.s;
 export const KICKER = { from: lipAt - 4.2, to: lipAt, h: 2 };
@@ -107,18 +107,22 @@ export function rideEdges(s: number): { left: number; right: number } {
   const jump = smooth(KICKER.from - 26, KICKER.from - 5, s);
   return { left: mix(1.6, 1.45, jump), right: mix(1.15, 1.45, jump) };
 }
-/** Where it is easy to fall: the sharp bend behind Saltmere, the one after it, and the way off the road into the yard. */
-export const BENDS = ([[-528, 91, 0.075], [-505, 64.8, 0.03], [-436, 63, 0.03], [-167, 36, 0.045]] as const).map(([x, z, chance]) => ({ s: RIDE.nearest(x, z, 8)!.s, chance }));
 /** How sharply the road bends here, in radians over the next ten metres. */
 export function bendAt(s: number): number {
   const d = RIDE.at(s + 10).heading - RIDE.at(s).heading;
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
 }
+/** Where it is easy to fall: the sharpest bends on the way, and the way off the road into the yard. */
+export const BENDS = (() => {
+  const all = Array.from({ length: Math.floor((KICKER.from - 60) / 10) }, (_, i) => ({ s: 30 + i * 10, sharp: bendAt(30 + i * 10) })).sort((a, b) => b.sharp - a.sharp), out: { s: number; chance: number }[] = [{ s: RIDE.nearest(-167, 36, 8)!.s, chance: 0.045 }];
+  for (const { s } of all) if (out.length < 4 && out.every((o) => Math.abs(o.s - s) > 90)) out.push({ s, chance: [0.07, 0.04, 0.03][out.length - 1] });
+  return out;
+})();
 /** Height of the ground under the wheels. */
 export function rideHeight(s: number): number {
   if (s >= KICKER.from && s <= KICKER.to) return ((s - KICKER.from) / (KICKER.to - KICKER.from)) * KICKER.h;
-  const { x, z } = RIDE.at(s);
-  return deckAt(x, z) ?? mix(-0.02, -0.28, smooth(42, 46, SHORE_Z + offCoast(x, z)));
+  const { x, y, z } = RIDE.at(s);
+  return deckAt(x, z) ?? y - 0.02 - 0.26 * smooth(-10.5, -6.5, offCoast(x, z)) * (1 - smooth(0.4, 1.2, y));
 }
 
 /** Where all the bikes end up, on top of each other. */
@@ -139,7 +143,7 @@ export const JOINS = trackAt(-111.5, 38.7)!.s;
 export const LINK = line([-136.4, 28.4], [-135, 32.6], [-131.5, 37], [-124, 38], [-117, 37.8], [-111.5, 38.7]);
 
 /** What the stream calls the parts of the course that aren't a place of their own. */
-export const COAST = 'The road to Saltmere', TRACK = 'The running track';
+export const COAST = 'The road from Whale Bay', TRACK = 'The running track';
 
 /** Metres from the start to where each part of the course begins. The way to the bike and out of the deck counts as this much. */
 const FETCH = 42;

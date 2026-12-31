@@ -77,7 +77,7 @@ const LINE_UP = GO - 3.6;
 
 export const TRIATHLON_CAMERA: GameCamera = {
   // Over the whale and its tail, down to the people at the edge, with what they have to swim round next to them.
-  meets: { eye: { x: DECK.x1 + 5.5, y: 3.4, z: 80.4 }, at: W(-52, 1.9, 84.6), place, from: W(-128, 58, 188), by: W(-70, 22, 128) },
+  meets: { eye: { x: DECK.x1 + 5.5, y: 3.4, z: DECK.z1 + 0.8 }, at: W(-52, 1.9, 84.6), place, from: W(-128, 58, 188), by: W(-70, 22, 128) },
 
   // Past the whale, from its tail to its eye, with the deck and the town behind it.
   invites: (seconds) => fly({
@@ -97,8 +97,8 @@ export const TRIATHLON_CAMERA: GameCamera = {
         // Low over the water towards the eye of the whale, over its back past the turning key, and down to the bikes and the people.
         move(t, _dt, out) {
           const k = ease((t + since) / LINE_UP), a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k;
-          out.eye.set(WHALE.x + a * 47 + b * 37 + c * 21, a * 7 + b * 27 + c * 3, a * 134 + b * 116 + c * 89);
-          out.at.set(mix(WHALE.x + 3, APRON.x - 3, k), mix(4.5, 1.2, k), mix(107, 77, ease(k * 1.15)));
+          out.eye.set(WHALE.x + a * 47 + b * 37 + c * 21, a * 7 + b * 27 + c * 3, WHALE.z + a * 27 + b * 9 - c * 18);
+          out.at.set(mix(WHALE.x + 3, APRON.x - 3, k), mix(4.5, 1.2, k), mix(WHALE.z, WHALE.z - 30, ease(k * 1.15)));
           out.fov = mix(54, 50, k);
         },
       },
@@ -110,8 +110,8 @@ export const TRIATHLON_CAMERA: GameCamera = {
         // Along their toes.
         move(t, _dt, out) {
           const k = ease(t / 4);
-          out.eye.set(APRON.x + mix(9.5, 7.6, k), mix(2, 1.5, k), mix(82.4, 81, k));
-          out.at.set(APRON.x + mix(1, 0, k), 1.35, 78.6);
+          out.eye.set(APRON.x + mix(9.5, 7.6, k), mix(2, 1.5, k), WHALE.z + mix(-24.6, -26, k));
+          out.at.set(APRON.x + mix(1, 0, k), 1.35, WHALE.z - 28.4);
           out.fov = mix(48, 42, k);
         },
       },
@@ -122,8 +122,8 @@ export const TRIATHLON_CAMERA: GameCamera = {
         // From a boat beside them as they fly over the edge, and then up for a look at all of them in the water.
         move(t, _dt, out) {
           const k = ease((t - 1.6) / 3.4);
-          out.eye.set(APRON.x + mix(13.5, 12, k), mix(0.7, 9, k), mix(85.5, 99, k));
-          out.at.set(APRON.x + mix(-1, 0, k), mix(1.5, -0.4, k), mix(80.5, 85.5, k));
+          out.eye.set(APRON.x + mix(13.5, 12, k), mix(0.7, 9, k), WHALE.z + mix(-21.5, -8, k));
+          out.at.set(APRON.x + mix(-1, 0, k), mix(1.5, -0.4, k), WHALE.z + mix(-26.5, -21.5, k));
           out.fov = mix(56, 52, k);
         },
       },
@@ -154,7 +154,7 @@ export const TRIATHLON_CAMERA: GameCamera = {
     }
     if (lead < FROM.ride + 6) return {
       place, seconds, tagRange: 45, caption,
-      rig: { move(t, _dt, out) { out.eye.set(WHALE.x - 40 + t * 0.5, 9 - t * 0.35, 83 - t * 0.9); out.at.set(WHALE.x - 19, 0.2, 66); out.fov = 50; } },
+      rig: { move(t, _dt, out) { out.eye.set(WHALE.x - 40 + t * 0.5, 9 - t * 0.35, WHALE.z - 24 - t * 0.9); out.at.set(WHALE.x - 19, 0.2, WHALE.z - 41); out.fov = 50; } },
     };
     return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52, soft: 0.5 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48, soft: 0.5 }) };
   },

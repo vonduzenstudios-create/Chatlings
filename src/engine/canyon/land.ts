@@ -1,6 +1,9 @@
 import { sheet } from '../sim/atlas';
-import { ROADSIDE } from '../coach/roads';
+
 import { CANYON_ROAD, CANYON_STAND } from './road';
+
+/** Half the width of the ridge that the track to the top lies on. */
+const ROADSIDE = 2.6;
 
 /**
  * So Long Canyon, the red rock country west of the Gorgon's Kitchen, where the tug of war is held: a table land high above the sea, cut in two
