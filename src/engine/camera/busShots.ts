@@ -13,9 +13,14 @@ export type BusPart = 'bus-board' | 'bus-off' | 'bus-road' | 'bus-there';
 
 /** Seconds of each. In between, the camera is free for whatever goes on in town. */
 const BOARDS = 9, LEAVES = 7, ROAD = 9, ARRIVES = 6;
+/** Seconds after the arrival until everybody is past the camera. In So Long Canyon it goes on along with them. */
+const LINGERS = 12;
 
 export function busPart(trip: Trip | null, startsAt: number, time: number): BusPart | null {
   if (!trip || time > startsAt - COUNTDOWN) return null;
+  // When the train is early, nobody should have to look at it once it is empty, unless too little time is left for anything else.
+  const past = trip.there + LINGERS;
+  if (time >= past && trip.stop !== 'canyon' && startsAt - COUNTDOWN - past > 8) return null;
   if (time >= trip.there - ARRIVES) return 'bus-there';
   if (time >= trip.there - ARRIVES - ROAD) return 'bus-road';
   if (time >= trip.off) return time < trip.off + LEAVES ? 'bus-off' : null;
