@@ -3,11 +3,11 @@ import type { Vec3 } from '../../shared';
 import type { GameHost, GameRules, Player } from '../games/game';
 import type { Character } from '../sim/character';
 import { SEAT } from '../sim/world';
-import { BUS_STOPS, FLEET, type BusStopId } from './roads';
-import { busAt, planReturn, planTrip, type BusPlace, type Trip } from './trips';
+import { BUS_STOPS, FLEET, upstairs, type BusStopId } from './roads';
+import { busAt, openSide, planReturn, planTrip, type BusPlace, type Trip } from './trips';
 
 /**
- * Takes people to an event out of town, and home again. They walk to the bus station and get on, the first ones upstairs
+ * Takes people to an event out of town with the express, and home again. They walk to its station and get on, the first ones upstairs
  * where everybody can see them. Whoever is too late or too far away for that sits inside, out of sight, and gets off with the
  * others. However many come, there is always room for one more.
  */
@@ -35,7 +35,7 @@ const HASTE = 1.7, RUN = 5.2;
 const SPRINT = 7.6;
 const SEATS = MODELS.tour_bus.anchors.seat;
 const DOOR = MODELS.tour_bus.anchors.door[0];
-export const ON_BUS = 'On the bus';
+export const ON_BUS = 'On the express';
 
 /** A point on a bus, in the world. */
 export function onBus(b: BusPlace, p: Vec3): Vec3 {
@@ -88,7 +88,7 @@ export class Buses {
     return bus;
   }
 
-  private doorOf(bus: number): Vec3 { return onBus(busAt(this.trip, bus, this.host.time), DOOR); }
+  private doorOf(bus: number): Vec3 { const { time } = this.host; return onBus(busAt(this.trip, bus, time), { ...DOOR, x: DOOR.x * openSide(this.trip, time) }); }
 
   private begin(p: Player, home: boolean, bus: number, phase: BusRide['phase']) {
     p.bus = { home, phase, bus, seat: -1, at: Infinity };
@@ -99,8 +99,9 @@ export class Buses {
   /** Sends somebody to the station on foot. */
   walk(p: Player) {
     this.begin(p, false, this.book(), 'walk');
-    p.doing = `on the way to the bus to ${this.name}`;
-    this.host.send(p, this.station, [this.doorOf(p.bus!.bus)], HASTE);
+    p.doing = `on the way to the express to ${this.name}`;
+    const door = this.doorOf(p.bus!.bus);
+    this.host.send(p, this.station, [...upstairs(p.c.x), door], HASTE);
   }
 
   /** Has somebody step off the last bus, which is there already or on its way. */
@@ -117,7 +118,7 @@ export class Buses {
   home(p: Player) {
     const { trip } = this;
     this.begin(p, true, this.spread++ % trip!.buses, 'walk');
-    p.doing = 'running for the bus home';
+    p.doing = 'running for the train home';
     p.place = '';
     p.visible = true;
     if (this.host.time < trip!.there) this.board(p, false);
@@ -145,7 +146,7 @@ export class Buses {
     p.visible = b.seat >= 0;
     p.pose = 'sit';
     p.place = ON_BUS;
-    p.doing = b.home ? 'on the bus back to town' : `on the bus to ${this.name}`;
+    p.doing = b.home ? 'on the express back to town' : `on the express to ${this.name}`;
     this.carry(p);
   }
 
@@ -173,8 +174,8 @@ export class Buses {
         const row = this.seats[b.bus], door = this.doorOf(b.bus), out = { x: door.x + (host.random() - 0.5), y: door.y, z: door.z };
         if (row[b.seat] === p) row[b.seat] = null;
         this.aboard[b.bus]--;
-        Object.assign(p, { visible: true, inTown: true, pose: 'run', place: '', doing: b.home ? 'back in town' : 'fresh off the bus' });
-        host.put(p, out.x, out.y, out.z, busAt(trip, b.bus, time).yaw - Math.PI / 2);
+        Object.assign(p, { visible: true, inTown: true, pose: 'run', place: '', doing: b.home ? 'back in town' : 'fresh off the train' });
+        host.put(p, out.x, out.y, out.z, busAt(trip, b.bus, time).yaw - (openSide(trip, time) * Math.PI) / 2);
         b.phase = 'off';
         if (b.home) return true;
         const { x, y, z } = p.meet, way = BUS_STOPS[trip.stop].way.map((w) => ({ ...w, x: w.x + (host.random() - 0.5) * 3 }));
