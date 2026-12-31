@@ -121,6 +121,9 @@ export class Stage {
     this.scene.add(beam);
   }
 
+  /** When the ground round a place is there. */
+  groundReady(near: { x: number; z: number }) { return this.terrain.land.ready(near); }
+
   /**
    * Gets ready for everything that may come into view, a small step at a time. Shapes are made and shaders are compiled when
    * they are first drawn, which would hold up the picture just when something new happens.

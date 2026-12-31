@@ -24,7 +24,6 @@ const TAKE_DOWN = 0.4, TAKES = 2;
 const TOUGH = 0.12;
 /** Where people stop for a train, in metres before the rails are too close. */
 const STOP = 0.5;
-/** Metres from the middle of a road for buses to where runners are out of their way. */
 
 export type RunTask = 'run' | 'tumble' | 'lie' | 'rise'
   /** Moved by somebody else: not running yet, or any more. */
