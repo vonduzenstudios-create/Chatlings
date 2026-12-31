@@ -7,6 +7,7 @@ import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
+import type { Stall } from '../sim/stands';
 import type { World } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Wildlife } from './animals';
@@ -67,7 +68,7 @@ export class Stage {
   private fair: FairView;
   private lift: LiftView;
   readonly wildlife: Wildlife;
-  /** Everybody in the stands of the event venues. Views add their own when they are made. */
+  /** What the people in the stands of the event venues do. The views of the events say how exciting it is. */
   readonly audience = new Audience();
   private arena: ArenaView;
   private woodland: WoodlandView;
@@ -96,7 +97,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world.tracks);
     this.sky = new Sky(this.scene);
-    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object, this.audience.object);
+    this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);
     // On top of the plain water that their models have.
     const basins = world.placements.flatMap(({ model, x, y, z }) => (model === 'monument' ? [{ x, y: y + 0.795, z, r: 5.47 }] : model === 'fountain' ? [{ x, y: y + 0.675, z, r: 2.36 }] : []));
@@ -226,11 +227,14 @@ export class Stage {
       f.rev = p.rev;
       crowd.setLook(f.index, lookOf(p));
     }
-    if (f.visible !== p.visible) {
-      f.visible = p.visible;
-      crowd.setVisible(f.index, p.visible);
+    const visible = p.visible || p.stall !== null;
+    if (f.visible !== visible) {
+      f.visible = visible;
+      crowd.setVisible(f.index, visible);
+      if (!visible) this.audience.leave(p.id);
     }
-    if (!p.visible) return;
+    if (p.stall) return this.seat(p.id, f, p.stall, time);
+    if (!visible) return;
     const lift = this.liftOf(p.id, time);
     if (p.seat) {
       const s = seatAt(p.seat, time);
@@ -280,6 +284,15 @@ export class Stage {
     }
   }
 
+  /** Somebody in the stands of an event. */
+  private seat(id: number, f: Stage['figures'][number], stall: Stall, time: number) {
+    const { crowd } = this.models, w = this.audience.watch(id, stall, time), key = w.still ? `${w.clip}, held` : w.clip;
+    crowd.setTransform(f.index, w.x, w.y, w.z, w.yaw);
+    if (key === f.clip) return;
+    f.clip = key;
+    crowd.play(f.index, w.clip, { fade: 0.25, speed: w.still ? 0 : 1 });
+  }
+
   render(views: View[]) {
     const { renderer, canvas } = this;
     const box = canvas.getBoundingClientRect();
@@ -309,7 +322,6 @@ export class Stage {
       this.models.crowd.prepare(camera, r.height * ratio, clearing);
       this.models.animals.prepare(camera, r.height * ratio);
       this.dog.prepare(camera);
-      this.audience.prepare(camera);
       // Each camera keeps a different set of people and things, so each needs its own shadows.
       renderer.shadowMap.needsUpdate = true;
       renderer.render(this.scene, camera);

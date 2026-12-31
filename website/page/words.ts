@@ -25,6 +25,7 @@ export const doing = (c: CharacterView) => (c.now.startsWith('is ') ? capital(c.
 
 /** How to show someone in 3D. On the way somewhere, and at quieter pastimes, they just stand about. */
 export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'] } {
+  if (watching(c)) return { clip: 'cheer', tool: null };
   if (!c.asleep && c.now.startsWith('is fishing')) return { clip: 'fish', tool: 'fishing-rod' };
   if (!c.asleep && c.now.startsWith('is training')) return { clip: 'punch', tool: null };
   if (!c.asleep && c.now.startsWith('is cooking')) return { clip: 'cook', tool: null };
@@ -41,10 +42,14 @@ export function pastime(c: CharacterView): { clip: Clip; tool: FigureLook['tool'
   return { clip: 'idle', tool: null };
 }
 
+/** Their player is away from chat, and they are in the stands of an event. */
+export const watching = (c: CharacterView) => c.asleep && c.now.startsWith('is watching');
+
 /** Gone to bed for the night, by themselves. */
 export const inBed = (c: CharacterView) => c.now.startsWith('is asleep');
 
 export function awakeLine(c: CharacterView, yours: boolean): string {
+  if (watching(c)) return yours ? 'Any message you type in chat brings them back to town.' : 'They are back in town when their player types in chat.';
   if (c.asleep) return yours ? 'Any message you type in chat wakes them up.' : 'They wake up when their player types in chat.';
   if (inBed(c)) return `In bed until the morning, or until ${yours ? 'you type' : 'their player types'} in chat.`;
   if (c.sleepsIn === null) return '';

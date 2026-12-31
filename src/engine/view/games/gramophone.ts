@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Field, PlaceOptions } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import { needleOn, TIMES, type ChairsFacts } from '../../games/chairs/stage';
-import { ARM, ARM_RESTS, armYaw, CASE, CRANK, GROUPS, HALL, HORN, LIP, makesRoom, rowsOf, SHELL, shellAt } from '../../games/chairs/venue';
+import { ARM, ARM_RESTS, armYaw, CASE, CRANK, HALL, HORN, LIP, SHELL, shellAt } from '../../games/chairs/venue';
 import type { Audience } from '../audience';
 
 /**
@@ -44,7 +44,6 @@ export class Gramophone {
   private swing = ARM_RESTS;
   private lift = -0.02;
   private droop = 0;
-  private groups: number[];
   /** A large pearl on the tip of every rib, that lights up in time with the music. */
   private pearls = new THREE.InstancedMesh(new THREE.SphereGeometry(1.15, 18, 12), new THREE.MeshBasicMaterial(), TIPS.length);
   private color = new THREE.Color();
@@ -57,7 +56,6 @@ export class Gramophone {
     this.horn = add('gramophone_horn', HORN.foot.x, HORN.foot.y, HORN.foot.z);
     this.arm = add('gramophone_arm', ARM.x, ARM.y, ARM.z);
     this.crank = add('gramophone_crank', CRANK.x, CRANK.y, CRANK.z);
-    this.groups = GROUPS.map(([from, to], i) => audience.add(rowsOf(from, to), { full: 0.88, seed: 40 + i }));
     const at = new THREE.Matrix4();
     TIPS.forEach(({ x, y, z }, i) => {
       this.pearls.setMatrixAt(i, at.makeTranslation(HALL.x + x, y, HALL.z + z));
@@ -109,12 +107,9 @@ export class Gramophone {
     this.seat(game, sounds);
   }
 
-  /** The house fills up as soon as the event is announced, except for the rows that the players will need. */
+  /** How the people in the last row feel. The rows in front of them are for players who are out. */
   private seat(game: GameStatus | null, sounds: boolean) {
     const mood = !game ? 0 : game.stage === 'won' ? 1 : game.stage === 'gathering' ? 0.12 : game.part === 'out' ? 0.9 : game.part === 'scramble' ? 0.75 : game.part === 'rise' ? 0.5 : sounds ? 0.3 : 0.2;
-    this.groups.forEach((stand, i) => {
-      this.audience.fill(stand, game && !makesRoom(i, game.entered - 1) ? 1 : 0);
-      this.audience.cheer(stand, mood);
-    });
+    this.audience.cheer('gramophone', mood);
   }
 }

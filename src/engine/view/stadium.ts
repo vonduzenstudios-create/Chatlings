@@ -1,16 +1,12 @@
 import * as THREE from 'three';
-import { FINISH, FLAME, stadiumSeats } from '../run/stadium';
+import { FINISH, FLAME } from '../run/stadium';
 import { onTrack } from '../run/track';
 import type { Audience } from './audience';
 
 /**
- * What moves in the Town Stadium: the flame that burns out of the golden shoe day and night, the people in the stands,
- * and the board over the line. A few people always sit there to watch the training.
- * For an event everybody comes: the town race, and any other that calls `hostInStadium`.
+ * What moves in the Town Stadium: the flame that burns out of the golden shoe day and night, how the people in the
+ * stands feel, and the board over the line. That goes for the town race, and for any other event that calls `hostInStadium`.
  */
-
-/** The share of the seats that is taken on an ordinary day, in the straight stand and downstairs in the curved one. Nobody goes upstairs then. */
-const DAILY = [0.16, 0.09, 0];
 
 /** On the board when nothing is on. */
 const QUIET = ['TOWN STADIUM', 'Once round the town'];
@@ -88,16 +84,12 @@ export class Stadium {
   readonly object = new THREE.Group();
   private fire = flame();
   private glow = glow();
-  private stands: number[];
   private canvas = document.createElement('canvas');
   private texture: THREE.CanvasTexture;
   private written = '';
   private readAt = -Infinity;
 
   constructor(private audience: Audience) {
-    const { west, lower, upper } = stadiumSeats();
-    this.stands = [west, lower, upper].map((seats, i) => audience.add(seats, { full: 0.92, seed: 60 + i }));
-    this.stands.forEach((stand, i) => audience.fill(stand, DAILY[i]));
     Object.assign(this.canvas, { width: BOARD.w, height: BOARD.h });
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -115,14 +107,11 @@ export class Stadium {
 
   /** Once a frame, with what the town race makes of it, if that is on. */
   update(time: number, night: number, race: StadiumEvent | null) {
-    const { uniforms } = this.fire.material, { audience, stands } = this, event = race ?? guest;
+    const { uniforms } = this.fire.material, event = race ?? guest;
     uniforms.time.value = time % 3600;
     uniforms.night.value = night;
     this.glow.material.opacity = (0.05 + 0.95 * night) * (0.92 + 0.08 * Math.sin(time * 9.1));
-    stands.forEach((stand, i) => {
-      audience.fill(stand, event ? 1 : DAILY[i]);
-      audience.cheer(stand, event ? event.mood : 0.04);
-    });
+    this.audience.cheer('stadium', event ? event.mood : 0);
     if (time < this.readAt + 0.5 && time > this.readAt) return;
     this.readAt = time;
     this.write(event?.lines ?? QUIET, !!event?.racing);
