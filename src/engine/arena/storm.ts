@@ -21,6 +21,8 @@ export interface Pace {
   fastest: number;
   /** How long it waits before each time it closes in. The last one repeats. */
   waits: readonly number[];
+  /** Where it stands while people come down, if that is further out than the field. It then sweeps in to the edge of the field at once, over land with nobody on it. */
+  begins?: Circle;
   /** Where it ends, or anywhere. Asked every time, and only the last circles get all the way there. */
   ends?: (random: Rng) => { x: number; z: number };
   /** On land with cliffs: how good a circle would be. The best of a few is taken. */
@@ -70,5 +72,16 @@ export function nextStorm(r: Rng, from: Circle, time: number, round: number, pac
   return { from, to: { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d, r: radius }, closesAt, closedAt: closesAt + Math.max(CLOSING_TAKES, (from.r - radius + d) / pace.fastest) };
 }
 
+/** The first sweep: metres per second, seconds at most, and how much further out than the field it has to begin to be worth one. */
+const SWEEP = { speed: 20, takes: 14, from: 25 };
+
+/** How a battle on this field begins. The sweep comes before the first round, so it is round -1. */
+export function firstStorm(r: Rng, field: Circle, time: number, pace: Pace): { storm: Storm; round: number } {
+  const { begins } = pace, edge = { ...field, r: field.r + 5 };
+  if (!begins || begins.r < edge.r + SWEEP.from) return { storm: nextStorm(r, edge, time, 0, pace), round: 0 };
+  const way = begins.r - edge.r + Math.hypot(begins.x - field.x, begins.z - field.z);
+  return { storm: { from: { ...begins, r: begins.r + 5 }, to: edge, closesAt: time, closedAt: time + Math.min(SWEEP.takes, way / SWEEP.speed) }, round: -1 };
+}
+
 /** Health lost for each second outside. */
-export const stormHurts = (round: number, { hurts }: Pace) => hurts[0] + round * hurts[1];
+export const stormHurts = (round: number, { hurts }: Pace) => hurts[0] + Math.max(0, round) * hurts[1];
