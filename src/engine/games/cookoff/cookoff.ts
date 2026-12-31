@@ -496,10 +496,9 @@ export class Cookoff implements Game {
     this.winners = teams.reduce((best, t, i) => (t.left && score(t) > score(teams[best]) || !teams[best].left ? i : best), 0);
     this.finalists = this.best(this.winners).slice(0, 3);
     // Back up to the stage, where three of them wait with a plate.
-    this.walk = this.walk.filter(([at]) => at < time);
+    // From wherever he is by now, which may be half way to his next step.
     const now = stepAt(this.walk, time), door = polar(LANES[0], chefDoor(teams.length)), way = outOf(now) < LANES[0] - 0.5 ? [] : route(now, door), long = lengthOf(now, [...way, THRONE]);
-    if (!this.walk.length) this.walk.push([time, now.x, now.z]);
-    this.walk.push([time, now.x, now.z]);
+    this.walk = [...this.walk.filter(([at]) => at < time), [time, now.x, now.z]];
     // Nobody has to wait long for whoever is the furthest away.
     const ways = this.finalists.map((r) => [...(outOf(r.c) < LANES[0] - 0.5 ? [] : route(r.c, door, r.aside * 0.5)), polar(KITCHEN.stage - 1.2, chefDoor(teams.length))]);
     const takes = Math.max(JUDGE.walk, long / JUDGE.runs + 1.4, ...ways.map((w, i) => lengthOf(this.finalists[i].c, w) / JUDGE.runs + 2.6));
