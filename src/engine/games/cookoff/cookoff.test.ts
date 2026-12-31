@@ -48,7 +48,8 @@ describe('the labyrinth', () => {
 });
 
 describe('the cook-off', () => {
-  it.each([[5, 1], [60, 2], [420, 3]])('with %i players ends with the best team winning together', (players, seed) => {
+  // With seed 23 time is up while the chef is half way to his next step.
+  it.each([[5, 1], [60, 2], [420, 23]])('with %i players ends with the best team winning together', (players, seed) => {
     const { sim, game, began } = play(players, seed);
     const kinds = new Set<string>(), was = new Map<number, { x: number; z: number }>();
     let chef = null as ReturnType<typeof chefAt> | null, hauled = 0, longest = 0, jumps = 0, bytes = 0, shields = 0, ducks = 0;
