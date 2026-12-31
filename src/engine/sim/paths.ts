@@ -2,6 +2,16 @@ import type { PathNode } from './world';
 
 /** For one goal: how long the shortest way there is from every node, and the first node on it. */
 export function waysTo(nodes: readonly PathNode[], goal: number, length: Float32Array = new Float32Array(nodes.length).fill(Infinity), via: Int16Array = new Int16Array(nodes.length).fill(-1)) {
+  return search(nodes, goal, length, via, true);
+}
+
+/** How long the shortest way is from one node to every other. By train the way back can be much longer, because they all go round the same way. */
+export function waysFrom(nodes: readonly PathNode[], start: number): Float32Array {
+  return search(nodes, start, new Float32Array(nodes.length).fill(Infinity), new Int16Array(nodes.length).fill(-1), false).length;
+}
+
+/** Works its way outwards from `goal`. With `towards`, everybody walks to it and not away from it. */
+function search(nodes: readonly PathNode[], goal: number, length: Float32Array, via: Int16Array, towards: boolean) {
   // A heap of nodes still to look at, the nearest on top. A node may be on it more than once.
   const heap: number[] = [], costs: number[] = [];
   const push = (node: number, cost: number) => {
@@ -37,8 +47,10 @@ export function waysTo(nodes: readonly PathNode[], goal: number, length: Float32
     const at = heap[0], cost = costs[0];
     dropTop();
     if (cost > length[at] + 1e-3) continue;
-    for (const l of nodes[at].links) if (length[at] + l.cost < length[l.to] - 1e-4) {
-      length[l.to] = length[at] + l.cost;
+    for (const l of nodes[at].links) {
+      const far = length[at] + (towards ? l.back ?? l.cost : l.cost);
+      if (far >= length[l.to] - 1e-4) continue;
+      length[l.to] = far;
       via[l.to] = at;
       push(l.to, length[l.to]);
     }

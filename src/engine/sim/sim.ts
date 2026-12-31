@@ -305,6 +305,7 @@ export class Sim {
       get isle() { return sim.isleOpen; },
       glades: this.world.glades,
       trip: (c, glade) => this.wayTo(c, glade.node!),
+      hasRoom: (glade) => this.standing.hasRoom(glade.biome, (s) => s.glade === glade.id),
       crowd: (biome) => this.standing.total(biome),
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
@@ -653,6 +654,8 @@ export class Sim {
     if (isErrand(c.activity) || c.activity === activityOf(this.schedule.open)) return false;
     // Nor does anybody turn back half-way with a pack on.
     if (this.packs.carries(c)) return false;
+    // Whoever was sent to the magic creatures gets there first and has their time with them. It would be a long way home and out again.
+    if (c.activity === 'tame' && c.ordered && (!c.taming || this.time < c.doingUntil)) return false;
     const lastHeard = c.awakeUntil - AWAKE_FOR;
     return !c.userId || this.time - lastHeard > STAYS_UP_FOR;
   }

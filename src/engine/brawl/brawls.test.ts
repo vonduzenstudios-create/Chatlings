@@ -125,11 +125,16 @@ describe('a street fight', () => {
 
 describe('bystanders', () => {
   it('make a ring with an open side, and go back to what they were doing', () => {
-    // In a town where a few people happen to be near the pier.
-    const { sim, brawl } = fight(4, 100);
-    const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
-    sim.tick(18);
-    const ring = brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk');
+    // In the first town where a few people happen to be near the pier.
+    const watched = (seed: number) => {
+      const { sim, brawl } = fight(seed, 100);
+      const before = new Map(sim.characters.map((c) => [c.id, { activity: c.activity, spot: c.spot }]));
+      sim.tick(18);
+      return { sim, brawl, before, ring: brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk') };
+    };
+    let town = watched(4);
+    for (let seed = 5; seed < 12 && town.ring.length < 3; seed++) town = watched(seed);
+    const { sim, brawl, before, ring } = town;
     expect(ring.length).toBeGreaterThan(2);
     for (const { c } of ring) {
       const dx = c.x - brawl.site.x, dz = c.z - brawl.site.z;

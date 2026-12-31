@@ -8,7 +8,7 @@ import { offCoast } from '../coast';
 import { fromLine } from '../curve';
 import { groundHeight } from '../land';
 import { landscapeAt, regionAt } from '../landscapes';
-import { waysTo } from '../paths';
+import { waysFrom } from '../paths';
 import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { between, makeRng } from '../rng';
@@ -75,7 +75,7 @@ interface Home { glade: Glade; way: Point[]; from: number }
 
 /** Looks for homes near the paths, those that are quickest to get to from `town` first. `placements` is what stands there already. */
 function findHomes(nodes: readonly PathNode[], town: number, placements: readonly Placement[]): Home[] {
-  const { length } = waysTo(nodes, town), starts = new Map<string, PathNode>();
+  const length = waysFrom(nodes, town), starts = new Map<string, PathNode>();
   for (const n of nodes) {
     // Not from indoors, a bridge, a platform or somewhere that nobody gets to on foot or by train.
     if (length[n.id] === Infinity || Math.abs(n.y - heightOf(n.x, n.z)) > 0.35 || bridgeAt(n.x, n.z, 2) || !landscapeAt(n.x, n.z)) continue;

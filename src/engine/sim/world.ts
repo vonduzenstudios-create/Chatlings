@@ -60,7 +60,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
   /** For a box that stands askew: x0 to z1 is the space it takes up, and this is the box itself, seen from its middle. */
   askew?: { x: number; z: number; sin: number; cos: number; w: number; d: number } }
 
-export interface PathNode extends Vec3 { id: number; road: boolean; /** How far to the right of the middle people walk here at most, on a bridge that is wider than a path. */ wide?: number; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
+export interface PathNode extends Vec3 { id: number; road: boolean; /** How far to the right of the middle people walk here at most, on a bridge that is wider than a path. */ wide?: number; links: { to: number; cost: number; /** The cost of coming back from there, if it isn't the same. */ back?: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
 
 export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade of magic creatures that it belongs to, in `World.glades`. */ glade?: number; /** Which small town or farm it is in, and what there is to do. */ village?: number; chore?: Chore; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
@@ -591,7 +591,8 @@ export function makeWorld(seed = 7): World {
   spur(stations.pool);
   for (const stop of ['barley', 'salt'] as const) spur(stations[stop], TO_STATION[stop]);
   spur(nodes[stations.mountain].links.at(-1)!.to);
-  for (const a of STOPS) for (const b of STOPS) if (a !== b) nodes[stations[a]].links.push({ to: stations[b], cost: (rideBetween(a, b) + TRAIN_PERIOD / TRAINS / 2) * 2.2, rail: true });
+  const byTrain = (a: RailStop, b: RailStop) => (rideBetween(a, b) + TRAIN_PERIOD / TRAINS / 2) * 2.2;
+  for (const a of STOPS) for (const b of STOPS) if (a !== b) nodes[stations[a]].links.push({ to: stations[b], cost: byTrain(a, b), back: byTrain(b, a), rail: true });
   put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });
   const door = MODELS.boarding_house.anchors.door[0];
   const boardingHouse = node(BOARDING_HOUSE.x + door.x, BOARDING_HOUSE.z + door.z + 0.4, BOARDING_HOUSE.y);

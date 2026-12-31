@@ -70,6 +70,21 @@ describe('at night', () => {
     expect(c).toMatchObject({ abed: false, activity: 'fish', phase: 'doing', ordered: true });
   });
 
+  it('whoever is on the way to the magic creatures gets there before they go to bed', () => {
+    const sim = new Sim({ residents: 0, seed: 6 });
+    noEvents(sim);
+    const people = Array.from({ length: 30 }, (_, i) => settled(sim, `P${i}`));
+    until(sim, 19);
+    for (const c of people) say(sim, c.name, 'tame');
+    const there = new Set<Character>();
+    for (let i = 0; i < 540; i++) {
+      sim.tick(1);
+      for (const c of people) { if (c.taming) there.add(c); if (!there.has(c)) expect(c.abed, c.name).toBe(false); }
+    }
+    // The others came to blows on the way.
+    expect(there.size).toBeGreaterThan(27);
+  });
+
   it('whoever their player has just talked to stays up, and any message gets them out of bed', () => {
     const { sim, c } = fisher();
     say(sim, 'Dan', 'train');
