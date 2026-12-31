@@ -46,6 +46,12 @@ if ( vPattern > .5 && vPattern < 1.5 ) {
 paint *= shadeOf * 2.;
 `;
 
+/** The same for whoever draws these shapes with a shader of their own. It needs vPaint, vLoc, vLocN and vTile, and gives `paint` and `layer`. */
+export const surfaceShader = {
+  head: `uniform highp sampler2DArray tTiles;\nconst float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.toFixed(4)).join(', ')} );\n`,
+  body: SURFACE,
+};
+
 const BUMP = /* glsl */ `
 {
   // Tilts the normal by the slope of the surface, without needing to know how the piece is turned.

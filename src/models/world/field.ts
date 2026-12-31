@@ -5,10 +5,11 @@ import { Batch, View, type Daylight } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
 import { fineMaterials } from '../fine/material';
 import { LOOK_CELLS, makeMaterials, WORLD_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
-import { C, primary, Slot } from '../kit/paint';
+import { Slot } from '../kit/paint';
 import { rng } from '../kit/rng';
-import { Motion, Sculpt, type Lod } from '../kit/sculpt';
+import { Sculpt, type Lod } from '../kit/sculpt';
 import { Growing } from './growing';
+import { cardKind, Cards, FADE, melts, SMALL_GONE, type CardBatch, type CardKind, type Melting } from './cards';
 import { bareness, leafColor, LOW } from './foliage';
 import { TILE } from '../fine/tiles';
 import { RECIPES } from './registry';
@@ -19,6 +20,10 @@ class Shape {
   private batches: (Batch | undefined)[] = [];
   private radii = 0;
   private leafy: boolean;
+  private simple?: THREE.BufferGeometry;
+  private shadow?: Batch;
+  /** Whether it is shown as a card from far away, and of which kind. */
+  readonly card: CardKind | undefined;
   readonly centreY: number;
   readonly radius: number;
   /** How many there have been. */
@@ -29,23 +34,26 @@ class Shape {
     this.centreY = m.h / 2;
     this.radius = Math.hypot(m.w, m.d, m.h) / 2 + 0.3;
     this.radii = this.radius;
+    this.card = cardKind(id);
     this.leafy = RECIPES[id].made?.primary === TILE.leaf;
   }
-  /** The simplest shape there is, a dozen triangles, for trees that are kilometres away. */
-  speck(): Batch {
-    let b = this.batches[SPECK];
-    if (!b) {
-      b = this.batches[SPECK] = new Batch(speckOf(this.id), this.field.farMaterials, 'seen', 256);
-      b.introduce(NOBODY);
-      this.field.object.add(b.mesh);
-      this.field.live.push(b);
+  /** Its own shape with few enough leaves for the street. Cards show pictures of it. */
+  get street() { return (this.simple ??= buildModel(this.id, this.variant, 1)); }
+  /** Draws only the shadows of trees that are shown as cards. */
+  shade(): Batch {
+    if (!this.shadow) {
+      this.shadow = new Batch(this.street, this.field.materials, 'shadow');
+      this.shadow.introduce(NOBODY);
+      this.shadow.mesh.name = `${this.id}_${this.variant}_shade`;
+      this.field.object.add(this.shadow.mesh);
+      this.field.live.push(this.shadow);
     }
-    return b;
+    return this.shadow;
   }
   batch(lod: Lod): Batch {
     let b = this.batches[lod];
     if (!b) {
-      b = new Batch(buildModel(this.id, this.variant, lod), lod === 2 ? this.field.farMaterials : this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both', Math.max(16, this.uses));
+      b = new Batch(lod === 1 && this.card ? this.street : buildModel(this.id, this.variant, lod), lod === 2 ? this.field.farMaterials : this.card ? this.field.leafMaterials[lod] : this.field.materials, RECIPES[this.id].shadow === false ? 'seen' : 'both', Math.max(16, this.uses));
       b.introduce(NOBODY);
       b.mesh.name = `${this.id}_${this.variant}_${lod}`;
       this.batches[lod] = b;
@@ -55,14 +63,14 @@ class Shape {
     return b;
   }
   /** The same for what grows wild, where there can be hundreds at once. */
-  wildLodAt(distance: number): Lod | typeof SPECK {
-    return distance < 9 + this.radii * 2.2 ? 0 : distance < 26 + this.radii * 6 ? 1 : distance < 240 ? 2 : SPECK;
+  wildLodAt(distance: number): Lod {
+    return distance < 9 + this.radii * 2.2 ? 0 : distance < 26 + this.radii * 6 ? 1 : 2;
   }
   /** How far away each level of detail holds up, bigger things for longer. */
   lodAt(distance: number): Lod {
     // Every leaf of a tree is a shape of its own, so big trees change sooner. Small ones have few enough.
     const k = !this.leafy ? 1 : this.radii > 3.2 ? 0.6 : 1.8;
-    return distance < 14 + this.radii * 5 * k ? 0 : distance < 50 + this.radii * 14 * k ? 1 : 2;
+    return distance < 14 + this.radii * 5 * k ? 0 : distance < 50 + this.radii * 14 * k || NO_CARD.has(this.id) ? 1 : 2;
   }
 }
 
@@ -73,6 +81,7 @@ class Unfinished extends Shape {
   share = 0;
 
   constructor(id: ModelId, variant: number, private within: WorldField) { super(id, variant, within); }
+  override readonly card = undefined;
 
   override batch(lod: Lod): Batch {
     let b = this.made[lod];
@@ -99,35 +108,19 @@ class Unfinished extends Shape {
   }
 }
 
-/** One step below the least detail that models have. */
-const SPECK = 3;
-const NEEDLES = new Set<ModelId>(['tree_pine', 'tree_tall_pine', 'snow_fir']);
-/** A tree as a cone or a lump, in the colours that its simplest model has. */
-function speckOf(id: ModelId): THREE.BufferGeometry {
-  const { w, h } = MODELS[id], s = new Sculpt(2), r = w * 0.46, needles = NEEDLES.has(id);
-  const model = buildModel(id, 0, 2), at = model.getAttribute('position'), color = model.getAttribute('aColor'), mat = model.getAttribute('aMat'), mean = new THREE.Color(0, 0, 0);
-  let n = 0, own = 0;
-  for (let i = 0; i < at.count; i++) if (at.getY(i) > h * 0.4) { mean.r += color.getX(i); mean.g += color.getY(i); mean.b += color.getZ(i); own += Number(mat.getX(i) === Slot.primary); n++; }
-  const paint = id === 'snow_fir' ? { c: 0x9dbcc0 } : own ? primary() : { c: mean.multiplyScalar(1 / Math.max(1, n)).getHex() };
-  const lump = (x: number, y: number, z: number, k: number, up: number) => s.blob(x, y, z, [k, up, k], paint, { detail: 2, shade: [0.6, 1.3] });
-  // A few lumps look more like a tree than one, and a trunk keeps it from floating.
-  const shape = () => {
-    if (needles) s.lathe(0, 0, 0, [[r, h * 0.13], [r * 0.52, h * 0.5], [r * 0.6, h * 0.48], [0, h]], paint, { seg: 9, shade: [0.7, 1.2] });
-    else if (h > w * 2.4) lump(0, h * 0.58, 0, r, h * 0.42);
-    else { lump(0, h * 0.7, 0, r * 0.72, h * 0.27); lump(r * 0.45, h * 0.53, r * 0.2, r * 0.58, h * 0.2); lump(-r * 0.4, h * 0.5, -r * 0.3, r * 0.62, h * 0.21); }
-  };
-  s.cyl(0, 0, 0, w * 0.05, w * 0.035, h * 0.5, id === 'tree_birch' ? 0xe4ddcd : C.bark, { seg: 3 });
-  if (SEASONAL.has(id)) s.moving(Motion.sway, [0, h * 0.2, 0], () => s.shedding([0, h * 0.5, 0], shape)); else shape();
-  return s.build();
-}
-
 /** The first instance is never seen. See Batch.introduce. */
 const NOBODY = 0;
 
-/** From here on all trees of a grove are specks, and further away than the other nobody can see one. */
-const ALL_SPECKS = 330, FARTHEST_WOOD = 5200;
+/** From here on a grove is all cards, and further away than the other nobody can see a tree. */
+const ALL_CARDS = 330, FARTHEST_WOOD = 5200;
+/** Trees with a glow of their own, which a picture wouldn't have. There are only a few, so they keep their leaves at any distance. */
+const NO_CARD = new Set<ModelId>(['tree_moonwood', 'tree_elder']);
 
+/** Everything whose leaves change with the seasons. */
 const SEASONAL = new Set<ModelId>(['tree_oak', 'tree_street', 'tree_birch', 'tree_maple', 'tree_forest_oak', 'bush', 'grass_tuft', 'flowers', 'tree_willow', 'tree_poplar', 'gorse', 'tall_grass', 'hedgerow', 'wildflowers']);
+
+/** Those that stand bare in winter. */
+const SHEDS: ReadonlySet<ModelId> = new Set([...SEASONAL].filter((id) => !LOW.has(id)));
 
 /** Builds the geometry of one model. Also used by the model viewer and the tests. */
 export function buildModel(id: ModelId, variant: number, lod: Lod): THREE.BufferGeometry {
@@ -158,15 +151,47 @@ export class WorldField implements Field {
   /** The time of year that the plants show now. */
   private year = NaN;
 
-  /** Groves of wild plants: where each is, and which instances. The tall ones come first. */
-  private groves: { x: number; y: number; z: number; r: number; from: number; tall: number; to: number; year: number }[] = [];
+  /** Groves of wild plants: where each is, and which instances. The tall ones come first, then the low ones that have cards. */
+  private groves: { x: number; y: number; z: number; r: number; from: number; tall: number; bushes: number; to: number; year: number }[] = [];
+  private melting: Melting = { uLens: { value: 1 }, uCards: { value: 0 } };
+  private cards: Cards;
+  /** One list for all cards of a kind. There are none before their pictures are there. */
+  private cardBatches: CardBatch | null = null;
+  /** For whatever has a card: its full shape and the simpler one, which melt into each other. */
+  readonly leafMaterials: readonly [MaterialSet, MaterialSet];
 
   constructor() {
     this.object.name = 'field';
     this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.move_.uniform, tLook: this.look.uniform, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.15 } };
     this.materials = fineMaterials('world', this.uniforms);
     this.farMaterials = makeMaterials('world', this.uniforms);
+    this.leafMaterials = [this.leaves(0), this.leaves(1)];
+    this.cards = new Cards(SHEDS, (id) => RECIPES[id].variants ?? 1, this.uniforms, this.melting);
     this.move_.set(NOBODY, 0, 0, -5000, 0, 0);
+  }
+
+  private leaves(lod: 0 | 1): MaterialSet {
+    const { main, depth } = fineMaterials('world', this.uniforms);
+    return { main: melts(main, lod, this.melting), depth };
+  }
+
+  /** Takes the pictures for the cards. Until all are there, simpler shapes stand in for them. */
+  *photograph(renderer: THREE.WebGLRenderer): Generator<void> {
+    const shapes = (Object.keys(RECIPES) as ModelId[]).filter(cardKind).flatMap((id) => Array.from({ length: RECIPES[id].variants ?? 1 }, (_, v) => this.shape(id, v)));
+    yield* this.cards.paint(renderer, function* () { for (const { id, variant, street, radius, centreY } of shapes) yield { id, variant, shape: street, half: radius, middle: centreY }; }());
+    this.showCards();
+  }
+
+  private showCards() {
+    this.melting.uCards.value = 1;
+    const all = (kind: CardKind) => {
+      const b = new Batch(this.cards.corners, this.cards.materials[kind], 'seen', 4096);
+      b.mesh.name = `cards_${kind}`;
+      this.object.add(b.mesh);
+      this.live.push(b);
+      return b;
+    };
+    this.cardBatches ??= { tall: all('tall'), small: all('small') };
   }
 
   private shape(id: ModelId, variant: number): Shape {
@@ -178,8 +203,12 @@ export class WorldField implements Field {
 
   /** What stands in town comes first, and then whatever else there is, for the arena and the games. */
   *rehearse() {
-    for (const shape of this.shapes.values()) for (const lod of [0, 1, 2] as const) yield void shape.batch(lod);
-    for (const id of Object.keys(RECIPES) as ModelId[]) for (let v = 0; v < (RECIPES[id].variants ?? 1); v++) for (const lod of [0, 1, 2] as const) yield void this.shape(id, v).batch(lod);
+    const all = function* (shape: Shape) {
+      for (const lod of shape.card ? [0, 1] as const : [0, 1, 2] as const) yield void shape.batch(lod);
+      if (shape.card) yield void shape.shade();
+    };
+    for (const shape of this.shapes.values()) yield* all(shape);
+    for (const id of Object.keys(RECIPES) as ModelId[]) for (let v = 0; v < (RECIPES[id].variants ?? 1); v++) yield* all(this.shape(id, v));
   }
 
   add(model: string, at: PlaceOptions): number {
@@ -202,9 +231,10 @@ export class WorldField implements Field {
     const o = this.move_.offset(i, 1);
     this.move_.data[o + 1] = 0;
     this.move_.data[o + 2] = r();
-    const tints = recipe.tints?.(r) ?? {};
+    const tints = recipe.tints?.(r) ?? (shape.card ? { primary: 0xffffff } : {});
     this.tint(i, tints);
     this.move_.data[o + 3] = 0;
+    if (shape.card) this.move_.set(i, 3, this.cards.albums[shape.card].sheet(id, variant), shape.radius, shape.centreY, shape.radius);
     this.write(i, at);
     if (SEASONAL.has(id)) {
       this.plants.set(i, { id, color: tints.primary ?? 0, own: rng(seed + 77)() });
@@ -223,7 +253,9 @@ export class WorldField implements Field {
     const { free, year } = this;
     // They have to lie side by side, so no gaps are filled.
     this.free = [];
-    for (let k = first; k < first + count; k++) {
+    const order = Array.from({ length: count }, (_, k) => first + k), low = (k: number) => k >= first + tall && cardKind(kinds[data[k * 6]] as ModelId) === 'small';
+    const sorted = [...order.slice(0, tall), ...order.filter(low), ...order.slice(tall).filter((k) => !low(k))];
+    for (const k of sorted) {
       const o = k * 6, [x, y, z] = [data[o + 1], data[o + 2], data[o + 3]], i = this.add(kinds[data[o]], { x, y, z, yaw: data[o + 4], scale: data[o + 5], seed: Math.floor(Math.abs(x * 31 + z * 17)) });
       const plant = this.plants.get(i);
       if (plant) { this.wild.set(i, plant); this.plants.delete(i); }
@@ -232,7 +264,7 @@ export class WorldField implements Field {
     // Nothing else has to catch up with the year because of them.
     Object.assign(this, { free, year });
     const { x, y, z } = box.getCenter(spot);
-    this.groves.push({ x, y: y + 4, z, r: box.min.distanceTo(box.max) / 2 + 8, from, tall: from + tall, to: from + count, year: NaN });
+    this.groves.push({ x, y: y + 4, z, r: box.min.distanceTo(box.max) / 2 + 8, from, tall: from + tall, bushes: from + tall + order.filter(low).length, to: from + count, year: NaN });
   }
 
   /** Repaints one thing, for example a chest in the colour of its grade. */
@@ -320,6 +352,9 @@ export class WorldField implements Field {
   prepare(camera: THREE.Camera, pixels?: number, daylight: Daylight | null = null) {
     this.view.set(camera, pixels);
     this.view.daylight = daylight;
+    this.melting.uLens.value = this.view.lens;
+    if (daylight) this.cards.sun.value.copy(daylight.towards);
+    const pictures = this.cardBatches;
     for (const b of this.live) b.clear();
     const d = this.move_.data;
     let next = 0, turned = 0;
@@ -336,8 +371,9 @@ export class WorldField implements Field {
       const x = d[o] + over * Math.sin(way), y = d[o + 1] + up * Math.cos(tilt), z = d[o + 2] + over * Math.cos(way);
       const far = this.view.distance(x, y, z, radius + 6);
       // Whatever would be a speck of a few pixels is left out.
-      if (far < 0 || far > radius * 420 || this.view.lost(x, y, z, radius)) continue;
-      shape.batch(shape.lodAt(far / k)).push(i, this.view.shades(x, y, z, radius));
+      if (far < 0 || far > radius * (shape.card ? 1200 : 420) || this.view.lost(x, y, z, radius)) continue;
+      if (pictures && shape.card && !tilt) this.leafy(pictures[shape.card], i, shape, far / k, x, y, z, radius);
+      else shape.batch(pictures && shape.card ? (Math.min(1, shape.lodAt(far / k)) as Lod) : shape.lodAt(far / k)).push(i, this.view.shades(x, y, z, radius));
     }
     for (const g of this.groves) {
       const away = this.view.distance(g.x, g.y, g.z, g.r);
@@ -348,23 +384,30 @@ export class WorldField implements Field {
         g.year = this.year;
         for (let i = g.from; i < g.to; i++) { const plant = this.wild.get(i); if (plant) this.age(i, plant); }
       }
-      if (away > ALL_SPECKS) {
-        // They stand in no order, so when the last ones are left out one by one the wood only grows a little thinner.
-        const last = g.from + Math.ceil((g.tall - g.from) * Math.max(0.4, Math.min(1, 1.35 - away / 3200)));
-        for (let i = g.from; i < last; i++) this.items[i]!.speck().push(i, false);
+      if (away > ALL_CARDS) {
+        for (let i = g.from; i < g.tall; i++) (pictures?.tall ?? this.items[i]!.batch(2)).push(i, false);
+        if (pictures && away < SMALL_GONE[1]) for (let i = g.tall; i < g.bushes; i++) pictures.small.push(i, false);
         continue;
       }
       for (let i = g.from; i < g.to; i++) {
         const shape = this.items[i]!, o = this.move_.offset(i, 0), k = d[o + 4], radius = shape.radius * k, x = d[o], y = d[o + 1] + shape.centreY * k, z = d[o + 2];
         const far = this.view.distance(x, y, z, radius + 6);
-        if (far < 0 || far > radius * 260) continue;
-        const lod = shape.wildLodAt(far / k);
-        if (lod === SPECK) { if (i < g.tall) shape.speck().push(i, false); } else shape.batch(lod).push(i, this.view.shades(x, y, z, radius));
+        if (far < 0) continue;
+        if (pictures && shape.card) this.leafy(pictures[shape.card], i, shape, far / k, x, y, z, radius);
+        else if (far < radius * 260) shape.batch(shape.wildLodAt(far / k)).push(i, this.view.shades(x, y, z, radius));
       }
     }
     // Leaves that have just turned go to the graphics card now, before anything is drawn.
     this.move_.flush();
     this.look.flush();
     for (const b of this.live) b.done();
+  }
+  /** Shows a plant that has a card, as two things at once while one melts into the other. */
+  private leafy(cards: Batch, i: number, shape: Shape, far: number, x: number, y: number, z: number, radius: number) {
+    const a = FADE.a(shape.radius), b = FADE.b(shape.radius), shades = this.view.shades(x, y, z, radius);
+    if (far < a * FADE.aTo) shape.batch(0).push(i, shades);
+    if (far > a && far < b) shape.batch(1).push(i, shades);
+    else if (far >= b && shades) shape.shade().push(i);
+    if (far > b * FADE.bFrom) cards.push(i, false);
   }
 }

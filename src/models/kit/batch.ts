@@ -98,6 +98,8 @@ export class View {
     // projectionMatrix[5] is 1 / tan(half the field of view); 2.14 is a 50 degree lens.
     this.zoom = (2.14 / Math.max(0.1, Math.abs(camera.projectionMatrix.elements[5]))) * (1080 / Math.max(100, pixels));
   }
+  /** How many times further away things look than through a normal lens. */
+  get lens() { return this.zoom; }
   /** Whether the haze has swallowed something this large. What towers over the horizon still stands out against the sky. */
   lost(x: number, y: number, z: number, radius: number): boolean {
     if (!this.daylight) return false;

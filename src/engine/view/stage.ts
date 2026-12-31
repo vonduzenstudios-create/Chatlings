@@ -124,6 +124,15 @@ export class Stage {
     this.scene.add(beam);
   }
 
+  /** Takes the pictures of the trees for wide shots, in small steps so that everything else goes on. */
+  async photograph(): Promise<void> {
+    let since = performance.now();
+    for (const _ of this.models.field.photograph(this.renderer)) if (performance.now() - since > 30) {
+      await new Promise((done) => setTimeout(done));
+      since = performance.now();
+    }
+  }
+
   /** When the ground round a place is there. */
   groundReady(near: { x: number; z: number }) { return this.terrain.land.ready(near); }
 
