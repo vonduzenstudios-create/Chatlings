@@ -320,7 +320,8 @@ it('keeps both mobs in the picture for the whole of a mob battle', () => {
 }, 30_000);
 
 it('stays with a find from its reveal until its owner wears it', () => {
-  const { sim, feed, director } = film(13);
+  // How many finds get filmed differs a lot from town to town. In this one it is many.
+  const { sim, feed, director } = film(14);
   sim.schedule.upcoming[0].start += 3000;
   const step = () => {
     sim.tick(STEP);

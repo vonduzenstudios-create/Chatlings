@@ -42,7 +42,7 @@ const LOOKS_UP = 0.17;
 
 /** How often a kind turns up in its landscape, by grade. */
 const TURNS_UP = [5, 3.4, 1.7, 0.45, 0];
-/** A trip of so many metres halves the odds that somebody goes there. From the town almost everything is further than from the last glade. */
+/** A trip of so many metres halves the odds that somebody goes there, and twice as many leave only a ninth. From the town almost everything is further than from the last glade. */
 const FAR = 450;
 /** Most people would rather stay on this side of the sea. */
 const OVERSEAS = 0.4;
@@ -202,7 +202,7 @@ export class Wilds {
     const legends = new Set(this.beasts.filter((b) => gradeOf(b.kind) === 4 && !has.has(b.kind)).map((b) => b.glade)), many = new Map<Glade, number>();
     for (const t of this.people) many.set(t.glade, (many.get(t.glade) ?? 0) + 1);
     /** How much somebody likes a glade, next to others in the same landscape. */
-    const likes = new Map(open.map((g) => [g, ((legends.has(g) ? 8 : 1) * (g.isle ? OVERSEAS : 1)) / (1 + (host.trip(c, g) / FAR) ** 2) / (1 + (many.get(g) ?? 0) / (12 * g.size))]));
+    const likes = new Map(open.map((g) => [g, ((legends.has(g) ? 8 : 1) * (g.isle ? OVERSEAS : 1)) / (1 + (host.trip(c, g) / FAR) ** 3) / (1 + (many.get(g) ?? 0) / (12 * g.size))]));
     const biome = pickWeighted(r, BIOME_IDS.map((id) => {
       const here = open.filter((g) => g.biome === id), kinds = MOB_KINDS.filter((k) => MOBS[k].biome === id && !has.has(k)).length;
       // Nothing to see for them, nor the same again. A place far away is still worth it for creatures that they don't have.

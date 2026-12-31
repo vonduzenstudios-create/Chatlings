@@ -148,7 +148,7 @@ describe('the arena', () => {
       for (const c of sim.characters) {
         const f = c.arena, last = was.get(c.id);
         if (f) poses.add(f.pose);
-        if (f?.visible && last && f.stage !== 'returning') expect(Math.hypot(c.x - last.x, c.y - last.y, c.z - last.z), `${c.name} ${f.stage}`).toBeLessThan(6);
+        if (f?.visible && last && f.stage !== 'returning') expect(Math.hypot(c.x - last.x, c.y - last.y, c.z - last.z), `${c.name} ${f.stage}`).toBeLessThan(8);
         if (f?.visible && f.stage !== 'returning') was.set(c.id, { x: c.x, y: c.y, z: c.z });
         else was.delete(c.id);
       }

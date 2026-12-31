@@ -57,7 +57,7 @@ describe('taming', () => {
     const { sim, people: [c] } = wildsOf(1, 300);
     keepAwake([c]);
     const been = new Set<string>();
-    for (let i = 0; i < 90 * 60; i++) { sim.tick(1); if (c.taming) been.add(c.taming.glade.biome); }
+    for (let i = 0; i < 150 * 60; i++) { sim.tick(1); if (c.taming) been.add(c.taming.glade.biome); }
     expect(been.size).toBeGreaterThan(3);
     for (const id of BIOME_IDS) expect(MOB_KINDS.filter((k) => MOBS[k].biome === id).length).toBeGreaterThan(2);
     for (const b of sim.wilds.herd) expect(sim.world.glades.filter((g) => g.biome === MOBS[b.kind].biome).some((g) => Math.hypot(whereIs(b, sim.time).x - g.x, whereIs(b, sim.time).z - g.z) < GLADE.edge)).toBe(true);
@@ -138,11 +138,11 @@ describe('taming', () => {
   it('happens on Last Laugh Island too, until a battle starts there', () => {
     const sim = new Sim({ residents: 20, seed: 3 });
     sim.schedule.held = true;
-    const people = Array.from({ length: 40 }, (_, i) => { const c = say(sim, `P${i}`, 'birth')!; say(sim, `P${i}`, 'tame'); return c; });
+    const people = Array.from({ length: 80 }, (_, i) => { const c = say(sim, `P${i}`, 'birth')!; say(sim, `P${i}`, 'tame'); return c; });
     keepAwake(people);
     const there = () => people.filter((c) => !c.arena && (onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh'));
     const met = new Set<string>();
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 900; i++) {
       sim.tick(1);
       for (const c of there()) {
         if (!c.ride) expect(Math.abs(c.y - groundHeight(c.x, c.z)), `${c.x} ${c.z}`).toBeLessThan(0.3);
