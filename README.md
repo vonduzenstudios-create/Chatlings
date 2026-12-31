@@ -375,7 +375,7 @@ With a real channel and the database key in `town.env`, the town saves everybody
 
 `src/engine/sim/land.ts` has the height of the ground anywhere, for the simulation and the pictures alike. `plots.ts` lists the level ground that is set aside for places, `rail.ts` the railway's line.
 
-The mainland is a continent of 42 km², more than 10 km from coast to coast. `src/engine/sim/coast.ts` has its outline: a list of points round all of it (`SOUTH` and `AROUND`), the coves with a sandy beach (`COVES`), and the rocks in the water (`STACKS`). Everywhere else it ends in cliffs.
+The mainland is a continent of about 41 km², more than 10 km from coast to coast. `src/engine/sim/coast.ts` has its outline: a list of points round all of it (`SOUTH` and `AROUND`), the coves with a sandy beach (`COVES`), and the rocks in the water (`STACKS`). Everywhere else it ends in cliffs.
 
 - `offCoast(x, z)` is how far out to sea a place is, below 0 on land, and `shoreAt(x)` where the water begins in front of the town. The height of the ground, its colours, the surf and the sound of the waves all go by them, so moving a point of the outline moves everything.
 - Only right in front of the town, where the pier stands, does the water begin at `SHORE_Z`. Nowhere else does the coast run straight, and it should stay that way: `coast.test.ts` checks how much it winds. Keep it at least 15 m away from anything built on land. What stands in the water is on a list in the test.

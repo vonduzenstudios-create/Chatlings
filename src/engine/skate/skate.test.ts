@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { groundHeight } from '../sim/land';
 import { Sim } from '../sim/sim';
 import { makeRng } from '../sim/rng';
 import { FLAT, FLOOD, floorY, inPool, LIP, outOf, POOL, profile, RAMP, rideAt, SLOTS, TAKES_OFF, airTime, TOWER, upTo, deckY, waterQ, waterY } from './pool';
@@ -80,5 +81,6 @@ it('takes anybody who types !skate all the way round, down the plughole and back
   expect([...stages].sort()).toEqual(['drop', 'fall', 'foam', 'leaving', 'pipe', 'skate', 'spat', 'wait']);
   expect(said.size).toBeGreaterThan(7);
   expect(done).toBe(true);
-  for (const c of crowd) { expect(c.y).toBeLessThan(2); expect(c.xp).toBeGreaterThan(0); }
+  // Back on the ground, or on their way there in a train.
+  for (const c of crowd) { expect(c.y - groundHeight(c.x, c.z)).toBeLessThan(2); expect(c.xp).toBeGreaterThan(0); }
 }, 60_000);
