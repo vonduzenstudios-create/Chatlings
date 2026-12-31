@@ -11,7 +11,7 @@ export type BridgeId = 'gladiator' | 'wobbly';
 /** Where the deck begins and ends, and the height that people walk on there. */
 export const ENDS: Record<BridgeId, { from: Vec3; to: Vec3 }> = {
   gladiator: { from: { x: 64, y: 0, z: 90 }, to: { x: -10, y: 1.5, z: 272 } },
-  wobbly: { from: { x: 12, y: 11, z: -352 }, to: { x: -8, y: 8, z: -552 } },
+  wobbly: { from: { x: -58, y: 11, z: -3738 }, to: { x: -78, y: 8, z: -3938 } },
 };
 /** On Arena Island: the way from the bridge to the avenue, and up that to the gate of the Colosseum. */
 export const TO_COLOSSEUM: readonly { x: number; z: number }[] = [{ x: -12, z: 279 }, { x: -18, z: 286 }, { x: -28, z: 292 }, { x: -37, z: 295 }, { x: -40, z: 301 }, { x: -40, z: 308 }];

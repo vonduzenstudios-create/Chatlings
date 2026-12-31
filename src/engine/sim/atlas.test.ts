@@ -19,13 +19,15 @@ const VENUES: Record<string, { x: number; z: number }> = {
 };
 /** These belong to the town. They only have to be far from everything else. */
 const IN_TOWN = new Set(['square', 'stadium', 'bullring']);
+/** How far apart in metres: out in the country, and between the town and the Colosseum on its island in the bay in front of it. */
+const APART = 900, BAY = 450;
 
 it('never puts two places for events next to each other', () => {
   const all = Object.entries(VENUES), gaps: string[] = [];
   for (const [i, [a, p]] of all.entries()) for (const [b, q] of all.slice(i + 1)) {
     if (IN_TOWN.has(a) && IN_TOWN.has(b)) continue;
     const far = Math.hypot(p.x - q.x, p.z - q.z);
-    if (far < 250) gaps.push(`${a} and ${b} are only ${far.toFixed()} m apart`);
+    if (far < (a === 'colosseum' && IN_TOWN.has(b) || b === 'colosseum' && IN_TOWN.has(a) ? BAY : APART)) gaps.push(`${a} and ${b} are only ${far.toFixed()} m apart`);
   }
   expect(gaps).toEqual([]);
 });

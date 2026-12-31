@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import type { GameId, GameSpot, GameStatus } from '../../games/game';
-import type { LineId } from '../../lift/line';
 import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { BULLS_CAMERA } from './bulls';
@@ -28,8 +27,6 @@ import { STATUES_CAMERA } from './statues';
 export interface GameCamera {
   /** Where the camera comes down to during the countdown. */
   meets: { eye: Vec3; at: Vec3; place: string; /** Where it comes from, and what it bends towards on the way, if something tall stands behind it. */ from?: Vec3; by?: Vec3 };
-  /** People go there by cable car, which is filmed as well. */
-  lift?: LineId;
   /** A flight of its own to show off the place during the invitation, instead of a slow half circle. It has to be there after `seconds`. */
   invites?(seconds: number): Rig;
   /** Its own way down to `meets` during the countdown, instead of straight at it from high up. */

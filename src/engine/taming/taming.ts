@@ -56,7 +56,7 @@ const STAYS_WITH_THEM = [0.16, 0.09, 0.08, 0.1, 1];
 /** What the rangers pay for a creature that has been befriended and counted, by grade, next to a Common one. */
 const WORTH = [1, 1.2, 2, 5, 15];
 /** Counts the time since their last try, so waiting costs nobody anything. */
-const PAY = { perMinute: 5, forMastery: 9, most: 5, least: 0.7, lootPerMinute: 0.08 };
+const PAY = { perMinute: 6.5, forMastery: 11, most: 6, least: 0.7, lootPerMinute: 0.08 };
 /** Extra practice for winning one over, in minutes. */
 const LESSON = 0.4;
 

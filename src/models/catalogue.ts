@@ -78,6 +78,20 @@ export const MODELS = {
   /** An anvil in the open. Two people work at it, each facing the middle. */
   forge_post: { w: 3.8, d: 1, h: 0.9, solid: false, anchors: { stand: [{ x: 0, y: 0, z: -0.58 }, { x: 0, y: 0, z: 0.58 }] } },
   lighthouse: { w: 6.4, d: 7.3, h: 17.1, solid: true, anchors: { door: [{ x: 0, y: 0.85, z: 2.4 }] } },
+  // Small towns, hamlets and farms in the country, and old stones between them.
+  cottage: { w: 8, d: 6.6, h: 7.2, solid: true, anchors: { door: [{ x: 0.7, y: 0.16, z: 3.3 }] } },
+  log_cabin: { w: 8.6, d: 6.4, h: 5.8, solid: true, anchors: { door: [{ x: -0.9, y: 0.3, z: 3.2 }] } },
+  adobe_house: { w: 7, d: 6.6, h: 5.5, solid: true, anchors: { door: [{ x: 0.9, y: 0.16, z: 3.3 }] } },
+  stilt_house: { w: 6.2, d: 9.2, h: 6.2, solid: true, anchors: { door: [{ x: 0, y: 0, z: 4.6 }] } },
+  barn: { w: 9.4, d: 12, h: 7.6, solid: true, anchors: { door: [{ x: 0, y: 0, z: 6 }] } },
+  silo: { w: 3.9, d: 3.9, h: 10.1, solid: true },
+  chapel: { w: 7, d: 11.6, h: 14.3, solid: true, anchors: { door: [{ x: 0, y: 0.32, z: 5.8 }] } },
+  wind_pump: { w: 4, d: 5, h: 10.4, solid: false },
+  scarecrow: { w: 1.9, d: 0.9, h: 2.2, solid: false },
+  hen_house: { w: 2.3, d: 2.6, h: 2.2, solid: false },
+  beehives: { w: 2.6, d: 0.9, h: 1.1, solid: false },
+  standing_stone: { w: 1.7, d: 1.3, h: 4.3, solid: false },
+  cairn: { w: 2.6, d: 2.6, h: 2.1, solid: false },
   windmill: { w: 9.9, d: 6.1, h: 13.1, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.9 }] } },
   boathouse: { w: 7.2, d: 8.3, h: 6.3, solid: true, anchors: { door: [{ x: 0, y: 0.35, z: 3.7 }] } },
   smithy: { w: 7.3, d: 6.2, h: 6.7, solid: true, anchors: { stand: [{ x: 1.75, y: 0.2, z: 1.5 }] } },
@@ -407,7 +421,7 @@ export const MODELS = {
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
   /** Open on top, for the buses to events out of town. Upstairs are six rows of four. `door` is where people get on and off. */
-  tour_bus: { w: 2.7, d: 8.6, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
+  express_car: { w: 2.7, d: 10.3, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
   car: { w: 1.7, d: 3.6, h: 1.6, solid: false },
   tram: { w: 2.2, d: 6.6, h: 4.5, solid: false },
   train_engine: { w: 2.4, d: 7.2, h: 3.6, solid: false },
@@ -559,6 +573,8 @@ export const ANIMALS: Record<AnimalKind, { h: number; walk: number; run: number 
   boltbeard: { h: 1.15, walk: 0.75, run: 3.4 },
   prismowl: { h: 1.05, walk: 0.45, run: 1.6 },
   bull: { h: 1.85, walk: 1.3, run: 6 },
+  cow: { h: 1.64, walk: 0.8, run: 3.5 },
+  sheep: { h: 1.08, walk: 0.55, run: 3 },
 };
 
 /** The `sneak` clip: how long one round is, in seconds, when the toes of each foot touch the ground, and the speed it is made for. */

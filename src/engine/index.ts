@@ -12,7 +12,7 @@ export type { Scene } from './scene';
 import { Sim } from './sim/sim';
 import { PLANS } from './sim/projects';
 import { SITES, towerHeight } from './sim/sites';
-import { makeWorld } from './sim/world';
+import { theWorld } from './sim/world';
 import { Stage } from './view/stage';
 import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt } from './sim/climate';
 export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/climate';
@@ -51,7 +51,7 @@ export class Show implements StreamSource {
 
   constructor(private feed: TownFeed, canvas: HTMLCanvasElement, models: Models) {
     // The town plan is always the same, so every page can draw it without being sent it.
-    const world = makeWorld();
+    const world = theWorld();
     this.trees = world.trees;
     this.stage = new Stage(canvas, models, world);
     this.rehearsal = this.stage.rehearse();
@@ -59,6 +59,7 @@ export class Show implements StreamSource {
       trees: world.trees,
       placements: world.placements,
       glades: world.glades,
+      landmarks: world.landmarks,
       sun: this.stage.sunDirection,
       lift: (id) => this.stage.liftOf(id, feed.time),
     });
@@ -104,6 +105,11 @@ export class Show implements StreamSource {
       title: director.title(),
       upcoming: status.upcoming, live: status.live, entrants: status.entrants, pool: status.pool, results: status.results, arena: status.arena, board: status.board, brawl: director.brawl && brawlState(director.brawl, feed.time), foe: director.seaBattle && foeOf(director.seaBattle, status), population: status.population, project: status.project,
     };
+  }
+
+  /** When the ground of the town is there. Should it take too long, the show begins without. */
+  ready(): Promise<void> {
+    return Promise.race([this.stage.groundReady({ x: 0, z: 0 }), new Promise<void>((done) => setTimeout(done, 10_000))]);
   }
 
   /** Call this after every frame: for some milliseconds it prepares things that will be needed later, until all of them are ready. */

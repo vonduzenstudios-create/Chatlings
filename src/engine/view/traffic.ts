@@ -145,7 +145,7 @@ export class Traffic {
 
   constructor(private field: Field) {
     const boat = (model: string, x: number, z: number, speed: number, yaw: number) => this.boats.push({ model, handle: field.add(model, { x, y: SEA_LEVEL, z, yaw, seed: 3 }), x, z, speed, yaw });
-    this.coaches = Array.from({ length: FLEET }, (_, i) => field.add('tour_bus', { x: 0, y: -50, z: 0, yaw: 0, seed: i + 1, climb: 0 }));
+    this.coaches = Array.from({ length: FLEET }, () => field.add('express_car', { x: 0, y: -50, z: 0, yaw: 0, seed: 4, climb: 0 }));
     boat('fishing_boat', 14, 73, 0, 2.4);
     this.trawler = field.add('fishing_boat', { x: 0, y: -50, z: 0, yaw: 0, seed: 3 });
     boat('rowboat', 38, 60, 0, 0.7);

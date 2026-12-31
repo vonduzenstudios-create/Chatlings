@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SETTLEMENTS } from '../sim/country';
 import { sheet } from '../sim/atlas';
 import { ISLAND } from '../arena/island';
 import { type Bridge, BRIDGES, onBridge } from '../bridges/plan';
@@ -312,6 +313,11 @@ const onStone = beside(BRIDGES.gladiator), onRopes = beside(BRIDGES.wobbly);
 
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
+  // Down towards the middle of one of the small towns. vistas.ts films all of them from every side.
+  village: SETTLEMENTS.filter((s) => s.size === 3 && s.y > 1).map(({ x, y, z, id }) => {
+    const from = (a: number, d: number, up: number) => V(x + Math.sin(id + a) * d, y + up, z + Math.cos(id + a) * d);
+    return { from: { eye: from(0, 96, 40), at: from(0, 12, 0) }, to: { eye: from(0.35, 66, 25), at: from(0, 4, 1) } };
+  }),
   pier: [
     { from: { eye: V(47, 9, 84), at: V(30, 0.5, 60) }, to: { eye: V(41, 5.5, 79), at: V(30, 1, 61) } },
     { from: { eye: V(12, 6, 74), at: V(30, 1, 60) }, to: { eye: V(19, 4, 72), at: V(30, 1.2, 61) } },

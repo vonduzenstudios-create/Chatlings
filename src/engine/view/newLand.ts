@@ -7,7 +7,7 @@ import { growthInSteps } from '../explore/growth';
 import { SEA_LEVEL } from '../sea/charts';
 import { noise, smooth } from '../sim/land';
 import { gridGroundInSteps, type Ground } from './gridGround';
-import { MADE } from './terrain';
+import { MADE } from './groundColors';
 import { DRESS, type Dress } from './wildsGround';
 
 /**

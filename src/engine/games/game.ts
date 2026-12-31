@@ -3,8 +3,6 @@ import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
-import type { LiftRide } from '../lift/lift';
-import type { LineId } from '../lift/line';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
@@ -71,8 +69,6 @@ export interface Player {
   fadesAt?: number;
   /** On their way by bus, to a game out of town or back. */
   bus?: BusRide | null;
-  /** The same by cable car. */
-  lift?: LiftRide | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */
   inTown: boolean;
 }
@@ -202,8 +198,8 @@ export interface GameRules {
    * straight to where they meet. Whoever is out of the game has to stay until the bus leaves.
    */
   bus?: BusStopId;
-  /** The same for a game on a mountain: people go up by this cable car. From the Frozen Crown they come down with it again. `bus` stays empty. */
-  lift?: LineId;
+  /** The game ends back in town, so nobody needs the train home. */
+  endsInTown?: true;
   /** What people run past between the gate of that place and a spot in it, if things are in the way. They go home the same way. */
   way?(x: number, z: number): { x: number; z: number; /** 0, the level of the lawn, unless it says otherwise. */ y?: number }[];
 }

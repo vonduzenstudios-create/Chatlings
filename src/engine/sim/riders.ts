@@ -4,7 +4,8 @@ import type { Character } from './character';
 import { between, type Rng } from './rng';
 import { carAt, HALTS, OPEN_CARS, rideBetween, STOPS, TRAIN_CARS, trainAt, trainIn, TRAINS, type RailStop, type StopId } from './transit';
 import { turnTo } from './turn';
-import { flightTo, RAY_WAITING, rayAt, rayIn, type RayLine, rayPlace, raysOn, type RayStop } from '../wilds/rays';
+import { NESTS } from '../wilds/nests';
+import { flightTo, RAY_LINES, RAY_STOPS, RAY_WAITING, rayAt, rayIn, type RayLine, rayPlace, raysOn, type RayStop } from '../wilds/rays';
 import { SEAT, WAITING, type World } from './world';
 
 /** Taking the train, or a sky ray: people wait at a stop, get on, and are carried along to another one. */
@@ -54,8 +55,8 @@ interface Line {
 }
 
 /** They walk up a wing that lies on the ground, and down again on the other side of the sea. */
-const byRay = (line: RayLine, far: RayStop): Line => ({
-  stops: ['roost', far], count: raysOn(line), seats: SKY_RAY.seats.length, needs: 8,
+const byRay = (line: RayLine): Line => ({
+  stops: RAY_STOPS[line], count: raysOn(line), seats: SKY_RAY.seats.length, needs: 8,
   standsAt: (stop, time) => rayIn(stop as RayStop, time, line),
   now: (time, i) => rayAt(time, i, line),
   ride: (_from, to) => flightTo(line, to as RayStop),
@@ -69,7 +70,7 @@ const byRay = (line: RayLine, far: RayStop): Line => ({
   },
   getsOff(stop, c, r) {
     const p = RAY_WAITING[stop as RayStop];
-    return { x: Math.max(p.x0, Math.min(p.x1, c.baseX + between(r, -3, 3))), y: p.y, z: p.z0 - 0.8 };
+    return { x: Math.max(p.x0, Math.min(p.x1, c.baseX + between(r, -3, 3))), y: p.y, z: NESTS[stop as RayStop].side > 0 ? p.z0 - 0.8 : p.z1 + 0.8 };
   },
 });
 
@@ -94,7 +95,7 @@ const LINES: Record<LineId, Line> = {
       return { x: Math.max(p.x0 + 0.7, Math.min(p.x1 - 0.7, c.baseX + between(r, -1, 1))), y: p.y, z: HALTS[stop as RailStop].side < 0 ? p.z1 - 0.9 : p.z0 + 0.9 };
     },
   },
-  laugh: byRay('laugh', 'lake'),
+  ...(Object.fromEntries(RAY_LINES.map((line) => [line, byRay(line)])) as Record<RayLine, Line>),
 };
 const LINE_IDS = Object.keys(LINES) as LineId[];
 

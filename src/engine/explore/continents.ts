@@ -18,7 +18,7 @@ export const CORNERS = SIDE + 1;
 const HALF = (SIDE * CELL) / 2;
 const TAU = Math.PI * 2;
 /** Everything that has always been on the map lies in here, with the open sea round it. */
-const HOME_WATERS = { x0: -3050, x1: 1950, z0: -1450, z1: 1450 };
+const HOME_WATERS = { x0: -6750, x1: 5500, z0: -5550, z1: 3300 };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -90,9 +90,9 @@ export class Continent {
   constructor(readonly id: number) {
     const r = makeRng(9176 + id * 131);
     // As the seeds sit in a sunflower: every one has the same room, and there is always a next one further out.
-    const far = 1000 * Math.sqrt(id + 11), way = 1.05 + id * 2.39996;
-    this.x = -550 + Math.sin(way) * far;
-    this.z = Math.cos(way) * far;
+    const far = 1000 * Math.sqrt(id + 70), way = 1.05 + id * 2.39996;
+    this.x = -625 + Math.sin(way) * far;
+    this.z = -1125 + Math.cos(way) * far;
     this.r = between(r, 255, 300);
     // All of it has to fit on the grid, with some water round it.
     this.shore = shoreOf(this.r, r() * 9, anyShape(r), HALF - 48);

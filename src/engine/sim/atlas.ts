@@ -11,28 +11,28 @@ import type { Vec3 } from '../../shared';
 const SHEETS = {
   bullring: [-130, -96],
   /** The deck, the whale and the swim. The bike yard stays at the edge of town. */
-  whalebay: [-260, 0],
-  saltmere: [-225, 60],
-  cathedral: [-404, -225],
-  cheese: [-760, -370],
-  wallop: [-614, -100],
-  deepend: [-868, 170],
-  paintworks: [-940, -270],
-  gorgon: [-1216, 135],
+  whalebay: [-1175, 350],
+  saltmere: [-1698, 273],
+  cathedral: [-1304, -1030],
+  cheese: [-1450, -3015],
+  wallop: [-2434, 500],
+  deepend: [-3938, 1450],
+  paintworks: [-2650, -1120],
+  gorgon: [-3866, -304],
   /** All of the red land, with the long arm in the north-west and the foot in the south-west. */
-  canyon: [-1490, -260],
-  barleywick: [290, -10],
-  pier: [300, 0],
-  gramophone: [606, -74],
-  mine: [260, -130],
-  crown: [520, -404],
+  canyon: [-4350, -2060],
+  barleywick: [1638, 93],
+  pier: [1790, 300],
+  gramophone: [2156, -750],
+  mine: [680, -1464],
+  crown: [1410, -3714],
   depot: [36, 0],
   /** With the shipyard beside it. */
   harbour: [60, 16],
   lighthouse: [121, 46],
-  pit: [970, -336],
+  pit: [3952, -1016],
   /** Last Laugh Island, in the south-western sea. */
-  laugh: [-240, 420],
+  laugh: [-1140, 770],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Sheet = keyof typeof SHEETS;
 

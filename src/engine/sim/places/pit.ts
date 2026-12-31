@@ -1,5 +1,5 @@
 import type { ModelId } from '../../../models/catalogue';
-import { busRoadAt } from '../../coach/roads';
+import { roadAt } from '../countryRoads';
 import { groundHeight } from '../land';
 import { RAIL } from '../rail';
 import { depthOf, HIGH, LOW, outOfPit, PIT, pitToWorld, STAND_PIECES, worldToPit } from '../titansPit';
@@ -51,7 +51,7 @@ export const buildPit: BuildPlace = (b, plot, gate) => {
   for (let i = 0; i < 520; i++) {
     const { x, z } = { x: PIT.x - 38 + r() * 92, z: PIT.z - 92 + r() * 140 }, { along, across } = worldToPit(x, z), out = outOfPit(along, across);
     const wall = PIT.half + depthOf(across < 0 ? HIGH : LOW) + (across < 0 ? 5 : 9);
-    if (out < wall || (Math.abs(along) > PIT.titan - 16 && Math.abs(across) < 26 && along > -80) || z > PIT.z + 48 || RAIL.nearest(x, z, 7) || busRoadAt(x, z, 8) || (across > 0 && along > -50 && r() < 0.8)) continue;
+    if (out < wall || (Math.abs(along) > PIT.titan - 16 && Math.abs(across) < 26 && along > -80) || z > PIT.z + 48 || RAIL.nearest(x, z, 7) || roadAt(x, z, 8) || (across > 0 && along > -50 && r() < 0.8)) continue;
     const what = r(), y = groundHeight(x, z) - 0.05;
     b.put(what < 0.62 ? 'tree_pine' : what < 0.84 ? 'tree_oak' : 'boulder', x, z, { y, yaw: r() * 6.3, scale: 0.9 + r() * 0.8 });
   }

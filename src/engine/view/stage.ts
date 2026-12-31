@@ -11,6 +11,7 @@ import type { Stall } from '../sim/stands';
 import type { World } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Wildlife } from './animals';
+import { Flocks } from './flocks';
 import { ArenaView } from './arena';
 import { Audience } from './audience';
 import { Celebration } from './celebration';
@@ -25,7 +26,7 @@ import { SeaView } from './sea';
 import { FightLight } from './fightLight';
 import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
-import { dressGround, makeTerrain, type Terrain } from './terrain';
+import { dressGround, groundHeight, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { afloat, basinWater } from './water';
 import { seatAt } from '../fair/rides';
@@ -68,6 +69,7 @@ export class Stage {
   private fair: FairView;
   private lift: LiftView;
   readonly wildlife: Wildlife;
+  private flocks: Flocks;
   /** What the people in the stands of the event venues do. The views of the events say how exciting it is. */
   readonly audience = new Audience();
   private arena: ArenaView;
@@ -95,7 +97,7 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.autoClear = false;
-    this.terrain = makeTerrain(world.tracks, world.glades);
+    this.terrain = makeTerrain(world, models.field);
     this.sky = new Sky(this.scene);
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);
@@ -110,6 +112,7 @@ export class Stage {
     this.projects = new ProjectsView(models.field, this.celebration);
     this.newLand = new NewLand(models.field, this.terrain.matte, this.terrain.sea);
     this.wildlife = new Wildlife(models.animals, world);
+    this.flocks = new Flocks(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
     this.arena = new ArenaView(models.field, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
@@ -120,6 +123,9 @@ export class Stage {
     beam.visible = false;
     this.scene.add(beam);
   }
+
+  /** When the ground round a place is there. */
+  groundReady(near: { x: number; z: number }) { return this.terrain.land.ready(near); }
 
   /**
    * Gets ready for everything that may come into view, a small step at a time. Shapes are made and shaders are compiled when
@@ -152,7 +158,7 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
-  get animals() { return [...this.wildlife.all, ...this.mobs.all]; }
+  get animals() { return [...this.wildlife.all, ...this.flocks.near, ...this.mobs.all]; }
 
   clipOf(id: number) {
     const f = this.figures[id];
@@ -184,6 +190,7 @@ export class Stage {
     this.fair.update(time);
     this.lift.update(time);
     this.mobs.update(dt, time, people, wilds, eyes);
+    this.flocks.update(dt, eyes, this.sky.night);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
     this.arena.update(dt, time, battle, people, others, airship);
     this.games.update(dt, time, game, people, this.sky.night);
@@ -311,6 +318,9 @@ export class Stage {
       renderer.setViewport(r.left - box.left, y, r.width, r.height);
       renderer.setScissor(r.left - box.left, y, r.width, r.height);
       camera.aspect = r.width / r.height;
+      // From up in the air nothing is close, and then land that is kilometres away can be drawn more exactly.
+      const { x, y: up, z } = camera.position;
+      camera.near = Math.min(3, Math.max(0.3, (up - Math.max(0, groundHeight(x, z)) - 12) * 0.05));
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       this.sky.follow(camera);

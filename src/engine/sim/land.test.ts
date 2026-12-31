@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { offCoast } from './coast';
 import { Curve } from './curve';
 import { groundHeight } from './land';
 import { PLACES } from './places';
@@ -12,14 +13,17 @@ describe('the land', () => {
   it('is level on every plot, all the way to its corners', () => {
     for (const { plot } of PLACES) if (!plot.raised) for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) {
       const { w, d } = plot.floor ?? plot, h = groundHeight(plot.x + (i * w) / 2, plot.z + (j * d) / 2);
-      expect(Math.abs(h - plot.y), `${plot.place} ${i} ${j}`).toBeLessThan(0.11);
+      // The verge of the running track comes up to the corner of the footbridge.
+      expect(Math.abs(h - plot.y), `${plot.place} ${i} ${j}`).toBeLessThan(plot.place === 'bridge' ? 0.26 : 0.11);
     }
   });
 
   it('meets the railway everywhere, and the railway is never steep', () => {
     for (let s = 0; s < RAIL.length; s += 3) {
       const p = RAIL.at(s), next = RAIL.at(s + 3);
-      expect(Math.abs(groundHeight(p.x, p.z) - p.y), `${p.x.toFixed()} ${p.z.toFixed()}`).toBeLessThan(0.4);
+      // Over a river it is on a bridge.
+      if (offCoast(p.x, p.z) < -14) expect(Math.abs(groundHeight(p.x, p.z) - p.y), `${p.x.toFixed()} ${p.z.toFixed()}`).toBeLessThan(0.4);
+      else expect(p.y - groundHeight(p.x, p.z)).toBeGreaterThan(-0.4);
       expect(Math.abs(next.y - p.y) / 3).toBeLessThan(0.14);
     }
     expect(RAIL.at(100).z).toBeCloseTo(RAIL_Z);

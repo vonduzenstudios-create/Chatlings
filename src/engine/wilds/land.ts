@@ -13,7 +13,7 @@ import { shoreOf } from '../sim/shores';
  * in wild country everywhere: see sim/places/mobHomes.ts. No three.js in here: feet, cameras and pictures all go by one grid.
  */
 
-export const WILDS = { x: 10, z: -764, r: 258 };
+export const WILDS = { x: -60, z: -4150, r: 258 };
 /** One square of ground, in metres. The picture is drawn from the same squares, so nobody's feet sink in. */
 export const CELL = 4;
 export const SIDE = 224;
@@ -72,7 +72,7 @@ export const ISLE_GLADES: readonly Glade[] = ([
   ['grumble', -932, 344, 'the Embers', 'The Embers'], ['gloop', -920, 388, 'the Glum Marsh', 'The Glum Marsh'],
 ] as const).map(([biome, x, z, where, title], i) => ({ id: GLADES.length + WILD_CORNERS.length + i, biome, x: LAUGH.x(x), z: LAUGH.z(z), y: royaleHeight(LAUGH.x(x), LAUGH.z(z)), size: 0.5, where, title: `${title}, Last Laugh Island`, isle: true }));
 /** Is this on Last Laugh Island, or in the sea around it? */
-export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && z > LAUGH.z(190);
+export const onLaughIsland = (x: number, z: number) => x < LAUGH.x(-380) && x > LAUGH.x(-1180) && z > LAUGH.z(190) && z < LAUGH.z(990);
 
 /** Three mountains that nobody climbs. They can be seen from the camp. */
 const at = (angle: number, d: number) => ({ x: Math.sin(angle) * d, z: Math.cos(angle) * d });
@@ -263,4 +263,4 @@ export function wildsHeight(x: number, z: number): number {
 }
 
 /** Is somebody out here, rather than at home? The mainland reaches as far north on either side. */
-export const inWilds = (x: number, z: number) => z < -470 && Math.abs(x - WILDS.x) < HALF && offCoast(x, z) > 12;
+export const inWilds = (x: number, z: number) => Math.abs(x - WILDS.x) < HALF && Math.abs(z - WILDS.z) < HALF && offCoast(x, z) > 12;

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { BONE_CELLS, BONE_ROWS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
-import { SKY_RAY } from '../catalogue';
 import { CLEARING_FRAGMENT, CLEARING_VERTEX } from '../people/clearing';
 import { SITS } from '../people/fit';
 import { B, HEAD_Y, joint } from '../people/rig';
@@ -98,8 +97,8 @@ vec4 iMore = cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 1 ); // scale, distance tr
 #define SPIN .9
 ${MOTION}
 if ( aAnim.x > ${Motion.soar - 0.5} ) {
-  // Heights in the air are measured from the ground of the two places where sky rays land.
-  float air = smoothstep( 1.5, 11., iPlace.y - ( iPlace.x < -380. && iPlace.z > 190. ? ${SKY_RAY.grounds.lake.toFixed(1)} : ${SKY_RAY.grounds.roost.toFixed(1)} ) );
+  // How high it is above the place where it lies down comes instead of a tilt.
+  float air = smoothstep( 1.5, 11., cell( tMove, aInst, ${WORLD_MOVE_CELLS}, 2 ).y );
   float d = max( 0., abs( mPos.x ) - aAnim.y ), beat = TIME * 2.1 - d * .22;
   float slope = air * ( .1 + .044 * d * sin( beat ) );
   mPos.y += air * ( .1 * d + .022 * d * d * sin( beat ) );

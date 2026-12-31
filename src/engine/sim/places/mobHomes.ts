@@ -1,8 +1,9 @@
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import { BIOME_IDS, LIVES_IN, type BiomeId, type Landscape, type Placement } from '../../../shared';
 import { bridgeAt } from '../../bridges/plan';
-import { busRoadAt, ROADSIDE } from '../../coach/roads';
+import { roadAt, ROADSIDE } from '../countryRoads';
 import { GLADE, WILD_CORNERS, type Glade } from '../../wilds/land';
+import { onNest } from '../../wilds/nests';
 import { offCoast } from '../coast';
 import { fromLine } from '../curve';
 import { groundHeight } from '../land';
@@ -38,7 +39,7 @@ const QUIET = 26;
 /** Ground that is higher or lower than the middle by more than this is no place for a home, and paths are never steeper than this. */
 const LEVEL = 2, STEEP = 0.5;
 /** Paths are looked at once for every square of the first size, and the country round them once for every square of the second. */
-const SQUARE = 36, PATCH = 12;
+const SQUARE = 36, PATCH = 16;
 
 const heightOf = (x: number, z: number) => groundHeight(x, z) + 0.05;
 
@@ -47,7 +48,7 @@ function suits(x: number, z: number, size: number, wild: readonly Landscape[]): 
   const here = (px: number, pz: number) => { const l = landscapeAt(px, pz); return l !== null && wild.includes(l); };
   if (!here(x, z)) return false;
   const y = groundHeight(x, z), edge = GLADE.edge * size;
-  if (y < -0.2 || onPlot(x, z, QUIET + edge) || busRoadAt(x, z, ROADSIDE + 9 + edge) || RAIL.nearest(x, z, 12 + edge) || bridgeAt(x, z, 12 + edge)) return false;
+  if (y < -0.2 || onNest(x, z, 18 + edge) || onPlot(x, z, QUIET + edge) || roadAt(x, z, ROADSIDE + 9 + edge) || RAIL.nearest(x, z, 12 + edge) || bridgeAt(x, z, 12 + edge)) return false;
   for (const [far, most] of [[0.45, LEVEL * 0.6], [0.95, LEVEL]]) for (let k = 0; k < 8; k++) {
     const px = x + Math.sin((k * TAU) / 8) * edge * far, pz = z + Math.cos((k * TAU) / 8) * edge * far;
     if (Math.abs(groundHeight(px, pz) - y) > most || offCoast(px, pz) > -5) return false;
@@ -63,7 +64,7 @@ function wayIn(from: PathNode, to: Point, size: number): Point[] | null {
   let last = from.y;
   for (let i = 0; i <= steps; i++) {
     const t = ((i / steps) * long) / d, aside = Math.sin((i / steps) * Math.PI) * bend, x = from.x + (to.x - from.x) * t + ((to.z - from.z) / d) * aside, z = from.z + (to.z - from.z) * t - ((to.x - from.x) / d) * aside, y = heightOf(x, z);
-    if (i && (Math.abs(y - last) > STEEP * (long / steps) || offCoast(x, z) > -4 || onPlot(x, z, 3) || RAIL.nearest(x, z, 5) || (i > 1 && busRoadAt(x, z, ROADSIDE + 1)))) return null;
+    if (i && (Math.abs(y - last) > STEEP * (long / steps) || offCoast(x, z) > -4 || onPlot(x, z, 3) || RAIL.nearest(x, z, 5) || (i > 1 && roadAt(x, z, ROADSIDE + 1)))) return null;
     last = y;
     way.push({ x, z });
   }
@@ -83,12 +84,12 @@ function findHomes(nodes: readonly PathNode[], town: number, placements: readonl
   }
   const near = [...starts.values()].sort((a, b) => length[a.id] - length[b.id]), found: Home[] = [], taken: { glade: Point & { biome: BiomeId } }[] = WILD_CORNERS.map((glade) => ({ glade }));
   /** All the country within reach, and roughly how far it is from town. */
-  const patches = new Map<string, Point & { cost: number }>(), [nearest, furthest] = OFF_PATH;
+  const patches = new Map<number, Point & { cost: number }>(), [nearest, furthest] = OFF_PATH;
   for (const n of near) for (let i = Math.floor((n.x - furthest) / PATCH); i <= (n.x + furthest) / PATCH; i++) for (let j = Math.floor((n.z - furthest) / PATCH); j <= (n.z + furthest) / PATCH; j++) {
     // Not in rows.
     const x = (i + 0.5 + 0.3 * Math.sin(i * 12.9 + j * 78.2)) * PATCH, z = (j + 0.5 + 0.3 * Math.sin(i * 39.3 + j * 11.1)) * PATCH, d = Math.hypot(x - n.x, z - n.z), cost = length[n.id] + d;
     if (d < nearest || d > furthest) continue;
-    const key = `${i} ${j}`, before = patches.get(key);
+    const key = i * 65_536 + j, before = patches.get(key);
     if (!before) patches.set(key, { x, z, cost }); else if (cost < before.cost) before.cost = cost;
   }
   const country = new Map<Landscape, Point[]>();
@@ -154,9 +155,13 @@ export function buildWildCorners(tools: More) {
   }
 }
 
+/** What was found last. The land is always the same, so whoever makes a second world need not look again. */
+let known: { about: string; homes: Home[] } | null = null;
 /** All the others. This has to come before whatever is planted in the hills, so that the trees leave them free. */
 export function buildHomes(tools: More, town: number) {
-  for (const { glade, way, from } of findHomes(tools.nodes, town, tools.placements)) build(tools, glade, from, way);
+  const about = `${tools.nodes.length} ${tools.placements.length} ${town}`;
+  if (known?.about !== about) known = { about, homes: findHomes(tools.nodes, town, tools.placements) };
+  for (const { glade, way, from } of known.homes) build(tools, { ...glade }, from, way);
 }
 
 function build(tools: More, g: Glade, from: number, line: readonly Point[]) {

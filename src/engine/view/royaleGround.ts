@@ -3,7 +3,7 @@ import * as land from '../arena/royale/land';
 import { biomeAt, type Biome, ICE_LAKE, PEAK, ROYALE, royaleShoreAt, VOLCANO } from '../arena/royale/land';
 import { noise, smooth } from '../sim/land';
 import { gridGround, type Ground } from './gridGround';
-import { MADE } from './terrain';
+import { MADE } from './groundColors';
 
 /** The ground of Last Laugh Island: the same squares that people walk on, each landscape in its own colours. */
 

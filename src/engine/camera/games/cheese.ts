@@ -192,7 +192,6 @@ const M = sheet('cheese');
 const CALLED = at(15, -4, 5.5);
 
 export const cheeseCamera: GameCamera = {
-  lift: 'cheese',
   meets: { eye: CALLED, at: at(-3, 0, 1.5), place: HILL.name },
 
   invites: (seconds) => ({

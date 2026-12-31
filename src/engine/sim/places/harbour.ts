@@ -1,6 +1,6 @@
 import type { ModelId } from '../../../models/catalogue';
 import type { Placement } from '../../../shared';
-import { FARHAVEN, farHeight, JETTIES, JETTY, mirrored, QUAY } from '../../sea/charts';
+import { FARHAVEN, farHeight, JETTIES, JETTY, mirrored, OVERSEAS, QUAY } from '../../sea/charts';
 import { sheet } from '../atlas';
 import type { BuildPlace } from './kit';
 
@@ -44,10 +44,10 @@ export const buildHarbour: BuildPlace = (b, plot, gate) => {
     const px = FARHAVEN.x + dx, pz = FARHAVEN.z + dz;
     return b.put(model, px, pz, { y: Math.max(-0.2, farHeight(px, pz)), yaw, ...more });
   };
-  b.put('harbour_quay', mirrored(x), z, { y: 0 });
-  for (const j of JETTIES) b.put('jetty', mirrored(j), (QUAY.z1 + JETTY.z1) / 2, { y: 0 });
-  b.put('harbour_crane', mirrored(X(140)), Z(57), { y });
-  for (const at of [101, 111, 124.5, 135]) b.put('street_lamp', mirrored(X(at)), Z(59.3), { y, yaw: Math.PI });
+  b.put('harbour_quay', mirrored(x), z + OVERSEAS, { y: 0 });
+  for (const j of JETTIES) b.put('jetty', mirrored(j), (QUAY.z1 + JETTY.z1) / 2 + OVERSEAS, { y: 0 });
+  b.put('harbour_crane', mirrored(X(140)), Z(57) + OVERSEAS, { y });
+  for (const at of [101, 111, 124.5, 135]) b.put('street_lamp', mirrored(X(at)), Z(59.3) + OVERSEAS, { y, yaw: Math.PI });
   for (const [model, dx, dz, yaw] of [
     ['warehouse', 14, 30, 0], ['market_stall', -2.5, 34.5, 0], ['market_stall', -7, 34.5, 0], ['market_stall', 2, 34.5, 0], ['tavern', -16, 29, 0],
     ['house_2', -27, 21, 0.5], ['house_5', 27, 20, -0.4], ['house_3', -3, 22, 0], ['house_6', -14, 17, 0.2], ['house_1', 11, 15, -0.2], ['house_4', -30, 8, 1.1], ['house_2', 29, 6, -1.2],

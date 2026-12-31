@@ -1,7 +1,7 @@
 import type { ModelId } from '../../../models/catalogue';
 import { rng } from '../../../models/kit/rng';
 import { COVERS, FORTS, isFree, PARK, TEAMS } from '../../games/paintball/field';
-import { busRoadAt } from '../../coach/roads';
+import { roadAt } from '../countryRoads';
 import { groundHeight } from '../land';
 import type { BuildPlace } from './kit';
 
@@ -85,7 +85,7 @@ export const buildPaintWorks: BuildPlace = (b, _plot, gate) => {
   for (let i = 0; i < 620; i++) {
     const a = r() * Math.PI * 2, out = PARK.fence + 10 + r() ** 1.2 * 78, p = at(a, out), tree = i % 3 > 0, room = tree ? 3 : 0.5;
     // Not on the road, nor where the bus turns.
-    if (p.z > PARK.z + 60 || busRoadAt(p.x, p.z, 6) || taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.room + room)) continue;
+    if (p.z > PARK.z + 60 || roadAt(p.x, p.z, 6) || taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.room + room)) continue;
     if (tree) b.put(r() < 0.72 ? 'tree_pine' : 'tree_oak', p.x, p.z, { y: groundHeight(p.x, p.z) - 0.05, yaw: r() * 6.3, scale: 0.9 + r() * 0.9 });
     else if (out < 110) b.put((['bush', 'grass_tuft', 'rock', 'barrel'] as const)[Math.floor(r() * 4)], p.x, p.z, { y: groundHeight(p.x, p.z) - 0.02, yaw: r() * 6.3, scale: 0.8 + r() * 0.7 });
   }

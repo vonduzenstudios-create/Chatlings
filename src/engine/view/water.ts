@@ -7,6 +7,7 @@ import { sheet } from '../sim/atlas';
 import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
 import { WILDS, WILDS_SHORE } from '../wilds/land';
+import { freshWater } from '../sim/country';
 import { ISLE } from '../sim/isle';
 import { SHORE_STEPS, type Shore } from '../sim/shores';
 
@@ -82,6 +83,14 @@ function coastPicture(): THREE.DataTexture {
   t.needsUpdate = true;
   return t;
 }
+const FRESH = freshWater();
+function freshPicture(): THREE.DataTexture {
+  const t = new THREE.DataTexture(Uint8Array.from(FRESH.share, (v) => v * 255), FRESH.w, FRESH.d, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
 /** The islands whose outlines the shader knows, in this order. */
 const SHORES = [ISLAND_SHORE, ROYALE_SHORE, WILDS_SHORE, FAR_SHORE, ISLAND_SHORE];
 /** The last row is for the new continent that is in sight. */
@@ -133,7 +142,7 @@ const FRAGMENT = /* glsl */ `
   /** The new continent: its middle and how far it reaches. Far away as long as there is none. Its outline is the last row of shores. */
   uniform vec3 island;
   uniform vec3 light, shallow, deep, sky, zenith, sunColor, sunDirection;
-  uniform sampler2D ripples, shores;
+  uniform sampler2D ripples, shores, fresh;
   /** What floats: where, and the cosine and sine of its heading. Then half its length, half its width, its speed, and how much foam it makes. */
   uniform vec4 afloat[${MOST_AFLOAT}], hulls[${MOST_AFLOAT}];
   uniform int floating;
@@ -187,7 +196,9 @@ const FRAGMENT = /* glsl */ `
     vec3 normal = normalize(vec3(-slope.x, 1., -slope.y));
     vec3 toEye = normalize(cameraPosition - spot);
 
-    float out_ = offCoast(p);
+    float out_ = offCoast(p), coastal = out_;
+    // Rivers and lakes have no surf, and no swell to speak of.
+    float inner = textureLod(fresh, ((p - vec2(${g(FRESH.x0)}, ${g(FRESH.z0)})) / ${g(FRESH.cell)} + .5) / vec2(${g(FRESH.w)}, ${g(FRESH.d)}), 0.).r;
     out_ = min(out_, offIsland(isle.xy, isle.z, 0., 4.));
     // Pools further inland are still water without any surf.
     float inland = offIsland(vec2(${g(ROYALE.x)}, ${g(ROYALE.z)}), ${g(ROYALE_SHORE.most)}, 1., 5.);
@@ -210,9 +221,12 @@ const FRAGMENT = /* glsl */ `
     // Large, slow patches, so that it isn't one flat colour from high up.
     float patches = (texture2D(ripples, p / 523. + time * .0004).a + texture2D(ripples, mat2(.8, .6, -.6, .8) * p / 1290.).a) * .5 - .5;
     // A pool in a wood is dark and green.
-    float depth = still > .5 ? .5 : smoothstep(0., 30., out_ + lift * 6. * level + patches * 14.);
+    float river = out_ == coastal ? inner : 0.;
+    float depth = still > .5 ? .5 : smoothstep(0., mix(30., 17., river), out_ + lift * 6. * level + patches * 14.);
     vec3 color = mix(shallow, deep, depth) * (1. + patches * .16);
     color = mix(color, vec3(.05, .19, .15), still * .55);
+    color = mix(color, mix(vec3(.13, .42, .43), vec3(.035, .21, .29), depth), river * .75);
+    still = max(still, river);
     // Light shines through the tops of the waves.
     color = mix(color, shallow, clamp(((lift * 1.7 + (big.a - .5) * .5) * smoothstep(260., 70., far) + dot(slope, toEye.xz) * .9) * .55, 0., .4) * depth);
     // Sunlight dances on the sand, in a net of bright lines.
@@ -279,6 +293,7 @@ export function seaMaterial(): THREE.ShaderMaterial {
   });
   sea.uniforms.ripples = { value: seaPicture() };
   sea.uniforms.coast = { value: coastPicture() };
+  sea.uniforms.fresh = { value: freshPicture() };
   sea.uniforms.shores = { value: shoresPicture() };
   sea.uniforms.afloat = { value: none() };
   sea.uniforms.hulls = { value: none() };
@@ -286,7 +301,7 @@ export function seaMaterial(): THREE.ShaderMaterial {
 }
 
 /** The sea around whoever looks at it: larger and larger squares up to the horizon. */
-const SQUARES: [size: number, to: number][] = [[4, FINE], [20, 800], [200, 3000]];
+const SQUARES: [size: number, to: number][] = [[4, FINE], [20, 800], [200, 3000], [1000, 11000]];
 
 /** One sheet of water that comes along with every camera, so it has no end. */
 export function seaSheet(material: THREE.ShaderMaterial): { object: THREE.Mesh; follow(camera: THREE.Camera): void } {

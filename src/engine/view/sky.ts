@@ -37,14 +37,16 @@ const NOWHERE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** A sky full of cloud, by day and by night. */
 const OVERCAST = { top: ['#8b99a6', '#121829'], low: ['#c2ccd2', '#29344c'], sun: ['#e9eef2', '#9db8ff'] } as const;
 /** How far one can see, in metres: where the haze begins and where it hides everything. */
-const CLEAR_VIEW: readonly [number, number] = [130, 430], RAIN_VIEW = [60, 330], SNOW_VIEW = [14, 140], FOG_VIEW = [8, 120];
+const CLEAR_VIEW: readonly [number, number] = [350, 5200], RAIN_VIEW = [90, 1100], SNOW_VIEW = [14, 260], FOG_VIEW = [8, 120];
+/** The farthest that anything is drawn. */
+export const FARTHEST = 12_000;
 /** The same in this weather. */
 export const viewIn = ({ rain, snow, fog }: { rain: number; snow: number; fog: number }): [near: number, far: number] => {
   const reach = (i: 0 | 1) => [[RAIN_VIEW, rain], [SNOW_VIEW, snow], [FOG_VIEW, fog]].reduce((far, [view, k]) => far + ((view as number[])[i] - far) * (k as number), CLEAR_VIEW[i]);
   return [reach(0), reach(1)];
 };
-/** Higher up the air is clearer, so that the whole world can be seen from above it: up to twice as far, from 40 m to 150 m. */
-export const highAir = (height: number) => 1 + Math.min(1, Math.max(0, (height - 40) / 110));
+/** Higher up the air is clearer, so that more of the land can be seen from above it: up to half as far again, from 40 m to 240 m. */
+export const highAir = (height: number) => 1 + 0.5 * Math.min(1, Math.max(0, (height - 40) / 200));
 
 export class Sky {
   private light = new THREE.Matrix4();
@@ -114,7 +116,7 @@ export class Sky {
     );
     this.dome.renderOrder = -1;
     this.dome.frustumCulled = false;
-    scene.fog = new THREE.Fog('#ffffff', 130, 430);
+    scene.fog = new THREE.Fog('#ffffff', ...CLEAR_VIEW);
     this.object.add(this.sun, this.sun.target, this.fill, this.dome);
   }
 
@@ -153,17 +155,10 @@ export class Sky {
       p.set(Math.round(p.x / pixel) * pixel, Math.round(p.y / pixel) * pixel, p.z).applyQuaternion(turn);
     }
     this.sun.position.copy(target.position).addScaledVector(this.sunDirection, 210);
-    // Out at sea, overseas, in the far west and up at the crown it has to come along, or its other side would be too far away to be drawn.
-    const k = Math.min(1, Math.max(0, (eye.z - 90) / 130, (eye.x - 170) / 130, (-eye.x - 170) / 130, (-eye.z - 170) / 130));
-    // It is always level with the camera, or from high up its haze would lie below the horizon, with a hard edge above the sea.
-    this.dome.position.set(eye.x * k, eye.y, eye.z * k);
-    // Clearer air out there, or the far side of an island would never be seen.
-    // The same up at the crown, where it's all about what stands round the lake.
-    const crown = this.crown = Math.max(0, Math.min(1, 2.2 - Math.hypot(eye.x - CROWN.x, eye.z - CROWN.z) / 100));
-    const clear = 1 + Math.max(k, 1.6 * crown);
-    // Never so large that its far side is out of sight, which leaves a black hole in the sky.
-    this.dome.scale.setScalar(Math.min(1.5, 1 + (clear - 1) * 1.2, (870 - Math.hypot(eye.x, eye.z) * (1 - k)) / 560));
-    const seen = Math.max(clear, highAir(eye.y));
+    // The sky is as far away from everywhere.
+    this.dome.position.copy(eye);
+    this.crown = Math.max(0, Math.min(1, 2.2 - Math.hypot(eye.x - CROWN.x, eye.z - CROWN.z) / 100));
+    const seen = highAir(eye.y);
     Object.assign(this.scene.fog as THREE.Fog, { near: this.reach[0] * seen, far: this.reach[1] * seen });
   }
 

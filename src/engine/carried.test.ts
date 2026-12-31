@@ -3,7 +3,6 @@ import type { CommandName } from '../shared';
 import { carriedAt, type Carried } from './carried';
 import { busAt } from './coach/trips';
 import { LocalFeed } from './feed';
-import { LINES } from './lift/line';
 import { RemoteFeed } from './remoteFeed';
 import { Sim } from './sim/sim';
 import { carAt, OPEN_CARS, trainAt } from './sim/transit';
@@ -42,12 +41,11 @@ function town(players: number) {
 
 /** What they sit or stand in, as it is drawn. */
 function vehicle(c: Carried, time: number, feed: RemoteFeed) {
-  if (c.by === 'lift') return [LINES[c.line].cabinAt(c.cabin, time)];
   if (c.by === 'bus') return [busAt(feed.status().trip, c.bus, time)];
   return c.by === 'laugh' ? [rayPlace(rayAt(time, c.train).s)] : OPEN_CARS.map((car) => carAt(trainAt(time, c.train).s, car));
 }
 
-describe.each([['rail', 'mine', null], ['laugh', 'tame', null], ['bus', 'chairs', 'chairs'], ['lift', 'ice', 'ice']] as const)('passengers of a %s', (by, command, event) => {
+describe.each([['rail', 'mine', null], ['laugh', 'tame', null], ['bus', 'chairs', 'chairs']] as const)('passengers of a %s', (by, command, event) => {
   it('keep their place in it in every picture', () => {
     const { sim, there, say, watch } = town(12);
     say('birth');

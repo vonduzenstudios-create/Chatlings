@@ -809,10 +809,10 @@ export const ICE: GameRules = {
     const a = i * 2.39996, d = 0.45 * Math.sqrt(i + 0.6);
     return {
       x: CROWN.x + Math.sin(a) * d + between(random, -0.08, 0.08), y: ICE_TOP, z: CROWN.z + Math.cos(a) * d + between(random, -0.08, 0.08),
-      node: world.spots.cablecar[0].node, heading: CROWN.gate + between(random, -0.6, 0.6),
+      node: world.spots.busstation[0].node, heading: CROWN.gate + between(random, -0.6, 0.6),
     };
   },
   home: 'walk',
-  lift: 'crown',
+  bus: 'crown',
   start: (host, players) => new ThinIce(host, players),
 };

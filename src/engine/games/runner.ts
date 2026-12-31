@@ -1,8 +1,7 @@
 import type { GameBoard } from '../../shared';
 import { Buses } from '../coach/buses';
 import { FADE } from '../heal/fallen';
-import { Lift } from '../lift/lift';
-import { isRemote, type Character } from '../sim/character';
+import { isRemote, livesOut, type Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
 import { GAMES } from './games';
@@ -60,12 +59,10 @@ export class Games {
   /** What a game gets to work with. */
   private lent: GameHost;
   readonly buses: Buses;
-  readonly lift: Lift;
 
   constructor(private host: RunnerHost) {
     this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() }, die: { value: (p: Player, lies?: number) => this.die(p, lies) } }) as GameHost;
     this.buses = new Buses(host);
-    this.lift = new Lift(host);
   }
 
   // --- Entering -----------------------------------------------------------
@@ -89,7 +86,6 @@ export class Games {
     // Still on the way home from the last event. They come with the last bus, or at the start.
     if (c.arena || c.game) return;
     if (this.rules!.bus) return this.byBus(c, meet);
-    if (this.rules!.lift) return this.byLift(c, meet);
     // Those who are too far away, on a train, or up in the mountains, carry on until the start, and come down from the sky.
     if (isRemote(c) || (c.ride && c.ride.phase !== 'wait') || host.wayTo(c, meet.node) / (c.walkSpeed * HASTE) > start - host.time - EARLY) return;
     const p = this.take(c, meet);
@@ -108,27 +104,13 @@ export class Games {
     else buses.walk(p);
   }
 
-  /** To an event on a mountain. Whoever enters too late to run there from the upper station is fetched at the start. */
-  private byLift(c: Character, meet: Meeting) {
-    const { lift, host } = this, there = host.time >= lift.there;
-    if (there ? !lift.inTime : isRemote(c) || (c.ride && c.ride.phase !== 'wait') || !lift.canCatch(c)) return;
-    const p = this.take(c, meet);
-    p.task = 'coming';
-    if (there) lift.stepOff(p, host.random());
-    else lift.walk(p);
-  }
-
-  /** The buses are there, or the last cabins, and so is everybody who entered. */
+  /** The train is there, and so is everybody who entered. */
   private allOff() {
     for (const id of this.open!.joined) {
       const c = this.host.characters[id];
       if (c.game || c.arena) continue;
       const p = this.take(c, this.meets.get(id)!);
       p.task = 'coming';
-      if (this.rules!.lift) {
-        this.lift.stepOff(p, this.host.random() * 6);
-        continue;
-      }
       this.buses.stepOff(p, 0);
       p.bus!.at = Infinity;
     }
@@ -149,7 +131,7 @@ export class Games {
 
   /** One more resident for a game that can't do without. */
   private recruit(): boolean {
-    const spare = this.host.characters.filter((c) => !c.userId && !this.open!.joined.has(c.id) && !c.arena && !c.game);
+    const spare = this.host.characters.filter((c) => !c.userId && !livesOut(c) && !this.open!.joined.has(c.id) && !c.arena && !c.game);
     if (!spare.length) return false;
     this.joinLate(spare[Math.floor(this.host.random() * spare.length)]);
     return true;
@@ -164,16 +146,11 @@ export class Games {
     return p;
   }
 
-  /** Brings someone to the start: on a beam of light, off the last bus, or out of a door. */
+  /** Brings someone to the start: on a beam of light, or off the last train. */
   private fetch(p: Player, delay: number) {
     if (this.rules!.bus) {
       p.task = 'dropping';
       this.buses.stepOff(p, delay);
-      return;
-    }
-    if (this.rules!.lift && this.lift.hasDoor) {
-      p.task = 'dropping';
-      this.lift.comeOut(p, delay);
       return;
     }
     const { x, y, z, heading } = p.meet;
@@ -197,17 +174,13 @@ export class Games {
     this.meets.clear();
     this.setStage('gathering');
     // Whoever is still on the way home from the last game is home now.
-    for (const p of this.players) {
-      if (p.lift) this.lift.bring(p);
-      this.letGo(p);
-    }
+    for (const p of this.players) this.letGo(p);
     this.players = [];
     this.came = false;
     if (this.rules.bus) this.buses.open(this.rules.bus, event.start, this.rules.way);
-    if (this.rules.lift) this.lift.open(this.rules.lift, event.start);
     const seconds = event.start - host.time;
     this.volunteers = host.characters
-      .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.sociable / 300)
+      .filter((c) => !c.userId && !livesOut(c) && host.random() < 0.4 + c.temperament.sociable / 300)
       .map((c) => ({ id: c.id, at: host.time + between(host.random, 0.04, 0.9) * seconds }))
       .sort((a, b) => a.at - b.at);
     for (const early of this.early.get(id) ?? []) if (!host.characters[early].asleep) this.join(host.characters[early]);
@@ -218,7 +191,7 @@ export class Games {
   begin(): boolean {
     const { host, rules } = this;
     const { joined } = this.open!;
-    const spare = host.characters.filter((c) => !c.userId && !joined.has(c.id));
+    const spare = host.characters.filter((c) => !c.userId && !livesOut(c) && !joined.has(c.id));
     while (joined.size < rules!.fewest && spare.length) this.join(spare.splice(Math.floor(host.random() * spare.length), 1)[0]);
     this.volunteers = [];
     if (joined.size < 2) {
@@ -231,7 +204,7 @@ export class Games {
       if (!c.game && !c.arena) this.take(c, this.meets.get(id) ?? rules!.meet(this.players.length, this.lent)).task = 'dropping';
     }
     for (const p of this.players) {
-      if (p.bus || p.lift) p.task = 'dropping';
+      if (p.bus) p.task = 'dropping';
       else if (p.task === 'dropping') this.fetch(p, host.random() * 1.2);
       else p.task = 'playing';
     }
@@ -249,7 +222,7 @@ export class Games {
 
   private die(p: Player, lies = FADE.lies) {
     if (p.task === 'dead') return;
-    Object.assign(p, { task: 'dead', since: this.host.time, fadesAt: this.host.time + lies, speed: 0, health: null, shot: null, bus: null, lift: null, doing: 'out, and back at the clinic when it is over' });
+    Object.assign(p, { task: 'dead', since: this.host.time, fadesAt: this.host.time + lies, speed: 0, health: null, shot: null, bus: null, doing: 'out, and back at the clinic when it is over' });
     p.c.moving = false;
   }
 
@@ -290,8 +263,8 @@ export class Games {
   }
 
   private sendHome() {
-    const { home, bus, lift } = this.rules!;
-    if (bus) this.buses.leave();
+    const { home, endsInTown } = this.rules!, bus = this.rules!.bus && !endsInTown;
+    if (this.rules!.bus) this.buses.leave();
     this.bringBack();
     for (const p of this.players) {
       p.health = null;
@@ -304,17 +277,10 @@ export class Games {
       // Whoever is somewhere that nobody can walk away from doesn't get to the bus.
       if (bus && !(typeof home === 'function' && home(p) === 'beam')) {
         p.task = 'leaving';
+        p.dress = null;
         this.buses.home(p);
         continue;
       }
-      if (lift && this.lift.takesHome) {
-        p.task = 'leaving';
-        p.dress = null;
-        this.lift.home(p);
-        continue;
-      }
-      // Too few came to play, and somebody is still on the way up.
-      if (p.lift && p.lift.phase !== 'walk') this.lift.bring(p);
       if ((typeof home === 'function' ? home(p) : home) === 'walk' && p.visible && p.task !== 'dropping') this.letGo(p);
       else {
         p.task = 'leaving';
@@ -337,13 +303,12 @@ export class Games {
   release(c: Character) {
     const p = c.game;
     if (!p) return;
-    if (p.lift) this.lift.bring(p);
     this.letGo(p);
     this.players = this.players.filter((o) => o !== p);
   }
 
   private letGo(p: Player) {
-    p.bus = p.lift = null;
+    p.bus = null;
     p.c.game = null;
     this.host.resume(p.c);
   }
@@ -363,7 +328,7 @@ export class Games {
     const { time } = host;
     if (stage === 'gathering') while (this.volunteers.length && this.volunteers[0].at <= time) this.join(host.characters[this.volunteers.shift()!.id]);
     if (this.forgiving && time - this.stageAt >= EVENT_TIMING.forgives) this.closeEntries();
-    if (stage === 'gathering' && !this.came && time >= (this.rules!.bus ? this.buses.trip!.there : this.rules!.lift ? this.lift.there : Infinity)) this.allOff();
+    if (stage === 'gathering' && !this.came && time >= (this.rules!.bus ? this.buses.trip!.there : Infinity)) this.allOff();
     for (const p of this.players) if (p.task !== 'playing') this.move(p, dt);
     if (this.players.some((p) => p.c.game !== p)) this.players = this.players.filter((p) => p.c.game === p);
     if (stage === 'playing' || stage === 'won') this.game!.step(dt);
@@ -379,9 +344,9 @@ export class Games {
   private move(p: Player, dt: number) {
     const { c } = p, { host } = this;
     const age = host.time - p.since;
-    if (p.bus || p.lift) {
-      if (!(p.bus ? this.buses : this.lift).step(p, dt)) return;
-      p.bus = p.lift = null;
+    if (p.bus) {
+      if (!this.buses.step(p, dt)) return;
+      p.bus = null;
       if (p.task === 'leaving') return this.letGo(p);
       p.task = p.task === 'dropping' ? 'playing' : 'waiting';
       p.doing = `waiting for ${this.name} to begin`;

@@ -3,8 +3,8 @@ import { over } from '../sim/cheesePath';
 import { Curve } from '../sim/curve';
 import { BRIDGES } from './plan';
 
-/** The footpath from the edge of town past the forest, over the railway and through the hills to the bridge to the Wilds, seen on the map. */
-const THROUGH: readonly (readonly [x: number, z: number])[] = [[42, -89], [40, -95], [39.6, -108], [39, -122], [36, -142], [27, -166], [20, -188], [14, -212], [20, -240], [16, -268], [9, -292], [14, -318], [12, -338]];
+/** The footpath from the end of the road to the bridge to the Wilds, seen on the map. */
+const THROUGH: readonly (readonly [x: number, z: number])[] = [[-54, -3640], [-54, -3654], [-61, -3678], [-56, -3704], [-58, -3724]];
 
 const { from } = BRIDGES.wobbly;
 export const HILL_LINE = new Curve([...THROUGH, [from.x, from.z] as const].map(([x, z]) => ({ x, y: 0, z })));

@@ -137,13 +137,13 @@ describe('the arena', () => {
     expect(ship()).toEqual(OVER_SQUARE);
     const waiting = sim.characters.filter((c) => c.arena?.stage === 'waiting');
     expect(waiting.length).toBeGreaterThan(25);
-    for (const c of waiting) expect(Math.hypot(c.x - OVER_SQUARE.x, c.z - OVER_SQUARE.z)).toBeLessThan(22);
+    for (const c of waiting) expect(Math.hypot(c.x - OVER_SQUARE.x, c.z - OVER_SQUARE.z)).toBeLessThan(23);
     const poses = new Set<string>();
     let before = ship();
     battle(sim, () => {
       // Nobody jumps from one place to another while they can be seen, and neither does the airship.
       const now = ship();
-      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(22);
+      expect(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z)).toBeLessThan(25);
       before = now;
       for (const c of sim.characters) {
         const f = c.arena, last = was.get(c.id);

@@ -16,8 +16,8 @@ import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
-import { bridgeAt } from '../bridges/plan';
-import { inWilds, onLaughIsland } from '../wilds/land';
+import { settlementOfDoor } from './country';
+import { onLaughIsland } from '../wilds/land';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
 
@@ -203,8 +203,8 @@ export interface Character {
   diary: { at: number; text: string; minor: boolean }[];
 }
 
-/** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. The stone bridge is high as well, but not far away. */
-export const isRemote = (c: Vec3) => (c.y > 2 && bridgeAt(c.x, c.z)?.bridge.id !== 'gladiator') || inWilds(c.x, c.z) || onLaughIsland(c.x, c.z);
+/** Out in the country, or on another island: too far from town to walk to anything that is about to start. */
+export const isRemote = (c: Vec3) => c.x < -330 || c.x > 330 || c.z < -330 || onLaughIsland(c.x, c.z);
 /** Taking part in an event, on the way back from it, or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null || c.fallen !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */
@@ -214,4 +214,6 @@ export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena
 
 /** What the user ids of test players begin with. They come from the admin page, are never saved, and leave nothing behind in what the town keeps. */
 export const TESTER = 'test:';
+/** Residents who live in a small town or on a farm. They spend their days there, and leave the events to the people of the city. */
+export const livesOut = (c: Pick<Character, 'userId' | 'home'>) => !c.userId && settlementOfDoor(c.home) !== null;
 export const isTester = (c: Pick<Character, 'userId'>) => c.userId !== null && c.userId.startsWith(TESTER);

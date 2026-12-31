@@ -17,7 +17,7 @@ export interface Placement extends Vec3 {
   tips?: number;
 }
 
-export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
+export type PlaceId = 'village' | 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square' | 'tavern' | 'bank'
   | 'forest' | 'mine' | 'kitchen' | 'scrapyard' | 'harbour' | 'shipyard' | 'depot' | 'saltmere' | 'barleywick' | 'track' | 'clinic' | 'forge' | 'crowfield' | 'splatter' | 'pit'
   /** Where the town builds together, and the island at the end of the bridge. */
   | 'guesthouse' | 'bridge' | 'island' | 'watchtower' | 'library' | 'skytower'
@@ -45,7 +45,7 @@ export type PlaceId = 'pier' | 'beach' | 'dojo' | 'market' | 'station' | 'square
   | 'gladiator' | 'wobbly' | 'colosseum';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
-  pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
+  village: 'Out in the country', pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
   station: 'The station', square: 'Town square', tavern: 'Outside the tavern', bank: 'The bank',
   forest: 'The forest', mine: 'The mountain mine', kitchen: 'The kitchen', scrapyard: 'The scrapyard',
   harbour: 'The harbour', shipyard: 'The shipyard',

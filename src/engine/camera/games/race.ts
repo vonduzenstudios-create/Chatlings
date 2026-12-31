@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRACKS } from '../../coach/express';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import { GO, type RaceFacts } from '../../games/race/race';
@@ -136,6 +137,11 @@ function atTheLine(s: Surroundings, id: number): Rig {
   };
 }
 
+/** Where the track of the express crosses the running track, and how high a camera may fly to get under it. */
+const UNDER = TRACKS.flatMap((line) => line.flatMap((p) => { const near = trackAt(p.x, p.z); return near ? [{ s: near.s, y: p.y - 2.5 }] : []; }));
+/** Comes down in time to pass under the express, and to see under it. */
+const below = (s: number, up: number) => UNDER.reduce((y, over) => Math.min(y, mix(over.y, up, ease((Math.abs(between(s, over.s)) - 18) / 16))), up);
+
 /** Over the front of the race, from ahead of it or from behind. */
 function helicopter(g: GameStatus, s: Surroundings, behind: boolean): Rig {
   const track = follow(s, factsOf(g).front[0], 0.8);
@@ -143,11 +149,11 @@ function helicopter(g: GameStatus, s: Surroundings, behind: boolean): Rig {
     move(t, dt, out) {
       const p = track(dt);
       if (behind) {
-        set(out.eye, at(p.s - 19, 2.5 - t * 0.3, 8.5));
+        set(out.eye, at(p.s - 19, 2.5 - t * 0.3, below(p.s - 19, 8.5)));
         set(out.at, at(p.s + 7, 0, 0));
         out.fov = 54;
       } else {
-        set(out.eye, at(p.s + 13, 2.8 - t * 0.4, 6));
+        set(out.eye, at(p.s + 13, 2.8 - t * 0.4, below(p.s + 13, 6)));
         set(out.at, at(p.s - 7, 0, 0.3));
         out.fov = 52;
       }

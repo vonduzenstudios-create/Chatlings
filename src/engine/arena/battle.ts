@@ -1,6 +1,6 @@
 import { fistsOf, greetingOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
-import { isRemote, type Character } from '../sim/character';
+import { isRemote, livesOut, type Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
 import { FADE } from '../heal/fallen';
 import { ordinal } from '../sim/prizes';
@@ -256,7 +256,7 @@ export class Arena {
     this.shipCalled = this.hurried = false;
     const seconds = event.start - host.time;
     this.volunteers = host.characters
-      .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.bold / 300)
+      .filter((c) => !c.userId && !livesOut(c) && host.random() < 0.4 + c.temperament.bold / 300)
       .map((c) => ({ id: c.id, at: host.time + between(host.random, 0.04, 0.95) * seconds }))
       .sort((a, b) => a.at - b.at);
     for (const id of this.early.get(event.def.id) ?? []) if (!host.characters[id].asleep) this.join(host.characters[id]);
@@ -267,7 +267,7 @@ export class Arena {
   liftOff(): boolean {
     const { host } = this;
     const { joined } = this.open!;
-    const spare = host.characters.filter((c) => !c.userId && !joined.has(c.id));
+    const spare = host.characters.filter((c) => !c.userId && !livesOut(c) && !joined.has(c.id));
     while (joined.size < FEWEST && spare.length) this.join(spare.splice(Math.floor(host.random() * spare.length), 1)[0]);
     this.volunteers = [];
     if (joined.size < 2) {

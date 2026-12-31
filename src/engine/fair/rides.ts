@@ -13,9 +13,9 @@ export const RIDE_IDS: RideId[] = ['coaster', 'wheel', 'carousel'];
 const ON = sheet('pier');
 
 /** The boards that everything stands on. The coaster goes out over the sea from here. */
-export const DECK = { x0: ON.x(214), x1: ON.x(298), z0: 48, z1: 78, y: 0.5 };
-export const WHEEL = { x: ON.x(256), y: 15.75, z: 70, r: 13, cabins: 16, /** From where a cabin hangs down to its floor. */ hangs: 2 };
-export const CAROUSEL = { x: ON.x(228), z: 65.5, r: 5.4, /** Height of its floor. */ y: DECK.y + 0.3 };
+export const DECK = { x0: ON.x(214), x1: ON.x(298), z0: ON.z(48), z1: ON.z(78), y: 0.5 };
+export const WHEEL = { x: ON.x(256), y: 15.75, z: ON.z(70), r: 13, cabins: 16, /** From where a cabin hangs down to its floor. */ hangs: 2 };
+export const CAROUSEL = { x: ON.x(228), z: ON.z(65.5), r: 5.4, /** Height of its floor. */ y: DECK.y + 0.3 };
 
 /** A ride is made of units that come round to let people off and on, each in its turn: trains, cabins, or the carousel as a whole. */
 export interface RideInfo {
@@ -136,7 +136,7 @@ export function platformOf({ ride, seat }: Seat): { on: Vec3; off: Vec3 } {
   const k = seat % RIDES[ride].seats, { y } = DECK;
   if (ride === 'coaster') {
     const { car, x, z } = inCar(k), px = STATION.stop + ((CARS - 1) / 2 - car) * CAR_GAP + z;
-    return { on: { x: px, y, z: x > 0 ? 77.2 : 76.4 }, off: { x: px, y, z: 78.5 } };
+    return { on: { x: px, y, z: ON.z(x > 0 ? 77.2 : 76.4) }, off: { x: px, y, z: ON.z(78.5) } };
   }
   if (ride === 'wheel') return { on: { x: WHEEL.x + 0.1 + k * 0.62, y, z: WHEEL.z - 1.9 }, off: { x: WHEEL.x - 2.4 - (k % 2) * 0.7, y, z: WHEEL.z - 1.7 - Math.floor(k / 2) * 0.6 } };
   const { angle, r } = horseSpot(k), from = (far: number, a = angle) => ({ x: CAROUSEL.x + Math.sin(a) * far, y, z: CAROUSEL.z + Math.cos(a) * far });

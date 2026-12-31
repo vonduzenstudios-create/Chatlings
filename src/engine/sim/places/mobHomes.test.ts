@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LIVES_IN } from '../../../shared';
 import { GLADE, inWilds } from '../../wilds/land';
-import { busRoadAt } from '../../coach/roads';
+import { roadAt } from '../countryRoads';
 import { groundHeight } from '../land';
 import { landscapeAt } from '../landscapes';
 import { waysTo } from '../paths';
@@ -28,14 +28,14 @@ describe('the homes of magic creatures', () => {
   it('are never in town or next to something built, and far from each other', () => {
     for (const g of found) {
       expect(onPlot(g.x, g.z, 30)).toBe(false);
-      expect(busRoadAt(g.x, g.z, 20)).toBeFalsy();
+      expect(roadAt(g.x, g.z, 20)).toBeFalsy();
       expect(RAIL.nearest(g.x, g.z, 20)).toBeFalsy();
       for (const o of mainland) if (o !== g) expect(off(o, g)).toBeGreaterThan(o.biome === g.biome ? 440 : 100);
     }
   });
   it('can be reached from town, with room to stand, and nothing grows in them', () => {
     for (const g of world.glades) {
-      expect(length[g.node!], g.title).toBeLessThan(2500);
+      expect(length[g.node!], g.title).toBeLessThan(4500);
       const spots = world.spots[g.biome].filter((s) => s.glade === g.id);
       expect(spots.length).toBeGreaterThan(30);
       for (const s of spots) expect(Math.abs(s.y - groundHeight(s.x, s.z))).toBeLessThan(0.1);

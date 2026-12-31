@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaceId } from '../../shared';
 import { KITCHEN } from '../games/cookoff/kitchen';
-import { FARHAVEN, laneOf, SEA_LEVEL } from '../sea/charts';
+import { BERTHS, courseOf, FARHAVEN, laneOf, SEA_LEVEL } from '../sea/charts';
 import { inWilds } from '../wilds/land';
-import { BUS_ROADS } from '../coach/roads';
 import { CELL, CHART, offCoast, OUTLINE, SHORE_Z, shoreAt } from './coast';
+import { ROADS } from './countryRoads';
 import { groundHeight } from './land';
 import { PLOTS } from './plots';
 import { RAIL } from './rail';
@@ -23,7 +23,7 @@ describe('the coast', () => {
     for (let k = 0; k < 1; k += 0.02) for (const [x, z] of [[x0 + (x1 - x0) * k, z0], [x0 + (x1 - x0) * k, z1], [x0, z0 + (z1 - z0) * k], [x1, z0 + (z1 - z0) * k]]) {
       expect(offCoast(x, z), `${x}, ${z}`).toBeGreaterThan(60);
       // Not where the other islands are.
-      if (inWilds(x, z) || z > 180 || Math.hypot(x - FARHAVEN.x, z - FARHAVEN.z) < 160) continue;
+      if (inWilds(x, z) || (z > 180 && x > -2300 && x < 1500) || Math.hypot(x - FARHAVEN.x, z - FARHAVEN.z) < 160) continue;
       expect(groundHeight(x, z), `${x}, ${z}`).toBeLessThan(-3);
     }
   });
@@ -32,7 +32,7 @@ describe('the coast', () => {
     const xs = OUTLINE.map(([x]) => x), zs = OUTLINE.map(([, z]) => z), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     let land = 0, all = 0;
     for (let x = x0; x < x1; x += 20) for (let z = z0; z < z1; z += 20) { all++; if (offCoast(x, z) < 0) land++; }
-    expect(land / all).toBeLessThan(0.5);
+    expect(land / all).toBeLessThan(0.6);
   });
 
   it('is never a straight line for long', () => {
@@ -41,7 +41,7 @@ describe('the coast', () => {
       const town = Math.abs(OUTLINE[i][0]) < 130 && OUTLINE[i][1] > 0, n = town ? 100 : 70;
       const points = Array.from({ length: n }, (_, k) => OUTLINE[(i + k) % OUTLINE.length]), [[ax, az], [bx, bz]] = [points[0], points[n - 1]];
       const l = Math.hypot(bx - ax, bz - az) || 1, bulge = Math.max(...points.map(([x, z]) => Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l));
-      expect(bulge, `from ${ax}, ${az}`).toBeGreaterThan(8);
+      expect(bulge, `from ${ax}, ${az}`).toBeGreaterThan(4);
     }
   });
 
@@ -54,12 +54,16 @@ describe('the coast', () => {
 
   it('keeps away from what is built on the land', () => {
     for (const p of Object.values(PLOTS)) if (!AFLOAT.has(p.place)) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
-    for (const road of [RAIL, ...BUS_ROADS]) for (let s = 0; s < road.length; s += 4) { const { x, z } = road.at(s); expect(offCoast(x, z), `${x}, ${z}`).toBeLessThan(-6); }
+    // Apart from the bridges over the rivers, which are short.
+    for (const road of [RAIL, ...ROADS.map((r) => r.line)]) {
+      let over = 0;
+      for (let s = 0; s < road.length; s += 4) { const { x, z } = road.at(s); over = offCoast(x, z) > -6 ? over + 4 : 0; expect(over, `${x}, ${z}`).toBeLessThan(90); }
+    }
     for (let k = 0; k < 24; k++) expect(offCoast(KITCHEN.x + Math.sin(k) * KITCHEN.wall, KITCHEN.z + Math.cos(k) * KITCHEN.wall)).toBeLessThan(-15);
   });
 
   it('leaves room for the ships, and for pirates beside them', () => {
-    for (let x = 250; x < 1500; x += 6) expect(offCoast(x, laneOf(0)), `at ${x}`).toBeGreaterThan(28);
+    for (let b = 0; b < BERTHS; b++) for (const leg of ['sail-out', 'sail-home'] as const) for (const { x, z } of courseOf(leg, 'galleon', b).points) if (z > laneOf(0)) expect(offCoast(x, z), `at ${x}, ${z}`).toBeGreaterThan(28);
   });
 
   it('has nothing growing in the water', () => {

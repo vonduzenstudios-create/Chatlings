@@ -109,6 +109,7 @@ document.body.prepend(canvas);
 
 const source = query.has('live') ? await liveTown() : localTown();
 const show = new Show(source.feed, canvas, await createModels());
+await show.ready();
 const ui = createStreamUi(document.querySelector<HTMLElement>('#app')!, show);
 const sound = createSound();
 

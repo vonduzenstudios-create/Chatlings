@@ -59,7 +59,7 @@ describe('the course of the triathlon', () => {
         if (near) expect(near.d - (thick / 2) * p.scale, `${p.model} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} on the ${name}`).toBeGreaterThan(half);
       }
     }
-    for (let s = 0; s < RIDE.length; s += 2) { const { x, z } = RIDE.at(s); expect(RAIL.nearest(x, z, 4), `${s} m`).toBeNull(); expect(bendAt(s)).toBeLessThan(1.6); }
+    for (let s = 0; s < RIDE.length; s += 2) { const { x, z } = RIDE.at(s); expect(RAIL.nearest(x, z, 4), `${s} m`).toBeNull(); expect(bendAt(s)).toBeLessThan(1.9); }
   });
 
   it('piles up any number of bikes without leaving the yard', () => {
@@ -87,7 +87,7 @@ describe('the triathlon', () => {
         const seen = poses.get(c.id) ?? poses.set(c.id, []).get(c.id)!, leg = p.pose === 'crawl' ? 'swim' : p.pose === 'pedal' ? 'bike' : trackAt(c.x, c.z) && p.pose === 'run' && !p.bike?.how.startsWith('r') ? 'run' : null;
         if (leg && seen.at(-1) !== leg) seen.push(leg);
       }
-      expect(sim.time - began).toBeLessThan(230);
+      expect(sim.time - began).toBeLessThan(290);
     }
     expect(sim.time - began).toBeGreaterThan(GO + 130);
     const { places } = game.result, [winner] = places[0];

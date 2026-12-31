@@ -59,11 +59,12 @@ const K = (along: number, up: number, across: number): Vec3 => ({ x: CANYON.x + 
 const P = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig; place: string; caption: string } {
-  const { name, stand } = BUS_STOPS[trip.stop], long = PITCH * trip.buses, side = s.random() < 0.5 ? 1 : -1, place = name[0].toUpperCase() + name.slice(1);
+  // The row stands behind its nose, to the east for trains that came from there. Paint works and cheese castle are filmed from the south, because their walls stand in the way in the north.
+  const { name, stand } = BUS_STOPS[trip.stop], back = busAt(trip, 0, trip.there).yaw < 0 ? 1 : -1, front = trip.stop === 'splatter' || trip.stop === 'cheese' ? 1 : -1, long = PITCH * trip.buses, side = s.random() < 0.5 ? 1 : -1, place = name[0].toUpperCase() + name.slice(1);
   switch (part) {
     case 'bus-board': return {
       // From across the street, past the open top decks, towards the front of the row.
-      rig: glide({ eye: P(STATION.x + long + 5, 6.4, STATION.z - 8), at: P(STATION.x + long - 6, 2, STATION.z) }, { eye: P(STATION.x - 5, 4.6, STATION.z - 7), at: P(STATION.x + 6, 2.2, STATION.z) }, BOARDS + 1, 46),
+      rig: glide({ eye: P(STATION.x + long + 5, STATION.y + 5.4, STATION.z - 8), at: P(STATION.x + long - 6, STATION.y + 1, STATION.z) }, { eye: P(STATION.x - 5, STATION.y + 3.6, STATION.z - 7), at: P(STATION.x + 6, STATION.y + 1.2, STATION.z) }, BOARDS + 1, 46),
       place: PLACE_NAMES.busstation, caption: `Next stop: ${name}`,
     };
     case 'bus-off': return { rig: along(s, trip, { from: 0.75, to: 1.35, seconds: LEAVES, radius: 17, height: 7.5, fov: 46 }), place: PLACE_NAMES.busstation, caption: `Off to ${name}` };
@@ -74,7 +75,7 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
       place, caption: `Everybody off at ${name}`,
     } : trip.stop === 'deepend' ? {
       // From the forecourt, with everybody running past, and then up over them until the pool is in the picture.
-      rig: glide({ eye: P(stand.x + 9, 4.4, stand.z + 12), at: P(stand.x - long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x + 9, 24, stand.z + 2), at: P(stand.x - 22, 6, stand.z + 38) }, 12, 52),
+      rig: glide({ eye: P(stand.x - back * 9, 4.4, stand.z + 12), at: P(stand.x + back * long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x - back * 9, 24, stand.z + 2), at: P(stand.x + back * 22, 6, stand.z + 38) }, 12, 52),
       place, caption: `Everybody off at ${name}`,
     } : trip.stop === 'canyon' ? {
       // Out of the buses, over the arch with the first of them, and on to the two edges. They have a long way to go.
@@ -89,11 +90,11 @@ export function busShot(part: BusPart, s: Surroundings, trip: Trip): { rig: Rig;
       place, caption: `Everybody off at ${name}`,
     } : trip.stop === 'gauntlet' ? {
       // From the beach, up over those who run past, until the fortress in the sea is in the picture.
-      rig: glide({ eye: P(stand.x + 9, 4.6, stand.z + 13), at: P(stand.x - long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x + 4, 17, stand.z - 9), at: P(stand.x - 15, 6, stand.z + 52) }, 11, 54),
+      rig: glide({ eye: P(stand.x - back * 9, 4.6, stand.z + 13), at: P(stand.x + back * long * 0.5, 1.6, stand.z + 1) }, { eye: P(stand.x - back * 4, 17, stand.z - 9), at: P(stand.x + back * 15, 6, stand.z + 52) }, 11, 54),
       place, caption: `Everybody off at ${name}`,
     } : {
       // From the event's side of the buses, where people run past the camera.
-      rig: glide({ eye: P(stand.x - 9, 7, stand.z - 15), at: P(stand.x + long * 0.6, 1.6, stand.z) }, { eye: P(stand.x - 3, 4.2, stand.z - 13), at: P(stand.x + long * 0.4, 1.4, stand.z - 1) }, 12, 50),
+      rig: glide({ eye: P(stand.x - back * 9, stand.y + 7, stand.z + front * 15), at: P(stand.x + back * long * 0.6, stand.y + 1.6, stand.z) }, { eye: P(stand.x - back * 3, stand.y + 4.2, stand.z + front * 13), at: P(stand.x + back * long * 0.4, stand.y + 1.4, stand.z + front) }, 12, 50),
       place, caption: `Everybody off at ${name}`,
     };
   }
