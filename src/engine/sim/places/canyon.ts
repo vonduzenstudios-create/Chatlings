@@ -3,7 +3,7 @@ import { bendAt, CANYON, footAt, rimAt, toWorld } from '../../canyon/land';
 import { CANYON_ROAD, CANYON_STAND } from '../../canyon/road';
 import { groundHeight } from '../land';
 import { makeRng } from '../rng';
-import type { Tools } from './wilds';
+import type { Tools } from './glades';
 
 /**
  * What stands about in So Long Canyon: a bus stop, two fires at the edge for each side, and what grows out there. No stands and no

@@ -3,7 +3,7 @@ import { accent, C, darker, Glow, lighter, lit, mix, primary, pulse, secondary }
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V3 } from '../kit/sculpt';
 
-/** What stands and flies in the Wilds. */
+/** What stands in wild country, and flies there. */
 
 const TAU = Math.PI * 2;
 

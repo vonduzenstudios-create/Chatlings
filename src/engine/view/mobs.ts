@@ -36,7 +36,7 @@ interface Shown extends Point3 { kind: MobKind; key: string; handle: number; yaw
 interface Out extends Shown { since: number; open: boolean; shut: boolean; /** Blows up to this time have been seen. */ landed: number; /** The ship it is on, as that lay in the last frame. */ ship: Afloat | null }
 interface Afloat { x: number; z: number; yaw: number }
 
-/** Wild creatures further from every camera than this, in metres, are left out: most of the time nobody looks at the Wilds. */
+/** Wild creatures further from every camera than this, in metres, are left out: most of the time nobody looks at most of them. */
 const TOO_FAR = 230;
 
 export class Mobs {

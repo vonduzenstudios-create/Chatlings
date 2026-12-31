@@ -13,7 +13,7 @@ import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { between, makeRng } from '../rng';
 import type { PathNode, Track } from '../world';
-import { roundOf, settle, type Tools } from './wilds';
+import { roundOf, settle, type Tools } from './glades';
 
 /**
  * Where magic creatures live on the mainland. Nobody writes down where that is: `findHomes` looks for quiet, level spots in wild
@@ -28,7 +28,7 @@ const edgeOf = (g: { size: number }) => GLADE.edge * g.size;
 
 /** Homes for the creatures of each landscape on the mainland, if there is room for so many, counting those chosen by hand. */
 const HOMES = 3;
-/** How large they are, the best first, next to a glade in the Wilds. */
+/** How large they are, the best first. See `Glade.size`. */
 const SIZES = [0.85, 0.6, 0.5];
 /** How far off a path the middle of one lies, in metres. */
 const OFF_PATH = [42, 215];

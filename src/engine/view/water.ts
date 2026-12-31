@@ -6,7 +6,6 @@ import { FAR_SHORE, FARHAVEN, SEA_LEVEL } from '../sea/charts';
 import { sheet } from '../sim/atlas';
 import { CELL, CHART, DISTANCES } from '../sim/coast';
 import { CANYON } from '../canyon/land';
-import { WILDS, WILDS_SHORE } from '../wilds/land';
 import { freshWater } from '../sim/country';
 import { ISLE } from '../sim/isle';
 import { SHORE_STEPS, type Shore } from '../sim/shores';
@@ -92,7 +91,7 @@ function freshPicture(): THREE.DataTexture {
   return t;
 }
 /** The islands whose outlines the shader knows, in this order. */
-const SHORES = [ISLAND_SHORE, ROYALE_SHORE, WILDS_SHORE, FAR_SHORE, ISLAND_SHORE];
+const SHORES = [ISLAND_SHORE, ROYALE_SHORE, FAR_SHORE, ISLAND_SHORE];
 /** The last row is for the new continent that is in sight. */
 const NEW = SHORES.length - 1;
 export function drawShore(sea: THREE.ShaderMaterial, { table }: Shore) {
@@ -204,9 +203,6 @@ const FRAGMENT = /* glsl */ `
     float inland = offIsland(vec2(${g(ROYALE.x)}, ${g(ROYALE.z)}), ${g(ROYALE_SHORE.most)}, 1., 5.);
     float still = step(inland, -25.);
     out_ = min(out_, mix(inland, 5., still));
-    inland = offIsland(vec2(${g(WILDS.x)}, ${g(WILDS.z)}), ${g(WILDS_SHORE.most)}, 2., 4.);
-    still = max(still, step(inland, -25.));
-    out_ = min(out_, inland < -25. ? 5. : inland);
     inland = offIsland(island.xy, island.z, ${g(NEW)}, 0.);
     still = max(still, step(inland, -30.));
     out_ = min(out_, inland < -30. ? 5. : inland);
@@ -215,7 +211,7 @@ const FRAGMENT = /* glsl */ `
       float z = p.y - ${g(CANYON.z)}, bend = 30. * sin((z - 90.) * .017) * smoothstep(95., 170., z) + 34. * sin((z + 60.) * .015) * smoothstep(60., 150., -z);
       if (abs(p.x - ${g(CANYON.x)} - bend) < 24.) { still = max(still, smoothstep(${g(RED.z(-428))}, ${g(RED.z(-404))}, p.y) * smoothstep(${g(RED.z(52))}, ${g(RED.z(34))}, p.y)); out_ = max(out_, 4.); }
     }
-    out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FAR_SHORE.most)}, 3., 0.));
+    out_ = min(out_, offIsland(vec2(${g(FARHAVEN.x)}, ${g(FARHAVEN.z)}), ${g(FAR_SHORE.most)}, 2., 0.));
     out_ = min(out_, distance(p, vec2(${g(ISLE.x)}, ${g(ISLE.z)})) - ${g(ISLE.r)});
 
     // Large, slow patches, so that it isn't one flat colour from high up.

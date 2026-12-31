@@ -1,7 +1,7 @@
 import type { ModelId } from '../../models/catalogue';
 import { rng } from '../../models/kit/rng';
 import type { Placement } from '../../shared';
-import { BRIDGES, type Bridge, GATE, onBridge, piersOf, PIER, TOWER } from './plan';
+import { BRIDGES, type Bridge, GATE, onBridge, piersOf, PIER } from './plan';
 
 /** What the bridges are made of, for the world, the pictures and the cameras. */
 
@@ -27,10 +27,4 @@ function gladiator(b: Bridge): Placement[] {
   return out;
 }
 
-const wobbly = (b: Bridge): Placement[] => [
-  ...pieces(b, 'wobbly_piece'),
-  at('wobbly_tower', onBridge(b, TOWER.at), b.yaw),
-  at('wobbly_tower', onBridge(b, b.length - TOWER.at), b.yaw + Math.PI),
-];
-
-export const BRIDGE_PARTS: readonly Placement[] = [...gladiator(BRIDGES.gladiator), ...wobbly(BRIDGES.wobbly)];
+export const BRIDGE_PARTS: readonly Placement[] = gladiator(BRIDGES.gladiator);

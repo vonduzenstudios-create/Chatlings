@@ -2,12 +2,11 @@ import { ISLAND } from '../../arena/island';
 import { BRIDGE_PARTS, hasStatues } from '../../bridges/pieces';
 import { type Bridge, BRIDGES, onBridge, PIER, piersOf, TO_COLOSSEUM } from '../../bridges/plan';
 import { Curve } from '../curve';
-import { BRIDGE_TRAILS, facing, GLADES, wildsHeight } from '../../wilds/land';
 import type { Placement } from '../../../shared';
 import type { PathNode } from '../world';
-import type { Tools } from './wilds';
+import type { Tools } from './glades';
 
-/** The bridges to Arena Island and to the Wilds: how people get onto them, over them and on from there, and where they stop to look. */
+/** The bridge to Arena Island: how people get onto it, over it and on from there, and where they stop to look. */
 
 /** Metres between two points of the path over a bridge. Closer together than anybody could notice that the deck is curved. */
 const STEP = 5;
@@ -19,9 +18,9 @@ function over(b: Bridge, { node, link, nodes }: Pick<Tools, 'node' | 'link'> & {
   return made;
 }
 
-/** `town` and `hills` are the path nodes on the mainland where the two bridges are joined on. */
-export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Placement[] }, town: readonly number[], hills: readonly number[]) {
-  const { node, link, nodes, spots, placements } = tools, { gladiator, wobbly } = BRIDGES;
+/** `town` are the path nodes on the mainland where the bridge is joined on. */
+export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Placement[] }, town: readonly number[]) {
+  const { node, link, nodes, spots, placements } = tools, { gladiator } = BRIDGES;
   placements.push(...BRIDGE_PARTS);
 
   const stone = over(gladiator, tools), at = (s: number) => stone[Math.round((s / gladiator.length) * (stone.length - 1))];
@@ -49,18 +48,5 @@ export function buildBridges(tools: Tools & { nodes: PathNode[]; placements: Pla
   for (const s of views) for (const side of [-1, 1]) for (const along of [-0.65, 0.65, 0]) {
     const p = onBridge(gladiator, s + along, side * (gladiator.half + 0.7 + PIER.balcony - (along ? 1 : 1.75)));
     spots.gladiator.push({ x: p.x, y: gladiator.deck(s), z: p.z, node: at(s), heading: gladiator.yaw + (side * Math.PI) / 2 + along * 0.5, place: 'gladiator' });
-  }
-
-  const ropes = over(wobbly, tools);
-  for (const n of hills) link(n, ropes[0]);
-  // From the far end a trail goes off to either side.
-  for (const { to, points } of BRIDGE_TRAILS) {
-    const g = GLADES[to], end = points.at(-1)!;
-    // Its last point is one of those round the glade, where the other trails arrive as well.
-    const round = nodes.find((n) => n && Math.hypot(n.x - end.x, n.z - end.z) < 0.05 && facing(g, n) === facing(g, end))!.id;
-    let last = ropes.at(-1)!;
-    for (const p of points.slice(0, -1)) { const n = node(p.x, p.z, wildsHeight(p.x, p.z) + 0.05); link(last, n); last = n; }
-    link(last, round);
-    tools.tracks.push({ points: [onBridge(wobbly, wobbly.length), ...points].map((p) => ({ x: p.x, y: wildsHeight(p.x, p.z) + 0.05, z: p.z })), width: 2.2 });
   }
 }

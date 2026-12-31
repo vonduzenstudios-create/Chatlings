@@ -4,7 +4,7 @@ import { BIOME_IDS, MOB_KINDS, MOB_LOOKS, MOBS, type CommandName, type GameEvent
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
 import { Sim } from '../sim/sim';
-import { GLADE, inWilds, onLaughIsland, WILD_CORNERS } from '../wilds/land';
+import { GLADE, onLaughIsland, WILD_CORNERS } from '../wilds/land';
 import { groundHeight } from '../sim/land';
 import { landsCharge, lessonsWith, ORB, summonToCharge } from './summons';
 import { whereIs } from './taming';
@@ -137,7 +137,7 @@ describe('taming', () => {
       sim.tick(1);
       for (const c of people) {
         const { glade: g, beast } = c.taming ?? {};
-        if (!g || g.isle || inWilds(g.x, g.z)) continue;
+        if (!g || g.isle) continue;
         expect(sim.placeOf(c)).toBe(g.title);
         expect(Math.hypot(c.x - g.x, c.z - g.z)).toBeLessThan(GLADE.edge * g.size);
         expect(Math.abs(c.y - groundHeight(c.x, c.z))).toBeLessThan(0.3);

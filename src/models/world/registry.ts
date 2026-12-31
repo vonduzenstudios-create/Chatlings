@@ -418,8 +418,6 @@ export const RECIPES: Record<ModelId, Recipe> = {
   bridge_ramp: { build: T.bridgeRamp },
   gladiator_piece: { build: Br.gladiatorPiece, variants: BRIDGES.gladiator.pieces, made: MASONRY },
   gladiator_gate: { build: Br.gladiatorGate, made: MASONRY },
-  wobbly_piece: { build: Br.wobblyPiece, variants: BRIDGES.wobbly.pieces },
-  wobbly_tower: { build: Br.wobblyTower },
   sky_tower_base: { build: T.skyTowerBase, tints: urban, made: HOUSE },
   sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely, made: HOUSE },
   sky_tower_top: { build: T.skyTowerTop },

@@ -4,7 +4,7 @@ import { bigger, coat, flame, glowing, GUMS, HOOF, INK, magic, mark, mouth, neck
 import { fourLegs, Q } from './rig';
 import { between, legs } from './shapes';
 
-/** The magic creatures of the Wilds that go on four legs, landscape by landscape. Like the people they are caricatures: whatever makes one what it is, is far too big. */
+/** The magic creatures that go on four legs, landscape by landscape. Like the people they are caricatures: whatever makes one what it is, is far too big. */
 
 const FACE = { eyes: Q.eyes, head: Q.head };
 const sides = (fn: (k: 1 | -1, ear: number) => void) => { fn(1, Q.earL); fn(-1, Q.earR); };

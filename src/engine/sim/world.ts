@@ -33,11 +33,9 @@ import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildCoastline } from './places/coastline';
 import { buildLandmarks, type Landmark } from './places/landmarks';
 import { buildTrack } from './places/track';
-import { buildWilds } from './places/wilds';
 import { buildLaughGlades, isleBlockers } from './places/laughGlades';
 import { buildCanyon } from './places/canyon';
 import { buildBridges } from './places/bridges';
-import { HILL_PATH } from '../bridges/ways';
 import { bridgeAt, BRIDGES } from '../bridges/plan';
 import { buildHomes, buildWildCorners, nearWildCorner } from './places/mobHomes';
 import type { Glade } from '../wilds/land';
@@ -149,7 +147,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { village: [], pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [], gladiator: [], wobbly: [], colosseum: [] };
+  const spots: World['spots'] = { village: [], pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [], gladiator: [], colosseum: [] };
 
   const country = villages(), doors = new Set([...HOUSES.map(([door]) => door), ...country.flatMap((v) => v.houses.map((h) => h.door))]);
   let unused = 0;
@@ -572,10 +570,6 @@ export function makeWorld(seed = 7): World {
   link(run.reduce((a, b) => (Math.hypot(nodes[b].x - HOMEWARD[0].x, nodes[b].z - HOMEWARD[0].z) < Math.hypot(nodes[a].x - HOMEWARD[0].x, nodes[a].z - HOMEWARD[0].z) ? b : a)), homeward[0]);
   link(homeward.at(-1)!, roadBy(HOMEWARD.at(-1)!.x, HOMEWARD.at(-1)!.z));
   tracks.push({ points: [...HOMEWARD], width: 2.6 });
-  // From the end of the road in the north to the bridge to the Wilds.
-  const uphill = walk(HILL_PATH);
-  link(roadEnds.wobbly, uphill[0]);
-  tracks.push({ points: [...HILL_PATH], width: 2.4 });
 
   // The stations. People take the train between them, which counts as the walk they could have made in that time.
   const stations = Object.fromEntries(STOPS.map((stop) => {
@@ -666,11 +660,10 @@ export function makeWorld(seed = 7): World {
   const landmarks = buildLandmarks({ placements, tracks, glades });
   buildCoastline({ placements, tracks, glades });
 
-  buildWilds(wild);
   buildCanyon({ put });
-  // The bridges start from the beach, and from the headland behind the forest.
+  // The bridge starts from the beach.
   const { from } = BRIDGES.gladiator, near = [...sand].sort((a, b) => Math.hypot(nodes[a].x - from.x, nodes[a].z - from.z) - Math.hypot(nodes[b].x - from.x, nodes[b].z - from.z)).slice(0, 2);
-  buildBridges(wild, near, [uphill.at(-1)!]);
+  buildBridges(wild, near);
   // Nobody plants a tree under the express where its track is low.
   const lines = Object.values(LINES_TO), inTheWay = ({ model, x, z }: Placement) => model.startsWith('tree') && Math.hypot(x, z) > 160 && lines.some((l) => l.nearest(x, z, 4.5));
   for (let i = placements.length - 1; i >= 0; i--) if (inTheWay(placements[i])) placements.splice(i, 1);

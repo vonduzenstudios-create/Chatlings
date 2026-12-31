@@ -13,12 +13,11 @@ import { Sim } from '../sim/sim';
 import { makeWorld } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Traffic } from '../view/traffic';
-import { inWilds } from '../wilds/land';
 import { RAY_LINES, rayAt, rayPlace, roundOn } from '../wilds/rays';
 import { BRIDGE_PARTS } from './pieces';
-import { alongBridge, BRIDGE_LIST, bridgeAt, BRIDGES, CROWN, deckAt, onBridge, PIER, piersOf, ropeAt, throughArch, TOWER } from './plan';
+import { alongBridge, BRIDGE_LIST, bridgeAt, BRIDGES, CROWN, deckAt, GATE, onBridge, PIER, piersOf, throughArch } from './plan';
 
-const { gladiator, wobbly } = BRIDGES;
+const { gladiator } = BRIDGES;
 const world = makeWorld();
 
 describe('the bridges', () => {
@@ -47,7 +46,6 @@ describe('the bridges', () => {
       expect(Math.abs(b.deck(s) - b.deck(s - 1)), `${b.id} at ${s}`).toBeLessThan(0.25);
       expect(b.deck(s)).toBeGreaterThan(-0.1);
     }
-    for (let s = TOWER.at; s < wobbly.length - TOWER.at; s++) expect(ropeAt(wobbly, s) - wobbly.deck(s)).toBeGreaterThan(1.2);
   });
   it('know the way there and back', () => {
     for (const b of BRIDGE_LIST) {
@@ -74,14 +72,6 @@ describe('the ways over them', () => {
     const path = lanes.path([{ node: square, cost: 0 }], world.spots.colosseum[0].node);
     expect(passes(path, 'gladiator')).toBe(true);
     for (let i = 1; i < path.length; i++) expect(world.nodes[path[i - 1]].links.some((l) => l.to === path[i] && !l.rail)).toBe(true);
-  });
-  it('lead from the square to every home of magic creatures in the Wilds', () => {
-    const homes = world.glades.filter((g) => inWilds(g.x, g.z));
-    expect(homes.length).toBeGreaterThan(0);
-    for (const { where: place, node } of homes) {
-      const path = lanes.path([{ node: square, cost: 0 }], node!);
-      expect(passes(path, 'wobbly'), place).toBe(true);
-    }
   });
   it('keep everybody between the railings, at the height of the deck', () => {
     for (const b of BRIDGE_LIST) {
@@ -146,7 +136,7 @@ describe('what goes past them', () => {
     for (const line of RAY_LINES) for (let t = 0; t < roundOn(line); t += 0.5) {
       const p = rayPlace(rayAt(t, 0, line).s, line);
       const on = bridgeAt(p.x, p.z, MODELS.sky_ray.w / 2 + 3);
-      if (on) expect(p.y - on.bridge.deck(on.s)).toBeGreaterThan(TOWER.high + 12);
+      if (on) expect(p.y - on.bridge.deck(on.s)).toBeGreaterThan(GATE.high + 12);
     }
     for (let t = 0; t <= 20; t++) {
       const p = airshipAt({ from: OVER_SQUARE, to: MOORED, at: 0, until: 20 }, t);
@@ -165,7 +155,7 @@ describe('the people of the town', () => {
     return sim;
   };
   it('walk over the stone bridge and stand on the balconies', () => {
-    const crossed = { gladiator: new Set<number>(), wobbly: new Set<number>() }, seen = new Set<string>();
+    const crossed = { gladiator: new Set<number>() }, seen = new Set<string>();
     let last = 0;
     run(25, (sim) => {
       if (sim.time - last < 1) return;

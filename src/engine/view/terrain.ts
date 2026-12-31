@@ -15,8 +15,7 @@ import { MOWN, VERGE } from './groundTile';
 import { Mainland } from './mainland';
 import { Paint, pieces, strips } from './paint';
 import { layExpress, layRiverBridges } from './viaducts';
-import { trailColor, wildsGround } from './wildsGround';
-import { GLADE, inWilds } from '../wilds/land';
+import { GLADE } from '../wilds/land';
 import { FARHAVEN, farHeight, farShoreAt, SEA_LEVEL } from '../sea/charts';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { HILL } from '../sim/cheeseHill';
@@ -163,10 +162,7 @@ const DIRT = '#b08d5f';
 function trails(land: Mainland, tracks: readonly Track[]) {
   strips(land, (on) => {
     for (const { points, width } of tracks) for (const line of pieces(new Curve(points).points)) {
-      const at = line[line.length >> 1];
-      // In the Wilds they lie on every bump, and have the colours of their landscape.
-      if (inWilds(at.x, at.z)) on(at).ribbon(line.map((q) => ({ ...q, y: groundHeight(q.x, q.z) + 0.06 })), width, 0.005, trailColor(at.x, at.z), width * 0.2);
-      else on(at).ribbon(line, width, 0.005, DIRT, width * 0.2);
+      on(line[line.length >> 1]).ribbon(line, width, 0.005, DIRT, width * 0.2);
     }
   });
 }
@@ -668,7 +664,7 @@ export function makeTerrain(world: World, field: Field): Terrain {
   for (const g of [gulls, places()]) lay(g);
   [...streets(), ...runningTrack()].forEach((g, i) => lay(g, i + 1));
   const sea = seaMaterial();
-  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...wildsGround(), ...canyonGround()]) lay(g);
+  for (const g of [islandGround(ISLAND, 1, 0.82, FLOOR.r + 3), arenaFloor(), arenaPaving(), ...royaleGround(), ...canyonGround()]) lay(g);
   const farhaven = new THREE.Mesh(islandGround({ ...FARHAVEN, shoreAt: farShoreAt, heightAt: farHeight }), matte);
   farhaven.receiveShadow = true;
   object.add(farhaven);

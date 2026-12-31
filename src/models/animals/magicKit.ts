@@ -2,7 +2,7 @@ import { accent, C, darker, Glow, primary, secondary, Slot, type Paint } from '.
 import type { Sculpt, V3 } from '../kit/sculpt';
 import { Q } from './rig';
 
-/** What the magic creatures of the Wilds have in common. `primary` is the coat, `secondary` the markings and `accent` whatever is magic about one. */
+/** What the magic creatures have in common. `primary` is the coat, `secondary` the markings and `accent` whatever is magic about one. */
 
 export const INK = 0x26212b, HOOF = 0x4a3d3a, TOOTH = 0xfff6e2, GUMS = 0x8c3b4a;
 export const coat = primary(), mark = secondary(), magic = accent();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Ground on a grid of heights, as Last Laugh Island and the Wilds have: the same squares that people walk on. */
+/** Ground on a grid of heights, as Last Laugh Island has: the same squares that people walk on. */
 export interface Grid {
   SIDE: number; CORNERS: number; CELL: number;
   heights: ArrayLike<number>;

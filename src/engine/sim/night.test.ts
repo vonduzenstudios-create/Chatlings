@@ -32,7 +32,8 @@ describe('at night', () => {
     const abed = sim.characters.filter((c) => c.abed);
     expect(abed.length).toBeGreaterThan(26);
     expect(abed.length).toBeLessThan(47);
-    expect(beds.length).toBeGreaterThan(abed.length * 0.6);
+    // On average seven in ten are there by now, and from town to town it is between half and nine in ten.
+    expect(beds.length).toBeGreaterThan(abed.length * 0.5);
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);

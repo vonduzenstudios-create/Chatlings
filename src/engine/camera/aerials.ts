@@ -85,8 +85,6 @@ export const FLIGHTS: Flight[] = [
   { kind: 'aerial-crown', seconds: 15, fov: 50, eye: [CROWN(120, 46, -66), CROWN(150, 66, -112), CROWN(173, 82, -149), CROWN(209, 76, -196)], at: [CROWN(172, 44, -150), CROWN(196, 50, -180), CROWN(232, 50, -226), CROWN(262, 58, -266)] },
   // Beside the stone bridge from the town to Arena Island, low over the sea at first, then up over the gate to the Colosseum.
   { kind: 'aerial-gladiator-bridge', seconds: 16, fov: 52, eye: [beside('gladiator', -0.12, -46, 20), beside('gladiator', 0.2, -44, 3), beside('gladiator', 0.55, -36, 4), beside('gladiator', 0.95, -18, 24)], at: [beside('gladiator', 0.35, 0, 0), beside('gladiator', 0.6, 0, 1), beside('gladiator', 0.98, 0, 4), V(ISLAND.x, 24, ISLAND.z - 130)] },
-  // Out from the hills over the first tower of the rope bridge, along it, and up over the Wilds.
-  { kind: 'aerial-wobbly-bridge', seconds: 16, fov: 54, eye: [beside('wobbly', -0.22, 26, 24), beside('wobbly', 0.12, 32, 13), beside('wobbly', 0.55, 30, 9), beside('wobbly', 0.98, 26, 28)], at: [beside('wobbly', 0.25, 0, 2), beside('wobbly', 0.5, 0, 2), beside('wobbly', 1, 0, 5), beside('wobbly', 1.6, 0, 6)] },
 ];
 
 /** `back` flies it the other way round. */

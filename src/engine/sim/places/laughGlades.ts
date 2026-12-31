@@ -3,7 +3,7 @@ import { ROYALE_GROUNDS } from '../../arena/royale/grounds';
 import { Trail } from '../../arena/royale/walk';
 import { ISLE_GLADES } from '../../wilds/land';
 import { RAY_WAITING } from '../../wilds/rays';
-import { roundOf, settle, type Tools } from './wilds';
+import { roundOf, settle, type Tools } from './glades';
 
 /**
  * Where magic creatures live on Last Laugh Island while nobody fights there. The island stays just as the battle needs it: the

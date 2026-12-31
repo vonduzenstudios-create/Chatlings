@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { PlaceId } from '../../shared';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { BERTHS, courseOf, FARHAVEN, laneOf, SEA_LEVEL } from '../sea/charts';
-import { inWilds } from '../wilds/land';
 import { CELL, CHART, offCoast, OUTLINE, SHORE_Z, shoreAt } from './coast';
 import { ROADS } from './countryRoads';
 import { groundHeight } from './land';
@@ -23,7 +22,7 @@ describe('the coast', () => {
     for (let k = 0; k < 1; k += 0.02) for (const [x, z] of [[x0 + (x1 - x0) * k, z0], [x0 + (x1 - x0) * k, z1], [x0, z0 + (z1 - z0) * k], [x1, z0 + (z1 - z0) * k]]) {
       expect(offCoast(x, z), `${x}, ${z}`).toBeGreaterThan(60);
       // Not where the other islands are.
-      if (inWilds(x, z) || (z > 180 && x > -2300 && x < 1500) || Math.hypot(x - FARHAVEN.x, z - FARHAVEN.z) < 160) continue;
+      if ((z > 180 && x > -2300 && x < 1500) || Math.hypot(x - FARHAVEN.x, z - FARHAVEN.z) < 160) continue;
       expect(groundHeight(x, z), `${x}, ${z}`).toBeLessThan(-3);
     }
   });

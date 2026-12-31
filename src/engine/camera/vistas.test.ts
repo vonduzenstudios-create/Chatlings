@@ -6,10 +6,10 @@ import { PLOTS, type Plot } from '../sim/plots';
 import { makeWorld } from '../sim/world';
 import { viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
-import { openAir, type Pose, type Surroundings } from './rigs';
+import { gladeShots, glide, openAir, type Pose, type Surroundings } from './rigs';
 import { Vistas, type VistaKind } from './vistas';
 
-const { blockers } = makeWorld();
+const { blockers, glades } = makeWorld();
 const vistas = new Vistas(blockers);
 const chance = (seed: number) => { let n = seed; return () => (n = (n * 16807) % 2147483647) / 2147483647; };
 const around = (seed: number) => ({ random: chance(seed), sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize() }) as Surroundings;
@@ -37,6 +37,19 @@ it.each(vistas.sights.map((s) => [s.name, s] as const))('finds wide shots of %s 
     }
   }
   expect(found).toBeGreaterThan(1);
+});
+
+it('films the homes of magic creatures from the air above them, not from inside a hill or a tree', () => {
+  const homes = glades.filter((g) => !g.isle && !g.place), now = pose();
+  expect(gladeShots(homes)).toHaveLength(homes.length * 2);
+  gladeShots(homes).forEach(({ from, to }, i) => {
+    const rig = glide(from, to, 42, 9), { title, biome } = homes[i >> 1];
+    for (let t = 0; t <= 9; t += 0.5) {
+      rig.move(t, 0.5, now);
+      expect(openAir(blockers, now.eye, 0.3), `${title}, ${biome}, at ${t} s`).toBe(true);
+      expect(now.eye.y - groundHeight(now.eye.x, now.eye.z), `${title}, ${biome}, at ${t} s`).toBeGreaterThan(0.5);
+    }
+  });
 });
 
 it('goes round the world before it comes back to the same place, and stays near in fog', () => {
