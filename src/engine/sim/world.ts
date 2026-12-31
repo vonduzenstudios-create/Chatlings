@@ -13,6 +13,7 @@ import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
 import { groundHeight, noise, SHORE_Z } from './land';
 import { PLACES } from './places';
+import { TO_STATION } from './places/villages';
 import type { Builder } from './places/kit';
 import type { RideId } from '../fair/rides';
 import { PASTURE } from './pasture';
@@ -587,7 +588,8 @@ export function makeWorld(seed = 7): World {
   link(beforePlatform, stations.town);
   link(track(stations.mountain, [{ x: PLOTS.mine.gate.x, z: (PLOTS.mine.gate.z + nodes[stations.mountain].z) / 2 }], MOUNTAIN_Y, 2.8)[0], toMine);
   // From the others to the nearest road.
-  for (const stop of ['barley', 'pool', 'salt'] as const) spur(stations[stop]);
+  spur(stations.pool);
+  for (const stop of ['barley', 'salt'] as const) spur(stations[stop], TO_STATION[stop]);
   spur(nodes[stations.mountain].links.at(-1)!.to);
   for (const a of STOPS) for (const b of STOPS) if (a !== b) nodes[stations[a]].links.push({ to: stations[b], cost: (rideBetween(a, b) + TRAIN_PERIOD / TRAINS / 2) * 2.2, rail: true });
   put('boarding_house', BOARDING_HOUSE.x, BOARDING_HOUSE.z, { y: BOARDING_HOUSE.y });

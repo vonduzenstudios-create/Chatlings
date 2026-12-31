@@ -200,10 +200,12 @@ function search(glades: readonly Glade[]) {
     const y = groundHeight(x, z), front = Math.atan2(road.x - x, road.z - z), s = Math.sin(front), c = Math.cos(front), things: Placement[] = [];
     const at = (u: number, v: number) => ({ x: x + u * c + v * s, z: z - u * s + v * c });
     const put: Kit['put'] = (model, u, v, { yaw = 0, scale = 1, sunk = 0 } = {}) => {
-      const p = at(u, v), wide = (MODELS[model].w * scale) / 2.5;
+      const p = at(u, v), wide = (MODELS[model].w * scale) / 2.5, seed = Math.floor(r() * 1e6);
+      // A few things stand further out than its edge, where the road may bend towards it.
+      if (roadAt(p.x, p.z, ROADSIDE + 0.6)) return;
       // On the lowest ground under it, so that nothing hangs in the air on a slope.
       const low = Math.min(...[[0, 0], [wide, 0], [-wide, 0], [0, wide], [0, -wide]].map(([a, b]) => groundHeight(p.x + a, p.z + b)));
-      things.push({ model, x: p.x, y: low + 0.03 - sunk, z: p.z, yaw: front + yaw, scale, seed: Math.floor(r() * 1e6) });
+      things.push({ model, x: p.x, y: low + 0.03 - sunk, z: p.z, yaw: front + yaw, scale, seed });
     };
     const ring: Kit['ring'] = (model, many, radius, { scale = 1, sunk = 0, gap = 0, out = false } = {}) => {
       for (let i = 0; i < many; i++) { const a = ((i + 0.5 + gap / 2) / (many + gap)) * Math.PI * 2; put(model, Math.sin(a) * radius, Math.cos(a) * radius, { yaw: a + (out ? 0 : Math.PI), scale, sunk }); }

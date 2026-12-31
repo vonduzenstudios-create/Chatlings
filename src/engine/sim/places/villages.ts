@@ -2,6 +2,7 @@ import { MODELS, type ModelId } from '../../../models/catalogue';
 import { roadAt, ROADSIDE } from '../countryRoads';
 import { RIDE } from '../../games/triathlon/course';
 import { offCoast, shoreAt } from '../coast';
+import { fromLine } from '../curve';
 import { groundHeight } from '../land';
 import { RAIL } from '../rail';
 import type { BuildPlace, Builder } from './kit';
@@ -28,12 +29,16 @@ function market(b: Builder, plot: Plot, gate: number, side: 1 | -1) {
   return { front };
 }
 
+/** From the road to the station of each village, round its houses. */
+export const TO_STATION = { salt: [[-1910, 314], [-1956, 273]], barley: [[1868, 118], [1880, 103], [1904, 100]] } as const;
+const onStationPath = (x: number, z: number) => Object.values(TO_STATION).some((way) => way.slice(1).some((b, i) => fromLine({ x, z }, { x: way[i][0], z: way[i][1] }, { x: b[0], z: b[1] }) < 2.4));
+
 /** Trees and bushes round about, along the roads through open country. */
 function roadside(b: Builder, plot: Plot, x0: number, x1: number, trees: readonly ModelId[]) {
   const { r } = b;
   for (let i = 0; i < 70; i++) {
     const x = plot.x + x0 + (x1 - x0) * r(), z = plot.z - 33 + r() * 40, big = r() < 0.6;
-    if (RAIL.nearest(x, z, 7) || roadAt(x, z, ROADSIDE + 1.8) || RIDE.nearest(x, z, 4) || onPlot(x, z, 2) || offCoast(x, z) > -10) continue;
+    if (RAIL.nearest(x, z, 7) || roadAt(x, z, ROADSIDE + 1.8) || RIDE.nearest(x, z, 4) || onPlot(x, z, 2) || onStationPath(x, z) || offCoast(x, z) > -10) continue;
     b.put(big ? trees[Math.floor(r() * trees.length)] : (['bush', 'grass_tuft', 'flowers', 'rock'] as const)[Math.floor(r() * 4)], x, z, { y: groundHeight(x, z) + 0.05, yaw: r() * 6.3, scale: big ? 0.9 + r() * 0.7 : 0.8 + r() * 0.5 });
   }
 }

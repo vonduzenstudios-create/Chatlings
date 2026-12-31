@@ -2,6 +2,7 @@ import { BAY, BAYS, GAP, inRing, RING } from '../../games/bulls/ring';
 import { BULL_LANE, HALF, routeAt } from '../../games/bulls/herd';
 import { BAY_MIDDLE, GATE_MIDDLE } from '../../../models/world/bullring';
 import { trackAt } from '../../run/track';
+import { roadAt, ROADSIDE } from '../countryRoads';
 import type { BuildPlace } from './kit';
 
 /** The Bullring, and the lane with fences that leads there from the end of the street, over the running track. */
@@ -12,8 +13,8 @@ export const buildBullring: BuildPlace = (b, _plot, gate) => {
   }
   b.put('bull_gate', RING.x + Math.sin(RING.gate) * GATE_MIDDLE, RING.z + Math.cos(RING.gate) * GATE_MIDDLE, { yaw: RING.gate });
 
-  // Low fences on either side, with gaps where people come across: at the street, where the herd cuts the corner, at the running track and on the way to the sky tower.
-  const step = 2.5, gaps = (x: number, z: number) => !!trackAt(x, z, 5.4) || Math.abs(routeAt(x, z)?.u ?? 9) < HALF + 0.6 || Math.hypot(x + 70, z + 62) < 4;
+  // Low fences on either side, with gaps where people come across: at the street, where the herd cuts the corner, at the running track, on the way to the sky tower and at the road to the north.
+  const step = 2.5, gaps = (x: number, z: number) => !!trackAt(x, z, 5.4) || Math.abs(routeAt(x, z)?.u ?? 9) < HALF + 0.6 || Math.hypot(x + 70, z + 62) < 4 || !!roadAt(x, z, ROADSIDE + 0.9);
   for (let s = 7.5; s < BULL_LANE.length - 12; s += step) for (const side of [-1, 1]) {
     const p = BULL_LANE.at(s + step / 2), x = p.x - Math.cos(p.heading) * side * 3.95, z = p.z + Math.sin(p.heading) * side * 3.95;
     if (gaps(x, z)) continue;

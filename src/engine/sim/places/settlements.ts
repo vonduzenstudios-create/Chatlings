@@ -258,7 +258,7 @@ class Site {
         if (bees) this.chore(bees, 0, 1.3, 'looking after the bees', 'tend');
       } else {
         // A pen of fences.
-        const pen = this.place('hay', s.r * 0.45, far - 6, { room: 5.5, tries: 120 });
+        const pen = this.place('hay', s.r * 0.45, far - 6, { room: 5.5, tries: 120, street: 4.8 });
         if (pen) for (let k = 0; k < 4; k++) for (let i = 0; i < 5; i++) if (k || i !== 2) { const a = (k * Math.PI) / 2, u = (i - 2) * 2; this.put('fence', pen.x + u * Math.cos(a) + 5 * Math.sin(a), pen.z - u * Math.sin(a) + 5 * Math.cos(a), a); }
         if (pen) { this.boxes.push({ x: pen.x, z: pen.z, yaw: 0, w: 10.4, d: 10.4 }); }
       }

@@ -32,10 +32,12 @@ it('never puts two places for events next to each other', () => {
   expect(gaps).toEqual([]);
 });
 
-it('lets no tree grow in the middle of a path', () => {
-  const { placements, tracks } = makeWorld(), trees = placements.filter((p) => p.model.startsWith('tree_')), inTheWay: string[] = [];
-  for (const { points } of tracks) for (let i = 1; i < points.length; i++) for (const t of trees) {
-    if (Math.abs(points[i].x - t.x) + Math.abs(points[i].z - t.z) < 60 && fromLine(t, points[i - 1], points[i]) < 1) inTheWay.push(`${t.model} at ${t.x.toFixed()}, ${t.z.toFixed()}`);
+it('puts no tree, rock, fence or house in the middle of a path or road', () => {
+  const { placements, tracks } = makeWorld(), inTheWay: string[] = [];
+  const trees = placements.filter((p) => /^(tree_|rock$|fence$|standing_stone$|house_|cottage$|log_cabin$|adobe_house$|stilt_house$|barn$)/.test(p.model));
+  // Garden paths and what people trod to the landmarks are narrower.
+  for (const { points, width } of tracks) if (width > 2) for (let i = 1; i < points.length; i++) for (const t of trees) {
+    if (Math.abs(points[i].x - t.x) + Math.abs(points[i].z - t.z) < 60 && fromLine(t, points[i - 1], points[i]) < (t.model.startsWith('tree_') ? 1 : /house|cottage|cabin|barn/.test(t.model) ? 2.5 : 0.75)) inTheWay.push(`${t.model} at ${t.x.toFixed()}, ${t.z.toFixed()}`);
   }
   expect(inTheWay).toEqual([]);
 });
