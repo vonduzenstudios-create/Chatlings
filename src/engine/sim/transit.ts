@@ -34,9 +34,9 @@ export const HALTS: Record<RailStop, { x: number; z: number; way: 1 | -1; /** Th
 const NOSE = Object.fromEntries(STOPS.map((stop) => { const { x, z, way } = HALTS[stop]; return [stop, RAIL.nearest(x + 26 * way, z, 5)!.s]; })) as Record<RailStop, number>;
 /** Seconds that a train stands at every station. */
 const STAND = 12;
-const SPEED = 30;
+const SPEED = 38;
 /** Metres per second, every second. */
-const PULL = 2;
+const PULL = 3;
 
 const RAMP = SPEED / PULL;
 /** Seconds to roll from one stop to the next over some metres. */

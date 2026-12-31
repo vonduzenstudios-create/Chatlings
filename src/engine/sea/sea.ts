@@ -19,7 +19,7 @@ import { Yard, type SavedYard, type YardStatus } from './yard';
  */
 
 /** Seconds that a ship waits for more people, at least and at most. */
-const CALLS: [number, number] = [22, 78];
+const CALLS: [number, number] = [26, 100];
 /** Residents help out until a crew is about this large: for players, and when they go by themselves. */
 const FEWEST = 8, AMONG_THEMSELVES = 5;
 /** The same for explorers, who never go without a player. */

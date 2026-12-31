@@ -60,7 +60,7 @@ export function berthAt(port: Port, berth: number, type: ShipType): { x: number;
   return port === 'home' ? { x, z: BERTH_Z, jetty: j, side: east ? -1 : 1 } : { x: mirrored(x), z: BERTH_Z, jetty: mirrored(j), side: east ? 1 : -1 };
 }
 /** Each berth has a lane of its own across the sea. */
-export const laneOf = (berth: number) => ON.z(124) + 20 * berth;
+export const laneOf = (berth: number) => ON.z(140) + 20 * berth;
 
 export interface CoursePoint { x: number; y: number; z: number; yaw: number; s: number }
 
@@ -159,7 +159,7 @@ const flipped = (points: Omit<CoursePoint, 's'>[]) => points.map((p) => ({ ...p,
 /** From overseas to the berth at home. The way out is this one in the mirror. */
 function sailHome(type: ShipType, berth: number) {
   const from = leaveHome(type, berth).at();
-  const pen = new Pen(mirrored(from.x), from.z, -HALF_TURN).shift(laneOf(berth) - from.z, 70);
+  const pen = new Pen(mirrored(from.x), from.z, -HALF_TURN).shift(laneOf(berth) - from.z, 84);
   return intoBerth(pen, type, berth).points;
 }
 
@@ -195,7 +195,7 @@ export function courseOf(leg: Leg, type: ShipType, berth: number): Course {
     case 'sail-out': course = new Course(flipped(sailHome(type, berth))); break;
     // East between the pier and the other lanes, and then south, past Arena Island into the mist.
     case 'beyond': {
-      const from = leaveHome(type, berth).at(), pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 70);
+      const from = leaveHome(type, berth).at(), pen = new Pen(from.x, from.z, HALF_TURN).shift(laneOf(berth) - from.z, 84);
       course = new Course(pen.straight(Math.max(1, ON.x(250) - pen.at().x)).bend(-1.25, 90).straight(130).points);
       break;
     }

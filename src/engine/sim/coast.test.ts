@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PlaceId } from '../../shared';
 import { KITCHEN } from '../games/cookoff/kitchen';
 import { FARHAVEN, laneOf, SEA_LEVEL } from '../sea/charts';
 import { inWilds } from '../wilds/land';
@@ -9,9 +10,12 @@ import { PLOTS } from './plots';
 import { RAIL } from './rail';
 import { makeWorld } from './world';
 
+/** These stand in the water, or right beside it. */
+const AFLOAT = new Set<PlaceId>(['pier', 'beach', 'depot', 'harbour', 'shipyard', 'park', 'whalebay', 'gauntlet', 'deepend', 'bridge', 'island', 'saltmere', 'barleywick']);
+
 describe('the coast', () => {
   it('leaves the water where the town was built for it', () => {
-    for (const x of [-200, -170, -150, -110, 0, 60, 120, 170]) expect(Math.abs(shoreAt(x) - SHORE_Z), `at ${x}`).toBeLessThan(0.5);
+    for (const x of [-100, -60, -20, 0, 20]) expect(Math.abs(shoreAt(x) - SHORE_Z), `at ${x}`).toBeLessThan(0.5);
   });
 
   it('is all round the mainland, with nothing but deep water behind it', () => {
@@ -31,23 +35,31 @@ describe('the coast', () => {
     expect(land / all).toBeLessThan(0.5);
   });
 
-  it('is no straight line for long, except in front of the town', () => {
+  it('is never a straight line for long', () => {
+    // 210 metres of it, and a little more on the beach in front of the town.
     for (let i = 0; i < OUTLINE.length; i += 10) {
-      const points = Array.from({ length: 70 }, (_, k) => OUTLINE[(i + k) % OUTLINE.length]), [[ax, az], [bx, bz]] = [points[0], points[69]];
-      if (points.some(([x, z]) => z > 40 && x > -260 && x < 200)) continue;
+      const town = Math.abs(OUTLINE[i][0]) < 130 && OUTLINE[i][1] > 0, n = town ? 100 : 70;
+      const points = Array.from({ length: n }, (_, k) => OUTLINE[(i + k) % OUTLINE.length]), [[ax, az], [bx, bz]] = [points[0], points[n - 1]];
       const l = Math.hypot(bx - ax, bz - az) || 1, bulge = Math.max(...points.map(([x, z]) => Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l));
       expect(bulge, `from ${ax}, ${az}`).toBeGreaterThan(8);
     }
   });
 
+  it('winds in and out in the south, too', () => {
+    const south = Array.from({ length: 230 }, (_, i) => Math.max(...OUTLINE.filter(([x]) => Math.abs(x + 1200 - i * 10) < 6).map(([, z]) => z))), turns = south.filter((z, i) => i > 4 && i < 225 && z === Math.max(...south.slice(i - 5, i + 6)));
+    expect(Math.max(...south) - Math.min(...south)).toBeGreaterThan(250);
+    // Capes.
+    expect(turns.length).toBeGreaterThanOrEqual(7);
+  });
+
   it('keeps away from what is built on the land', () => {
-    for (const p of Object.values(PLOTS)) if (p.z + p.d / 2 < 10) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
+    for (const p of Object.values(PLOTS)) if (!AFLOAT.has(p.place)) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
     for (const road of [RAIL, ...BUS_ROADS]) for (let s = 0; s < road.length; s += 4) { const { x, z } = road.at(s); expect(offCoast(x, z), `${x}, ${z}`).toBeLessThan(-6); }
     for (let k = 0; k < 24; k++) expect(offCoast(KITCHEN.x + Math.sin(k) * KITCHEN.wall, KITCHEN.z + Math.cos(k) * KITCHEN.wall)).toBeLessThan(-15);
   });
 
   it('leaves room for the ships, and for pirates beside them', () => {
-    for (let x = 190; x < 640; x += 6) expect(offCoast(x, laneOf(0)), `at ${x}`).toBeGreaterThan(28);
+    for (let x = 250; x < 1500; x += 6) expect(offCoast(x, laneOf(0)), `at ${x}`).toBeGreaterThan(28);
   });
 
   it('has nothing growing in the water', () => {

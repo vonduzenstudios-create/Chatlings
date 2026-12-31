@@ -353,7 +353,8 @@ export function makeWorld(seed = 7): World {
     // The trade post stands in the water at one end of the beach.
     for (const dx of [-1.33, 0, 1.33]) {
       const at = x + dx + row * 0.66, z = shoreAt(at) + 1.5 + row * 1.9;
-      if (!onQuay(at, z, 1.2)) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
+      // Where the coast turns away, a float would lie on the sand.
+      if (!onQuay(at, z, 1.2) && sandHeight(at, z + CAST) < -0.6) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
     }
   }
 
