@@ -362,7 +362,7 @@ export const RECIPES: Record<ModelId, Recipe> = {
   pack_table: { build: Trade.packTable },
 
   bus: { build: V.bus, tints: () => ({ primary: 0xf0b63a }) },
-  tour_bus: { build: V.tourBus, tints: (r) => ({ primary: r.pick([0xd9483b, 0x2f8f93, 0xf0913a]), secondary: 0xf2bd3e }) },
+  express_car: { build: V.expressCar, tints: (r) => ({ primary: r.pick([0xd9483b, 0x2f8f93, 0xf0913a]), secondary: 0xf2bd3e }) },
   car: { build: V.car, variants: 3, tints: painted },
   tram: { build: V.tram, tints: () => ({ primary: 0x2f8f93, accent: 0xf2bd3e }) },
   train_engine: { build: V.trainEngine, tints: () => ({ primary: 0xc8452f }) },

@@ -13,7 +13,7 @@ import { BUS_STOPS, FLEET, ROW, STATION, type BusStopId } from './roads';
 import { busAt, DRIVES, planReturn, planTrip } from './trips';
 
 const stops = Object.keys(BUS_STOPS) as BusStopId[];
-const BUS = MODELS.tour_bus;
+const BUS = MODELS.express_car;
 
 describe.each(stops)('the express to %s', (stop) => {
   it('are there in time, keep a fair speed and end up where they started', () => {

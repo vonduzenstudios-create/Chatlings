@@ -76,11 +76,14 @@ export const LINES_TO = Object.fromEntries((Object.keys(BUS_STOPS) as BusStopId[
 export const TRACKS: readonly (readonly Vec3[])[] = (() => {
   const out: Vec3[][] = [], known: Curve[] = [];
   for (const line of Object.values(LINES_TO)) {
-    let piece: Vec3[] = [];
+    let piece: Vec3[] = [], before = false;
     const n = Math.ceil(line.length / 6);
     for (let i = 0; i <= n; i++) {
       const p = line.at((line.length * i) / n), there = known.some((k) => { const q = k.nearest(p.x, p.z, 0.5); return q && Math.abs(q.y - p.y) < 0.6; });
+      // It begins and ends on the track that is there already.
+      if (there && before) { piece = [p]; continue; }
       piece.push(p);
+      before = there;
       if (there) { if (piece.length > 1) out.push(piece); piece = [p]; }
     }
     if (piece.length > 1) out.push(piece);

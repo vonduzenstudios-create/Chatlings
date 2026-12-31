@@ -407,7 +407,7 @@ export const MODELS = {
   // Vehicles. They face +z and their wheels turn as they move.
   bus: { w: 2.8, d: 7, h: 2.8, solid: false, anchors: { door: [{ x: -1.9, y: 0, z: 2.2 }] } },
   /** Open on top, for the buses to events out of town. Upstairs are six rows of four. `door` is where people get on and off. */
-  tour_bus: { w: 2.7, d: 8.6, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
+  express_car: { w: 2.7, d: 10.3, h: 4.1, solid: false, anchors: { door: [{ x: -1.95, y: 0, z: 2.9 }], seat: [2.7, 1.55, 0.4, -0.75, -1.9, -3.05].flatMap((z) => [-0.9, 0.9, -0.38, 0.38].map((x) => ({ x, y: 3.0, z }))) } },
   car: { w: 1.7, d: 3.6, h: 1.6, solid: false },
   tram: { w: 2.2, d: 6.6, h: 4.5, solid: false },
   train_engine: { w: 2.4, d: 7.2, h: 3.6, solid: false },

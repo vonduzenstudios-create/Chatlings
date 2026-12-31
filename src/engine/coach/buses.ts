@@ -35,8 +35,8 @@ export const timingOf = (stop: BusStopId) => ({ ...BUS_TIMING, ...FAR_WALK[stop]
 const HASTE = 1.7, RUN = 5.2;
 /** Whoever is short of time sprints, but no faster than this. */
 const SPRINT = 7.6;
-const SEATS = MODELS.tour_bus.anchors.seat;
-const DOOR = MODELS.tour_bus.anchors.door[0];
+const SEATS = MODELS.express_car.anchors.seat;
+const DOOR = MODELS.express_car.anchors.door[0];
 export const ON_BUS = 'On the express';
 
 /** A point on a bus, in the world. */

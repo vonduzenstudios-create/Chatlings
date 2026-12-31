@@ -109,7 +109,7 @@ function speckOf(id: ModelId): THREE.BufferGeometry {
   let n = 0, own = 0;
   for (let i = 0; i < at.count; i++) if (at.getY(i) > h * 0.4) { mean.r += color.getX(i); mean.g += color.getY(i); mean.b += color.getZ(i); own += Number(mat.getX(i) === Slot.primary); n++; }
   const paint = id === 'snow_fir' ? { c: 0x9dbcc0 } : own ? primary() : { c: mean.multiplyScalar(1 / Math.max(1, n)).getHex() };
-  const shape = () => (needles ? s.lathe(0, 0, 0, [[r, h * 0.13], [0, h]], paint, { seg: 12, shade: [0.62, 1.05] }) : s.lathe(0, 0, 0, [[r * 0.35, h * 0.2], [r, h * 0.55], [r * 0.62, h * 0.88], [0, h]], paint, { seg: 14, smooth: true, shade: [0.55, 1.12] }));
+  const shape = () => (needles ? s.lathe(0, 0, 0, [[r, h * 0.13], [0, h]], paint, { seg: 12, shade: [0.75, 1.2] }) : s.lathe(0, 0, 0, [[r * 0.35, h * 0.2], [r, h * 0.55], [r * 0.62, h * 0.88], [0, h]], paint, { seg: 14, smooth: true, shade: [0.72, 1.3] }));
   if (SEASONAL.has(id)) s.moving(Motion.sway, [0, h * 0.2, 0], () => s.shedding([0, h * 0.5, 0], shape)); else shape();
   return s.build();
 }
