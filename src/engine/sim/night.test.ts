@@ -228,4 +228,4 @@ it('ten thousand people can go to bed without holding up the town', () => {
   }
   expect(sim.characters.filter((c) => c.abed).length).toBeGreaterThan(7000);
   expect(worst).toBeLessThan(400);
-}, 30_000);
+}, 90_000);

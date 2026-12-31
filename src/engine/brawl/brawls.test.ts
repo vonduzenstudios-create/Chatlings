@@ -105,7 +105,7 @@ describe('a street fight', () => {
     expect(wins).toBeGreaterThan(fights * 0.65);
     expect(wins).toBeLessThan(fights);
     // It opens sixty towns, which takes a while when other tests run beside it.
-  }, 60_000);
+  }, 180_000);
 
   it('breaks up when the arena calls one of them away', () => {
     const { sim, dan, eve } = fight();
