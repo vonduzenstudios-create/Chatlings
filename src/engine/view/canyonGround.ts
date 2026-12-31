@@ -5,7 +5,8 @@ import { roadAt } from '../sim/countryRoads';
 import { offCoast, sandAt } from '../sim/coast';
 import { groundHeight, noise, smooth } from '../sim/land';
 import { makeRng } from '../sim/rng';
-import { MADE, meadow } from './terrain';
+import { CANYON_GROUND } from './groundTile';
+import { MADE, meadow } from './groundColors';
 
 /**
  * The ground of So Long Canyon. A grid of squares would make steps of its cliffs, so this one is laid along them: rows from the west to the east,
@@ -20,9 +21,9 @@ const BANDS = ['#74403a', '#8a4634', '#a04b36', '#b8573a', '#e4b488', '#c2603c',
 const SAND = [C('#dd9a62'), C('#e8ad75'), C('#cd8651')], SCRUB = C('#a9a05c'), BANK = [C('#e9c795'), C('#d9b07b')], WET = C('#8d6b4c'), BED = C('#4b6a5c'), VARNISH = C('#5b332f');
 
 /** Points from the edge to the end of the land. There is a road in the east. */
-const WEST = 142, EAST = 62;
-/** How far this ground reaches: the arm in the north and the foot in the south-west lie on it as well. */
-const ON = sheet('canyon'), REACH = { x0: ON.x(-1376), z0: ON.z(-924), z1: ON.z(218) };
+const WEST = 60, EAST = 62;
+/** How far this ground reaches. The mainland's tiles go on from there. */
+const ON = sheet('canyon'), REACH = CANYON_GROUND;
 
 type P = [number, number, number];
 const HERE = new THREE.Color();

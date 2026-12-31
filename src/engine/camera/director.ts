@@ -24,7 +24,7 @@ import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
-import { viewIn } from '../view/sky';
+import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
 import { openingPart, openingRig, type OpeningPart } from './openings';
@@ -144,7 +144,7 @@ const DASH_TITLE_FOR = 2.8;
 const LAST_BLOW = 1.4;
 
 class Operator {
-  readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, 900);
+  readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, FARTHEST);
   readonly pose: Pose = { eye: new THREE.Vector3(0, 60, 120), at: new THREE.Vector3(), fov: 40, up: new THREE.Vector3(0, 1, 0) };
   shot: Shot | null = null;
   number = 0;

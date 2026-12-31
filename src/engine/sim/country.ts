@@ -126,6 +126,12 @@ function onMap(map: Float32Array, x: number, z: number): number {
 export const toSea = (x: number, z: number) => onMap(WATER.sea, x, z);
 export const toFresh = (x: number, z: number) => onMap(WATER.fresh, x, z);
 
+/** A coarse map of which water is fresh: 0 out at sea, 1 on rivers and lakes, and a little of both where a river runs out. For the shaders. */
+export function freshWater(): { x0: number; z0: number; w: number; d: number; cell: number; share: Float32Array } {
+  const { x0, z0, W: w, D: d, sea, fresh } = WATER;
+  return { x0, z0, w, d, cell: WIDE, share: sea.map((s, n) => clamp((s - fresh[n]) / 90 + 0.1)) };
+}
+
 // --- Peaks -------------------------------------------------------------------
 
 /** Places that keep the ground they were built on: a circle, and how far it takes from there to the open country. */

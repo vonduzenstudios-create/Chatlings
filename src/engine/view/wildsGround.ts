@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { BiomeId } from '../../shared';
 import { noise, smooth } from '../sim/land';
 import { gridGround, type Ground } from './gridGround';
-import { MADE } from './terrain';
+import { MADE } from './groundColors';
 import * as land from '../wilds/land';
 import { biomeAt, CAMP, GLADES, HORNS, VOLCANO, WILDS, wildsShoreAt } from '../wilds/land';
 

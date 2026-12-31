@@ -25,7 +25,7 @@ import { SeaView } from './sea';
 import { FightLight } from './fightLight';
 import { ProjectsView } from './projects';
 import { omenOf, Sky } from './sky';
-import { dressGround, makeTerrain, type Terrain } from './terrain';
+import { dressGround, groundHeight, makeTerrain, type Terrain } from './terrain';
 import { Traffic } from './traffic';
 import { afloat, basinWater } from './water';
 import { seatAt } from '../fair/rides';
@@ -311,6 +311,9 @@ export class Stage {
       renderer.setViewport(r.left - box.left, y, r.width, r.height);
       renderer.setScissor(r.left - box.left, y, r.width, r.height);
       camera.aspect = r.width / r.height;
+      // From up in the air nothing is close, and then land that is kilometres away can be drawn more exactly.
+      const { x, y: up, z } = camera.position;
+      camera.near = Math.min(3, Math.max(0.3, (up - Math.max(0, groundHeight(x, z)) - 12) * 0.05));
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       this.sky.follow(camera);

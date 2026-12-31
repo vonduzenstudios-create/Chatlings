@@ -58,6 +58,8 @@ const SIDES = 14, ENOUGH = 4;
 /** Two places are neighbours if they are this many metres apart. */
 const NEIGHBOURS = [90, 700];
 /** The subject has to be nearer than this share of how far one can see, or the haze would swallow it. */
+/** Nothing further away than this makes a good picture of a place, however clear the air is. */
+const WIDEST = 780;
 const THROUGH_HAZE = 0.7;
 
 /** A shot as a course: where it is and what it looks at, from 0 at the start to 1 at the end. */
@@ -118,7 +120,7 @@ export class Vistas {
       if (eye.y < groundHeight(eye.x, eye.z) + ABOVE || !openAir(this.blockers, eye, ROOM)) return false;
       // Flying across, it only comes into view on the way.
       if (across && k < 0.7) continue;
-      if (eye.distanceTo(at) > view * highAir(eye.y) * THROUGH_HAZE || !overTheHills(eye, aim)) return false;
+      if (eye.distanceTo(at) > Math.min(WIDEST, view * highAir(eye.y) * THROUGH_HAZE) || !overTheHills(eye, aim)) return false;
       const far = Math.hypot(x - eye.x, z - eye.z) || 1, aside = Math.min(14, reach * 0.5) / far;
       if (![0, 1, -1].every((side) => clearView(others, eye, { x: x + (z - eye.z) * aside * side, y: aim.y, z: z - (x - eye.x) * aside * side }))) return false;
     }
