@@ -9,6 +9,8 @@ import { CANYON } from '../canyon/land';
 import { STADIUM } from '../run/stadium';
 import { ISLAND } from '../arena/island';
 import { ROYALE } from '../arena/royale/land';
+import { fromLine } from './curve';
+import { makeWorld } from './world';
 
 /** Where the big events are held, and how far each reaches from its middle. */
 const VENUES: Record<string, { x: number; z: number }> = {
@@ -26,4 +28,12 @@ it('never puts two places for events next to each other', () => {
     if (far < 250) gaps.push(`${a} and ${b} are only ${far.toFixed()} m apart`);
   }
   expect(gaps).toEqual([]);
+});
+
+it('lets no tree grow in the middle of a path', () => {
+  const { placements, tracks } = makeWorld(), trees = placements.filter((p) => p.model.startsWith('tree_')), inTheWay: string[] = [];
+  for (const { points } of tracks) for (let i = 1; i < points.length; i++) for (const t of trees) {
+    if (Math.abs(points[i].x - t.x) + Math.abs(points[i].z - t.z) < 60 && fromLine(t, points[i - 1], points[i]) < 1) inTheWay.push(`${t.model} at ${t.x.toFixed()}, ${t.z.toFixed()}`);
+  }
+  expect(inTheWay).toEqual([]);
 });

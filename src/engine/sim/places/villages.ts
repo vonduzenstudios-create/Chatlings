@@ -2,6 +2,7 @@ import { MODELS, type ModelId } from '../../../models/catalogue';
 import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { RIDE } from '../../games/triathlon/course';
 import { offCoast, shoreAt } from '../coast';
+import { Curve } from '../curve';
 import { groundHeight } from '../land';
 import { RAIL } from '../rail';
 import type { BuildPlace, Builder } from './kit';
@@ -28,12 +29,16 @@ function market(b: Builder, plot: Plot, gate: number, side: 1 | -1) {
   return { front };
 }
 
+/** The footpath from the station near Barleywick to the road. */
+export const TO_BARLEYWICK = [[572, -10], [548, -6], [524, -3], [511, 1.6]] as const;
+const FROM_STATION = new Curve(TO_BARLEYWICK.map(([x, z]) => ({ x, y: 0, z })));
+
 /** Trees and bushes round about, along the roads through open country. */
 function roadside(b: Builder, plot: Plot, x0: number, x1: number, trees: readonly ModelId[]) {
   const { r } = b;
   for (let i = 0; i < 70; i++) {
     const x = plot.x + x0 + (x1 - x0) * r(), z = plot.z - 33 + r() * 40, big = r() < 0.6;
-    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || RIDE.nearest(x, z, 4) || onPlot(x, z, 2) || offCoast(x, z) > -10) continue;
+    if (RAIL.nearest(x, z, 7) || busRoadAt(x, z, ROADSIDE + 1.8) || RIDE.nearest(x, z, 4) || FROM_STATION.nearest(x, z, big ? 4 : 2) || onPlot(x, z, 2) || offCoast(x, z) > -10) continue;
     b.put(big ? trees[Math.floor(r() * trees.length)] : (['bush', 'grass_tuft', 'flowers', 'rock'] as const)[Math.floor(r() * 4)], x, z, { y: groundHeight(x, z) + 0.05, yaw: r() * 6.3, scale: big ? 0.9 + r() * 0.7 : 0.8 + r() * 0.5 });
   }
 }
