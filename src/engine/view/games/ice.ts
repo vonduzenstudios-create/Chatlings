@@ -2,16 +2,15 @@ import * as THREE from 'three';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { BOLT_SPEED, CRACKS_FOR, GIVES_WAY, holeAt, ICE_DEPTH, ICE_TOP, iceField, type IceFacts, type IceField } from '../../games/ice/field';
-import { CROWN, round, ROWS, STANDS } from '../../sim/crown';
+import { CROWN, round } from '../../sim/crown';
 import { makeRng } from '../../sim/rng';
-import { arcSeats } from '../../sim/seats';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
 
 /**
  * The lake of the Frozen Crown on screen. All year it is one sheet of ice. For a game a hole opens in it, full of floes that turn
- * from white to dark as they weaken, crack, and break into pieces. Afterwards it freezes over again. Its stands are full by then.
+ * from white to dark as they weaken, crack, and break into pieces. Afterwards it freezes over again.
  */
 
 const WATER = CROWN.water;
@@ -43,7 +42,6 @@ export class IceView implements GameView {
   private hole = { value: 0 };
   private lights = { value: 0 };
   private aurora: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private stands: number[];
   private left = 0;
   private excited = 0;
   private budget = 0;
@@ -83,7 +81,6 @@ export class IceView implements GameView {
     this.under.add(water, this.wall, this.ripples);
     this.aurora = new THREE.Mesh(curtain(), auroraMaterial());
     this.object.add(this.sheet, this.under, this.aurora);
-    this.stands = STANDS.map(({ from, to }, i) => audience.add(arcSeats({ x: CROWN.x, z: CROWN.z, r: ROWS.r + 0.45, y: CROWN.y + ROWS.y, rows: ROWS.rows, rise: ROWS.rise, deep: ROWS.deep, from, to, apart: 0.8 }), { full: 0.86, seed: 31 + i }));
   }
 
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
@@ -112,7 +109,7 @@ export class IceView implements GameView {
     this.wet(time, people);
   }
 
-  /** They come as soon as people can enter, and go wild whenever somebody falls in. */
+  /** The people in the stands go wild whenever somebody falls in. */
   private crowd(dt: number, game: GameStatus | null) {
     this.excited = Math.max(0, this.excited - dt * 0.35);
     if (game) {
@@ -120,10 +117,7 @@ export class IceView implements GameView {
       this.left = game.left;
     }
     const mood = !game ? 0.05 : game.stage === 'gathering' ? 0.2 : game.stage === 'won' ? 1 : Math.min(1, 0.25 + this.excited * 0.7 + (game.part === 'bolt' ? 0.4 : 0));
-    for (const stand of this.stands) {
-      this.audience.fill(stand, game ? 1 : 0);
-      this.audience.cheer(stand, mood);
-    }
+    this.audience.cheer('crown', mood);
   }
 
   private burst(x: number, y: number, z: number, time: number, colors: THREE.Color[], size: number) {

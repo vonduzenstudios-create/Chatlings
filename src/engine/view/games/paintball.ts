@@ -5,9 +5,8 @@ import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { baseOf, blocksNear, FORT, PARK, TEAMS } from '../../games/paintball/field';
 import type { PaintballFacts } from '../../games/paintball/paintball';
-import { arcSeats, type Seat } from '../../sim/seats';
-import { CHIMNEYS, isOpen, STRETCHES } from '../../sim/places/splatter';
-import { CHIMNEY, WALK } from '../../../models/world/paintWorks';
+import { CHIMNEYS } from '../../sim/places/splatter';
+import { CHIMNEY } from '../../../models/world/paintWorks';
 import type { Audience } from '../audience';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
@@ -44,11 +43,9 @@ export class PaintballView implements GameView {
   private size = new THREE.Vector3();
   private way = new THREE.Vector3();
   /** The supporters of each team have a fifth of the walkway to themselves. */
-  private stands: number[];
   private smoked = 0;
 
   constructor(private audience: Audience) {
-    this.stands = TEAMS.map(({ color }, i) => audience.add(seatsOf(i), { full: 0.82, colors: [color], seed: i + 1 }));
     const many = (g: THREE.BufferGeometry, m: THREE.Material, room: number) => {
       const mesh = new THREE.InstancedMesh(g, m, room);
       mesh.setColorAt(0, COLORS[0]);
@@ -100,7 +97,7 @@ export class PaintballView implements GameView {
   /** Each fifth of the crowd is there for one team. With fewer teams, the others like whatever happens. */
   private supporters({ stage, part, facts: f }: GameStatus, time: number) {
     const facts = f as PaintballFacts | null;
-    this.stands.forEach((stand, team) => {
+    TEAMS.forEach((_, team) => {
       let mood = stage === 'gathering' ? 0.2 : part === 'fight' ? 0.22 : 0.45;
       if (facts && facts.winner !== null) mood = facts.winner === team ? 1 : 0.5;
       else if (facts && part === 'fight') {
@@ -108,7 +105,7 @@ export class PaintballView implements GameView {
         if (plays && !facts.teams[team]) mood = 0.04;
         for (const { by, at } of facts.splats) if (time - at < 2.5 && (!plays || this.teams.get(by) === team)) mood += 0.2;
       }
-      this.audience.cheer(stand, mood);
+      this.audience.cheer('paintworks', mood, team);
     });
   }
 
@@ -215,7 +212,6 @@ export class PaintballView implements GameView {
 
   private setUp(on: boolean) {
     this.shown = this.object.visible = on;
-    for (const stand of this.stands) this.audience.fill(stand, on ? 1 : 0);
     // Washed away for the next round.
     this.balls.count = this.splats.count = this.next = 0;
     this.flying = [];
@@ -263,14 +259,4 @@ function base(color: THREE.Color): THREE.Group {
   cloth.castShadow = true;
   g.add(labels, cloth, banner, disc);
   return g;
-}
-
-/** Where the supporters of one team stand, on the walkway round the field. */
-function seatsOf(team: number): Seat[] {
-  const each = STRETCHES / TEAMS.length, step = (Math.PI * 2) / STRETCHES, seats: Seat[] = [];
-  for (let i = team * each; i < (team + 1) * each; i++) {
-    if (isOpen((i + 0.5) * step)) continue;
-    seats.push(...arcSeats({ x: PARK.x, z: PARK.z, r: WALK.out - WALK.first, y: WALK.y + 0.12, rows: WALK.rows, rise: WALK.rise, deep: WALK.deep, from: i * step, to: (i + 1) * step }));
-  }
-  return seats;
 }
