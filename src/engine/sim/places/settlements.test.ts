@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LINES_TO } from '../../coach/express';
 import { MODELS, type ModelId } from '../../../models/catalogue';
+import { TEACHES, type Activity } from '../../../shared';
 import { livesOut } from '../character';
 import { DOORS, settlementOfDoor, SETTLEMENTS } from '../country';
 import { ROADS, ROADSIDE } from '../countryRoads';
@@ -82,6 +83,21 @@ describe('the small towns', () => {
       }
     }
     expect(did.size).toBeGreaterThan(15);
+  });
+
+  // Saves from before the small towns were there have people in the middle of taming or riding who live out there now.
+  it.each(Object.keys(TEACHES) as Activity[])('keep their residents out there after a restart, even those who were busy with: %s', (activity) => {
+    for (let seed = 1; seed < 4; seed++) {
+      const old = new Sim({ residents: 150, seed }), sim = new Sim({ residents: 150, seed: seed + 50 });
+      old.hear({ userId: 'a', name: 'Ann', color: null, command: 'birth' });
+      sim.restore(new Map(old.characters.map((c) => { const { key, data } = old.save(c.id); return [key, { ...JSON.parse(JSON.stringify(data)), activity, ordered: false, asleep: false }]; })));
+      for (const c of sim.characters.filter(livesOut)) expect(['work', 'hangout', 'home'], c.name).toContain(c.activity);
+      for (let t = 0; t < 60; t += 0.5) sim.tick(0.5);
+      for (const c of sim.characters.filter(livesOut)) {
+        const s = SETTLEMENTS[settlementOfDoor(c.home)!];
+        expect(Math.hypot(c.x - s.x, c.z - s.z), `${c.name} ${sim.describe(c)}`).toBeLessThan(s.r + 70);
+      }
+    }
   });
 
   it('are still home to the players who moved there after the town was restarted', () => {
