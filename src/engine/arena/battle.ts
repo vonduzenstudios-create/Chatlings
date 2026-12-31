@@ -13,7 +13,7 @@ import { turnTo } from '../sim/turn';
 import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
 import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
 import { describeFighter, findSpots, greeting, type Spot } from './report';
-import { circleAt, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
+import { circleAt, firstStorm, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
 import { Bouts } from './bouts';
 import { clearing, groundsAt, venueOf, type Venue, type Wild } from './venues';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
@@ -519,10 +519,11 @@ export class Arena {
     this.crossesAt = crossing ? time + crossing.arrives : Infinity;
     this.outAt = time + (crossing ? crossing.arrives + crossing.seconds : JUMPS.first + JUMPS.spread + 0.6);
     const radius = venue.landsWithin(field, n);
-    const roomy = venue.apart?.(n) ?? Math.min(4, radius / Math.sqrt(n));
-    this.round = 0;
+    const roomy = venue.apart?.(field, n) ?? Math.min(4, radius / Math.sqrt(n));
     this.bouts = venue.duels ? new Bouts(random, field, n) : null;
-    this.storm = venue.storm && nextStorm(random, { ...field, r: field.r + 5 }, time + this.takes.drop, 0, venue.storm);
+    this.storm = null;
+    this.round = 0;
+    if (venue.storm) ({ storm: this.storm, round: this.round } = firstStorm(random, field, time + this.takes.drop, venue.storm));
     this.flights = [];
     this.supplies = [];
     for (const { kind, x, z, yaw } of venue.weapons(random, field, n)) this.supply(kind, x, z, yaw, 0);
@@ -536,13 +537,13 @@ export class Arena {
       // The one that the camera waits for lands where it can see them coming.
       const open = venue.wild && c.id === this.star, inTheOpen = (reach: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => this.ground.isClear(c.x + Math.sin(k * 0.785) * reach, c.z + Math.cos(k * 0.785) * reach, 0.6));
       if (this.bouts) Object.assign(c, this.bouts.cornerOf(f));
-      else for (let tries = 0; tries < (venue.wild ? 60 : 12); tries++) {
+      else for (let tries = 0; tries < (open ? 600 : venue.wild ? 60 : 12); tries++) {
         const a = random() * Math.PI * 2, d = Math.sqrt(between(random, 0.04, 1)) * radius;
         const to = venue.landing?.(random, field) ?? { x: field.x + Math.sin(a) * d, z: field.z + Math.cos(a) * d };
         c.x = to.x;
         c.z = to.z;
         f.cell = this.ground.cellOf(c.x, c.z);
-        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, venue.wild ? roomy * 0.95 ** tries : roomy) && (!open || (inTheOpen(7) && inTheOpen(14)))) break;
+        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, venue.wild ? roomy * 0.95 ** tries : roomy) && (!open || (inTheOpen(7) && inTheOpen(14) && venue.wild!.bare(c, tries < 300 ? 9 : tries < 500 ? 7 : 4)))) break;
       }
       this.stands(f);
       // From the hatch, or as near to it as they can glide from.
@@ -704,6 +705,8 @@ export class Arena {
   private safeFor(f: Fighter, time: number): Circle {
     const s = this.storm;
     if (!s) return this.field;
+    // The first sweep is only for show. Nobody walks out to meet it.
+    if (this.round < 0) return s.to;
     // Careful people leave for the next circle early, bold ones at the last moment.
     const { c } = f, { wild } = this.venue, crow = gap(s.to, c) - s.to.r;
     const way = wild && crow > 0 ? Math.max(crow, wild.metres(c, s.to) - s.to.r * 0.9) : crow;

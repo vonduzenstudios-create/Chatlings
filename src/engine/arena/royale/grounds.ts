@@ -1,7 +1,8 @@
+import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { Rng } from '../../sim/rng';
 import type { Circle } from '../storm';
 import type { Grounds, Lying, Wild } from '../venues';
-import { biomeAt, BIOME_NAMES, CELL, ROYALE, royaleHeight, ROYALE_SHORE, royaleShoreAt, SIDE } from './land';
+import { biomeAt, BIOME_NAMES, CELL, PEAK, ROYALE, royaleHeight, ROYALE_SHORE, royaleShoreAt, SIDE } from './land';
 import { RoyalePlan } from './plan';
 import { Trail, WALK } from './walk';
 
@@ -81,6 +82,7 @@ export const ROYALE_WILD: Wild = {
     return WALK.detour(from, to) ?? to;
   },
   metres(from, to) { const far = trailTo(to).from(from); return Number.isFinite(far) ? far : gap(from, to) * 1.3; },
+  bare: (at, room) => TALL.every((t) => gap(t, at) > t.r + room),
   nameOf: (at) => BIOME_NAMES[biomeAt(at.x, at.z)],
 };
 
@@ -109,26 +111,45 @@ export const ROYALE_FIELD: Circle = (() => {
   return { x, z, r: gap(furthest(), { x, z }) + CELL };
 })();
 
-/** All of the island, however few they are. */
-export function royaleField(): Circle {
+const inside = (c: Circle) => LAND.filter((at) => gap(at, c) < c.r);
+const MOUNTAIN = { x: ROYALE.x + PEAK.x, z: ROYALE.z + PEAK.z };
+
+/** The fewer they are, the smaller the part of the island that they come down on, so that they find each other soon. From about 360 on it is all of it. */
+export const royaleRadius = (entered: number) => Math.min(ROYALE_FIELD.r, 60 + 20 * Math.sqrt(entered));
+
+/** Where a battle begins: another part of the island each time, with the mountain in it, and as much open land as possible. */
+export function royaleField(random: Rng, entered: number): Circle {
   // Which ways are known has a small say in which way people go, so every battle starts without any.
   trails.clear();
-  return { ...ROYALE_FIELD };
+  const r = royaleRadius(entered), far = ROYALE_FIELD.r - r;
+  let best: Circle = { ...ROYALE_FIELD, r }, score = -1;
+  for (let i = 0; i < 40 && far > 0; i++) {
+    // Round the mountain, or round the middle of the island, whichever leaves less to choose from.
+    const about = r * 0.9 < far ? MOUNTAIN : ROYALE_FIELD, a = random() * Math.PI * 2, d = Math.sqrt(random()) * Math.min(r * 0.9, far), c = { x: about.x + Math.sin(a) * d, z: about.z + Math.cos(a) * d, r };
+    if (gap(c, MOUNTAIN) > r * 0.9 || gap(c, ROYALE_FIELD) > far) continue;
+    const open = openness({ ...c, r: r * 0.99 });
+    if (open > score) { best = c; score = open; }
+  }
+  return best;
 }
 
 /** Metres that people keep from each other when they come down: three quarters of the side of the square that everybody would get if the land were shared out. */
-export const royaleApart = (entered: number) => 0.75 * CELL * Math.sqrt(LAND.length / entered);
+export const royaleApart = (field: Circle, entered: number) => 0.75 * CELL * Math.sqrt(inside(field).length / entered);
 
-/** Where somebody comes down: anywhere at all. */
-export function royaleLanding(random: Rng): Spot {
-  for (;;) {
+/** Where somebody comes down: anywhere on it at all. */
+export function royaleLanding(random: Rng, field: Circle): Spot {
+  for (let tries = 0; tries < 2000; tries++) {
     const at = LAND[Math.floor(random() * LAND.length)], x = at.x + (random() - 0.5) * CELL, z = at.z + (random() - 0.5) * CELL;
-    if (royaleHeight(x, z) > 0.15 && PLAN.isClear(x, z, 0.7)) return { x, z };
+    if (gap({ x, z }, field) < field.r && royaleHeight(x, z) > 0.15 && PLAN.isClear(x, z, 0.7)) return { x, z };
   }
+  return { x: field.x, z: field.z };
 }
 
-/** Heaps of weapons on the island. */
-const HEAPS = 320;
+/** Everything that would be in the way of a camera close to the ground. */
+const TALL = PLAN.placements.map(({ model, x, z, scale = 1 }) => { const { w, d, h } = MODELS[model as ModelId]; return { x, z, h: h * scale, r: (Math.max(w, d) * scale) / 2 }; }).filter(({ h }) => h > 0.45);
+
+/** Heaps of weapons on the whole island, and squares of land to each. */
+const HEAPS = 320, HEAP_FOR = 50;
 
 /** Racks at the camps, and heaps all over the place, but never so close that everybody has one at once. */
 export function royaleWeapons(random: Rng, field: Circle, entered: number): Lying[] {
@@ -137,6 +158,7 @@ export function royaleWeapons(random: Rng, field: Circle, entered: number): Lyin
     const a = 2.1 * k + c.x, x = c.x + Math.sin(a) * 4.6, z = c.z + Math.cos(a) * 4.6;
     if (PLAN.isClear(x, z, 0.8)) out.push({ kind: 'rack', x, z, yaw: a + Math.PI });
   }
-  for (let k = 0; k < HEAPS; k++) out.push({ kind: 'pile', ...royaleLanding(random), yaw: random() * 7 });
+  const heaps = Math.min(HEAPS, Math.max(entered * 0.4, inside(field).length / HEAP_FOR));
+  for (let k = 0; k < heaps; k++) out.push({ kind: 'pile', ...royaleLanding(random, field), yaw: random() * 7 });
   return out;
 }

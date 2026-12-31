@@ -126,14 +126,17 @@ function lookUp(s: Surroundings, id: number, radius: number, mark: { x: number; 
   const ground = mark ? groundHeight(star.x, star.z) : star.y;
   // Look for a clear view of where they stand, not of where they are in the air.
   const standing = { ...s, people: s.people.map((p) => (p.id === id ? { ...p, x: star.x, z: star.z, y: ground, speed: 0 } : p)) };
-  const angle = bestAngle(standing, [id], radius, -0.5, { face: 1.6 }) ?? bestAngle(standing, [id], radius, 1.5, { face: 1.6 }) ?? star.yaw;
+  // From low down, or over whatever grows there.
+  let angle: number | null = null, lift = 0;
+  for (lift of [-0.5, 1.5, 4, 7]) if ((angle = bestAngle(standing, [id], radius, lift, { face: 1.6 })) !== null) break;
+  const from = angle ?? star.yaw;
   const goal = new THREE.Vector3();
   return {
     move(t, _dt, out) {
       const p = s.people[id];
       const r = radius - Math.min(1, t / 4) * 0.8;
-      out.eye.set(star.x + Math.sin(angle) * r, 0, star.z + Math.cos(angle) * r);
-      out.eye.y = Math.max(groundHeight(out.eye.x, out.eye.z) + 0.6, ground + 0.75);
+      out.eye.set(star.x + Math.sin(from) * r, 0, star.z + Math.cos(from) * r);
+      out.eye.y = Math.max(groundHeight(out.eye.x, out.eye.z) + 0.6, ground + 1.25 + lift);
       goal.set(p.x, p.y + 1.25, p.z);
       // Never quite straight up, where the picture would spin.
       out.at.set(goal.x, Math.min(goal.y, ground + r * 5), goal.z);

@@ -5,9 +5,9 @@ import { makeRng } from '../../sim/rng';
 import { Sim } from '../../sim/sim';
 import { ARENA_TIMING } from '../battle';
 import { ISLAND } from '../island';
-import { nextStorm, type Circle } from '../storm';
+import { circleAt, firstStorm, nextStorm, type Circle } from '../storm';
 import { VENUES } from '../venues';
-import { openness, overLand, royaleApart, royaleField, royaleLanding, royaleWeapons, ROYALE_FIELD, ROYALE_GROUNDS, ROYALE_WILD } from './grounds';
+import { openness, overLand, royaleApart, royaleField, royaleLanding, royaleRadius, royaleWeapons, ROYALE_FIELD, ROYALE_GROUNDS, ROYALE_WILD } from './grounds';
 import { BIOMES, biomeAt, BIOME_NAMES, PEAK, ROYALE, royaleHeight } from './land';
 import { Trail, WALK } from './walk';
 
@@ -66,9 +66,13 @@ describe('Last Laugh Island', () => {
   it('drops people and weapons on open ground, however many there are', () => {
     const random = makeRng(5);
     for (const n of [2, 60, 1000, 10000]) {
-      const field = royaleField();
+      const field = royaleField(random, n);
+      expect(field.r).toBe(royaleRadius(n));
+      // All of it is within reach of the storm, and the mountain is there every time.
+      expect(gap(field, ROYALE_FIELD) + field.r).toBeLessThan(ROYALE_FIELD.r + 0.001);
+      expect(gap(field, { x: ROYALE.x + PEAK.x, z: ROYALE.z + PEAK.z })).toBeLessThan(field.r);
       for (let k = 0; k < 200; k++) {
-        const at = royaleLanding(random);
+        const at = royaleLanding(random, field);
         expect(gap(at, field)).toBeLessThan(field.r);
         expect(ROYALE_GROUNDS.isClear(at.x, at.z, 0.6)).toBe(true);
         expect(royaleHeight(at.x, at.z)).toBeGreaterThan(-0.2);
@@ -80,18 +84,30 @@ describe('Last Laugh Island', () => {
   });
 
   it('has time for its storm, wherever that goes, before the next event', () => {
-    for (let seed = 1; seed <= 40; seed++) {
+    for (const n of [16, 5000]) for (let seed = 1; seed <= 40; seed++) {
       const random = makeRng(seed), { takes, storm } = VENUES.royale;
-      let circle: Circle = { ...ROYALE_FIELD, r: ROYALE_FIELD.r + 5 }, time = takes.lift + takes.drop;
-      for (let round = 0; circle.r > 0; round++) { const next = nextStorm(random, circle, time, round, storm); circle = next.to; time = next.closedAt; }
-      expect(time + ARENA_TIMING.won, `seed ${seed}`).toBeLessThan(EVENT_TIMING.every - EVENT_TIMING.gathers);
+      let { storm: next, round } = firstStorm(random, royaleField(random, n), takes.lift + takes.drop, storm);
+      while (next.to.r > 0) next = nextStorm(random, next.to, next.closedAt, ++round, storm);
+      // With few people it is all over much sooner.
+      expect(next.closedAt + ARENA_TIMING.won, `seed ${seed}`).toBeLessThan(n < 100 ? 200 : EVENT_TIMING.every - EVENT_TIMING.gathers);
+    }
+  });
+
+  it('has its storm round the whole island at first, and closing in as soon as they fight', () => {
+    const random = makeRng(9);
+    for (const n of [2, 70, 300, 5000]) {
+      const field = royaleField(random, n), { storm } = firstStorm(random, field, 100, VENUES.royale.storm), at = circleAt(storm, 100);
+      for (const h of ROYALE_WILD.haunts) expect(gap(h, at)).toBeLessThan(at.r + 1);
+      expect(storm.closesAt - 100).toBeLessThanOrEqual(3);
+      // A few seconds later it is at the edge of the field, however small that is.
+      expect(circleAt(storm, 115).r).toBeLessThan(Math.max(field.r + 6, ROYALE_FIELD.r - 25));
     }
   });
 
   it('ends its battles on open ground', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const random = makeRng(seed);
-      let circle: Circle = royaleField(), last = circle;
+      let circle: Circle = royaleField(random, 200), last = circle;
       for (let round = 0; circle.r > 0; round++) { last = circle; circle = nextStorm(random, circle, 0, round, VENUES.royale.storm).to; }
       expect(openness(last), `seed ${seed}`).toBeGreaterThan(0.6);
     }
@@ -125,19 +141,22 @@ function battle(n: number, seed: number) {
 }
 
 describe('battle royale', () => {
-  it.each([[2, 1], [60, 2], [600, 3]])('spreads %i players out over the whole island', (n, seed) => {
+  it.each([[2, 1], [60, 2], [600, 3]])('spreads %i players out over the field, and lands one where a camera can see them', (n, seed) => {
     const sim = new Sim({ seed, residents: 20 }), say = (i: number, command: CommandName) => sim.hear({ userId: `id-${i}`, name: `v${i}`, color: null, command });
     for (let i = 0; i < n; i++) { say(i, 'birth'); say(i, 'arena'); }
     sim.tick(EVENT_TIMING.first + 0.1 - sim.time);
     while (sim.arena.phase === 'lift-off') sim.tick(0.1);
     const down = sim.characters.flatMap((c) => (c.arena?.stage === 'dropping' ? [c.arena.to] : []));
     expect(down.length).toBe(sim.arena.entered);
+    const { field, mark } = sim.arena, room = royaleApart(field, down.length) * 0.5;
     // Hardly anybody has somebody else close by, for as many as there are.
-    const lonely = down.filter((a) => down.every((b) => a === b || gap(a, b) > royaleApart(down.length) * 0.5));
+    const lonely = down.filter((a) => down.every((b) => a === b || gap(a, b) > room));
     expect(lonely.length / down.length).toBeGreaterThan(0.95);
-    // On every side of the mountain, and some of them far out.
-    expect(new Set(down.map((a) => Math.floor(((Math.atan2(a.x - ROYALE.x, a.z - ROYALE.z) + Math.PI) / (Math.PI * 2)) * 4))).size).toBe(4);
-    expect(down.filter((a) => gap(a, ROYALE) > 200).length / down.length).toBeGreaterThan(0.45);
+    // On nearly every side of its middle, for some of it is cliffs, and most of them far out.
+    expect(new Set(down.map((a) => Math.floor(((Math.atan2(a.x - field.x, a.z - field.z) + Math.PI) / (Math.PI * 2)) * 4))).size).toBeGreaterThan(2);
+    expect(down.filter((a) => gap(a, field) > field.r * 0.6).length / down.length).toBeGreaterThan(0.45);
+    // The camera waits 6 metres away, close to the ground.
+    expect(ROYALE_WILD.bare(mark!, 6)).toBe(true);
   });
 
   it.each([[14, 1], [200, 2]])('with %i players: they look for each other first, and it still ends in time', (n, seed) => {
