@@ -54,7 +54,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   forge: 'The forge', crowfield: 'The Harvest Cathedral', splatter: 'The Paint Works', pit: 'The Titans\u2019 Pit',
   guesthouse: 'The guest house', bridge: 'The footbridge', island: 'Gull Island', watchtower: 'The watchtower', library: 'The library', skytower: 'The sky tower',
   park: 'Whirligig Pier',
-  busstation: 'The bus station', green: 'Gramophone Green',
+  busstation: 'The express station', green: 'Gramophone Green',
   cablecar: 'The cable car', crown: 'The Frozen Crown',
   cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End', cookoff: 'The Gorgon\u2019s Kitchen', canyon: 'So Long Canyon',

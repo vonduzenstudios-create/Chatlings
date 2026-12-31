@@ -438,7 +438,7 @@ class MusicalChairs implements Game {
       p.held = undefined;
       p.speed = 0;
       p.pose = 'plop';
-      p.doing = this.result ? 'waiting for the bus home from musical chairs' : 'watching the rest of musical chairs';
+      p.doing = this.result ? 'waiting for the train home from musical chairs' : 'watching the rest of musical chairs';
       this.watching.push({ p, to, up: 0 });
       f.landed = true;
     }
