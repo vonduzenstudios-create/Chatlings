@@ -10,14 +10,13 @@ import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { Sim } from '../sim';
 import { theWorld } from '../world';
-import { waysTo } from '../paths';
+import { waysFrom } from '../paths';
 import { flocksOf } from './flocks';
 import { villages } from './settlements';
 
 const world = theWorld(), all = villages(), houses = all.flatMap((v) => v.houses.map((h) => ({ ...h, village: v })));
 /** Metres on foot, or by train, from the square to every point of every path. */
-const from = new Float32Array(world.nodes.length).fill(Infinity);
-waysTo(world.nodes, world.spots.square[0].node, from);
+const from = waysFrom(world.nodes, world.spots.square[0].node);
 const title = (v: { id: number; name: string | null }) => v.name ?? `settlement ${v.id}`;
 
 describe('the small towns', () => {

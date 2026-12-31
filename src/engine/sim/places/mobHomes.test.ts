@@ -4,12 +4,12 @@ import { GLADE, inWilds } from '../../wilds/land';
 import { roadAt } from '../countryRoads';
 import { groundHeight } from '../land';
 import { landscapeAt } from '../landscapes';
-import { waysTo } from '../paths';
+import { waysFrom } from '../paths';
 import { onPlot } from '../plots';
 import { RAIL } from '../rail';
 import { makeWorld } from '../world';
 
-const world = makeWorld(), { length } = waysTo(world.nodes, world.spots.square[0].node), off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const world = makeWorld(), length = waysFrom(world.nodes, world.spots.square[0].node), off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const mainland = world.glades.filter((g) => !g.isle && !inWilds(g.x, g.z)), found = mainland.filter((g) => !g.place);
 
 describe('the homes of magic creatures', () => {

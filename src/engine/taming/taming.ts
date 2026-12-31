@@ -43,7 +43,14 @@ const LOOKS_UP = 0.17;
 /** How often a kind turns up in its landscape, by grade. */
 const TURNS_UP = [5, 3.4, 1.7, 0.45, 0];
 /** A trip of so many metres halves the odds that somebody goes there, and twice as many leave only a ninth. From the town almost everything is further than from the last glade. */
-const FAR = 450;
+const FAR = 600;
+/**
+ * Nobody goes further than this for the first creatures after an order, nor from one place to the next, unless there is nothing nearer.
+ * In metres on foot. A ride counts as the walk that people could have made in that time. 700 takes between two and seven minutes.
+ */
+const FURTHEST = { first: 700, next: 1500 } as const;
+/** When everything is further away than that, what is up to this many times as far as the nearest will do. */
+const NOT_MUCH_FURTHER = 1.4;
 /** Most people would rather stay on this side of the sea. */
 const OVERSEAS = 0.4;
 /** Below this the odds never fall, by grade, so that anyone may be lucky. */
@@ -56,7 +63,7 @@ const STAYS_WITH_THEM = [0.16, 0.09, 0.08, 0.1, 1];
 /** What the rangers pay for a creature that has been befriended and counted, by grade, next to a Common one. */
 const WORTH = [1, 1.2, 2, 5, 15];
 /** Counts the time since their last try, so waiting costs nobody anything. */
-const PAY = { perMinute: 6.5, forMastery: 11, most: 6, least: 0.7, lootPerMinute: 0.08 };
+const PAY = { perMinute: 5, forMastery: 9, most: 5, least: 0.7, lootPerMinute: 0.08 };
 /** Extra practice for winning one over, in minutes. */
 const LESSON = 0.4;
 
@@ -161,6 +168,8 @@ export interface Host {
   readonly glades: readonly Glade[];
   /** How far somebody would have to go to a glade, in metres on foot. */
   trip(c: Character, glade: Glade): number;
+  /** Whether there is a place left at the edge of a glade that nobody has claimed. */
+  hasRoom(glade: Glade): boolean;
   /** How many have a place in a landscape, or are on their way to it. */
   crowd(biome: BiomeId): number;
   skill(c: Character, s: Skill): number;
@@ -198,7 +207,7 @@ export class Wilds {
 
   /** Where somebody goes next: mostly where they have not made friends with everybody yet, where there is room, not too far away, and never twice in a row to the same landscape. */
   gladeFor(c: Character, last?: Glade): Glade {
-    const { r, host } = this, has = new Set(c.mobs.map((m) => m.kind)), open = host.glades.filter((g) => host.isle || !g.isle);
+    const { r, host } = this, has = new Set(c.mobs.map((m) => m.kind)), open = this.withinReach(c, last);
     const legends = new Set(this.beasts.filter((b) => gradeOf(b.kind) === 4 && !has.has(b.kind)).map((b) => b.glade)), many = new Map<Glade, number>();
     for (const t of this.people) many.set(t.glade, (many.get(t.glade) ?? 0) + 1);
     /** How much somebody likes a glade, next to others in the same landscape. */
@@ -210,6 +219,16 @@ export class Wilds {
       return [id, ((1 + kinds) * (here.some((g) => legends.has(g)) ? 4 : 1) * (id === last?.biome ? 0.05 : 1) * Math.min(1, best) ** 0.5) / (1 + host.crowd(id) / 40)] as const;
     }));
     return pickWeighted(r, open.filter((g) => g.biome === biome).map((g) => [g, likes.get(g)!] as const));
+  }
+
+  /** The glades that somebody might go to next: those with room, and not at the other end of the land while there are nearer ones. */
+  private withinReach(c: Character, last?: Glade): Glade[] {
+    const { host } = this, all = host.glades.filter((g) => host.isle || !g.isle), roomy = all.filter((g) => host.hasRoom(g)), some = roomy.length ? roomy : all;
+    const far = new Map(some.map((g) => [g, host.trip(c, g)]));
+    // After a while with one kind of creature they want to see others.
+    const nearest = Math.min(...some.filter((g) => !c.taming || g.biome !== last?.biome).map((g) => far.get(g)!));
+    const most = Math.max(c.taming ? FURTHEST.next : FURTHEST.first, nearest * NOT_MUCH_FURTHER);
+    return some.filter((g) => far.get(g)! <= most);
   }
 
   /** Someone has arrived at their place at the edge of a glade. */

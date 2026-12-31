@@ -91,10 +91,15 @@ export class Standing {
   /** How many have claimed a spot at a place, or are on their way there. */
   total(place: Place) { return this.places[place].total; }
 
-  /** One of the best free spots of a place among some of them. When those are all taken, any other. */
+  /** Is any of these spots at a place free? */
+  hasRoom(place: Place, wanted: (s: Spot) => boolean) { return this.free(place, Infinity).some(wanted); }
+
+  /** One of the best free spots of a place among some of them. When those are all taken, the least crowded of a few, and never one of the others, which may be far away. */
   findWhere(place: Place, wanted: (s: Spot) => boolean, r: Rng): Spot {
     const free = this.free(place, Infinity).filter(wanted);
-    return free.length ? pick(r, free.slice(0, CHOICE)) : this.find([place], r);
+    if (free.length) return pick(r, free.slice(0, CHOICE));
+    const some = this.places[place].spots.filter(wanted);
+    return [pick(r, some), pick(r, some), pick(r, some)].reduce((a, b) => (this.on(a) <= this.on(b) ? a : b));
   }
 
   /** A spot in the first of these places that has one free. When all are full, the least crowded of a few. */

@@ -53,6 +53,20 @@ describe('taming', () => {
     for (const task of ['waiting', 'walking', 'creeping', 'offering']) expect(seen).toContain(task);
   });
 
+  it('gets everybody to their first creatures within minutes, also when many set out at once', () => {
+    for (const count of [40, 600]) {
+      const sim = new Sim({ residents: 0, seed: 5 }), there = new Map<Character, number>();
+      sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
+      const people = Array.from({ length: count }, (_, i) => { say(sim, `P${i}`, 'birth'); return say(sim, `P${i}`, 'tame')!; });
+      keepAwake(people);
+      const hurt = new Set<Character>();
+      while (sim.time < 540) { sim.tick(1); for (const c of people) { if (c.taming && !there.has(c)) there.set(c, sim.time); if (c.brawl || c.care) hurt.add(c); } }
+      const times = people.filter((c) => !hurt.has(c)).map((c) => there.get(c) ?? Infinity).sort((a, b) => a - b);
+      expect(times[times.length >> 1]).toBeLessThan(270);
+      expect(times.at(-1)).toBeLessThan(500);
+    }
+  });
+
   it('shows people different landscapes, each with creatures of its own', () => {
     const { sim, people: [c] } = wildsOf(1, 300);
     keepAwake([c]);
@@ -87,7 +101,7 @@ describe('taming', () => {
     }
     expect(out).toBeGreaterThan(2);
     expect(out).toBeLessThan(7);
-    expect(new Set(people.map((c) => c.taming?.glade.id)).size).toBeGreaterThan(12);
+    expect(new Set(people.map((c) => c.taming?.glade.id)).size).toBeGreaterThan(9);
     expect(people.filter((c) => (c.skills.Taming ?? 0) > 0 || c.progress.Taming).length).toBeGreaterThan(390);
     expect(people.filter((c) => c.mobs.length).length).toBeGreaterThan(100);
     // Everybody has a place of their own at the edge.
