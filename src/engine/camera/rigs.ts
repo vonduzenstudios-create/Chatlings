@@ -399,7 +399,7 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
   ],
   bullring: [
     // Up the lane to the giant on the gate, and over the sand from the seats.
-    { from: { eye: BULLS(-52, 12, -46), at: BULLS(-72, 13, -82) }, to: { eye: BULLS(-60, 8, -56), at: BULLS(-72, 15, -82) } },
+    { from: { eye: BULLS(-52, 17, -46), at: BULLS(-72, 12, -82) }, to: { eye: BULLS(-60, 13.5, -56), at: BULLS(-72, 13, -82) } },
     { from: { eye: BULLS(-96.6, 9, -112.2), at: BULLS(-78, 3, -98) }, to: { eye: BULLS(-91.3, 8, -118.4), at: BULLS(-76, 4, -94) } },
   ],
   whalebay: [

@@ -49,8 +49,8 @@ export class CableLine {
   readonly marks: Record<Way, { on: number; off: number }>;
   /** Seconds from one platform to the other. */
   readonly ride: Record<Way, number>;
-  private ahead: { x: number; z: number };
-  private right: { x: number; z: number };
+  readonly ahead: { x: number; z: number };
+  readonly right: { x: number; z: number };
   /** Where the cable is held up, and how high that is. */
   private holds: [t: number, y: number][];
   /** Seconds that it takes from the lower wheel to each quarter of a metre. */
@@ -134,6 +134,14 @@ export const LINES = {
   // High enough over the railway by the mine, which it crosses at about 330 metres.
   crown: new CableLine({ base: { x: 115, y: 0, z: -78 }, top: onWay(104, 0, CROWN.terrace), masts: [[32, 13], [122, 33], [212, 38], [296, 39], [384, 47], [470, 44], [560, 43], [650, 42], [740, 47.6]], cabins: 12 }),
   /** It goes over the railway and the peaks along the north coast to a bastion on the south side of the castle. */
-  cheese: new CableLine({ base: { x: 27, y: 0, z: -107 }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [[36, 13], [112, 25], [216, 26], [316, 27], [400, 36], [470, 50], [540, 44], [608, 60], [690, 56], [780, 47], [862, 71]], cabins: 16 }),
+  cheese: new CableLine({ base: { x: 27, y: 0, z: -107 }, top: { ...byHill(LANDING.s, LANDING.u), y: LANDING.y }, masts: [[36, 16], [112, 25], [216, 26], [316, 27], [400, 36], [470, 50], [540, 44], [608, 60], [690, 56], [780, 47], [862, 71]], cabins: 16 }),
 };
 export type LineId = keyof typeof LINES;
+
+/** Is a tree here in the way of the cabins, or of a camera that flies beside them? Not where they are high up. */
+export function underLift(x: number, z: number, room: number, ground: number): boolean {
+  return Object.values(LINES).some((line) => {
+    const { base, ahead, right, span } = line, dx = x - base.x, dz = z - base.z, t = dx * ahead.x + dz * ahead.z;
+    return t > -6 && t < span + 6 && Math.abs(dx * right.x + dz * right.z) < 9 + room && line.floorAt(t) - ground < 14;
+  });
+}

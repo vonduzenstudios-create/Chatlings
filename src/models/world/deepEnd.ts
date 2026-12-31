@@ -2,6 +2,9 @@ import { BAY, DEEP_END as D } from '../catalogue';
 import { C, Glow, lit, metal, type Paint } from '../kit/paint';
 import type { Sculpt, V2, V3 } from '../kit/sculpt';
 import { FOAM, FORECOURT, HINGE, POOL, RAMP, STAIRS, TOWER } from '../../engine/skate/pool';
+import { sheet } from '../../engine/sim/atlas';
+
+const ON = sheet('deepend');
 
 /**
  * The Deep End: a seaside pool from the days of striped bathing suits, drained and full of skateboards. The rim is a ring of 24
@@ -259,7 +262,7 @@ export function yard(s: Sculpt) {
   s.box(0, -4, deep / 2 + 0.2, w + 0.9, 4 + y - 0.45, deep + 0.5, TEAL, { bevel: 0.1 });
   for (let i = -6; i <= 6; i++) s.box(i * 8.3, y - 0.01, deep / 2, 0.14, 0.02, deep - 0.6, 0xc2b69d, { bevel: 0 });
   for (const z of [4.4, 8.8]) s.box(0, y - 0.01, z, w - 0.8, 0.02, 0.14, 0xc2b69d, { bevel: 0 });
-  const X = (x: number) => x - mid, Z = (z: number) => z - z0;
+  const X = (x: number) => ON.x(x) - mid, Z = (z: number) => ON.z(z) - z0;
   const quarter = (x: number, z: number, yaw: number, wide: number, c: number) => s.at(X(x), y, Z(z), () => {
     const curve: V2[] = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * 1.25; return [2.6 * (Math.sin(1.25) - Math.sin(a)) , 2.6 * (1 - Math.cos(a))] as const; });
     s.slab(0, 0, 0, [...curve, [-1.4, 1.78], [-1.4, 0]], wide, c, { bevel: 0.02 });
@@ -280,7 +283,7 @@ export function yard(s: Sculpt) {
     s.tube([[1.5, 1, 0], [1.55, 1.8, 0], [1.15, 1.95, 0], [1.05, 1.7, 0]], 0.06, BRASS, { seg: 6, smooth: 10 });
     for (const x of [-1, 1]) for (const z of [-0.5, 0.5]) s.ball(x, 0.12, z, 0.16, BRASS, { seg: 7 });
   }, { ry: 0.3 });
-  foamPool(s, X(FOAM.x), Z(FOAM.z));
+  foamPool(s, FOAM.x - mid, FOAM.z - z0);
 }
 
 /** Where the plughole spits people out. */

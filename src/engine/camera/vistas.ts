@@ -54,7 +54,7 @@ const ABOVE = 11, ROOM = 7;
 /** Sides to try, and how many good ones are enough to choose from. */
 const SIDES = 14, ENOUGH = 4;
 /** Two places are neighbours if they are this many metres apart. */
-const NEIGHBOURS = [90, 340];
+const NEIGHBOURS = [90, 700];
 /** The subject has to be nearer than this share of how far one can see, or the haze would swallow it. */
 const THROUGH_HAZE = 0.7;
 

@@ -11,11 +11,12 @@ import { onFarhaven, QUAY } from '../engine/sea/charts';
 import { carAt, TRAIN_CARS, trainAt, TRAINS } from '../engine/sim/transit';
 import { CROWN } from '../engine/sim/crown';
 import { sheet } from '../engine/sim/atlas';
+import { offCoast, sandAt } from '../engine/sim/coast';
 import { PLOTS } from '../engine/sim/plots';
 import { ORB, type Bout } from '../engine/taming/summons';
 import { CREAKS } from '../engine/sim/woodland';
 import { landAt } from '../engine/explore/continents';
-import { offCoast, REACH } from '../engine/sim/coast';
+import { REACH } from '../engine/sim/coast';
 import { inSquare, onPlatform, onStreet, PIER, SHORE_Z } from '../engine/sim/world';
 import type { Clip, ItemId, MobKind, Vec3 } from '../shared';
 import { ScrapyardSounds } from './scrapyard';
@@ -678,7 +679,6 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (y > 0.2 && deckAt(x, z) !== null) return 'wood';
   // Tiles, paving and planks round the pool of the Deep End.
   if (onPlot(PLOTS.deepend, x, z)) return 'stone';
-  if (z > 150) return 'grass';
   if (y > 0.4 && z > QUAY.z0 && (x > QUAY.x0 || onFarhaven(x))) return 'wood';
   if (onFarhaven(x)) return z > 43 ? 'sand' : 'grass';
   if (Math.abs(x - PIER.x) < PIER.halfWidth + 1.5 && z > PIER.z0) return 'wood';
@@ -686,7 +686,8 @@ export function groundUnder({ x, y = 0, z, aboard = null }: { x: number; y?: num
   if (onPlatform(x, z) || (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1)) return 'wood';
   const track = trackAt(x, z);
   if (track && Math.abs(track.u) < HALF) return 'dirt';
-  if (z > 41) return 'sand';
+  const off = offCoast(x, z);
+  if (off > -11.5 && off < 60 && sandAt(x, z) > 0.5) return 'sand';
   if (onPlot(PLOTS.mine, x, z)) return 'stone';
   if (onPlot(PLOTS.scrapyard, x, z) || onPlot(PLOTS.forge, x, z)) return 'dirt';
   return inSquare(x, z) || onStreet(x, z, 1.6) ? 'stone' : 'grass';

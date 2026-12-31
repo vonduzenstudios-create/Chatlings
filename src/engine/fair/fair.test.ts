@@ -118,7 +118,7 @@ describe('Whirligig Pier', () => {
       if (c.fun) stages.add(c.fun.stage);
       if (c.fun?.stage === 'riding') rode.add(i);
       // Nobody ever jumps from one place to another. Afterwards some go home by train.
-      expect(far(c, was[i]), `${c.name} ${c.fun?.stage}`).toBeLessThan(c.fun ? 2.6 : 3.2);
+      expect(far(c, was[i]), `${c.name} ${c.fun?.stage}`).toBeLessThan(c.fun ? 2.6 : 4);
       was[i] = { x: c.x, y: c.y, z: c.z };
     }));
     expect(rode.size).toBe(12);

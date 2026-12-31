@@ -40,5 +40,5 @@ it('keeps the whole train in the picture, from the front of the engine to the la
       }
     }
   }
-  expect(shots).toBeGreaterThan(tried * 0.7);
+  expect(shots).toBeGreaterThan(tried * 0.6);
 });

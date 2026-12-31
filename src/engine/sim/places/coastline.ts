@@ -3,6 +3,8 @@ import type { Placement } from '../../../shared';
 import { bridgeAt } from '../../bridges/plan';
 import { busRoadAt, ROADSIDE } from '../../coach/roads';
 import { RIDE } from '../../games/triathlon/course';
+import { BULL_LANE } from '../../games/bulls/herd';
+import { underLift } from '../../lift/line';
 import { trackAt, VERGE } from '../../run/track';
 import { sheet } from '../atlas';
 import { cheesiness, hillAt } from '../cheeseHill';
@@ -26,12 +28,19 @@ export function buildCoastline({ placements, tracks }: { placements: Placement[]
   const steep = (x: number, z: number) => Math.hypot(groundHeight(x + 1.5, z) - groundHeight(x - 1.5, z), groundHeight(x, z + 1.5) - groundHeight(x, z - 1.5)) / 3;
   const keep = (x: number, z: number, room: number) => { const k = key(x, z), list = taken.get(k); if (list) list.push({ x, z, room }); else taken.set(k, [{ x, z, room }]); };
   for (const p of placements) keep(p.x, p.z, Math.max(MODELS[p.model as ModelId].w, 1) * p.scale * 0.6);
+  // Every piece of every path, by the square of 40 metres in which it ends.
+  type Point = { x: number; z: number };
+  const ways = new Map<number, { a: Point; b: Point; half: number }[]>(), square = (x: number, z: number) => Math.floor(x / 40) * 10_000 + Math.floor(z / 40);
+  for (const { points, width } of tracks) points.slice(1).forEach((b, i) => { const k = square(b.x, b.z), piece = { a: points[i], b, half: width / 2 }; if (ways.has(k)) ways.get(k)!.push(piece); else ways.set(k, [piece]); });
   const isFree = (x: number, z: number, room: number) => {
-    if (onPlot(x, z, 7) || bridgeAt(x, z, 4 + room) || busRoadAt(x, z, ROADSIDE + 3 + room) || RIDE.nearest(x, z, 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
+    // Trees keep further away from places, where they would stand in front of the cameras.
+    if (onPlot(x, z, room > 1.2 ? 14 : 7) || BULL_LANE.nearest(x, z, 12 + room) || bridgeAt(x, z, 4 + room) || busRoadAt(x, z, ROADSIDE + 3 + room) || RIDE.nearest(x, z, 3 + room) || RAIL.nearest(x, z, 5 + room) || trackAt(x, z, VERGE + 2 + room) || crownAt(x, z) || cheesiness(x, z) > 0) return false;
+    if (room > 1.2 && underLift(x, z, room, groundHeight(x, z))) return false;
     const hill = hillAt(x, z);
     if (hill && hill.d < 34) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.get(key(x + i * 12, z + j * 12))?.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) return false;
-    return !tracks.some(({ points, width }) => points.some((p, i) => i > 0 && Math.abs(p.x - x) + Math.abs(p.z - z) < 40 && fromLine({ x, z }, points[i - 1], p) < width / 2 + 1.5 + room));
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (ways.get(square(x + i * 40, z + j * 40))?.some(({ a, b, half }) => Math.abs(b.x - x) + Math.abs(b.z - z) < 40 && fromLine({ x, z }, a, b) < half + 1.5 + room)) return false;
+    return true;
   };
   const put = (model: ModelId, x: number, z: number, room: number, scale: number, sunk = 0.05) => {
     // No palms in the river, where it runs out over a beach.

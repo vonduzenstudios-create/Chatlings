@@ -44,11 +44,12 @@ describe('events', () => {
     order({ do: 'stop' });
     live(150, () => !sim.schedule.open);
     expect(sim.schedule.open).toBeNull();
-    // Everybody gets home, and the next event can be called for at once.
+    // Everybody gets home while the next event is on, also from the far ends of the island. It can be called for at once.
     order({ do: 'event', id: 'derby' });
     live(120);
-    expect(sim.characters.filter((c) => c.game || c.arena)).toEqual([]);
     expect(sim.schedule.live?.def.id).toBe('derby');
+    live(120, () => !sim.characters.some((c) => c.game || c.arena));
+    expect(sim.characters.filter((c) => c.game || c.arena).map((c) => c.name)).toEqual([]);
     expect(errors).not.toHaveBeenCalled();
   });
 

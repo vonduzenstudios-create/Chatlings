@@ -22,6 +22,7 @@ import { BRIDGE, GUEST_HOUSE, STANDING } from './sites';
 import { flightTo, RAY_WAITING, raysOn, roundOn } from '../wilds/rays';
 import { HALTS, rideBetween, STOPS, TRAIN_PERIOD, TRAINS, type RailStop, type StopId } from './transit';
 import { makeRng, pick, type Rng } from './rng';
+import { underLift } from '../lift/line';
 import { CORNERS, CROSSINGS, nearestStreet, onStreet, PAVEMENT_WIDTH, ROAD_END_Z, STREETS, type Corner } from './streets';
 import { buildCheeseMountain } from './places/cheeseMountain';
 import { buildCoastline } from './places/coastline';
@@ -624,7 +625,7 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     put(model, x, z, { y: z > 28 ? 0 : groundHeight(x, z) + 0.05, yaw: r() * Math.PI * 2, scale });
     return true;
   };
-  const tree = (x: number, z: number, scale: number) => plant(r() < 0.55 ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale);
+  const tree = (x: number, z: number, scale: number) => !underLift(x, z, scale, 0) && plant(r() < 0.55 ? 'tree_pine' : 'tree_oak', x, z, 1.5 * scale, scale);
 
   // Where the buses turn round, beside their station.
   const onBusLane = (x: number, z: number, room: number) => STATION_LANE.some((lane) => lane.nearest(x, z, ROADSIDE - 0.6 + room));
