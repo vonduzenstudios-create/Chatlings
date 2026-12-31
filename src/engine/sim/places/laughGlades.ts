@@ -3,7 +3,7 @@ import { ROYALE_GROUNDS } from '../../arena/royale/grounds';
 import { Trail } from '../../arena/royale/walk';
 import { ISLE_GLADES } from '../../wilds/land';
 import { RAY_WAITING } from '../../wilds/rays';
-import { roundOf, standRound, type Tools } from './wilds';
+import { roundOf, settle, type Tools } from './wilds';
 
 /**
  * Where magic creatures live on Last Laugh Island while nobody fights there. The island stays just as the battle needs it: the
@@ -14,8 +14,8 @@ import { roundOf, standRound, type Tools } from './wilds';
 const PACE = 3;
 
 /** Gives the path node on the ice where the rays land. */
-export function buildLaughGlades({ node, link, spots }: Tools): number {
-  const { x0, x1, z0 } = RAY_WAITING.lake, on = (x: number, z: number) => node(x, z, royaleHeight(x, z) + 0.05);
+export function buildLaughGlades(tools: Tools): number {
+  const { node, link } = tools, { x0, x1, z0 } = RAY_WAITING.lake, on = (x: number, z: number) => node(x, z, royaleHeight(x, z) + 0.05);
   const start = { x: (x0 + x1) / 2, z: z0 }, landing = on(start.x, start.z);
   for (const g of ISLE_GLADES) {
     const round = roundOf(g, { node, link }), trail = new Trail(g);
@@ -32,7 +32,7 @@ export function buildLaughGlades({ node, link, spots }: Tools): number {
     }
     const k = (Math.round(Math.atan2(at.x - g.x, at.z - g.z) / (Math.PI / 4)) + 8) % 8;
     link(last, round[k]);
-    standRound(g, round, at, spots);
+    settle(tools, g, round, at);
   }
   return landing;
 }

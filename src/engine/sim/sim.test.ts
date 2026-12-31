@@ -104,7 +104,7 @@ describe('the town', () => {
         if (c.phase === 'doing' && c.spot) arrived.add(c.spot.place);
       }
     }
-    // Residents also go out to the Wilds, each to whichever landscape they like.
+    // Residents also go looking for magic creatures, each to whichever landscape they like.
     expect(BIOME_IDS.some((id) => arrived.delete(id))).toBe(true);
     for (const id of BIOME_IDS) arrived.delete(id);
     expect([...arrived].sort()).toEqual(places);

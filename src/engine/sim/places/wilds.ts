@@ -1,13 +1,12 @@
 import { downhill } from '../../arena/royale/land';
 import { MODELS, type ModelId } from '../../../models/catalogue';
 import type { BiomeId, Placement } from '../../../shared';
-import { CAMP, facing, type Glade, GLADES, OASIS, POOLS, roomAt, roundGlade, TRAILS, WILDS, biomeAt, VOLCANO, wildsHeight, wildsShoreAt } from '../../wilds/land';
-import { RAY_WAITING } from '../../wilds/rays';
+import { CAMP, facing, type Glade, GLADES, gladesOf, OASIS, POOLS, roomAt, roundGlade, TRAILS, WILDS, biomeAt, VOLCANO, wildsHeight, wildsShoreAt } from '../../wilds/land';
 import { groundHeight } from '../land';
 import { between, makeRng, pick } from '../rng';
 import type { Spot, Track, World } from '../world';
 
-/** The Wilds: the rangers' camp, the trails, the glades with room to stand round them, and everything that grows there. */
+/** The Wilds: the rangers' camp, the trails, the glades and everything that grows there. */
 
 export interface Tools {
   put(model: ModelId, x: number, z: number, more?: Partial<Placement>): void;
@@ -15,25 +14,25 @@ export interface Tools {
   link(a: number, b: number): void;
   tracks: Track[];
   spots: World['spots'];
+  /** Every glade that magic creatures live in. */
+  glades: Glade[];
 }
 
 const TAU = Math.PI * 2;
 
-/** Gives the path node where the rays land. */
-export function buildWilds(tools: Tools): number {
+export function buildWilds(tools: Tools) {
   // Luck of its own, so that it changes nothing in town.
   const r = makeRng(5);
   scenery((model, x, z, more) => tools.put(model, x, z, { yaw: 0, seed: Math.floor(r() * 1e6), ...more }));
-  return ways(tools);
+  ways(tools);
 }
 
-function ways({ node, link, tracks, spots }: Tools): number {
+function ways(tools: Tools) {
+  const { node, link, tracks } = tools;
   // A ring round the camp. The trails leave from the odd points of it.
   const ring = Array.from({ length: 12 }, (_, i) => node(CAMP.x + Math.sin((i / 12) * TAU) * CAMP.ring, CAMP.z + Math.cos((i / 12) * TAU) * CAMP.ring, CAMP.y));
   ring.forEach((n, i) => link(n, ring[(i + 1) % 12]));
   tracks.push({ points: Array.from({ length: 49 }, (_, i) => ({ x: CAMP.x + Math.sin((i / 48) * TAU) * CAMP.ring, y: CAMP.y, z: CAMP.z + Math.cos((i / 48) * TAU) * CAMP.ring })), width: 2.6 });
-  const { x0, x1, z1 } = RAY_WAITING.camp, landing = node((x0 + x1) / 2, z1 + 0.6, CAMP.y);
-  for (const i of [0, 1, 11]) link(landing, ring[i]);
 
   const rounds = GLADES.map((g) => roundOf(g, { node, link }));
   for (const { from, to, points } of TRAILS) {
@@ -44,8 +43,16 @@ function ways({ node, link, tracks, spots }: Tools): number {
     tracks.push({ points: points.map((p, i) => (i && i < points.length - 1 ? { ...p, y: wildsHeight(p.x, p.z) + 0.05 } : p)), width: 2.2 });
   }
 
-  for (const g of GLADES) standRound(g, rounds[g.id], CAMP, spots);
-  return landing;
+  // Matthew wants no island just for finding creatures. So this one has a single home, near the end of the bridge, like any other piece of wild country.
+  const [home] = gladesOf('mumblewood');
+  settle(tools, home, rounds[home.id], CAMP);
+}
+
+/** Creatures live here from now on. `round` is the path round it, and people arrive from `from`. */
+export function settle({ glades, spots }: Pick<Tools, 'glades' | 'spots'>, glade: Glade, round: readonly number[], from: { x: number; z: number }) {
+  const k = facing(glade, from), g = { ...glade, id: glades.length, node: round[k] };
+  glades.push(g);
+  standRound(g, round, from, spots);
 }
 
 /** Path nodes round a glade. */
@@ -56,7 +63,7 @@ export function roundOf(g: Glade, { node, link }: Pick<Tools, 'node' | 'link'>):
 }
 
 /** Room to stand round a glade, facing in. The best places are on the side where people arrive, with their friends beside them. */
-export function standRound(g: Glade, round: readonly number[], from: { x: number; z: number }, spots: World['spots']) {
+function standRound(g: Glade, round: readonly number[], from: { x: number; z: number }, spots: World['spots']) {
   const way = Math.atan2(from.x - g.x, from.z - g.z), here: (Spot & { off: number })[] = [];
   [13.2 * g.size, 13.2 * g.size + 1.3].forEach((d, row) => {
     const n = Math.floor((d * TAU) / 1.35);

@@ -94,7 +94,6 @@ const LINES: Record<LineId, Line> = {
       return { x: Math.max(p.x0 + 0.7, Math.min(p.x1 - 0.7, c.baseX + between(r, -1, 1))), y: p.y, z: HALTS[stop as RailStop].side < 0 ? p.z1 - 0.9 : p.z0 + 0.9 };
     },
   },
-  rays: byRay('rays', 'camp'),
   laugh: byRay('laugh', 'lake'),
 };
 const LINE_IDS = Object.keys(LINES) as LineId[];
@@ -140,10 +139,12 @@ export class Riders {
     c.queues = false;
     c.pace = 1;
     if (ride.phase === 'wait') this.wait(c, ride, dt, time);
-    if (ride.phase === 'board' && this.go(c, line.seat(c.id, time, ride.train, ride.seat), dt)) {
+    // Whoever has furthest to go runs, and jumps on at the last moment, because nobody catches up with a train that has left.
+    const { at, left } = line.now(time, ride.train), missed = ride.phase === 'board' && at !== ride.from, seat = ride.phase === 'board' ? line.seat(c.id, time, ride.train, ride.seat) : null;
+    if (seat && (this.go(c, seat, dt, Math.hypot(seat.x - c.baseX, seat.z - c.baseZ) / Math.max(0.3, left - 0.6)) || missed)) {
       ride.phase = 'aboard';
       // They get off one after another.
-      ride.at = time + line.now(time, ride.train).left + line.ride(ride.from, ride.to) + 0.3 + this.r() * 5;
+      ride.at = time + (missed ? 0 : left) + line.ride(ride.from, ride.to) + 0.3 + this.r() * 5;
     }
     if (ride.phase === 'aboard') {
       if (time < ride.at) this.carry(c, ride, time);
@@ -181,8 +182,8 @@ export class Riders {
   }
 
   /** Hurries towards a point. True once they are there. */
-  private go(c: Character, to: Vec3, dt: number): boolean {
-    const dx = to.x - c.baseX, dz = to.z - c.baseZ, d = Math.hypot(dx, dz), step = HURRY * dt;
+  private go(c: Character, to: Vec3, dt: number, atLeast = 0): boolean {
+    const dx = to.x - c.baseX, dz = to.z - c.baseZ, d = Math.hypot(dx, dz), step = Math.max(HURRY, atLeast) * dt;
     c.moving = d > step;
     if (d <= step) {
       [c.baseX, c.baseY, c.baseZ] = [to.x, to.y, to.z];

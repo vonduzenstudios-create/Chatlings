@@ -11,7 +11,7 @@ import { gradeColor } from './finds';
 import { groundHeight } from './terrain';
 
 /**
- * The creatures in the Wilds, and the mobs that people let out of their orbs.
+ * The magic creatures in wild country, and the mobs that people let out of their orbs.
  * The town says where the wild ones go. About a mob it only says who lets it out, when, and at whom: each page does the rest itself, and only near its cameras.
  */
 

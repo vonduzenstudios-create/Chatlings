@@ -524,8 +524,8 @@ export const SKY_RAY = {
   /** Benches, with y the seat, and inside the little house behind them, where the others are out of sight. */
   seats: [3.3, 1.9, 0.5, -0.9].flatMap((z) => [-0.5, 0.5, -1.2, 1.2, -1.9, 1.9].map((x) => ({ x, y: 2.55, z }))),
   howdah: { x: 0, y: 2.55, z: -3.6 },
-  /** How high they lie at the edge of town, at base camp and on the frozen lake of Last Laugh Island. They only flap above that. */
-  grounds: { roost: 0, camp: 7, lake: 7.2 },
+  /** How high they lie at the edge of town and on the frozen lake of Last Laugh Island. They only flap above that. */
+  grounds: { roost: 0, lake: 7.2 },
 } as const;
 
 /** Animals: height in metres, and the speeds in metres per second that match their walk and run at speed 1. */

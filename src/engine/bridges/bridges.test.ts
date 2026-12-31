@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HULLS } from '../../models/ships/hulls';
 import { MODELS } from '../../models/catalogue';
-import { BIOME_IDS, type Field } from '../../shared';
+import type { Field } from '../../shared';
 import { airshipAt, MOORED, OVER_SQUARE } from '../arena/airship';
 import { groundsAt } from '../arena/venues';
 import { FLIGHTS } from '../camera/aerials';
@@ -14,7 +14,7 @@ import { makeWorld } from '../sim/world';
 import { Ground } from '../brawl/ground';
 import { Traffic } from '../view/traffic';
 import { inWilds } from '../wilds/land';
-import { rayAt, rayPlace, roundOn } from '../wilds/rays';
+import { RAY_LINES, rayAt, rayPlace, roundOn } from '../wilds/rays';
 import { BRIDGE_PARTS } from './pieces';
 import { alongBridge, BRIDGE_LIST, bridgeAt, BRIDGES, CROWN, deckAt, onBridge, PIER, piersOf, ropeAt, throughArch, TOWER } from './plan';
 
@@ -75,11 +75,11 @@ describe('the ways over them', () => {
     expect(passes(path, 'gladiator')).toBe(true);
     for (let i = 1; i < path.length; i++) expect(world.nodes[path[i - 1]].links.some((l) => l.to === path[i] && !l.rail)).toBe(true);
   });
-  it('lead from the mainland to every glade in the Wilds, without a ray', () => {
-    const [near] = world.overWobbly;
-    for (const place of BIOME_IDS) for (const s of world.spots[place].filter((_, i) => i % 40 === 0)) {
-      if (!inWilds(s.x, s.z)) continue;
-      const path = lanes.path([{ node: near, cost: 0 }], s.node);
+  it('lead from the square to every home of magic creatures in the Wilds, all the way on foot', () => {
+    const homes = world.glades.filter((g) => inWilds(g.x, g.z));
+    expect(homes.length).toBeGreaterThan(0);
+    for (const { where: place, node } of homes) {
+      const path = lanes.path([{ node: square, cost: 0 }], node!);
       expect(passes(path, 'wobbly'), place).toBe(true);
       for (let i = 1; i < path.length; i++) expect(world.nodes[path[i - 1]].links.some((l) => l.to === path[i] && !l.rail)).toBe(true);
     }
@@ -144,7 +144,7 @@ describe('what goes past them', () => {
       for (const p of courseOf(leg, type, b).points) for (const k of [-0.5, 0, 0.5]) expect(bridgeAt(p.x + Math.sin(p.yaw) * k * HULLS[type].length, p.z + Math.cos(p.yaw) * k * HULLS[type].length, 8), `${type} ${leg}`).toBeNull();
   });
   it('flies high above them, or well to the side', () => {
-    for (const line of ['rays', 'laugh'] as const) for (let t = 0; t < roundOn(line); t += 0.5) {
+    for (const line of RAY_LINES) for (let t = 0; t < roundOn(line); t += 0.5) {
       const p = rayPlace(rayAt(t, 0, line).s, line);
       const on = bridgeAt(p.x, p.z, MODELS.sky_ray.w / 2 + 3);
       if (on) expect(p.y - on.bridge.deck(on.s)).toBeGreaterThan(TOWER.high + 12);

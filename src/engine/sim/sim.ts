@@ -23,7 +23,7 @@ import { Wilds } from '../taming/taming';
 import { CANYON } from '../canyon/land';
 import { groundHeight } from './land';
 import { bridgeAt } from '../bridges/plan';
-import { biomeAt, CAMP, EVERY_GLADE, inWilds, onLaughIsland } from '../wilds/land';
+import { biomeAt, CAMP, inWilds, onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
@@ -294,13 +294,15 @@ export class Sim {
       get time() { return sim.time; },
       get night() { return sim.night; },
       get isle() { return sim.isleOpen; },
+      glades: this.world.glades,
+      trip: (c, glade) => this.wayTo(c, glade.node!),
       crowd: (biome) => this.standing.total(biome),
       skill: (c, s) => this.skill(c, s),
       gain: (c, s, minutes) => this.gain(c, s, minutes),
       emit: (priority, kind, who, text) => this.emit(priority, kind, who, text),
       say: (who, text) => this.ticker.push({ priority: PRIORITY.big, names: [who], text }, this.time),
       moment: (c, caption, score, title) => this.moment({ kind: 'tame', score, subjects: [c.id], caption, title, place: this.placeOf(c) }),
-      find: (c, item) => this.find(c, item, `under a bush in ${c.taming?.glade.where ?? 'the Wilds'}`),
+      find: (c, item) => this.find(c, item, `under a bush in ${c.taming?.glade.where ?? 'the wild'}`),
     }, opts.seed ?? 1);
     this.packs = new Packs({
       get time() { return sim.time; },
@@ -744,21 +746,10 @@ export class Sim {
   }
 
   private setOut(c: Character, goal: number, end: Vec3 | null) {
-    c.via = this.overBridge(c, goal);
     this.route(c, goal, end);
     c.phase = 'going';
     c.hurry = this.packs.pace(c) * (c.activity === 'tame' ? EAGER : 1);
     c.inside = false;
-  }
-
-  /** To the Wilds and back, some walk over the Wobbly Bridge instead of taking a ray. Gives the end of it that they go to first. */
-  private overBridge(c: Character, goal: number): number | null {
-    const { x, z } = this.world.nodes[goal], here = inWilds(c.x, c.z);
-    // Whoever waits for a train or a ray stays with that, and those on Last Laugh Island are too far away.
-    if (here === inWilds(x, z) || c.ride || onLaughIsland(c.x, c.z) || onLaughIsland(x, z)) return null;
-    // Whoever was told to go there takes the quickest way.
-    if ((c.ordered && !here) || this.r() >= ON_FOOT) return null;
-    return this.world.overWobbly[here ? 1 : 0];
   }
 
   /** By the fire: a place to lie down or to rest for the homeless, and a seat for some of those who stay up. */
@@ -767,6 +758,9 @@ export class Sim {
     const free = this.freeAtCamp(!abed);
     return free.length ? pick(this.r, abed ? free.slice(0, 5) : free) : null;
   }
+
+  /** The home of magic creatures where they are, or are going. */
+  private gladeOf({ spot }: Character) { return spot?.glade === undefined ? undefined : this.world.glades[spot.glade]; }
 
   private findSpot(c: Character, activity: Activity): Spot {
     if (activity === 'chop') return this.woodland.findSpot(this.skill(c, 'Woodcutting'), c, this.standing, this.r, activityOf(this.schedule.open) === 'chop');
@@ -783,7 +777,7 @@ export class Sim {
     if (activity === 'sail') this.packs.address(c, true);
     // Not during the derby, or those who go would have an unfair advantage.
     if (activity === 'fish' && this.projects.has('footbridge') && activityOf(this.schedule.open) !== 'fish' && this.r() < TO_ISLAND) return this.standing.find(['island', 'beach'], this.r);
-    if (activity === 'tame') { const g = this.wilds.gladeFor(c, c.spot?.glade === undefined ? undefined : EVERY_GLADE[c.spot.glade]); return this.standing.findWhere(g.biome, (s) => s.glade === g.id, this.r); }
+    if (activity === 'tame') { const g = this.wilds.gladeFor(c, this.gladeOf(c)); return this.standing.findWhere(g.biome, (s) => s.glade === g.id, this.r); }
     const options: Record<Exclude<Activity, 'home' | 'chop' | 'ride'>, Place[]> = {
       pack: [c.pack ? (c.pack.to as Place) : 'depot'],
       // With goods to sell they pack those first. Without any they go along as guards.
@@ -883,8 +877,7 @@ export class Sim {
     // Part-way along a path, the character may also carry on to the node ahead.
     const ahead = c.route[0] && c.route[0].node >= 0 && c.route[0].node !== c.lastNode ? c.route[0].node : null;
     if (ahead !== null) starts.push({ node: ahead, cost: dist(nodes[ahead]) });
-    const first = c.via === null ? null : this.lanes.path(starts, c.via);
-    const path = first ? [...first, ...this.lanes.path([{ node: c.via!, cost: 0 }], goal).slice(1)] : this.lanes.path(starts, goal);
+    const path = this.lanes.path(starts, goal);
     if (path.length === 1 && end && ahead === null && this.brawls.ground.clear(c, end)) {
       c.route = [{ ...end, node: -1 }];
       return;
@@ -934,7 +927,6 @@ export class Sim {
         [c.baseX, c.baseY, c.baseZ] = [next.x, next.y, next.z];
         left -= d;
         if (next.node >= 0) c.lastNode = next.node;
-        if (next.node === c.via) c.via = null;
         c.route.shift();
         continue;
       }
@@ -1001,7 +993,6 @@ export class Sim {
       Object.assign(c, { x: exit.way[exit.way.length - 1].x, z: exit.way[exit.way.length - 1].z, lastNode: exit.ends[0] });
       c.route = [{ ...this.world.nodes[exit.ends[1]], node: exit.ends[1] }];
     }
-    c.via = null;
     if (node === null) c.route = off(way);
     else {
       this.route(c, node, way[0] ?? null);
@@ -1330,7 +1321,7 @@ export class Sim {
         break;
       case 'tame':
         this.drift(c, 'kind', 3 * minutes);
-        if (!c.taming) this.wilds.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading }, EVERY_GLADE[c.spot!.glade!]);
+        if (!c.taming) this.wilds.join(c, { x: c.baseX, z: c.baseZ, heading: c.spot!.heading }, this.gladeOf(c)!);
         if (this.wilds.isBusy(c)) return;
         // Then on to another landscape, with other creatures.
         if (this.time >= c.doingUntil && c.ordered) {
@@ -1733,7 +1724,7 @@ export class Sim {
   /** On their way over the rails, or about to be: no place to stop, because they only look out for trains before they step onto them. */
   private byRails(c: Character) { return c.route.length > 0 && !!RAIL.nearest(c.x, c.z, 5); }
 
-  /** In the middle of a turn at the scrapyard or in the Wilds, or a lap of the track, which nothing small should break off. */
+  /** In the middle of a turn at the scrapyard or with a wild creature, or a lap of the track, which nothing small should break off. */
   private isOccupied(c: Character) { return this.scrapyard.isBusy(c) || this.runningTrack.isBusy(c) || this.wilds.isBusy(c) || this.fair.isBusy(c) || this.skatepark.isBusy(c); }
 
   /** Out and about, awake, and not caught up in anything. */
@@ -1899,7 +1890,7 @@ export class Sim {
   private clearIsland(now: boolean) {
     for (const c of this.characters) {
       if (c.arena || c.game) continue;
-      const bound = c.spot?.glade !== undefined && EVERY_GLADE[c.spot.glade].isle;
+      const bound = this.gladeOf(c)?.isle;
       if (!now) { if (bound && !this.wilds.isBusy(c) && !c.asleep && !c.brawl) this.assign(c, c.activity, c.ordered); continue; }
       this.offIsland(c);
     }
@@ -1908,7 +1899,7 @@ export class Sim {
   /** Back to the roost with whoever is on Last Laugh Island, and on with something else, also for those who were on their way there. False if this person has nothing to do with it. */
   private offIsland(c: Character): boolean {
     const there = onLaughIsland(c.x, c.z) || c.ride?.line === 'laugh';
-    if (!there && (c.spot?.glade === undefined || !EVERY_GLADE[c.spot.glade].isle)) return false;
+    if (!there && !this.gladeOf(c)?.isle) return false;
     this.freeUp(c);
     if (there) { const { x, y, z } = this.world.nodes[this.world.stops.roost]; this.putAt(c, x, y, z, this.world.stops.roost); }
     this.resumeLife(c);
@@ -2161,7 +2152,7 @@ export class Sim {
     if (c.fun) return PLACE_NAMES.park;
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
-    const corner = c.spot?.glade === undefined ? undefined : EVERY_GLADE[c.spot.glade].title;
+    const corner = this.gladeOf(c)?.title;
     if (c.phase === 'doing' && c.spot && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
     const bridge = bridgeAt(c.x, c.z)?.bridge.id;
     if (bridge) return PLACE_NAMES[bridge];
@@ -2205,7 +2196,7 @@ export class Sim {
     if (lodging) return `${c.asleep || c.abed ? 'asleep' : 'resting'} ${c.lastNode === guestHouse ? 'at' : 'in'} ${lodging}`;
     if (c.asleep && c.inside) return 'asleep at home';
     if (c.asleep) return 'heading home to sleep';
-    if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'camp' ? 'to the Wilds' : c.ride.to === 'lake' ? 'to Last Laugh Island' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'camp' ? 'over the mountains' : c.ride.to === 'lake' ? 'over the sea' : 'back to town'}`;
+    if (c.ride && c.ride.line !== 'rail') return c.ride.phase === 'wait' ? `waiting for a sky ray ${c.ride.to === 'lake' ? 'to Last Laugh Island' : 'back to town'}` : `riding a sky ray ${c.ride.to === 'lake' ? 'over the sea' : 'back to town'}`;
     if (c.ride?.phase === 'wait') return `waiting for the train ${BY_TRAIN[c.ride.to as RailStop]}`;
     if (c.ride) return `riding the train ${BY_TRAIN[c.ride.to as RailStop]}`;
     if (c.social) return { chat: 'chatting with', argue: 'arguing with' }[c.social.kind] + ' ' + this.characters[c.social.other].name;
@@ -2306,7 +2297,7 @@ export class Sim {
       walkSpeed: 0, walked: 0, style: 'box', stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, via: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);
@@ -2512,15 +2503,12 @@ const LONG_LINE = 3;
 const TO_PARK = 0.12, ONCE_MORE = 0.45;
 /** The share who go for a walk to Arena Island by day, or stop on the bridge there, how many of the best places they choose from, and the share who go on from the bridge to the island. */
 const TO_BRIDGE = 0.24, VIEWS = 9, ONWARDS = 0.5;
-/** The share who go to the Wilds or come back from there over the bridge. */
-const ON_FOOT = 0.5;
-
-/** It is a long way to the Wilds, and nobody wants to miss anything there. */
+/** It is a long way out into the wild, and nobody wants to miss anything there. */
 const EAGER = 1.7;
 /** Where a train takes them, as the end of a sentence. */
 const BY_TRAIN: Record<RailStop, string> = { town: 'back to town', barley: 'out to Barleywick', mountain: 'up into the mountains', pool: 'out to the Deep End', salt: 'out to Saltmere' };
 /** Where people wait for trains and sky rays. */
-const STATIONS = { town: PLACE_NAMES.station, barley: 'Barleywick station', mountain: 'The mountain station', pool: 'The Deep End station', salt: 'Saltmere station', roost: PLACE_NAMES.roost, camp: PLACE_NAMES.basecamp, lake: 'The frozen lake, Last Laugh Island' };
+const STATIONS = { town: PLACE_NAMES.station, barley: 'Barleywick station', mountain: 'The mountain station', pool: 'The Deep End station', salt: 'Saltmere station', roost: PLACE_NAMES.roost, lake: 'The frozen lake, Last Laugh Island' };
 
 /** Asleep where everybody can see them. */
 export const sleepsRough = (c: Character) => c.abed && c.phase === 'doing' && !c.inside;

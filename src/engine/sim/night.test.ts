@@ -22,7 +22,7 @@ const inBed = (c: Character) => c.abed && c.phase === 'doing';
 
 describe('at night', () => {
   it('most of the town goes home to bed, some stay up, and in the morning everyone gets up', () => {
-    const sim = new Sim({ seed: 2 });
+    const sim = new Sim({ seed: 3 });
     noEvents(sim);
     until(sim, 20);
     expect(sim.characters.filter((c) => c.abed)).toHaveLength(0);

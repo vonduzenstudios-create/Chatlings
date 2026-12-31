@@ -176,7 +176,7 @@ export interface Character {
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */
   sneak: Sneaker | null;
-  /** Set while they are out in the Wilds for its creatures, which moves them about. */
+  /** Set while they are in a glade for its creatures, which moves them about. */
   taming: Tamer | null;
   /** The animals they have won over, oldest first. */
   mobs: Mob[];
@@ -195,8 +195,6 @@ export interface Character {
   care: Care | null;
   /** Set while they come back in front of the clinic, after they died in an event. */
   fallen: Fallen | null;
-  /** A path node to pass on the way, for those who don't take the shortest one. */
-  via: number | null;
   fightsWon: number;
   mobWins: number;
   mobLosses: number;

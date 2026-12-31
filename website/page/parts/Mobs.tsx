@@ -21,7 +21,7 @@ export function Mobs({ character: c }: { character: CharacterView }) {
           <span>{mobs.length ? 'They live in orbs, and come out by themselves to help at work, to fight giant beasts and to battle other mobs' : ''}</span>
         </div>
         {mobs.length === 0 ? (
-          <p>No mobs yet. Type <code>!tame</code> and {c.name} flies out to the Wilds to make friends with a magic creature. It then lives in an orb, and comes out to help at work, to fight giant beasts and to battle other mobs.</p>
+          <p>No mobs yet. Type <code>!tame</code> and {c.name} sets out into wild country to make friends with a magic creature. It then lives in an orb, and comes out to help at work, to fight giant beasts and to battle other mobs.</p>
         ) : (
           <ul class="orbs">
             {mobs.map(({ kind, name, look }) => {
