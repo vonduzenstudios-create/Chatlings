@@ -122,8 +122,6 @@ export class Stage {
     const beam = new THREE.Mesh(BEAM, beamMaterial());
     beam.visible = false;
     this.scene.add(beam);
-    // The graphics card can lose what was drawn on it, and nobody else has a copy.
-    canvas.addEventListener('webglcontextrestored', () => void this.photograph());
   }
 
   /** Takes the pictures of the trees for wide shots, in small steps so that everything else goes on. */

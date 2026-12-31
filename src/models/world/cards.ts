@@ -192,7 +192,7 @@ export class Cards {
     this.materials = { tall: make('tall'), small: make('small') };
   }
 
-  /** Photographs everything, one shape at a time. Can be done again if the graphics card has lost them. */
+  /** Photographs everything, one shape at a time. */
   *paint(renderer: THREE.WebGLRenderer, subjects: Iterable<Subject>): Generator<void> {
     const film = photographer(), copy = copier(), scene = new THREE.Scene(), flat = new THREE.Scene(), camera = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(this.corners as THREE.BufferGeometry, film);
     const page = new THREE.Mesh(this.corners, copy);
