@@ -136,6 +136,8 @@ const MOB_BATTLES = 0.75;
 const CITY_FOLK = 90;
 /** Where players can move to outside the city: small towns with a railway station. How many of them do, and how many share a house at most. */
 const COMMUTER_TOWNS = ['Saltmere', 'Barleywick'], MOVES_OUT = 0.2, SHARE_A_HOUSE = 3;
+/** What residents of the small towns do. Everything else needs a place in the city or in the wild. */
+const AT_HOME_OUT_THERE: ReadonlySet<Activity> = new Set(['work', 'hangout', 'home']);
 
 /** Of those without a home, this many take a bed once there is a guest house. The others like it by the fire. */
 const TAKES_A_BED = 0.7;
@@ -518,7 +520,7 @@ export class Sim {
   /** Finds a resident for a ship that is short of hands: somebody with nothing better to do, who can be there within so many seconds. */
   private volunteer(within: number, activity: 'sail' | 'explore'): boolean {
     const harbour = this.world.spots.harbour[0];
-    const free = this.characters.filter((c) => !c.userId && this.isFree(c) && !c.ordered && !c.abed && c.y < 2 && ['hangout', 'fish', 'work', 'train', 'ship'].includes(c.activity) && !this.isTakingPart(c)
+    const free = this.characters.filter((c) => !c.userId && !livesOut(c) && this.isFree(c) && !c.ordered && !c.abed && c.y < 2 && ['hangout', 'fish', 'work', 'train', 'ship'].includes(c.activity) && !this.isTakingPart(c)
       && Math.hypot(c.x - harbour.x, c.z - harbour.z) * 1.15 < within * c.walkSpeed);
     if (!free.length) return false;
     this.assign(pick(this.r, free), activity, false);
@@ -731,6 +733,8 @@ export class Sim {
   }
 
   private assign(c: Character, activity: Activity, ordered: boolean, abed = false, bunk: number | null = null) {
+    // Whoever lives in a small town has their work and their company there, whatever they were busy with before they moved out.
+    if (livesOut(c) && !AT_HOME_OUT_THERE.has(activity)) activity = 'hangout';
     c.abed = abed;
     // The guest house takes people in at any time of day.
     if (activity === 'home' && bunk === null && this.isGuest(c)) bunk = this.world.guestHouse;
