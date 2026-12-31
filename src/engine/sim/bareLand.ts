@@ -13,7 +13,6 @@ import { BUS_STOPS } from '../coach/roads';
 import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, STATIONS } from './railMarks';
 import { pitGround } from './titansPit';
-import { ENDS } from '../bridges/plan';
 
 /** The mainland as it was before anybody built a road or a railway over it. land.ts adds those, and everything else in the world. No three.js in here. */
 
@@ -49,7 +48,6 @@ const MINE = sheet('mine');
 /** The way into the stadium, the track through it and the foot of its tower. */
 export const STADIUM: Flat = { x0: 90, x1: 122, z0: -66, z1: 14, y: 0, edge: 5 };
 /** Level ground: the town, the forest, the shelf in the mountains with the station and the mine, and the lawn of the sky rays. */
-const HEADLAND = ENDS.wobbly.from;
 const STANDS: readonly Flat[] = Object.values(BUS_STOPS).filter((b) => !b.raised && b.stand.y === 0).map(({ stand: { x, end, z } }) => ({ x0: Math.min(x, end) - 6, x1: Math.max(x, end) + 6, z0: z - 5, z1: z + 5, y: 0, edge: 24 }));
 const FLATS: Flat[] = [
   // Round the stands of the express the hills run out gently, so that its trains can come down to the ground.
@@ -79,8 +77,6 @@ const FLATS: Flat[] = [
   ...FIELDS.map((n) => ({ x0: n.x - 20, x1: n.x + 20, z0: n.z - (n.side < 0 ? 21 : 15), z1: n.z + (n.side > 0 ? 21 : 15), y: n.y, edge: 40 })),
   // Where the trains of the express stand at the event places.
   ...STANDS,
-  // Where the bridge to the Wilds leaves, on top of its headland.
-  { x0: HEADLAND.x - 10, x1: HEADLAND.x + 10, z0: HEADLAND.z, z1: HEADLAND.z + 22, y: HEADLAND.y, edge: 24 },
 ];
 
 /** Peaks: where, how high, and how far they reach. */

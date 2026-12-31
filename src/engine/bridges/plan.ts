@@ -1,17 +1,16 @@
 import type { Vec3 } from '../../shared/layout';
 
 /**
- * The two long bridges to the islands: a stone one to Arena Island and one of rope and timber to the Wilds. Each runs straight from
- * one bank to the other. To move or stretch one, change its ends in `ENDS`: the shape, the paths, the pictures and the
- * cameras all follow. No three.js in here, and nothing of the land, which has to know where the bridges come down.
+ * The long stone bridge to Arena Island. It runs straight from one bank to the other. To move or stretch it, change its ends in
+ * `ENDS`: the shape, the paths, the pictures and the cameras all follow. No three.js in here, and nothing of the land, which has to
+ * know where the bridge comes down. Another bridge can be added to the lists.
  */
 
-export type BridgeId = 'gladiator' | 'wobbly';
+export type BridgeId = 'gladiator';
 
 /** Where the deck begins and ends, and the height that people walk on there. */
 export const ENDS: Record<BridgeId, { from: Vec3; to: Vec3 }> = {
   gladiator: { from: { x: 64, y: 0, z: 90 }, to: { x: -10, y: 1.5, z: 272 } },
-  wobbly: { from: { x: -58, y: 11, z: -3738 }, to: { x: -78, y: 8, z: -3938 } },
 };
 /** On Arena Island: the way from the bridge to the avenue, and up that to the gate of the Colosseum. */
 export const TO_COLOSSEUM: readonly { x: number; z: number }[] = [{ x: -12, z: 279 }, { x: -18, z: 286 }, { x: -28, z: 292 }, { x: -37, z: 295 }, { x: -40, z: 301 }, { x: -40, z: 308 }];
@@ -46,7 +45,6 @@ function straight(id: BridgeId, half: number, piece: number, bow: (length: numbe
 export const BRIDGES: Record<BridgeId, Bridge> = {
   /** Every piece is one arch, from the middle of a pier to the middle of the next, so there is an arch in the middle for the boats. */
   gladiator: straight('gladiator', 3.6, 21, (l) => Math.min(12, l * 0.056), true),
-  wobbly: straight('wobbly', 1.6, 18, (l) => -Math.min(9, l * 0.036)),
 };
 export const BRIDGE_LIST: readonly Bridge[] = Object.values(BRIDGES);
 
@@ -78,9 +76,9 @@ export function deckAt(x: number, z: number): number | null {
 }
 
 /** Level ground at both ends of a bridge: how far behind the end its middle is, how large it is, and how far it takes to meet the land. */
-const BANK: Record<BridgeId, { back: number; r: number; edge: number }> = { gladiator: { back: 3, r: 6, edge: 3.5 }, wobbly: { back: 6, r: 11, edge: 12 } };
-/** How far the ground stays below the deck, because walls stand on it, or because the deck hangs in the air. */
-const HEADROOM: Record<BridgeId, number> = { gladiator: 0.4, wobbly: 1.5 };
+const BANK: Record<BridgeId, { back: number; r: number; edge: number }> = { gladiator: { back: 3, r: 6, edge: 3.5 } };
+/** How far the ground stays below the deck, because walls stand on it. */
+const HEADROOM: Record<BridgeId, number> = { gladiator: 0.4 };
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /** The land near a bridge, for land that would be `h` high without it: level where people step on and off, and nowhere above the deck. */
@@ -110,15 +108,3 @@ export function throughArch(z: number): number {
 export const CROWN = 1.7;
 /** The towers of the gates at both ends stand this far along, and the arch between them is this wide and high. */
 export const GATE = { at: 4, half: 3.7, high: 6.4 };
-
-// --- The rope bridge --------------------------------------------------------
-
-/** The towers of the Wobbly Bridge: how far in from the ends they stand, half the way between their legs, and how high the ropes hang there. */
-export const TOWER = { at: 3, half: 2.5, high: 10.5 };
-/** Height of the big ropes above the deck in the middle of the bridge. */
-export const LOWEST = 1.5;
-/** Height of the big ropes, this far along, between the two towers. Behind those they go down to the ground, which is part of the tower. */
-export function ropeAt(b: Bridge, s: number): number {
-  const a = TOWER.at, e = b.length - TOWER.at, t = clamp((s - a) / (e - a)), low = b.deck(b.length / 2) + LOWEST, line = b.deck(a) + TOWER.high + (b.deck(e) - b.deck(a)) * t;
-  return line - 4 * ((b.deck(a) + b.deck(e)) / 2 + TOWER.high - low) * t * (1 - t);
-}

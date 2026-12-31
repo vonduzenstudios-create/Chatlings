@@ -17,8 +17,6 @@ const MADE_OF: Record<string, number> = {
   '#cdb98f': MADE.flags, '#d6c59d': MADE.flags, '#3d8a8c': MADE.setts, '#f6efdb': MADE.setts, '#eadcb6': MADE.setts, '#e08a6a': MADE.setts,
   '#b08d5f': MADE.soil, '#978d7c': MADE.soil, '#cfa851': MADE.soil, '#c79d4a': MADE.soil, '#8b6f52': MADE.wood, '#63493a': MADE.wood, '#b98f5f': MADE.wood,
   '#e2bd7c': MADE.sand, '#d0a563': MADE.sand, '#cfa765': MADE.sand, '#d9c08e': MADE.sand, '#c4a873': MADE.sand, '#86bf62': MADE.lawn, '#75ad54': MADE.lawn,
-  // The trails in the Wilds: see wildsGround.ts.
-  '#d2b277': MADE.soil, '#a9c9dc': MADE.sand, '#a98a74': MADE.soil, '#c9b26c': MADE.soil, '#fbe3b0': MADE.sand, '#cdbff2': MADE.soil,
   '#c5cace': MADE.plain, '#8f9499': MADE.plain, '#b8463c': MADE.plain, '#fbf7ea': MADE.plain, '#f2bb3f': MADE.plain, '#9aa6ad': MADE.plain, '#d9a441': MADE.plain, '#2f8f93': MADE.plain, '#a8483c': MADE.plain, '#d8ebe6': MADE.plain,
 };
 

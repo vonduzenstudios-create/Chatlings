@@ -5,7 +5,7 @@ import { bigger, coat, flame, glowing, INK, magic, mark, spike, stare } from './
 import { bird, F } from './rig';
 import { birdLegs, folded, neckTo, wings } from './shapes';
 
-/** The magic creatures of the Wilds that go on two legs. */
+/** The magic creatures that go on two legs. */
 
 const FACE = { eyes: F.eyes, head: F.head };
 

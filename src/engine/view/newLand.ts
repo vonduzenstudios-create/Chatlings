@@ -8,7 +8,7 @@ import { SEA_LEVEL } from '../sea/charts';
 import { noise, smooth } from '../sim/land';
 import { gridGroundInSteps, type Ground } from './gridGround';
 import { MADE } from './groundColors';
-import { DRESS, type Dress } from './wildsGround';
+import { DRESS, type Dress } from './dress';
 
 /**
  * The new continent that explorers are on their way to: its ground, everything on it, and the mist over the regions where

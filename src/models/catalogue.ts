@@ -1,5 +1,5 @@
 import type { AnimalKind, ModelInfo } from '../shared';
-import { BRIDGES, GATE, TOWER, type Bridge } from '../engine/bridges/plan';
+import { BRIDGES, GATE, type Bridge } from '../engine/bridges/plan';
 
 /** How many silly positions the clip `statue` has. */
 export const STATUES = 10;
@@ -221,7 +221,7 @@ export const MODELS = {
   log_long: { w: 4.5, d: 0.9, h: 0.8, solid: false },
   bush: { w: 1.5, d: 1.5, h: 1, solid: false },
   rock: { w: 2, d: 1.6, h: 1, solid: false },
-  /** The Wilds: crystals that hum, the giant that carries people there, the arch over the way to it, and where the rangers live. */
+  /** Wild country: crystals that hum, the giant that carries people there, the arch over the way to it, and where the rangers live. */
   crystal_spire: { w: 3.6, d: 3.6, h: 6, solid: false },
   sky_ray: { w: 26, d: 19, h: 6, solid: false },
   ray_arch: { w: 9, d: 1.6, h: 6.4, solid: false },
@@ -517,9 +517,6 @@ export const MODELS = {
   gladiator_piece: { w: 15.6, d: BRIDGES.gladiator.length / BRIDGES.gladiator.pieces + 5, h: Math.max(...tops(BRIDGES.gladiator)) + 2.6, solid: false },
   /** Its towers stand on both sides of the way, along x. */
   gladiator_gate: { w: GATE.half * 2 + 7, d: 4.6, h: GATE.high + 8.4, solid: false },
-  wobbly_piece: { w: 6, d: BRIDGES.wobbly.length / BRIDGES.wobbly.pieces, h: Math.max(...tops(BRIDGES.wobbly)) + TOWER.high, solid: false },
-  /** The bridge goes off at the front. Its ropes are tied to boulders behind it. */
-  wobbly_tower: { w: 10, d: 14, h: TOWER.high + 3.2, solid: false },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;
@@ -546,7 +543,7 @@ export const BEAST: { w: number; d: number; h: number; walkSpeed: number; clips:
   },
 };
 
-/** The giant rays that fly to the Wilds, seen from the middle of their belly: x to the left, z towards the nose. */
+/** The giant rays that fly to wild country, seen from the middle of their belly: x to the left, z towards the nose. */
 export const SKY_RAY = {
   /** Height of the boards on its back. */
   deck: 2.1,

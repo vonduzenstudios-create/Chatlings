@@ -76,7 +76,7 @@ const BEACHES: [x0: number, x1: number, z0: number, z1: number][] = [
   [-136, 134, 0, 130], [146, 268, 10, 110],
 ];
 const FADES = 24;
-/** Where the coast is just as it was drawn, without large bumps: in front of the town, and on the headland with the bridge to the Wilds. */
+/** Where the coast is just as it was drawn, without large bumps: in front of the town, and on the headland in the north. */
 const AS_DRAWN: [x0: number, x1: number, z0: number, z1: number][] = [[-330, 560, 0, 200], [-160, 60, -3800, -3640]];
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };

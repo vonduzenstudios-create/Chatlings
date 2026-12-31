@@ -19,7 +19,7 @@ import type { BiomeId, PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
 import { ELDER } from '../sim/places/forest';
 import { CAR_SPACING, carAt, TRAIN_CARS, trainAt } from '../sim/transit';
-import { CAMP, gladesOf } from '../wilds/land';
+import type { Glade } from '../wilds/land';
 import { rayAt, type RayLine, rayPlace, ROOST } from '../wilds/rays';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
@@ -290,18 +290,8 @@ const U = (along: number, y: number, across: number): Vec3 => ({ ...pitToWorld(a
 /** In So Long Canyon: metres to the east of the middle of the rope, up from the table land, and to the south. */
 const Y = (along: number, y: number, across: number): Vec3 => V(CANYON.x + along, CANYON.top + y, CANYON.z + across);
 
-/** Measured from the middle of base camp in the Wilds, and from where the rays lie down behind the town. */
-const B = (x: number, y: number, z: number): Vec3 => V(CAMP.x + x, CAMP.y + y, CAMP.z + z);
+/** Measured from where the rays lie down behind the town. */
 const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y, ROOST.z + z);
-/** Into each glade of a landscape: from the side of the camp, over the people there, and low among the creatures. */
-const gladeShots = (biome: BiomeId) => gladesOf(biome).flatMap(({ x, y, z }, i) => {
-  const way = Math.atan2(CAMP.x - x, CAMP.z - z), from = (turn: number, d: number, up: number): Vec3 => V(x + Math.sin(way + turn) * d, y + up, z + Math.cos(way + turn) * d), side = i % 2 ? 1 : -1;
-  return [
-    { from: { eye: from(0.35 * side, 27, 11), at: V(x, y, z) }, to: { eye: from(-0.1 * side, 19.5, 6.5), at: V(x, y + 0.6, z) } },
-    { from: { eye: from(1.5 * side, 11.5, 1.8), at: from(2.6 * side, 5, 0.8) }, to: { eye: from(1.05 * side, 11, 1.5), at: from(3 * side, 5, 0.8) } },
-  ];
-});
-
 /** From across the street, down towards the gate of the clinic. */
 export const BACK_TO_LIFE = { from: { eye: new THREE.Vector3(-15, 12, 31), at: new THREE.Vector3(-30, 0, 13) }, to: { eye: new THREE.Vector3(-20.5, 6.4, 27), at: new THREE.Vector3(-29.5, 0.6, 12.5) } };
 
@@ -309,10 +299,10 @@ export const BACK_TO_LIFE = { from: { eye: new THREE.Vector3(-15, 12, 31), at: n
 const PIER = sheet('pier').at, BULLS = sheet('bullring').at, WHALES = sheet('whalebay').at, WALLOP = sheet('wallop').at, HARBOUR = sheet('harbour').at, CHEESE = sheet('cheese').at;
 /** A point beside a bridge: this share of the way over it, metres to the left, and metres above the deck. */
 const beside = (b: Bridge) => (share: number, side: number, up: number): Vec3 => { const p = onBridge(b, b.length * share, side); return V(p.x, p.y + up, p.z); };
-const onStone = beside(BRIDGES.gladiator), onRopes = beside(BRIDGES.wobbly);
+const onStone = beside(BRIDGES.gladiator);
 
 /** Two ends of a glide for a first look at each place. */
-export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
+export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   // Down towards the middle of one of the small towns. vistas.ts films all of them from every side.
   village: SETTLEMENTS.filter((s) => s.size === 3 && s.y > 1).map(({ x, y, z, id }) => {
     const from = (a: number, d: number, up: number) => V(x + Math.sin(id + a) * d, y + up, z + Math.cos(id + a) * d);
@@ -430,13 +420,6 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: H(-21, 3.4, 25), at: H(0, 2, 2) }, to: { eye: H(-14, 2.2, 21), at: H(0, 2.4, 2) } },
     { from: { eye: H(26, 13, 24), at: H(0, 1, 4) }, to: { eye: H(18, 7.5, 25), at: H(0, 1.5, 6) } },
   ],
-  basecamp: [
-    // Over the landing place from the south, round past the huts, and from a high branch to the mountains behind.
-    { from: { eye: B(-6, 15, 46), at: B(0, 2, 0) }, to: { eye: B(4, 9, 36), at: B(1, 3, -4) } },
-    { from: { eye: B(-23, 4, 9), at: B(8, 2, 10) }, to: { eye: B(-19, 2.6, 17), at: B(10, 2, 14) } },
-    { from: { eye: B(30, 26, 34), at: B(-20, 12, -80) }, to: { eye: B(22, 18, 30), at: B(-24, 14, -90) } },
-  ],
-  mumblewood: gladeShots('mumblewood'), brrrlands: gladeShots('brrrlands'), grumble: gladeShots('grumble'), gloop: gladeShots('gloop'), sizzle: gladeShots('sizzle'), hollow: gladeShots('hollow'),
   track: [
     // Down from the top of the straight stand to whoever warms up, and across the grass to the arch over the line.
     { from: { eye: V(101.4, 8.4, -9), at: V(116, 4, -30) }, to: { eye: V(102.6, 6, -16), at: V(116, 2.4, -34) } },
@@ -533,11 +516,6 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: onStone(0.3, 46, 9), at: onStone(0.5, 0, 1) }, to: { eye: onStone(0.42, 22, 5), at: onStone(0.5, 0, 1.4) } },
     { from: { eye: onStone(0.62, 7, 5), at: onStone(1.05, 0, 4) }, to: { eye: onStone(0.74, 1.5, 3), at: onStone(1.05, 0, 6) } },
   ],
-  wobbly: [
-    // Beside the ropes over the water, and out between them from the tower on the mainland.
-    { from: { eye: onRopes(0.2, 30, 9), at: onRopes(0.55, 0, 2) }, to: { eye: onRopes(0.36, 15, 4), at: onRopes(0.62, 0, 2) } },
-    { from: { eye: onRopes(-0.09, 5, 6), at: onRopes(0.25, 0, 1) }, to: { eye: onRopes(0.02, 0.6, 2.6), at: onRopes(0.4, 0, 1.6) } },
-  ],
   colosseum: [
     // Up at the gate over the heads of those who stand in front of it, then down past its banners to them.
     { from: { eye: V(ISLAND.x + 15, 9, ISLAND.z - 196), at: V(ISLAND.x, 9, ISLAND.z - 160) }, to: { eye: V(ISLAND.x + 8, 4.2, ISLAND.z - 186), at: V(ISLAND.x, 9, ISLAND.z - 160) } },
@@ -548,6 +526,16 @@ export const PLACE_SHOTS: Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: {
     { from: { eye: V(ISLE.x - 22, 7, ISLE.z - 14), at: V(ISLE.x, 1, ISLE.z) }, to: { eye: V(ISLE.x - 9, 4.4, ISLE.z - 17), at: V(ISLE.x, 1.2, ISLE.z) } },
   ],
 };
+
+/** Into the homes of magic creatures: from the side where people arrive, over their heads, and low among the creatures. */
+export const gladeShots = (homes: readonly Glade[]) => homes.flatMap(({ x, y, z, size, side: way = 0 }, i) => {
+  const side = i % 2 ? 1 : -1;
+  const at = (turn: number, d: number, up: number): Vec3 => V(x + Math.sin(way + turn) * d * size, y + up, z + Math.cos(way + turn) * d * size);
+  return [
+    { from: { eye: at(0.35 * side, 27, 11), at: V(x, y, z) }, to: { eye: at(-0.1 * side, 19.5, 6.5), at: V(x, y + 0.6, z) } },
+    { from: { eye: at(1.5 * side, 11.5, 2.4), at: at(2.6 * side, 5, 0.8) }, to: { eye: at(1.05 * side, 11, 2.2), at: at(3 * side, 5, 0.8) } },
+  ];
+});
 
 /** Slow runs along the faces of people busy at each place, for covering an event. */
 export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]>> = {

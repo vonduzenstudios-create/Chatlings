@@ -57,10 +57,11 @@ describe('taking the train', () => {
     for (let seed = 1; seed <= 4; seed++) {
       const { sim, say, c, until } = town(1, seed);
       sim.tick(seed * 17);
+      // They may be off on a stroll of their own, as far as the mountains. It has to begin in town.
+      if (c.ride || c.y > 1) { say('fish'); until(() => !c.ride && c.y < 1); }
       say('mine');
       const seen = new Set<string>();
-      // They may already be on a train, on a stroll of their own, or have a foot on it.
-      let trips = c.ride?.phase === 'board' ? -1 : 0, was = c.ride?.phase === 'aboard';
+      let trips = 0, was = false;
       const watch = () => {
         seen.add(sim.placeOf(c));
         if (c.z < 44 && (!c.ride || c.ride.phase === 'wait')) expect(c.y - groundHeight(c.x, c.z), `${c.x} ${c.z}`).toBeLessThan(0.75);

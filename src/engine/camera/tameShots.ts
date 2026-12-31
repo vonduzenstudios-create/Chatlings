@@ -3,7 +3,7 @@ import type { Pose as BodyPose } from '../feed';
 import { clearView } from '../sim/world';
 import { aboveGround, openAir, Tracker, type Rig, type Surroundings } from './rigs';
 
-/** How somebody in the Wilds is filmed: together with the creature in front of them, low down, because most of them are small. */
+/** How somebody in wild country is filmed: together with the creature in front of them, low down, because most of them are small. */
 
 const WITH_AN_ANIMAL = new Set<BodyPose>(['stalk', 'hold-still', 'offer']);
 /** Out in a glade, face to face with a creature. Nobody else stands like that. */

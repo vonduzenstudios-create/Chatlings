@@ -35,14 +35,14 @@ export type PlaceId = 'village' | 'pier' | 'beach' | 'dojo' | 'market' | 'statio
   | 'bullring'
   /** The triathlon: where people swim, and where they jump and leave their bikes. */
   | 'whalebay' | 'bikeyard'
-  /** Where the sky rays leave, the camp in the middle of the Wilds, and the country where each family of magic creatures lives, wherever that is. */
-  | 'roost' | 'basecamp' | BiomeId
+  /** Where the sky rays leave, and the country where each family of magic creatures lives, wherever that is. */
+  | 'roost' | BiomeId
   /** The skatepark in a drained seaside pool, south of Saltmere. */
   | 'deepend' | 'cookoff'
   /** Red rock country in the far west, where the tug of war is held. */
   | 'canyon'
-  /** The long bridges to Arena Island and to the Wilds, and the square in front of the Colosseum. */
-  | 'gladiator' | 'wobbly' | 'colosseum';
+  /** The long bridge to Arena Island, and the square in front of the Colosseum. */
+  | 'gladiator' | 'colosseum';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   village: 'Out in the country', pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -58,7 +58,7 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   cablecar: 'The cable car', crown: 'The Frozen Crown',
   cheeselift: 'The cable car to Cheese Mountain', cheese: 'Cheese Mountain',
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End', cookoff: 'The Gorgon\u2019s Kitchen', canyon: 'So Long Canyon',
-  gladiator: 'The Gladiator Bridge', wobbly: 'The Wobbly Bridge', colosseum: 'The Colosseum',
-  roost: 'The ray roost', basecamp: 'Base camp in the Wilds',
-  mumblewood: 'Mumblewood', brrrlands: 'The Brrrlands', grumble: 'Grumble Gulch', gloop: 'Gloop Fen', sizzle: 'The Sizzle Sands', hollow: 'Humming Hollow',
+  gladiator: 'The Gladiator Bridge', colosseum: 'The Colosseum',
+  roost: 'The ray roost',
+  mumblewood: 'Mobs in the forests', brrrlands: 'Mobs in the snow', grumble: 'Mobs in the red rocks', gloop: 'Mobs in the marshes', sizzle: 'Mobs in the dunes', hollow: 'Mobs in the mountains',
 };

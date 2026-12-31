@@ -1,6 +1,6 @@
 import { add, decay, filter, layer, mix, noise, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 
-/** Dogs, cats, birds and the magic creatures of the Wilds. Like everybody else in town, they are made from scratch. */
+/** Dogs, cats, birds and the magic creatures. Like everybody else in town, they are made from scratch. */
 
 const TAU = Math.PI * 2;
 /** What a throat puts out before the mouth shapes it: every overtone, the high ones weaker. */

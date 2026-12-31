@@ -4,7 +4,6 @@ import { CANYON, canyonHeight, onArch } from '../canyon/land';
 import { isBeyond, landAt } from '../explore/continents';
 import { TRACK, VERGE } from '../run/track';
 import { farHeight } from '../sea/charts';
-import { inWilds, wildsHeight } from '../wilds/land';
 import { bareGround, DEEP, GRASS, lerp, noise, outside, smooth, STADIUM } from './bareLand';
 import { offCoast, SHORE_Z } from './coast';
 import { RAIL } from './rail';
@@ -17,7 +16,6 @@ export { lerp, noise, SHORE_Z, smooth };
 export function groundHeight(x: number, z: number): number {
   // New continents, and the deep sea between them and home.
   if (isBeyond(x, z)) return landAt(x, z)?.heightAt(x, z) ?? -9;
-  if (inWilds(x, z)) return Math.max(-9, wildsHeight(x, z));
   for (const g of GROUNDS) {
     const isle = g.heightAt(x, z);
     if (isle > -4) return isle;

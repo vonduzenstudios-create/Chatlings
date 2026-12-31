@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, PLACE_NAMES, type CameraInfo, type Clearing, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
+import { BIOME_IDS, type BiomeId, ITEMS, PLACE_NAMES, type CameraInfo, type Clearing, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
 import { clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
 import { airshipAt } from '../arena/airship';
@@ -47,7 +47,7 @@ import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
-import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY]);
@@ -227,6 +227,8 @@ export class Director {
   private chart = () => ({ sea: this.status.sea, time: this.feed.time });
   private status: TownStatus;
   private trees: readonly TreePlan[];
+  /** Where magic creatures live. */
+  private homes: readonly Glade[];
 
   constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; landmarks?: readonly Landmark[]; glades?: readonly Glade[] }) {
     this.trees = opts.trees ?? [];
@@ -234,6 +236,7 @@ export class Director {
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
     this.status = feed.status();
+    this.homes = opts.glades ?? [];
     this.vistas = new Vistas(blockers, opts.glades, opts.landmarks);
   }
 
@@ -1224,7 +1227,7 @@ export class Director {
     const { time } = this.feed;
     const trainIsNear = trainIn('town', time) !== null || trainIn('town', time + seconds) !== null;
     const camping = id === 'beach' && !faces && this.feed.people.some((p) => p.pose === 'sleep');
-    const options = camping ? [CAMPFIRE_AT_NIGHT] : id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...PLACE_SHOTS[id], ...((faces && FACE_SHOTS[id]) || [])];
+    const options = camping ? [CAMPFIRE_AT_NIGHT] : id === 'station' && trainIsNear ? [STATION_WITH_TRAIN] : [...(isBiome(id) ? gladeShots(this.homes.filter((g) => g.biome === id && !g.isle && !g.place)) : PLACE_SHOTS[id]), ...((faces && FACE_SHOTS[id]) || [])];
     const { from, to } = options[Math.floor(random() * options.length)];
     const name = PLACE_NAMES[id];
     return {
@@ -1368,6 +1371,8 @@ export class Director {
 
 /** What has to be in sight for a name. The stands themselves count as walls, so for people in them it is the air in front of their heads. */
 const headOf = ({ x, y, z, stall }: Person) => (stall ? { x: stall.x + Math.sin(stall.yaw) * 3.5, y: stall.y + 2.2, z: stall.z + Math.cos(stall.yaw) * 3.5 } : { x, y: y + 1.7, z });
+
+const isBiome = (id: PlaceId): id is BiomeId => (BIOME_IDS as readonly PlaceId[]).includes(id);
 
 /** Fights with players in them come first, then those with the biggest crowd. */
 const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;

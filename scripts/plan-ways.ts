@@ -62,7 +62,7 @@ const railNear = (x: number, z: number, within: number) => { const n = railFlat.
 /** Where roads begin and end, apart from the settlements. */
 const ENDS: Record<string, P2> = {
   west: [-262, 28], east: [262, 44], north: [36, -152], whalebay: [-1265, 376], crowfield: [-1545, -984], gauntlet: [-2664, 516], splatter: [-2994, -1102], deepend: [-4294, 1486], pool: [-4304, 1416], cookoff: [-4344, -258],
-  canyon: [-4790, -1996], green: [2478, -733], park: [2030, 328], pit: [4142, -964], crownlift: [1506, -3770], cheeselift: [-1426, -3098], wobbly: [-54, -3640], minestation: [700, -1592], salt: [-1910, 316], barley: [1852, 136],
+  canyon: [-4790, -1996], green: [2478, -733], park: [2030, 328], pit: [4142, -964], crownlift: [1506, -3770], cheeselift: [-1426, -3098], headland: [-54, -3640], minestation: [700, -1592], salt: [-1910, 316], barley: [1852, 136],
 };
 const NODES = [...Object.entries(ENDS).map(([name, [x, z]]) => ({ name, x, z })), ...SETTLEMENTS.filter((s) => s.id > 1).map((s) => ({ name: `s${s.id}`, x: s.x, z: s.z }))];
 

@@ -53,8 +53,9 @@ describe('the arena', () => {
     sim.tick(9);
     for (const c of sim.characters) {
       expect(c.arena).toBeNull();
-      // Others may be out at sea, or on a walk to Arena Island.
-      if (fought.has(c.id)) expect(c.z).toBeLessThan(120);
+      // Others may be out at sea, or on a walk to Arena Island. Whoever was called away from a train comes back at the station it was going to.
+      const atStation = Object.values(sim.world.stops).some((n) => Math.hypot(sim.world.nodes[n].x - c.x, sim.world.nodes[n].z - c.z) < 30);
+      if (fought.has(c.id) && !atStation) expect(c.z).toBeLessThan(120);
     }
   });
 

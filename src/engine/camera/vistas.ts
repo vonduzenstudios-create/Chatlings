@@ -8,7 +8,7 @@ import { PLOTS, type Plot } from '../sim/plots';
 import { clearView, type Blocker } from '../sim/world';
 import { highAir } from '../view/sky';
 import { groundHeight } from '../view/terrain';
-import { CAMP, type Glade, GLADES, HORNS, VOLCANO, WILDS } from '../wilds/land';
+import type { Glade } from '../wilds/land';
 import { openAir, type Pose, type Rig, type Surroundings } from './rigs';
 
 /**
@@ -38,16 +38,12 @@ export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] =
     { name: TOWN, x: 4, y: 0, z: 2, reach: 78, top: highest(blockers, 0, 0, 0, 60, 60) },
     ...plots.filter((p) => Math.hypot(p.w, p.d) / 2 >= SMALLEST).map(({ place, x, y, z, w, d }) => ({ name: PLACE_NAMES[place], x, y, z, reach: Math.hypot(w, d) / 2, top: highest(blockers, x, y, z, w, d) })),
     ...GROUNDS.map((g) => ({ name: g.name, x: g.x, y: 0, z: g.z, reach: Math.min(LARGEST, g.r * 0.7), top: highest(g.blockers, g.x, 0, g.z, g.r, g.r) })),
-    { name: 'The Wilds', x: CAMP.x, y: CAMP.y, z: CAMP.z, reach: 110, top: 12 },
-    ...GLADES.filter((_, i) => i % 3 === 1).map(({ biome, x, y, z }) => ({ name: PLACE_NAMES[biome], x, y, z, reach: 30, top: 12 })),
     // Out in the country, where magic creatures live.
     ...homes.filter((g) => g.land && !g.place).map(({ title, x, y, z, size }) => ({ name: title, x, y, z, reach: 30 * size, top: 8 })),
     // The small towns and hamlets.
     ...SETTLEMENTS.filter((s) => s.name && s.y > 0).map(({ name, x, y, z, r, size }) => ({ name: name!, x, y, z, reach: r * 0.7, top: size === 3 ? 12 : 8 })),
     // Ruins, stone circles and whatever else there is between them. The first of each kind.
     ...landmarks.filter((l, i) => landmarks.findIndex((o) => o.id === l.id) === i).map(({ name, x, y, z, reach, top }) => ({ name, x, y, z, reach, top })),
-    // The volcano and the highest of the peaks, from their feet to their tops.
-    ...[{ ...VOLCANO, name: PLACE_NAMES.grumble }, { ...HORNS[0], name: PLACE_NAMES.brrrlands }].map(({ name, x, z, r, h }) => ({ name, x: WILDS.x + x, y: 12, z: WILDS.z + z, reach: r, top: h - 6 })),
     { name: FARHAVEN_NAME, x: FARHAVEN.x, y: 0, z: FARHAVEN.z, reach: FARHAVEN.r, top: 9 },
   ];
 }

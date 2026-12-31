@@ -23,7 +23,7 @@ import { Wilds } from '../taming/taming';
 import { CANYON } from '../canyon/land';
 import { groundHeight } from './land';
 import { bridgeAt } from '../bridges/plan';
-import { biomeAt, CAMP, inWilds, onLaughIsland } from '../wilds/land';
+import { onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
 import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
@@ -2166,7 +2166,6 @@ export class Sim {
     const isle = groundsAt(c.x, c.z);
     if (isle) return isle.name;
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
-    if (inWilds(c.x, c.z)) return Math.hypot(c.x - CAMP.x, c.z - CAMP.z) < CAMP.r ? PLACE_NAMES.basecamp : PLACE_NAMES[biomeAt(c.x, c.z)];
     if (c.x > CANYON.x0 && c.x < CANYON.x1 && c.z > CANYON.z0 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.z > 43 && c.x > -72 && c.x < 130) return PLACE_NAMES.beach;
     if (c.x < -165 || c.x > 150 || c.z < -165) return countryName(c.x, c.z);

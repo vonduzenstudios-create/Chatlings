@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIVES_IN } from '../../../shared';
-import { GLADE, inWilds } from '../../wilds/land';
+import { LIVES_IN, MOBS } from '../../../shared';
+import { GLADE } from '../../wilds/land';
 import { roadAt } from '../countryRoads';
 import { groundHeight } from '../land';
 import { landscapeAt } from '../landscapes';
@@ -10,7 +10,7 @@ import { RAIL } from '../rail';
 import { makeWorld } from '../world';
 
 const world = makeWorld(), length = waysFrom(world.nodes, world.spots.square[0].node), off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const mainland = world.glades.filter((g) => !g.isle && !inWilds(g.x, g.z)), found = mainland.filter((g) => !g.place);
+const mainland = world.glades.filter((g) => !g.isle), found = mainland.filter((g) => !g.place);
 
 describe('the homes of magic creatures', () => {
   it('are in the landscape that suits them, for every landscape that people can walk to from a path', () => {
@@ -21,8 +21,8 @@ describe('the homes of magic creatures', () => {
     for (const [biome, lands] of Object.entries(LIVES_IN)) if (lands.some((l) => near.has(l))) expect(mainland.map((g) => g.biome), `Nowhere quiet and level enough near a path for ${biome}: ${lands.join(' or ')}`).toContain(biome);
     expect(found.length).toBeGreaterThan(2);
   });
-  it('make up most of all homes that are always open, with only one in the Wilds', () => {
-    expect(world.glades.filter((g) => inWilds(g.x, g.z))).toHaveLength(1);
+  it('are on the mainland for every kind of creature, because those on Last Laugh Island are closed during a battle', () => {
+    for (const [kind, { biome }] of Object.entries(MOBS)) expect(mainland.filter((g) => g.biome === biome).length, kind).toBeGreaterThan(1);
     world.glades.forEach((g, i) => expect(g.id).toBe(i));
   });
   it('are never in town or next to something built, and far from each other', () => {
