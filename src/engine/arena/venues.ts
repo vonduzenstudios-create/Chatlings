@@ -3,7 +3,7 @@ import { between, type Rng } from '../sim/rng';
 import type { Shore } from '../sim/shores';
 import type { Blocker } from '../sim/world';
 import { cupReach } from './bouts';
-import { openness, royaleApart, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
+import { openness, royaleApart, ROYALE_FIELD, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
 import { AT_THE_WALL, ISLAND, type Bulk, type Obstacle } from './island';
 import { type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
@@ -59,6 +59,8 @@ export interface Wild {
   next(from: Spot, to: Spot): Spot;
   /** How far it is on foot. Only for the middle of a storm, because each place takes a few milliseconds the first time. */
   metres(from: Spot, to: Spot): number;
+  /** Is there nothing within this many metres, not even a bush, that a camera near the ground could end up in? */
+  bare(at: Spot, room: number): boolean;
   /** Reads after "in" or "searching". */
   nameOf(at: Spot): string;
 }
@@ -99,7 +101,7 @@ export interface Venue {
   /** Where somebody comes down. Left out, anywhere within `landsWithin`. */
   landing?(random: Rng, field: Circle): Spot;
   /** How far from each other they come down, as long as there is room. Left out, a few metres. */
-  apart?(entered: number): number;
+  apart?(field: Circle, entered: number): number;
   /** Left out where only distance counts. */
   wild?: Wild;
 }
@@ -139,7 +141,7 @@ export const VENUES = {
   /** Battle royale on an island of its own, with a mountain, valleys and seven landscapes. */
   royale: {
     grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, apart: royaleApart, weapons: royaleWeapons,
-    storm: { shrink: 0.52, shrinkLarge: 0.4, fastest: 3.3, waits: [18, 9, 7, 5, 4], suits: openness, hurts: [2, 3] },
+    storm: { shrink: 0.52, shrinkLarge: 0.4, fastest: 3.3, waits: [3, 9, 7, 5, 4], suits: openness, hurts: [2, 3], begins: ROYALE_FIELD },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 17, drop: 17 }, dash: () => 0,
     harm: () => 1 / HARDY,
   },

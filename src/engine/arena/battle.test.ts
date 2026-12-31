@@ -4,7 +4,7 @@ import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { airshipAt, MOORED, OVER_SQUARE } from './airship';
-import { ROYALE_FIELD } from './royale/grounds';
+import { royaleRadius } from './royale/grounds';
 import { FLOOR } from './colosseum';
 import { groundsAt, VENUES, type Venue } from './venues';
 
@@ -112,14 +112,14 @@ describe('the arena', () => {
     expect(sim.arena.left).toBe(1);
   });
 
-  it('counts a crowd that enters late, and takes all of the island for it', () => {
+  it('fits the field to a crowd that enters late', () => {
     const sim = new Sim({ seed: 6 });
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'birth');
     sim.tick(EVENT_TIMING.first + 1 - sim.time);
     for (let i = 0; i < 300; i++) say(sim, `v${i}`, 'arena');
     sim.tick(EVENT_TIMING.forgives);
     expect(sim.arena.entered).toBeGreaterThanOrEqual(300);
-    expect(sim.arena.field).toEqual(ROYALE_FIELD);
+    expect(sim.arena.field.r).toBe(royaleRadius(sim.arena.entered));
   });
 
   it('takes people from the square to the island by airship, and back', () => {
