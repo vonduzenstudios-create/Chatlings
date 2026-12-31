@@ -29,12 +29,14 @@ describe('the arena', () => {
     const events: GameEvent[] = [];
     sim.onEvent((e) => events.push(e));
     let left = Infinity;
+    const fought = new Set<number>();
     battle(sim, () => {
       const { arena } = sim;
       if (arena.phase !== 'fight') return;
       expect(arena.left).toBeLessThanOrEqual(left);
       left = arena.left;
       for (const c of sim.characters) if (c.arena?.stage === 'fighting') {
+        fought.add(c.id);
         // Nobody ends up in the sea.
         expect(Math.hypot(c.x - ISLAND.x, c.z - ISLAND.z)).toBeLessThan(ISLAND.r + 0.001);
       }
@@ -51,8 +53,8 @@ describe('the arena', () => {
     sim.tick(9);
     for (const c of sim.characters) {
       expect(c.arena).toBeNull();
-      // Whoever is out at sea has been there all along.
-      if (!c.voyage) expect(c.z).toBeLessThan(120);
+      // Others may be out at sea, or on a walk to Arena Island.
+      if (fought.has(c.id)) expect(c.z).toBeLessThan(120);
     }
   });
 

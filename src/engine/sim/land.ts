@@ -14,6 +14,7 @@ import { PLOTS, type Plot } from './plots';
 import { MOUNTAIN_Y, RAIL } from './rail';
 import { besidePit, pitGround } from './titansPit';
 import { inWilds, wildsHeight } from '../wilds/land';
+import { banked } from '../bridges/plan';
 
 /** The lie of the land. No three.js in here: people stand on it, and the pictures are drawn from it. */
 
@@ -103,7 +104,7 @@ export function groundHeight(x: number, z: number): number {
   }
   const far = farHeight(x, z);
   if (far > -4) return far;
-  return mainland(x, z);
+  return banked(x, z, mainland(x, z));
 }
 
 /** The same for something in the air, which can also be under the arch of So Long Canyon. */

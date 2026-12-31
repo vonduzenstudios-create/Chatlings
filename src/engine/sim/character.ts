@@ -16,6 +16,7 @@ import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
+import { bridgeAt } from '../bridges/plan';
 import { inWilds, onLaughIsland } from '../wilds/land';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
@@ -194,6 +195,8 @@ export interface Character {
   care: Care | null;
   /** Set while they come back in front of the clinic, after they died in an event. */
   fallen: Fallen | null;
+  /** A path node to pass on the way, for those who don't take the shortest one. */
+  via: number | null;
   fightsWon: number;
   mobWins: number;
   mobLosses: number;
@@ -202,8 +205,8 @@ export interface Character {
   diary: { at: number; text: string; minor: boolean }[];
 }
 
-/** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. */
-export const isRemote = (c: Vec3) => c.y > 2 || inWilds(c.x, c.z) || onLaughIsland(c.x, c.z);
+/** Up in the mountains, or in the Wilds: too far from town to walk to anything that is about to start. The stone bridge is high as well, but not far away. */
+export const isRemote = (c: Vec3) => (c.y > 2 && bridgeAt(c.x, c.z)?.bridge.id !== 'gladiator') || inWilds(c.x, c.z) || onLaughIsland(c.x, c.z);
 /** Taking part in an event, on the way back from it, or on a voyage, which moves them itself. Their life in town waits until they are back. */
 export const isAway = (c: Character) => c.arena !== null || c.game !== null || c.voyage !== null || c.fallen !== null;
 /** On a ride, or between it and the boards, so that whatever they are told to do has to wait. */

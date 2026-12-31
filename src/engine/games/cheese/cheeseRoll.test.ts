@@ -136,7 +136,8 @@ describe.each([12, 400])('the way to the castle and home for %i viewers', (viewe
       sim.characters.forEach((c, i) => { if (c.z < -140 && !c.ride) expect(Math.hypot(c.x - before[i].x, c.z - before[i].z), `${c.name} ${c.activity}`).toBeLessThan(6); });
       before = sim.characters.map(({ x, y, z }) => ({ x, y, z }));
     }
-    const left = sim.characters.filter((c) => hillAt(c.x, c.z) && c.z < -150 && c.x < 40);
+    // Somebody may have lost a street fight on the way.
+    const left = sim.characters.filter((c) => !c.brawl && hillAt(c.x, c.z) && c.z < -150 && c.x < 40);
     expect(left.map((c) => `${c.name} ${c.activity} ${c.x.toFixed()} ${c.z.toFixed()}`)).toEqual([]);
   });
 });

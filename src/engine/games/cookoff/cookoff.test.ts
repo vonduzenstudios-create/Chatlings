@@ -66,7 +66,9 @@ describe('the cook-off', () => {
         if (r.outAt < Infinity && standing.get(r) === Infinity) {
           const g = f.glares.at(-1)!;
           expect([0, 0.1, -0.02].some((ago) => inGlare(g, now, f.range, sim.time - ago, r.c, 1.2)), `at ${sim.time - began}`).toBe(true);
-          expect(sees(stepAt(f.walk, sim.time), r.c, false)).toBe(true);
+          // The page knows to the centimetre where he is, which can be just enough to put a corner in the way.
+          const at = stepAt(f.walk, sim.time);
+          expect([[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]].some(([x, z]) => sees({ x: at.x + x * 0.006, z: at.z + z * 0.006 }, r.c, false))).toBe(true);
         }
         if (r.mode === 'cart') hauled++;
         if (r.mode === 'duck') { if (r.p.held) shields++; else ducks++; }

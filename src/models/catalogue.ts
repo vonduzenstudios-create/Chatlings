@@ -1,4 +1,5 @@
 import type { AnimalKind, ModelInfo } from '../shared';
+import { BRIDGES, GATE, TOWER, type Bridge } from '../engine/bridges/plan';
 
 /** How many silly positions the clip `statue` has. */
 export const STATUES = 10;
@@ -42,6 +43,9 @@ export const BAY = { count: 24, origin: 50 } as const;
  */
 /** Where people stand in a cabin of a cable car: the places by the railing. */
 const SEATS_IN_CABIN = [[-0.62, 0.66], [0.62, 0.66], [-0.62, -0.66], [0.62, -0.66], [0, 0.78], [0, -0.78], [0.8, 0], [-0.8, 0]].map(([x, z]) => ({ x, y: 0, z }));
+
+/** Height of the deck in the middle and at both ends. */
+function tops({ deck, length }: Bridge) { return [0, length / 2, length].map((s) => deck(s)); }
 
 export const MODELS = {
   // Homes and shops.
@@ -479,6 +483,14 @@ export const MODELS = {
   /** `seat` is where the ones who can be seen stand, at the open sides. */
   cable_cabin: { w: 2.7, d: 2.7, h: 5.2, solid: false, anchors: { seat: SEATS_IN_CABIN } },
   cable_mast: { w: 7, d: 3.4, h: 34.4, solid: true },
+
+  // The bridges to the islands, in pieces along z that count from the town. Their heights are those in the world, see engine/bridges/plan.ts.
+  gladiator_piece: { w: 15.6, d: BRIDGES.gladiator.length / BRIDGES.gladiator.pieces + 5, h: Math.max(...tops(BRIDGES.gladiator)) + 2.6, solid: false },
+  /** Its towers stand on both sides of the way, along x. */
+  gladiator_gate: { w: GATE.half * 2 + 7, d: 4.6, h: GATE.high + 8.4, solid: false },
+  wobbly_piece: { w: 6, d: BRIDGES.wobbly.length / BRIDGES.wobbly.pieces, h: Math.max(...tops(BRIDGES.wobbly)) + TOWER.high, solid: false },
+  /** The bridge goes off at the front. Its ropes are tied to boulders behind it. */
+  wobbly_tower: { w: 10, d: 14, h: TOWER.high + 3.2, solid: false },
 } satisfies Record<string, ModelInfo>;
 
 export type ModelId = keyof typeof MODELS;

@@ -28,6 +28,9 @@ import { buildTrack } from './places/track';
 import { buildWilds } from './places/wilds';
 import { buildLaughGlades, isleBlockers } from './places/laughGlades';
 import { buildCanyon } from './places/canyon';
+import { buildBridges } from './places/bridges';
+import { HILL_PATH } from '../bridges/ways';
+import { bridgeAt, BRIDGES } from '../bridges/plan';
 import { buildWildCorners, nearWildCorner } from './places/wildCorners';
 import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
@@ -48,7 +51,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
   /** For a box that stands askew: x0 to z1 is the space it takes up, and this is the box itself, seen from its middle. */
   askew?: { x: number; z: number; sin: number; cos: number; w: number; d: number } }
 
-export interface PathNode extends Vec3 { id: number; road: boolean; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
+export interface PathNode extends Vec3 { id: number; road: boolean; /** How far to the right of the middle people walk here at most, on a bridge that is wider than a path. */ wide?: number; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
 
 export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade in the Wilds that it belongs to. */ glade?: number; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
@@ -78,6 +81,8 @@ export interface World {
   guestHouse: number;
   /** Dirt tracks, each a line of points. */
   tracks: Track[];
+  /** The path nodes at both ends of the bridge to the Wilds, the mainland's first. */
+  overWobbly: [mainland: number, wilds: number];
   blockers: Blocker[];
 }
 
@@ -108,7 +113,7 @@ export const PLATFORMS = [PLATFORM, ...Object.values(WAITING)];
 export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((p) => x > p.x0 - margin && x < p.x1 + margin && z > p.z0 - margin && z < p.z1 + margin);
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
-const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
+const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || !!bridgeAt(x, z, 3 + room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!busRoadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
 
 /** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
 const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
@@ -121,7 +126,7 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [] };
+  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [], gladiator: [], wobbly: [], colosseum: [] };
 
   const doors = new Set(HOUSES.map(([door]) => door));
   let unused = 0;
@@ -353,7 +358,7 @@ export function makeWorld(seed = 7): World {
     // The trade post stands in the water at one end of the beach.
     for (const dx of [-1.33, 0, 1.33]) {
       const at = x + dx + row * 0.66, z = shoreAt(at) + 1.5 + row * 1.9;
-      if (!onQuay(at, z, 1.2)) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
+      if (!onQuay(at, z, 1.2) && !bridgeAt(at, z, 3)) spots.beach.push({ x: at, y: sandHeight(at, z), z, node: n, heading: 0, place: 'beach' });
     }
   }
 
@@ -567,6 +572,12 @@ export function makeWorld(seed = 7): World {
   const wilds = buildWilds({ put, node, link, tracks, spots });
   buildWildCorners({ put, node, link, tracks, spots, nodes, trees });
   buildCanyon({ put });
+  // The bridges start from the beach, and from the hills behind Cheese Mountain.
+  const { from } = BRIDGES.gladiator, near = [...sand].sort((a, b) => Math.hypot(nodes[a].x - from.x, nodes[a].z - from.z) - Math.hypot(nodes[b].x - from.x, nodes[b].z - from.z)).slice(0, 2);
+  const uphill = walk(HILL_PATH);
+  link(homeward[0], uphill[0]);
+  tracks.push({ points: [...HILL_PATH], width: 2.4 });
+  const overWobbly = buildBridges({ put, node, link, tracks, spots, nodes, placements }, near, [uphill.at(-1)!]);
   // And those between there and Last Laugh Island.
   const lake = buildLaughGlades({ put, node, link, tracks, spots });
   for (const [line, far] of [['rays', wilds], ['laugh', lake]] as const) {
@@ -574,7 +585,7 @@ export function makeWorld(seed = 7): World {
     for (const [a, b] of [[roost, far], [far, roost]]) nodes[a].links.push({ to: b, cost: flight * 2.2, rail: true });
   }
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds, lake }, homes, boardingHouse, lap, guestHouse, tracks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, roost, camp: wilds, lake }, homes, boardingHouse, lap, guestHouse, tracks, overWobbly, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
 
 /** Gardens between the houses, lamps along the streets, and trees out in the meadows, thicker towards the forest. */

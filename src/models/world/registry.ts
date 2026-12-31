@@ -5,6 +5,7 @@ import * as Stadium from './stadium';
 import { bullGate, ringBay } from './bullring';
 import * as Mountain from './cheeseMountain';
 import * as Cath from './cathedral';
+import { BRIDGES } from '../../engine/bridges/plan';
 import type { ModelId } from '../catalogue';
 import type { Rng } from '../kit/rng';
 import type { Sculpt } from '../kit/sculpt';
@@ -12,6 +13,7 @@ import { TILE } from '../fine/tiles';
 import type { Surfaces } from './structure';
 import * as A from './arena';
 import * as Air from './airship';
+import * as Br from './bridges';
 import * as Col from './colosseum';
 import * as Crow from './crowField';
 import * as Ice from './crown';
@@ -68,6 +70,7 @@ const HOUSE: Surfaces = { primary: TILE.plaster, secondary: TILE.clay, accent: T
 const PLAIN: Surfaces = { brown: TILE.none, grey: TILE.none };
 /** Old walls of sandstone. */
 const SANDSTONE: Surfaces = { sand: TILE.stone };
+const MASONRY: Surfaces = { sand: TILE.stone, brown: TILE.stone };
 const TREE: Surfaces = { primary: TILE.leaf };
 const poured = (r: Rng) => ({ primary: r.pick(Splat.PAINTS) });
 const leafy = (r: Rng) => ({ primary: r.pick(leaves) });
@@ -385,6 +388,10 @@ export const RECIPES: Record<ModelId, Recipe> = {
   penny_farthing: { build: Tri.pennyFarthing },
   bike_sign: { build: Tri.bikeSign },
   bridge_ramp: { build: T.bridgeRamp },
+  gladiator_piece: { build: Br.gladiatorPiece, variants: BRIDGES.gladiator.pieces, made: MASONRY },
+  gladiator_gate: { build: Br.gladiatorGate, made: MASONRY },
+  wobbly_piece: { build: Br.wobblyPiece, variants: BRIDGES.wobbly.pieces },
+  wobbly_tower: { build: Br.wobblyTower },
   sky_tower_base: { build: T.skyTowerBase, tints: urban, made: HOUSE },
   sky_tower_floor: { build: T.skyTowerFloor, variants: 3, tints: homely, made: HOUSE },
   sky_tower_top: { build: T.skyTowerTop },
