@@ -29,7 +29,7 @@ import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
 import { inTown } from '../arena/fighter';
 import { roundTheMonument } from './monument';
-import { isAboard, isAway, isTester, type Character, type Find, type Social } from './character';
+import { isAboard, isAway, isTester, livesOut, type Character, type Find, type Social } from './character';
 import type { Exit, GameResult } from '../games/game';
 import { aboutWeather, dayTimeAt, findAge, seasonAt, weatherKindAt, type Season, type WeatherKind } from './climate';
 import { aDish, Kitchen } from './cooking';
@@ -57,7 +57,9 @@ import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
 import { Stands } from './stands';
 import { Ticker } from './ticker';
+import { settlementOfDoor } from './country';
 import { countryName } from './landscapes';
+import { villages } from './places/settlements';
 import { RAIL } from './rail';
 import { trainNear, type RailStop } from './transit';
 import type { RayStop } from '../wilds/nests';
@@ -130,6 +132,11 @@ const SLIPS_AWAY = 0.25;
 /** How often two people who both own mobs let those settle a row, if neither is much of a tamer or a fighter. */
 const MOB_BATTLES = 0.75;
 
+/** So many residents live in the city. Those after them live in the small towns and on farms. */
+const CITY_FOLK = 90;
+/** Where players can move to outside the city: small towns with a railway station. How many of them do, and how many share a house at most. */
+const COMMUTER_TOWNS = ['Saltmere', 'Barleywick'], MOVES_OUT = 0.2, SHARE_A_HOUSE = 3;
+
 /** Of those without a home, this many take a bed once there is a guest house. The others like it by the fire. */
 const TAKES_A_BED = 0.7;
 /** How often anglers go to the island once there is a bridge, and what they get for the longer walk. */
@@ -163,6 +170,8 @@ export class Sim {
   private ahead = 0;
   /** What the admin page wants on the main camera. */
   watch: Watch | null = null;
+  /** The front doors of residents out in the country: a few in every small town, then one in each hamlet, and then the farms. */
+  private settlers = ([3, 2, 1] as const).flatMap((size) => villages().filter((v) => v.size === size && !COMMUTER_TOWNS.includes(v.name ?? '')).flatMap((v) => v.houses.slice(0, size === 3 ? 4 : 1).map((h) => h.door)));
   season: Season;
   weather: WeatherKind;
   readonly world: World;
@@ -594,7 +603,9 @@ export class Sim {
     }
     if (c.userId && c.homeless && this.time - c.bornAt > HOUSE_AFTER) {
       c.homeless = false;
-      this.emit(PRIORITY.milestone, 'home', [c], 'moved into a house', { group: 'home', plural: 'moved into houses' });
+      const out = this.countryHouse();
+      if (out) c.home = out.door;
+      this.emit(PRIORITY.milestone, 'home', [c], out ? `moved into a house in ${out.town}` : 'moved into a house', out ? {} : { group: 'home', plural: 'moved into houses' });
     }
     if (c.social) {
       if (this.time < c.social.until) { c.moving = false; return; }
@@ -611,6 +622,15 @@ export class Sim {
     if (c.finds.length && this.mayShow(c)) return this.startShow(c);
     if (c.phase === 'going') this.walk(c, dt);
     else this.act(c, dt);
+  }
+
+  /** Now and then a player gets a house in a small town, as long as there is one with room, and a train to it. */
+  private countryHouse(): { door: number; town: string } | null {
+    if (this.r() >= MOVES_OUT) return null;
+    const taken = new Map<number, number>();
+    for (const c of this.characters) if (c.userId && !c.homeless) taken.set(c.home, (taken.get(c.home) ?? 0) + 1);
+    const free = villages().filter((v) => COMMUTER_TOWNS.includes(v.name ?? '')).flatMap((v) => v.houses.map(({ door }) => ({ door, town: v.name! }))).filter(({ door }) => (taken.get(door) ?? 0) < SHARE_A_HOUSE);
+    return free.length ? pick(this.r, free) : null;
   }
 
   // --- Nights -------------------------------------------------------------
@@ -667,6 +687,11 @@ export class Sim {
   private choose(c: Character) {
     const t = c.temperament;
     const lean = (v: number) => 1 + v / 130;
+    if (livesOut(c)) {
+      // Out in the country there is always something to do, and never far from home.
+      const free = this.standing.free('village', Infinity).filter((s) => s.village === settlementOfDoor(c.home)), some = (work: boolean, w: number) => (free.some((s) => !!s.chore === work) ? w : 0);
+      return this.assign(c, pickWeighted(this.r, ([['work', some(true, 1.3 * lean(-t.sociable))], ['hangout', some(false, lean(t.sociable))], ['home', 0.35]] as const).map(([a, w]) => [a, w * (this.night ? AT_NIGHT[a] : 1)] as const)), false);
+    }
     const open = activityOf(this.schedule.open);
     const weight = (a: Activity, w: number) => [a, w * (open === a ? 4 : 1) * (this.night ? AT_NIGHT[a] : 1)] as const;
     this.assign(c, pickWeighted(this.r, [
@@ -728,7 +753,7 @@ export class Sim {
     c.ordered = ordered;
     // They set out for it when the game lets them go, when their patient is up again, or when their ride is over.
     if (c.game || c.voyage || c.care || c.fallen || isAboard(c)) { c.phase = 'going'; return; }
-    if (bunk === null && (activity !== 'home' || c.homeless)) this.headFor(c, this.spotAtCamp(activity, abed) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
+    if (bunk === null && (activity !== 'home' || c.homeless)) this.headFor(c, (livesOut(c) ? null : this.spotAtCamp(activity, abed)) ?? this.findSpot(c, activity === 'home' ? 'hangout' : activity));
     else this.setOut(c, bunk ?? c.home, null);
     c.route.unshift(...wayOut.map((p) => ({ ...p, y: c.baseY, node: -1, road: false })));
   }
@@ -761,6 +786,10 @@ export class Sim {
   private gladeOf({ spot }: Character) { return spot?.glade === undefined ? undefined : this.world.glades[spot.glade]; }
 
   private findSpot(c: Character, activity: Activity): Spot {
+    if (livesOut(c)) {
+      const here = this.world.spots.village.filter((s) => s.village === settlementOfDoor(c.home) && !!s.chore === (activity === 'work')), free = here.filter((s) => !this.standing.on(s));
+      if (here.length) return pick(this.r, free.length ? free : here);
+    }
     if (activity === 'chop') return this.woodland.findSpot(this.skill(c, 'Woodcutting'), c, this.standing, this.r, activityOf(this.schedule.open) === 'chop');
     if (activity === 'ride') return this.pickRide();
     // Some go for a stroll on the pier.
@@ -1824,7 +1853,7 @@ export class Sim {
         if (c.activity === def.activity) joined.add(c.id);
         // In bed with an order: out for the event they were told to do, and for no other.
         else if (c.abed && c.resume) { if (c.resume === def.activity) this.getUp(c); }
-        else if (!c.ordered && this.r() < 0.4) this.assign(c, def.activity, false);
+        else if (!c.ordered && !livesOut(c) && this.r() < 0.4) this.assign(c, def.activity, false);
       }
     }
     if (started?.def.kind === 'arena') {
@@ -2119,7 +2148,7 @@ export class Sim {
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
     const corner = this.gladeOf(c)?.title;
-    if (c.phase === 'doing' && c.spot && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
+    if (c.phase === 'doing' && c.spot && c.spot.village === undefined && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
     const bridge = bridgeAt(c.x, c.z)?.bridge.id;
     if (bridge) return PLACE_NAMES[bridge];
     const plot = plotAt(c.x, c.z);
@@ -2170,6 +2199,10 @@ export class Sim {
       return `${c.abed ? 'asleep' : c.activity === 'home' ? 'resting' : 'sitting'} by the campfire`;
     }
     if (c.abed && c.inside) return 'asleep at home';
+    if (c.spot?.village !== undefined) {
+      const { where } = villages()[c.spot.village];
+      return c.phase === 'going' ? `walking ${where.replace(/^in /, 'through ')}` : c.spot.chore ? `${c.spot.chore.doing} ${where}` : `${c.spot.sit ? 'sitting on a bench' : 'hanging around'} ${where}`;
+    }
     const place = c.spot ? PLACE_NAMES[c.spot.place].replace(/^The/, 'the').replace(/^Town/, 'the town').replace(/^Outside/, 'outside') : '';
     if (c.phase === 'going' && c.pack && this.packs.carries(c)) return `carrying ${aPack(c.pack.goods)} to ${LANDS[c.pack.to].name}`;
     if (c.phase === 'going' && c.spot?.ride) return `off to ride ${RIDES[c.spot.ride].name}`;
@@ -2285,7 +2318,9 @@ export class Sim {
   private addResident(name: string) {
     const r = this.r;
     const c = this.makeCharacter(name, null);
-    c.homeless = c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
+    // The first of them live in the city, and those after them out in the country.
+    c.home = this.settlers[c.id - CITY_FOLK] ?? c.home;
+    c.homeless = !livesOut(c) && c.id % HOMELESS_ONE_IN === HOMELESS_ONE_IN - 1;
     const t = c.temperament;
     for (const k of Object.keys(t) as (keyof Temperament)[]) t[k] = between(r, -80, 80);
     for (const [s, lean] of [['Fishing', t.patient], ['Self-defense', t.bold], ['Toughness', t.bold], ['Mining', t.bold], ['Woodcutting', (t.bold - t.sociable) / 2], ['Stealth', -t.kind], ['Cooking', t.kind], ['Hauling', t.patient], ['Sailing', t.bold], ['Building', t.patient], ['Running', (t.bold + t.patient) / 2], ['Healing', t.kind], ['Taming', t.kind], ['Smithing', (t.bold + t.patient) / 2]] as const) {
@@ -2399,7 +2434,8 @@ export class Sim {
       const { activity, ordered } = unpack(c, saved, this.opened);
       this.hasten(c);
       this.settleStyle(c, false);
-      if (!this.world.homes.includes(c.home)) c.home = before;
+      // Residents live where this town puts them, and players wherever they moved.
+      if (!c.userId || ![this.world.homes, this.world.villageHomes].some((all) => all.includes(c.home))) c.home = before;
       if (c.userId) c.homeless = this.time - c.bornAt <= HOUSE_AFTER;
       this.release(c);
       const home = this.world.nodes[c.home];

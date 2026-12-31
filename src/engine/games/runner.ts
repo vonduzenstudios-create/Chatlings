@@ -1,7 +1,7 @@
 import type { GameBoard } from '../../shared';
 import { Buses } from '../coach/buses';
 import { FADE } from '../heal/fallen';
-import { isRemote, type Character } from '../sim/character';
+import { isRemote, livesOut, type Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
 import { between } from '../sim/rng';
 import { GAMES } from './games';
@@ -131,7 +131,7 @@ export class Games {
 
   /** One more resident for a game that can't do without. */
   private recruit(): boolean {
-    const spare = this.host.characters.filter((c) => !c.userId && !this.open!.joined.has(c.id) && !c.arena && !c.game);
+    const spare = this.host.characters.filter((c) => !c.userId && !livesOut(c) && !this.open!.joined.has(c.id) && !c.arena && !c.game);
     if (!spare.length) return false;
     this.joinLate(spare[Math.floor(this.host.random() * spare.length)]);
     return true;
@@ -180,7 +180,7 @@ export class Games {
     if (this.rules.bus) this.buses.open(this.rules.bus, event.start, this.rules.way);
     const seconds = event.start - host.time;
     this.volunteers = host.characters
-      .filter((c) => !c.userId && host.random() < 0.4 + c.temperament.sociable / 300)
+      .filter((c) => !c.userId && !livesOut(c) && host.random() < 0.4 + c.temperament.sociable / 300)
       .map((c) => ({ id: c.id, at: host.time + between(host.random, 0.04, 0.9) * seconds }))
       .sort((a, b) => a.at - b.at);
     for (const early of this.early.get(id) ?? []) if (!host.characters[early].asleep) this.join(host.characters[early]);
@@ -191,7 +191,7 @@ export class Games {
   begin(): boolean {
     const { host, rules } = this;
     const { joined } = this.open!;
-    const spare = host.characters.filter((c) => !c.userId && !joined.has(c.id));
+    const spare = host.characters.filter((c) => !c.userId && !livesOut(c) && !joined.has(c.id));
     while (joined.size < rules!.fewest && spare.length) this.join(spare.splice(Math.floor(host.random() * spare.length), 1)[0]);
     this.volunteers = [];
     if (joined.size < 2) {

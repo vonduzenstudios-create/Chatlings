@@ -37,6 +37,7 @@ import * as Splat from './splatter';
 import * as Roy from './royale';
 import * as S from './square';
 import * as Titans from './titans';
+import * as Rural from './countryside';
 import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
@@ -100,6 +101,19 @@ export const RECIPES: Record<ModelId, Recipe> = {
   forge_post: { build: Forge.forgePost },
   cook_pot: { build: K.cookPot },
   lighthouse: { build: L.lighthouse, tints: () => ({ primary: 0xf7f0e0, secondary: 0xcf4437 }), made: HOUSE },
+  cottage: { build: Rural.cottage, tints: (r) => ({ primary: r.pick([0xf7f0e0, 0xf5e6c8, 0xf3dcc0, 0xe9e4d2]), accent: r.pick([0x5a4030, 0x6b4a35, 0x4a3a30]), secondary: r.pick(roofs) }), made: HOUSE },
+  log_cabin: { build: Rural.logCabin, tints: (r) => ({ secondary: r.pick([0x4f5a52, 0x5a5672, 0x6b4a3a, 0x44606b]), accent: r.pick([0xf3e4c4, 0x6b4a35, 0xb84a36]) }), made: HOUSE },
+  adobe_house: { build: Rural.adobeHouse, tints: (r) => ({ primary: r.pick([0xdfae7c, 0xe8c08e, 0xd39a6c, 0xf0dcb8]), secondary: r.pick([0x2f8f93, 0x3f77c4, 0xb84a36, 0xd99a3c]), accent: 0x74492c }), made: { primary: TILE.plaster } },
+  stilt_house: { build: Rural.stiltHouse, tints: (r) => ({ primary: r.pick([0x8fb0a4, 0xb79a72, 0xa9cdd2, 0xc5d6ae]), secondary: r.pick(roofs), accent: 0xf3e4c4 }), made: { primary: TILE.wood, secondary: TILE.wood, accent: TILE.wood } },
+  barn: { build: Rural.barn, tints: (r) => ({ primary: r.pick([0xa8413f, 0xb0503c, 0x9d5548, 0x7a5a42]), secondary: r.pick([0x5a5f66, 0x6b4a3a, 0x4f6470]), accent: 0xf7f0e0 }) },
+  silo: { build: Rural.silo, tints: (r) => ({ secondary: r.pick([0xa8413f, 0x44687f, 0x8d9aa5]) }) },
+  chapel: { build: Rural.chapel, tints: (r) => ({ primary: r.pick([0xf7f0e0, 0xe5d3b5, 0xd8d3c6]), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0x6b4a35]) }), made: HOUSE },
+  wind_pump: { build: Rural.windPump, tints: (r) => ({ secondary: r.pick([0xd9483b, 0x3f77c4, 0xf0913a]) }) },
+  scarecrow: { build: Rural.scarecrow, tints: painted },
+  hen_house: { build: Rural.henHouse, tints: homely },
+  beehives: { build: Rural.beehives },
+  standing_stone: { build: Rural.standingStone, variants: 3 },
+  cairn: { build: Rural.cairn },
   windmill: { build: L.windmill, tints: () => ({ primary: 0xf7f0e0, secondary: 0x7d4f3f, accent: 0x74492c }), made: HOUSE },
   boathouse: { build: L.boathouse, tints: (r) => ({ primary: r.pick([0x8fb7c4, 0xa9cdd2, 0xe8967a]), secondary: r.pick([0x44687f, 0xb84a36]), accent: 0xfaf5e8 }), made: HOUSE },
   smithy: { build: L.smithy, tints: () => ({ secondary: 0x5a5672, accent: 0x74492c }), made: HOUSE },

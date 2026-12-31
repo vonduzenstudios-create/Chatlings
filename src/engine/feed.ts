@@ -462,7 +462,7 @@ function poseOf(c: Character, { time, woodland, packs, sea, fair, skatepark }: S
     case 'build': return 'build';
     // Everybody stands back while it falls.
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
-    case 'work': return c.spot?.place === 'station' ? 'carry' : 'sell';
+    case 'work': return c.spot?.chore?.pose ?? (c.spot?.place === 'station' ? 'carry' : 'sell');
     case 'cook': return 'cook';
     // Until there is a ship on the slip again, there is nothing to hammer on.
     case 'ship': return sea.yard.busy ? 'hammer' : 'stand';

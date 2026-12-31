@@ -16,6 +16,7 @@ import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
 import type { Spot } from './world';
+import { settlementOfDoor } from './country';
 import { onLaughIsland } from '../wilds/land';
 
 export interface Social { kind: 'chat' | 'argue'; other: number; until: number; /** What a row is about. */ about?: string }
@@ -213,4 +214,6 @@ export const isGone = (c: Character) => c.inside || (c.arena !== null && c.arena
 
 /** What the user ids of test players begin with. They come from the admin page, are never saved, and leave nothing behind in what the town keeps. */
 export const TESTER = 'test:';
+/** Residents who live in a small town or on a farm. They spend their days there, and leave the events to the people of the city. */
+export const livesOut = (c: Pick<Character, 'userId' | 'home'>) => !c.userId && settlementOfDoor(c.home) !== null;
 export const isTester = (c: Pick<Character, 'userId'>) => c.userId !== null && c.userId.startsWith(TESTER);

@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../shared';
+import { SETTLEMENTS } from './country';
 import { Curve, type Near } from './curve';
 import { ROAD_WAYS } from './ways';
 
@@ -14,10 +15,25 @@ export const TO_EAST_ROAD = [[86, 45.6], [94, 43], [101, 42.4], [109, 43]] as co
 const WEST_LANE: At[] = [[-162, 37], [-176, 41.2], [-205, 44], [-235, 38], [-262, 28]], EAST_LANE: At[] = [[115.5, 38], [130, 46], [150, 53], [178, 57], [222, 56.5], [246, 51], [262, 44]];
 
 export interface Road { /** Where it begins and ends, if there is a place: see scripts/plan-ways.ts. Settlements are s and their number. */ from: string | null; to: string | null; line: Curve }
-export const ROADS: readonly Road[] = [
+const BETWEEN: readonly Road[] = [
   { from: 'beachwest', to: 'west', line: curve(WEST_LANE) }, { from: 'beacheast', to: 'east', line: curve(EAST_LANE) },
   ...ROAD_WAYS.map(([from, to, points]) => ({ from, to, line: curve(points) })),
 ];
+/** Small towns and hamlets have a lane or two of their own, from their middle into the widest gaps between the roads. */
+const VILLAGE_LANES: readonly Road[] = SETTLEMENTS.flatMap(({ id, x, z, y, size }) => {
+  const name = `s${id}`, ways = BETWEEN.flatMap(({ from, to, line }) => [...(from === name ? [line.at(24)] : []), ...(to === name ? [line.at(line.length - 24)] : [])]).map((p) => Math.atan2(p.x - x, p.z - z));
+  if (size === 1 || !ways.length) return [];
+  const out: Road[] = [], long = size === 3 ? 62 : 38;
+  for (let many = size === 3 ? 4 : 3; ways.length < many;) {
+    ways.sort((a, b) => a - b);
+    const gaps = ways.map((a, i) => ({ a, wide: (ways[(i + 1) % ways.length] - a + Math.PI * 2) % (Math.PI * 2) || Math.PI * 2 })), { a, wide } = gaps.reduce((p, q) => (q.wide > p.wide ? q : p));
+    const way = a + wide * 0.5, bend = ((id * 7 + ways.length * 3) % 5) / 5 - 0.4;
+    out.push({ from: name, to: null, line: curve(Array.from({ length: 6 }, (_, i) => { const d = (long * i) / 5, q = way + bend * (i / 5) ** 1.5; return [x + Math.sin(q) * d, z + Math.cos(q) * d, y] as const; })) });
+    ways.push(way);
+  }
+  return out;
+});
+export const ROADS: readonly Road[] = [...BETWEEN, ...VILLAGE_LANES];
 /** Half the width of a road out of town. */
 export const ROADSIDE = 2.6;
 

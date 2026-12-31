@@ -6,6 +6,7 @@ import { fromLine, type Curve } from './curve';
 import { ROADS, roadAt, ROADSIDE, TO_EAST_ROAD, TO_WEST_ROAD } from './countryRoads';
 import { sheet } from './atlas';
 import { HOUSES } from './houses';
+import { type Chore, villages } from './places/settlements';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
 import { groundHeight, noise, SHORE_Z } from './land';
@@ -57,7 +58,7 @@ export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** I
 
 export interface PathNode extends Vec3 { id: number; road: boolean; /** How far to the right of the middle people walk here at most, on a bridge that is wider than a path. */ wide?: number; links: { to: number; cost: number; /** By train or sky ray rather than on foot. */ rail?: true }[] }
 
-export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade of magic creatures that it belongs to, in `World.glades`. */ glade?: number; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
+export interface Spot extends Vec3 { node: number; heading: number; place: PlaceId; /** A bench or chair. */ sit?: boolean; /** The glade of magic creatures that it belongs to, in `World.glades`. */ glade?: number; /** Which small town or farm it is in, and what there is to do. */ village?: number; chore?: Chore; /** The tree to chop from here. */ tree?: number; /** At a bench, grinding and stirring, rather than on their knees. */ bench?: true; /** In line for this ride. */ ride?: RideId }
 
 export interface Track { points: Vec3[]; width: number }
 
@@ -77,6 +78,8 @@ export interface World {
   trees: TreePlan[];
   /** One front-door node per house. */
   homes: number[];
+  /** The same in the small towns, hamlets and farms. */
+  villageHomes: number[];
   /** The front door of the boarding house at the mine. */
   boardingHouse: number;
   /** Path nodes beside the running track, at even distances from the start line. */
@@ -130,9 +133,9 @@ export function makeWorld(seed = 7): World {
   const placements: Placement[] = [];
   const nodes: PathNode[] = [];
   const homes: number[] = [];
-  const spots: World['spots'] = { pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [], gladiator: [], wobbly: [], colosseum: [] };
+  const spots: World['spots'] = { village: [], pier: [], beach: [], dojo: [], market: [], station: [], square: [], tavern: [], bank: [], forest: [], mine: [], kitchen: [], scrapyard: [], harbour: [], shipyard: [], roost: [], basecamp: [], mumblewood: [], brrrlands: [], grumble: [], gloop: [], sizzle: [], hollow: [], depot: [], saltmere: [], barleywick: [], track: [], clinic: [], forge: [], guesthouse: [], bridge: [], island: [], watchtower: [], library: [], skytower: [], busstation: [], green: [], gauntlet: [], deepend: [], cookoff: [], canyon: [], crowfield: [], splatter: [], pit: [], park: [], bullring: [], whalebay: [], bikeyard: [], cablecar: [], crown: [], cheeselift: [], cheese: [], gladiator: [], wobbly: [], colosseum: [] };
 
-  const doors = new Set(HOUSES.map(([door]) => door));
+  const country = villages(), doors = new Set([...HOUSES.map(([door]) => door), ...country.flatMap((v) => v.houses.map((h) => h.door))]);
   let unused = 0;
   /** A point on the paths. It gets the next number that isn't the front door of a house. */
   const node = (x: number, z: number, y = 0, road = false) => {
@@ -501,6 +504,19 @@ export function makeWorld(seed = 7): World {
   spur(nodes[toWhaleBay].links[0].to);
   link(closest(toWest, nodes[toBikeYard]), toBikeYard);
 
+  // Everything in the small towns and farms, with the front doors on their streets.
+  const villageHomes: number[] = [];
+  for (const { id, houses, things, spots: here } of country) {
+    placements.push(...things);
+    for (const { door, model, x, y, z, yaw, seed, step, off } of houses) {
+      put(model, x, z, { y, yaw, seed });
+      nodes[door] = { id: door, ...step, road: false, links: [] };
+      link(roadBy(off.x, off.z), door);
+      villageHomes.push(door);
+    }
+    for (const { off, x, y, z, heading, sit, chore } of here) spots.village.push({ x, y, z, heading, sit, chore, village: id, place: 'village', node: roadBy(off.x, off.z) });
+  }
+
   link(track(corners.farWest, [{ x: -78.5, z: -11.2 }, { x: -84, z: -9.6 }, PLOTS.forge.gate], 0).at(-1)!, toForge);
 
   // What the town builds together. The footbridge will start at the west end of the beach.
@@ -632,7 +648,7 @@ export function makeWorld(seed = 7): World {
   const lake = buildLaughGlades(wild);
   fly('laugh', roost, lake);
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, boardingHouse, lap, guestHouse, tracks, glades, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers()] };
 }
 
 const LIGHT = sheet('lighthouse');

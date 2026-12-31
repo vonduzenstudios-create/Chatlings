@@ -190,6 +190,13 @@ export const SETTLEMENTS: readonly Settlement[] = PLACES.map(([x, z, size, name]
   // The two old villages lie as low as they always did.
   y: name === 'Saltmere' || name === 'Barleywick' ? 0 : Math.round(Math.max(1.2, wildHeight(x, z) * openAt(x, z)) * 10) / 10,
 }));
+
+/** The front doors out here have numbers of their own, twenty for each settlement, because homes are saved by them. */
+const FIRST_DOOR = 1000;
+export const DOORS = 20;
+export const doorOf = (settlement: number, house: number) => FIRST_DOOR + settlement * DOORS + house;
+/** Whose front door this is: the number of the settlement, or null in the city. */
+export const settlementOfDoor = (door: number): number | null => { const id = Math.floor((door - FIRST_DOOR) / DOORS); return door >= FIRST_DOOR && id < PLACES.length ? id : null; };
 const settledNear = nearby(SETTLEMENTS, ({ x, z, r }) => [x - r - 110, x + r + 110, z - r - 110, z + r + 110]);
 
 /** How high the open country is here, and how much of it there is: nothing where a place has ground of its own. */
