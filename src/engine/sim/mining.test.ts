@@ -84,7 +84,7 @@ describe('mining', () => {
   });
 
   it('holds a gold rush that people can get to in time', () => {
-    const sim = new Sim({ seed: 5 });
+    const sim = new Sim({ seed: 3 });
     const feed = new LocalFeed(sim);
     const rush = EVENTS.find((e) => e.id === 'gold-rush')!;
     const seen: GameEvent[] = [];

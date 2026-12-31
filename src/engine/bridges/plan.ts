@@ -78,7 +78,7 @@ export function deckAt(x: number, z: number): number | null {
 }
 
 /** Level ground at both ends of a bridge: how far behind the end its middle is, how large it is, and how far it takes to meet the land. */
-const BANK: Record<BridgeId, { back: number; r: number; edge: number }> = { gladiator: { back: 4, r: 9, edge: 9 }, wobbly: { back: 6, r: 11, edge: 12 } };
+const BANK: Record<BridgeId, { back: number; r: number; edge: number }> = { gladiator: { back: 3, r: 6, edge: 3.5 }, wobbly: { back: 6, r: 11, edge: 12 } };
 /** How far the ground stays below the deck, because walls stand on it, or because the deck hangs in the air. */
 const HEADROOM: Record<BridgeId, number> = { gladiator: 0.4, wobbly: 1.5 };
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
