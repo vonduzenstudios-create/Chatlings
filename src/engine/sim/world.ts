@@ -551,9 +551,9 @@ export function makeWorld(seed = 7): World {
   // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
   link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
   const along: number[] = [];
-  for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, z } = BULL_LANE.at(s); along.push(node(x, z)); }
+  for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, y, z } = BULL_LANE.at(s); along.push(node(x, z, y)); }
   [streetAt(BULL_LANE.points[0].x, BULL_LANE.points[0].z), ...along, toBullring].forEach((n, i, all) => i && link(all[i - 1], n));
-  tracks.push({ points: BULL_LANE.points.map(({ x, z }) => ({ x, y: 0, z })), width: 6.6 });
+  tracks.push({ points: BULL_LANE.points, width: 6.6 });
   const turn = along.reduce((a, b) => (Math.hypot(nodes[b].x + 66, nodes[b].z + 62) < Math.hypot(nodes[a].x + 66, nodes[a].z + 62) ? b : a));
   link(track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
   for (const n of toWest) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
