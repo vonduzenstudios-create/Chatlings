@@ -72,7 +72,7 @@ export class KrakenFight extends Fight {
       if (!alive.length) this.beaten();
       else if (this.hull <= 0 || (!this.standing && !this.reserves.length)) {
         this.hull = 0;
-        for (const f of this.flights) f.h.until = time;
+        for (const { h } of this.flights) { h.until = time; h.s!.heldBy = null; }
         this.flights = [];
         for (const arm of alive) { arm.caught = null; arm.to = { x: 0, z: arm.z }; this.do(arm, 'slam'); }
         this.finish('lost');
@@ -163,6 +163,7 @@ export class KrakenFight extends Fight {
   private carry(f: Flight) {
     const { h, arm } = f, { body } = h, age = this.time - f.since, hull = HULLS[this.ship.type];
     body.visible = true;
+    h.s!.heldBy = f.part === 'caught' ? arm.id : null;
     const go = (u: number, high = 0) => {
       body.x = f.from.x + (f.to.x - f.from.x) * u;
       body.y = f.from.y + (f.to.y - f.from.y) * u + 4 * high * u * (1 - u);

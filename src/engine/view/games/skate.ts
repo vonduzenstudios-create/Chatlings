@@ -4,8 +4,8 @@ import { DEEP_END } from '../../../models/catalogue';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
-import { UP, type SkateFacts } from '../../games/skate/skate';
-import { clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, liftY, POOL, profile, RAMP, SPOUT, waterQ, waterY } from '../../skate/pool';
+import type { SkateFacts } from '../../games/skate/skate';
+import { cageY, clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, POOL, profile, RAMP, SPOUT, waterQ, waterY } from '../../skate/pool';
 import { GATE, PIECES, SCREEN, TAP } from '../../skate/pieces';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
@@ -89,7 +89,7 @@ export class SkateView implements GameView {
     this.gush.scale.set(3, 9, 3);
     const { x: u, y } = RAMP[HINGE];
     this.leaf.position.set(POOL.x - u, y, POOL.z);
-    this.cage.position.set(LIFT.x, liftY(0), LIFT.z);
+    this.cage.position.set(LIFT.x, cageY(null, 0), LIFT.z);
     this.lumps.boundingSphere = new THREE.Sphere(new THREE.Vector3(FOAM.x, 1, FOAM.z), FOAM.r + 2);
     this.boards.frustumCulled = false;
     this.boards.castShadow = true;
@@ -211,7 +211,7 @@ export class SkateView implements GameView {
     const k = this.folded, bounce = k < 0.25 && !goal ? Math.abs(Math.sin(k * 40)) * k * 0.12 : 0;
     this.leaf.rotation.z = (ease(k) + bounce) * FOLDED;
     this.plug.visible = k < 0.6;
-    this.cage.position.y = up === null ? liftY(0) : liftY(clamp((up - 0.6) / (UP - 1.6), 0, 1));
+    this.cage.position.y = cageY(f?.liftAt ?? null, time);
 
     const last = f?.jumps.at(-1), marks = last?.marks ?? [], shown = marks.length ? time - (game?.partAt ?? time) : -1;
     this.cards.forEach((card, i) => {
