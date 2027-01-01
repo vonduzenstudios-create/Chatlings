@@ -1,11 +1,11 @@
 import type { GameBoard } from '../../../shared';
 import { newBody, Pack, place, poseOf, type Body } from '../../run/pack';
-import { ahead, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/track';
+import { ahead, fromLine, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack, trackAt } from '../../run/track';
 import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 
 /**
  * The town race: one lap of the running track, past every side of the town, over the hurdles and over whoever didn't clear them.
@@ -73,7 +73,7 @@ export interface RaceFacts {
 }
 
 export const RACE: GameRules = {
-  id: 'race', fewest: 14, home: 'walk',
+  id: 'race', fewest: 14, lots: true, home: 'walk',
   meet(i, host): Meeting {
     // Shoulder to shoulder behind the line, the first to enter in front.
     const { s, u } = gridAt(i), { x, z, heading } = onTrack(s, u);
@@ -117,7 +117,7 @@ export class Race implements Game {
   }
 
   add(p: Player) {
-    const { random } = this.host, { c } = p, i = this.runners.length, { s, u } = gridAt(i);
+    const { random } = this.host, { c } = p, i = this.runners.length, at = trackAt(p.meet.x, p.meet.z)!, s = fromLine(at.s), { u } = at;
     const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.track;
     p.held = null;
@@ -127,7 +127,7 @@ export class Race implements Game {
       p, pace: between(random, ...PACE), nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
       skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
       stitchAt: random() < STITCH ? between(random, 0.2, 0.85) * LAP : Infinity, stitchUntil: 0,
-      startsAt: this.goAt + random() * 0.35 + Math.min(4, Math.floor(i / ABREAST) * 0.06), rank: i, was: i, place: null, slot: null,
+      startsAt: this.goAt + random() * 0.35 + Math.min(4, Math.max(0, Math.floor(-1.2 - s)) * 0.06), rank: i, was: i, place: null, slot: null,
     };
     this.runners.push(r);
     this.order.push(r);
@@ -311,33 +311,13 @@ export class Race implements Game {
   }
 
   board(): GameBoard {
-    const { order, home, runners, host: { time } } = this, first = order[0], running = time > this.goAt + 1;
-    const row = (r: Racer) => ({ name: r.c.name, player: r.c.userId !== null });
-    const down = (r: Racer) => r.task === 'tumble' || r.task === 'lie' || r.task === 'rise';
-    const lead = Math.max(first.s, 0);
+    const { order, home, host: { time } } = this, running = time > this.goAt + 1, lead = Math.max(order[0].s, 0);
     return {
       name: 'Town race',
-      value: home.length ? (this.result ? 'Over' : 'Finish!') : running ? `${Math.max(1, Math.round(LAP - lead))} m` : runners.length.toLocaleString('en'),
-      note: home.length ? `${home[0].c.name} won` : running ? `${first.c.name} leads` : 'One lap round the town',
-      until: home.length ? '' : running ? 'to go' : 'runners',
-      blocks: [
-        {
-          heading: home.length ? 'At the finish' : 'In front',
-          rows: !running ? [] : order.slice(0, 5).map((r, i) => ({
-            rank: `${i + 1}`, ...row(r),
-            text: r.place !== null ? 'home' : down(r) ? 'down!' : r.held ? 'the train!' : i === 0 ? 'leads' : `${Math.max(1, Math.round(lead - r.s))} m behind`,
-          })),
-        },
-        { heading: 'Latest falls', rows: home.length ? [] : this.latestFalls().map(({ r }) => ({ ...row(r), text: `fall ${r.falls}` })) },
-      ],
+      value: home.length ? '' : running ? `${Math.max(1, Math.round(LAP - lead))} m` : '', until: home.length || !running ? '' : 'to go',
+      note: home.length ? `${home[0].c.name} won` : 'One lap round the town',
+      chart: running ? raceOf(order, (r) => r.s / LAP) : ringOf(order.map((r) => r.c), order.length, 'runners'),
     };
-  }
-
-  /** Players first, because it's their names that people look for. */
-  private latestFalls() {
-    const { time } = this.host;
-    const worth = (w: Wipeout) => (w.r.c.userId ? 4 : 0) + w.at - time;
-    return this.wipeouts.filter((w) => time - w.at < 6).sort((a, b) => worth(b) - worth(a)).slice(0, 4);
   }
 
   facts(): RaceFacts {

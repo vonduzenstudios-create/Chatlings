@@ -240,7 +240,7 @@ export class Sea {
       town.freeUp(c);
       const post = i < posts.length ? i : -1, lane = jetty + ((i % 3) - 1) * 0.55;
       const s: Sailor = {
-        c, ship, task: 'boarding', since: town.time + i * next, aboard: false, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0, post, pose: 'stand', visible: true, health: null, shot: null,
+        c, ship, task: 'boarding', since: town.time + i * next, aboard: false, x: c.x, y: c.y, z: c.z, yaw: c.heading, speed: 0, post, pose: 'stand', visible: true, health: null, shot: null, heldBy: null,
         way: [
           ...[{ x: lane, y: JETTY_Y, z: QUAY.z1 - 1.6 }, { x: lane, y: JETTY_Y, z: foot.z - 1.2 }].map((p) => ({ p, aboard: false })),
           ...[...plank, ...deckWay(hull, plank[2], posts[post] ?? hatchOf(hull))].map((p) => ({ p, aboard: true })),
@@ -557,7 +557,7 @@ export class Sea {
     if (!fight.done || fight.released) return;
     fight.released = true;
     for (const s of ship.crew) {
-      Object.assign(s, { health: null, shot: null, held: undefined });
+      Object.assign(s, { health: null, shot: null, held: undefined, heldBy: null });
       if (ship.stage === 'sinking') continue;
       if (s.post < 0 && s.visible) Object.assign(s, { task: 'boarding', since: town.time, way: [{ p: hatchOf(HULLS[ship.type]), aboard: true }] });
       else if (s.post < 0) s.task = 'below';

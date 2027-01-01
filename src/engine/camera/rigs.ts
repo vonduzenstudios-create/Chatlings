@@ -17,6 +17,7 @@ import { BRIDGE, SITES } from '../sim/sites';
 import { YARD } from '../sneak/yard';
 import type { BiomeId, PlaceId, Vec3 } from '../../shared';
 import type { Person } from '../feed';
+import type { GameStatus } from '../games/game';
 import { ELDER } from '../sim/places/forest';
 import { CAR_SPACING, carAt, TRAIN_CARS, trainAt } from '../sim/transit';
 import type { Glade } from '../wilds/land';
@@ -26,6 +27,7 @@ import type { Ground } from '../brawl/ground';
 import { CLINICS, fromHouse } from '../heal/clinics';
 import { groundHeight } from '../view/terrain';
 import { groundBelow } from '../sim/land';
+import { Mover } from './steady';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
 
@@ -50,7 +52,12 @@ export interface Surroundings {
   /** Extra height of someone who is still floating down. */
   lift(id: number): number;
   random(): number;
+  /** The game as it stands right now. What a game's camera is handed when a shot begins never changes after that. */
+  game?(): GameStatus | null;
 }
+
+/** The latest facts about the game that a shot began with. */
+export function latest(g: GameStatus, s: Surroundings): GameStatus { const now = s.game?.(); return now && now.id === g.id ? now : g; }
 
 const UPRIGHT = new THREE.Vector3(0, 1, 0.001);
 const HEAD = 1.35;
@@ -65,17 +72,13 @@ export function focusOf(s: Surroundings, ids: number[], out: THREE.Vector3): THR
   return out.divideScalar(ids.length);
 }
 
-/** Follows a focus point softly, but never lets a teleport smear across the screen. */
+/** Keeps up with a focus point without copying every step of it, and never lets a teleport smear across the screen. */
 export class Tracker {
-  readonly point: THREE.Vector3;
   private goal = new THREE.Vector3();
-  constructor(private s: Surroundings, private ids: number[], private seconds: number) { this.point = focusOf(s, ids, new THREE.Vector3()); }
-  update(dt: number) {
-    focusOf(this.s, this.ids, this.goal);
-    if (this.goal.distanceTo(this.point) > 12) this.point.copy(this.goal);
-    else this.point.lerp(this.goal, approach(dt, this.seconds));
-    return this.point;
-  }
+  private mover: Mover;
+  constructor(private s: Surroundings, private ids: number[], seconds: number) { this.mover = new Mover(focusOf(s, ids, new THREE.Vector3()), seconds); }
+  get point() { return this.mover.point; }
+  update(dt: number) { return this.mover.to(focusOf(this.s, this.ids, this.goal), dt); }
 }
 
 export const aboveGround = (v: THREE.Vector3, by = 0.7) => { v.y = Math.max(v.y, groundBelow(v.x, v.y, v.z) + by); };
@@ -84,7 +87,7 @@ export interface OrbitOptions { angle: number; radius: number; height: number; t
 
 /** A drone circling its subject, with an optional push in and rise. */
 export function orbit(s: Surroundings, ids: number[], o: OrbitOptions): Rig {
-  const track = new Tracker(s, ids, 0.45);
+  const track = new Tracker(s, ids, 0.6);
   return {
     move(t, dt, out) {
       const f = track.update(dt);
@@ -101,7 +104,7 @@ export function orbit(s: Surroundings, ids: number[], o: OrbitOptions): Rig {
 
 /** Moves along with someone. `angle` is where the camera sits around them: 0 in front, π behind, π/2 beside. */
 export function escort(s: Surroundings, id: number, o: { angle: number; radius: number; height: number; fov: number }): Rig {
-  const track = new Tracker(s, [id], 0.3);
+  const track = new Tracker(s, [id], 0.55);
   let facing = s.people[id].yaw;
   const ahead = new THREE.Vector3();
   return {
@@ -109,7 +112,7 @@ export function escort(s: Surroundings, id: number, o: { angle: number; radius: 
       const f = track.update(dt);
       const p = s.people[id];
       // Turn slowly, so the camera swings round corners instead of snapping.
-      facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * approach(dt, 1.1);
+      facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * approach(dt, 1.4);
       const a = facing + o.angle;
       out.eye.set(f.x + Math.sin(a) * o.radius, f.y + o.height, f.z + Math.cos(a) * o.radius);
       aboveGround(out.eye);
@@ -122,7 +125,7 @@ export function escort(s: Surroundings, id: number, o: { angle: number; radius: 
 
 /** A camera on a tripod that pans to follow, zooming to keep its subject the same size. */
 export function tripod(s: Surroundings, ids: number[], eye: Vec3, width: number): Rig {
-  const track = new Tracker(s, ids, 0.35);
+  const track = new Tracker(s, ids, 0.55);
   return {
     move(_t, dt, out) {
       out.eye.set(eye.x, eye.y, eye.z);

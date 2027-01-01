@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
-import { COUNTS_AT, type HideFacts } from '../../games/hide/hide';
+import { andOthers, COUNTS_AT, type HideFacts } from '../../games/hide/hide';
 import { clearView, FOUNTAIN } from '../../sim/world';
 import { aboveGround, bestAngle, glide, openAir, orbit, Tracker, type Rig, type Surroundings } from '../rigs';
+import { Level } from '../steady';
 import type { GameCamera, GamePart } from './index';
 
 /** How hide and seek is filmed: down at the height of somebody crouching in a bush, and from above when everybody runs. */
@@ -14,7 +15,7 @@ const CROUCHING = -0.75;
 /** How far off a hunter may be and still belong in the picture. */
 const TOGETHER = 9;
 
-const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seeker];
+const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seekers[0]];
 
 export const HIDE_CAMERA: GameCamera = {
   meets: { eye: { x: -9.5, y: 5.6, z: 28.5 }, at: { x: 0, y: 1.6, z: 11 }, place: 'Town square' },
@@ -26,7 +27,7 @@ export const HIDE_CAMERA: GameCamera = {
   },
 
   part(part, g, s): GamePart {
-    const name = seekerOf(g, s).name, id = seekerOf(g, s).id;
+    const { name: first, id } = seekerOf(g, s), many = (g.facts as HideFacts).seekers.length, name = andOthers(first, many), several = many > 1;
     if (part === 'scatter') return {
       // Up and away over the square, so that everybody can be seen to run.
       rig: glide({ eye: { x: 7, y: 7, z: 27 }, at: { x: 0, y: 0.5, z: 12 } }, { eye: { x: 17, y: 27, z: 41 }, at: { x: 0, y: 0, z: 7 } }, 46, SHOWS.scatter),
@@ -36,14 +37,14 @@ export const HIDE_CAMERA: GameCamera = {
       const { x, z } = COUNTS_AT;
       return {
         rig: glide({ eye: { x: x + 1.4, y: 1.5, z: z + 4.6 }, at: { x, y: 1.35, z } }, { eye: { x: x + 0.7, y: 1.35, z: z + 2.9 }, at: { x, y: 1.4, z } }, 40, SHOWS.ready),
-        subjects: [id], place: 'Town square', caption: () => `${name} starts looking`, title: () => ({ text: 'Ready or not!', note: `${name} is coming` }),
+        subjects: [id], place: 'Town square', caption: () => `${name} ${several ? 'start' : 'starts'} looking`, title: () => ({ text: 'Ready or not!', note: `${name} ${several ? 'are' : 'is'} coming` }),
       };
     }
     // Along the edge of the water, past whoever counts, at everybody running off.
     const { x, z } = COUNTS_AT;
     return {
       rig: glide({ eye: { x: x + 3.5, y: 1.75, z: z - 0.8 }, at: { x, y: 1.5, z: z + 0.1 } }, { eye: { x: x + 2.7, y: 1.6, z: z - 1 }, at: { x, y: 1.55, z: z + 0.1 } }, 50, SHOWS.count),
-      subjects: [id], place: 'Town square', caption: () => `${name} counts while everybody hides`, title: () => ({ text: 'Hide!', note: `${name} is counting` }),
+      subjects: [id], place: 'Town square', caption: () => `${name} ${several ? 'count' : 'counts'} while everybody hides`, title: () => ({ text: 'Hide!', note: `${name} ${several ? 'are' : 'is'} counting` }),
     };
   },
 
@@ -88,12 +89,12 @@ function nearestHunter(s: Surroundings, id: number) {
 
 /** Beyond somebody who is hiding, looking past them at the hunter. Null if something is in the way. */
 function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
-  const track = new Tracker(s, [id], 0.3), other = new Tracker(s, [hunter], 0.5);
+  const track = new Tracker(s, [id], 0.6), other = new Tracker(s, [hunter], 0.7);
   const f = track.update(0), h = other.update(0);
   const away = Math.atan2(f.x - h.x, f.z - h.z), eye = new THREE.Vector3(), focus = new THREE.Vector3();
-  const at = (a: number, r: number) => eye.set(f.x + Math.sin(a) * r, f.y - 0.25, f.z + Math.cos(a) * r);
+  const at = (a: number, r: number) => eye.set(f.x + Math.sin(a) * r, f.y + 0.1, f.z + Math.cos(a) * r);
   const angle = [0.45, -0.45, 0.8, -0.8, 1.2, -1.2].map((by) => away + by).find((a) => {
-    at(a, 3.3);
+    at(a, 4.6);
     focus.copy(f).setY(f.y - 0.5);
     return openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus) && (s.ground?.inView(f, eye) ?? true);
   });
@@ -102,7 +103,7 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
     move(t, dt, out) {
       track.update(dt);
       other.update(dt);
-      at(angle, 3.3 - Math.min(0.5, t * 0.07));
+      at(angle, 4.6 - Math.min(0.5, t * 0.07));
       out.eye.copy(eye);
       aboveGround(out.eye, 0.5);
       // Mostly at the one who hides, and a little towards whoever is coming.
@@ -116,13 +117,13 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
 /** Close by and low down, on whichever side is open. */
 function downLow(s: Surroundings, id: number): Rig | null {
   const seconds = 8, turn = s.random() < 0.5 ? 0.035 : -0.035;
-  for (const [radius, height] of [[3.4, -0.2], [3.4, -0.1], [3.8, 0.1], [4.2, 0.6], [4.8, 1.8], [5, 3.2]]) {
+  for (const [radius, height] of [[6, 0.3], [6, 0.8], [6, 1.3], [5.6, 1.8], [6, 3.2], [4, 0.3], [5, 4.2]]) {
     const angle = bestAngle(s, [id], radius, height, { turn, seconds, face: 0.35 });
     if (angle === null) continue;
     // Low down, a barrel is enough to hide them from the camera too.
     const p = s.people[id], eye = { x: p.x + Math.sin(angle) * radius, z: p.z + Math.cos(angle) * radius };
     if (height < 1 && s.ground && !s.ground.inView(p, eye)) continue;
-    const rig = orbit(s, [id], { angle, radius, height, turn, fov: 38, push: 0.12, seconds });
+    const rig = orbit(s, [id], { angle, radius, height, turn, fov: 42, push: 0.08, seconds });
     return {
       move(t, dt, out) {
         rig.move(t, dt, out);
@@ -133,21 +134,24 @@ function downLow(s: Surroundings, id: number): Rig | null {
   return null;
 }
 
-/** In front of whoever runs, flying backwards, with the hunter behind them. */
+/** In front of whoever runs, flying backwards, with the hunter behind them. Where something is in the way it rises, and it stays up there. */
 function chase(s: Surroundings, id: number): Rig {
-  const track = new Tracker(s, [id], 0.18);
-  const side = s.random() < 0.5 ? 0.5 : -0.5;
-  let facing = s.people[id].yaw;
+  const track = new Tracker(s, [id], 0.55), side = s.random() < 0.5 ? 0.5 : -0.5, AWAY = 7.5, LOWEST = 2.4, HIGHEST = 9;
+  let facing = s.people[id].yaw, up: Level | null = null, need = LOWEST;
   return {
     move(_t, dt, out) {
       const f = track.update(dt), { yaw } = s.people[id];
-      facing += Math.atan2(Math.sin(yaw - facing), Math.cos(yaw - facing)) * (1 - Math.exp(-dt / 0.7));
-      out.eye.set(f.x + Math.sin(facing + side) * 5, f.y + 0.9, f.z + Math.cos(facing + side) * 5);
-      // Over whatever is in the way.
-      for (let k = 0; k < 8 && !(openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, f)); k++) out.eye.y += 1;
+      facing += Math.atan2(Math.sin(yaw - facing), Math.cos(yaw - facing)) * (1 - Math.exp(-dt / 1.2));
+      // Looks a second ahead as well, so that it is up there in time.
+      for (const on of [0, 4, 8, 12]) {
+        const x = f.x + Math.sin(facing) * on, z = f.z + Math.cos(facing) * on, aim = { x, y: f.y, z };
+        for (out.eye.set(x + Math.sin(facing + side) * AWAY, f.y + need, z + Math.cos(facing + side) * AWAY); need < HIGHEST && !(openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, aim)); out.eye.y = f.y + need) need += 1;
+      }
+      up ??= new Level(need, 0.9);
+      out.eye.set(f.x + Math.sin(facing + side) * AWAY, f.y + up.to(need, dt), f.z + Math.cos(facing + side) * AWAY);
       aboveGround(out.eye);
-      out.at.set(f.x - Math.sin(facing) * 0.8, f.y - 0.3, f.z - Math.cos(facing) * 0.8);
-      out.fov = 48;
+      out.at.set(f.x - Math.sin(facing) * 1.5, f.y - 0.3, f.z - Math.cos(facing) * 1.5);
+      out.fov = 50;
     },
   };
 }

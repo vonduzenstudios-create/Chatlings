@@ -11,6 +11,7 @@ import { groundHeight } from '../view/terrain';
 import { besideShip, royaleCall } from './royaleShots';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
+import { Level, Mover, shortOfCliffs } from './steady';
 
 /**
  * How the arena is filmed. The call to fight shows the colosseum, the countdown happens over the town, and in between the airship
@@ -67,11 +68,11 @@ export function arenaRig(part: ArenaPart, s: Surroundings, { star, field, mark, 
     case 'arena-countdown': return dive([V(100, 58, 132), V(56, 24, 86), V(29, 8, 66)], [V(4, 6, 10), V(1, 27, 9)], COUNTDOWN);
     // It comes in from the sea and passes right over the beach.
     case 'arena-ship': return watchShip(ship, V(27, 3.4, 58));
-    case 'arena-taken': return lookUp(s, star!, 5.4);
+    case 'arena-taken': return lookUp(s, star!, 7);
     case 'arena-everyone': return glide({ eye: V(40, 11, 66), at: V(3, 23, 9) }, { eye: V(58, 30, 88), at: V(1, 30, 9) }, 54, 8);
     // Behind the airship, over the heads of the giants and the rim. Then it hangs over the floor.
     case 'arena-crossing': return sweep([V(X + 92, 58, Z - 246), V(X + 74, 88, Z - 178), V(X + 44, 96, Z - 112)], [V(X, 62, Z - 130), V(X, 52, Z - 40), V(field.x, 34, field.z)], 58, CROSSING + 0.6);
-    case 'arena-landing': return lookUp(s, star!, 6.2, mark);
+    case 'arena-landing': return lookUp(s, star!, 7.8, mark);
   }
 }
 
@@ -151,33 +152,33 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
     const [a, b] = ids.map((id) => s.people[id]);
     return Math.hypot(a.x - b.x, a.z - b.z);
   };
-  const reach = () => 3.5 + Math.min(20, apart()) * 0.95;
+  const reach = () => 5.4 + Math.min(20, apart()) * 0.95;
   const high = s.random() < 0.3;
-  const height = high ? 3.6 : 0.35 + s.random() * 0.5;
+  const height = high ? 4.4 : 0.9 + s.random() * 0.7;
   const turn = (s.random() < 0.5 ? -1 : 1) * (0.06 + s.random() * 0.08);
-  let radius = reach();
+  const room = new Level(reach(), 1.3);
+  let radius = room.at;
   let lift = height;
   let angle = bestAngle(s, ids, radius, lift, { turn, seconds: 7 });
   // Trees all round: from above.
   for (lift of angle === null ? [4, 7, 12] : []) if ((angle = bestAngle(s, ids, radius, lift)) !== null) break;
   if (angle === null && !always) return null;
   const start = angle ?? s.random() * Math.PI * 2;
-  const point = focusOf(s, ids, new THREE.Vector3()), goal = new THREE.Vector3(), upright = new THREE.Vector3();
+  const mover = new Mover(focusOf(s, ids, new THREE.Vector3()), 0.55), goal = new THREE.Vector3(), upright = new THREE.Vector3(), settle = shortOfCliffs();
   return {
     move(t, dt, out) {
       focusOf(s, ids, goal);
       // Whoever won it soon runs off to the next one, so stay with them.
       const standing = ids.filter((id) => s.people[id].pose !== 'down');
       if (standing.length === 1) goal.lerp(focusOf(s, standing, upright), 0.7);
-      // Quick enough to keep up with somebody who breaks away.
-      point.lerp(goal, 1 - Math.exp(-dt / 0.25));
-      radius += (reach() - radius) * (1 - Math.exp(-dt / 0.5));
+      const point = mover.to(goal, dt);
+      radius = room.to(reach(), dt);
       const a = start + turn * t;
       out.at.copy(point);
       out.at.y -= 0.15;
-      out.eye.set(point.x + Math.sin(a) * radius, point.y + lift + Math.max(0, radius - 8) * 0.3, point.z + Math.cos(a) * radius);
-      out.eye.y = Math.max(out.eye.y, groundHeight(out.eye.x, out.eye.z) + 0.6);
-      out.fov = 42;
+      out.eye.set(point.x + Math.sin(a) * radius, point.y + lift + Math.max(0, radius - 9) * 0.3, point.z + Math.cos(a) * radius);
+      settle(out.eye, out.at, dt);
+      out.fov = 43;
     },
   };
 }
@@ -197,30 +198,35 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
   const incoming = s.random() < 0.35;
   const [near, far] = incoming ? [target, archer] : [archer, target];
   // Behind and a little to one side of whoever is nearest.
+  let a = 0;
   const place = (side: number, back: number, up: number) => {
-    const a = Math.atan2(from.x - to.x, from.z - to.z);
     eye.set(from.x + Math.sin(a) * back + Math.cos(a) * side, from.y + up, from.z + Math.cos(a) * back - Math.sin(a) * side);
-    eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.6);
   };
   placeOf(s, near, 1.25, from);
   placeOf(s, far, 1.1, to);
+  const behind = () => Math.atan2(from.x - to.x, from.z - to.z);
+  a = behind();
   const first = s.random() < 0.5 ? 1 : -1;
-  for (const [side, back, up] of [[1.25 * first, 2.7, 0.55], [-1.25 * first, 2.7, 0.55], [1.7 * first, 3.6, 1.7], [-1.7 * first, 3.6, 1.7]] as const) {
+  for (const [side, back, up] of [[1.6 * first, 4.2, 1.1], [-1.6 * first, 4.2, 1.1], [2 * first, 5, 2.3], [-2 * first, 5, 2.3], [1.3 * first, 2.9, 0.7], [-1.3 * first, 2.9, 0.7]] as const) {
     place(side, back, up);
+    eye.y = Math.max(eye.y, groundHeight(eye.x, eye.z) + 0.6);
     if (!openAir(s.blockers, eye) || !clearView(s.blockers, eye, from) || !clearView(s.blockers, eye, to) || !overLand(eye, from) || !overLand(eye, to)) continue;
-    const goal = new THREE.Vector3(), look = new THREE.Vector3();
+    const goal = new THREE.Vector3(), look = new THREE.Vector3(), one = new Mover(from, 0.5), other = new Mover(to, 0.5), settle = shortOfCliffs();
     return {
       move(t, dt, out) {
-        const k = 1 - Math.exp(-dt / 0.2); // Quick, because they may dive aside.
-        from.lerp(placeOf(s, near, 1.25, goal), k);
-        to.lerp(placeOf(s, far, 1.1, goal), k);
+        from.copy(one.to(placeOf(s, near, 1.25, goal), dt));
+        to.copy(other.to(placeOf(s, far, 1.1, goal), dt));
+        // It doesn't swing round at once when one of them runs past the other.
+        const turn = behind() - a;
+        a += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / 0.9));
         place(side, back, up);
+        settle(eye, from, dt);
         out.eye.copy(eye);
         // Between the two, so that both stay in the picture, and closer on the one far away as time goes on.
         out.at.copy(look.lerpVectors(from, to, 0.6));
         // One of them may go down behind a rise.
         out.at.y = Math.max(out.at.y, groundHeight(out.at.x, out.at.z) + 0.8);
-        out.fov = 42 - Math.min(6, t);
+        out.fov = 46 - Math.min(5, t);
       },
     };
   }
@@ -231,26 +237,25 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
 export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | null {
   const p = s.people[runner];
   const side = s.random() < 0.5 ? 1 : -1;
-  for (const [angle, radius, height] of [[0.45 * side, 5, 0.3], [-0.45 * side, 5, 0.3], [1.2 * side, 7, 1.2], [-1.2 * side, 7, 1.2], [0.5 * side, 8, 5]]) {
+  for (const [angle, radius, height] of [[0.45 * side, 7.4, 1.3], [-0.45 * side, 7.4, 1.3], [1.2 * side, 8.6, 2], [-1.2 * side, 8.6, 2], [0.5 * side, 9.5, 5.5]]) {
     const clear = [0, 5, 10].every((ahead) => {
       const f = { x: p.x + Math.sin(p.yaw) * ahead, y: p.y + 1.3, z: p.z + Math.cos(p.yaw) * ahead };
       const eye = { x: f.x + Math.sin(p.yaw + angle) * radius, y: f.y + height, z: f.z + Math.cos(p.yaw + angle) * radius };
       return openAir(s.blockers, eye) && clearView(s.blockers, eye, f);
     });
     if (!clear) continue;
-    const point = placeOf(s, runner, 1.2, new THREE.Vector3()), goal = new THREE.Vector3(), behind = placeOf(s, hunter, 1.2, new THREE.Vector3());
+    const goal = new THREE.Vector3(), front = new Mover(placeOf(s, runner, 1.2, goal), 0.6), back = new Mover(placeOf(s, hunter, 1.2, goal), 0.8), settle = shortOfCliffs();
     let facing = p.yaw;
     return {
       move(_t, dt, out) {
-        point.lerp(placeOf(s, runner, 1.2, goal), 1 - Math.exp(-dt / 0.22));
-        behind.lerp(placeOf(s, hunter, 1.2, goal), 1 - Math.exp(-dt / 0.5));
-        facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * (1 - Math.exp(-dt / 0.9));
+        const point = front.to(placeOf(s, runner, 1.2, goal), dt), behind = back.to(placeOf(s, hunter, 1.2, goal), dt);
+        facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * (1 - Math.exp(-dt / 1.3));
         const a = facing + angle;
         out.eye.set(point.x + Math.sin(a) * radius, point.y + height, point.z + Math.cos(a) * radius);
-        out.eye.y = Math.max(out.eye.y, groundHeight(out.eye.x, out.eye.z) + 0.6);
+        settle(out.eye, point, dt);
         // A little towards the one behind, but never so far that the runner leaves the picture.
         out.at.copy(point).lerp(behind, Math.min(0.28, 1.6 / Math.max(1, point.distanceTo(behind))));
-        out.fov = 46;
+        out.fov = 48;
       },
     };
   }

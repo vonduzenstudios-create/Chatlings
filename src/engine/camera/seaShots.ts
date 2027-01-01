@@ -222,16 +222,19 @@ function mastsBetween({ masts, half }: Hull, a: Vec3, b: Vec3): number {
   return masts.reduce((n, { z }) => n + near(0, z, 0.65) + 0.35 * (near(half * 0.85, z, 1.1) + near(-half * 0.85, z, 1.1)), 0);
 }
 
+/** How much closer a camera on deck is while a kraken is about, so that fewer of its arms find room in between. */
+const CLOSER = 0.84;
+
 /** Close to somebody on deck, going round them slowly, from wherever they can be seen best. */
 export function deckRig(s: Surroundings, chart: Chart, id: number, others: readonly Person[], o: { radius?: [number, number]; height?: [number, number]; seconds?: number } = {}): Rig | null {
   const p = s.people[id];
   if (!p.deck || p.aboard === null) return null;
   const { aboard } = p, ship = steady(chart, aboard);
   if (!ship) return null;
-  const { random } = s, hull = HULLS[ship.type], radius = between(o.radius ?? [3.8, 5.2], random), height = between(o.height ?? [0.5, 1.6], random), turn = (random() < 0.5 ? -1 : 1) * 0.05, seconds = o.seconds ?? 9;
+  const fight = chart().sea.fight, kraken = fight?.ship === aboard && fight.kind === 'kraken';
+  const { random } = s, hull = HULLS[ship.type], radius = between(o.radius ?? [4.8, 6.4], random) * (kraken ? CLOSER : 1), height = between(o.height ?? [0.9, 2], random), turn = (random() < 0.5 ? -1 : 1) * 0.05, seconds = o.seconds ?? 9;
   const near = [...s.people, ...others].filter((q) => q !== p && q.visible && q.deck && q.aboard === aboard && Math.hypot(q.deck.x - p.deck!.x, q.deck.z - p.deck!.z) < radius);
   const eyeAt = (c: Vec3, a: number, up: number): Vec3 => ({ x: c.x + Math.sin(a) * radius, y: c.y + 1.35 + up, z: c.z + Math.cos(a) * radius });
-  const kraken = chart().sea.fight?.ship === aboard && chart().sea.fight?.kind === 'kraken';
   const start = 2 * Math.PI * random(), chest = { ...p.deck, y: p.deck.y + 1.35 };
   let best = start, up = height, score = -Infinity;
   for (let i = 0; i < 16; i++) for (const higher of kraken ? [0, 1.6] : [0]) {
@@ -247,7 +250,7 @@ export function deckRig(s: Surroundings, chart: Chart, id: number, others: reado
   const c = { x: p.deck.x, y: p.deck.y, z: p.deck.z };
   return sailing(chart, aboard, 42, (t, _type, dt) => {
     const now = s.people[id];
-    if (now.deck && now.aboard === aboard) Object.assign(c, mix(c, now.deck, 1 - Math.exp(-dt / 0.45)));
+    if (now.deck && now.aboard === aboard) Object.assign(c, mix(c, now.deck, 1 - Math.exp(-dt / 0.8)));
     return { eye: eyeAt(c, best + turn * t, up * (1 - 0.2 * ease(t / seconds))), at: { x: c.x, y: c.y + 1.3, z: c.z } };
   }, 0.6);
 }
@@ -272,7 +275,7 @@ export function fightRig(part: FightPart, s: Surroundings, chart: Chart, f: Figh
   switch (part) {
     case 'sea-star': case 'sea-over': {
       const hero = heroOf(s, f), won = part === 'sea-over', seconds = won ? 7.5 : 8;
-      const rig = hero === null ? null : deckRig(s, chart, hero, others, won ? { radius: [4.6, 5.4], height: [0.6, 1.2], seconds } : { radius: [4.2, 5.4], height: [0.9, 2.2], seconds });
+      const rig = hero === null ? null : deckRig(s, chart, hero, others, won ? { radius: [5.6, 6.6], height: [0.9, 1.6], seconds } : { radius: [5.2, 6.8], height: [1.2, 2.6], seconds });
       return rig ? { rig, seconds, subjects: [hero!] } : wide('sea-wide');
     }
     case 'sea-deck': {

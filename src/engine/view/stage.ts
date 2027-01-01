@@ -62,7 +62,7 @@ export class Stage {
   private terrain: Terrain;
   readonly celebration = new Celebration();
   private sky: Sky;
-  private weather = new WeatherView();
+  private weather: WeatherView;
   climate: Climate = climateAt(0, 0, 0, 1);
   /** 1 in ordinary weather. The gods clear the sky for a battle, which brings a storm of its own. */
   private free = 1;
@@ -101,6 +101,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.terrain = makeTerrain(world, models.field);
     this.sky = new Sky(this.scene);
+    this.weather = new WeatherView(models.field.drift);
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);
     // On top of the plain water that their models have.

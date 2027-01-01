@@ -282,7 +282,8 @@ export class TugOfWar implements Game {
       }
       case 'fallen':
         if (this.result) return;
-        if (Math.max(...this.wins) >= WINS) return age < ALL_OVER ? undefined : this.finish();
+        // In a small game a whole side can be gone after one round.
+        if (Math.max(...this.wins) >= WINS || this.standing.some((side) => !side.length)) return age < ALL_OVER ? undefined : this.finish();
         if (age < FALLEN) return;
         this.round++;
         this.setPart('line-up');
@@ -308,6 +309,8 @@ export class TugOfWar implements Game {
     const { host, need, mood } = this, { time, random } = host;
     const u = (time - this.partAt) / this.lasts, far = this.middle / this.need;
     const force = [0, 0];
+    // In a small game the last of a side can lose their footing at the edge with the round still going.
+    for (const side of [0, 1] as const) if (!this.standing[side].length) return this.giveWay(side);
     for (const side of [0, 1] as const) {
       let on = 0;
       // Whoever is out doesn't count, or the first round would decide the next.
@@ -347,7 +350,7 @@ export class TugOfWar implements Game {
     this.nextFall[side] = time + between(random, ...FALLS) / (0.75 + Math.max(0, u) * 0.8);
     const up = team.filter((m) => m.mode === 'pull' && m.fallsAt === Infinity);
     // Never the last few of them, or there would be nobody left on the rope.
-    if (up.length < team.length * 0.6) return;
+    if (!up.length || up.length < team.length * 0.6) return;
     const first = pick(random, up);
     const near = up.map((m) => ({ m, d: Math.hypot((m.along - first.along) * (m.along > first.along ? 0.7 : 1.3), (m.across - first.across) * 0.8) })).sort((a, b) => a.d - b.d);
     const falling = near.slice(0, Math.max(1, Math.round(team.length * between(random, ...TAKES_DOWN) ** (u < 0.3 ? 1.3 : 1)))).filter(({ m }) => m === first || random() < 0.88);
@@ -658,18 +661,13 @@ export class TugOfWar implements Game {
   }
 
   board(): GameBoard {
-    const { wins, part, round, best } = this;
-    const strongest = (side: SideId) => ({
-      heading: `Strongest of ${SIDES[side].name}`,
-      rows: [...this.sides[side]].filter((m) => m.kilos > 0).sort((a, b) => b.kilos - a.kilos).slice(0, 3).map((m, i) => ({ rank: String(i + 1), name: m.c.name, player: m.c.userId !== null, text: `${count(Math.round(m.kilos))} kg` })),
-    });
-    const ahead = wins[0] === wins[1] ? (wins[0] ? 'Whoever wins this one wins' : 'Best of three rounds') : `${SIDES[wins[0] > wins[1] ? 0 : 1].name} leads`;
+    const { wins, part, round, sides, standing } = this;
     return {
-      name: 'Tug of war', value: `${wins[0]} : ${wins[1]}`, note: ahead, until: `Round ${round}`,
-      blocks: best[0] ? [strongest(0), strongest(1)] : [],
+      name: 'Tug of war', value: `${wins[0]} : ${wins[1]}`, note: 'Best of three rounds', until: `Round ${round}`,
+      chart: { kind: 'columns', full: Math.max(...sides.map((s) => s.length)), columns: sides.map((s, i) => ({ name: SIDES[i].name, color: SIDES[i].color, value: standing[i].length, of: s.length })) },
       duel: {
-        sides: [0, 1].map((s) => ({ name: SIDES[s].name, color: SIDES[s].color, people: this.standing[s as SideId].length, wins: wins[s] })) as [Duellist, Duellist],
-        at: clamp(part === 'line-up' ? 0 : this.part === 'pull' ? this.middle / this.need : this.rope / this.need, -1, 1), wins: WINS,
+        sides: [0, 1].map((s) => ({ name: SIDES[s].name, color: SIDES[s].color, people: standing[s as SideId].length, wins: wins[s] })) as [Duellist, Duellist],
+        at: clamp(part === 'line-up' ? 0 : part === 'pull' ? this.middle / this.need : this.rope / this.need, -1, 1), wins: WINS,
       },
     };
   }

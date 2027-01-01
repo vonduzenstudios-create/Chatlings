@@ -74,11 +74,19 @@ A game is an event that people join with one command and that then plays by its 
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
 
-The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
+The events panel shows whatever `board()` returns. That is one graph, a name and a few words, because Matthew wants the whole event to be readable at a glance: no lists of names and numbers. The graphs are in `EventChart` in `src/shared/stream.ts`, and they all work for 5 people and for 1,000: a `ring` that runs out with the people who are left (`ringOf` in `game.ts`), `columns` for teams, a `race` with everybody on the track (`raceOf`), and `bars` for scores. `src/ui/panels/chart.ts` draws them. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
 `result` ranks everyone, best first (or names the `team` that won, see "Prizes"), and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
 
-Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. With more than 100 people several of them count, one for every 50 and at most 16 (`SEEKER_FOR`, `MOST_SEEKERS`). How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+
+**Three sizes.** Matthew wants every event to have a mode for 1 to 25 people, one for 25 to 100 and one for 100 to 1,000, "just for balance and camera purposes". `src/engine/sim/sizes.ts` picks it from how many take part, residents included, and the screen doesn't mention it. Most rules follow the number of people smoothly and need nothing of this. Where a small or a huge crowd needs something else, give a value for each size with `bySize`. What differs so far:
+
+- Hide and seek has several seekers in a large crowd.
+- The town race and the triathlon draw lots for the places at the start if a large crowd is likely (`lots` in `GameRules`). Otherwise only those who typed the command first could win.
+- `src/engine/camera/crowdShot.ts` is a wide shot for small and large crowds, made for where the people are instead of for the place: closer to a handful, higher over a mass, and with whoever leads in the picture. `CROWDS` in it says which games use it and how often.
+
+To try a small event, add `&residents=0` to the page address, because the residents join every event. `node --import tsx scripts/measure-cameras.ts race --residents=0` does the same for the camera numbers. `src/engine/games/sizes.test.ts` has the tests.
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 
@@ -216,9 +224,10 @@ Everything a character gets done gives experience, and experience gives them the
 
 ## News ticker
 
-`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every five seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
+`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every seven seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
 
 - `PRIORITY` in `src/shared/gameEvents.ts` is the order: events, big news, milestones, progress, players' everyday catches and meals, and then filler. What residents do counts as filler unless it is big. `emit` sees to the last two by itself (`newsworth` in `sim.ts`).
+- When nothing at all is waiting, `nextNews` in `sim.ts` makes a small true fact on the spot, so there are no empty stretches.
 - Big news is dropped after two minutes, and small news after 45 seconds (`FRESH_FOR`). Nothing may be kept for ever, or the ticker tells old news after a break.
 - An announcement that stops being true gets `until`, a time, or `during`, the event that it is about. Don't write a countdown into one, because a line takes 20 seconds to cross the screen.
 - Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`RemoteFeed`), so one that runs slower skips lines instead of falling behind.
@@ -380,6 +389,7 @@ With a real channel and the database key in `town.env`, the town saves everybody
 
 - For trying things out, end the page address in `?season=winter&weather=snow&hour=20`, or use the "Season" and "Weather" buttons in the pretend chat. The weathers are `clear`, `cloudy`, `windy`, `fog`, `shower`, `thunder`, `snow` and `blizzard`.
 - `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
+- Falling leaves, petals and fireflies only show within about 20 m of the plants they come from, so never out at sea. `src/models/world/drift.ts` keeps count of every plant that is added to the field, and `gives` in there says which plant gives what. Nothing needs to be done for new places.
 - During an arena battle the sky clears, because the battle has a storm of its own.
 
 ## Walking and standing
@@ -468,6 +478,7 @@ Eight trains go round the middle of the continent on one long loop, evenly space
 - `src/engine/sim/transit.ts` says where each train is at a given time. It is all worked out from the time, so every page sees the same trains, and the cameras can plan ahead.
 - `riders.ts` takes people along: waiting on the platform, getting on, riding and getting off. The seats in the open carriages (`OPEN_CARS`) go first. Everybody else is out of sight in a closed one.
 - The town reports places about ten times a second, and people glide from one to the next a moment late. Whoever sits in something that moves by the time alone would shake in their seat, so `src/engine/carried.ts` tells the page which seat they have on a train, a bus or a cable car, and the page works out where that is. Something new that carries people belongs in there.
+- People who move about on such a thing, or are on it only as part of an event, have a `footing` instead (`src/engine/footing.ts`): the lift at the Deep End, the record of the Grand Gramophone on its way up, a porter's cart, the beast's back, a stretcher and the kraken's arms. The page measures their place from the floor of it, so they never sink through it. Something new that moves with people on it needs a line in `footingAt`, which must be the same function that draws it, and its game sets `Player.footing`.
 - Somebody who gets another order on board carries on from the next station. Nobody goes to bed on a train.
 - Paths know the ride as a link with `rail: true`, whose cost stands for the time it takes, waiting included.
 - Whoever has a medal to show lets trains go by until the cameras have been to them. Whoever is on a train when an event wants them comes down from the sky, as from the mountains.
@@ -497,6 +508,11 @@ When you change any of it:
 - `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
 - Nobody walks through the picture of a fight: whoever comes between the camera and the fighters fades out, in that picture only. `src/models/people/clearing.ts` has the sums, `clearing` in `director.ts` says for which shots. It works for street fights, mob battles and arena battles.
 - **Wide shots come by themselves** (`src/engine/camera/vistas.ts`): every plot in `plots.ts` that is at least about 17 m from its middle to its edge gets shots from all round it, from far above and on the way from its neighbours, and so does every island in `venues.ts`. They keep clear of whatever stands there now. A flight in `aerials.ts` is only needed for something that should be seen in one special way.
+- **No camera bobs along with whoever it follows, and nobody at the front is cut off.** Matthew asked for both, in every event and between them. `src/engine/camera/steady.ts` has what a camera needs for that: `Dolly` keeps an even pace, `Level` ignores hops but follows falls, `Mover` is both for a point, `overHeads` lifts it out of a crowd, and `shortOfCliffs` keeps it from flying up over a rock. Never set a camera from somebody's own position every frame, and never build a lag of your own: a plain one drops behind whoever runs.
+- Games in which everybody goes the same way use `camera/games/line.ts`: describe the way as a `Way`, and give `inLine` the place of the first. It then backs away in front of all of them, or comes after them from behind. `everybody` in the same file is the zoomed-out shot with the whole field in it, from the air; it gives back nothing where houses or trees are in between.
+- During an event the main camera goes back to a picture of everybody after one or two shots of single people (`BETWEEN_WIDE` in `director.ts`), because Matthew misses those most.
+- The `GameStatus` that a shot is made with is from the moment it began. Use `latest(g, s)` from `rigs.ts` for anything that changes during the shot, such as who is in front.
+- `node --import tsx scripts/measure-cameras.ts bulls race between` plays events without a screen and says for each kind of shot how large people are, how often one of the first three is cut off, and how much the camera moves up and down, nods and pans. `--crowd=`, `--seed=` and `--shots` (each shot on its own line) are optional. Run it before and after a change to a camera.
 - Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
 
 ## Running

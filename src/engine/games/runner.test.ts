@@ -21,7 +21,7 @@ const dull = (home: GameRules['home']): GameRules => ({
         const places = all.map((p) => [p.c]).sort((a, b) => a[0].id - b[0].id);
         Object.assign(this, { result: { places, won: 'won the dull game', note: 'By being first' } });
       },
-      board: () => ({ name: 'Dull game', value: `${all.length} left`, note: '', until: '', blocks: [] }),
+      board: () => ({ name: 'Dull game', value: `${all.length} left`, note: '', until: '', chart: { kind: 'ring', left: all.length, of: all.length, label: 'left', names: [] } }),
       facts: () => null,
     };
   },

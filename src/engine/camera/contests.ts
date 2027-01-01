@@ -67,7 +67,7 @@ function at(s: Surroundings, id: number, o: Stand): Rig | null {
     return openAir(s.blockers, eye, 0.3) && clearView(s.blockers, eye, f) && seesAll(s, eye, [id]) && inFront(near, f, a + turn * t, o.radius, o.height) < 1 && (o.height > 1 || (s.ground?.inView(p, eye) ?? true));
   }));
   if (angle === undefined) return null;
-  const track = new Tracker(s, [id], 0.4);
+  const track = new Tracker(s, [id], 0.6);
   return {
     move(t, dt, out) {
       f.copy(track.update(dt));
@@ -92,8 +92,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
       pan([V(70, 34, 118), V(22, 0, 52)], [V(44, 24, 104), V(24, 0, 54)], 46),
     ],
     person: (s, id) => [
-      ['derby-water', 4, () => at(s, id, { sides: both(0.25, 0.6, 0.95), radius: 6, height: -0.75, fov: 40, push: 0.2, up: 0.15 })],
-      ['derby-shoulder', 3, () => at(s, id, { sides: both(2.75, 2.45), radius: 4.4, height: 1.15, fov: 48, ahead: 4.5, up: -0.5 })],
+      ['derby-water', 4, () => at(s, id, { sides: both(0.25, 0.6, 0.95), radius: 7.68, height: -0.5, fov: 42, push: 0.2, up: 0.15 })],
+      ['derby-shoulder', 3, () => at(s, id, { sides: both(2.75, 2.45), radius: 5.63, height: 1.15, fov: 50, ahead: 4.5, up: -0.5 })],
     ],
   },
   // The dojo contest. Rows of people in time with each other, and faces from below, as in a fighting film.
@@ -104,8 +104,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
       pan([V(52, 13, 32), V(36, 0.5, 13)], [V(42, 17, 35), V(36, 0.5, 13)], 44),
     ],
     person: (s, id) => [
-      ['dojo-low', 4, () => at(s, id, { sides: both(0.35, 0.7, 1), radius: 3.6, height: -0.85, fov: 42, push: 0.15, up: 0.25 })],
-      ['dojo-spin', 3, () => at(s, id, { sides: both(0.9, 0.5, 1.5), radius: 4.6, height: 1.9, fov: 42, turn: 0.17 })],
+      ['dojo-low', 4, () => at(s, id, { sides: both(0.35, 0.7, 1), radius: 4.61, height: -0.5, fov: 44, push: 0.15, up: 0.25 })],
+      ['dojo-spin', 3, () => at(s, id, { sides: both(0.9, 0.5, 1.5), radius: 5.89, height: 1.9, fov: 44, turn: 0.17 })],
     ],
   },
   // The market rush. The camera never stands still: round the counters, along the stalls.
@@ -117,8 +117,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
       pan([V(-16, 25, 46), V(0, 0, 11)], [V(14, 22, 44), V(0, 0, 11)], 46),
     ],
     person: (s, id) => [
-      ['rush-face', 4, () => at(s, id, { sides: both(0.4, 0.8, 1.2), radius: 3.7, height: 0.2, fov: 44, turn: 0.12 })],
-      ['rush-over', 3, () => at(s, id, { sides: both(0.7, 1.3, 2), radius: 5.5, height: 4.6, fov: 42, turn: 0.15 })],
+      ['rush-face', 4, () => at(s, id, { sides: both(0.4, 0.8, 1.2), radius: 4.74, height: 0.2, fov: 46, turn: 0.12 })],
+      ['rush-over', 3, () => at(s, id, { sides: both(0.7, 1.3, 2), radius: 7.04, height: 4.6, fov: 44, turn: 0.15 })],
     ],
   },
   // The gold rush. Low between the rocks, and from the mountain above with all the land behind.
@@ -129,8 +129,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
       above(PLOTS.mine.x, PLOTS.mine.y, PLOTS.mine.z - 2, 24),
     ],
     person: (s, id) => [
-      ['gold-low', 4, () => at(s, id, { sides: both(0.6, 0.95, 1.3), radius: 3.8, height: -0.75, fov: 40, push: 0.2 })],
-      ['gold-over', 2, () => at(s, id, { sides: both(2.2, 2.6, 1.7), radius: 4.6, height: 2.6, fov: 44, ahead: 1.2, up: -0.6 })],
+      ['gold-low', 4, () => at(s, id, { sides: both(0.6, 0.95, 1.3), radius: 4.86, height: -0.5, fov: 42, push: 0.2 })],
+      ['gold-over', 2, () => at(s, id, { sides: both(2.2, 2.6, 1.7), radius: 5.89, height: 2.6, fov: 46, ahead: 1.2, up: -0.6 })],
     ],
   },
   // The timber contest. From the roots up, and from the tree tops down.
@@ -141,8 +141,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
       pan([V(4, 27, -66), V(-18, 0, -96)], [V(-34, 25, -64), V(-22, 0, -98)], 46),
     ],
     person: (s, id) => [
-      ['timber-roots', 2, () => at(s, id, { sides: both(1.3, 1.7, 0.9, 2.1), radius: 4.4, height: -0.8, fov: 46, up: 0.55 })],
-      ['timber-over', 4, () => at(s, id, { sides: both(2.3, 1.8, 2.7), radius: 4.8, height: 2.6, fov: 46, up: -0.3 })],
+      ['timber-roots', 2, () => at(s, id, { sides: both(1.3, 1.7, 0.9, 2.1), radius: 5.63, height: -0.5, fov: 48, up: 0.55 })],
+      ['timber-over', 4, () => at(s, id, { sides: both(2.3, 1.8, 2.7), radius: 6.14, height: 2.6, fov: 48, up: -0.3 })],
     ],
   },
 };

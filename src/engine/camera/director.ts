@@ -22,7 +22,7 @@ import type { Moment } from '../sim/sim';
 import { ON_RAY, ON_TRAIN } from '../sim/riders';
 import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
-import { trainIn } from '../sim/transit';
+import { carAt, trainAt, trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
@@ -35,6 +35,7 @@ import type { Landmark } from '../sim/places/landmarks';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
 import { Banner, readingTime, type Title } from './banner';
+import { crowdShot } from './crowdShot';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { closeCallRig, valleyRig } from './royaleShots';
@@ -142,6 +143,8 @@ const UNDER_WAY: Partial<Record<VesselStatus['stage'], (land: string) => string>
 const THRILLS = 0.2;
 /** How often the main camera shows the world rather than one place from close by. */
 const TO_THE_AIR = 0.86;
+/** So many shots of single people at most, or one more, before the main camera shows a whole game again. Matthew wants to see everybody together far more often. Over the battle royale's island it stays three, because hardly anybody is in sight from up there. */
+const BETWEEN_WIDE = 1;
 /** How often a wide shot of a contest is one of those made for it. The others go past faces, or show its second place. */
 const CONTEST_OWN = 0.7;
 /** How many of the last flights not to repeat. */
@@ -261,7 +264,7 @@ export class Director {
     this.all = this.standing = blockers;
     this.traffic = { trip: null, battle: false, streets: opts.streets ?? (() => []) };
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
-    this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
+    this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random, game: () => this.status.game };
     this.status = feed.status();
     this.homes = opts.glades ?? [];
     this.vistas = new Vistas(blockers, opts.glades, opts.landmarks);
@@ -321,8 +324,8 @@ export class Director {
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
     });
-    this.brought = [...this.scenery, ...racks];
-    this.all = this.brought.length ? [...this.blockers, ...this.brought] : this.blockers;
+    this.brought = racks;
+    this.all = this.scenery.length + racks.length ? [...this.blockers, ...this.scenery, ...racks] : this.blockers;
     this.lookNear(undefined);
   }
 
@@ -341,7 +344,7 @@ export class Director {
     const land = landAt(at.x, at.z), growth = land && growthOf(land.id);
     if (growth) return growth.bulky.map(({ x, z, r, top }) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, h: top })).filter(near);
     // The land where battles are fought has things on it that the town doesn't know of, also when there is no battle.
-    const grounds = this.status.battle ? null : groundsAt(at.x, at.z), there = grounds ? nearbyOf(grounds.blockers).at(at.x, at.z) : this.brought.filter(near);
+    const grounds = groundsAt(at.x, at.z), there = [...(grounds ? nearbyOf(grounds.blockers).at(at.x, at.z) : []), ...this.brought.filter(near)];
     const here = nearbyOf(this.blockers).at(at.x, at.z);
     return there.length ? [...here, ...there] : here;
   }
@@ -715,19 +718,19 @@ export class Director {
     const p = this.feed.people[m.subjects[0]];
     const rig = this.status.game && this.camera?.winner?.(p.id, this.around);
     if (rig) return { kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title, rig, place: () => p.place, caption: () => m.caption };
-    let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
+    let radius = 6, height = this.isPacked(p) ? 5.5 : 1.7;
     // Winners who are still running come to a stop soon.
     const people = [...this.feed.people];
     people[p.id] = { ...p, speed: Math.min(p.speed, 1.2) };
     const around = { ...this.around, people };
-    let angle = bestAngle(around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
+    let angle = bestAngle(around, m.subjects, radius, height, { face: 1.5, push: 0.15, turn: 0.04, seconds: 10 });
     if (angle === null) {
-      [radius, height] = [6, 6];
+      [radius, height] = [7, 6.5];
       angle = bestAngle(around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
       kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,
-      rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
+      rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 42, push: 0.15, seconds: 10 }),
       place: () => p.place, caption: () => m.caption,
     };
   }
@@ -749,9 +752,9 @@ export class Director {
     people[p.id] = { ...p, x: show.x, z: show.z, yaw: show.facing, speed: 0 };
     const settled = { ...around, people };
     const caption = () => (this.feed.time < show.until || !show.wears ? m.caption : `${p.name} ${PUT_ON[ITEMS[show.item].slot]}`);
-    const views = this.isPacked(p) ? [[6, 3], [6, 6]] : [[5.5, -0.1], [5.8, 1.2], [6, 3], [6, 6]];
+    const views = this.isPacked(p) ? [[7.2, 3.6], [7, 6.8]] : [[6.8, 0.1], [7, 1.5], [7.2, 3.6], [7, 6.8]];
     // Among trees or under a roof there may only be room to stand still, or closer by.
-    const tight = [[5.5, 0.3, 40, 0], [4.2, 0.2, 52, 0], [4.2, 1.6, 52, 0]];
+    const tight = [[5.5, 0.3, 46, 0], [4.2, 0.2, 52, 0], [4.2, 1.6, 52, 0]];
     for (const [radius, height, fov = 40, turn = sweep] of [...views, ...tight]) {
       const angle = bestAngle(settled, m.subjects, radius, height, { face: 1.8, turn, push: 0.1, seconds });
       if (angle === null) continue;
@@ -842,7 +845,7 @@ export class Director {
     // Whoever we followed was knocked out or thrown overboard.
     if (f.phase === 'fight' && age > 2.5 && shot!.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].pose === 'floored')) return true;
     // An arm of the kraken has come down in front of the camera, and it stays there.
-    if (f.phase === 'fight' && age > 1.5 && armsFor > ARMS_MOST) return true;
+    if (f.phase === 'fight' && age > 1 && armsFor > ARMS_MOST) return true;
     return age >= shot!.seconds;
   }
 
@@ -963,7 +966,7 @@ export class Director {
         if (shot) return { ...shot, kind: 'last-two', ...(cup ? { rig: finalRig(random, field), seconds: 8.5 } : { seconds: 14 }), title: { text: cup ? 'The final' : 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
       }
       // With a few duels left, they are the show.
-      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= (this.grounds.cliffs ? 3 : BETWEEN_WIDE) + Math.floor(random() * 2)) return this.islandShot(op);
     }
     // The last duels of a cup belong on the main camera, also when the other one found them first.
     const taken = which === MAIN && (this.status.battle!.cup?.rings ?? 9) <= 4 ? [] : this.busyElsewhere(which);
@@ -1075,8 +1078,9 @@ export class Director {
     const { people } = this.feed, { random } = this.around, game = this.play!, camera = this.camera;
     const wide = (about?: GameSpot): Shot | null => {
       if (!camera) return null;
-      const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around, about);
-      return { kind: 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
+      this.lookNear(undefined);
+      const own = camera.wide(game, this.around, about), crowd = about || camera.holds ? null : crowdShot(game, this.around), { seconds, place, tagRange, caption } = { ...own, ...crowd }, rig = crowd?.rig ?? own.rig;
+      return { kind: crowd ? 'game-crowd' : 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
     const film = (s: GameSpot): Shot | null => {
       const caption = () => {
@@ -1084,6 +1088,7 @@ export class Director {
         const first = people[s.subjects[0]];
         return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
       };
+      this.lookNear(people[s.subjects[0]]);
       const rig = camera?.spot?.(s, game, this.around);
       if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: s.seconds ?? 7 + random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
       const shot = this.personShot(op, s.subjects, caption, s.score) ?? (s.subjects.length > 1 ? this.personShot(op, s.subjects.slice(0, 1), caption, s.score) : null);
@@ -1097,7 +1102,7 @@ export class Director {
       const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, titleFor: readingTime(news.title!) + 1, seconds: Math.max(shot.seconds, 7) };
     }
-    if (holds || (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2))) {
+    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }
@@ -1149,12 +1154,12 @@ export class Director {
   private birthShot(m: Moment): Shot | null {
     // Plan for where they will land, not for up in the air where nothing is in the way.
     const landed = { ...this.around, lift: () => 0 };
-    const angle = bestAngle(landed, m.subjects, 9.5, 1, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
+    const angle = bestAngle(landed, m.subjects, 9.5, 1, { face: 0.4, turn: 0.05, seconds: 9, push: 0.28 });
     if (angle === null) return null;
     const p = this.feed.people[m.subjects[0]];
     return {
       kind: 'birth', subjects: m.subjects, seconds: 9, weight: 92, wide: false, tagRange: 30,
-      rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.42, seconds: 7 }),
+      rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.28, seconds: 7 }),
       place: () => p.place, caption: () => m.caption,
     };
   }
@@ -1199,7 +1204,7 @@ export class Director {
     const planted = () => {
       const radius = 9 + random() * 5;
       const angle = bestAngle(s, ids, radius, 1.6);
-      return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 2.3);
+      return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 3.2);
     };
 
     const fromAfar: [string, number, () => Rig | null][] = roomy ? [
@@ -1212,16 +1217,16 @@ export class Director {
     const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
     const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id)];
     const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
-      ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(10, 7.5, 40, { push: 0.15 })]]
       : ids.length === 1 && isTaming(p)
-      ? [...fromAfar.slice(0, 1), withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(8, 5, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(9, 5.6, 40, { push: 0.15 })]]
       : this.isPacked(f)
-      ? [...fromAfar, ['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
+      ? [...fromAfar, ['drone', 2, circling(8.4, 8.4, 40, { push: 0.15 })], ['crane', 1, circling(7.4, 6, 40, { rise: 5 })]]
       : ids.length > 1
-      ? [...fromAfar, ['two-shot', 3 * near, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2 * near, circling(6, 1.6, 40, { turn: turn * 2 })]]
+      ? [...fromAfar, ['two-shot', 3 * near, circling(6.2, 1, 42, { push: 0.12 })], ['drone', 1.5, circling(9.5, 5.2, 40, { push: 0.2 })], ['orbit', 2 * near, circling(7.6, 2.2, 42, { turn: turn * 1.6 })]]
       : p.speed > 0
-        ? [...fromAfar, ['follow', 2 * near, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2 * near, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5 * near, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5 * near, planted]]
-        : [...fromAfar, ['close', 2 * near, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2 * near, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', near, planted]];
+        ? [...fromAfar, ['follow', 2 * near, alongside(Math.PI + side * 0.35, 7.4, 2.5, 48)], ['lead', 2 * near, alongside(side * 0.5, 7.4, 1.2, 44)], ['beside', 1.5 * near, alongside(side * 1.4, 8, 1.3, 43)], ['drone', 2, circling(11, 7.5, 40)], ['pan', 1.5 * near, planted]]
+        : [...fromAfar, ['close', 2 * near, circling(6.2, 0.7, 39, { push: 0.1 })], ['orbit', 2 * near, circling(7.6, 2.3, 42, { turn: turn * 1.4 })], ['drone', 2, circling(11, 6.5, 40, { push: 0.2 })], ['crane', 1.5, circling(7, 0.8, 43, { rise: 5, push: -0.5 })], ['still', near, planted]];
 
     // A contest has shots of its own, and they come up more often than all the others together.
     const { contest } = this;
@@ -1237,8 +1242,8 @@ export class Director {
     }
     // Closed in on all sides: look down from above.
     for (const height of [9, 14]) {
-      const angle = bestAngle(s, ids, 6, height);
-      if (angle !== null) return { kind: 'above', subjects: ids, rig: orbit(s, ids, { angle, radius: 6, height, turn, fov: 36, seconds }), seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
+      const angle = bestAngle(s, ids, 7, height);
+      if (angle !== null) return { kind: 'above', subjects: ids, rig: orbit(s, ids, { angle, radius: 7, height, turn, fov: 40, seconds }), seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
     }
     return null;
   }
@@ -1343,7 +1348,10 @@ export class Director {
     const train = rollingTrain(this.feed.time, 8);
     if (train === null || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
     // From close enough to see who sits on the open carriages, or from higher up.
-    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 }, from = sideOfTrain({ ...this.around, blockers: this.standing }, train, look);
+    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 };
+    // All along the way that it will go.
+    const along = new Set([0, 2, 4, 6, 8].flatMap((t) => this.standingNear(carAt(trainAt(this.feed.time + t, train).s, 0))));
+    const from = sideOfTrain({ ...this.around, blockers: [...along] }, train, look);
     if (from === null) return null;
     const rig = besideTrain(this.around, train, { ...look, from });
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
@@ -1430,7 +1438,7 @@ export class Director {
     near.sort((a, b) => a.order - b.order);
     const boxes: { x: number; y: number; w: number }[] = [];
     const chosen: number[] = [];
-    const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op);
+    const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op), round = near.length ? this.standingNear(pose.eye) : [];
     for (const { p } of near.slice(0, 60)) {
       const at = p.stall ?? p;
       if (chosen.length >= TAG_LIMIT[which]) break;
@@ -1442,7 +1450,7 @@ export class Director {
       const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
       // From both ends, because each of them only knows what is near.
-      if (!subjects.includes(p.id) && ![pose.eye, at].every(({ x, z }) => clearView(nearbyOf(this.blockers).at(x, z), pose.eye, headOf(p)) && (!this.brought.length || clearView(this.brought, pose.eye, headOf(p))))) continue;
+      if (!subjects.includes(p.id) && !(clearView(round, pose.eye, headOf(p)) && clearView(this.standingNear(at), pose.eye, headOf(p)))) continue;
       boxes.push({ x: t.x, y: t.y, w });
       chosen.push(p.id);
     }

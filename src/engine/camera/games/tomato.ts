@@ -93,13 +93,13 @@ export const TOMATO_CAMERA: GameCamera = {
     const [first] = spot.subjects;
     switch (spot.kind) {
       case 'last-two': return fence(s, spot.subjects);
-      case 'throw': case 'revenge': return shoulder(s, spot.subjects) ?? round(s, [first], 5, 1.4);
-      case 'gang': return round(s, [first], 7.5, 2.6, 0.1);
-      case 'bath': case 'dash': return round(s, [first], 6, 2.4, 0.15);
-      case 'flat': case 'buried': case 'slip': case 'out': return round(s, [first], 5, 2, 0.25);
-      case 'sore': return round(s, [first], 4, 1, 0.1);
-      case 'splat': case 'umbrella': return round(s, [first], 4.4, 1.1, 0.25);
-      case 'last': case 'busy': return round(s, [first], 5.5, 1.5, 0.1);
+      case 'throw': case 'revenge': return shoulder(s, spot.subjects) ?? round(s, [first], 6.6, 2);
+      case 'gang': return round(s, [first], 9, 3.2, 0.1);
+      case 'bath': case 'dash': return round(s, [first], 7.6, 2.9, 0.15);
+      case 'flat': case 'buried': case 'slip': case 'out': return round(s, [first], 6.6, 2.5, 0.15);
+      case 'sore': return round(s, [first], 5.6, 1.5, 0.1);
+      case 'splat': case 'umbrella': return round(s, [first], 6.2, 1.7, 0.15);
+      case 'last': case 'busy': return round(s, [first], 7.2, 2, 0.1);
       default: return null;
     }
   },
@@ -110,7 +110,7 @@ function round(s: Surroundings, ids: GameSpot['subjects'], radius: number, low: 
   const p = s.people[ids[0]], near = s.people.filter((o) => o.visible && o.pose !== 'slump' && Math.hypot(o.x - p.x, o.z - p.z) < radius + 1).length;
   const height = Math.min(4.3, low + Math.max(0, near - 4) * 0.3), turn = (s.random() < 0.5 ? -1 : 1) * 0.07;
   const angle = bestAngle(s, ids, radius, height, { turn, seconds: 6, push, face: 0.9 });
-  return angle === null ? null : orbit(s, ids, { angle, radius, height, turn, fov: 42, push, seconds: 7 });
+  return angle === null ? null : orbit(s, ids, { angle, radius, height, turn, fov: 44, push, seconds: 7 });
 }
 
 /** Is somebody's head in front of the lens? */
@@ -122,7 +122,7 @@ function shoulder(s: Surroundings, [a, b]: number[]): Rig | null {
   if (far === undefined) return null;
   const place = (side: number, out: THREE.Vector3) => {
     const p = s.people[near], q = s.people[far], to = Math.atan2(q.x - p.x, q.z - p.z);
-    return out.set(p.x - Math.sin(to) * 2.9 + Math.cos(to) * side * 1.15, p.y + 2.15, p.z - Math.cos(to) * 2.9 - Math.sin(to) * side * 1.15);
+    return out.set(p.x - Math.sin(to) * 4.3 + Math.cos(to) * side * 1.5, p.y + 2.6, p.z - Math.cos(to) * 4.3 - Math.sin(to) * side * 1.5);
   };
   const eye = new THREE.Vector3(), goal = new THREE.Vector3(), at = new THREE.Vector3(), aim = new THREE.Vector3();
   const side = [1, -1].find((k) => { place(k, eye); return fromMiddle(eye) > 7.4 && seesAll(s, eye, [near, far]) && !crowded(s, eye, [near, far]); });
@@ -131,13 +131,13 @@ function shoulder(s: Surroundings, [a, b]: number[]): Rig | null {
   look(at);
   return {
     move(_t, dt, out) {
-      const k = 1 - Math.exp(-dt / 0.45);
+      const k = 1 - Math.exp(-dt / 0.8);
       eye.lerp(place(side, goal), k);
       at.lerp(look(aim), k);
       out.eye.copy(eye);
       aboveGround(out.eye);
       out.at.copy(at);
-      out.fov = 46;
+      out.fov = 48;
     },
   };
 }
@@ -180,16 +180,16 @@ function chase(g: GameStatus, s: Surroundings): Rig {
   return {
     move(_t, dt, out) {
       const time = s.time(), p = giantAt(giant, time), rolling = p ? p.angle : time < giant.at ? from : to;
-      a += (rolling + giant.way * 0.95 - a) * (1 - Math.exp(-dt / 0.3));
+      a += (rolling + giant.way * 0.95 - a) * (1 - Math.exp(-dt / 0.45));
       const q = at(a, 6.7), m = p ?? at(rolling, time < giant.at ? HEAP.x : GIANT.ring);
       // Below its middle, because the title covers the lower third of the picture.
       aim.set(m.x, YARD.y + 0.5, m.z);
       if (!begun) now.copy(aim);
       begun = true;
-      now.lerp(aim, 1 - Math.exp(-dt / 0.12));
+      now.lerp(aim, 1 - Math.exp(-dt / 0.3));
       out.eye.set(q.x, 3.5, q.z);
       out.at.copy(now);
-      out.fov = 58;
+      out.fov = 62;
     },
   };
 }
@@ -204,11 +204,11 @@ function fence(s: Surroundings, ids: number[]): Rig {
   const high = 1.6 + s.random() * 1.6;
   return {
     move(_t, dt, out) {
-      const now = middle(), k = 1 - Math.exp(-dt / 0.55);
+      const now = middle(), k = 1 - Math.exp(-dt / 0.8);
       a += turnTo(a, now.a) * k;
       apart += (now.apart - apart) * k;
       // Further out and higher up while there is half a fountain between them.
-      const far = FOUNT.step + 6.2 + Math.max(0, apart - 1) * 2.6, eye = at(a, far), aim = at(a, FOUNT.step * Math.cos(Math.min(1.3, apart / 2)) * 0.9);
+      const far = FOUNT.step + 7.6 + Math.max(0, apart - 1) * 2.6, eye = at(a, far), aim = at(a, FOUNT.step * Math.cos(Math.min(1.3, apart / 2)) * 0.9);
       out.eye.set(eye.x, YARD.y + high + 0.6 + Math.max(0, apart - 1.2) * 2.4, eye.z);
       out.at.set(aim.x, YARD.y + 1.25, aim.z);
       out.fov = 46;

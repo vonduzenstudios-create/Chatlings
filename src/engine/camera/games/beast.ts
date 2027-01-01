@@ -5,6 +5,7 @@ import type { GameSpot, GameStatus } from '../../games/game';
 import { RAIL_Z } from '../../sim/rail';
 import { clearView } from '../../sim/world';
 import { aboveGround, glide, openAir, type Pose, type Rig, type Surroundings } from '../rigs';
+import { Mover } from '../steady';
 import type { GameCamera, GamePart, GameWide } from './index';
 
 /**
@@ -82,16 +83,14 @@ function beforeTheBeast(s: Surroundings, id: number, o: { radius: number; height
     [angle, height] = [out + turn * side, up];
     break search;
   }
-  const f = new THREE.Vector3(p.x, p.y, p.z), goal = new THREE.Vector3(), turning = side * 0.05;
+  const mover = new Mover(new THREE.Vector3(p.x, p.y, p.z), o.quick ? o.quick * 2 : 0.55, 25), turning = side * 0.05;
   let over = 0;
   return shaking(s, {
     move(t, dt, pose) {
-      goal.set(p.x, p.y, p.z);
-      if (goal.distanceTo(f) > 25) f.copy(goal);
-      f.lerp(goal, soft(dt, o.quick ?? 0.3));
-      // Up over whatever they flew past.
+      const f = mover.to(p, dt);
+      // Up over whatever they flew past, and down again only slowly.
       const free = isOpen(s, place(angle + turning * t, height + over, f), 0.8);
-      over = Math.min(12, Math.max(0, over + (free ? -1.2 : 14) * dt));
+      over = Math.min(12, Math.max(0, over + (free ? -0.4 : 9) * dt));
       pose.eye.copy(place(angle + turning * t, height + over, f));
       pose.at.set(f.x, f.y + 1.2 + o.lift, f.z);
       pose.fov = o.fov;
@@ -102,12 +101,11 @@ function beforeTheBeast(s: Surroundings, id: number, o: { radius: number; height
 /** From behind someone's shoulder, up at what they are aiming for. */
 function overTheShoulder(s: Surroundings, id: number): Rig {
   const p = s.people[id], side = s.random() < 0.5 ? 1 : -1;
-  const f = new THREE.Vector3(p.x, p.y, p.z), goal = new THREE.Vector3();
+  const mover = new Mover(new THREE.Vector3(p.x, p.y, p.z), 0.6);
   return shaking(s, {
     move(_t, dt, pose) {
-      f.lerp(goal.set(p.x, p.y, p.z), soft(dt, 0.35));
-      const b = beast(s), a = Math.atan2(f.x - b.x, f.z - b.z);
-      pose.eye.set(f.x + Math.sin(a) * 3.6 + Math.cos(a) * 1.5 * side, f.y + 1.7, f.z + Math.cos(a) * 3.6 - Math.sin(a) * 1.5 * side);
+      const f = mover.to(p, dt), b = beast(s), a = Math.atan2(f.x - b.x, f.z - b.z);
+      pose.eye.set(f.x + Math.sin(a) * 5 + Math.cos(a) * 1.9 * side, f.y + 2.2, f.z + Math.cos(a) * 5 - Math.sin(a) * 1.9 * side);
       aboveGround(pose.eye);
       pose.at.set(f.x + (b.x - f.x) * 0.5, f.y + 3.6, f.z + (b.z - f.z) * 0.5);
       pose.fov = 54;
@@ -198,6 +196,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
     return out;
   };
   const around = s.blockers.filter((b) => b.x1 > first.x - 90 && b.x0 < first.x + 90 && b.z1 > first.z - 90 && b.z0 < first.z + 90);
+  const nearby = { ...s, blockers: around };
   const sees = (b: Placed) => clearView(around, eye, V(b.x, 9, b.z));
   // A few of the people, from all over the crowd.
   const some = s.people.filter((p) => p.inEvent && p.visible && p.y < 2).filter((_, i, all) => i % Math.ceil(all.length / 8) === 0);
@@ -208,7 +207,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
     let score = s.random() * 1.2 + 0.8 * Math.cos(a - NORTH - side) + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5;
     for (const k of [0, 0.5, 1]) {
       place(a + way * seconds * k, up, k, eye);
-      if (!isOpen(s, eye, 1.5)) score -= 4;
+      if (!isOpen(nearby, eye, 1.5)) score -= 4;
       if (!sees(first)) score -= 3;
       score += (1.5 * some.filter((p) => clearView(around, eye, V(p.x, p.y + 1.2, p.z))).length) / Math.max(1, some.length);
     }
@@ -222,7 +221,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
       reach += (reachOf(s, b) - reach) * soft(dt, 2.5);
       // Higher up, over whatever would come in between.
       place(start + turn * t, up + over, e, eye);
-      const free = isOpen(s, eye, 1.2) && sees(b);
+      const free = isOpen(nearby, eye, 1.2) && sees(b);
       over = Math.min(1.35 - up, Math.max(0, over + (free ? -0.03 : 0.5) * dt));
       pose.eye.copy(place(start + turn * t, up + over, e, eye));
       pose.at.copy(at);

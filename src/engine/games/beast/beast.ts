@@ -3,7 +3,7 @@ import { BEAST, type BeastClip } from '../../../models/catalogue';
 import { SWING } from '../../arena/battle';
 import { fistsOf, MOVES, nextMove } from '../../fight/moves';
 import { SHOTS } from '../../arena/weapons';
-import { between, pickWeighted } from '../../sim/rng';
+import { between, pickWeighted, shuffled } from '../../sim/rng';
 import { landsCharge, summonToCharge, THROW_TAKES } from '../../taming/summons';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
@@ -26,8 +26,8 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
 
 /** Damage that people do between them by the time it reaches the monument, for each of them.
  * In a big crowd more of them stand at the back and throw things, above all once its feet are full, so each does a little less.
- * Measured over many attacks, with the medics at work: the town wins about three in four. */
-export const expected = (n: number) => 342 - 22 * Math.log(Math.max(2, Math.min(n, 10_000))) - 32 * Math.min(1, Math.max(0, Math.log(n / 150)));
+ * From about 250 on it stays the same. Measured over many attacks, with the medics at work: the town wins about three in four, whatever its size. */
+export const expected = (n: number) => Math.max(220, 342 - 22 * Math.log(Math.max(2, n)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
 const TOUGH = [0.86, 1.12] as const;
 /** What the best fighter there could be does on top of what a beginner does. */
@@ -138,7 +138,8 @@ export class BeastAttack implements Game {
     // The first thing it does is send somebody flying.
     this.push('idle', 2.2, stand);
     this.push('swipe', BEAST.clips.swipe.seconds, stand);
-    for (const p of players) this.add(p);
+    // By lot, because the first ones get the places at its feet, and hit it the hardest.
+    for (const p of shuffled(players, random)) this.add(p);
     this.callMedics();
   }
 
@@ -792,6 +793,7 @@ export class BeastAttack implements Game {
       const { p } = d, { c } = p;
       if (p.task !== 'playing') continue;
       if (d !== this.champion) this.act(d, b, dt);
+      p.footing = d.task === 'ride' ? { on: 'beast', n: 0 } : null;
       p.place = d.task === 'ride' || d.task === 'leap' || d === this.champion ? 'On the beast' : placeName(c.x, c.z);
     }
     // The bigger the crowd, the less often.
@@ -910,23 +912,15 @@ export class BeastAttack implements Game {
   }
 
   board(): GameBoard {
-    const { z } = this.beast;
-    const left = Math.ceil(wayLeft(z)), share = Math.ceil(this.share * 100);
-    const who = (d: Defender) => ({ name: d.p.c.name, player: d.p.c.userId !== null });
-    const ranked = this.all.filter((d) => d.damage > 0).sort((a, b) => b.damage - a.damage).slice(0, 5);
-    const medics = this.all.filter((d) => d.revived > 0).sort((a, b) => b.revived - a.revived).slice(0, 3);
-    const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '';
+    const left = Math.ceil(wayLeft(this.beast.z));
+    const up = this.all.reduce((n, d) => n + Number(d.task !== 'fly' && d.task !== 'lie' && d.task !== 'rise' && d.task !== 'blown'), 0);
+    const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '', rises = this.part === 'rise';
     return {
-      name: 'Beast attack', value: over ? 'Over' : this.part === 'rise' ? this.all.length.toLocaleString('en') : `${share}%`,
-      note: over || (this.part === 'rise' ? 'Here it comes' : `${left} m to the square`), until: over ? '' : this.part === 'rise' ? 'defenders' : 'health left',
-      blocks: [
-        { heading: 'Hit it the hardest', rows: ranked.map((d, i) => ({ rank: String(i + 1), ...who(d), text: Math.round(d.damage).toLocaleString('en') })) },
-        { heading: 'Flew the furthest', rows: this.flights.map(({ d, metres }) => ({ ...who(d), text: `${Math.round(metres)} m` })) },
-        ...(medics.length ? [{ heading: 'Got others back up', rows: medics.map((d) => ({ ...who(d), text: String(d.revived) })) }] : []),
-      ],
-      bar: this.part === 'rise' || this.result ? undefined : {
+      name: 'Beast attack', value: over || rises ? '' : `${left} m`, note: over || (rises ? 'Here it comes' : 'Stop it in time'), until: over || rises ? '' : 'to the square',
+      chart: { kind: 'ring', left: up, of: this.all.length, label: 'on their feet', names: [] },
+      bar: rises || this.result ? undefined : {
         name: 'The beast', value: this.share, text: `${Math.ceil(this.health).toLocaleString('en')} health`,
-        way: { value: 1 - wayLeft(z) / (START_Z - END_Z), text: over || `${left} m to the monument` },
+        way: { value: 1 - wayLeft(this.beast.z) / (START_Z - END_Z), text: over || `${left} m to the monument` },
       },
     };
   }

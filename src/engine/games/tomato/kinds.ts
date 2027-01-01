@@ -29,9 +29,8 @@ export interface FightWords {
   onGround: string;
   slipped: string;
   leaves: string;
-  /** Whoever wins, and whoever has not been hit at all. */
+  /** Whoever wins. */
   best: string;
-  spotless: string;
   /** What a jump into the fountain is good for, which takes one hit off. */
   bath: { dash: string; doing: string; caption: string; news: string; newsOfMany: string };
   /** How it ends. */
@@ -41,7 +40,7 @@ export interface FightWords {
 export const WORDS: Record<FightKind, FightWords> = {
   tomato: {
     title: 'Tomato fight', fight: 'tomato fight', things: 'tomatoes', giant: 'giant tomato', hit: ['splat', 'splats'], lastOne: 'one last tomato',
-    hitLook: 'covered in tomato', outLook: 'red from head to toe', onGround: 'in the pulp', slipped: 'slipped on the pulp', leaves: 'out, and dripping', best: 'the cleanest', spotless: 'clean',
+    hitLook: 'covered in tomato', outLook: 'red from head to toe', onGround: 'in the pulp', slipped: 'slipped on the pulp', leaves: 'out, and dripping', best: 'the cleanest',
     bath: {
       dash: 'making a dash for the fountain', doing: 'having a bath in the fountain', caption: 'is washing the tomato off',
       news: 'jumped into the fountain and is cleaner than before', newsOfMany: 'jumped into the fountain to get clean',
@@ -50,7 +49,7 @@ export const WORDS: Record<FightKind, FightWords> = {
   },
   balloon: {
     title: 'Water balloon fight', fight: 'water balloon fight', things: 'water balloons', giant: 'giant water balloon', hit: ['splash', 'splashes'], lastOne: 'one last water balloon',
-    hitLook: 'dripping wet', outLook: 'soaked from head to toe', onGround: 'in a puddle', slipped: 'slipped in a puddle', leaves: 'out, and dripping', best: 'the driest', spotless: 'dry',
+    hitLook: 'dripping wet', outLook: 'soaked from head to toe', onGround: 'in a puddle', slipped: 'slipped in a puddle', leaves: 'out, and dripping', best: 'the driest',
     bath: {
       dash: 'making a dash for the fountain', doing: 'hiding in the fountain', caption: 'is in the fountain, where nobody can tell who has been hit',
       news: 'jumped into the fountain, so one of those hits can’t be proven any more', newsOfMany: 'jumped into the fountain to hide how wet they were',
@@ -59,7 +58,7 @@ export const WORDS: Record<FightKind, FightWords> = {
   },
   snowball: {
     title: 'Snowball fight', fight: 'snowball fight', things: 'snowballs', giant: 'giant snowball', hit: ['hit', 'hits'], lastOne: 'one last handful of snow',
-    hitLook: 'covered in snow', outLook: 'white from head to toe', onGround: 'in the snow', slipped: 'slipped on the snow', leaves: 'out, and shivering', best: 'the warmest', spotless: 'warm and dry',
+    hitLook: 'covered in snow', outLook: 'white from head to toe', onGround: 'in the snow', slipped: 'slipped on the snow', leaves: 'out, and shivering', best: 'the warmest',
     bath: {
       dash: 'making a dash for the hot fountain', doing: 'thawing out in the hot fountain', caption: 'is thawing out in the hot fountain',
       news: 'jumped into the hot fountain and thawed out a little', newsOfMany: 'jumped into the hot fountain to thaw out',

@@ -2,10 +2,10 @@ import { PLACE_NAMES, type GameBoard } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { PLOTS } from '../../sim/plots';
 import { between } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { Scramble } from './scramble';
 import { below, chairsFor, deckAt, labelFor, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
-import { CASE, inHorn, LABEL, LYING, STALLS, STEPS_END, wayTo, type Stall } from './venue';
+import { CASE, inHorn, LABEL, LYING, RECORD, STALLS, STEPS_END, wayTo, type Stall } from './venue';
 
 /**
  * Musical chairs, on the record of the Grand Gramophone. People circle rings of chairs for as long as it plays. When it stops,
@@ -47,8 +47,6 @@ const LIFT_TAKES = 4.6;
 /** All the music of a whole game, in seconds. With many rounds there is less for each. */
 const MUSIC = 78;
 const FALLS_AT = 15;
-/** Letters that fit on one line of the board. */
-const ROOM = 28;
 /** They come out of the horn this deep inside it, and rise this much before they sink. */
 const DEEP = 7, RISES = 6;
 /** Share of people who fall for a false stop, and of those, who sit down. */
@@ -130,6 +128,7 @@ class MusicalChairs implements Game {
 
   /** Old chairs out, new chairs in, and everybody finds a place in the circle. */
   private setUp() {
+    for (const { p } of this.dancers) p.footing = null;
     const { dancers } = this;
     if (this.round) this.before = { chairs: this.chairs, people: this.people };
     else this.plan = chairsFor(dancers.length);
@@ -266,6 +265,8 @@ class MusicalChairs implements Game {
         d.from = { x: c.x, y: c.y, z: c.z, at: time };
         d.late = true;
       }
+      // Until they have landed on it, latecomers don't go up with it.
+      p.footing = d.late && !d.up ? null : { on: 'record', n: 0 };
       const { from } = d;
       if (!from) {
         this.waits(d);
@@ -500,23 +501,11 @@ class MusicalChairs implements Game {
   }
 
   board(): GameBoard {
-    // A name matters more than the one it happened with, when both don't fit.
-    const row = ({ c, story }: { c: Character; story: string }) => ({
-      name: c.name, player: !!c.userId, text: c.name.length + story.length > ROOM ? story.replace(/ with .*/, '').replace(/on \S+'s lap$/, 'on a lap') : story,
-    });
-    const n = (count: number) => count.toLocaleString('en');
     const playing = this.round > 0;
-    const lucky = this.dancers.filter((d) => d.closeCalls).sort((a, b) => b.closeCalls - a.closeCalls).slice(0, 3)
-      .map((d) => ({ c: d.p.c, story: d.closeCalls === 1 ? 'last chair' : `last chair ×${d.closeCalls}` }));
     return {
-      name: 'Musical chairs',
-      value: playing ? `${n(this.chairs)} ${this.chairs === 1 ? 'chair' : 'chairs'}` : n(this.dancers.length),
+      name: 'Musical chairs', value: playing ? this.chairs.toLocaleString('en') : '', until: !playing ? '' : this.chairs === 1 ? 'chair' : 'chairs',
       note: playing ? `Round ${this.round} of ${this.plan.length}` : 'Get ready',
-      until: playing ? `for ${n(this.people)} players` : 'players',
-      blocks: [
-        ...(this.out.length ? [{ heading: 'Just out', rows: this.out.slice(0, lucky.length ? 5 : 8).map(row) }] : []),
-        ...(lucky.length ? [{ heading: 'Only just', rows: lucky.map(row) }] : []),
-      ],
+      chart: ringOf(this.dancers.map((d) => d.p.c), this.dancers.length + this.out.length, playing ? 'still in' : 'players'),
     };
   }
 
@@ -539,7 +528,9 @@ function placeAt(i: number): Meeting {
 export const CHAIRS: GameRules = {
   id: 'chairs',
   fewest: 12,
-  bus: 'green', home: 'walk',
+  bus: 'green',
+  // The record sinks back into its case when it is over. Whoever set off over it on foot would walk through it.
+  home: ({ c }) => (c.y > LYING + 0.5 && Math.hypot(c.x - STAGE.x, c.z - STAGE.z) < RECORD ? 'beam' : 'walk'),
   meet: (i) => placeAt(i),
   way: wayTo,
   start: (host, players) => new MusicalChairs(host, players),
