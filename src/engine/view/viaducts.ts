@@ -3,7 +3,7 @@ import type { Vec3 } from '../../shared';
 import { TRACKS } from '../coach/express';
 import { BUS_STOPS, HALT, STATION } from '../coach/roads';
 import { TRACK } from '../run/track';
-import { LANDING } from '../sim/cheeseHill';
+import { HILL, hillAt, LANDING } from '../sim/cheeseHill';
 import { offCoast } from '../sim/coast';
 import { roadAt, ROADS, ROADSIDE } from '../sim/countryRoads';
 import { CROWN } from '../sim/crown';
@@ -29,7 +29,9 @@ const box = (p: Paint, x: number, y: number, z: number, w: number, h: number, d:
 const post = (p: Paint, x: number, from: number, z: number, to: number, r: number, hex: string) => { if (to > from) p.add(new THREE.CylinderGeometry(r * 0.82, r, to - from, 10, 1, true).translate(x, (from + to) / 2, z), hex); };
 
 /** Whether a post here would stand on a street, a road, a railway or the running track. */
-const inTheWay = (x: number, z: number) => !!roadAt(x, z, ROADSIDE + 1.6) || !!RAIL.nearest(x, z, 3) || !!TRACK.nearest(x, z, 4.6) || STREETS.some(({ line }) => line.nearest(x, z, 4.4)) || (x > HALT.x0 - 12 && x < HALT.x1 + 12 && z > 20 && z < 34);
+const inTheWay = (x: number, z: number) => !!roadAt(x, z, ROADSIDE + 1.6) || !!RAIL.nearest(x, z, 3) || !!TRACK.nearest(x, z, 4.6) || STREETS.some(({ line }) => line.nearest(x, z, 4.4)) || (x > HALT.x0 - 12 && x < HALT.x1 + 12 && z > 20 && z < 34) || onTheRun(x, z);
+/** Nobody who runs after the cheese should meet a post. */
+function onTheRun(x: number, z: number) { const h = hillAt(x, z); return !!h && h.s > -HILL.back && h.s < HILL.end && h.d < HILL.half + 2.5; }
 
 export function layExpress(land: Mainland) {
   strips(land, (on) => {

@@ -254,8 +254,9 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - Runners go up by a cable car of its own, from a station north of the houses over the hills to `LANDING`, on the south side of the castle, and walk through the yard to the gate. Whoever is later than that comes out of the door of the keep. Afterwards everybody walks home from where they are: down the run, out of the bowl and over the railway to the sky tower (`src/engine/sim/cheesePath.ts`).
 - What stands on it is in `src/engine/sim/places/cheeseMountain.ts`, with models from `src/models/world/cheeseMountain.ts`. The ground shader in `view/terrain.ts` paints the cheese, its holes and the stripes of the lawn.
 - `src/engine/view/games/cheese.ts` moves the wheel, which waits in the castle gate between races, fills the stands, and lets the mousetrap go off once somebody has won. `cheeseMilk.ts` is the milk.
-- `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, whoever is behind runs a little faster, and twice the cheese gets caught on a ledge until the leaders have passed it, then comes loose behind them.
-- `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly.
+- `src/engine/games/cheese/cheeseRoll.ts` is the race, with the numbers to play with at the top. Leaders trip more often, and whoever is behind runs a little faster. The cheese never stops on the way and is always the first at the bottom (Matthew asked for that): `AHEAD` says how far in front of the leader it wants to be, and `SLOWEST` how fast it rolls at least. On the upper ledge the leaders pass it, and it ploughs through them on the steep part below.
+- `wheel.ts` works out where the cheese is from a few legs that are planned ahead, so the page can draw it smoothly. Should the page not hear from the town for a moment, the cheese rolls on.
+- It is filmed like the real one at Cooper's Hill: wide, with the cheese and the whole field in one picture, which Matthew asked for. The main camera never leaves that (`holds`), and falls and faces go to the small one. `WIDE` in `camera/games/cheese.ts` has the shots, and `NEXT` says which of them have a clear view on which part of the hill. `cheeseRoll.test.ts` checks that the cheese and the runners are in all of them.
 
 ### Statues
 
@@ -512,6 +513,7 @@ When you change any of it:
 - During an event the main camera goes back to a picture of everybody after one or two shots of single people (`BETWEEN_WIDE` in `director.ts`), because Matthew misses those most.
 - The `GameStatus` that a shot is made with is from the moment it began. Use `latest(g, s)` from `rigs.ts` for anything that changes during the shot, such as who is in front.
 - `node --import tsx scripts/measure-cameras.ts bulls race between` plays events without a screen and says for each kind of shot how large people are, how often one of the first three is cut off, and how much the camera moves up and down, nods and pans. `--crowd=`, `--seed=` and `--shots` (each shot on its own line) are optional. Run it before and after a change to a camera.
+- `frameAll` in `camera/framing.ts` turns and zooms a camera so that a list of points fits into the picture. Use it for shots of a whole field, with points that move evenly.
 - Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
 
 ## Running

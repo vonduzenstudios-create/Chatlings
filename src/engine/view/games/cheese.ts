@@ -27,7 +27,7 @@ const HINGE = {
   y: TRAP_AT.y + Math.cos(TRAP.lean) * TRAP.hinge + Math.sin(TRAP.lean) * TRAP.out,
   z: TRAP_AT.z + Math.cos(TRAP_AT.heading) * (Math.sin(TRAP.lean) * TRAP.hinge - Math.cos(TRAP.lean) * TRAP.out),
 };
-const REST: CheeseFacts['legs'] = [{ kind: 'wait', at: 0, takes: 1, s: 0.5, u: 0 }];
+const REST: CheeseFacts['legs'] = [{ kind: 'wait', at: 0, takes: 1, gone: 0.5, s: 0.5, u: 0 }];
 
 /** How far the trap has shut, from 0 to 1, so many seconds after it went off. It bounces once. */
 const shut = (t: number) => (t <= 0 ? 0 : t < SNAP.down ? (t / SNAP.down) ** 2 : 1 - 0.09 * Math.abs(Math.sin((t - SNAP.down) * 14)) * Math.exp(-(t - SNAP.down) * 7));
