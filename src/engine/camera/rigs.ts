@@ -600,11 +600,18 @@ export function inFront(others: Person[], f: THREE.Vector3, angle: number, radiu
   return count;
 }
 
-/** Can everyone in the shot be seen from here? */
-export function seesAll(s: Surroundings, eye: Vec3, ids: number[]): boolean {
+/** Is there no hill between the two? Right beside either of them the ground is never in the way: there it is only rougher than it looks from afar. */
+export function overLand(a: Vec3, b: Vec3): boolean {
+  const far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), steps = Math.ceil(far / 1.5);
+  for (let k = 1; k < steps; k++) { const u = k / steps; if (groundHeight(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u) > a.y + (b.y - a.y) * u) return false; }
+  return true;
+}
+
+/** Can everyone in the shot be seen from here? `hills`: also past the land itself. */
+export function seesAll(s: Surroundings, eye: Vec3, ids: number[], hills = true): boolean {
   return ids.every((id) => {
-    const p = s.people[id];
-    return clearView(s.blockers, eye, { x: p.x, y: p.y + HEAD + s.lift(id), z: p.z });
+    const p = s.people[id], head = { x: p.x, y: p.y + HEAD + s.lift(id), z: p.z };
+    return clearView(s.blockers, eye, head) && (!hills || overLand(eye, head));
   });
 }
 
@@ -627,7 +634,7 @@ export function bestAngle(s: Surroundings, ids: number[], radius: number, height
       const r = radius * (1 - (opts.push ?? 0) * k);
       eye.set(from.x + Math.sin(a + turn * k) * r, from.y + height + (opts.rise ?? 0) * k, from.z + Math.cos(a + turn * k) * r);
       aboveGround(eye);
-      return openAir(s.blockers, eye) && seesAll(s, eye, k && p.speed ? [] : ids) && clearView(s.blockers, eye, from);
+      return openAir(s.blockers, eye) && seesAll(s, eye, k && p.speed ? [] : ids) && clearView(s.blockers, eye, from) && (!k || !p.speed || overLand(eye, from));
     });
     if (!open) continue;
     // With a pair, the yaw of the first points at the second, so film across it.
