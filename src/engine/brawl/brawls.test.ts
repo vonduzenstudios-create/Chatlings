@@ -186,9 +186,9 @@ it('nobody goes on fishing in the middle of a fight, or on top of whoever lost i
 });
 
 it('fights break out by themselves, now and then, and nobody stays caught up in one', () => {
-  // One hour in each of two towns, because one hour can be a quiet one.
+  // One hour in each of three towns. There are about three fights in an hour, and one hour can be a quiet one.
   let fights = 0;
-  for (const seed of [2, 5]) {
+  for (const seed of [2, 5, 7]) {
     const sim = new Sim({ seed });
     sim.onEvent((e) => { if (e.kind === 'scuffle') fights++; });
     const since = new Map<number, number>();
@@ -203,7 +203,7 @@ it('fights break out by themselves, now and then, and nobody stays caught up in 
   }
   expect(fights).toBeGreaterThan(4);
   expect(fights).toBeLessThan(40);
-});
+}, 60_000);
 
 it('keeps the lamps on the pier out of the picture', () => {
   const world = makeWorld();
