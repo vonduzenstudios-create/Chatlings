@@ -3,9 +3,9 @@ import { MAX_SKILL, type CommandName } from '../../shared';
 import { BRAWL_TIMING } from '../brawl/brawls';
 import { LocalFeed } from '../feed';
 import type { Character } from '../sim/character';
-import { PLOTS } from '../sim/plots';
 import { Sim } from '../sim/sim';
 import type { Crew } from './clinic';
+import { CLINICS, nearestClinic } from './clinics';
 
 const say = (sim: Sim, name: string, command: CommandName) => sim.hear({ userId: `id-${name}`, name, color: null, command })!;
 
@@ -183,17 +183,36 @@ describe('the clinic', () => {
     expect(rescues).toBeGreaterThan(1);
   });
 
+  it('carries a patient to the nearest clinic, and the medics go back to their own', () => {
+    const { sim, team, patient } = knockout();
+    sim.clinic['mastery'] = () => 0;
+    reach(sim, 'loading');
+    // Somebody has moved them over to the beach.
+    const { x, z } = CLINICS[3].plot.gate, crew = sim.clinic.crews[0];
+    for (const [i, c] of [patient, ...team].entries()) Object.assign(c, { x: x - 6 - i, z: z - 3, y: -0.3, baseX: x - 6 - i, baseZ: z - 3, baseY: -0.3, lastNode: sim['nodeBy'](x - 6, z - 3) });
+    crew.stretcher = { x: x - 7, y: -0.3, z: z - 3, yaw: 0 };
+    crew.moves = [];
+    reach(sim, 'tending');
+    expect(nearestClinic(crew.bed!)).toBe(3);
+    until(sim, () => !sim.clinic.crews.length);
+    allIsWell(sim);
+    sim.tick(120);
+    for (const c of team) expect(nearestClinic(c)).toBe(0);
+  });
+
   it('has room for a crowd, with the way to the beds left free', () => {
     const sim = new Sim({ residents: 0, seed: 2 });
     for (let i = 0; i < 60; i++) { say(sim, `P${i}`, 'birth'); say(sim, `P${i}`, 'heal'); }
-    sim.tick(100);
-    const { x, z, w, d } = PLOTS.clinic;
-    const there = sim.characters.filter((c) => c.phase === 'doing' && !c.care && c.spot?.place === 'clinic');
+    sim.tick(160);
+    const there = sim.characters.filter((c) => c.phase === 'doing' && !c.care && !c.brawl && c.spot?.place === 'clinic');
     expect(there.length).toBeGreaterThan(45);
+    // Those who find no room at the first clinic help out at the others.
+    expect(new Set(there.map(nearestClinic)).size).toBe(CLINICS.length);
     for (const c of there) {
+      const { x, z, w, d } = CLINICS[nearestClinic(c)].plot;
       expect(Math.abs(c.x - x)).toBeLessThan(w / 2 + 0.5);
       expect(Math.abs(c.z - z)).toBeLessThan(d / 2 + 0.5);
-      if (c.x > x) expect(Math.abs(c.z - z)).toBeGreaterThan(0.9);
+      if (nearestClinic(c) === 0 && c.x > x) expect(Math.abs(c.z - z)).toBeGreaterThan(0.9);
     }
   });
 });

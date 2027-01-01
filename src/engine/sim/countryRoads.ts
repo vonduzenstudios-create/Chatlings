@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../shared';
 import { SETTLEMENTS } from './country';
 import { Curve, type Near } from './curve';
+import { BULL_LANE, ROAD_CROSSING } from '../games/bulls/herd';
 import { ROAD_WAYS } from './ways';
 
 /** The country roads, from the edge of town to every small town, farm and event place on the mainland. They were planned by scripts/plan-ways.ts. */
@@ -15,9 +16,20 @@ export const TO_EAST_ROAD = [[86, 45.6], [94, 43], [101, 42.4], [109, 43]] as co
 const WEST_LANE: At[] = [[-162, 37], [-176, 41.2], [-205, 44], [-235, 38], [-262, 28]], EAST_LANE: At[] = [[115.5, 38], [130, 46], [150, 53], [178, 57], [222, 56.5], [246, 51], [262, 44]];
 
 export interface Road { /** Where it begins and ends, if there is a place: see scripts/plan-ways.ts. Settlements are s and their number. */ from: string | null; to: string | null; line: Curve }
+/** Level for this many metres on either side of the bulls' lane, and back at its own height after that many. */
+const LEVEL = 9, BACK = 66;
+/** A road that crosses the lane of the bulls comes down to it, because the lane has to get down to the Bullring right after. */
+function downToTheBulls(line: Curve): Curve {
+  const over = line.points.map((p) => ({ p, d: BULL_LANE.nearest(p.x, p.z, 3)?.d ?? Infinity })).reduce((a, b) => (b.d < a.d ? b : a));
+  if (over.d === Infinity) return line;
+  return new Curve(line.points.map(({ x, y, z, s }) => {
+    const t = Math.min(1, Math.max(0, (Math.abs(s - over.p.s) - LEVEL) / (BACK - LEVEL)));
+    return { x, y: ROAD_CROSSING + (y - ROAD_CROSSING) * t * t * (3 - 2 * t), z };
+  }));
+}
 const BETWEEN: readonly Road[] = [
   { from: 'beachwest', to: 'west', line: curve(WEST_LANE) }, { from: 'beacheast', to: 'east', line: curve(EAST_LANE) },
-  ...ROAD_WAYS.map(([from, to, points]) => ({ from, to, line: curve(points) })),
+  ...ROAD_WAYS.map(([from, to, points]) => ({ from, to, line: downToTheBulls(curve(points)) })),
 ];
 /** Small towns and hamlets have a lane or two of their own, from their middle into the widest gaps between the roads. */
 const VILLAGE_LANES: readonly Road[] = SETTLEMENTS.flatMap(({ id, x, z, y, size }) => {
