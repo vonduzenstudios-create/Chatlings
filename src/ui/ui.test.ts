@@ -4,6 +4,7 @@ import { clock, either, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
 import { callFor } from './panels/brawl';
+import { SteadyWords } from './panels/caption';
 import { blocks, headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 import { projectNote } from './panels/project';
@@ -48,6 +49,37 @@ describe('what the town is building', () => {
     expect(note(0.3, 0.6, 9)).toBe('Needs logs');
     expect(note(0.5, 0.5, 1200)).toBe('1,200 at work');
     expect(note(0.5, 0.5)).toBe('Needs builders');
+  });
+});
+
+describe('the caption', () => {
+  const STEP = 200;
+  const bulls = (left: number, shot = 1) => ({ shot, place: 'The streets of town', caption: `14 players left, and ${left} metres to the Bullring` });
+
+  it('does not run along with a number that is counted live', () => {
+    const steady = new SteadyWords(), shown: string[] = [];
+    for (let t = 0; t <= 10_000; t += STEP) {
+      const { caption } = steady.next(bulls(300 - t / 100), t);
+      if (shown.at(-1) !== caption) shown.push(caption);
+    }
+    expect(shown).toEqual([300, 270, 240, 210].map((left) => bulls(left).caption));
+  });
+
+  it('goes along with a new shot at once', () => {
+    const steady = new SteadyWords();
+    steady.next(bulls(300), 0);
+    expect(steady.next(bulls(299), STEP)).toEqual(bulls(300));
+    expect(steady.next(bulls(298, 2), 2 * STEP)).toEqual(bulls(298, 2));
+  });
+
+  it('gives other words their turn sooner than other numbers, but not right away', () => {
+    const steady = new SteadyWords(), out = { ...bulls(0), caption: 'There is nobody left to chase' };
+    steady.next(bulls(300), 0);
+    expect(steady.next(out, 1400)).toEqual(bulls(300));
+    expect(steady.next(out, 1600)).toEqual(out);
+    // Gone and back again within a moment, as when somebody is at the edge of the picture.
+    expect(steady.next({ ...out, caption: '' }, 1800)).toEqual(out);
+    expect(steady.next(out, 2000)).toEqual(out);
   });
 });
 
