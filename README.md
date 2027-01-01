@@ -721,6 +721,18 @@ All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), 
 - **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through, where crops grow and where there is pasture. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
 - The surfaces themselves are layers in `src/models/fine/tiles.ts`. A layer that only the town needs goes into `WORLD_ONLY`, so that the player website doesn't have to make it.
 
+### What the cameras keep out of
+
+A camera looks for a place from which nothing large stands between it and whoever it films. It can only do that with things it knows, so anything new has to be on one of these lists:
+
+- **Large models**: `src/models/solids.ts` holds the boxes of every large model. Run `npx tsx scripts/solids.ts` after adding or changing one (45 seconds, and a test says so when one is missing). `src/models/seeThrough.ts` names the thin ones that hide nobody, and the few whose walls are written down somewhere else.
+- **Placed by a view** instead of by the world, such as the Deep End: put the placements in a list that `makeWorld` can read too, such as `src/engine/skate/pieces.ts`.
+- **Hills** are looked at by themselves (`overLand` in `camera/rigs.ts`).
+- **Anything that drives** goes in `camera/passing.ts`: where it is now and in the next seconds. While a shot is chosen, a train that will pull in within nine seconds (`LOOKS_AHEAD`) already counts as being there. A fight by the rails picks a side without rails in front, and looks down from above when there is none.
+- If something covers the view all the same for more than `COVERED_FOR` seconds, the director cuts away.
+
+There are about 24,000 boxes in the world, so go through `nearbyOf(blockers)` and not through the whole list.
+
 ## Ground rules
 
 - TypeScript in strict mode, npm, Vite, Vitest, three.js 0.188. One `package.json` for the whole repository.

@@ -4,7 +4,8 @@ import { Glow, lit, metal } from '../../../models/kit/paint';
 import type { V3 } from '../../../models/kit/sculpt';
 import type { Structure } from '../../../models/world/structure';
 import { duck, leaf } from '../../../models/world/deepEnd';
-import { FLAT, FOAM, LIFT, LIP, POOL, profile, SPOUT, STAIRS, TOWER } from '../../skate/pool';
+import { SCREEN, TAP } from '../../skate/pieces';
+import { FLAT, FOAM, LIFT, LIP, POOL, profile, SPOUT, TOWER } from '../../skate/pool';
 
 /** What moves in the Deep End, and what is painted: the tiles, the water, the giant tap, the judges and the boards. */
 
@@ -15,8 +16,6 @@ const shape = (build: (s: Structure) => void) => propShape(build);
 
 // --- The tap -----------------------------------------------------------------
 
-/** Where the water comes out, how far from the middle towards the south, and how high. */
-export const TAP = { out: 34.5, y: 19.4, base: 48.6, handles: [-5.2, 5.2], high: 17 };
 
 /** Stands on the deck in the south, with its spout over the pool. The origin is in the middle of the pool, at the height of the sea. */
 export const tapShape = () => shape((s) => {
@@ -386,8 +385,6 @@ export class Board {
 }
 export const FONT = '"Arial Black", Impact, "Helvetica Neue", sans-serif';
 
-/** Over the stands in the east, on legs that go down to the sea behind the wall. The origin is in the middle of its foot, on the sea. */
-export const SCREEN = { wide: 17, high: 8.4, y: 24, out: 62.5 };
 export const screenShape = () => shape((s) => {
   const { wide, high, y } = SCREEN;
   for (const k of [-1, 1]) {
@@ -401,4 +398,3 @@ export const screenShape = () => shape((s) => {
   s.tube([...frame, frame[0]], 0.13, NEON(0x7ff5e4), { seg: 6 });
 });
 
-export const GATE = { x: POOL.x, z: STAIRS.foot - 0.6 };

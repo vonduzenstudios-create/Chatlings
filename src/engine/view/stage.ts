@@ -167,6 +167,8 @@ export class Stage {
   /** The weather makes way for a battle. */
   get cleared() { return this.free < 0.05; }
   get engines() { return this.traffic.engines; }
+  /** What drives in the streets now and in the next seconds. */
+  streets(seconds: number) { return this.traffic.ahead(seconds); }
   get animals() { return [...this.wildlife.all, ...this.flocks.near, ...this.mobs.all]; }
 
   clipOf(id: number) {
