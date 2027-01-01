@@ -26,8 +26,9 @@ const VIEWS: Record<SneakShot, { choices: number; place(f: THREE.Vector3, side: 
   'sneak-shoulder': {
     choices: 1,
     place(f, side, _choice, out) {
-      const { x, z, d } = fromDog(f);
-      out.eye.set(f.x + x * 5.6 + z * side * 2.1, f.y + 1.4, f.z + z * 5.6 - x * side * 2.1);
+      // Further to the side when the dog is right in front of them, or they would hide it.
+      const { x, z, d } = fromDog(f), beside = side * (2.1 + Math.max(0, 3 - d) * 1.2);
+      out.eye.set(f.x + x * 5.6 + z * beside, f.y + 1.4, f.z + z * 5.6 - x * beside);
       out.at.set(f.x - x * Math.min(3, d * 0.4), f.y - 0.1, f.z - z * Math.min(3, d * 0.4));
       out.fov = 49;
     },
