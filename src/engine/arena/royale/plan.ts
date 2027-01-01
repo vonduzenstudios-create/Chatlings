@@ -1,6 +1,8 @@
 import type { Placement } from '../../../shared';
 import { MODELS, type ModelId } from '../../../models/catalogue';
+import { SOLIDS } from '../../../models/solids';
 import { between, makeRng, pick } from '../../sim/rng';
+import { turned } from '../../sim/turned';
 import type { Blocker } from '../../sim/world';
 import type { Bulk, Obstacle } from '../island';
 import { biomeAt, type Biome, CELL, CORNERS, cornerX, cornerZ, downhill, GATES, heights, HORN, ICE_LAKE, PEAK, POOLS, ROYALE, royaleHeight, ROYALE_SHORE, royaleShoreAt, SIDE, VOLCANO } from './land';
@@ -81,6 +83,8 @@ export class RoyalePlan {
       const thin = trunk && m.h * scale > 6 ? Math.max(trunk * scale + 0.4, half * (model === 'snow_fir' ? 0.85 : 0.6)) : half, room = thin + (low ? 0.2 : 0.8);
       this.bulky.push({ x, z, r: thin, top, low });
       this.blockers.push({ x0: x - room, x1: x + room, z0: z - room, z1: z + room, h: top, open: true });
+      // Nobody can be seen through a crown.
+      for (const [x0, x1, y0, y1, z0, z1] of SOLIDS[model] ?? []) this.blockers.push(turned(this.placements.at(-1)!, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y1, y0));
       if (trunk && trunk * scale > 1.2) { const k = trunk * scale; this.blockers.push({ x0: x - k, x1: x + k, z0: z - k, z1: z + k, h: top }); }
     }
     if (COVER.has(model)) {

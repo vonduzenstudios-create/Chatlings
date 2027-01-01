@@ -22,7 +22,7 @@ import type { Moment } from '../sim/sim';
 import { ON_RAY, ON_TRAIN } from '../sim/riders';
 import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
-import { trainIn } from '../sim/transit';
+import { carAt, trainAt, trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
@@ -310,8 +310,8 @@ export class Director {
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
     });
-    this.brought = [...this.scenery, ...racks];
-    this.all = this.brought.length ? [...this.blockers, ...this.brought] : this.blockers;
+    this.brought = racks;
+    this.all = this.scenery.length + racks.length ? [...this.blockers, ...this.scenery, ...racks] : this.blockers;
     this.lookNear(undefined);
   }
 
@@ -330,7 +330,7 @@ export class Director {
     const land = landAt(at.x, at.z), growth = land && growthOf(land.id);
     if (growth) return growth.bulky.map(({ x, z, r, top }) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, h: top })).filter(near);
     // The land where battles are fought has things on it that the town doesn't know of, also when there is no battle.
-    const grounds = this.status.battle ? null : groundsAt(at.x, at.z), there = grounds ? nearbyOf(grounds.blockers).at(at.x, at.z) : this.brought.filter(near);
+    const grounds = groundsAt(at.x, at.z), there = [...(grounds ? nearbyOf(grounds.blockers).at(at.x, at.z) : []), ...this.brought.filter(near)];
     const here = nearbyOf(this.blockers).at(at.x, at.z);
     return there.length ? [...here, ...there] : here;
   }
@@ -1314,7 +1314,10 @@ export class Director {
     const train = rollingTrain(this.feed.time, 8);
     if (train === null || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
     // From close enough to see who sits on the open carriages, or from higher up.
-    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 }, from = sideOfTrain({ ...this.around, blockers: this.standing }, train, look);
+    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 };
+    // All along the way that it will go.
+    const along = new Set([0, 2, 4, 6, 8].flatMap((t) => this.standingNear(carAt(trainAt(this.feed.time + t, train).s, 0))));
+    const from = sideOfTrain({ ...this.around, blockers: [...along] }, train, look);
     if (from === null) return null;
     const rig = besideTrain(this.around, train, { ...look, from });
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
@@ -1401,7 +1404,7 @@ export class Director {
     near.sort((a, b) => a.order - b.order);
     const boxes: { x: number; y: number; w: number }[] = [];
     const chosen: number[] = [];
-    const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op);
+    const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op), round = near.length ? this.standingNear(pose.eye) : [];
     for (const { p } of near.slice(0, 60)) {
       const at = p.stall ?? p;
       if (chosen.length >= TAG_LIMIT[which]) break;
@@ -1413,7 +1416,7 @@ export class Director {
       const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
       // From both ends, because each of them only knows what is near.
-      if (!subjects.includes(p.id) && ![pose.eye, at].every(({ x, z }) => clearView(nearbyOf(this.blockers).at(x, z), pose.eye, headOf(p)) && (!this.brought.length || clearView(this.brought, pose.eye, headOf(p))))) continue;
+      if (!subjects.includes(p.id) && !(clearView(round, pose.eye, headOf(p)) && clearView(this.standingNear(at), pose.eye, headOf(p)))) continue;
       boxes.push({ x: t.x, y: t.y, w });
       chosen.push(p.id);
     }

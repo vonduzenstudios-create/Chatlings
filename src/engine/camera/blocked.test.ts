@@ -5,6 +5,7 @@ import { isSeeThrough } from '../../models/seeThrough';
 import { SOLIDS } from '../../models/solids';
 import { RECIPES } from '../../models/world/registry';
 import type { ModelInfo } from '../../shared';
+import { ROYALE_GROUNDS } from '../arena/royale/grounds';
 import { Ground } from '../brawl/ground';
 import { findSite, MOBS_BETWEEN } from '../brawl/site';
 import type { BrawlStatus, Person } from '../feed';
@@ -68,6 +69,17 @@ describe('what stands in the way of the cameras', () => {
     let hidden = 0, all = 0;
     for (const spots of Object.values(world.spots)) for (const p of spots) { all++; if (!openAir(nearbyOf(blockers).at(p.x, p.z).filter((b) => !b.open), head(p), 0)) hidden++; }
     expect(hidden / all).toBeLessThan(0.02);
+  });
+
+  it('can\u2019t see through the crowns of trees on the battle royale island, but can look under them', () => {
+    const oaks = ROYALE_GROUNDS.placements.filter((p) => p.model === 'tree_forest_oak');
+    expect(oaks.length).toBeGreaterThan(50);
+    for (const { x, y, z, scale: k } of oaks) {
+      const near = nearbyOf(ROYALE_GROUNDS.blockers).at(x, z), own = near.filter((b) => b.x0 > x - 4 * k && b.x1 < x + 4 * k && b.z0 > z - 4 * k && b.z1 < z + 4 * k);
+      expect(clearView(own, { x: x - 9 * k, y: y + 5.5 * k, z }, { x: x + 9 * k, y: y + 5.5 * k, z })).toBe(false);
+      const beside = own.filter((b) => b.from !== undefined);
+      expect(clearView(beside, { x: x - 9 * k, y: y + 1.6, z: z + k }, { x: x + 9 * k, y: y + 1.6, z: z + k })).toBe(true);
+    }
   });
 
   it('can\u2019t see through a hill', () => {
