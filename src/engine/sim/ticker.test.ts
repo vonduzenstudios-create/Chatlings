@@ -86,3 +86,12 @@ it('gives merged lines plural wording, and keeps a turn for those who were only 
   t.push(line('D', 'caught an eel'), 3);
   expect(t.next(4)!.names).toEqual(['D']);
 });
+
+it('always has something to say in a quiet town, but only small talk when there is no news', () => {
+  const sim = new Sim({ seed: 1, residents: 150 });
+  for (let s = 0; s < 120; s += 0.1) sim.tick(0.1);
+  while (sim.ticker.next(sim.time));
+  for (let i = 0; i < 20; i++) expect(sim.nextNews()!.priority).toBe(PRIORITY.filler);
+  sim.ticker.push(line('Ada', 'won the market rush', PRIORITY.event), sim.time);
+  expect(sim.nextNews()!.names).toEqual(['Ada']);
+});
