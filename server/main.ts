@@ -36,7 +36,8 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://town');
   // The page looks for a running town only when asked to.
   if (url.pathname === '/' && !url.searchParams.has('live')) {
-    res.writeHead(302, { Location: '/?live' }).end();
+    url.searchParams.set('live', '');
+    res.writeHead(302, { Location: `/?${url.searchParams}` }).end();
     return;
   }
   serveFile(pages, url.pathname, req, res).then(

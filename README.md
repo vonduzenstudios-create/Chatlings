@@ -254,7 +254,7 @@ A name tag is a level in a white circle over the left end of a white label (`src
 - When nothing at all is waiting, `nextNews` in `sim.ts` makes a small true fact on the spot, so there are no empty stretches.
 - Big news is dropped after two minutes, and small news after 45 seconds (`FRESH_FOR`). Nothing may be kept for ever, or the ticker tells old news after a break.
 - An announcement that stops being true gets `until`, a time, or `during`, the event that it is about. Don't write a countdown into one, because a line takes 20 seconds to cross the screen.
-- Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`RemoteFeed`), so one that runs slower skips lines instead of falling behind.
+- Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`Mirror`), so one that runs slower skips lines instead of falling behind.
 
 ## Materials
 
@@ -550,6 +550,25 @@ Matthew's rule: the middle of an event belongs to everybody, and the end belongs
 - **Where there is a place where it is decided**, such as a finish line or a bell, film that place, with `climax` on the `GameCamera`. Nobody can say who will get there first, and the place is always right. **Where there is none**, leave it out: `everyone` in `rigs.ts` then puts all who are left in one picture, comes closer as they get fewer, goes round whatever hides them, and keeps whoever has just gone out in the picture for two seconds. `lowest` makes it look down from higher up, and `apart` is for games in which the last ones are never close to each other, such as hide and seek.
 - Battles do the same with the last three, and contests with whoever leads in their last 12 seconds. Musical chairs, the beast, the cook-off, the skaters and the statues show their ends as an `opening` of their own instead. Such a shot must not begin before the winner has been seen winning for about two seconds.
 - `node --import tsx scripts/measure-story.ts gauntlet race --seeds=6` plays rounds without a screen and says for each whether the winner was in the picture when they won, for how long before and after that, how large, and how many cuts there were in the last 4 seconds. `--shots` lists the last shots. Run it for every new event, and after every change to one. `camera/story.test.ts` checks six events.
+
+## The picture runs 3 seconds behind the game
+
+Matthew chose this, so that the camera is there before a fall, a blow or a win, and not just after. The price is that chat sees what its commands do 3 seconds later.
+
+- The stream page gets everything from the town at once, and keeps it back: people, screen, sound, moments and ticker all wait in `Mirror` (`src/engine/mirror.ts`) and come out together. So nothing else has to know about it, and nothing may reach the screen past it.
+- `DELAY` in `src/main.ts` is the number. Without touching the code: http://localhost:8080/?delay=5 makes it longer, and `?delay=0` switches it off. The town inside the page (`npm run dev`) answers at once unless it is asked for `&delay=3`.
+- What has arrived and isn't shown yet is `feed.ahead`, a `Scout` (`scout.ts`). Only the cameras look at it. It knows the next status with its spots, the next moments, and `deeds`: falls, blows and deaths of people in any event, told from how they look (`deedOf`), so a new event gets this for free as long as its people use the usual poses.
+- The director works with and without it. Captions and titles never give away what is about to happen: they wait until it does.
+- Viewers see the countdown later too, so events secretly take entries for longer (`EVENT_TIMING.forgives`). If the delay grows, that has to grow with it.
+
+## Whom the cameras follow
+
+Matthew's words: it "should be event based, the most exciting thing gets shown. If a player is active in chat it should show them more. When there's idle time, we show the active chatters instead of offline players."
+
+- `chat` on a person is how much they have said lately (`src/engine/sim/chatter.ts`): every message counts, commands or not, each for half as much after 4 minutes, and no more than one every 5 seconds. `liveliness` makes a number from 0 to 1 of it.
+- **In an event** the score of each story comes first, with more for what is about to happen to somebody in it (`DEED`), then whether they chat (`CHATTER`), and last how long ago they were seen. A very good story (`CANT_MISS`) even comes before the next wide shot.
+- **Between events** chatters come first (`CHATTER_IDLE`). While one is around, what happens to residents and to players who have left counts for much less (`NOT_A_CHATTER`), and a fight between two residents goes to the small camera. News of the town itself, such as a ship or a finished building, still has its turn, and so do the wide shots.
+- `scripts/measure-story.ts` counts both: `--delay=3` for the share of falls and blows that were in the picture from before they happened, and `--idle` for whom the main camera is on between events.
 
 ## Running
 

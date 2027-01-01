@@ -13,7 +13,16 @@ import { createStreamUi } from './ui';
 const LONGEST_FRAME = 0.1;
 /** Milliseconds of every frame for getting things ready, in the first seconds after the page has opened. */
 const REHEARSAL = 6;
+/**
+ * The picture runs so many seconds behind the town, so that the cameras know what is about to happen and are there in time.
+ * &delay=5 makes it more, and &delay=0 switches it off. A town inside the page answers at once, unless it is asked for a delay.
+ */
+const DELAY = 3, LONGEST_DELAY = 20;
 const query = new URLSearchParams(location.search);
+const delayOr = (usual: number) => {
+  const asked = query.get('delay'), seconds = asked === null || asked === '' ? NaN : Number(asked);
+  return Number.isFinite(seconds) ? Math.min(LONGEST_DELAY, Math.max(0, seconds)) : usual;
+};
 
 /** Something to film. `tick` takes real seconds and gives back how many passed in the game. */
 interface Source { feed: LocalTown['feed'] | RemoteFeed; tick(dt: number): number; after?(show: Show): void }
@@ -22,7 +31,7 @@ function localTown(): Source {
   const { chat, say, panel } = chatForPage(query);
   // &residents=0 leaves out the people who live in the town, to see an event with only a few.
   const residents = query.get('residents');
-  const town = new LocalTown(chat, residents === null ? undefined : Number(residents));
+  const town = new LocalTown(chat, residents === null ? undefined : Number(residents), delayOr(0));
   const speed = Number(query.get('speed')) || 1;
   // ?season=winter&weather=snow&hour=20, or any of them.
   const oneOf = <T extends string>(list: readonly T[], word: string | null) => list.find((x) => x === word);
@@ -80,15 +89,13 @@ function localTown(): Source {
   return {
     feed: town.feed,
     tick(dt) {
-      const passed = town.admin.passes(dt * speed);
-      town.tick(passed);
-      return passed;
+      return town.tick(town.admin.passes(dt * speed), dt);
     },
   };
 }
 
 async function liveTown(): Promise<Source> {
-  const feed = new RemoteFeed(`${location.origin.replace(/^http/, 'ws')}/live`, () => location.reload());
+  const feed = new RemoteFeed(`${location.origin.replace(/^http/, 'ws')}/live`, () => location.reload(), delayOr(DELAY));
   await feed.arrived;
   let told = 0;
   return {

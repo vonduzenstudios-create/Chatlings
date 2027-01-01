@@ -15,6 +15,7 @@ import type { Summon } from '../taming/summons';
 import type { Tamer } from '../taming/taming';
 import type { RoutePoint } from './lanes';
 import type { Ride } from './riders';
+import type { Chatter } from './chatter';
 import type { Spot } from './world';
 import { settlementOfDoor } from './country';
 import { onLaughIsland } from '../wilds/land';
@@ -146,6 +147,8 @@ export interface Character {
   /** Players fall asleep when they have been silent for long enough. */
   awakeUntil: number;
   asleep: boolean;
+  /** How much they have said lately, for the cameras. */
+  chat: Chatter;
   restedUntil: number;
   /** What is in their pan. */
   cooking: Cooking | null;
