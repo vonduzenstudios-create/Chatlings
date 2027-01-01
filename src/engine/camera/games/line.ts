@@ -3,6 +3,7 @@ import type { Vec3 } from '../../../shared';
 import type { Person } from '../../feed';
 import { clearView } from '../../sim/world';
 import { aboveGround, openAir, type Pose, type Rig, type Surroundings } from '../rigs';
+import { groundHeight } from '../../view/terrain';
 import { Dolly, Level } from '../steady';
 
 /**
@@ -110,13 +111,19 @@ export function endsOf(way: Way, s: Surroundings, front: () => number, least = 8
   };
 }
 
-/** A longer line than this doesn't fit, unless people were to be dots: along the way, and from the side, where it lies across the picture. */
-const LONGEST = 60, ACROSS = 85;
+/** More metres of a line than this don't fit, unless people were to be dots, so a longer one is shown from the front to there: along the way, and from the side, where it lies across the picture. */
+const LONGEST = 60, ACROSS = 58;
 const STEEP = Math.PI / 180;
 /** Width over height of the main picture, which shares the screen with the panels. */
 export const MAIN_SHAPE = 1.44;
 /** Seconds of the shot for which the view is looked at beforehand. */
 const AHEAD = [0, 2, 4, 6];
+
+/** Is the land between the two lower than the line of sight? */
+function noHill(a: Vec3, b: Vec3): boolean {
+  for (let u = 0; u < 0.95; u += 0.05) if (groundHeight(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u) > a.y + (b.y - a.y) * u) return false;
+  return true;
+}
 
 /** From high over the way, looking along the line: on ahead of it (`dir` 1), or behind it (-1). */
 function along(way: Way, dir: number, high: number) {
@@ -149,7 +156,7 @@ export function everybody(way: Way, s: Surroundings, ends: () => { back: number;
   const now = ends(), ahead = way.at(now.front, 0, 0), last = way.at(now.front - Math.min(ACROSS, now.front - now.back), 0, 0), heading = Math.atan2(ahead.x - last.x, ahead.z - last.z);
   const long = now.front - now.back, pose: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 50 };
   const lens = new THREE.PerspectiveCamera(50, MAIN_SHAPE, 0.1, 500), at = new THREE.Vector3();
-  let best: ReturnType<typeof along> | null = null, most = 0.78;
+  let best: ReturnType<typeof along> | null = null, most = 0;
   const consider = (view: ReturnType<typeof along>, shows: number, bonus: number) => {
     let seen = 0, asked = 0;
     for (let t = 0; t <= 7.5; t += 0.5) if (!view(now.front - long + pace * t, now.front + pace * t, t, pose) || !openAir(s.blockers, pose.eye, 1.5)) return;
@@ -162,11 +169,11 @@ export function everybody(way: Way, s: Surroundings, ends: () => { back: number;
         const on = way.at(front - (Math.min(long, shows) * k) / 5, 0, 1.2), { x, y, z } = at.set(on.x, on.y, on.z).project(lens), inside = Math.abs(x) < 0.88 && Math.abs(y) < 0.9 && z < 1;
         if (!k && !inside) return;
         asked++;
-        if (inside && clearView(s.blockers, pose.eye, on)) seen++;
+        if (inside && clearView(s.blockers, pose.eye, on) && noHill(pose.eye, on)) seen++;
       }
     }
-    const worth = (seen / asked) * Math.min(1, (shows / long) * 1.1) + bonus;
-    if (worth > most) { most = worth; best = view; }
+    const worth = seen / asked + bonus;
+    if (seen > asked * 0.78 && worth > most) { most = worth; best = view; }
   };
   // Rather their faces than their backs, and a little chance.
   for (const dir of [1, -1]) for (const high of [1, 1.35]) consider(along(way, dir, high), LONGEST, (dir > 0 ? 0.08 : 0) + s.random() * 0.04);
