@@ -8,6 +8,7 @@ import { SteadyWords } from './panels/caption';
 import { blocks, headline, openEvent } from './panels/events';
 import { findLift } from './panels/nameTags';
 import { projectNote } from './panels/project';
+import { fitted } from './panels/title';
 
 describe('times', () => {
   it('reads as on the mockup', () => {
@@ -39,6 +40,15 @@ describe('name tags', () => {
     expect(findLift(box, [])).toBe(0);
     expect(findLift(box, [{ ...box, x: 50 }])).toBe(44);
     expect(findLift(box, [0, 44, 88, 132, 176].map((d) => ({ ...box, y: 200 - d })))).toBeNull();
+  });
+});
+
+describe('the large title', () => {
+  it('shrinks until it fits, and then takes two lines instead of being cut off', () => {
+    const sizes = { most: 80, least: 52 };
+    expect(fitted(600, 1200, sizes)).toEqual({ size: 80, wraps: false });
+    expect(fitted(1500, 1200, sizes)).toEqual({ size: 64, wraps: false });
+    expect(fitted(3000, 1200, sizes)).toEqual({ size: 52, wraps: true });
   });
 });
 

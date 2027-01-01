@@ -123,11 +123,11 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
         vLoc = aLoc.xyz; vTile = aLoc.w; vLocN = aLocN.xyz; vAo = aLocN.w; vPattern = ${people ? 'aMat.z' : '0.'};`)
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     // Knitting is measured in stitches; everything else in metres.
-    sh.fragmentShader = `${people ? '#define PEOPLE\nvarying vec4 vStain;\n' : 'varying float vSnow;\n'}${FRAG_HEAD}${vary}uniform highp sampler2DArray tTiles;\nuniform sampler2D tChart;\nuniform float uBump;
+    sh.fragmentShader = `${people ? '#define PEOPLE\nvarying vec4 vStain;\nuniform float uSplat;\n' : 'varying float vSnow;\n'}${FRAG_HEAD}${vary}uniform highp sampler2DArray tTiles;\nuniform sampler2D tChart;\nuniform float uBump;
 #define UNIT ( layer == ${TILE.knit} ? .1 : 1. )
 const float SIZES[ ${LAYERS} ] = float[ ${LAYERS} ]( ${TILE_SIZE.map((s) => s.toFixed(4)).join(', ')} );\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `${SURFACE}\ndiffuseColor.rgb = ${people ? 'paint' : 'mix( paint, vec3( .8, .86, .94 ), smoothstep( .28, .4, vSnow ) )'};${people ? SPLATS + DISSOLVE : ''}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a * ( 1. - petrified ), pulp * .8 )' : 'vPaint.a'} * .85 ), .08, 1. );`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( mix( roughOf, .2, ${people ? 'max( vPaint.a * ( 1. - petrified ), gloss )' : 'vPaint.a'} * .85 ), .08, 1. );`)
       .replace('#include <metalnessmap_fragment>', `#ifdef USE_ENVMAP
         float metalnessFactor = smoothstep( .5, .8, vPaint.a ) * ( layer == ${TILE.metal} ? 1. : 0. );
         #else
