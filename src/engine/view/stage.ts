@@ -179,6 +179,14 @@ export class Stage {
     return f?.visible ? this.models.crowd.playing(f.index) : null;
   }
 
+  private taller = (id: number) => this.tallerOf(id);
+
+  /** How much higher the top of somebody's head is than on an ordinary body. For what floats over them, and for the cameras. */
+  tallerOf(id: number): number {
+    const f = id < STRANGERS ? this.figures[id] : this.strangers[id - STRANGERS];
+    return f ? this.models.crowd.taller(f.index) : 0;
+  }
+
   /** How far above their feet's resting place someone is still floating. */
   liftOf(id: number, time: number): number {
     const a = this.arrivals.get(id);
@@ -207,7 +215,7 @@ export class Stage {
     this.mobs.update(dt, time, people, wilds, eyes);
     this.flocks.update(dt, eyes, this.sky.night);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
-    this.arena.update(dt, time, battle, people, others, airship, eyes[0]);
+    this.arena.update(dt, time, battle, people, others, airship, eyes[0], this.taller);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.sea.update(dt, time, sea, people, others, this.sky.night);
@@ -221,7 +229,7 @@ export class Stage {
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.forge.update(time, people, (id) => this.clipOf(id), eyes, this.sky.night);
     this.projects.update(time, project, people, (id) => this.clipOf(id), eyes, this.sky.night);
-    this.finds.update(time, people, eyes);
+    this.finds.update(time, people, eyes, this.taller);
     this.departed.update(time, people);
     for (const [id, a] of this.arrivals) {
       const age = time - a.start;

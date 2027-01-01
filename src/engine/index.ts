@@ -65,7 +65,7 @@ export class Show implements StreamSource {
       glades: world.glades,
       landmarks: world.landmarks,
       sun: this.stage.sunDirection,
-      lift: (id) => this.stage.liftOf(id, feed.time),
+      lift: (id) => this.stage.liftOf(id, feed.time) + this.stage.tallerOf(id),
       streets: (seconds) => this.stage.streets(seconds),
     });
     this.latest = { time: 0, dayTime: 0, season: '', weather: '', main: NOTHING, alt: NOTHING, title: null, brawl: null, foe: null, ...feed.status() };

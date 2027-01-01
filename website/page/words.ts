@@ -94,7 +94,8 @@ export const LOOK_WORDS: Record<LookPart, string> = {
 const colors = (part: LookPart, values: readonly string[], names: string[]) => values.map((value, i) => [`${part} ${value}`, names[i]!]);
 /** Options whose id doesn't say it well enough. */
 const OPTION_WORDS: Record<string, string> = {
-  'body curvy': 'Wide hips', 'body straight': 'Straight', 'body broad': 'Broad shoulders',
+  'body curvy': 'Curvy', 'body pear': 'Wide hips', 'body straight': 'Straight', 'body broad': 'Broad shoulders',
+  'body gorilla': 'Gorilla arms', 'body all-legs': 'All legs', 'body no-legs': 'Hardly any legs',
   'height small': 'Very short', 'height towering': 'Very tall',
   'head quiff': 'Big jaw and quiff', 'head bun': 'Long nose and bun', 'head beard': 'Bald with a big beard', 'head curls': 'Big curls and gap teeth',
   'head tail': 'Long face and ponytail', 'head moustache': 'Big ears and moustache', 'head bob': 'Round cheeks and bob', 'head flat': 'Flat top and goatee',

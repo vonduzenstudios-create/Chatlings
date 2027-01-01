@@ -4,6 +4,7 @@ import { Herd } from '../../../src/models/animals';
 import { ANIMALS } from '../../../src/models/catalogue';
 import { createFigure, createItem, neededFor, type Figure } from '../../../src/models/figure';
 import { fetchModels, has } from '../../../src/models/fine/shelf';
+import { physiqueOf, taller } from '../../../src/models/people/physique';
 import { quickTiles } from '../../../src/models/fine/tiles';
 
 quickTiles();
@@ -50,7 +51,7 @@ export function lookPicture(appearance: Appearance, of: 'body' | 'head'): string
     model.restyle(appearance);
     model.object.rotation.y = of === 'head' ? -0.3 : 0;
     // Always from the same spot, so that a tall body looks taller than a short one.
-    picture = shoot(model.object, of === 'head' ? { reach: 0.55, at: new Vector3(0, 1.42, 0) } : { reach: 0.98, at: new Vector3(0, 0.88, 0) }, 0.05);
+    picture = shoot(model.object, of === 'head' ? { reach: 0.55, at: new Vector3(0, 1.42 + taller(physiqueOf(appearance), { at: 1.42 }), 0) } : { reach: 1.3, at: new Vector3(0, 1.19, 0) }, 0.05);
   }
   cache.set(key, picture);
   return picture;

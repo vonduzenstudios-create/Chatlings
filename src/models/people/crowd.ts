@@ -5,16 +5,19 @@ import { fineMaterials } from '../fine/material';
 import { fitOf, shape } from '../fine/shelf';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
-import { HAT, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { HAT, LINE, LOAD, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, STEP, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { C } from '../kit/paint';
 import type { Lod, Sculpt } from '../kit/sculpt';
 import { farBody, type Mood } from './body';
 import { CLIPS, type AnyClip } from './clips';
 import { CREW } from './crew';
 import { NO_CLEARING } from './clearing';
 import { cutFor, seat } from './fit';
-import { BODIES, BUILDS, HEADS, HEIGHTS, withFeatures, type HeadId } from './looks';
+import { HEADS, withFeatures, type HeadId } from './looks';
 import { motion, type Track } from './motion';
+import { heightOn, ORDINARY, physiqueOf, taller, type Physique } from './physique';
 import { PACKS } from './packs';
+import { B } from './rig';
 import { HAND_TOOLS, PLAIN, PUT_AWAY, SHAPES } from './wardrobe';
 
 /**
@@ -81,6 +84,25 @@ function asHat(g: THREE.BufferGeometry) {
   for (let i = 0; i < mat.count; i++) mat.setZ(i, HAT);
   return g;
 }
+/** Marks a fishing line: the last number says how near the float each point is. */
+function asLine(g: THREE.BufferGeometry) {
+  const mat = g.getAttribute('aMat'), pos = g.getAttribute('position'), box = g.boundingBox!;
+  for (let i = 0; i < mat.count; i++) mat.setZ(i, LINE).setW(i, 255 * Math.min(1, Math.max(0, (pos.getZ(i) - box.min.z) / (box.max.z - box.min.z - 0.08))));
+  return g;
+}
+/** Marks the box that short people stand on at a worktop. It is a metre tall here, and as tall as they need when it is drawn. */
+function asStep(g: THREE.BufferGeometry) {
+  const mat = g.getAttribute('aMat');
+  for (let i = 0; i < mat.count; i++) mat.setZ(i, STEP);
+  return g;
+}
+/** Marks what people hold in front of them with both hands, so that it keeps its shape and is further out on a large belly. */
+const LOADS = new Set(['tool_crate', 'tool_bowl']);
+function asLoad(g: THREE.BufferGeometry) {
+  const mat = g.getAttribute('aMat'), bone = g.getAttribute('aBone');
+  for (let i = 0; i < mat.count; i++) if (bone.getX(i) === B.chest) mat.setZ(i, LOAD);
+  return g;
+}
 /** The shape of an item, or of the plain clothes when `id` is null. Null when there is none, or it hasn't been fetched yet. */
 export function clothes(slot: Slot, id: ItemId | null, level: Level): THREE.BufferGeometry | null {
   const name = id ?? `plain_${slot}`, build = id ? SHAPES[slot][id] : PLAIN[slot];
@@ -109,10 +131,15 @@ interface Outfit {
   tool: Part | null;
   /** Inside a cardboard box: only feet show, so the rest is left out. */
   boxed: boolean;
+  size: Physique;
 }
 
 interface Person {
   outfit: Outfit;
+  /** How far they are off the ground just now, for the box under them. */
+  raised: number;
+  /** How much higher than usual the top of their head is just now. */
+  taller: number;
   visible: boolean;
   clip: AnyClip;
   track: Track;
@@ -121,6 +148,7 @@ interface Person {
   /** The clip being left, and how much of it still shows. */
   oldRow: number;
   old: Track | null;
+  oldClip: AnyClip;
   oldTime: number;
   oldSpeed: number;
   fade: number;
@@ -173,7 +201,7 @@ export class PeopleCrowd implements Crowd {
     yield* make([far], [3], [3]);
     for (const head of HEADS) for (const mood of new Set(Object.values(CLIPS).map((c) => c.mood))) yield* make([this.mouth(head, mood)], [0, 1], []);
     for (const clip of Object.keys(CLIPS) as AnyClip[]) yield* make([this.inHand(bare, clip)], [0, 2, 3], [2, 3]);
-    yield* make([this.made('tool_line', HAND_TOOLS.line)], [0, 2], []);
+    yield* make([this.line(), this.step()], [0, 2], []);
     for (const look of looks) {
       const { parts, solid, far, held, tool, head } = this.dress(NOBODY, look);
       yield* make([...parts, this.tears(head)], [0, 1, 2], []);
@@ -185,12 +213,14 @@ export class PeopleCrowd implements Crowd {
 
   /** A part made on the spot from simple shapes. */
   private made(name: string, build: Build, slot?: Slot): Part {
-    return this.part(name, (level) => { const g = garment(name, build, LOD[level], slot); return slot === 'hat' ? asHat(g) : g; }, false);
+    return this.part(name, (level) => { const g = garment(name, build, LOD[level], slot); return slot === 'hat' ? asHat(g) : LOADS.has(name) ? asLoad(g) : g; }, false);
   }
   /** A part that was worked out beforehand, see fine/shelf.ts. */
   private fetched(name: string): Part {
     return this.part(name, (level) => shape(name, level), true);
   }
+  private line(): Part { return this.part('tool_line', (level) => asLine(garment('tool_line', HAND_TOOLS.line, LOD[level])), false); }
+  private step(): Part { return this.part('step', (level) => asStep(garment('crate', stepBox, LOD[level])), false); }
   private part(name: string, make: (level: Level) => THREE.BufferGeometry | null, fetched: boolean): Part {
     let p = this.parts.get(name);
     if (!p) this.parts.set(name, (p = new Part(name, make, this, fetched)));
@@ -204,7 +234,7 @@ export class PeopleCrowd implements Crowd {
     this.setStain(i, 0);
     // Everybody starts somewhere else in the animation, so crowds never move in step.
     const start = ((i * 0.618034) % 1) * CLIPS.idle.seconds;
-    this.people[i] = { outfit: this.dress(i, look), visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
+    this.people[i] = { outfit: this.dress(i, look), raised: 0, taller: 0, visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldClip: 'idle', oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
     this.place.set(i, 0, 0, 0, 0, 0);
     return i;
   }
@@ -293,13 +323,16 @@ export class PeopleCrowd implements Crowd {
     // Slots for the far-away body: the main colour of each garment.
     paint(5, gear.top ? mainColour('top', gear.top) : a.topColor);
     paint(6, gear.legs ? mainColour('legs', gear.legs) : a.legsColor);
-    const o = this.place.offset(i, 1);
-    this.place.data[o + 3] = size(HEIGHTS, a.height, 1);
     // A cardboard box is the same whoever is in it.
-    this.place.set(i, 2, boxed ? 1 : size(BUILDS, a.build, 1), 0, boxed ? 0 : size(BODIES, a.body, 0), this.place.data[o + 7]);
+    const size = boxed ? ORDINARY : physiqueOf(a);
+    this.place.set(i, 2, size.leg, 0, size.arm, this.place.data[this.place.offset(i, 2) + 3]);
+    this.place.set(i, 3, size.upper, size.head, size.foot, 0);
+    this.place.data[this.place.offset(i, 1) + 3] = size.legs;
+    this.look.data[this.look.offset(i, 6) + 3] = size.rear;
+    this.look.set(i, 7, size.shoulder, size.waist, size.hip, size.belly);
 
     const held = worn('held');
-    return { look, head, parts, solid: parts, far, held, heldFor: gear.held, tool: tool ? this.made(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed };
+    return { look, head, parts, solid: parts, far, held, heldFor: gear.held, tool: tool ? this.made(`tool_${tool}`, HAND_TOOLS[tool]) : null, boxed, size };
   }
 
   setTransform(i: number, x: number, y: number, z: number, yaw: number, tilt = 0, tips = 0) {
@@ -323,6 +356,7 @@ export class PeopleCrowd implements Crowd {
     if (p.clip === clip) return;
     const fade = o.fade ?? 0.22;
     p.old = fade > 0 ? p.track : null;
+    p.oldClip = p.clip;
     p.oldTime = p.time;
     p.oldSpeed = p.track.once ? 0 : before;
     p.fade = p.fadeLeft = fade;
@@ -330,6 +364,8 @@ export class PeopleCrowd implements Crowd {
     p.track = this.tracks[clip];
     p.time = o.from ?? (p.track.once ? 0 : ((i * 0.618034) % 1) * p.track.seconds);
   }
+
+  taller(i: number): number { return this.people[i]?.taller ?? 0; }
 
   playing(i: number): { clip: Clip; time: number } | null {
     const p = this.people[i];
@@ -353,7 +389,9 @@ export class PeopleCrowd implements Crowd {
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i];
       if (!p) continue;
-      p.time += dt * p.speed;
+      let { hips } = p.track;
+      const { size } = p.outfit, now = settle(size, p.clip, p.track, p.time), hurry = CLIPS[p.clip].strides ? size.legs ** -0.6 : 1;
+      p.time += dt * p.speed * hurry;
       const o = this.place.offset(i, 1);
       d[o] = row(p.track, p.time);
       if (p.fadeLeft > 0 && p.old) {
@@ -362,7 +400,14 @@ export class PeopleCrowd implements Crowd {
         d[o + 1] = row(p.old, p.oldTime);
         const k = p.fadeLeft / p.fade;
         d[o + 2] = k * k * (3 - 2 * k);
+        const before = settle(size, p.oldClip, p.old, p.oldTime);
+        now.legs += (before.legs - now.legs) * d[o + 2];
+        now.up += (before.up - now.up) * d[o + 2];
+        hips += (p.old.hips - hips) * d[o + 2];
       } else d[o + 2] = 0;
+      p.taller = taller({ legs: now.legs, upper: size.upper, head: size.head }, { hips, up: now.up });
+      d[o + 3] = now.legs;
+      d[this.place.offset(i, 3) + 3] = p.raised = now.up;
       this.place.touch(i);
     }
     this.place.flush();
@@ -424,7 +469,8 @@ export class PeopleCrowd implements Crowd {
       // Across the street the mouth is part of the face.
       if (!outfit.boxed && level < 2) this.mouth(outfit.head, clip.mood).batch(level)?.push(i);
       if (p.clip === 'sob' && !outfit.boxed) this.tears(outfit.head).batch(1)?.push(i);
-      if (p.clip === 'fish') this.made('tool_line', HAND_TOOLS.line).batch(level)?.push(i);
+      if (p.clip === 'fish') this.line().batch(level)?.push(i);
+      if (CLIPS[p.clip].keeps === 'bench' && p.raised > 0.04) { this.step().batch(level)?.push(i); if (level < 2) this.step().shade(2)?.push(i); }
     }
     for (const b of this.live) b.done();
   }
@@ -460,7 +506,35 @@ function* make(parts: (Part | null)[], seen: Level[], shadow: Level[]) {
 
 /** From here on the flash says how much of somebody is gone. The shaders know it too, see DISSOLVE. */
 const GONE = 2;
-const size = (sizes: Record<string, number>, id: string, otherwise: number) => sizes[id] ?? otherwise;
+
+/** How high the middle of somebody is who lies down, and how long legs are at most on a seat and on a skateboard. */
+const LYING = 0.15, FOLDED = 1.12, SPREAD = 1.4;
+
+/**
+ * How long somebody's legs are and how far up they are while they do something. Clips are made for an ordinary body, so whoever isn't one
+ * would sink into a seat or float over it, and not reach a rope. See `keeps` in clipKit.ts.
+ */
+export function settle(size: Physique, clip: AnyClip, k: Track, time: number): { legs: number; up: number } {
+  const { keeps, reaches, leaves } = CLIPS[clip], { legs, upper } = size;
+  if (keeps === undefined || (legs === 1 && upper === 1)) return { legs, up: 0 };
+  if (typeof keeps === 'number' || keeps === 'ground') {
+    const there = Math.min(1, reaches ? Math.max(0, time / reaches) : 1, leaves ? Math.max(0, (leaves[1] - time) / (leaves[1] - leaves[0])) : 1);
+    // On a seat long legs are folded up out of sight, or they would go through the floor and into whoever sits in front.
+    const now = keeps !== 'ground' && keeps < 1 ? legs + (Math.min(legs, keeps < 0.3 ? SPREAD : FOLDED) - legs) * there : legs, at = keeps === 'ground' ? LYING : keeps;
+    return { legs: now, up: (at - heightOn({ legs: now, upper }, at, k.hips)) * there };
+  }
+  const up = k.hands - heightOn(size, k.hands, k.hips);
+  if (clip === 'hang') return { legs, up };
+  if (keeps !== 'legs' && up > 0) return { legs, up };
+  // Long legs bend, or short ones stretch, until the hands are where they should be. At a worktop that goes only part of the way.
+  return { legs: legs + (up / k.hips) * (keeps === 'bench' ? 0.6 : 1), up: 0 };
+}
+
+/** What short people stand on to reach a worktop. */
+function stepBox(s: Sculpt) {
+  s.box(0, 0, 0.02, 0.5, 1, 0.42, C.wood, { bevel: 0.02 });
+  for (const y of [0.1, 0.78]) s.box(0, y, 0.02, 0.53, 0.12, 0.45, C.woodDark, { bevel: 0.02 });
+}
 
 /** Row of the animation texture for a clip at a time. */
 function row(k: Track, time: number): number {

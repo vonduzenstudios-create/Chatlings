@@ -14,6 +14,19 @@ export interface ClipInfo {
   tool?: 'hammer' | 'wood-axe' | 'pickaxe' | 'ladle' | 'bowl' | 'tongs' | 'cleaver' | 'dish';
   /** The hands are busy or the item would look wrong, so what they hold is put away. */
   empty?: boolean;
+  /**
+   * What doesn't move when somebody is shorter or taller than usual, see `settle` in crowd.ts. A number is the height of a seat, of water or of
+   * an edge: whoever is on it stays on it, and short legs dangle. 'hands' is a rope or a pole that is where it is: the short are pulled off
+   * the ground by it. 'legs' also is, but they have to go on walking. 'bench' is a worktop: short people get a box to stand on.
+   * 'ground' is for who sits or lies on it, or on a bed.
+   */
+  keeps?: number | 'hands' | 'legs' | 'bench' | 'ground';
+  /** Seconds until they have got there. */
+  reaches?: number;
+  /** From when to when, in seconds, they let go of it again. */
+  leaves?: [number, number];
+  /** The feet go with the ground, so short legs have to hurry. */
+  strides?: boolean;
   pose(p: Pose, u: number, t: number): void;
 }
 
