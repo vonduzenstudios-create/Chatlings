@@ -11,12 +11,12 @@ import { signed, type Arm } from '../sim/smithing';
 import { winChance } from '../sim/skills';
 import { turnTo } from '../sim/turn';
 import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
-import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
+import { AT_HAND, gap, HEALTH, inTown, opening, type Fighter, type Stage, type Supply } from './fighter';
 import { describeFighter, findSpots, greeting, type Spot } from './report';
 import { circleAt, firstStorm, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
 import { Bouts } from './bouts';
 import { clearing, groundsAt, venueOf, type Venue, type Wild } from './venues';
-import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
+import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, TREASURES, treasureOf, type Aim, type SupplyKind } from './weapons';
 
 /**
  * The arena: whoever enters goes to the town square, where an airship pulls everybody up. It carries them to an island
@@ -98,6 +98,8 @@ const SPOTS_EVERY = 0.5;
 /** Whoever feels at least this strong, about one in five, starts with their fists while everybody else runs for a weapon. */
 const BRAZEN = 1.2;
 export const CRATE_FALLS_FOR = 8;
+/** Crates are solid, this far from the middle. None come down where the next circle is smaller than this: that is for fighting. */
+const CRATE_WIDE = 0.75, CRATE_ROOM = 13;
 /** Metres per second for your life, and once you are out of breath. Everyone else runs at about 3.5. */
 const SPRINT = 4.7;
 const WINDED = 2.8;
@@ -138,6 +140,8 @@ export class Arena {
   left = 0;
   storm: Storm | null = null;
   supplies: Supply[] = [];
+  /** Those among them that came by parachute. They stay where they are when they are empty. */
+  private crates: Supply[] = [];
   /** Latest first. */
   knockouts: Knockout[] = [];
   winner: string | null = null;
@@ -526,6 +530,7 @@ export class Arena {
     if (venue.storm) ({ storm: this.storm, round: this.round } = firstStorm(random, field, time + this.takes.drop, venue.storm));
     this.flights = [];
     this.supplies = [];
+    this.crates = [];
     for (const { kind, x, z, yaw } of venue.weapons(random, field, n)) this.supply(kind, x, z, yaw, 0);
     this.clearCells();
     this.bouts?.draw(this.fighting);
@@ -571,7 +576,9 @@ export class Arena {
   }
 
   private supply(kind: SupplyKind, x: number, z: number, yaw: number, landsAt: number) {
-    this.supplies.push({ id: this.nextSupply++, kind, x, z, yaw, landsAt, weapons: stock(this.host.random, kind).map((id) => this.host.arm(id)) });
+    const s: Supply = { id: this.nextSupply++, kind, x, z, yaw, landsAt, weapons: stock(this.host.random, kind).map((id) => this.host.arm(id)), opener: null, worked: 0 };
+    this.supplies.push(s);
+    if (kind === 'crate') this.crates.push(s);
   }
 
   private clearing(at: { x: number; z: number }, from: number, to: number) { return clearing(this.ground, this.host.random, at, from, to); }
@@ -613,15 +620,34 @@ export class Arena {
     if (!s || time < s.closedAt) return;
     this.round++;
     this.storm = nextStorm(this.host.random, s.to, time, this.round, this.venue.storm!);
-    // While it waits, crates come down inside the next circle for everyone to fight over.
-    if (this.storm.to.r > 4 && this.left > 3) for (let k = 0; k < Math.min(6, Math.max(1, Math.floor(Math.sqrt(this.left) / 6))); k++) this.supply('crate', ...this.clearing(this.storm.to, 0, this.storm.to.r * 0.7), 0, time + CRATE_FALLS_FOR);
+    this.sendCrates(this.storm.to, time);
+  }
+
+  /** While the storm waits, care packages come down inside the next circle for everyone to fight over. */
+  private sendCrates(into: Circle, time: number) {
+    if (into.r < CRATE_ROOM || this.left <= 3) return;
+    const { random } = this.host, { wild } = this.venue;
+    const many = Math.min(9, Math.max(2, Math.round(Math.sqrt(this.left) / 4)));
+    for (let k = 0; k < many; k++) {
+      // Out in the open, where everybody can see it and whoever opens it, and not next to another one.
+      const places = Array.from({ length: 10 }, () => {
+        const [x, z] = this.clearing(into, 0, into.r * 0.7), y = this.ground.heightAt(x, z);
+        const steep = Math.max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(this.ground.heightAt(x + a, z + b) - y)));
+        const apart = Math.min(30, ...this.crates.map((s) => gap(s, { x, z })));
+        return { x, z, worth: apart + (!wild || wild.bare({ x, z }, 5) ? 14 : 0) - steep * 40 };
+      });
+      const { x, z } = places.reduce((a, b) => (b.worth > a.worth ? b : a));
+      this.supply('crate', x, z, random() * Math.PI * 2, time + CRATE_FALLS_FOR);
+    }
   }
 
   /** The last two fight it out in the open: nothing left to fetch, and nothing in front of the cameras. */
   private makeRoom(time: number) {
     const last = this.knockouts[0];
-    if (!last || time - last.at < 1.5 || !this.supplies.some((s) => s.kind === 'crate')) return;
-    this.supplies = this.supplies.filter((s) => s.kind !== 'crate');
+    if (!last || time - last.at < 1.5 || !this.crates.some((s) => s.weapons.length)) return;
+    // The empty ones may stay.
+    this.crates = this.crates.filter((s) => !s.weapons.length);
+    this.supplies = this.supplies.filter((s) => s.kind !== 'crate' || !s.weapons.length);
     for (const f of this.fighting) if (f.mode === 'arm') {
       f.mode = 'roam';
       f.supply = null;
@@ -750,12 +776,15 @@ export class Arena {
     const aim = f.weapon ? RANGED[f.weapon] : undefined;
     if (this.saveYourself(f, safe, time, aim)) return;
     if (this.answer(f, safe, time)) return;
-    if (this.dashes(f, safe, time)) return;
+    if (this.dashes(f, safe)) return;
     if (this.keepAtIt(f, time, aim)) return;
     this.forget(f);
 
-    const wanted = this.bestSupply(f, safe, time, this.dashing ? 8 : undefined);
+    const wanted = this.bestSupply(f, safe, this.dashing ? 8 : undefined);
     const reach = this.notices(f, aim), foe = this.nearestFoe(f, reach);
+    const thief = wanted?.opener;
+    // Somebody else is at it already, and not looking.
+    if (wanted && thief && thief !== f && opening(thief) === wanted && thief.attackers < 2 && gap(wanted, c) < 16) { this.target(f, thief, 20, 8); return; }
     if (wanted && !(foe && gap(foe.c, c) < 3.5 && random() < 0.5 + c.temperament.bold / 250)) {
       f.mode = 'arm';
       f.supply = wanted;
@@ -813,9 +842,9 @@ export class Arena {
   private get dashing() { return this.host.time < this.phaseAt + this.dashFor; }
 
   /** At the start of some battles nearly everybody runs for a weapon first. The strongest start with their fists. */
-  private dashes(f: Fighter, safe: Circle, time: number): boolean {
+  private dashes(f: Fighter, safe: Circle): boolean {
     if (f.weapon || !this.dashing || f.form > BRAZEN) return false;
-    const wanted = this.bestSupply(f, safe, time, Infinity);
+    const wanted = this.bestSupply(f, safe, Infinity);
     if (!wanted) return false;
     this.forget(f);
     f.mode = 'arm';
@@ -934,16 +963,19 @@ export class Arena {
     return true;
   }
 
-  private bestSupply(f: Fighter, safe: { x: number; z: number; r: number }, time: number, reach = 28): Supply | null {
+  private bestSupply(f: Fighter, safe: { x: number; z: number; r: number }, reach = 28): Supply | null {
     const have = powerOf(f.weapon);
-    if (have >= powerOf('trident')) return null;
+    if (have >= powerOf('sun-blade')) return null;
     const { wild } = this.venue;
     let best: Supply | null = null, bestWorth = 0;
     for (const s of this.supplies) {
-      if (!s.weapons.length || (f.weapon && s.kind !== 'crate') || s.landsAt > time + 5) continue;
+      if (!s.weapons.length) continue;
+      const prize = s.kind === 'crate' ? s.weapons[0].item : null, treasure = prize && TREASURES[treasureOf(prize)];
+      if (prize ? powerOf(prize) <= have || this.left <= 2 : f.weapon) continue;
       const d = gap(s, f.c);
-      if (d > Math.max(reach, s.kind === 'crate' ? 40 : 0) || gap(s, safe) > safe.r) continue;
-      const worth = (s.kind === 'crate' ? 1.6 : s.kind === 'rack' ? 1.2 : 1) / (d + 4);
+      // Everybody can see from far away what is in a crate. The bold come from further.
+      if (d > (treasure ? Math.max(reach, treasure.draws * (0.6 + f.c.temperament.bold / 125)) : reach) || gap(s, safe) > safe.r) continue;
+      const worth = (treasure ? treasure.worth : s.kind === 'rack' ? 1.2 : 1) / (d + 4);
       if (worth > bestWorth && (!wild || wild.reaches(f.c, s))) { best = s; bestWorth = worth; }
     }
     return best;
@@ -1005,10 +1037,11 @@ export class Arena {
       if (f.mode === 'hunt') f.goal = foe.c;
     }
     const left = gap(f.goal, c);
-    if (f.mode === 'arm' && left < 1.5) {
+    if (f.mode === 'arm' && f.supply!.kind === 'crate' && left < AT_HAND) { this.unpack(f, f.supply!, time, dt); return; }
+    if (f.mode === 'arm' && left < AT_HAND) {
       f.speed = 0;
       f.pose = 'guard';
-      if (f.supply!.landsAt <= time) this.pickUp(f, time);
+      this.pickUp(f, time);
       return;
     }
     if (f.mode === 'called' && left < 0.5) {
@@ -1070,16 +1103,34 @@ export class Arena {
       c.x += Math.sin(a) * push;
       c.z += Math.cos(a) * push;
     }
-    for (const o of this.ground.near(c.x, c.z)) {
-      const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), room = o.r + 0.35;
-      if (d >= room) continue;
+    const solid = (o: { x: number; z: number }, r: number) => {
+      const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), room = r + 0.35;
+      if (d >= room) return;
       // Out of it, and a little to one side, so that nobody gets stuck running straight at a tree.
       const a = Math.atan2(dx, dz) + 0.12;
       c.x = o.x + Math.sin(a) * room;
       c.z = o.z + Math.cos(a) * room;
-    }
+    };
+    for (const o of this.ground.near(c.x, c.z)) solid(o, o.r);
+    for (const s of this.crates) if (s.landsAt <= this.host.time) solid(s, CRATE_WIDE);
     // Last, or a crowd could push somebody into the wall.
     this.ground.keepIn(c);
+  }
+
+  /** At a crate. Getting it open takes a while, and whoever is at it sees nobody coming. A half open one is that much less work for the next. */
+  private unpack(f: Fighter, s: Supply, time: number, dt: number) {
+    const { c } = f, [prize] = s.weapons;
+    f.speed = 0;
+    c.heading = turnTo(c.heading, Math.atan2(s.x - c.x, s.z - c.z), dt * 9);
+    f.pose = 'guard';
+    if (!prize) { f.mode = 'roam'; f.supply = null; f.thinkAt = time; return; }
+    if (s.landsAt > time || (s.opener && s.opener !== f && opening(s.opener) === s)) return;
+    s.opener = f;
+    f.pose = 'unpack';
+    s.worked += dt;
+    if (s.worked < TREASURES[treasureOf(prize.item)].takes) return;
+    s.opener = null;
+    this.pickUp(f, time);
   }
 
   private pickUp(f: Fighter, time: number) {
@@ -1095,7 +1146,7 @@ export class Arena {
     f.armed = true;
     f.pose = 'hide';
     f.busyUntil = time + 0.45;
-    if (!s.weapons.length) this.supplies = this.supplies.filter((x) => x !== s);
+    if (!s.weapons.length && s.kind !== 'crate') this.supplies = this.supplies.filter((x) => x !== s);
   }
 
   private might(f: Fighter) {
@@ -1195,7 +1246,7 @@ export class Arena {
 
   /** Rolls out of the way, off to one side. */
   private dodge(f: Fighter, from: { x: number; z: number }, time: number) {
-    if (time < f.busyUntil || f.pose === 'hide') return;
+    if (time < f.busyUntil || f.pose === 'hide' || f.pose === 'unpack') return;
     const { random } = this.host;
     const a = Math.atan2(f.c.x - from.x, f.c.z - from.z) + (random() < 0.5 ? 1 : -1) * between(random, 0.7, 1.3);
     f.c.heading = a;

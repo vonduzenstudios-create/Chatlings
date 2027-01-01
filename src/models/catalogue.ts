@@ -132,7 +132,12 @@ export const MODELS = {
   armoury: { w: 4.9, d: 2.2, h: 9.3, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1.9 }] } },
   weapon_rack: { w: 2.3, d: 0.8, h: 2.1, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 1 }] } },
   weapon_pile: { w: 2.5, d: 3, h: 2.1, solid: false },
-  supply_crate: { w: 3.4, d: 3.4, h: 5, solid: false },
+  /** Care packages, by what is in them, what is left of one, and what they come down under (y = 0 is the lid). */
+  crate_epic: { w: 1.4, d: 1.4, h: 1.1, solid: false },
+  crate_legendary: { w: 1.4, d: 1.4, h: 1.1, solid: false },
+  crate_empty: { w: 2.2, d: 1.5, h: 1.1, solid: false },
+  chute_epic: { w: 4.4, d: 4.4, h: 5.2, solid: false },
+  chute_legendary: { w: 4.4, d: 4.4, h: 5.2, solid: false },
   /** Hangs by its hatch: y = 0 is the floor of the gondola. */
   airship: { w: 14.8, d: 46.5, h: 18.5, solid: false },
   mooring_mast: { w: 5.4, d: 5.4, h: 30.5, solid: false },

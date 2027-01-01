@@ -51,15 +51,27 @@ const HELD = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 
 
 export type SupplyKind = 'pile' | 'rack' | 'armoury' | 'crate';
 
+/** What a care package can hold: one weapon, always better than anything that lies around. */
+export type Treasure = 'Epic' | 'Legendary';
+/** The better it is, the longer it takes to get it out, with their back to everybody, and the further away people come from to fight for it. */
+export const TREASURES: Record<Treasure, { share: number; takes: number; draws: number; worth: number }> = {
+  Epic: { share: 65, takes: 2.5, draws: 45, worth: 1.6 },
+  Legendary: { share: 35, takes: 5.5, draws: 75, worth: 3 },
+};
+export const treasureOf = (item: ItemId) => ITEMS[item].grade as Treasure;
+
 /** What lies in a heap on the grass, on the racks by the statue, in an armoury by the wall, or in a crate from the sky. */
 export function stock(r: Rng, kind: SupplyKind): ItemId[] {
-  const odds: Record<SupplyKind, [Grade, number][]> = {
+  if (kind === 'crate') {
+    const grade = pickWeighted(r, (Object.keys(TREASURES) as Treasure[]).map((g): [Treasure, number] => [g, TREASURES[g].share]));
+    return [pick(r, HELD.filter((id) => ITEMS[id].grade === grade))];
+  }
+  const odds: Record<Exclude<SupplyKind, 'crate'>, [Grade, number][]> = {
     pile: [['Common', 50], ['Uncommon', 34], ['Rare', 16]],
     rack: [['Uncommon', 60], ['Rare', 40]],
     armoury: [['Common', 30], ['Uncommon', 45], ['Rare', 25]],
-    crate: [['Rare', 40], ['Epic', 60]],
   };
-  const count = { pile: 3, rack: 5, armoury: 7, crate: 3 }[kind];
+  const count = { pile: 3, rack: 5, armoury: 7 }[kind];
   return Array.from({ length: count }, () => {
     const grade = pickWeighted(r, odds[kind]);
     const all = HELD.filter((id) => ITEMS[id].grade === grade);

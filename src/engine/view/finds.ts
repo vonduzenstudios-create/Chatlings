@@ -33,7 +33,7 @@ const LEAN: Partial<Record<Slot, number>> = { hat: 0.3, feet: 0.4 };
 /** Where on the body each kind of thing ends up. */
 const WORN_AT: Record<Slot, number> = { hat: 1.6, top: 0.85, legs: 0.45, feet: 0.12, back: 0.95, held: 0.7 };
 
-interface Exhibit { item: ItemId; object: THREE.Group; item3d: THREE.Object3D; paints: THREE.MeshStandardMaterial[]; halo: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+export interface Exhibit { item: ItemId; object: THREE.Group; item3d: THREE.Object3D; paints: THREE.MeshStandardMaterial[]; halo: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 export class Finds {
   readonly object = new THREE.Group();
@@ -107,29 +107,35 @@ export class Finds {
   }
 
   private make(item: ItemId): Exhibit {
-    const { grade, slot } = ITEMS[item];
-    const shape = this.models.item(item);
-    const box = new THREE.Box3().setFromObject(shape), size = box.getSize(new THREE.Vector3());
-    const scale = Math.min(BIGGEST, SIZE / Math.max(size.x, size.y, size.z));
-    shape.scale.setScalar(scale);
-    shape.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
-    const leaning = new THREE.Group().add(shape);
-    leaning.rotation.x = LEAN[slot] ?? 0;
-    const paints: THREE.MeshStandardMaterial[] = [];
-    shape.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
-      // It shines in its own colours, with only a hint of its grade.
-      o.material.emissive.copy(GLOW[grade]).lerp(WHITE, 0.7);
-      paints.push(o.material);
-    });
-    const [reach, strength] = RAYS[grade];
-    const halo = new THREE.Mesh(CARD, haloMaterial(GLOW[grade], reach, strength));
-    halo.frustumCulled = false;
-    const item3d = new THREE.Group().add(leaning);
-    const object = new THREE.Group().add(item3d, halo);
-    this.object.add(object);
-    return { item, object, item3d, paints, halo };
+    const exhibit = exhibitOf(this.models, item);
+    this.object.add(exhibit.object);
+    return exhibit;
   }
+}
+
+/** Something on show: turning inside its halo, as large as it has to be for people to see what it is. */
+export function exhibitOf(models: Models, item: ItemId): Exhibit {
+  const { grade, slot } = ITEMS[item];
+  const shape = models.item(item);
+  const box = new THREE.Box3().setFromObject(shape), size = box.getSize(new THREE.Vector3());
+  const scale = Math.min(BIGGEST, SIZE / Math.max(size.x, size.y, size.z));
+  shape.scale.setScalar(scale);
+  shape.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
+  const leaning = new THREE.Group().add(shape);
+  leaning.rotation.x = LEAN[slot] ?? 0;
+  const paints: THREE.MeshStandardMaterial[] = [];
+  shape.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
+    // It shines in its own colours, with only a hint of its grade.
+    o.material.emissive.copy(GLOW[grade]).lerp(WHITE, 0.7);
+    paints.push(o.material);
+  });
+  const [reach, strength] = RAYS[grade];
+  const halo = new THREE.Mesh(CARD, haloMaterial(GLOW[grade], reach, strength));
+  halo.frustumCulled = false;
+  const item3d = new THREE.Group().add(leaning);
+  const object = new THREE.Group().add(item3d, halo);
+  return { item, object, item3d, paints, halo };
 }
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };

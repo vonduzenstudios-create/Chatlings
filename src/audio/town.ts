@@ -127,6 +127,8 @@ export class TownSounds {
   /** When each mob that is out was heard coming out of its orb. */
   private orbs = new Map<number, number>();
   private landing = new Map<number, number>();
+  /** Crates with something in them. */
+  private full = new Set<number>();
 
   /** The trees that are down, and how much of their fall has been heard. */
   private falls = new Map<number, { at: number; heard: number }>();
@@ -642,7 +644,7 @@ export class TownSounds {
     }
   }
 
-  /** Crates come down under a parachute, and land with a crunch. */
+  /** Crates come down under a parachute, and land with a crunch. They creak open when somebody has got the lid off. */
   private crates(scene: Scene) {
     const { supplies } = scene.status.battle!;
     for (const s of supplies) {
@@ -651,8 +653,10 @@ export class TownSounds {
       if (before === undefined && s.landsAt - scene.time > 5) this.at(scene, 'flutter', { x: s.x, y: 25, z: s.z }, 0.25, 30, 2);
       if (before !== undefined && before < s.landsAt && scene.time >= s.landsAt) this.at(scene, 'crate', { x: s.x, y: 1, z: s.z }, 0.7, 20);
       this.landing.set(s.id, scene.time);
+      if (s.prize) this.full.add(s.id);
+      else if (this.full.delete(s.id)) this.at(scene, 'trapdoor', { x: s.x, y: 1, z: s.z }, 0.6, 18);
     }
-    if (this.landing.size > 60) this.landing.clear();
+    if (this.landing.size > 60) { this.landing.clear(); this.full.clear(); }
   }
 }
 

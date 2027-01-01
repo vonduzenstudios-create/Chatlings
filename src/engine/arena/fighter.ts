@@ -22,7 +22,9 @@ export type FighterPose =
   | 'float'
   | FistPose
   | 'stand' | 'walk' | 'run' | 'guard' | 'swing' | 'down' | 'hide' | 'cheer'
-  | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up';
+  | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic' | 'floored' | 'get-up'
+  /** Bent over a crate, getting it open. */
+  | 'unpack';
 
 /** Something in the air, or that was a moment ago. */
 export interface Shot {
@@ -124,7 +126,12 @@ export interface Fighter {
 
 export const inTown = (f: Fighter) => f.stage === 'coming' || f.stage === 'waiting';
 
-export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: Arm[] }
+export interface Supply { id: number; kind: SupplyKind; x: number; z: number; yaw: number; /** Crates come down on a parachute until then. */ landsAt: number; weapons: Arm[]; /** Who is getting a crate open, and how many seconds of that it has had. */ opener: Fighter | null; worked: number }
+
+/** Near enough to a supply to take something from it. */
+export const AT_HAND = 1.5;
+/** The crate that somebody is getting open right now, if any. */
+export const opening = (f: Fighter): Supply | null => (f.stage === 'fighting' && f.mode === 'arm' && f.supply?.opener === f && f.supply.weapons.length > 0 && gap(f.supply, f.c) < AT_HAND + 0.2 ? f.supply : null);
 
 export const HEALTH = 100;
 export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
