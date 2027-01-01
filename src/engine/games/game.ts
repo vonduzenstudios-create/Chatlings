@@ -94,7 +94,10 @@ export interface GameSpot {
   score: number;
   /** One plain sentence with their names in it. */
   caption: string;
-  /** A large title. The main camera turns to a spot with a title at once, and shows each title only once. */
+  /**
+   * A large title, as short as possible. The main camera turns to it at once, and shows each title only once. Below a score of 90 it is dropped
+   * if there has just been another one. The caption is enough then.
+   */
   title?: { text: string; note: string };
   /** For something that is soon over: how long to look at it at most. */
   seconds?: number;
