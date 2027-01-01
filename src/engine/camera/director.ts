@@ -597,6 +597,8 @@ export class Director {
     }
     // The third of them is out, and the last two get their introduction.
     if (this.fight?.left === 2 && this.finalOf !== this.fight.phaseAt && this.now - this.few.since > LAST_BLOW) return true;
+    // Whoever leads a contest can leave it at any time.
+    if (!this.play && !this.fight && shot.subjects.some((id) => !this.mayFilm(MAIN, this.feed.people[id]))) return true;
     if (op.covered > COVERED_FOR && age > (shot.about ? A_LOOK * 2 : 1)) return true;
     if (op.blocked > (shot.about ? 3 : 1.2) && age > 2) return true;
     if (op.stuck && age > 1) return true;
