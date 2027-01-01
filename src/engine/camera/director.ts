@@ -24,6 +24,7 @@ import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
+import { bySize } from '../sim/sizes';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
@@ -32,6 +33,7 @@ import { pickAerial, rollingTrain } from './aerials';
 import type { Landmark } from '../sim/places/landmarks';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
+import { crowdShot } from './crowdShot';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { closeCallRig, valleyRig } from './royaleShots';
@@ -996,8 +998,8 @@ export class Director {
     const { people } = this.feed, { random } = this.around, game = this.play!, camera = this.camera;
     const wide = (about?: GameSpot): Shot | null => {
       if (!camera) return null;
-      const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around, about);
-      return { kind: 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
+      const own = camera.wide(game, this.around, about), crowd = about || camera.holds ? null : crowdShot(game, this.around), { seconds, place, tagRange, caption } = { ...own, ...crowd }, rig = crowd?.rig ?? own.rig;
+      return { kind: crowd ? 'game-wide-CROWD' : 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
     const film = (s: GameSpot): Shot | null => {
       const caption = () => {
@@ -1018,7 +1020,8 @@ export class Director {
       const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
-    if (holds || (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2))) {
+    // In a mass of people the crowd itself is the thing to see.
+    if (holds || (which === MAIN && this.sinceWide >= bySize(game.entered, { small: 3, medium: 3, large: 2 }) + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }

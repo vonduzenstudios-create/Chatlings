@@ -190,6 +190,11 @@ export interface GameRules {
    * Asked once per person, with 0, 1, 2…
    */
   meet(i: number, host: GameHost): Meeting;
+  /**
+   * `meet` gives out places at a start line, the best first. With few people it goes by who entered first. With a large crowd nobody
+   * behind the first rows could still win, so then the places are drawn by lot.
+   */
+  lots?: true;
   /** How people get back afterwards: on foot from where they are, or on a beam of light. It may depend on where each of them ended up. */
   home: 'walk' | 'beam' | ((p: Player) => 'walk' | 'beam');
   start(host: GameHost, players: Player[]): Game;

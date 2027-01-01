@@ -96,7 +96,7 @@ export interface Triathlete extends Body {
 interface Mishap { r: Triathlete; at: number; kind: 'tail' | 'bend' | 'pile' | 'jump' | 'hurdle' | 'chain' | 'lost'; by: Triathlete | null }
 
 export const TRIATHLON: GameRules = {
-  id: 'triathlon', fewest: 14, bus: 'whalebay', endsInTown: true,
+  id: 'triathlon', fewest: 14, lots: true, bus: 'whalebay', endsInTown: true,
   meet(i, host): Meeting {
     const { x, z } = gridAt(i);
     return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, DECK.z0 + 14), heading: 0 };
@@ -145,7 +145,7 @@ export class Triathlon implements Game {
   }
 
   add(p: Player) {
-    const { random, time } = this.host, { c } = p, i = this.racers.length, { x, z } = gridAt(i);
+    const { random, time } = this.host, { c } = p, i = this.racers.length, { x, z } = p.meet;
     const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.whalebay;
     p.held = null;
@@ -157,7 +157,7 @@ export class Triathlon implements Game {
       p, stage: 'ready', since: time, swims: between(random, ...SWIMS), foot: between(random, ...FOOT), rides: between(random, ...RIDES), runs: between(random, ...RUNS),
       nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
       skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
-      startsAt: this.goAt + random() * 0.45 + Math.floor(i / IN_ROW) * 0.16, rack: i, way: [], done: 0, lost: random() < LOST,
+      startsAt: this.goAt + random() * 0.45 + Math.round((APRON.z - z) / ROW) * 0.16, rack: i, way: [], done: 0, lost: random() < LOST,
       chainAt: random() < CHAIN ? between(random, 0.15, 0.8) * RIDE.length : Infinity,
       stitchAt: random() < STITCH ? between(random, JOINS + 40, LAP - 70) : Infinity, stitchUntil: 0,
       bends: 0, shows: c.temperament.bold > 55 && random() < 0.7, far: z - DECK.z1, rank: i, was: i, place: null, slot: null,

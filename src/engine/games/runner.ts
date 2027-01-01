@@ -3,7 +3,8 @@ import { Buses } from '../coach/buses';
 import { FADE } from '../heal/fallen';
 import { isRemote, livesOut, type Character } from '../sim/character';
 import { EVENT_TIMING, type GameEventDef, type OpenEvent } from '../sim/events';
-import { between } from '../sim/rng';
+import { between, shuffled } from '../sim/rng';
+import { sizeOf } from '../sim/sizes';
 import { GAMES } from './games';
 import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player } from './game';
 
@@ -36,6 +37,8 @@ const FALL_TAKES = 2.6;
 const LEAVE_TAKES = 1.6;
 const RETURN_FROM = 20;
 const RETURN_TAKES = 2;
+/** About this share of the players who are in chat enter. Only for how far back a start line has to reach when its places are drawn by lot. */
+const LIKELY = 0.8;
 /** Latest names that the screen may show. */
 const LATEST = 6;
 
@@ -81,7 +84,7 @@ export class Games {
     this.entrants.unshift({ id: c.id, at: host.time });
     this.entrants.length = Math.min(this.entrants.length, LATEST);
     if (this.stage !== 'gathering') return;
-    const meet = this.rules!.meet(joined.size - 1, this.lent);
+    const meet = this.rules!.meet(this.slot(joined.size - 1), this.lent);
     this.meets.set(c.id, meet);
     // Still on the way home from the last event. They come with the last bus, or at the start.
     if (c.arena || c.game) return;
@@ -119,11 +122,20 @@ export class Games {
   private came = false;
 
   private meets = new Map<number, Meeting>();
+  /** The places at the start in the order in which they are given out, where that is by lot. */
+  private slots: number[] = [];
+  private slot(i: number) { return this.slots[i] ?? i; }
+
+  /** Nobody knows yet how many will come. If it may be a large crowd, whoever enters early doesn't get the front for it. */
+  private drawLots() {
+    const { characters, random } = this.host, likely = this.volunteers.length + Math.round(LIKELY * characters.filter((c) => c.userId && !c.asleep).length);
+    this.slots = this.rules!.lots && sizeOf(likely) === 'large' ? shuffled(Array.from({ length: likely }, (_, i) => i), random) : [];
+  }
 
   private joinLate(c: Character) {
     if (this.open!.joined.has(c.id) || c.arena || c.game) return;
     this.join(c);
-    const p = this.take(c, this.rules!.meet(this.players.length, this.lent));
+    const p = this.take(c, this.rules!.meet(this.slot(this.players.length), this.lent));
     this.fetch(p, 0);
     this.game!.add(p);
     this.entered++;
@@ -183,6 +195,7 @@ export class Games {
       .filter((c) => !c.userId && !livesOut(c) && host.random() < 0.4 + c.temperament.sociable / 300)
       .map((c) => ({ id: c.id, at: host.time + between(host.random, 0.04, 0.9) * seconds }))
       .sort((a, b) => a.at - b.at);
+    this.drawLots();
     for (const early of this.early.get(id) ?? []) if (!host.characters[early].asleep) this.join(host.characters[early]);
     this.early.delete(id);
   }
