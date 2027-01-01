@@ -22,6 +22,8 @@ export interface SharedUniforms {
   /** Only for the crowd: what has to stay clear, see people/clearing.ts. */
   uClear?: { value: THREE.Vector4 };
   uClearTo?: { value: number };
+  /** Only for the crowd: what `stain` is made of. 0 is tomato, 1 water and 2 snow. */
+  uSplat?: { value: number };
   /** Only the world has weather. */
   uSnow?: { value: number };
   uWet?: { value: number };
@@ -302,10 +304,11 @@ export const STAINED = /* glsl */ `
 
 /**
  * Tomato: blots of orange red with a few yellow seeds, more and larger ones the more there is of it. Sets `pulp`, from 0 to 1.
+ * With uSplat at 1 they are wet patches with drops on them, and at 2 clumps of snow. Sets `gloss`, for how much all of that shines.
  * Over 1 it is stone instead, which climbs from the feet to the hat with a glowing edge. Sets `petrified`, from 0 to 1.
  */
 export const SPLATS = /* glsl */ `
-float pulp = 0., petrified = 0.;
+float pulp = 0., petrified = 0., gloss = 0.;
 if ( vStain.w > 1.001 ) {
   vec3 at = vStain.xyz;
   float wavy = .05 * sin( at.x * 23. + at.z * 11. ) + .035 * sin( at.z * 37. - at.x * 13. );
@@ -335,8 +338,23 @@ if ( vStain.w > 1.001 ) {
     seeds = max( seeds, here * ( 1. - smoothstep( .05, .08, length( off - ( h.zxy - .5 ) * .34 ) ) ) );
     seeds = max( seeds, here * ( 1. - smoothstep( .05, .08, length( off - ( h.yzx - .5 ) * .5 ) ) ) );
   }
-  vec3 red = mix( vec3( .8, .075, .024 ), vec3( .62, .03, .014 ), thick );
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( red, vec3( .95, .62, .16 ), seeds * .85 ), pulp );
+  if ( uSplat < .5 ) {
+    vec3 red = mix( vec3( .8, .075, .024 ), vec3( .62, .03, .014 ), thick );
+    diffuseColor.rgb = mix( diffuseColor.rgb, mix( red, vec3( .95, .62, .16 ), seeds * .85 ), pulp );
+    gloss = pulp * .8;
+  } else if ( uSplat < 1.5 ) {
+    // Water spreads in cloth, so all of it gets darker, and most of all where the balloons hit. Drops run off it.
+    float soaked = max( vStain.w * .55, smoothstep( 0., .5, thick ) );
+    vec3 fine = vStain.xyz * vec3( 17., 11., 17. ), drop = floor( fine );
+    vec3 luck = fract( sin( vec3( dot( drop, vec3( 127.1, 311.7, 74.7 ) ), dot( drop, vec3( 269.5, 183.3, 246.1 ) ), dot( drop, vec3( 113.5, 271.9, 124.6 ) ) ) ) * 43758.5453 );
+    float drops = step( luck.x, vStain.w * .5 ) * ( 1. - smoothstep( .16, .24, length( fract( fine ) - .3 - luck * .4 ) ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( .36, .47, .62 ) + vec3( 0., .02, .05 ), soaked );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .7, .92, 1. ), drops * .85 );
+    gloss = max( soaked, drops );
+  } else {
+    float crumbs = fract( sin( dot( floor( vStain.xyz * 60. ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5453 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .62, .72, .86 ), vec3( .93, .96, 1. ), smoothstep( .0, .35, thick ) ) * ( .94 + .08 * crumbs ), pulp );
+  }
 }
 `;
 
@@ -406,10 +424,10 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     sh.fragmentShader =
-      FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : 'varying vec4 vStain;\n') +
+      FRAG_HEAD + (kind === 'world' ? 'varying float vSnow;\n' : 'varying vec4 vStain;\nuniform float uSplat;\n') +
       sh.fragmentShader
         .replace('#include <color_fragment>', kind === 'world' ? SNOW_CAP : `diffuseColor.rgb = vPaint.rgb;\n${SPLATS}${DISSOLVE}`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix( roughness, .28, ${kind === 'people' ? 'max( vPaint.a, pulp * .8 )' : 'vPaint.a'} );`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix( roughness, .28, ${kind === 'people' ? 'max( vPaint.a, gloss )' : 'vPaint.a'} );`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * vPaint.rgb + vLit;')
         .replace('#include <opaque_fragment>', FINISH(kind));
   };

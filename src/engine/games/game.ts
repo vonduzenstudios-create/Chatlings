@@ -5,6 +5,7 @@ import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
+import type { Season } from '../sim/climate';
 import type { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 
@@ -51,7 +52,7 @@ export interface Player {
   dress?: Dress | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
-  /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
+  /** 0 to 1: how much of them is covered in tomato, water or snow. Left out, none of it. */
   stain?: number;
   /** 0 to 1: how much of them has turned to stone. Left out, nothing. */
   stone?: number;
@@ -106,6 +107,8 @@ export interface GameSpot {
 /** What the town lends to a game. */
 export interface GameHost {
   readonly time: number;
+  /** The time of year that this event was announced for. It stays the same until the end of the game. */
+  readonly season: Season;
   random: Rng;
   readonly world: World;
   readonly ground: Ground;
