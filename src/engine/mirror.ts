@@ -8,7 +8,7 @@ import { type Attitude, onShip } from './sea/charts';
 import { attitudeById, STRANGERS } from './sea/fight';
 import type { Moment } from './sim/sim';
 import { Scout } from './scout';
-import { unpackPlaces, type PageMessage, type TownMessage } from './wire';
+import { timeOfPlaces, unpackPlaces, type PageMessage, type TownMessage } from './wire';
 
 /** Slightly longer than the gap between position updates, so movement never has to wait. */
 const GLIDE = 0.13;
@@ -18,6 +18,49 @@ const LINE_KEEPS = 10_000;
 
 /** How much later than it happens a message is shown, and in which second that is. */
 interface Late { due: number; what: TownMessage | ArrayBuffer }
+
+/** The share of an update's lateness that is taken to be there to stay, per second. A whole bunch that comes at once counts as one. */
+const SETTLES = 0.1;
+/** Seconds between two updates. */
+const USUAL = 0.1;
+/** When everything has been too late to be shown in time for so many seconds, it starts afresh. */
+const GIVES_UP = 1;
+
+/**
+ * Works out in which second something has to be shown that arrives now. The town writes on its updates at what time of its own they happened,
+ * and that is what counts. So if it stands still for a moment and then sends everything at once, each thing is still shown when it should be.
+ */
+class Timetable {
+  /** An update that came as quickly as they ever do: when that was, and its time in the town. */
+  private soonest: { at: number; time: number } | null = null;
+  private rate = 1;
+  private overdue = Infinity;
+  private last = { time: 0, at: 0, due: -Infinity };
+
+  constructor(private delay: number) {}
+
+  /** The town goes faster or slower from now on. */
+  changePace(rate: number) {
+    // After a break it begins anew.
+    this.soonest = this.soonest && this.rate > 0 ? { at: this.soonest.at + (this.last.time - this.soonest.time) / this.rate, time: this.last.time } : null;
+    this.rate = rate;
+  }
+
+  /** `time` is what the town wrote on it, if it did. Something without a time belongs to what came just before it. */
+  due(now: number, time: number | null): number {
+    const { last, soonest, rate, delay } = this;
+    if (time === null) return soonest ? (last.due = Math.max(last.due, last.due + Math.min(USUAL, now - last.at))) : now + delay;
+    const late = soonest && rate > 0 ? now - soonest.at - (time - soonest.time) / rate : 0;
+    if (late <= delay) this.overdue = Infinity;
+    else this.overdue = Math.min(this.overdue, now);
+    // The first of a bunch may be late beyond hope, and the last of it just in time. If it stays like that, the town has skipped some of its time.
+    const lost = now - this.overdue > GIVES_UP;
+    if (!soonest || late <= 0 || lost) this.soonest = { at: now, time };
+    else soonest.at += late * SETTLES * Math.min(USUAL, now - last.at);
+    this.last = { time, at: now, due: Math.max(last.due, now + delay - (lost ? 0 : Math.max(0, late))) };
+    return this.last.due;
+  }
+}
 
 /**
  * A copy of a town, kept up to date with what the town sends.
@@ -32,6 +75,7 @@ export abstract class Mirror implements TownFeed {
   /** What has happened in the town and isn't shown yet. Null without a delay. */
   readonly ahead: Scout | null;
   private late: Late[] = [];
+  private timetable: Timetable;
   /** Before the first positions are due there is nothing to move, so time stands still. */
   private begun = false;
   private rate = 1;
@@ -49,7 +93,10 @@ export abstract class Mirror implements TownFeed {
   readonly arrived = new Promise<void>((done) => (this.ready = done));
 
   /** `clock` gives real seconds. */
-  constructor(private delay = 0, private clock = () => performance.now() / 1000) { this.ahead = delay ? new Scout(clock, delay) : null; }
+  constructor(private delay = 0, private clock = () => performance.now() / 1000) {
+    this.ahead = delay ? new Scout(clock, delay) : null;
+    this.timetable = new Timetable(delay);
+  }
 
   /** Starts all over, because the town did, or somebody asked for it. */
   protected abstract startAfresh(): void;
@@ -62,7 +109,8 @@ export abstract class Mirror implements TownFeed {
   receive(what: TownMessage | ArrayBuffer) {
     const told = what instanceof ArrayBuffer ? null : what;
     if (told?.type === 'reload' || (told?.type === 'hello' && this.run && this.run !== told.run)) return this.startAfresh();
-    const due = this.clock() + this.delay;
+    if (told?.type === 'rate' || told?.type === 'hello') this.timetable.changePace(told.rate);
+    const due = this.timetable.due(this.clock(), told ? (told.type === 'hello' ? told.time : null) : timeOfPlaces(what as ArrayBuffer));
     if (told) this.ahead?.hear(told, due);
     // There is nothing to show yet, so what the town is like when the page opens can't wait.
     const first = !this.begun && (told?.type === 'hello' || told?.type === 'people' || told?.type === 'status') && !this.late.length;
@@ -77,7 +125,12 @@ export abstract class Mirror implements TownFeed {
   private catchUp() {
     const now = this.clock();
     let n = 0;
-    while (n < this.late.length && this.late[n].due <= now) this.take(this.late[n++].what);
+    for (; n < this.late.length && this.late[n].due <= now; n++) {
+      const { what, due } = this.late[n];
+      this.take(what);
+      // It was due a little earlier than this picture, and the town has moved on since.
+      if (what instanceof ArrayBuffer) this.townTime += (now - due) * this.rate;
+    }
     if (n) this.late.splice(0, n);
   }
 

@@ -34,9 +34,12 @@ export function packPlaces(time: number, places: Place[]): ArrayBuffer {
   return out;
 }
 
+/** When it was in the town, in its own seconds. */
+export const timeOfPlaces = (data: ArrayBuffer) => new DataView(data).getFloat64(0, true);
+
 export function unpackPlaces(data: ArrayBuffer): { time: number; places: Place[] } {
   const f = new Float32Array(data, 8);
   const places: Place[] = [];
   for (let i = 0; i < f.length; i += FIELDS) places.push({ id: f[i], x: f[i + 1], y: f[i + 2], z: f[i + 3], yaw: f[i + 4], speed: f[i + 5] });
-  return { time: new DataView(data).getFloat64(0, true), places };
+  return { time: timeOfPlaces(data), places };
 }

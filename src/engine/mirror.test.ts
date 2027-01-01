@@ -4,8 +4,10 @@ import { Ground } from './brawl/ground';
 import { Director } from './camera/director';
 import { LocalFeed } from './feed';
 import { LateFeed } from './lateFeed';
+import { Mirror } from './mirror';
 import { deedOf, lookOf } from './scout';
 import { Sim } from './sim/sim';
+import { Teller } from './teller';
 import { makeWorld } from './sim/world';
 
 const STEP = 0.1, LATE = 3;
@@ -39,6 +41,59 @@ it('shows everything the same number of seconds late: people, numbers and news',
   expect(compared).toBeGreaterThan(200);
   // Somebody who runs is half a step behind, because their movement is smoothed.
   expect(worst).toBeLessThan(2);
+});
+
+/** A page whose town stands still now and then, and then lives through up to three seconds of what it has missed in one go. */
+class Faltering extends Mirror {
+  private teller: Teller;
+  private last = 0;
+  constructor(private sim: Sim, private now = { seconds: 0 }) {
+    super(LATE, () => now.seconds);
+    this.teller = new Teller(sim);
+    this.receive({ type: 'hello', run: 'a', rate: 1, time: sim.time });
+    for (const m of this.teller.everything()) this.receive(structuredClone(m));
+  }
+  /** One picture. */
+  pass(dt: number, still: boolean) {
+    this.now.seconds += dt;
+    if (!still && this.now.seconds - this.last > 0.099) {
+      for (let missed = Math.min(3, this.now.seconds - this.last); missed > 1e-6; missed -= STEP) {
+        this.sim.tick(Math.min(STEP, missed));
+        for (const m of this.teller.changes()) this.receive(m instanceof ArrayBuffer ? m : structuredClone(m));
+      }
+      this.last = this.now.seconds;
+    }
+    return this.update(dt);
+  }
+  protected startAfresh() {}
+  protected send() { return true; }
+}
+
+it('rides out a town that stands still for a moment: time goes on evenly on screen', () => {
+  const dt = 1 / 30;
+  /** The slowest and the fastest that time goes on screen when the town stands still for `seconds`. */
+  const film = (seconds: number) => {
+    const sim = new Sim({ seed: 4, residents: 40 }), feed = new Faltering(sim);
+    let slowest = Infinity, fastest = 0, back = 0;
+    for (let t = 0; t < 24; t += dt) {
+      const before = feed.time;
+      feed.pass(dt, t > 10 && t < 10 + seconds);
+      const pace = (feed.time - before) / dt;
+      back = Math.min(back, pace);
+      if (t > 5) [slowest, fastest] = [Math.min(slowest, pace), Math.max(fastest, pace)];
+    }
+    return { slowest, fastest, back, behind: sim.time - feed.time };
+  };
+  for (const seconds of [1.3, 2.5]) {
+    const { slowest, fastest, behind } = film(seconds);
+    expect(slowest, `${seconds} s`).toBeGreaterThan(0.85);
+    expect(fastest, `${seconds} s`).toBeLessThan(1.15);
+    expect(behind).toBeCloseTo(LATE, 0);
+  }
+  // It has skipped two seconds, and goes back to being three seconds behind bit by bit.
+  const long = film(5);
+  expect(long.back).toBeGreaterThanOrEqual(0);
+  expect(long.behind).toBeGreaterThan(LATE - 1.5);
 });
 
 it('hears of a moment before it is on screen, and shows it once it is time', () => {

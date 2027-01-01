@@ -9,8 +9,17 @@ import { RESIDENTS, type ChatSource, type TownApi } from '../src/shared';
 const TICK_MS = 50;
 const SEND_MS = 100;
 const STATUS_MS = 500;
-/** After the computer has slept or stalled, don't try to live through all the missed time at once. */
-const LONGEST_STEP = 1;
+/**
+ * When the computer stalls, the town lives through the missed time afterwards, up to this many seconds. More would show, because the page is
+ * only that far behind (`DELAY` in src/main.ts). After a longer sleep the rest is skipped.
+ */
+const CATCHES_UP = 3;
+/** Seconds that it lives through at once while it catches up. It tells the pages about each of them, so nobody there sees a gap. */
+const STEP = 0.1;
+/** After so many milliseconds of catching up, chat and the pages get a turn. */
+const BREATHE_MS = 200;
+/** A pause of so many milliseconds is worth a line in the window, but not more often than this. */
+const PAUSE_MS = 700, TELL_EVERY_MS = 60_000;
 /** Stop queueing updates for a page that can't keep up. */
 const MAX_BACKLOG = 4_000_000;
 
@@ -25,6 +34,12 @@ export class Town {
   private shown = { main: [] as number[], alt: [] as number[] };
   private sentRate = 0;
   private timers: NodeJS.Timeout[] = [];
+  /** When it last lived on, and how many seconds it still has to catch up. */
+  private last = 0;
+  private behind = 0;
+  /** Microseconds that this program has worked so far. */
+  private worked = 0;
+  private toldOfPause = -Infinity;
 
   readonly api: TownApi = {
     profile: (id) => this.sim.profile(id),
@@ -43,20 +58,41 @@ export class Town {
   private get rate() { return this.speed * this.admin.pace; }
 
   start() {
-    let last = performance.now();
+    this.last = performance.now();
     this.timers = [
-      setInterval(() => {
-        const now = performance.now();
-        const dt = Math.min(LONGEST_STEP, (now - last) / 1000);
-        last = now;
-        for (const m of this.chat.drain()) this.sim.hear(m);
-        const passed = this.admin.passes(dt * this.speed);
-        this.sim.tick(passed);
-        this.admin.step(passed);
-      }, TICK_MS),
-      setInterval(() => this.sendChanges(), SEND_MS),
+      setInterval(() => this.live(), TICK_MS),
+      // After a stall this may come first, and then there is nothing new to tell yet.
+      setInterval(() => { if (performance.now() - this.last < SEND_MS * 2) this.sendChanges(); }, SEND_MS),
       setInterval(() => this.sendStatus(), STATUS_MS),
     ];
+  }
+
+  /** Lives through the time since it was last called. */
+  private live() {
+    const now = performance.now();
+    this.noticePause(now - this.last);
+    this.behind = Math.min(CATCHES_UP, this.behind + (now - this.last) / 1000);
+    this.last = now;
+    for (const m of this.chat.drain()) this.sim.hear(m);
+    for (let n = 1; this.behind > 1e-6; n++) {
+      const dt = Math.min(STEP, this.behind), passed = this.admin.passes(dt * this.speed);
+      this.behind -= dt;
+      this.sim.tick(passed);
+      this.admin.step(passed);
+      if (this.behind <= 1e-6) break;
+      this.sendChanges();
+      if (n % (STATUS_MS / 1000 / STEP) === 0) this.sendStatus();
+      if (performance.now() - now > BREATHE_MS) break;
+    }
+  }
+
+  /** Tells whether the town itself was busy for that long, or the computer with something else. */
+  private noticePause(ms: number) {
+    const used = process.cpuUsage(), worked = (used.user + used.system - this.worked) / 1000;
+    this.worked = used.user + used.system;
+    if (ms < PAUSE_MS || performance.now() - this.toldOfPause < TELL_EVERY_MS) return;
+    this.toldOfPause = performance.now();
+    console.log(`${new Date().toLocaleTimeString()}: the town stood still for ${(ms / 1000).toFixed(1)} s. It was busy itself for ${(worked / 1000).toFixed(1)} s of that.`);
   }
 
   stop() {
