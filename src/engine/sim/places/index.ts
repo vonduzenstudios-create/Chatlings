@@ -5,7 +5,7 @@ import { buildForge } from './forge';
 import { buildForest } from './forest';
 import { buildGauntlet } from './gauntlet';
 import { buildHarbour } from './harbour';
-import { buildClinic } from './clinic';
+import { buildClinic, buildClinicWithCourt } from './clinic';
 import { buildCookoff } from './cookoff';
 import { buildCrowField } from './crowField';
 import { buildCheeseLift } from './cheeseMountain';
@@ -62,4 +62,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.cablecar, build: buildCableCar },
   { plot: PLOTS.cheeselift, build: buildCheeseLift },
   { plot: PLOTS.cookoff, build: buildCookoff },
+  { plot: PLOTS.clinicWest, build: buildClinicWithCourt },
+  { plot: PLOTS.clinicNorth, build: buildClinicWithCourt },
+  { plot: PLOTS.clinicBeach, build: buildClinicWithCourt },
 ];

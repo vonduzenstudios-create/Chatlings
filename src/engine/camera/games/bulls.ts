@@ -22,11 +22,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const RING_AT = sheet('bullring').at;
 const factsOf = (g: GameStatus) => g.facts as BullFacts;
 
-/** Somebody's place on the way, followed softly. */
+/** Somebody's place on the way and how high over the ground they are, followed softly. */
 function follow(s: Surroundings, g: GameStatus, id: number, seconds: number) {
   // In the ring everybody goes round and round, but never far from the herd.
   const about = herdAt(factsOf(g).legs, s.time()).s + 6;
-  const now = (about: number) => { const p = s.people[id], t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y) }; };
+  const now = (about: number) => { const p = s.people[id], t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y - onRoute(t.s, t.u).y) }; };
   const place = now(about) ?? { s: 0, u: 0, up: 0 };
   return (dt: number) => {
     const next = now(place.s);

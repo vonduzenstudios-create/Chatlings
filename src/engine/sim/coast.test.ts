@@ -52,7 +52,8 @@ describe('the coast', () => {
   });
 
   it('keeps away from what is built on the land', () => {
-    for (const p of Object.values(PLOTS)) if (!AFLOAT.has(p.place)) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
+    // One of the clinics is on the beach.
+    for (const p of Object.values(PLOTS)) if (!AFLOAT.has(p.place) && p !== PLOTS.clinicBeach) for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) expect(offCoast(p.x + i * p.w, p.z + j * p.d), p.place).toBeLessThan(-15);
     // Apart from the bridges over the rivers, which are short.
     for (const road of [RAIL, ...ROADS.map((r) => r.line)]) {
       let over = 0;

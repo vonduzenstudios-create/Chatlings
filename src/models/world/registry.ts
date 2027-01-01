@@ -94,8 +94,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }), made: HOUSE },
   bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }), made: HOUSE },
-  clinic: { build: M.clinic, tints: () => ({ secondary: 0x3f9a96, accent: 0xf7f4ea }), made: HOUSE },
+  clinic: { build: M.clinic, tints: (r) => ({ secondary: r.pick([0x3f9a96, 0xd9784f, 0x4f78ad, 0xe0aa3e]), accent: 0xf7f4ea }), made: HOUSE },
   stretcher: { build: M.stretcher },
+  clinic_court: { build: M.clinicCourt, shadow: false },
   practice_mat: { build: M.practiceMat },
   kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }), made: HOUSE },
   forge: { build: Forge.forge, tints: () => ({ secondary: 0x4f5468, accent: 0x74492c }), made: HOUSE },

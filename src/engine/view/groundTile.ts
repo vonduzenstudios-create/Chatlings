@@ -184,7 +184,8 @@ const tilled = (x: number, z: number) => SETTLEMENTS.reduce((most, s) => { const
 function drawn(x: number, z: number): number {
   const h = groundHeight(x, z);
   if (Math.abs(x - KITCHEN.x) < KITCHEN.wall && Math.hypot(x - KITCHEN.x, z - KITCHEN.z) < KITCHEN.wall) return h - 0.5;
-  const road = roadAt(x, z, ROADSIDE + 4);
+  // The lane of the bulls goes up and down right beside the road, and comes first.
+  const road = BULL_LANE.nearest(x, z, 5) ? null : roadAt(x, z, ROADSIDE + 4);
   return road && Math.abs(h - road.y) < 1.3 ? road.y + GRASS : h;
 }
 
@@ -193,9 +194,9 @@ export function groundMaker(homes: readonly Dune[], clear?: Float32Array) {
   /** How large the squares may be here, whatever the lie of the land. `room` is how far the square reaches from its middle. */
   function finest(x: number, z: number, room: number): number {
     if (z > 38 - room && z < 82 + room && x > -185 - room && x < 335 + room) return 2;
-    if (hillAt(x, z) || cheesiness(x, z) > 0 || nearPit(x, z)) return 2;
+    if (hillAt(x, z) || cheesiness(x, z) > 0 || nearPit(x, z) || BULL_LANE.nearest(x, z, 7 + room)) return 2;
     if (Math.abs(offCoast(x, z) - 1) < 12 + room) return 4;
-    if (roadAt(x, z, Math.min(30, 7 + room)) || RAIL.nearest(x, z, 7 + room) || HOMEWARD_LINE.nearest(x, z, 6 + room) || BULL_LANE.nearest(x, z, 7 + room) || TRACK.nearest(x, z, 6 + room)) return 4;
+    if (roadAt(x, z, Math.min(30, 7 + room)) || RAIL.nearest(x, z, 7 + room) || HOMEWARD_LINE.nearest(x, z, 6 + room) || TRACK.nearest(x, z, 6 + room)) return 4;
     if (dunes.some((d) => Math.hypot(x - d.x, z - d.z) < d.r + room) || SETTLEMENTS.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 12 + room)) return 4;
     const open = openAt(x, z);
     return open === 0 ? 4 : open < 0.6 ? 8 : 16;
