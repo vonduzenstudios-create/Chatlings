@@ -127,7 +127,7 @@ it('films the town race from the start line to the winner, and always sees whom 
     expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
   }
   for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
-  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-sprint']) expect(kinds).toContain(kind);
+  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'ending']) expect(kinds).toContain(kind);
   // Between the pictures of everybody there is time for more than one kind of shot of somebody.
   expect([...kinds].filter((kind) => ['game-tumble', 'game-hurdle', 'game-climb', 'game-lead', 'game-last', 'game-train', 'game-stitch', 'game-line'].includes(kind)).length).toBeGreaterThan(1);
 });

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { WORDS } from '../../games/tomato/kinds';
 import { angleOf, at, FOUNT, fromMiddle, giantAt, GIANT, HEAP, heapOf, lorryAt, turnTo, WASHES, YARD, type TomatoFacts } from '../../games/tomato/yard';
-import { aboveGround, bestAngle, glide, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
+import { aboveGround, bestAngle, glide, openAir, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
+import { Level } from '../steady';
 import type { GameCamera, GamePart, GameWide } from '.';
 
 /** How the tomato fight is filmed: the lorries skidding in, the rush for the heaps, the whole square from the sea side, and single throws from close by. */
@@ -17,6 +18,8 @@ const latest = (g: GameStatus) => factsOf(g).lorries.at(-1)!;
 const CUTS = 1.1;
 /** How long the main camera stays with the rush for the heaps, and with the mess after the giant one has burst. */
 const RUSH = 4.2, MESS = 3;
+/** From the middle of the fountain to the front of the town hall, less some room. */
+const HALL = 11.6;
 /** The title makes way for the giant tomato after so many seconds. */
 const RUN_TITLE = 2.6;
 
@@ -88,6 +91,8 @@ export const TOMATO_CAMERA: GameCamera = {
       },
     };
   },
+
+  climax: (c, _g, s) => (c.ids.length === 2 ? { place: PLACE, caption: (now) => now.spots.find((o) => o.kind === 'last-two')?.caption ?? 'One of them has had enough', rig: fence(s, c.ids) } : null),
 
   spot(spot, _g, s) {
     const [first] = spot.subjects;
@@ -194,24 +199,33 @@ function chase(g: GameStatus, s: Surroundings): Rig {
   };
 }
 
-/** The last two on the step of the fountain, from outside, so that both can be seen in front of the monument. */
+/**
+ * The last two on the step of the fountain, from outside, so that both can be seen in front of the monument. However far round they chase
+ * each other, it stands where it has one of them on the left and the other on the right.
+ */
 function fence(s: Surroundings, ids: number[]): Rig {
-  const angles = () => ids.map((id) => angleOf(s.people[id]));
-  // With half a fountain between them it stays near the first of them, because the middle would jump from one side to the other.
-  const middle = () => { const [p, q] = angles(), half = turnTo(p, q) / 2; return { a: p + Math.max(-0.8, Math.min(0.8, half)), apart: Math.min(1.6, Math.abs(half) * 2) }; };
-  const first = middle();
-  let { a, apart } = first;
-  const high = 1.6 + s.random() * 1.6;
+  const [first, second] = ids.map((id) => () => angleOf(s.people[id]));
+  const high = 1.6 + s.random() * 1.6, now = () => { const p = first(), by = turnTo(p, second()); return { a: p + by / 2, half: Math.abs(by) / 2 }; };
+  let { a, half } = now(), up: Level | null = null, need = 0;
   return {
     move(_t, dt, out) {
-      const now = middle(), k = 1 - Math.exp(-dt / 0.8);
-      a += turnTo(a, now.a) * k;
-      apart += (now.apart - apart) * k;
-      // Further out and higher up while there is half a fountain between them.
-      const far = FOUNT.step + 7.6 + Math.max(0, apart - 1) * 2.6, eye = at(a, far), aim = at(a, FOUNT.step * Math.cos(Math.min(1.3, apart / 2)) * 0.9);
-      out.eye.set(eye.x, YARD.y + high + 0.6 + Math.max(0, apart - 1.2) * 2.4, eye.z);
+      const next = now(), k = 1 - Math.exp(-dt / 0.9);
+      // With the fountain right between them both sides are as good, so it stays on the one that it is on.
+      if (next.half > 1.1 && Math.abs(turnTo(a, next.a)) > Math.PI / 2) { next.a += Math.PI; next.half = Math.PI / 2; }
+      a += turnTo(a, next.a) * k;
+      half += (next.half - half) * k;
+      const wide = FOUNT.step * Math.sin(Math.min(Math.PI / 2, half)) + 2, near = FOUNT.step * Math.cos(half) * 0.9;
+      // The town hall is close by in the north. There it stays nearer, with a wider lens.
+      const most = Math.cos(a) < -0.05 ? HALL / -Math.cos(a) : Infinity, far = Math.min(most, Math.max(FOUNT.step + 7.6, near + wide / 0.58)), eye = at(a, far), aim = at(a, near);
+      // Higher up while there is half a fountain between them, to see over its edge, and over the roof of a market stall as it goes past behind it.
+      const low = YARD.y + high + 0.6 + Math.max(0, half - 0.6) * 4.4, top = low + 6, open = () => openAir(s.blockers, out.eye) && seesAll(s, out.eye, ids);
+      out.eye.set(eye.x, low, eye.z);
+      while (out.eye.y < top && !open()) out.eye.y += 0.75;
+      need = out.eye.y < top ? out.eye.y : low;
+      up ??= new Level(need, 0.7);
+      out.eye.y = up.to(need, dt);
       out.at.set(aim.x, YARD.y + 1.25, aim.z);
-      out.fov = 46;
+      out.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(wide / (far - near) / 1.37)), 46, 72);
     },
   };
 }

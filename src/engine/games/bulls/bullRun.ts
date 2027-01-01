@@ -4,7 +4,7 @@ import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
-import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { ALLEY, BULL, bullAt, BULLS, comeToRest, FENCE, HALF, herdAt, herdOf, LOOP, onRoute, PEN, planRun, RING_GATE, routeAt, when, type Charge, type Leg } from './herd';
 
 /**
@@ -160,6 +160,12 @@ export class BullRun implements Game {
   }
 
   get left() { return this.alive.length; }
+
+  /** The last three, all in one picture, because the bulls can get the next two within a second of each other. */
+  get climax(): Climax | null {
+    if (this.part !== 'ring' || this.result || this.alive.length > 3 || !this.alive.length) return null;
+    return { ids: this.alive.map((r) => r.c.id), within: this.alive.length === 2 ? 1 : 2 };
+  }
 
   /** How long a crowd gets, in metres. */
   private crowd(people: number) { return 7 + people * ROOM; }

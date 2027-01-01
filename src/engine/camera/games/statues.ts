@@ -26,7 +26,9 @@ const people = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 
 /** Seconds that the picture stays on the scarecrow after it has turned round. */
 const GLARES = 0.75;
 /** Seconds after the win that belong to the scarecrow and its hat. The winner has the picture after that. */
-const BOWS = 4.4;
+const BOWS = 5.4;
+/** Before that, the picture of the finish stays for so long, so that everybody sees who touched it first. */
+const TOUCHES = 1.1;
 
 const place = (s: Surroundings, id: number) => { const p = s.people[id]; return { s: CROW_FIELD.z - p.z, u: p.x - CROW_FIELD.x, y: p.y }; };
 /** Whoever stands in a box on the field, not counting some. */
@@ -186,7 +188,7 @@ export const STATUES_CAMERA: GameCamera = {
 
   opening(g, time) {
     const facts = factsOf(g);
-    if (g.stage === 'won') return facts.wonAt !== null && time < facts.wonAt + BOWS ? 'hat' : null;
+    if (g.stage === 'won') return facts.wonAt === null || time > facts.wonAt + BOWS ? null : time < facts.wonAt + TOUCHES ? 'dash' : 'hat';
     if (g.part === 'rise' || g.part === 'dash') return g.part;
     // The page knows ahead of time when the music stops.
     const from = g.part === 'look' ? g.partAt : facts.stopsAt ?? Infinity;

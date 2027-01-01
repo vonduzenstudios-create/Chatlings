@@ -7,7 +7,7 @@ import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
-import { lineFor, raceOf, ringOf, type Bike, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Bike, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   APRON, BENDS, bendAt, beside, BIKE_GATE, COAST, DECK, deckAt, FETCH_LONG, FROM, JOINS, KICKER, LINK, rackAt, RAMP, RIDE, rideEdges, rideHeight, SWIM, swimHalf, SWIMS_AT, TAIL, TAIL_AT, tailAt, TRACK, type TriathlonFacts,
 } from './course';
@@ -169,6 +169,14 @@ export class Triathlon implements Game {
   }
 
   get left() { return this.racers.length - this.home.length; }
+
+  /** The home straight, as in the town race. */
+  get climax(): Climax | null {
+    if (this.part !== 'race' || this.result) return null;
+    const [a, ...rest] = this.order.filter((r) => r.place === null), toGo = FROM.finish - (a?.far ?? 0), close = a ? [a, ...rest.slice(0, 3).filter((r) => a.far - r.far < 12)] : [];
+    if (this.wonAt !== null) return { ids: [this.home[0], ...close].map((r) => r.c.id), within: 0 };
+    return toGo < HOME_STRAIGHT ? { ids: close.map((r) => r.c.id), within: toGo / 5 } : null;
+  }
 
   /** People in town let the bikes go by. */
   blocks(from: { x: number; z: number }, to: { x: number; z: number }) {

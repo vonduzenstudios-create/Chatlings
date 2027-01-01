@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
-import type { GameId, GameSpot, GameStatus } from '../../games/game';
+import type { Climax, GameId, GameSpot, GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
 import { BEAST_CAMERA } from './beast';
 import { BULLS_CAMERA } from './bulls';
@@ -42,6 +42,16 @@ export interface GameCamera {
   holds?: boolean;
   /** The whole game in one picture. With `holds` it is also asked for the shot under the title of some `news`. */
   wide(g: GameStatus, s: Surroundings, news?: GameSpot): GameWide;
+  /**
+   * The shot for when it is about to be decided, with everybody in it who can still win. It may have to last until after the end.
+   * If there is a place where it ends, such as a finish, film that from close by: nobody can say who is going to get there first.
+   * Leaving this out, or null, puts all of them in one picture, wherever they are.
+   */
+  climax?(c: Climax, g: GameStatus, s: Surroundings): GamePart | null;
+  /** How steeply the picture of the last ones has to look down on them, in radians, where a fence or the like stands about. */
+  lowest?: number;
+  /** Whoever is left at the end is too far from the others, or too well hidden, for one picture. So it goes to whoever of them is in most danger. */
+  apart?: boolean;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */
   spot?(spot: GameSpot, g: GameStatus, s: Surroundings): Rig | null;
   /** The shot of the winner, under the large title with their name. Null, or leaving this out, films them face to face. */

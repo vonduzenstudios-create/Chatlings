@@ -5,7 +5,7 @@ import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { knack } from '../../sim/skills';
-import { lineFor, raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   BALL, ballAt, BOUNCERS, BRIDGE, bridgeY, clockAt, DECK, FINISH, FISH, fishAngle, fishWay, floorAt, gapAt, HALF, inWorld, laneAt, MALLETS, malletAt,
   nearestGap, nearestLane, onCourse, openFor, SEA, slopeY, START, STRETCHES, type Ball, type Clock, type GauntletFacts, type Open, type Stretch,
@@ -51,6 +51,8 @@ const MEDALS = 9;
 const LONGEST = 210;
 /** Seconds between two beach balls, on the full width and on the narrowest course. */
 const BALLS: [number, number] = [1.9, 4.2];
+/** So many metres below the bell, somebody gets the main camera until they are up there or have slipped. */
+const LAST_METRES = 10;
 const GRAVITY = 13;
 const APART = 0.8;
 /** Where feet are while people swim, and while they hang on to an edge of this height. */
@@ -206,6 +208,15 @@ export class Gauntlet implements Game {
   }
 
   get left() { return this.racers.length - this.home.length; }
+
+  /** Somebody is on the last metres below the bell. Most of them slide back down, so it comes and goes. */
+  get climax(): Climax | null {
+    if (this.part !== 'race' || this.result) return null;
+    const close = this.order.filter((r) => r.stage === SLOPE && r.task === 'run' && r.s > FINISH - LAST_METRES).sort((a, b) => b.s - a.s).slice(0, 4);
+    const won = this.wonAt !== null && this.host.time < this.wonAt + 4 ? [this.home[0]] : [];
+    if (this.wonAt !== null) return { ids: [...won, ...close].map((r) => r.c.id), within: 0 };
+    return close.length ? { ids: close.map((r) => r.c.id), within: (FINISH - close[0].s) / CLIMB } : null;
+  }
   private get butter() { return this.firstSlide === null ? 1 : 1 - 0.85 * clamp((this.host.time - this.firstSlide) / (WIPES_OFF[0] + (WIPES_OFF[1] - WIPES_OFF[0]) * Math.min(1, this.entered / 300)), 0, 1); }
 
   // --- One step ------------------------------------------------------------

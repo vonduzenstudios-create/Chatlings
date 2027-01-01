@@ -3,7 +3,7 @@ import { Ground, type Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import type { World } from '../../sim/world';
 import { FIGHT_IN, WORDS, type FightKind, type FightWords } from './kinds';
-import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   angleOf, ARRIVES, at, blocked, Field, FOUNT, fromMiddle, GIANT, giantAt, HEAP, heapOf, makeGiant, POURS, turnTo, washedTo, YARD,
   type Giant, type Lorry, type TomatoFacts,
@@ -187,6 +187,11 @@ export class TomatoFight implements Game {
   }
 
   get left() { return this.fresh.length; }
+
+  /** The last three, and then the last two on the step of the fountain. */
+  get climax(): Climax | null {
+    return (this.part === 'duel' || (this.part === 'fight' && this.fresh.length <= 3)) && !this.result ? { ids: this.fresh.map((t) => t.p.c.id), within: 1 } : null;
+  }
 
   splatsOn(id: number) { return this.byId.get(id)?.splats ?? 0; }
 

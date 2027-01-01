@@ -107,6 +107,18 @@ export interface GameSpot {
   seconds?: number;
 }
 
+/**
+ * It is about to be decided. While a game says so, the main camera shows nothing but this, nothing else can pull it away, and it stays
+ * for a moment after it is over. Say it in time for a cut and a good look, which is 5 to 10 seconds before the earliest end, and not much sooner.
+ * It may come to nothing: then it goes back to null, and the camera moves on.
+ */
+export interface Climax {
+  /** Whoever can still win right now, best first: the ones close to the finish, or all who are left. Right after the finish, whoever has just won. */
+  ids: number[];
+  /** Seconds until it may be over, at the earliest. */
+  within: number;
+}
+
 /** What the town lends to a game. */
 export interface GameHost {
   readonly time: number;
@@ -156,6 +168,8 @@ export interface Game {
   /** How many still have a chance to win. */
   readonly left: number;
   readonly spots: GameSpot[];
+  /** Leave it out if the end has cameras of its own anyway, as parts of the opening. */
+  readonly climax?: Climax | null;
   /** Set as soon as there is a winner, or it is over some other way. */
   readonly result: GameResult | null;
   /** Somebody who typed the command as the countdown reached the viewers. Only in the first EVENT_TIMING.forgives seconds. */
@@ -230,6 +244,7 @@ export interface GameStatus<Facts = unknown> {
   entered: number;
   left: number;
   spots: GameSpot[];
+  climax: Climax | null;
   facts: Facts | null;
 }
 

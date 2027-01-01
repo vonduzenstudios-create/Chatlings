@@ -28,7 +28,7 @@ import type { Ground } from '../brawl/ground';
 import { CLINICS, fromHouse } from '../heal/clinics';
 import { groundHeight } from '../view/terrain';
 import { groundBelow } from '../sim/land';
-import { Mover } from './steady';
+import { Dolly, Level, Mover } from './steady';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
 
@@ -659,4 +659,97 @@ export function bestAngle(s: Surroundings, ids: number[], radius: number, height
     if (score > bestScore) { bestScore = score; best = a; }
   }
   return best;
+}
+
+/** Somebody who has just gone down stays in the picture for so long, because that is what everybody was waiting for. */
+const LINGERS = 2;
+/** Further apart than this, people would be too small in one picture. With more than six of them it is about all of them rather than about each. */
+const TOO_FAR_APART = [38, 46];
+/** How steeply it may look down on them, and the seconds that somebody may be hidden before it goes round whatever they are behind. */
+const HEIGHTS = [0.2, 0.36, 0.55, 0.8, 1.05, 1.3], HIDES = 0.4;
+/** The closest that it comes, with room round them for whatever is about to hit them. */
+const ROOM_ROUND = 8.6;
+
+/**
+ * Everybody who can still win in one picture, however many are left of them, from a side where nothing hides them.
+ * It comes closer as they get fewer, and backs away when they run apart. Null if they are too far apart for that.
+ * It is meant for an end that comes so quickly that there is no time to cut from one of them to the next.
+ */
+export function everyone(s: Surroundings, who: () => number[], o: { fov?: number; lowest?: number } = {}): (Rig & { shows(): number[] }) | null {
+  const fov = o.fov ?? 46, first = who().filter((id) => s.people[id].visible);
+  if (!first.length) return null;
+  const gone = new Map<number, number>();
+  let now = 0, last = first;
+  const shown = () => [...last, ...[...gone].filter(([id, since]) => now - since < LINGERS && !last.includes(id) && s.people[id].visible).map(([id]) => id)];
+  const middleOf = (ids: number[], out: THREE.Vector3) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y = 0;
+    for (const id of ids) { const p = s.people[id]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y += p.y; }
+    return out.set((x0 + x1) / 2, y / ids.length + 1, (z0 + z1) / 2);
+  };
+  const apartOf = (ids: number[]) => Math.max(0, ...ids.map((a) => Math.max(...ids.map((b) => Math.hypot(s.people[a].x - s.people[b].x, s.people[a].z - s.people[b].z)))));
+  if (apartOf(first) > TOO_FAR_APART[first.length > 6 ? 1 : 0]) return null;
+
+  const high = Math.tan((fov * Math.PI) / 360) * 0.6, wide = Math.tan((fov * Math.PI) / 360) * NARROWEST * 0.78;
+  const out = new THREE.Vector3(), side = new THREE.Vector3(), over = new THREE.Vector3(), d = new THREE.Vector3();
+  const look = (a: number, up: number) => { out.set(Math.sin(a) * Math.cos(up), Math.sin(up), Math.cos(a) * Math.cos(up)); side.set(Math.cos(a), 0, -Math.sin(a)); over.crossVectors(out, side); };
+  /** How far back it takes to have all of them in the picture, head and feet. */
+  const awayFrom = (ids: number[], middle: THREE.Vector3) => Math.max(ROOM_ROUND, ...ids.flatMap((id) => [-0.1, 2.1].map((y) => {
+    const p = s.people[id];
+    d.set(p.x, p.y + y, p.z).sub(middle);
+    return d.dot(out) + Math.max((Math.abs(d.dot(side)) + 1) / wide, Math.abs(d.dot(over)) / high);
+  })));
+
+  const middle = middleOf(first, new THREE.Vector3()), eye = new THREE.Vector3(), goal = new THREE.Vector3(), lowest = o.lowest ?? 0;
+  /** How good a picture of them it would be from there. Every one of them who can't be seen costs more than anything else, and the first of them twice as much. */
+  const worth = (ids: number[], at: THREE.Vector3, others: Person[], angle: number, up: number) => {
+    look(angle, up);
+    const far = awayFrom(ids, at);
+    aboveGround(eye.copy(at).addScaledVector(out, far));
+    if (!openAir(s.blockers, eye)) return -Infinity;
+    const seen = (ids.filter((id) => seesAll(s, eye, [id])).length + (seesAll(s, eye, [ids[0]]) ? 1 : 0)) / (ids.length + 1), [a, b] = ids.map((id) => s.people[id]);
+    // Side on to two of them, and otherwise into their faces.
+    const facing = ids.length === 2 ? Math.abs(Math.sin(angle - Math.atan2(b.x - a.x, b.z - a.z))) * 0.9 : ids.reduce((sum, id) => sum + Math.cos(angle - s.people[id].yaw), 0) / ids.length * 0.5;
+    return seen * 8 + facing - Math.min(2, inFront(others, at, angle, far, Math.sin(up) * far) * 0.4) - Math.max(0, up - 0.36) * 2.2 + (Math.sin(angle) * s.sun.x + Math.cos(angle) * s.sun.z) * 0.4;
+  };
+  const near = (ids: number[], at: THREE.Vector3) => s.people.filter((p) => p.visible && !ids.includes(p.id) && Math.hypot(p.x - at.x, p.z - at.z) < 45);
+  let best = { score: -Infinity, angle: 0, up: 0.5 };
+  const others = near(first, middle);
+  for (const level of HEIGHTS) for (let i = 0; i < 16; i++) {
+    const angle = ((i + s.random()) / 16) * Math.PI * 2, up = Math.max(level, lowest), score = worth(first, middle, others, angle, up) + s.random() * 0.4;
+    if (score > best.score) best = { score, angle, up };
+  }
+  look(best.angle, best.up);
+  const track = new Mover(middle, 0.8, 40), away = new Level(awayFrom(first, middle), 1), turn = (s.random() < 0.5 ? -1 : 1) * 0.02;
+  // When something gets in the way, it goes round or over that, instead of leaving it to a cut. The turn is over 180 degrees at most.
+  const round = new Dolly(best.angle, 0.8, 9), rise = new Dolly(best.up, 0.8, 9);
+  let hidden = 0, checks = 0;
+  return {
+    shows: shown,
+    move(t, dt, pose) {
+      now = t;
+      const next = who().filter((id) => s.people[id].visible);
+      for (const id of last) if (!next.includes(id)) gone.set(id, t);
+      // With nobody left, it stays where it was.
+      if (next.length) last = next;
+      const ids = shown(), to = track.to(middleOf(ids, middle), dt);
+      best.angle += turn * dt;
+      hidden = t && !last.every((id) => seesAll(s, pose.eye, [id])) ? hidden + dt : 0;
+      if (hidden > HIDES && t > checks) {
+        checks = t + 1;
+        middleOf(last, goal);
+        const around = near(last, goal);
+        let found = { score: worth(last, goal, around, best.angle, best.up) + 1.5, angle: best.angle, up: best.up };
+        for (const level of HEIGHTS) for (let by = -7; by <= 7; by++) {
+          const angle = best.angle + by * 0.2, up = Math.max(level, lowest), score = worth(last, goal, around, angle, up) - Math.abs(by) * 0.12 - Math.abs(up - best.up) * 0.8;
+          if (score > found.score) found = { score, angle, up };
+        }
+        best = found;
+      }
+      look(round.to(best.angle, dt), rise.to(best.up, dt));
+      pose.eye.copy(to).addScaledVector(out, away.to(awayFrom(ids, to), dt));
+      aboveGround(pose.eye);
+      pose.at.copy(to);
+      pose.fov = fov;
+    },
+  };
 }

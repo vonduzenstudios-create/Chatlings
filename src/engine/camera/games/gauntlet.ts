@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
-import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
+import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, slopeY, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
 import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
 import type { GameStatus } from '../../games/game';
-import type { Rig, Surroundings } from '../rigs';
+import { latest, type Rig, type Surroundings } from '../rigs';
 import { Dolly, Level } from '../steady';
 import type { GameCamera, GamePart, GameWide } from './index';
 
@@ -94,6 +94,35 @@ function fromFoot(s: Surroundings, id: number, wide: number): Rig {
   return watch(s, id, at(SLOPE.from - 6.5, clamp(u + side * 5, -HALF, HALF), DECK + 4.6), wide, { up: 0.7, drift: side * 0.15 });
 }
 
+/** Seconds after the bell that the picture of the finish stays, before it goes to the face of whoever rang it. */
+const FINISHES = 2.4;
+/** Metres to the side of whoever is on the slope. */
+const BESIDE = 10.5;
+
+/**
+ * Beside whoever is in front on the slope, a little further out than they are, and up with them: so they climb across the picture towards
+ * the bell, the others who are close are behind them, and it is easy to see how steep it is and how little is missing.
+ * At the top it stays where it is, and they run on to the bell.
+ */
+function toTheBell(first: () => number, s: Surroundings): Rig {
+  const firstOf = () => { const p = s.people[first()]; return onCourse(p.x, p.z); };
+  // On the outer lanes there is only room on the inside, because of the stands.
+  const from = firstOf(), way = from.u > 0 ? 1 : -1, sideOf = (u: number) => (way * u > HALF - BESIDE - 2 ? -way : way);
+  const along = new Dolly(from.s, 1.1), across = new Dolly(from.u, 1.2, 99), stands = new Dolly(from.u + sideOf(from.u) * BESIDE, 2.2, 99);
+  return {
+    move(t, dt, out) {
+      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.from, SLOPE.to + 3), u = across.to(now.u, dt), goes = Math.min(near, SLOPE.to - 1);
+      const eye = stands.to(now.u + sideOf(now.u) * BESIDE, dt), off = clamp((eye - u) / BESIDE, -1, 1), room = Math.abs(off);
+      // When somebody takes the lead right beside the camera, it goes ahead of them instead.
+      set(out.eye, at(goes + 1.5 + Math.sqrt(1 - room * room) * BESIDE, eye - off * Math.min(1, t * 0.08), slopeY(goes) + 4.4));
+      // Ahead of them, so that there is always the way that they still have to go.
+      const look = near + 2.6 * room;
+      set(out.at, at(look, u - off * 1.5, slopeY(look) + 1.5));
+      out.fov = 54;
+    },
+  };
+}
+
 export const GAUNTLET_CAMERA: GameCamera = {
   meets: { eye: at(4, 9, 7.6), at: at(-9, 2, 1), place: PLACE },
   // Over the sea in the west, until all of the fortress is in the picture, with the octopus asleep on it.
@@ -108,7 +137,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
     if (g.part === 'wake' || g.part === 'ready' || g.part === 'away') return g.part;
     // Whatever else is going on, everybody sees the bell being rung.
     const { wonAt } = factsOf(g);
-    return wonAt !== null && time < wonAt + 4.5 ? 'bell' : null;
+    return wonAt !== null && time > wonAt + FINISHES && time < wonAt + FINISHES + 3.4 ? 'bell' : null;
   },
 
   part(part, g, s): GamePart {
@@ -163,6 +192,21 @@ export const GAUNTLET_CAMERA: GameCamera = {
     return {
       rig, seconds, place: PLACE, tagRange: 60,
       caption: (now) => { const f = factsOf(now); return f.wonAt !== null ? 'Somebody has rung the bell' : `${people(now.left)} on the course, the first of them ${Math.max(1, Math.round(100 - f.lead))} m from the bell`; },
+    };
+  },
+
+  // Somebody is on the last metres. Most of them slip, so it says how far they still have to go.
+  climax(c, g, s) {
+    let last = c.ids[0];
+    // Whoever rang the bell, or is closest to it. When they all slip, it stays with the one who nearly made it.
+    const first = (now = latest(g, s)) => (last = factsOf(now).wonAt !== null ? factsOf(now).front[0] : now.climax?.ids[0] ?? last);
+    return {
+      place: PLACE, rig: toTheBell(first, s),
+      caption: (now) => {
+        const p = s.people[first(now)], left = Math.max(1, Math.round(100 - onCourse(p.x, p.z).s));
+        return factsOf(now).wonAt !== null ? `${p.name} rang the bell` : now.climax ? `${p.name} is ${left} ${left === 1 ? 'metre' : 'metres'} from the bell` : `So close, ${p.name}`;
+      },
+      title: (now) => (factsOf(now).wonAt !== null ? { text: 'Ding!', note: `${s.people[first(now)].name} is at the top` } : null),
     };
   },
 
