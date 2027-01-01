@@ -65,8 +65,8 @@ export function hideView(): GameView {
         sprite.position.set(p.x, p.y + (low ? 1.75 : 2.35) + age * 0.12, p.z);
       };
       if (game?.stage === 'playing') {
-        const { seeker, marks } = game.facts as HideFacts, age = time - game.partAt;
-        if (game.part === 'count' && age < COUNT) show(seeker, 'number', age % 1, `${Math.floor(age) + 1}`);
+        const { seekers, marks } = game.facts as HideFacts, age = time - game.partAt;
+        if (game.part === 'count' && age < COUNT) for (const id of seekers) show(id, 'number', age % 1, `${Math.floor(age) + 1}`);
         for (const m of marks) show(m.id, m.kind, time - m.at - (DELAY[m.kind] ?? 0));
       }
       for (const sprite of pool.slice(used)) sprite.visible = false;

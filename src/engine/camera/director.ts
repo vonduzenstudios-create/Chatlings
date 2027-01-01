@@ -35,6 +35,7 @@ import type { Landmark } from '../sim/places/landmarks';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
 import { Banner, readingTime, type Title } from './banner';
+import { crowdShot } from './crowdShot';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { closeCallRig, valleyRig } from './royaleShots';
@@ -1263,6 +1264,7 @@ export class Director {
       const first = people[s.subjects[0]];
       return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
     };
+    this.lookNear(people[s.subjects[0]]);
     const rig = this.camera?.spot?.(s, this.play!, this.around);
     if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: s.seconds ?? 7 + this.around.random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
     const shot = this.personShot(op, s.subjects, caption, s.score) ?? (s.subjects.length > 1 ? this.personShot(op, s.subjects.slice(0, 1), caption, s.score) : null);
@@ -1273,8 +1275,9 @@ export class Director {
     const { people } = this.feed, { random } = this.around, game = this.play!, camera = this.camera;
     const wide = (about?: GameSpot): Shot | null => {
       if (!camera) return null;
-      const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around, about);
-      return { kind: 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
+      this.lookNear(undefined);
+      const own = camera.wide(game, this.around, about), crowd = about || camera.holds ? null : crowdShot(game, this.around), { seconds, place, tagRange, caption } = { ...own, ...crowd }, rig = crowd?.rig ?? own.rig;
+      return { kind: crowd ? 'game-crowd' : 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
     const film = (s: GameSpot) => this.spotShot(op, which, s);
     const news = which === MAIN ? this.news : undefined;

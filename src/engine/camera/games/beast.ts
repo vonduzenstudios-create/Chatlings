@@ -196,6 +196,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
     return out;
   };
   const around = s.blockers.filter((b) => b.x1 > first.x - 90 && b.x0 < first.x + 90 && b.z1 > first.z - 90 && b.z0 < first.z + 90);
+  const nearby = { ...s, blockers: around };
   const sees = (b: Placed) => clearView(around, eye, V(b.x, 9, b.z));
   // A few of the people, from all over the crowd.
   const some = s.people.filter((p) => p.inEvent && p.visible && p.y < 2).filter((_, i, all) => i % Math.ceil(all.length / 8) === 0);
@@ -206,7 +207,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
     let score = s.random() * 1.2 + 0.8 * Math.cos(a - NORTH - side) + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5;
     for (const k of [0, 0.5, 1]) {
       place(a + way * seconds * k, up, k, eye);
-      if (!isOpen(s, eye, 1.5)) score -= 4;
+      if (!isOpen(nearby, eye, 1.5)) score -= 4;
       if (!sees(first)) score -= 3;
       score += (1.5 * some.filter((p) => clearView(around, eye, V(p.x, p.y + 1.2, p.z))).length) / Math.max(1, some.length);
     }
@@ -220,7 +221,7 @@ function roundTheBeast(s: Surroundings, id: CourseId, seconds: number): Rig {
       reach += (reachOf(s, b) - reach) * soft(dt, 2.5);
       // Higher up, over whatever would come in between.
       place(start + turn * t, up + over, e, eye);
-      const free = isOpen(s, eye, 1.2) && sees(b);
+      const free = isOpen(nearby, eye, 1.2) && sees(b);
       over = Math.min(1.35 - up, Math.max(0, over + (free ? -0.03 : 0.5) * dt));
       pose.eye.copy(place(start + turn * t, up + over, e, eye));
       pose.at.copy(at);

@@ -107,7 +107,7 @@ export class ChairsView implements GameView {
       this.here = Math.max(0, this.here - dt / LEAVES);
     }
     const { facts } = this, part = this.here === 1 ? (game?.part ?? '') : '', age = game ? time - game.partAt : 99;
-    const down = LYING - STAGE.y, lift = this.leaving ? down * ease((1 - this.here) * 1.2) : this.here ? deckAt(part, age) - STAGE.y : down;
+    const down = LYING - STAGE.y, lift = this.leaving ? down * ease((1 - this.here) * 1.5 - 0.3) : this.here ? deckAt(part, age) - STAGE.y : down;
     const label = facts ? labelFor(facts.radius[1]) : LABEL;
     const goal = this.leaving || !facts || !this.here ? LABEL + (label - LABEL) * ease(this.here * 3 - 1) : part === 'rise' ? LABEL + (label - LABEL) * ease(age / TIMES.unrolls) : part === 'set' ? labelFor(facts.radius[0]) + (label - labelFor(facts.radius[0])) * ease((age - 1.1) / 1.7) : label;
     this.radius = !this.radius || this.leaving || part === 'rise' ? goal : this.radius + (goal - this.radius) * Math.min(1, dt * 8);

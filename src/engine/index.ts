@@ -19,11 +19,15 @@ export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/cli
 
 /** A town living inside this page. */
 export class LocalTown {
-  readonly sim = new Sim({ seed: Date.now(), residents: RESIDENTS });
-  readonly feed = new LocalFeed(this.sim);
-  readonly admin = new Admin(this.sim);
+  readonly sim: Sim;
+  readonly feed: LocalFeed;
+  readonly admin: Admin;
 
-  constructor(private chat: ChatSource) {}
+  constructor(private chat: ChatSource, residents = RESIDENTS) {
+    this.sim = new Sim({ seed: Date.now(), residents });
+    this.feed = new LocalFeed(this.sim);
+    this.admin = new Admin(this.sim);
+  }
 
   /** Goes to a time with this season, weather and hour, for trying things out. The people don't notice. */
   visit(want: Parameters<typeof findAge>[0]) { this.sim.skipTo(findAge(want, this.sim.age)); }

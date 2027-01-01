@@ -13,6 +13,14 @@ export function makeRng(seed: number): Rng {
 }
 
 export const between = (r: Rng, lo: number, hi: number) => lo + r() * (hi - lo);
+export function shuffled<T>(xs: readonly T[], r: Rng): T[] {
+  const out = [...xs];
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.floor(r() * (i + 1));
+    [out[i], out[k]] = [out[k], out[i]];
+  }
+  return out;
+}
 export const pick = <T>(r: Rng, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
 
 export function pickWeighted<T>(r: Rng, xs: readonly (readonly [T, number])[]): T {

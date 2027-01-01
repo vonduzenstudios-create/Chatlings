@@ -18,7 +18,27 @@ export interface CameraInfo {
   tags: NameTag[];
 }
 
-export interface ScoreRow { name: string; player: boolean; score: string }
+export interface ScoreRow { name: string; player: boolean; score: string; /** From 0 to 1, where 1 is the best score so far. */ share: number }
+
+/**
+ * The one graph that fills the events panel while an event is on, so that the state of the whole event can be read at a glance. It has
+ * to work for 5 people and for 1,000: the people who are mentioned are only ever the few at the front, or the last few left.
+ */
+export type EventChart =
+  /** How many are left out of how many: a ring that runs out, with a piece of its own for each person as long as there are few. */
+  | { kind: 'ring'; left: number; of: number; /** Under the number: "still dry". */ label: string; /** The last few, once there are only that many. */ names: ChartName[] }
+  /** Teams against each other, always in the same order. */
+  | { kind: 'columns'; /** The value of a full column. */ full: number; columns: { name: string; color: string; value: number; /** What a column that runs out began with. */ of?: number }[] }
+  /**
+   * A race, seen from above: everybody on their way to the finish at the right end. `dots` has how far each of them has come, from 0 to 1,
+   * and where they are across the track. Its first ones are `front`, in the order of their places. In a large field not everybody has a dot.
+   */
+  | { kind: 'race'; front: ChartName[]; dots: [far: number, across: number][] }
+  /** The few with the best scores, best first. `share` runs from 0 to 1. */
+  | { kind: 'bars'; bars: (ChartName & { share: number; text: string; medal?: Medal })[] };
+export interface ChartName { name: string; player: boolean }
+/** So many bars fit into the panel, and so many names under a ring or a race. */
+export const MOST_BARS = 4, MOST_NAMES = 3;
 
 /** The arena battle, from the moment entries close until the winner has had their cheer. */
 export interface ArenaState {
@@ -28,6 +48,8 @@ export interface ArenaState {
   /** How many are still standing, out of how many went up. */
   left: number;
   entered: number;
+  /** The last few who are standing, once there are only that many. */
+  last: ChartName[];
   /** Seconds until the storm starts to close in, or until it stops. Null when there is no storm. */
   storm: { closing: boolean; seconds: number } | null;
   /** In a cup of duels: which round it is, and the seconds until it is over, or until the next one begins. */
@@ -42,13 +64,12 @@ export interface DuelSide { name: string; color: string; people: number; wins: n
 /** The game that is being played, such as hide and seek. Shown at the top of the events panel, in place of the countdown. */
 export interface GameBoard {
   name: string;
-  /** The number that matters most: "12 hidden". */
+  /** A number that the graph doesn't show already: "240 m". Often empty. */
   value: string;
-  /** Under the name, and under the number. Either may be empty. */
+  /** A few words under the name, and a word or two under the number. Either may be empty. */
   note: string;
   until: string;
-  /** Short lists, the most important first. There is room for about nine rows in all. */
-  blocks: { heading: string; rows: { rank?: string; name: string; player: boolean; text: string }[] }[];
+  chart: EventChart;
   /** One large bar along the top of the main camera, such as the beast's health. `value` runs from 1 down to 0. */
   bar?: {
     name: string;

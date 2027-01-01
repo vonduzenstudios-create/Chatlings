@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
-import { COUNTS_AT, type HideFacts } from '../../games/hide/hide';
+import { andOthers, COUNTS_AT, type HideFacts } from '../../games/hide/hide';
 import { clearView, FOUNTAIN } from '../../sim/world';
 import { aboveGround, bestAngle, glide, openAir, orbit, Tracker, type Rig, type Surroundings } from '../rigs';
 import { Level } from '../steady';
@@ -15,7 +15,7 @@ const CROUCHING = -0.75;
 /** How far off a hunter may be and still belong in the picture. */
 const TOGETHER = 9;
 
-const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seeker];
+const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seekers[0]];
 
 export const HIDE_CAMERA: GameCamera = {
   meets: { eye: { x: -9.5, y: 5.6, z: 28.5 }, at: { x: 0, y: 1.6, z: 11 }, place: 'Town square' },
@@ -27,7 +27,7 @@ export const HIDE_CAMERA: GameCamera = {
   },
 
   part(part, g, s): GamePart {
-    const name = seekerOf(g, s).name, id = seekerOf(g, s).id;
+    const { name: first, id } = seekerOf(g, s), many = (g.facts as HideFacts).seekers.length, name = andOthers(first, many), several = many > 1;
     if (part === 'scatter') return {
       // Up and away over the square, so that everybody can be seen to run.
       rig: glide({ eye: { x: 7, y: 7, z: 27 }, at: { x: 0, y: 0.5, z: 12 } }, { eye: { x: 17, y: 27, z: 41 }, at: { x: 0, y: 0, z: 7 } }, 46, SHOWS.scatter),
@@ -37,14 +37,14 @@ export const HIDE_CAMERA: GameCamera = {
       const { x, z } = COUNTS_AT;
       return {
         rig: glide({ eye: { x: x + 1.4, y: 1.5, z: z + 4.6 }, at: { x, y: 1.35, z } }, { eye: { x: x + 0.7, y: 1.35, z: z + 2.9 }, at: { x, y: 1.4, z } }, 40, SHOWS.ready),
-        subjects: [id], place: 'Town square', caption: () => `${name} starts looking`, title: () => ({ text: 'Ready or not!', note: `${name} is coming` }),
+        subjects: [id], place: 'Town square', caption: () => `${name} ${several ? 'start' : 'starts'} looking`, title: () => ({ text: 'Ready or not!', note: `${name} ${several ? 'are' : 'is'} coming` }),
       };
     }
     // Along the edge of the water, past whoever counts, at everybody running off.
     const { x, z } = COUNTS_AT;
     return {
       rig: glide({ eye: { x: x + 3.5, y: 1.75, z: z - 0.8 }, at: { x, y: 1.5, z: z + 0.1 } }, { eye: { x: x + 2.7, y: 1.6, z: z - 1 }, at: { x, y: 1.55, z: z + 0.1 } }, 50, SHOWS.count),
-      subjects: [id], place: 'Town square', caption: () => `${name} counts while everybody hides`, title: () => ({ text: 'Hide!', note: `${name} is counting` }),
+      subjects: [id], place: 'Town square', caption: () => `${name} ${several ? 'count' : 'counts'} while everybody hides`, title: () => ({ text: 'Hide!', note: `${name} ${several ? 'are' : 'is'} counting` }),
     };
   },
 

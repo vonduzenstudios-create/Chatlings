@@ -39,6 +39,8 @@ export interface Sailor {
   health: number | null;
   held?: ItemId | null;
   shot: Shot | null;
+  /** The arm of the kraken that has got hold of them. */
+  heldBy: number | null;
 }
 
 export type Stage =

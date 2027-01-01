@@ -1,9 +1,10 @@
 import { PRIORITY, type GameBoard, type Vec3 } from '../../../shared';
 import type { Character } from '../../sim/character';
-import { between, pick } from '../../sim/rng';
+import { between, pick, shuffled } from '../../sim/rng';
+import { bySize, SIZES } from '../../sim/sizes';
 import { IN_FRONT, roundTheMonument } from '../../sim/monument';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
-import { lineFor, type Exit, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, ringOf, type Exit, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { onRoad } from '../../brawl/ground';
 import { findPlaces, type HidingPlace } from './places';
 
@@ -21,10 +22,14 @@ export const COUNT = 24;
 const LAST_TWO = 14;
 /** Seconds of seeking that it is meant to take with 16 people, and for every time that there are ten times more. */
 const LASTS = 135, LASTS_MORE = 28;
+/** With a large crowd one seeker for so many people, and how many at most. A single one would take minutes before the hunt gets going. */
+const SEEKER_FOR = 50, MOST_SEEKERS = 16;
 /** After this many seconds more than that, nobody gets away any more. */
 const PATIENCE = 45;
 /** Metres per second. */
 const SCATTER = 4, STROLL = 2.3, HURRY = 3.5, BOLT = 4.3, CHASE = 4.9;
+/** With over a hundred hunters about, only those who are this near go for somebody, rather than one from the other end of the town. */
+const NEARBY = 22;
 /** Seconds that a hunter pokes about in one place, and that somebody who was found needs to get over it. */
 const LOOKS = [1.3, 2.4] as const, OUTED = 2.4;
 /** How often somebody who is about to be found makes a run for it, and how often that works. */
@@ -73,7 +78,8 @@ interface Role {
 
 /** What the cameras and the view need on top of the spots. */
 export interface HideFacts {
-  seeker: number;
+  /** Those who count. More than one in a large crowd. */
+  seekers: number[];
   hunters: number;
   /** What just happened to whom, for the marks over their heads. */
   marks: { id: number; kind: 'found' | 'sneeze' | 'close'; at: number }[];
@@ -87,6 +93,10 @@ function townOf(host: GameHost) {
 
 /** Where the counting is done: right in front of the monument, on the side of the sea. */
 export const COUNTS_AT = IN_FRONT;
+/** Side by side, from the middle outwards. */
+const countsAt = (i: number): Vec3 => ({ ...COUNTS_AT, x: COUNTS_AT.x + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 1.15 });
+/** "Ada", or "Ada and 4 others". */
+export const andOthers = (name: string, all: number) => (all > 2 ? `${name} and ${all - 1} others` : all > 1 ? `${name} and another` : name);
 
 export const HIDE: GameRules = { id: 'hide', fewest: 16, meet: roundTheMonument, home: 'walk', start: (host, players) => new Hide(host, players) };
 
@@ -103,7 +113,7 @@ class Hide implements Game {
   private hunters: Role[] = [];
   /** Everyone found so far, the first one first. */
   private outed: Role[] = [];
-  private seeker: Role;
+  private seekers: Role[] = [];
   private places: HidingPlace[];
   /** Who hides in a place, by its number, and when somebody last looked there. */
   private taken = new Map<number, Role>();
@@ -124,12 +134,20 @@ class Hide implements Game {
     // With few people everybody stays close by, so that there is something to see.
     const reach = 32 + 2 * Math.sqrt(players.length);
     this.places = townOf(host).places.filter((p) => far(p, FOUNTAIN) < reach);
-    this.seeker = this.role(pick(host.random, players));
-    this.seeker.task = 'counting';
-    this.hunters.push(this.seeker);
-    for (const p of players) if (p !== this.seeker.p) this.add(p);
-    host.tell(PRIORITY.event, [this.seeker.p.c], 'has to count while everybody hides');
+    const n = players.length, many = bySize(n, { small: 1, medium: 1, large: Math.min(MOST_SEEKERS, Math.max(2, Math.round(n / SEEKER_FOR))) });
+    const seek = new Set(shuffled(players, host.random).slice(0, many));
+    for (const p of seek) {
+      const r = this.role(p);
+      r.task = 'counting';
+      this.seekers.push(r);
+      this.hunters.push(r);
+    }
+    for (const p of players) if (!seek.has(p)) this.add(p);
+    host.tell(PRIORITY.event, [this.seekers[0].p.c], `${this.others} to count while everybody hides`);
   }
+
+  /** Reads on from the name of the first who counts. */
+  private get others() { const n = this.seekers.length - 1; return n > 1 ? `and ${n} others have` : n ? 'and another have' : 'has'; }
 
   private role(p: Player): Role {
     const r: Role = { p, task: 'scattering', since: this.host.time, until: 0, at: null, to: null, quarry: null, hunter: null, slips: false, creeps: null, finds: 0, found: 0, sneezed: -99, danger: 99 };
@@ -234,6 +252,7 @@ class Hide implements Game {
       for (let k = 0; k < tries; k++) {
         const h = all ? this.hiding[k] : pick(rng, this.hiding);
         if (h.task !== 'hidden' || h.hunter) continue;
+        if (this.hunters.length > SIZES.medium && far(h.p.c, r.p.c) > NEARBY) continue;
         const d = (far(h.p.c, r.p.c) + 8 + rng() * 14) / this.notices(h) ** 2;
         if (d < least) [best, least] = [h, d];
       }
@@ -283,9 +302,11 @@ class Hide implements Game {
     if (this.part === 'count' && time - this.partAt >= COUNT) {
       this.part = 'seek';
       this.partAt = time;
-      this.set(this.seeker, 'turning', 4);
-      this.seeker.p.held = 'butterfly-net';
-      host.tell(PRIORITY.event, [this.seeker.p.c], `has stopped counting. ${this.hiding.length.toLocaleString('en')} people are hidden`);
+      for (const r of this.seekers) {
+        this.set(r, 'turning', 4);
+        r.p.held = 'butterfly-net';
+      }
+      host.tell(PRIORITY.event, [this.seekers[0].p.c], `${this.others} stopped counting. ${this.hiding.length.toLocaleString('en')} people are hidden`);
     }
     for (const r of this.roles) if (r.p.task === 'playing') this.move(r, dt);
     if (this.part === 'seek' && this.hiding.length > 1) this.sneeze();
@@ -305,17 +326,19 @@ class Hide implements Game {
     // Everybody else stands and stares.
     if (this.outAt < Infinity && r.task !== 'gloating' && r.task !== 'outed' && r.task !== 'tripped') { p.speed = 0; p.pose = 'stand'; if (r.task === 'searching' || r.task === 'chasing') p.doing = 'looking round for the last one'; return; }
     switch (r.task) {
-      case 'counting':
-        if (!r.to && far(c, COUNTS_AT) > 0.1 && !c.route.length) host.send(p, null, [...round(c), COUNTS_AT], this.pace(r, 2.6));
+      case 'counting': {
+        const stand = countsAt(this.seekers.indexOf(r));
+        if (!r.to && far(c, stand) > 0.1 && !c.route.length) host.send(p, null, [...round(c), stand], this.pace(r, 2.6));
         p.doing = 'counting at the monument with both eyes shut';
         if (c.route.length && !host.stride(p, dt)) { p.pose = 'walk'; break; }
         p.speed = 0;
         p.pose = 'count';
         c.heading = Math.PI;
         break;
+      }
       case 'scattering':
         p.doing = 'looking for a place to hide';
-        if (time < r.until) { p.pose = 'stand'; p.speed = 0; this.face(r, this.seeker.p.c); break; }
+        if (time < r.until) { p.pose = 'stand'; p.speed = 0; this.face(r, this.seekers[0].p.c); break; }
         if (!r.to) this.go(r, this.freePlace(r, COUNT - (time - this.partAt), SCATTER), between(rng, 0.88, 1.1) * SCATTER, true);
         p.pose = 'run';
         if (host.stride(p, dt)) this.hide(r);
@@ -558,7 +581,7 @@ class Hide implements Game {
   private finish() {
     const best = [...this.hiding, ...[...this.outed].reverse()].map((r) => [r.p.c]);
     // Whoever had to seek first never had the chance to hide, so they come right after the medals.
-    best.splice(3, 0, [this.seeker.p.c]);
+    best.splice(3, 0, this.seekers.map((r) => r.p.c));
     this.result = { places: best, won: 'won hide and seek', note: 'The last one hidden' };
     for (const r of this.roles) {
       // From here everybody finds their own way home, starting from wherever they are.
@@ -585,7 +608,7 @@ class Hide implements Game {
     const name = (r: Role) => r.p.c.name;
     if (this.result) return [];
     if (this.part === 'count') {
-      add('count', 40, [this.seeker], `${name(this.seeker)} counts while everybody hides`);
+      add('count', 40, [this.seekers[0]], `${andOthers(name(this.seekers[0]), this.seekers.length)} ${this.seekers.length > 1 ? 'count' : 'counts'} while everybody hides`);
       for (const r of this.hiding) {
         if (r.task === 'hidden' && time - r.since < 4) add('settle', 50 + (r.at!.cover === 'box' ? 0 : 8), [r], `${name(r)} is ${r.p.doing}`);
         else if (r.task === 'scattering' && r.to && out.length < 60) add('scatter', 34, [r], `${name(r)} looks for a place to hide`);
@@ -602,7 +625,7 @@ class Hide implements Game {
       if (h.task === 'chasing' && h.quarry) add('chase', 74, [h.quarry, h], `${name(h)} is after ${name(h.quarry)}`);
       else if (h.task === 'tripped' && time - h.since < 1.5) add('trip', 58, [h], `${name(h)} trips and loses them`);
       else if (h.quarry && far(h.p.c, h.quarry.p.c) < 9) add('close', 64 - far(h.p.c, h.quarry.p.c), [h.quarry, h], `${name(h)} is getting close to ${name(h.quarry)}`);
-      else if (h.task === 'searching' && out.length < 60) add('search', h === this.seeker ? 34 : 26, [h], `${name(h)} is on the hunt`);
+      else if (h.task === 'searching' && out.length < 60) add('search', this.seekers.includes(h) ? 34 : 26, [h], `${name(h)} is on the hunt`);
     }
     for (const r of this.hiding) {
       if (time - r.sneezed < 4) add('sneeze', 70, [r], `${name(r)} sneezed ${r.at?.where ?? ''}`.trim());
@@ -616,30 +639,17 @@ class Hide implements Game {
   }
 
   board(): GameBoard {
-    const { time } = this.host;
-    const row = (r: Role, text: string) => ({ name: r.p.c.name, player: r.p.c.userId !== null, text });
-    const counting = this.part === 'count';
-    const blocks: GameBoard['blocks'] = [];
-    if (counting) blocks.push({ heading: 'Counting', rows: [row(this.seeker, `${Math.max(1, Math.ceil(COUNT - (time - this.partAt)))}`)] });
-    else {
-      if (this.hiding.length <= 4) blocks.push({ heading: 'Still hidden', rows: this.hiding.map((r) => row(r, '')) });
-      blocks.push({ heading: 'Just found', rows: this.outed.slice(-3).reverse().map((r) => row(r, ago(time - r.found))) });
-      // There is no room for all three lists.
-      const best = this.hiding.length <= 4 ? [] : this.hunters.filter((r) => r.finds).sort((a, b) => b.finds - a.finds).slice(0, 3);
-      blocks.push({ heading: 'Best hunters', rows: best.map((r, i) => ({ rank: `${i + 1}`, ...row(r, `${r.finds} found`) })) });
-    }
+    const counting = this.part === 'count', togo = Math.max(1, Math.ceil(COUNT - (this.host.time - this.partAt)));
     return {
-      name: 'Hide and seek', value: `${this.hiding.length.toLocaleString('en')} left`,
-      note: counting ? 'Everybody hides' : `${this.hunters.length.toLocaleString('en')} hunting`, until: 'Last one wins',
-      blocks: blocks.filter((b) => b.rows.length),
+      name: 'Hide and seek', value: counting ? `${togo}` : '', until: '', note: counting ? 'Everybody hides' : 'The last one hidden wins',
+      chart: ringOf(this.hiding.map((r) => r.p.c), this.hiding.length + this.outed.length, 'still hidden'),
     };
   }
 
-  facts(): HideFacts { return { seeker: this.seeker.p.c.id, hunters: this.hunters.length, marks: this.marks.filter((m) => this.host.time - m.at < 6) }; }
+  facts(): HideFacts { return { seekers: this.seekers.map((r) => r.p.c.id), hunters: this.hunters.length, marks: this.marks.filter((m) => this.host.time - m.at < 6) }; }
 }
 
 const top = (spots: GameSpot[]) => spots.sort((a, b) => b.score - a.score).slice(0, MOST_SPOTS);
-const ago = (s: number) => `${Math.floor(s)} s ago`;
 
 /** From a ring round the monument to where the counting is done, without wading through the fountain. */
 function round({ x, z }: Character): Vec3[] {

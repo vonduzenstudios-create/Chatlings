@@ -1,6 +1,6 @@
 import type { Field, PlaceOptions } from '../../shared';
 import type { Person } from '../feed';
-import { CANVAS, HOLD, LIFT, type StretcherStatus } from '../heal/clinic';
+import { CANVAS, HOLD, stretcherAt, type StretcherStatus } from '../heal/clinic';
 
 /** Draws the stretchers of the medics: wherever two of them hold one, and beside them when it stands on the ground. */
 export class Stretchers {
@@ -35,12 +35,10 @@ const DOWN = 1.6;
 /** How far up it goes from the ground to their hands. */
 const RISE = CANVAS.high - CANVAS.low;
 
-function placeOf({ ids, at, liftsAt }: StretcherStatus, time: number, people: readonly Person[]): PlaceOptions | null {
-  if (at) {
-    const u = liftsAt === null ? 0 : Math.min(1, Math.max(0, (time - liftsAt) / LIFT));
-    return { ...at, y: at.y + RISE * u * u * (3 - 2 * u) };
-  }
-  const [a, b] = ids.map((id) => people[id]);
+function placeOf(s: StretcherStatus, time: number, people: readonly Person[]): PlaceOptions | null {
+  const stands = stretcherAt(s, time);
+  if (stands) return stands;
+  const [a, b] = s.ids.map((id) => people[id]);
   if (!a || !b) return null;
   const dx = a.x - b.x, dz = a.z - b.z, long = Math.hypot(dx, dz) || 1;
   // Uphill and up a step it slants a little. What matters is that it ends in the hands of both.

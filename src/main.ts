@@ -20,7 +20,9 @@ interface Source { feed: LocalTown['feed'] | RemoteFeed; tick(dt: number): numbe
 
 function localTown(): Source {
   const { chat, say, panel } = chatForPage(query);
-  const town = new LocalTown(chat);
+  // &residents=0 leaves out the people who live in the town, to see an event with only a few.
+  const residents = query.get('residents');
+  const town = new LocalTown(chat, residents === null ? undefined : Number(residents));
   const speed = Number(query.get('speed')) || 1;
   // ?season=winter&weather=snow&hour=20, or any of them.
   const oneOf = <T extends string>(list: readonly T[], word: string | null) => list.find((x) => x === word);

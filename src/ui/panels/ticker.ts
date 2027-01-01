@@ -1,8 +1,10 @@
 import { PRIORITY, type TickerLine } from '../../shared';
 import { el } from '../dom';
 
-/** Pixels per second. An average line is about 350 px, so roughly one new line every 4 seconds. */
+/** Pixels per second. An average line is 600 to 700 px, so roughly one new line every 7 seconds. */
 const SPEED = 90;
+/** After a standstill of more than this, in milliseconds, what was on the strip is old news: the page was hidden, for example. */
+const STANDSTILL = 5_000;
 /** How often to ask again when there was nothing to say, or when the line is still on its way from the town. */
 const RETRY_MS = 250;
 /** Ask for a line when the end of the last one is this close to the edge of the screen, in pixels, so that it is there in time. */
@@ -34,8 +36,9 @@ export class TickerPanel {
   }
 
   frame(openEvent: string | null, dtMs: number): void {
-    // After a paused tab, carry on from where it was instead of leaping ahead.
-    const dt = Math.min(dtMs, 100);
+    if (dtMs > STANDSTILL) this.clear();
+    // Keeps its speed on a slow computer too, where every picture takes long: a slower strip shows its news later.
+    const dt = Math.min(dtMs, 1_000);
     const width = this.root.clientWidth;
     this.x -= (SPEED * dt) / 1000;
     this.retryIn -= dt;
@@ -61,6 +64,11 @@ export class TickerPanel {
 
     this.track.style.transform = `translate3d(${this.x.toFixed(2)}px, 0, 0)`;
     for (const i of this.items) i.node.classList.toggle('is-live', i.event !== null && i.event === openEvent);
+  }
+
+  private clear(): void {
+    for (const i of this.items.splice(0)) i.node.remove();
+    this.x = 0;
   }
 
   /** After a quiet spell the last line is part-way in: the next one still starts off screen. */

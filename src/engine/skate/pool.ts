@@ -237,6 +237,12 @@ export const waitsAt = (i: number) => {
 };
 /** Finalists on the platform, the next one at the edge. */
 export const onTower = (i: number): At => ({ x: POOL.x - TOWER.edge - 0.7 - Math.min(i, 1) * 1.7 - Math.max(0, i - 1) * 1.15, y: TOWER.top, z: LINE_Z + (i ? (i % 2 ? 1.5 : -1.5) : 0) });
-/** The lift up the north side of the tower. `k` is how far up. */
-export const LIFT = { x: POOL.x - TOWER.x, z: LINE_Z - TOWER.half - 2.1, half: 1.7 };
+/** How far the platform at the top sticks out to the north and south, which is further than anything else on the tower. */
+export const EAVES = TOWER.half + 1.8;
+/** The lift up the north side of the tower, a hand's breadth clear of the platform. `k` is how far up. */
+export const LIFT = { x: POOL.x - TOWER.x, z: LINE_Z - EAVES - 1.85, half: 1.7 };
 export const liftY = (k: number) => POOL.rim + 0.15 + (TOWER.top - POOL.rim - 0.15) * ease(k);
+/** Seconds from when the finalists are in it until it sets off, and on the way up. */
+export const GOES_UP = { waits: 0.6, takes: 5.8 };
+/** The floor of the lift, for the rules, the picture and everybody in it. `liftAt` is when they got in, or null before that. */
+export const cageY = (liftAt: number | null, time: number) => liftY(liftAt === null ? 0 : clamp((time - liftAt - GOES_UP.waits) / GOES_UP.takes, 0, 1));

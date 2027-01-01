@@ -6,7 +6,7 @@ import { ahead, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/t
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { lineFor, type Bike, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Bike, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   APRON, BENDS, bendAt, beside, BIKE_GATE, COAST, DECK, deckAt, FETCH_LONG, FROM, JOINS, KICKER, LINK, rackAt, RAMP, RIDE, rideEdges, rideHeight, SWIM, swimHalf, SWIMS_AT, TAIL, TAIL_AT, tailAt, TRACK, type TriathlonFacts,
 } from './course';
@@ -96,7 +96,7 @@ export interface Triathlete extends Body {
 interface Mishap { r: Triathlete; at: number; kind: 'tail' | 'bend' | 'pile' | 'jump' | 'hurdle' | 'chain' | 'lost'; by: Triathlete | null }
 
 export const TRIATHLON: GameRules = {
-  id: 'triathlon', fewest: 14, bus: 'whalebay', endsInTown: true,
+  id: 'triathlon', fewest: 14, lots: true, bus: 'whalebay', endsInTown: true,
   meet(i, host): Meeting {
     const { x, z } = gridAt(i);
     return { x, y: DECK.y, z, node: host.nodeBy(APRON.x, DECK.z0 + 14), heading: 0 };
@@ -145,7 +145,7 @@ export class Triathlon implements Game {
   }
 
   add(p: Player) {
-    const { random, time } = this.host, { c } = p, i = this.racers.length, { x, z } = gridAt(i);
+    const { random, time } = this.host, { c } = p, i = this.racers.length, { x, z } = p.meet;
     const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.whalebay;
     p.held = null;
@@ -157,7 +157,7 @@ export class Triathlon implements Game {
       p, stage: 'ready', since: time, swims: between(random, ...SWIMS), foot: between(random, ...FOOT), rides: between(random, ...RIDES), runs: between(random, ...RUNS),
       nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
       skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
-      startsAt: this.goAt + random() * 0.45 + Math.floor(i / IN_ROW) * 0.16, rack: i, way: [], done: 0, lost: random() < LOST,
+      startsAt: this.goAt + random() * 0.45 + Math.round((APRON.z - z) / ROW) * 0.16, rack: i, way: [], done: 0, lost: random() < LOST,
       chainAt: random() < CHAIN ? between(random, 0.15, 0.8) * RIDE.length : Infinity,
       stitchAt: random() < STITCH ? between(random, JOINS + 40, LAP - 70) : Infinity, stitchUntil: 0,
       bends: 0, shows: c.temperament.bold > 55 && random() < 0.7, far: z - DECK.z1, rank: i, was: i, place: null, slot: null,
@@ -665,29 +665,13 @@ export class Triathlon implements Game {
   }
 
   board(): GameBoard {
-    const { order, home, racers, host: { time } } = this, first = order[0], racing = time > this.goAt + 1, lead = Math.max(first.far, 0);
-    const row = (r: Triathlete) => ({ name: r.c.name, player: r.c.userId !== null });
+    const { order, home, host: { time } } = this, running = time > this.goAt + 1, lead = Math.max(order[0].far, 0);
     const leg = lead < FROM.fetch ? 'The swim' : lead < FROM.ride ? 'To the bikes' : lead < FROM.link ? 'The bike ride' : 'The run';
-    const state = (r: Triathlete, i: number) => {
-      if (r.place !== null) return 'home';
-      if (r.held) return 'the train!';
-      if (r.stage === 'thrown') return 'thrown!';
-      if (r.stage === 'find' && r.lost) return 'where is it?';
-      if (r.stage === 'mend') return 'the chain!';
-      if (['skid', 'lie', 'rise'].includes(r.stage) || (r.stage === 'track' && r.task !== 'run' && r.task !== 'off')) return 'down!';
-      return i === 0 ? 'leads' : `${Math.max(1, Math.round(lead - r.far))} m behind`;
-    };
-    const fell = this.latest.filter((m) => time - m.at < 6 && m.kind !== 'lost').sort((a, b) => (b.r.c.userId ? 4 : 0) + b.at - (a.r.c.userId ? 4 : 0) - a.at).slice(0, 4);
-    const how: Record<Mishap['kind'], string> = { tail: 'hit by the tail', bend: 'off the bike', pile: 'into the pile', jump: 'landed badly', hurdle: 'over a hurdle', chain: 'chain came off', lost: '' };
     return {
       name: 'Triathlon',
-      value: home.length ? (this.result ? 'Over' : 'Finish!') : racing ? `${Math.max(1, Math.round(FROM.finish - lead))} m` : racers.length.toLocaleString('en'),
-      note: home.length ? `${home[0].c.name} won` : racing ? leg : 'Swim, bike and run',
-      until: home.length ? '' : racing ? 'to go' : 'athletes',
-      blocks: [
-        { heading: home.length ? 'At the finish' : 'In front', rows: !racing ? [] : order.slice(0, 5).map((r, i) => ({ rank: `${i + 1}`, ...row(r), text: state(r, i) })) },
-        { heading: 'Latest mishaps', rows: home.length ? [] : fell.map(({ r, kind }) => ({ ...row(r), text: how[kind] })) },
-      ],
+      value: home.length ? '' : running ? `${Math.max(1, Math.round(FROM.finish - lead))} m` : '', until: home.length || !running ? '' : 'to go',
+      note: home.length ? `${home[0].c.name} won` : running ? leg : 'Swim, bike and run',
+      chart: running ? raceOf(order, (r) => r.far / FROM.finish) : ringOf(order.map((r) => r.c), order.length, 'athletes'),
     };
   }
 

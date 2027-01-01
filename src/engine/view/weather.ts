@@ -1,11 +1,13 @@
 import { CROWN } from '../sim/crown';
 import * as THREE from 'three';
+import type { Drift } from '../../shared';
 import type { Climate } from '../scene';
 
 /**
  * Everything that falls or floats through the air: rain, snow, petals, autumn leaves and fireflies.
  * Each kind is one draw call. The graphics card keeps its pieces in a box in front of whichever camera is drawn,
- * so the cost is the same however large the town or the crowd is.
+ * so the cost is the same however large the town or the crowd is. Leaves, petals and fireflies only show near the plants
+ * they come from.
  */
 
 /** Which way the wind blows. The trees lean the same way. */
@@ -52,29 +54,42 @@ const SNOW = /* glsl */ `
     gl_Position = projectionMatrix * view;
   }`;
 
+/** Which of them are there, by how much the land round here gives of this kind. */
+const FROM_PLANTS = /* glsl */ `
+  uniform sampler2D plants;
+  uniform vec3 area, kind;
+  float grown( vec3 p ) {
+    float share = dot( texture2D( plants, ( p.xz - area.xy ) / area.z ).rgb, kind );
+    return clamp( ( share - fract( seed.x * 7. + seed.z * 13. ) * .85 ) * 7., 0., 1. );
+  }`;
+
 const LEAVES = /* glsl */ `
   ${AIR}
+  ${FROM_PLANTS}
   uniform vec3 colors[ 3 ];
   uniform float size;
   void main() {
     vec3 p = spot();
+    float there = grown( p );
     float k = 1. + floor( seed.w * 3. ), a = phase * k + seed.x * 50., b = phase * ( 4. - k ) + seed.z * 50.;
     p.x += sin( a ) * .3;
     vec3 u = vec3( cos( a ), sin( a ) * .5, sin( a ) ), v = vec3( -sin( b ) * .6, cos( b ), sin( b ) * .5 );
     at = uv;
     // The two sides catch the light differently.
-    tint = vec4( colors[ int( seed.w * 2.99 ) ] * light * ( .75 + .3 * sin( a + b ) ), edges( p ) );
+    tint = vec4( colors[ int( seed.w * 2.99 ) ] * light * ( .75 + .3 * sin( a + b ) ), edges( p ) * there );
     p += ( u * position.x + v * position.y ) * size * ( .7 + seed.y * .6 );
     gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
   }`;
 
 const FIREFLIES = /* glsl */ `
   ${AIR}
+  ${FROM_PLANTS}
   void main() {
     vec3 p = spot();
+    float there = grown( p );
     p += vec3( sin( phase + seed.y * 40. ), .35 * sin( phase * 2. + seed.x * 40. ), cos( phase + seed.z * 40. ) );
     at = uv;
-    tint = vec4( 1.5, 1.35, .45, edges( p ) * smoothstep( .1, .9, sin( phase * 3. + seed.w * 40. ) ) );
+    tint = vec4( 1.5, 1.35, .45, there * edges( p ) * smoothstep( .1, .9, sin( phase * 3. + seed.w * 40. ) ) );
     vec4 view = viewMatrix * vec4( p, 1. );
     view.xy += position.xy * .16;
     gl_Position = projectionMatrix * view;
@@ -136,6 +151,10 @@ class Air {
     uniforms.light.value.copy(light);
   }
 
+  get amount() { return this.mesh.geometry.instanceCount; }
+  /** The middle of its box. */
+  get middle() { return this.uniforms.middle.value as THREE.Vector3; }
+
   /** Another amount for the camera that comes next. */
   only(amount: number) {
     const n = Math.round(this.most * Math.min(1, amount));
@@ -145,7 +164,7 @@ class Air {
 
   /** Before each camera is drawn. */
   follow(eye: THREE.Vector3, ahead: THREE.Vector3) {
-    const m = this.uniforms.middle.value as THREE.Vector3;
+    const m = this.middle;
     m.copy(eye).addScaledVector(ahead, Math.min(this.box.x, this.box.z) * 0.4);
     if (this.height !== null) m.y = this.height;
   }
@@ -161,14 +180,22 @@ export class WeatherView {
   private speed = { value: new THREE.Vector3(0, -1, 0) };
   private rain = new Air(6000, new THREE.Vector3(34, 22, 34), RAIN, 'streak', { speed: this.speed });
   private snow = new Air(6500, new THREE.Vector3(32, 18, 32), SNOW, 'flake');
-  private leaves = new Air(420, new THREE.Vector3(40, 10, 40), LEAVES, 'leaf', { colors: { value: FALL_LEAVES.map((c) => new THREE.Color(c)) }, size: { value: 0.2 } }, 5);
-  private petals = new Air(260, new THREE.Vector3(40, 10, 40), LEAVES, 'leaf', { colors: { value: PETALS.map((c) => new THREE.Color(c)) }, size: { value: 0.13 } }, 5);
-  private fireflies = new Air(130, new THREE.Vector3(36, 3, 36), FIREFLIES, 'glow', {}, 1.7);
-  private all = [this.rain, this.snow, this.leaves, this.petals, this.fireflies];
+  private leaves: Air;
+  private petals: Air;
+  private fireflies: Air;
+  private all: Air[];
   private v = new THREE.Vector3();
   private falls = { rain: 0, snow: 0 };
 
-  constructor() { this.object.add(...this.all.map((a) => a.mesh)); }
+  constructor(private drift: Drift) {
+    const off = (kind: THREE.Vector3) => ({ plants: { value: drift.map }, area: { value: drift.area }, kind: { value: kind } });
+    const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
+    this.leaves = new Air(420, new THREE.Vector3(40, 10, 40), LEAVES, 'leaf', { colors: colors(FALL_LEAVES), size: { value: 0.2 }, ...off(new THREE.Vector3(1, 0, 0)) }, 5);
+    this.petals = new Air(260, new THREE.Vector3(40, 10, 40), LEAVES, 'leaf', { colors: colors(PETALS), size: { value: 0.13 }, ...off(new THREE.Vector3(0, 1, 0)) }, 5);
+    this.fireflies = new Air(130, new THREE.Vector3(36, 3, 36), FIREFLIES, 'glow', off(new THREE.Vector3(0, 0, 1)), 1.7);
+    this.all = [this.rain, this.snow, this.leaves, this.petals, this.fireflies];
+    this.object.add(...this.all.map((a) => a.mesh));
+  }
 
   /** `light` is how bright and what colour something white is in the open air. */
   update(dt: number, { rain, snow, wind, year }: Climate, night: number, light: THREE.Color) {
@@ -191,5 +218,10 @@ export class WeatherView {
     this.rain.only(high ? 0 : rain);
     this.snow.only(high ? Math.max(rain, snow, FLURRIES) : snow);
     for (const a of this.all) a.follow(camera.position, ahead);
+    const plants = [this.leaves, this.petals, this.fireflies];
+    if (!plants.some((a) => a.amount)) return;
+    const { x: east, z: south } = this.leaves.middle;
+    this.drift.look(east, south);
+    plants.forEach((a, k) => { a.mesh.visible = a.amount > 0 && this.drift.any[k]; });
   }
 }
