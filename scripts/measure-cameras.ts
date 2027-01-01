@@ -73,6 +73,8 @@ function film(id: string): Sample[] {
       director.update(FRAME, k === 1 ? moments : [], status);
       const { mainCamera: camera } = director, { kind, subjects } = director.showing('main');
       if (event && !on) continue;
+      // The shape of the main picture on the page.
+      camera.aspect = 1456 / 1008;
       camera.updateProjectionMatrix();
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()));
       camera.getWorldDirection(look);
