@@ -21,9 +21,10 @@ const FOLDS = 1.5, FADES = 0.45;
 const FLOATS_AT = 2.2, NAME_AT = 3.3;
 /** Larger than a find over somebody's head, because people look at it from further away. */
 const LARGE = 1.8;
-/** It leans to one side as it turns, so that a blade is never just a line. */
+/** It leans to one side. */
 const LEANS = 0.45;
-const TURN = 4.2;
+/** It turns this far to either side of whoever looks, in radians, because a blade from the edge is only a line. */
+const TURNS = 0.85;
 const SHAFT = 46;
 const LETTERS = 72;
 
@@ -59,7 +60,7 @@ export class Crates {
     this.names.clear();
   }
 
-  update(dt: number, time: number, supplies: BattleStatus['supplies'], heightAt: (x: number, z: number) => number) {
+  update(dt: number, time: number, supplies: BattleStatus['supplies'], heightAt: (x: number, z: number) => number, eye: { x: number; z: number }) {
     const { crates, field } = this;
     const gone = new Set(crates.keys());
     for (const s of supplies) {
@@ -88,7 +89,7 @@ export class Crates {
       at.yaw = s.yaw + (falling ? Math.sin(time * 1.3) * 0.25 * Math.min(1, left) : s.busy && s.prize ? Math.sin(time * 31) * 0.018 : 0);
       if (at.y !== was || at.yaw !== turned) field.move(c.handle, at);
       if (c.chute !== null) this.fold(c, -left);
-      if (c.exhibit) this.pose(c, time, dt, ground);
+      if (c.exhibit) this.pose(c, time, dt, ground, eye);
     }
     for (const id of gone) {
       const c = crates.get(id)!;
@@ -111,14 +112,14 @@ export class Crates {
     field.move(c.chute!, { ...at, y: at.y + LID * (1 - soft), tilt: soft * 1.35, tips: 0.8, scale: Math.max(0.02, 1 - soft * soft) });
   }
 
-  private pose(c: Crate, time: number, dt: number, ground: number) {
+  private pose(c: Crate, time: number, dt: number, ground: number, eye: { x: number; z: number }) {
     const { exhibit, name, shaft, at } = c;
     if (!c.prize) c.shine = Math.max(0, c.shine - dt / FADES);
     if (c.shine === 0) { this.strip(c); return; }
     const { object, item3d, paints, halo } = exhibit!, k = c.shine;
     object.position.set(at.x, at.y + FLOATS_AT + Math.sin(time * 2.1 + at.seed!) * 0.06 + (1 - k) * 0.5, at.z);
     object.scale.setScalar(LARGE * (0.2 + 0.8 * k));
-    item3d.rotation.y = (time / TURN) * Math.PI * 2 + at.seed!;
+    item3d.rotation.y = Math.atan2(eye.x - at.x, eye.z - at.z) + Math.sin(time * 1.5 + at.seed!) * TURNS;
     for (const m of paints) m.emissiveIntensity = k * (0.28 + 0.08 * Math.sin(time * 3));
     halo.material.uniforms.shine.value = k;
     halo.material.uniforms.time.value = time;
