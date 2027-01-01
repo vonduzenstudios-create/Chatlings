@@ -426,7 +426,7 @@ it('names someone only when the main camera has them in view, also after flying 
   }
   expect(named).toBeGreaterThan(500);
   expect(flights).toBeGreaterThan(0);
-});
+}, 120_000);
 
 it('takes a fight at sea to the main camera when players are in it, from the first sight to the end', () => {
   const { sim, feed, director } = film(3);

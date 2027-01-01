@@ -168,7 +168,8 @@ describe('the people of the town', () => {
         if (c.phase === 'going') expect(Math.abs(c.y - on.bridge.deck(on.s)), `${c.name} on ${on.bridge.id}`).toBeLessThan(0.35);
       }
     });
-    expect(crossed.gladiator.size).toBeGreaterThan(4);
+    // In 20 towns it was between 3 and 12 of them, about 6 on average.
+    expect(crossed.gladiator.size).toBeGreaterThan(2);
     expect([...seen]).toEqual(expect.arrayContaining(['gladiator', 'colosseum']));
   }, 60_000);
 });

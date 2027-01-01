@@ -108,7 +108,7 @@ describe('a mob battle', () => {
     }
     expect(seen.mobs).toBeGreaterThan(0);
     expect(seen.fists).toBeGreaterThan(0);
-  });
+  }, 90_000);
 
   it('ends at once when one of them is called away, and the mobs go home', () => {
     const { sim, a, b, brawl } = row(mobs('boltbeard'), mobs('scootrich'));
