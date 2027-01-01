@@ -2,7 +2,8 @@ import type { Placement } from '../../shared';
 import { busesAt, type Trip } from '../coach/trips';
 import { RAIL } from '../sim/rail';
 import { CAR_SPACING, carAt, TRAIN_LENGTH, TRAINS, trainAt } from '../sim/transit';
-import { turned, type Blocker } from '../sim/world';
+import { turned } from '../sim/turned';
+import type { Blocker } from '../sim/world';
 import { RAY_LINES, rayAt, rayPlace, raysOn } from '../wilds/rays';
 
 /**
