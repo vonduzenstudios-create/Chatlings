@@ -266,6 +266,8 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
 - In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
 - When somebody has won, the fountain washes the square and everybody in it. No cars drive during the fight.
+- In summer it is a water balloon fight (`!balloon`), and in winter a snowball fight (`!snowball`). All three commands work all year. The rules, places and timing are the same. The season at the start decides, and it stays what it was announced as even if a new season begins meanwhile. `kinds.ts` has the words, `view/games/tomatoLooks.ts` the looks, and `src/audio/tomato.ts` the sounds. The splats on people and on the ground have a version of each in their shaders (`SPLATS` in `src/models/kit/material.ts`, `PULP` in `tomatoProps.ts`). To see one: `?season=winter&event=tomato`.
+- Any event can have another name and command in some seasons: `seasonal` in `src/engine/sim/events.ts`. A game reads the season from `host.season`.
 
 ### The tug of war
 

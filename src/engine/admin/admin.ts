@@ -1,3 +1,4 @@
+import { parseCommand } from '../../chat/parse';
 import { viewerName } from '../../chat/viewerNames';
 import {
   ADMIN_SPEEDS, COMMANDS, item, ITEMS, levelAt, MAX_LEVEL, MAX_SKILL, MAX_TESTERS, PLACE_NAMES, SKILLS, xpAt,
@@ -120,7 +121,8 @@ export class Admin {
 
   private enter(c: Character) {
     if (!this.seen || !this.here.has(c)) return;
-    this.sim.command(c, this.seen.def.command.slice(1) as CommandName);
+    const command = parseCommand(this.seen.def.command);
+    if (command) this.sim.command(c, command);
     // After a contest they go back to their own ideas.
     if (this.seen.def.kind === 'contest') c.ordered = false;
   }
