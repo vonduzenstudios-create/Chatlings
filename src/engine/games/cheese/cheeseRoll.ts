@@ -4,7 +4,7 @@ import { byHill, HILL, hillAt, hillHeight, LANDING, onHill, steepness } from '..
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
-import type { Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
+import type { Climax, Game, GameHost, GameResult, GameRules, GameSpot, Meeting, Player } from '../game';
 import { REST_AT, rolled, TOPPLES, WHEEL, wheelAt, type Leg, type WheelAt } from './wheel';
 
 /**
@@ -45,6 +45,8 @@ const AHEAD: [s: number, ahead: number][] = [[0, 6], [22, 5], [34, -9], [79, -9]
 const SLOWEST = [2.3, 3],  STEEPER = 2, FASTEST = 9.4;
 /** And at least this much for the last metres, where it gets level: it has to be lying there when the winner wants to climb onto it. */
 const LAST = 4.2;
+/** So many metres before the finish the main camera stays for the end. */
+const STRETCH = 36;
 /** Seconds from one swerve to the next, how far to the side those go, and how long ahead each is planned. */
 const SWERVE = 2.1, SWINGS: [number, number] = [2.5, 6], PLANNED = 1.2;
 /** The result stands once three are home, or this long after the first. */
@@ -191,6 +193,14 @@ export class CheeseRoll implements Game {
   }
 
   get left() { return this.runners.length - this.home.length; }
+
+  /** The last stretch, until the medals are decided. */
+  get climax(): Climax | null {
+    if (this.result) return null;
+    const [a, ...rest] = this.order.filter((r) => r.task !== 'home' && r.task !== 'wait'), toGo = HILL.finish - (a?.s ?? 0), close = a ? [a, ...rest.slice(0, 3).filter((r) => a.s - r.s < 12)] : [];
+    if (this.wonAt !== null) return { ids: [this.home[0], ...close].map((r) => r.c.id), within: 0 };
+    return a && toGo < STRETCH ? { ids: close.map((r) => r.c.id), within: toGo / FASTEST } : null;
+  }
 
   // --- The cheese ---------------------------------------------------------
 

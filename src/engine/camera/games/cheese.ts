@@ -218,6 +218,12 @@ export function finish(g: GameStatus, s: Surroundings): Rig {
   };
 }
 
+/** Who is in front, and how far they still have to go. */
+const leads = (s: Surroundings) => (now: GameStatus) => {
+  const { front: [first], lead, wonAt } = factsOf(now), { name } = s.people[first], left = Math.round(HILL.finish - lead);
+  return wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;
+};
+
 type WideShot = 'below' | 'top' | 'side' | 'drone' | 'after' | 'bowl' | 'finish';
 export const WIDE: Record<WideShot, (g: GameStatus, s: Surroundings) => Rig> = { below: fromBelow, top: fromTheTop, side: fromTheSide, drone, after, bowl, finish };
 /**
@@ -356,13 +362,11 @@ export const cheeseCamera: GameCamera = {
     const id = (lastWide = news?.kind === 'chased' ? 'drone' : news?.kind === 'sprint' ? 'finish' : (open.find(([, n]) => (luck -= n) < 0) ?? open[0])[0]);
     return {
       rig: WIDE[id](g, s), seconds: 8 + s.random() * 1.5, place: HILL.name, tagRange: 60,
-      caption: (now) => {
-        const [first] = factsOf(now).front;
-        const { name } = s.people[first], left = Math.round(HILL.finish - factsOf(now).lead);
-        return factsOf(now).wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;
-      },
+      caption: leads(s),
     };
   },
+
+  climax: (_c, g, s) => ({ place: HILL.name, rig: finish(g, s), caption: leads(s) }),
 
   spot(spot, g, s) {
     const [id] = spot.subjects, side = s.random() < 0.6 ? -1 : 1;
