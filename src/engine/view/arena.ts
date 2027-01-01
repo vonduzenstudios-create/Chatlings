@@ -89,7 +89,7 @@ export class ArenaView {
     this.beamMesh.renderOrder = 2;
   }
 
-  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg) {
+  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg, taller: (id: number) => number) {
     if (battle) this.ground = venueOf(battle.venue).grounds;
     const ship = airshipAt(airship, time);
     // A gentle rise and fall, and a slow roll of its nose.
@@ -97,7 +97,7 @@ export class ArenaView {
     this.carry(dt, time, people, ship);
     this.missiles.update(time, people);
     // Also for street games and fights at sea, against people who don't live here.
-    this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
+    this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people, taller);
     this.layOut(time, battle?.supplies ?? []);
     this.shine(dt, time, people, battle?.star ?? null);
     this.draw(time, battle);

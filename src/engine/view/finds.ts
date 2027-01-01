@@ -52,7 +52,7 @@ export class Finds {
     if (s) s.since = time;
   }
 
-  update(time: number, people: readonly Person[], eyes: readonly THREE.Vector3[]) {
+  update(time: number, people: readonly Person[], eyes: readonly THREE.Vector3[], taller: (id: number) => number) {
     for (const [id, s] of this.shown) if (people[id].show?.at !== s.show.at || time >= s.show.until || !people[id].visible) this.putAway(id, people[id], time);
     for (const p of people) {
       const { show } = p;
@@ -63,15 +63,15 @@ export class Finds {
         if (!eyes.some((e) => Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) < TOO_FAR)) continue;
         this.shown.set(p.id, (s = { exhibit: this.take(show.item), show, since: Math.max(show.at, this.revealed.get(p.id) ?? 0) }));
       }
-      this.pose(s.exhibit, p, show, time, time - s.since);
+      this.pose(s.exhibit, p, show, time, time - s.since, taller(p.id));
     }
   }
 
-  private pose({ object, item3d, paints, halo, item }: Exhibit, p: Person, show: ShowOff, time: number, age: number) {
+  private pose({ object, item3d, paints, halo, item }: Exhibit, p: Person, show: ShowOff, time: number, age: number, taller: number) {
     const { slot } = ITEMS[item];
     const up = overshoot(Math.min(1, Math.max(0, age / RISE)));
     const down = smooth(1 - (show.until - time) / COME_DOWN);
-    const height = THREE.MathUtils.lerp(1.1 + (FLOATS_AT - 1.1) * up + Math.sin(time * 2.1) * 0.045, WORN_AT[slot], down);
+    const height = THREE.MathUtils.lerp(1.1 + (FLOATS_AT + taller - 1.1) * up + Math.sin(time * 2.1) * 0.045, WORN_AT[slot] * (1 + taller / 1.7), down);
     object.position.set(p.x, p.y + height, p.z);
     item3d.scale.setScalar(Math.max(0.01, Math.min(1, up) * (1 - down * 0.75)));
     // Best side first, with a quick spin on the way up.

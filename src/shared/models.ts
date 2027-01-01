@@ -207,6 +207,8 @@ export interface Crowd {
    * Looping clips start anywhere, so that crowds don't move in step. Pass `from`, in seconds, when the timing matters.
    */
   play(i: number, clip: Clip, options?: { fade?: number; speed?: number; from?: number }): void;
+  /** How much higher than on an ordinary body the top of their head is just now, in metres. Below 0 for short people. */
+  taller(i: number): number;
   /** The clip someone is in, and how many seconds they have played of it. Looping clips keep counting. For sounds. */
   playing(i: number): { clip: Clip; time: number } | null;
   /** Flashes someone white, 0 to 1, as when a blow lands. */

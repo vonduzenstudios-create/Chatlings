@@ -15,7 +15,7 @@ import { NO_CLEARING } from './clearing';
 import { cutFor, seat } from './fit';
 import { HEADS, withFeatures, type HeadId } from './looks';
 import { motion, type Track } from './motion';
-import { heightOn, ORDINARY, physiqueOf, type Physique } from './physique';
+import { heightOn, ORDINARY, physiqueOf, taller, type Physique } from './physique';
 import { PACKS } from './packs';
 import { B } from './rig';
 import { HAND_TOOLS, PLAIN, PUT_AWAY, SHAPES } from './wardrobe';
@@ -138,6 +138,8 @@ interface Person {
   outfit: Outfit;
   /** How far they are off the ground just now, for the box under them. */
   raised: number;
+  /** How much higher than usual the top of their head is just now. */
+  taller: number;
   visible: boolean;
   clip: AnyClip;
   track: Track;
@@ -232,7 +234,7 @@ export class PeopleCrowd implements Crowd {
     this.setStain(i, 0);
     // Everybody starts somewhere else in the animation, so crowds never move in step.
     const start = ((i * 0.618034) % 1) * CLIPS.idle.seconds;
-    this.people[i] = { outfit: this.dress(i, look), raised: 0, visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldClip: 'idle', oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
+    this.people[i] = { outfit: this.dress(i, look), raised: 0, taller: 0, visible: true, clip: 'idle', track: this.tracks.idle, time: start, speed: 1, oldRow: 0, old: null, oldClip: 'idle', oldTime: 0, oldSpeed: 1, fade: 0, fadeLeft: 0 };
     this.place.set(i, 0, 0, 0, 0, 0);
     return i;
   }
@@ -363,6 +365,8 @@ export class PeopleCrowd implements Crowd {
     p.time = o.from ?? (p.track.once ? 0 : ((i * 0.618034) % 1) * p.track.seconds);
   }
 
+  taller(i: number): number { return this.people[i]?.taller ?? 0; }
+
   playing(i: number): { clip: Clip; time: number } | null {
     const p = this.people[i];
     return p ? { clip: p.clip === 'doze' ? 'sleep' : p.clip, time: p.time } : null;
@@ -385,6 +389,7 @@ export class PeopleCrowd implements Crowd {
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i];
       if (!p) continue;
+      let { hips } = p.track;
       const { size } = p.outfit, now = settle(size, p.clip, p.track, p.time), hurry = CLIPS[p.clip].strides ? size.legs ** -0.6 : 1;
       p.time += dt * p.speed * hurry;
       const o = this.place.offset(i, 1);
@@ -398,7 +403,9 @@ export class PeopleCrowd implements Crowd {
         const before = settle(size, p.oldClip, p.old, p.oldTime);
         now.legs += (before.legs - now.legs) * d[o + 2];
         now.up += (before.up - now.up) * d[o + 2];
+        hips += (p.old.hips - hips) * d[o + 2];
       } else d[o + 2] = 0;
+      p.taller = taller({ legs: now.legs, upper: size.upper, head: size.head }, { hips, up: now.up });
       d[o + 3] = now.legs;
       d[this.place.offset(i, 3) + 3] = p.raised = now.up;
       this.place.touch(i);

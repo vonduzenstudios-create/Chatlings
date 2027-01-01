@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { SLOTS, type Clip, type FigureLook } from '../../../src/shared';
 import { createFigure, type Figure } from '../../../src/models/figure';
+import { physiqueOf, taller } from '../../../src/models/people/physique';
 import { onArrival } from '../../../src/models/fine/shelf';
 import { quickTiles } from '../../../src/models/fine/tiles';
 
@@ -56,6 +57,8 @@ export class Stage {
   private hopStarted = -1;
   /** From the whole figure (0) to the face (1). */
   private near = 0;
+  /** How much taller than most they are. The camera goes along with it. */
+  private extra = 0;
   private onScreen = true;
   private stillTime = 0;
   private frame = 0;
@@ -77,7 +80,7 @@ export class Stage {
     this.sun.position.set(-3.5, 7, 5);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sun.shadow.camera, { left: -3, right: 3, top: 5, bottom: -2, near: 1, far: 18 });
+    Object.assign(this.sun.shadow.camera, { left: -3, right: 3, top: 5.6, bottom: -2, near: 1, far: 18 });
     this.sun.shadow.normalBias = 0.03;
     // Lights the face under a wide brim.
     const fill = new DirectionalLight('#ffffff', 0.8);
@@ -130,6 +133,8 @@ export class Stage {
       this.figure = createFigure(look.appearance, look.gear);
       this.figure.object.scale.setScalar(SCALE);
       this.scene.add(this.figure.object);
+      this.extra = this.extraOf(look);
+      this.aim();
       this.figure.carry(look.tool);
       this.figure.load(look.pack);
       this.setNight(look.asleep);
@@ -193,9 +198,12 @@ export class Stage {
     this.draw(performance.now());
   }
 
+  private extraOf(look: Look): number { return SCALE * taller(physiqueOf(look.appearance)); }
+
   private aim(): void {
     const between = (part: keyof typeof WHOLE) => WHOLE[part] + (HEAD[part] - WHOLE[part]) * this.near;
-    const [tall, wide, middle] = [between('tall'), between('wide'), between('middle')];
+    // A face is always as large. Short people look short in the whole picture, and it makes room for tall ones.
+    const more = Math.max(0, this.extra) * (1 - this.near), tall = between('tall') + more, wide = between('wide'), middle = between('middle') + more / 2 + this.extra * this.near;
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
     const distance = Math.max(tall / 2 / half, wide / 2 / (half * this.camera.aspect));
     this.camera.position.set(0, middle + distance * 0.14, distance);
@@ -224,7 +232,11 @@ export class Stage {
       this.turn += this.spin;
       this.spin = this.still.matches ? 0 : this.spin * Math.exp(-5 * elapsed);
     }
-    const near = this.look?.close ? 1 : 0;
+    const near = this.look?.close ? 1 : 0, extra = this.look ? this.extraOf(this.look) : 0;
+    if (this.extra !== extra) {
+      this.extra = this.still.matches || Math.abs(extra - this.extra) < 0.002 ? extra : this.extra + (extra - this.extra) * (1 - Math.exp(-8 * elapsed));
+      this.aim();
+    }
     if (this.near !== near) {
       this.near = this.still.matches || Math.abs(near - this.near) < 0.002 ? near : this.near + (near - this.near) * (1 - Math.exp(-8 * elapsed));
       this.aim();

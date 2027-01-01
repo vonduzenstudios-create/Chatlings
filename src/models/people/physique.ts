@@ -42,8 +42,14 @@ export function physiqueOf({ height, build, body }: Pick<Appearance, 'height' | 
 /** Where a point of the ordinary body at this height ends up, with the hips of the ordinary body at `hips`. */
 export const heightOn = ({ legs, upper }: Pick<Physique, 'legs' | 'upper'>, y: number, hips = HIP_Y) => legs * Math.min(y, hips) + upper * Math.max(0, y - hips);
 
-/** How much higher than usual the top of their head is, in metres. Below 0 for short people. For whatever floats over people and whoever films them. */
-export function extraHeight(a: Pick<Appearance, 'height' | 'build' | 'body'>): number {
-  const p = physiqueOf(a), neck = joint(B.head)[1], crown = HEAD_Y + 0.3;
-  return heightOn(p, neck) + p.head * (crown - neck) - crown;
+/** The top of an ordinary head. */
+const CROWN = HEAD_Y + 0.3;
+
+/**
+ * How much higher than on an ordinary body a point of the head is, in metres, and below 0 for short people. For whatever floats over people
+ * and whoever films them. `hips` is how high the hips of the ordinary body are just then, and `up` how far off the ground they are.
+ */
+export function taller({ legs, upper, head }: Pick<Physique, 'legs' | 'upper' | 'head'>, { at = CROWN, hips = HIP_Y, up = 0 } = {}): number {
+  const neck = joint(B.head)[1];
+  return up + (legs - 1) * hips + (upper - 1) * (neck - HIP_Y) + (head - 1) * (at - neck);
 }
