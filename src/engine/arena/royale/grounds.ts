@@ -124,7 +124,7 @@ const SUMMIT: readonly Spot[] = (() => {
 })();
 /** Open places away from the mountain, all over the island, for the other battles. */
 const ELSEWHERE: readonly Spot[] = HAUNTS.filter((h) => gap(h, MOUNTAIN) > 72 && openness({ ...h, r: 12 }) > 0.8 && openness({ ...h, r: 25 }) > 0.45);
-/** Where the storm closes in on, for a battle on this field. With only a few people the field has no such place, and it is always the summit. */
+/** Where the storm closes in on, for a battle on this field. With only a few people the field hardly has any such place, and it is nearly always the summit. */
 export function royaleHeart(random: Rng, field: Circle): Spot {
   const others = random() < ON_THE_HILL ? [] : ELSEWHERE.filter((h) => gap(h, field) < field.r * 0.8), list = others.length ? others : SUMMIT;
   return list[Math.floor(random() * list.length)];

@@ -121,7 +121,7 @@ describe('Last Laugh Island', () => {
         if (gap(last, summit) < 15 && royaleHeight(last.x, last.z) > 45) hill++;
       }
       expect(hill, `${n} players`).toBeGreaterThan(65);
-      // Around a small crowd there is nothing else large enough.
+      // Around a small crowd there is hardly anything else large enough.
       if (n > 50) expect(hill, `${n} players`).toBeLessThan(97);
     }
   });
