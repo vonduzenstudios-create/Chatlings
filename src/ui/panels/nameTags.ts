@@ -49,7 +49,7 @@ export class NameTags {
     for (const v of ranked) {
       const isNew = !this.tags.has(v.id);
       const tag = this.tags.get(v.id) ?? this.create(v);
-      if (tag.badge.show(v.level)) tag.w = tag.node.offsetWidth;
+      tag.badge.show(v.level, v.faith);
       const x = Math.min(W - tag.w - GAP, Math.max(GAP, v.x * W - tag.w / 2));
       const base = v.y * H - tag.h;
       const lift = findLift({ x, y: base, w: tag.w, h: tag.h }, placed);
@@ -74,14 +74,8 @@ export class NameTags {
 
   private create(v: NameTag): Tag {
     const node = el('div', v.player ? 'tag is-player' : 'tag');
-    const badge = new LevelBadge(v.level);
-    node.append(badge.node);
-    if (v.player && v.color) {
-      const dot = el('span', 'tag-dot');
-      dot.style.backgroundColor = v.color;
-      node.append(dot);
-    }
-    node.append(el('span', 'tag-name', v.name));
+    const badge = new LevelBadge(v.level, v.faith);
+    node.append(badge.node, el('span', 'tag-name', v.name));
     this.root.append(node);
     const tag = { node, badge, w: node.offsetWidth, h: node.offsetHeight, lift: 0 };
     this.tags.set(v.id, tag);

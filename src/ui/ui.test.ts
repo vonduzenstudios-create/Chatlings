@@ -94,7 +94,7 @@ describe('the caption', () => {
 });
 
 describe('second camera label', () => {
-  const tag = (name: string, player: boolean): NameTag => ({ id: 1, name, player, color: null, level: 1, x: 0, y: 0 });
+  const tag = (name: string, player: boolean): NameTag => ({ id: 1, name, player, level: 1, faith: null, x: 0, y: 0 });
 
   it('names players before residents', () => {
     const camera = { shot: 1, place: 'The pier', caption: '', tags: [tag('Ada', false), tag('Jorm', true), tag('Ana', true)] };
@@ -153,7 +153,7 @@ describe('the prizes on the events panel', () => {
 });
 
 describe('the words across a street fight', () => {
-  const fighter = (name: string) => ({ name, player: true, color: null, health: 1, level: 1, style: 'box' as const, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
+  const fighter = (name: string) => ({ name, player: true, health: 1, level: 1, faith: null, style: 'box' as const, selfDefense: 0, toughness: 0, won: 0, lost: 0 });
   const b: BrawlState = { id: 1, phase: 'face-off', left: null, about: 'the last bun', fighters: [fighter('Jorm'), fighter('Ana')], winner: null, taken: 0, mobs: null };
 
   it('says what it is about, then calls the fight, the knockout and the winner', () => {
