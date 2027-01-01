@@ -300,8 +300,10 @@ export const BEAST_CAMERA: GameCamera = {
           rig: shaking(s, glide({ eye: V(26, 7, 39), at: V(1, 2, 53) }, { eye: V(21, 7.5, 41), at: V(0, 3.4, 57) }, 52, CHARGE)), place,
           caption: () => 'Everybody is running at the beast', title: () => ({ text: 'Defend the town', note: 'Stop it before it reaches the monument' }),
         };
-      case 'beast-stand':
-        return { rig: fromTheSquare(s, STAND, true), place: 'Town square', caption: () => 'The beast is almost at the monument', title: () => ({ text: 'The last stand', note: `${toGo(s)} metres from the monument` }) };
+      case 'beast-stand': {
+        const title = { text: 'The last stand', note: `${toGo(s)} metres from the monument` };
+        return { rig: fromTheSquare(s, STAND, true), place: 'Town square', caption: () => 'The beast is almost at the monument', title: () => title };
+      }
       case 'beast-falls':
         return {
           rig: fromTheSide(s, { away: 25, height: 4, ahead: 15, fov: 50, look: 6, push: 0.03 }), place: 'The road from the beach', caption: () => 'The beast is going down',

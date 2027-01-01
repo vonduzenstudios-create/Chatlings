@@ -60,12 +60,16 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 - **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
 - OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
 
+## Large titles
+
+The coral band over the main camera. Every title goes through `Banner` in `src/engine/camera/banner.ts`, which leaves each one up until it can have been read (`readingTime`) and makes the next wait for that, but never longer than 1.5 seconds. Only countdowns change at once. A game's small stories, such as who slipped, are dropped when they would come right after another title or more than 3 seconds late (`CLIMAX`, `STILL_NEWS` in `director.ts`), and medals get none once the results have left the screen. The caption box still tells of them. `src/ui/panels/title.ts` picks the size of the letters so that all of the words fit. Keep titles short all the same: about four words, and a note of up to eight.
+
 ## Games
 
 A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
-2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
+2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once, but below a score of 90 only if there has been no other title for 10 seconds.
 3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".

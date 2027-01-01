@@ -241,7 +241,7 @@ export const PULL_CAMERA: GameCamera = {
       case 'drag': {
         const { loser } = facts.drag!, way = out(loser), far = 1 + plan.lanes * 0.13;
         return {
-          ...own, caption: () => `${SIDES[loser].name} is going over the edge`, title: () => ({ text: 'Over the edge!', note: facts.wins[1 - loser] ? `This one costs ${SIDES[loser].name} everybody` : `This one costs ${SIDES[loser].name} the front rows` }),
+          ...own, caption: () => `${SIDES[loser].name} is going over the edge`, title: () => ({ text: 'Over the edge!', note: `${SIDES[loser].name} loses ${facts.wins[1 - loser] ? 'everybody' : 'the front rows'}` }),
           rig: {
             move(t, _dt, o) {
               const k = ease((t - 1.1) / 2.6);
