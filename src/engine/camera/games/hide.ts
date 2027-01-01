@@ -4,6 +4,7 @@ import { andOthers, COUNTS_AT, type HideFacts } from '../../games/hide/hide';
 import { byMonument } from '../../sim/square';
 import { clearView, FOUNTAIN } from '../../sim/world';
 import { aboveGround, bestAngle, glide, openAir, orbit, Tracker, type Rig, type Surroundings } from '../rigs';
+import { Beside } from '../apart';
 import { Level } from '../steady';
 import type { GameCamera, GamePart } from './index';
 
@@ -73,7 +74,7 @@ export const HIDE_CAMERA: GameCamera = {
 
   spot(spot, _g, s) {
     const [first, second] = spot.subjects.map((id) => s.people[id]);
-    if (spot.kind === 'chase') return chase(s, first.id);
+    if (spot.kind === 'chase') return chase(s, first.id, second?.id);
     if (!LOW.has(spot.kind)) return null;
     const hunter = second && Math.hypot(second.x - first.x, second.z - first.z) < TOGETHER ? second : nearestHunter(s, first.id);
     return (hunter && pastThem(s, first.id, hunter.id)) ?? downLow(s, first.id);
@@ -105,11 +106,20 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
     return openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus) && (s.ground?.inView(f, eye) ?? true);
   });
   if (angle === undefined) return null;
+  const beside = new Beside();
+  let last = angle;
   return {
     move(t, dt, out) {
       track.update(dt);
       other.update(dt);
-      at(angle, 4.6 - Math.min(0.5, t * 0.07));
+      // The hunter walks about, so it goes round to where both can be seen, unless something stands there.
+      const r = 4.6 - Math.min(0.5, t * 0.07), to = beside.from(angle, h, f, dt) - last;
+      // After something that stood in the way it catches up, without a jump.
+      const next = last + Math.max(-ROUND * dt, Math.min(ROUND * dt, to));
+      at(next, r);
+      focus.copy(f).setY(f.y - 0.5);
+      if (openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus)) last = next;
+      at(last, r);
       out.eye.copy(eye);
       aboveGround(out.eye, 0.5);
       // Mostly at the one who hides, and a little towards whoever is coming.
@@ -140,23 +150,34 @@ function downLow(s: Surroundings, id: number): Rig | null {
   return null;
 }
 
+/** How fast a camera goes round the two at most, in radians a second. */
+const ROUND = 1;
+
 /** In front of whoever runs, flying backwards, with the hunter behind them. Where something is in the way it rises, and it stays up there. */
-function chase(s: Surroundings, id: number): Rig {
-  const track = new Tracker(s, [id], 0.55), side = s.random() < 0.5 ? 0.5 : -0.5, AWAY = 7.5, LOWEST = 2.4, HIGHEST = 9;
+function chase(s: Surroundings, id: number, hunter?: number): Rig {
+  const track = new Tracker(s, [id], 0.55), after = hunter === undefined ? null : new Tracker(s, [hunter], 0.7), side = s.random() < 0.5 ? 0.5 : -0.5, AWAY = 7.5, LOWEST = 2.4, HIGHEST = 9;
   let facing = s.people[id].yaw, up: Level | null = null, need = LOWEST;
+  // The hunter isn't always straight behind, and both belong in the picture.
+  const both = () => { const h = after?.point, f = track.point, d = h ? Math.hypot(f.x - h.x, f.z - h.z) : 99; return h && d > 1.2 && d < TOGETHER ? { a: Math.atan2(f.x - h.x, f.z - h.z), d, h } : null; };
+  let from = both()?.a ?? facing;
   return {
     move(_t, dt, out) {
       const f = track.update(dt), { yaw } = s.people[id];
+      after?.update(dt);
       facing += Math.atan2(Math.sin(yaw - facing), Math.cos(yaw - facing)) * (1 - Math.exp(-dt / 1.2));
+      const two = both(), turn = (two?.a ?? facing) - from;
+      // No faster than that, or the picture is a blur when they turn back or the hunter drops out of it.
+      from += Math.max(-ROUND * dt, Math.min(ROUND * dt, Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / 1.1))));
       // Looks a second ahead as well, so that it is up there in time.
       for (const on of [0, 4, 8, 12]) {
         const x = f.x + Math.sin(facing) * on, z = f.z + Math.cos(facing) * on, aim = { x, y: f.y, z };
-        for (out.eye.set(x + Math.sin(facing + side) * AWAY, f.y + need, z + Math.cos(facing + side) * AWAY); need < HIGHEST && !(openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, aim)); out.eye.y = f.y + need) need += 1;
+        for (out.eye.set(x + Math.sin(from + side) * AWAY, f.y + need, z + Math.cos(from + side) * AWAY); need < HIGHEST && !(openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, aim)); out.eye.y = f.y + need) need += 1;
       }
       up ??= new Level(need, 0.9);
-      out.eye.set(f.x + Math.sin(facing + side) * AWAY, f.y + up.to(need, dt), f.z + Math.cos(facing + side) * AWAY);
+      out.eye.set(f.x + Math.sin(from + side) * AWAY, f.y + up.to(need, dt), f.z + Math.cos(from + side) * AWAY);
       aboveGround(out.eye);
-      out.at.set(f.x - Math.sin(facing) * 1.5, f.y - 0.3, f.z - Math.cos(facing) * 1.5);
+      const back = two ? Math.min(2.4, two.d * 0.4) : 1.5;
+      out.at.set(f.x - Math.sin(from) * back, f.y - 0.3, f.z - Math.cos(from) * back);
       out.fov = 50;
     },
   };

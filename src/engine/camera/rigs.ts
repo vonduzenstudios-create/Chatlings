@@ -29,6 +29,7 @@ import type { Ground } from '../brawl/ground';
 import { CLINICS, fromHouse } from '../heal/clinics';
 import { groundHeight } from '../view/terrain';
 import { groundBelow } from '../sim/land';
+import { mostHidden, TOO_MUCH } from './apart';
 import { Dolly, Level, Mover } from './steady';
 
 /** Camera moves. A rig is asked once a frame where the camera should be. */
@@ -655,6 +656,7 @@ export function bestAngle(s: Surroundings, ids: number[], radius: number, height
   const eye = new THREE.Vector3();
   const later = new THREE.Vector3(f.x + Math.sin(p.yaw) * p.speed * 4, f.y, f.z + Math.cos(p.yaw) * p.speed * 4);
   const bystanders = s.people.filter((o) => o.visible && !ids.includes(o.id) && Math.hypot(o.x - f.x, o.z - f.z) < radius + 1);
+  const all = ids.map((id) => s.people[id]), line = ids.length === 2 ? Math.atan2(all[1].x - p.x, all[1].z - p.z) : 0;
   let best: number | null = null, bestScore = -Infinity;
   for (let i = 0; i < 20; i++) {
     const a = ((i + s.random()) / 20) * Math.PI * 2;
@@ -666,10 +668,11 @@ export function bestAngle(s: Surroundings, ids: number[], radius: number, height
       return openAir(s.blockers, eye) && seesAll(s, eye, k && p.speed ? [] : ids) && clearView(s.blockers, eye, from) && (!k || !p.speed || overLand(eye, from));
     });
     if (!open) continue;
-    // With a pair, the yaw of the first points at the second, so film across it.
-    const facing = Math.cos(a - p.yaw);
+    // Side on to a pair, and never so that one of them hides another.
+    const facing = Math.cos(a - (ids.length === 2 ? line : p.yaw));
+    const merged = all.length > 1 && !p.speed && [0, 1].some((k) => mostHidden(eye.set(f.x + Math.sin(a + turn * k) * radius, f.y + height, f.z + Math.cos(a + turn * k) * radius), all) > TOO_MUCH) ? 3 : 0;
     const score = (ids.length === 2 ? -Math.abs(facing) : facing) * (opts.face ?? 0.8)
-      - Math.min(2, inFront(bystanders, f, a, radius, height) * 0.7)
+      - Math.min(2, inFront(bystanders, f, a, radius, height) * 0.7) - merged
       + (Math.sin(a) * s.sun.x + Math.cos(a) * s.sun.z) * 0.5 + s.random() * 0.7;
     if (score > bestScore) { bestScore = score; best = a; }
   }
@@ -724,7 +727,7 @@ export function everyone(s: Surroundings, who: () => number[], o: { fov?: number
     const seen = (ids.filter((id) => seesAll(s, eye, [id])).length + (seesAll(s, eye, [ids[0]]) ? 1 : 0)) / (ids.length + 1), [a, b] = ids.map((id) => s.people[id]);
     // Side on to two of them, and otherwise into their faces.
     const facing = ids.length === 2 ? Math.abs(Math.sin(angle - Math.atan2(b.x - a.x, b.z - a.z))) * 0.9 : ids.reduce((sum, id) => sum + Math.cos(angle - s.people[id].yaw), 0) / ids.length * 0.5;
-    return seen * 8 + facing - Math.min(2, inFront(others, at, angle, far, Math.sin(up) * far) * 0.4) - Math.max(0, up - 0.36) * 2.2 + (Math.sin(angle) * s.sun.x + Math.cos(angle) * s.sun.z) * 0.4;
+    return seen * 8 + facing - (mostHidden(eye, ids.map((id) => s.people[id])) > TOO_MUCH ? 3 : 0) - Math.min(2, inFront(others, at, angle, far, Math.sin(up) * far) * 0.4) - Math.max(0, up - 0.36) * 2.2 + (Math.sin(angle) * s.sun.x + Math.cos(angle) * s.sun.z) * 0.4;
   };
   const near = (ids: number[], at: THREE.Vector3) => s.people.filter((p) => p.visible && !ids.includes(p.id) && Math.hypot(p.x - at.x, p.z - at.z) < 45);
   let best = { score: -Infinity, angle: 0, up: 0.5 };
@@ -748,7 +751,7 @@ export function everyone(s: Surroundings, who: () => number[], o: { fov?: number
       if (next.length) last = next;
       const ids = shown(), to = track.to(middleOf(ids, middle), dt);
       best.angle += turn * dt;
-      hidden = t && !last.every((id) => seesAll(s, pose.eye, [id])) ? hidden + dt : 0;
+      hidden = t && (!last.every((id) => seesAll(s, pose.eye, [id])) || mostHidden(pose.eye, last.map((id) => s.people[id])) > TOO_MUCH) ? hidden + dt : 0;
       if (hidden > HIDES && t > checks) {
         checks = t + 1;
         middleOf(last, goal);
