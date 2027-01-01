@@ -154,8 +154,14 @@ it('gives everybody time to read each title in a tug of war, and leaves pauses b
   }
   const stories = shown.filter((t) => t.story);
   expect(stories.length).toBeGreaterThan(0);
-  // The end of a round waits 1.5 seconds for a title that has only just come up (PATIENCE in banner.ts).
-  for (const t of shown) if (!/^\d$/.test(t.text)) expect(t.to - t.from, t.text).toBeGreaterThan(1.4);
+  // Only the end of a round may cut a story short that has just come up, and even that waits 1.5 seconds (PATIENCE in banner.ts).
+  const short = shown.filter((t) => !/^\d$/.test(t.text) && t.to - t.from <= 2);
+  expect(short.length, short.map((t) => t.text).join()).toBeLessThan(2);
+  for (const t of short) {
+    expect(t.story, t.text).toBe(true);
+    expect(t.to - t.from, t.text).toBeGreaterThan(1.4);
+    expect(shown[shown.indexOf(t) + 1].text).toBe('Over the edge!');
+  }
   for (const t of stories) {
     const before = shown[shown.indexOf(t) - 1];
     expect(t.from - before.to, `${before.text}, then ${t.text}`).toBeGreaterThan(9);

@@ -53,14 +53,14 @@ describe('the town race', () => {
   }, 60_000);
 
   it('is open until the end: the lead changes hands', () => {
-    // Somebody may lead one race from the start, so look at a few.
-    let changes = 0;
-    for (const seed of [1, 2, 3, 4]) {
+    // In 2 of 24 races the lead changed only once, in the others 3 to 19 times. So one of four may be dull, but no more.
+    const changes = [1, 2, 3, 4].map((seed) => {
       const { sim, game } = race(8, seed);
       while (!game.result) sim.tick(0.1);
-      changes += game.leadChanges;
-    }
-    expect(changes).toBeGreaterThan(3);
+      return game.leadChanges;
+    });
+    expect(changes.filter((n) => n > 1).length, changes.join()).toBeGreaterThanOrEqual(3);
+    expect(changes.reduce((a, b) => a + b), changes.join()).toBeGreaterThan(12);
   }, 60_000);
 
   it('makes people who are training step aside, and lets them go on afterwards', () => {
