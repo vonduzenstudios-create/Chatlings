@@ -150,7 +150,7 @@ export class PeopleCrowd implements Crowd {
   /** `finest` is the most detail that anybody is drawn with. */
   constructor(private finest: Level = 0) {
     this.object.name = 'crowd';
-    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture }, uClear: { value: new THREE.Vector4() }, uClearTo: { value: 0 } };
+    this.uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, tMove: this.place.uniform, tLook: this.look.uniform, tBones: { value: motion().texture }, uClear: { value: new THREE.Vector4() }, uClearTo: { value: 0 }, uSplat: { value: 0 } };
     this.materials = fineMaterials('people', this.uniforms);
     this.farMaterials = makeMaterials('people', this.uniforms, true);
     this.place.set(NOBODY, 0, 0, -5000, 0, 0);
@@ -230,7 +230,10 @@ export class PeopleCrowd implements Crowd {
   /** Changes how much of someone has come apart, 0 to 1. It shares a number with the flash, which stops at 1. */
   setGone(i: number, share: number) { this.setFlash(i, share > 0 ? GONE + Math.min(1, share) : 0); }
 
-  /** Changes how much tomato is on someone, 0 to 1. */
+  /** What everybody's stains are made of: 0 is tomato, 1 water and 2 snow. */
+  setSplat(kind: number) { this.uniforms.uSplat!.value = kind; }
+
+  /** Changes how much tomato, water or snow is on someone, 0 to 1. */
   setStain(i: number, stain: number) {
     // On a ride this number says how they are tilted, see setTransform.
     const at = this.place.offset(i, 2) + 3;

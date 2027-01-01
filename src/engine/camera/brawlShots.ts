@@ -76,6 +76,9 @@ const MOB_LOOKS: Record<BrawlPart, Look[]> = {
   'brawl-over': [[12, -8], [-12, 8], [0, 0]].map(([from, to]) => ({ turn: [from, to], away: [5.2, 4.4], up: [0.9, 1.15], at: 0.8, fov: 40, seconds: BRAWL_TIMING.over })),
 };
 
+/** Over whatever stands right beside them, such as a train. */
+const FROM_ABOVE: Look = { turn: [-10, 10], away: [4.2, 3.8], up: [9.5, 9], at: 0.7, fov: 42, seconds: 5 };
+
 /** The order in which a fight is shown. It keeps coming back to the side view. */
 const RUNNING_ORDER: BrawlPart[] = ['brawl-side', 'brawl-ring', 'brawl-side', 'brawl-close', 'brawl-side', 'brawl-low'];
 
@@ -98,8 +101,10 @@ export function brawlRig(part: BrawlPart, s: Surroundings, ground: Ground, b: Br
   const at = new THREE.Vector3(), goal = new THREE.Vector3();
   const centre = (l: Look) => (part === 'brawl-intro' ? goal.set(b.x, b.y + l.at, b.z) : middle(goal, l));
   const looks = all[part].filter((l) => isClear(s, ground, b, l, centre(l)));
-  // The site was picked for its view from straight ahead, so the side view always works.
-  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : all['brawl-side'][0];
+  // The site was picked for its view from straight ahead, so the side view always works, unless a train comes in or a bus has stopped there
+  // since. Then the camera looks over it. Cars that only drive past are no reason to.
+  const [side] = all['brawl-side'], stays = { ...s, blockers: s.blockers.filter((o) => !o.brief) };
+  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : isOpen(stays, b, side, centre(side)) || !isOpen(stays, b, FROM_ABOVE, centre(FROM_ABOVE)) ? side : FROM_ABOVE;
   const home = new THREE.Vector3(b.x, b.y + look.at, b.z);
   middle(at, look);
   return {
@@ -125,6 +130,12 @@ function place(b: BrawlStatus, l: Look, t: number, at: THREE.Vector3, out: Pose)
   out.at.copy(at);
   out.at.y += UNDER_THE_BARS;
   out.fov = l.fov;
+}
+
+/** Can the middle of it be seen past walls and trains? */
+function isOpen(s: Surroundings, b: BrawlStatus, l: Look, at: THREE.Vector3): boolean {
+  const out: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 0 };
+  return [0, 1].every((t) => { place(b, l, t, at, out); return openAir(s.blockers, out.eye, 0.3) && clearView(s.blockers, out.eye, at); });
 }
 
 /** Is there a clear view of all of a fight around `at` for the whole of a shot? */

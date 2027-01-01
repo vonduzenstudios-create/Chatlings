@@ -186,7 +186,7 @@ export class Sim {
   readonly characters: Character[] = [];
   readonly byUser = new Map<string, Character>();
   readonly ticker = new Ticker();
-  readonly schedule = new Schedule();
+  readonly schedule = new Schedule((time) => seasonAt(Math.max(0, time - this.opened)));
   readonly arena: Arena;
   readonly brawls: Brawls;
   readonly kitchen: Kitchen;
