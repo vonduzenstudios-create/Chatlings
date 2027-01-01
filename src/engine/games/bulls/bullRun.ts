@@ -2,6 +2,7 @@ import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { ALLEY, BULL, bullAt, BULLS, comeToRest, FENCE, HALF, herdAt, herdOf, LOOP, onRoute, PEN, planRun, RING_GATE, routeAt, when, type Charge, type Leg } from './herd';
@@ -28,8 +29,8 @@ const LAST = 3, EARLY = 1.5;
 const CHARGE: [number, number] = [1.7, 2.3];
 /** Seconds between two charges in the ring. */
 const IN_THE_RING: [number, number] = [3.4, 4.6];
-/** Somebody with all of Running and Luck wins about this many times as often as somebody with none of either, in a crowd of any size. */
-const SKILLED = 1.5;
+/** What skills are worth at 1000, see `knack`: so much less likely to be the next one out. */
+const SPARED = 0.92;
 const GRAVITY = 13;
 /** Seconds that somebody who is out stays to look on, before they go back to their own life. */
 const LOOKS_ON = 9;
@@ -49,8 +50,7 @@ export interface Runner {
   /** 0 is right in front of the horns, 1 at the head of the crowd, and where they mean to be soon. */
   nerve: number; next: number; thinksAt: number;
   beat: number;
-  /** Half their Running and half their Luck, from 0 to 1. */
-  skilled: number;
+  knack: number;
   /** A bull has them in its sights, and gets there at this time. */
   doom: { at: number; bull: number } | null;
   /** Out since when, and how. */
@@ -145,13 +145,12 @@ export class BullRun implements Game {
 
   add(p: Player) {
     const { random } = this.host, at = routeAt(p.meet.x, p.meet.z)!;
-    const skill = (name: 'Running' | 'Luck') => this.host.skill(p.c, name) / 1000;
     p.held = null;
     p.inTown = false;
     p.doing = 'waiting for the bulls';
     const r: Runner = {
       p, c: p.c, s: at.s, u: at.u, v: 0, w: 0, air: 0, rise: 0, task: 'wait', until: 0, nerve: 0.5, next: random(), thinksAt: 0, beat: random() * 100,
-      skilled: (skill('Running') + skill('Luck')) / 2, doom: null, out: null, lamp: null, bumpedAt: -Infinity, gone: false,
+      knack: knack(this.host, p.c, 'bulls'), doom: null, out: null, lamp: null, bumpedAt: -Infinity, gone: false,
     };
     // They start where they stand.
     r.nerve = clamp((r.s - PEN.gate - NEAREST) / this.crowd(Math.max(14, this.runners.length)), 0, 1);
@@ -275,9 +274,7 @@ export class BullRun implements Game {
   }
 
   private draw(from: Runner[], more: (r: Runner) => number): Runner {
-    // A small edge at every draw adds up, and a big crowd has more draws.
-    const edge = Math.log(SKILLED) / Math.log(Math.max(6, this.runners.length));
-    const weights = from.map((r) => (1 - edge * r.skilled) * more(r) + 1e-9);
+    const weights = from.map((r) => (1 - SPARED * r.knack) * more(r) + 1e-9);
     let left = this.host.random() * weights.reduce((a, b) => a + b, 0);
     return from[weights.findIndex((w) => (left -= w) <= 0)] ?? from[from.length - 1];
   }

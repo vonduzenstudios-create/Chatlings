@@ -4,6 +4,7 @@ import { SWING } from '../../arena/battle';
 import { fistsOf, MOVES, nextMove } from '../../fight/moves';
 import { SHOTS } from '../../arena/weapons';
 import { between, pickWeighted, shuffled } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { landsCharge, summonToCharge, THROW_TAKES } from '../../taming/summons';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
@@ -30,8 +31,8 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
 export const expected = (n: number) => Math.max(220, 342 - 22 * Math.log(Math.max(2, n)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
 const TOUGH = [0.86, 1.12] as const;
-/** What the best fighter there could be does on top of what a beginner does. */
-const SKILLED = 0.3;
+/** What skills are worth at 1000, see `knack`: so much more harm on top of what a beginner does. */
+const SKILLED = 2;
 const BLOW = 10;
 /** From its back, people can reach the soft spots. */
 const RIDER = 2.2;
@@ -466,8 +467,7 @@ export class BeastAttack implements Game {
   private face(d: Defender, x: number, z: number, dt: number) { d.p.c.heading = turnTo(d.p.c.heading, Math.atan2(x - d.p.c.x, z - d.p.c.z), dt * 8); }
 
   private skill(d: Defender) {
-    const { host } = this;
-    return 1 + (SKILLED * SKILLS.reduce((n, s) => n + host.skill(d.p.c, s), 0)) / (SKILLS.length * MAX_SKILL);
+    return 1 + SKILLED * knack(this.host, d.p.c, 'beast');
   }
 
   private act(d: Defender, b: Placed, dt: number) {

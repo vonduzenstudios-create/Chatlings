@@ -98,6 +98,8 @@ export interface OpenEvent {
   /** Everyone who was there and did something while it was on. They all get a prize. The arena keeps its own count. */
   there: Set<number>;
   scores: Map<number, number>;
+  /** In a contest: how good a day somebody has, which multiplies what they get done. Drawn when they begin. */
+  days: Map<number, number>;
 }
 
 export class Schedule {
@@ -154,7 +156,7 @@ export class Schedule {
     }
     if (!this.open && (!this.held || this.upcoming[0] === this.forced) && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map() };
+      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map(), days: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {

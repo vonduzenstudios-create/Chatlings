@@ -2,7 +2,7 @@ import { MOBS, PRIORITY, type GameEvent, type Skill } from '../../shared';
 import { type Fists, fistsOf, type FistPose, greetingOf, guardOf, hurtBy, type Move, type MoveId, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
 import { isTester, type Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
-import { winChance } from '../sim/skills';
+import { knack } from '../sim/skills';
 import { callBack } from '../taming/summons';
 import { turnTo } from '../sim/turn';
 import type { Blocker, World } from '../sim/world';
@@ -54,6 +54,8 @@ const LYING_ROOM = 1.15;
 const LYING_BACK = 0.75;
 
 const HEALTH = 100;
+/** What 1000 in the skills of a street fight is worth against a beginner, see `knack`: so much more chance to hit, and so many times as hard a blow. The same the other way round. */
+const EDGE = 0.1, HARDER = 1.3;
 /** Distance between the two on guard. A blow says itself how near they have to be. */
 const APART = 1.55;
 /** Seconds that an ordinary blow takes with the pause after it, and that pause. */
@@ -411,13 +413,14 @@ export class Brawls {
     b.apart += (next.move!.near - b.apart) * Math.min(1, dt / Math.max(dt, next.landsAt - 0.05 - time));
   }
 
-  private oddsOf(b: Brawl, f: Fighter) { return winChance(this.host.skill(f.role.c, 'Self-defense'), this.host.skill(this.against(b, f).role.c, 'Self-defense')); }
+  /** How much better one of them is than the other, from -1 to 1. */
+  private better(b: Brawl, f: Fighter) { return knack(this.host, f.role.c, 'brawl') - knack(this.host, this.against(b, f).role.c, 'brawl'); }
 
   /** A moment before a blow lands the other one sees it, and may still keep it off. */
   private foresee(b: Brawl, f: Fighter, time: number) {
     const { random } = this.host, o = this.against(b, f);
-    // Skill tilts the odds but never decides them.
-    f.hits = random() <= 0.4 + 0.36 * this.oddsOf(b, f);
+    // At ordinary levels skill only tilts the odds.
+    f.hits = random() <= 0.58 + EDGE * this.better(b, f);
     // Whoever is in the middle of a blow of their own is just missed.
     if (f.hits || o.landsAt || time < o.busyUntil) return;
     o.role.pose = saveOf(o.fists.style, random);
@@ -432,14 +435,13 @@ export class Brawls {
     f.landsAt = f.part < move.lands.length ? f.startedAt + move.lands[f.part] : 0;
     if (!hits) return;
     const nasty = time - b.phaseAt > BRAWL_TIMING.long ? 1.8 : 1;
-    this.hurt(b, f, between(random, 5, 19) * nasty * (0.75 + this.oddsOf(b, f) / 2) * weightOf(move, f.fists, BEAT, PAUSE), time, move);
+    this.hurt(b, f, between(random, 5, 19) * nasty * HARDER ** this.better(b, f) * weightOf(move, f.fists, BEAT, PAUSE), time, move);
   }
 
   /** The other one takes a blow. */
   private hurt(b: Brawl, f: Fighter, harm: number, time: number, move?: Move) {
     const { random } = this.host, o = this.against(b, f);
-    const tough = 1 + this.host.skill(o.role.c, 'Toughness') / 1200;
-    o.health -= (harm * f.form) / (o.form * tough);
+    o.health -= (harm * f.form) / o.form;
     b.driftTo = Math.max(-DRIFT, Math.min(DRIFT, b.driftTo + o.side * (0.24 / (move?.lands.length ?? 1))));
     if (o.health <= 0) { this.knockOut(b, o); return; }
     // Knocked off balance, unless their own blow is already on its way.

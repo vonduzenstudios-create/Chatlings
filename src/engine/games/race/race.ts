@@ -4,6 +4,7 @@ import { ahead, fromLine, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack, trackAt 
 import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 
@@ -32,8 +33,8 @@ const TRIPS_FIRST = 0.13, TRIPS_LAST = 0.05;
 const STITCH = 0.12, STITCHED = 0.62, STITCH_LASTS = 5;
 /** How much anybody can still find for the sprint home. */
 const SPRINT: [number, number] = [0.02, 0.16];
-/** The most that skills do, at 1000: Running makes people this much faster, and Luck saves this share of the trips. */
-const TILT = 0.005, LUCK = 0.1;
+/** What skills are worth at 1000, see `knack`: so much faster, and so many of the trips less. Luck saves a few as well. */
+const FASTER = 0.05, SURER = 0.7, LUCK = 0.1;
 /** The result stands once three are home, or this many seconds after the first. */
 const MEDALS = 6;
 /** How many stand next to each other at the start, and how many rows there are before a huge field gets another layer. */
@@ -45,7 +46,7 @@ interface Racer extends Body {
   /** From -1, who saves it all for later, to 1, who doesn't think of later. */
   nerve: number;
   sprint: number;
-  skilled: number; lucky: number;
+  knack: number; lucky: number;
   /** Where on the lap a stitch gets them, or infinity, and until when they have it. */
   stitchAt: number;
   stitchUntil: number;
@@ -118,14 +119,14 @@ export class Race implements Game {
 
   add(p: Player) {
     const { random } = this.host, { c } = p, i = this.runners.length, at = trackAt(p.meet.x, p.meet.z)!, s = fromLine(at.s), { u } = at;
-    const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
+    const skill = (name: 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.track;
     p.held = null;
     p.doing = 'at the start of the town race';
     const r: Racer = {
       ...newBody(c, s, u, skill('Toughness') / 2, random),
       p, pace: between(random, ...PACE), nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
-      skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
+      knack: knack(this.host, c, 'race'), lucky: skill('Luck') / 1000,
       stitchAt: random() < STITCH ? between(random, 0.2, 0.85) * LAP : Infinity, stitchUntil: 0,
       startsAt: this.goAt + random() * 0.35 + Math.min(4, Math.max(0, Math.floor(-1.2 - s)) * 0.06), rank: i, was: i, place: null, slot: null,
     };
@@ -193,11 +194,11 @@ export class Race implements Game {
     const spell = 1 + SPELL * Math.sin(time * 0.31 + r.beat * 2);
     const help = 1 + CATCH_UP * Math.min(1, Math.max(0, third - r.s) / BEHIND);
     const sprint = toGo < HOME_STRAIGHT - 4 ? 1 + r.sprint * (1 - 0.5 * r.nerve) : 1;
-    r.goal = r.pace * (1 + TILT * r.skilled) * nerve * spell * help * sprint * (time < r.stitchUntil ? STITCHED : 1);
+    r.goal = r.pace * (1 + FASTER * r.knack) * nerve * spell * help * sprint * (time < r.stitchUntil ? STITCHED : 1);
     const back = this.order.length > 1 ? r.rank / (this.order.length - 1) : 0;
     // The first hurdle comes while they are all still in a heap, which does enough by itself. The last one comes with the line in sight.
     const last = r.rank < 4 && toGo < HOME_STRAIGHT + 12 ? 1.7 : 1;
-    r.trips = (TRIPS_FIRST + (TRIPS_LAST - TRIPS_FIRST) * Math.min(1, back * 1.6)) * (1 - LUCK * r.lucky) * last;
+    r.trips = (TRIPS_FIRST + (TRIPS_LAST - TRIPS_FIRST) * Math.min(1, back * 1.6)) * (1 - SURER * r.knack) * (1 - LUCK * r.lucky) * last;
   }
 
   private fell(r: Racer, by: Racer | null) {

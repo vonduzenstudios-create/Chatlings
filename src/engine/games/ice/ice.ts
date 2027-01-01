@@ -70,9 +70,14 @@ const HAULS_FOR = 1.4;
 const HAULS_BY = 0.7;
 const CATCHES_BREATH = 1.5;
 const GETS_UP = 2.4;
-/** Chance to grab the edge of the next floe, once per game, and to get back up from there. The last three hold on for dear life. */
+/** Chance to grab the edge of the next floe, once per game unless they are tough, and to get back up from there. The last three hold on for dear life. */
 const GRABS = 0.36;
 const HAULS_OUT = 0.6;
+/**
+ * What skills are worth at 1000. Stealth: how much sooner they see what the ice is doing, how much lighter they step, and how many slips
+ * and short leaps less, and how much sooner they leave thin ice. Toughness gets nearly everybody out of the water again, see `GRABS` and `HAULS_OUT`.
+ */
+const QUICK = 0.8, LIGHT = 0.8, SURE = 0.95, SOONER = 0.5;
 /** Feet, when only head and shoulders are above the water. */
 const SWIM_Y = ICE_TOP - 1.52;
 export const DIVE_Y = ICE_TOP - 2.4;
@@ -114,8 +119,6 @@ const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}`;
 
-/** Skills run to 1,000, but even a great one only helps a little. */
-const share = (skill: number) => skill / (skill + 400);
 
 export class ThinIce implements Game {
   part: IcePart = 'crack';
@@ -183,7 +186,7 @@ export class ThinIce implements Game {
     const { host } = this, { random } = host;
     const s: Skater = {
       p, mode: 'waits', since: host.time, until: 0, floe: -1, to: p.meet, toFloe: -1, from: p.meet, speed: 0, thinksAt: 0, slipsAt: -1,
-      nerve: between(random, ...NERVE), feet: share(host.skill(p.c, 'Stealth')), grit: share(host.skill(p.c, 'Toughness')), grabbed: false, dropsAt: Infinity, out: false,
+      nerve: between(random, ...NERVE) * (1 + SOONER * (host.skill(p.c, 'Stealth') / 1000)), feet: host.skill(p.c, 'Stealth') / 1000, grit: host.skill(p.c, 'Toughness') / 1000, grabbed: false, dropsAt: Infinity, out: false,
     };
     p.held = null;
     p.place = PLACE;
@@ -208,7 +211,7 @@ export class ThinIce implements Game {
     if (!this.heads[i]) return;
     const { daze } = this;
     for (const s of this.dry) if (s.floe === i && s.mode === 'still') {
-      s.thinksAt = this.host.time + between(this.host.random, ...REACTION) * (1 - 0.25 * s.feet) * daze;
+      s.thinksAt = this.host.time + between(this.host.random, ...REACTION) * (1 - QUICK * s.feet) * daze;
       this.act(s, 'wobble', 'on ice that is giving way');
     }
   }
@@ -247,7 +250,7 @@ export class ThinIce implements Game {
     load.fill(0);
     heads.fill(0);
     for (const s of this.dry) if (s.floe >= 0) {
-      load[s.floe] += (1 - 0.2 * s.feet) * (s.mode === 'cling' ? 0.4 : 1);
+      load[s.floe] += (1 - LIGHT * s.feet) * (s.mode === 'cling' ? 0.4 : 1);
       heads[s.floe]++;
     }
     if (this.result || time < this.goesAt) return;
@@ -286,7 +289,7 @@ export class ThinIce implements Game {
     const { random } = this.host;
     if (this.going(i)) return;
     this.health[i] -= between(random, 0.45, 0.95);
-    for (const s of this.dry) if (s.floe === i && (s.mode === 'still' || s.mode === 'move') && random() < SLIPS.bolt) this.slip(s, random() * Math.PI * 2);
+    for (const s of this.dry) if (s.floe === i && (s.mode === 'still' || s.mode === 'move') && random() < SLIPS.bolt * (1 - SURE * s.feet)) this.slip(s, random() * Math.PI * 2);
     if (this.health[i] <= 0) this.crack(i);
   }
 
@@ -314,7 +317,7 @@ export class ThinIce implements Game {
       s.toFloe = theirs[k];
       s.to = this.roomOn(s.toFloe);
       const far = Math.hypot(s.to.x - s.p.c.x, s.to.z - s.p.c.z);
-      s.slipsAt = random() < SLIPS.running ? between(random, 0.15, 0.6) * far : -1;
+      s.slipsAt = random() < SLIPS.running * (1 - SURE * s.feet) ? between(random, 0.15, 0.6) * far : -1;
       s.speed = clamp(far / ((this.goesAt - this.host.time) * between(random, 0.5, 0.8)), 3, 8);
     });
   }
@@ -356,7 +359,7 @@ export class ThinIce implements Game {
     s.toFloe = floe;
     s.to = this.roomOn(floe);
     s.speed = speed;
-    s.slipsAt = speed > 2 && random() < SLIPS.running ? between(random, 0.3, 1.6) : -1;
+    s.slipsAt = speed > 2 && random() < SLIPS.running * (1 - SURE * s.feet) ? between(random, 0.3, 1.6) : -1;
     if (speed > 2) this.act(s, 'run', 'running for better ice');
     else this.act(s, 'sneak', 'tiptoeing to better ice');
   }
@@ -403,7 +406,7 @@ export class ThinIce implements Game {
     const worried = breaking || h < s.nerve / Math.max(1, this.surplus) || (crowd > 3 && random() < 0.3);
     if (!worried && random() > 0.05) return this.settle(s);
     // Nobody can tell exactly how thick the ice is.
-    const looks = (i: number) => health[i] - 0.13 * this.load[i] + between(random, -0.22, 0.22) * (1 - 0.4 * s.feet);
+    const looks = (i: number) => health[i] - 0.13 * this.load[i] + between(random, -0.22, 0.22) * (1 - QUICK * s.feet);
     const best = (choices: number[]) => {
       let found = -1, worth = -Infinity;
       for (const i of choices) if (!this.going(i)) { const w = looks(i); if (w > worth) [found, worth] = [i, w]; }
@@ -488,9 +491,9 @@ export class ThinIce implements Game {
         host.put(p, s.from.x + (s.to.x - s.from.x) * u, ICE_TOP + 4 * u * (1 - u) * 0.95 * long, s.from.z + (s.to.z - s.from.z) * u);
         if (u < 1) return;
         s.floe = s.toFloe;
-        if (this.gone(s.floe) || (!this.result && random() < SHORT)) return this.drop(s);
+        if (this.gone(s.floe) || (!this.result && random() < SHORT * (1 - SURE * s.feet))) return this.drop(s);
         this.stand(s);
-        if (random() < SLIPS.landing) this.slip(s, c.heading);
+        if (random() < SLIPS.landing * (1 - SURE * s.feet)) this.slip(s, c.heading);
         // The ice feels it when they land.
         else if (!this.result) this.health[s.floe] = Math.max(Math.min(this.health[s.floe], 0.12), this.health[s.floe] - 0.05);
         return;
@@ -518,7 +521,7 @@ export class ThinIce implements Game {
       case 'cling':
         if (this.gone(s.floe)) return this.splash(s);
         if (time < s.until && !this.result) return;
-        if (this.result || random() < HAULS_OUT + 0.15 * s.grit) {
+        if (this.result || random() < HAULS_OUT + (0.98 - HAULS_OUT) * s.grit) {
           this.set(s, 'haul', time + HAULS_FOR);
           this.act(s, 'haul-out', 'climbing back onto the ice');
           host.tell(lineFor(c), [c], 'climbed back onto the ice', { group: 'ice-back', plural: 'climbed back onto the ice' });
@@ -613,7 +616,7 @@ export class ThinIce implements Game {
     // Whoever leapt too short is right in front of the floe they wanted.
     const near = [here.i, ...here.links].filter((i) => !this.going(i)).map((i) => ({ i, e: edgeOf(this.field.floes[i], c.x, c.z) }))
       .map((o) => ({ ...o, d: Math.hypot(o.e.x - c.x, o.e.z - c.z) })).sort((a, b) => a.d - b.d)[0];
-    if (!s.grabbed && near && near.d < 2.3 && random() < GRABS + 0.15 * s.grit + (this.dry.length <= 3 ? 0.35 : 0)) {
+    if ((!s.grabbed || random() < s.grit) && near && near.d < 2.3 && random() < GRABS + (0.95 - GRABS) * s.grit + (this.dry.length <= 3 ? 0.35 : 0)) {
       s.grabbed = true;
       this.set(s, 'cling', host.time + between(random, 2.2, 4));
       [s.floe, s.toFloe] = [near.i, -1];

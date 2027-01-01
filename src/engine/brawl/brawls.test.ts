@@ -99,7 +99,7 @@ describe('a street fight', () => {
     const fights = 60;
     for (let seed = 1; seed <= fights; seed++) {
       const { sim, dan, brawl } = fight(seed, 0);
-      dan.skills['Self-defense'] = 200;
+      dan.skills['Self-defense'] = dan.skills.Toughness = 400;
       if (finish(sim, brawl).winner === dan) wins++;
     }
     expect(wins).toBeGreaterThan(fights * 0.65);

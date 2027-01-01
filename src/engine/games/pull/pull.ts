@@ -1,6 +1,7 @@
 import type { GameBoard, Slot } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { route, wayTo } from '../../canyon/land';
 import { facing, FIELD, haulOf, hauled, inWorld, lineup, needOf, onField, out, READY, SIDES, standsAt, strandAt, sway, type Lineup, type PullFacts, type SideId } from './field';
@@ -68,9 +69,8 @@ const KILOS = 11;
 /** How different people are today, and how much that changes during the game. */
 const FORM = 0.17;
 const DRIFT = 0.1;
-/** What the best Toughness there is adds. */
-const TILT = 0.035;
-const share = (skill: number) => skill / (skill + 400);
+/** What skills are worth at 1000, see `knack`: as strong as so many others on top of themselves. On a small side that is a lot, so it never counts for more than `MOST` of the whole side. */
+const STRONGER = 5, MOST = 0.35;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const COUNT = new Intl.NumberFormat('en');
@@ -130,6 +130,8 @@ export interface Puller {
   form: number;
   drift: number;
   kilos: number;
+  /** What their skills add to their own strength, 1 being as much as anybody has. */
+  strong: number;
 }
 
 export class TugOfWar implements Game {
@@ -197,7 +199,7 @@ export class TugOfWar implements Game {
     const { host } = this, { random } = host, i = this.standing[side].length;
     const m: Puller = {
       p, c: p.c, side, i, ...this.plan.slot(i), mode: 'run', since: host.time, until: 0, speed: between(random, 3, 4.6), fallsAt: Infinity,
-      drops: 0, tumbles: false, way: [], flies: { along: 0, across: 0 }, form: normal(random) * FORM + TILT * share(host.skill(p.c, 'Toughness')), drift: normal(random) * DRIFT, kilos: 0,
+      drops: 0, tumbles: false, way: [], flies: { along: 0, across: 0 }, form: normal(random) * FORM, strong: STRONGER * knack(host, p.c, 'pull'), drift: normal(random) * DRIFT, kilos: 0,
     };
     p.held = null;
     p.inTown = false;
@@ -310,10 +312,10 @@ export class TugOfWar implements Game {
     const u = (time - this.partAt) / this.lasts, far = this.middle / this.need;
     const force = [0, 0];
     for (const side of [0, 1] as const) {
-      let on = 0;
+      let on = 0, strong = 0;
       // Whoever is out doesn't count, or the first round would decide the next.
-      for (const m of this.standing[side]) if (m.mode === 'pull') on++;
-      const share = on / this.standing[side].length;
+      for (const m of this.standing[side]) if (m.mode === 'pull') { on++; strong += m.strong; }
+      const share = on / this.standing[side].length + Math.min(MOST, strong / this.standing[side].length);
       mood[side] += (-mood[side] * dt) / MOOD_LASTS + MOOD * Math.sqrt((2 * dt) / MOOD_LASTS) * normal(random);
       // How close they are to the edge themselves, 1 being over it.
       const close = -far * out(side);
@@ -521,7 +523,7 @@ export class TugOfWar implements Game {
         const losing = this.speed * out(side) < -0.45 || m.fallsAt < time + WOBBLES;
         this.pose(m, losing ? 'skid' : 'heave', losing ? 'losing their footing' : `pulling for ${SIDES[side].name}`);
         m.drift += (-m.drift * dt) / 14 + DRIFT * Math.sqrt((2 * dt) / 14) * normal(random);
-        m.kilos += KILOS * (1 + m.form + m.drift) * dt;
+        m.kilos += KILOS * (1 + m.form + m.drift + m.strong) * dt;
         return;
       }
       case 'down':

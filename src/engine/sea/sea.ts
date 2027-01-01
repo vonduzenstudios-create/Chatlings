@@ -1,4 +1,4 @@
-import { aPack, PRIORITY, type GameEvent, type Item, type MaterialId, type Skill, type Vec3 } from '../../shared';
+import { aPack, MAX_SKILL, PRIORITY, type GameEvent, type Item, type MaterialId, type Skill, type Vec3 } from '../../shared';
 import { HULLS, type ShipType } from '../../models/ships/hulls';
 import type { Character } from '../sim/character';
 import type { Packs } from '../sim/packs';
@@ -26,6 +26,8 @@ const FEWEST = 8, AMONG_THEMSELVES = 5;
 const EXPLORERS = 6;
 /** How likely trouble is on the way out, and how far along it waits, in metres. */
 const TROUBLE = 0.75, TROUBLE_AT: [number, number] = [135, 190];
+/** How much of it a captain with 1000 in Sailing steers clear of. */
+const STEERS_CLEAR = 0.6;
 /** A beast only comes for a ship that is worth it. */
 const BEAST = 0.45;
 /** Paid to everybody aboard for the voyage, and on top of that for a fight won. A pack also sells for more after one. */
@@ -301,7 +303,7 @@ export class Sea {
         if (ship.explores) { ship.fought = false; this.expeditions.leave(ship); break; }
         this.cross(ship, 'sail-out');
         ship.fought = false;
-        ship.trouble = ship.crew.length && (this.expects ? this.expects !== 'nothing' : town.random() < TROUBLE) ? between(town.random, ...TROUBLE_AT) : null;
+        ship.trouble = ship.crew.length && (this.expects ? this.expects !== 'nothing' : town.random() < TROUBLE * (1 - (STEERS_CLEAR * town.skill(ship.captain ?? ship.crew[0].c, 'Sailing')) / MAX_SKILL)) ? between(town.random, ...TROUBLE_AT) : null;
         break;
       case 'venturing':
         if (there.s > CLEAR) this.free('home', ship);

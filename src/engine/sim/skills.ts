@@ -1,5 +1,6 @@
-import { minutesForNext, PACE, SKILLS, xpAt, XP_PER_MINUTE } from '../../shared';
+import { EVENT_SKILLS, MAX_SKILL, minutesForNext, PACE, SKILLS, xpAt, XP_PER_MINUTE, type Skill, type SkilledEvent } from '../../shared';
 import type { Character } from './character';
+import type { Rng } from './rng';
 
 export { minutesForNext };
 
@@ -42,5 +43,21 @@ export function fromOldPace(c: Character, xp = practice(c, oldMinutesForNext) * 
   c.xp = c.userId ? Math.min(xpAt(HIGHEST_THEN), xp * PACE.experience) : residentXp(c);
 }
 
-/** Everyone has a strength of 100 plus their skill; a side's share of the total is its chance to win. */
-export const winChance = (mine: number, theirs: number) => (100 + mine) / (200 + mine + theirs);
+/**
+ * How good somebody is at an event, from 0 for a beginner to 1 for 1000 in all of its main skills (EVENT_SKILLS). What they gain by it
+ * has to grow evenly with this number, so that every hundred points are worth the same: about one and a half times the chance to win.
+ * That is little at the levels most players have, and adds up to winning most of the time at the very top.
+ * `scripts/measure-skills.ts` plays an event over and over and says what the numbers in it come to.
+ */
+export function knack(host: { skill(c: Character, s: Skill): number }, c: Character, event: SkilledEvent): number {
+  let all = 0;
+  for (const [s, part] of Object.entries(EVENT_SKILLS[event])) all += part * host.skill(c, s as Skill);
+  return all / MAX_SKILL;
+}
+
+/**
+ * In a contest where everybody does the same thing until time is up, a little more skill would win every time. So everybody has a good or
+ * a bad day as well: this multiplies what they get done. The dice are shaped so that the chance to win goes by `BETTER`, whoever else is there.
+ */
+const DAYS = 0.25, BETTER = 150;
+export const goodDay = (random: Rng, able: number) => Math.exp(DAYS * (able * Math.log(BETTER) - Math.log(-Math.log(Math.max(1e-9, random())))));

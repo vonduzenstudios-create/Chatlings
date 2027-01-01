@@ -1,5 +1,6 @@
 import { MAX_SKILL, PRIORITY } from '../../../shared';
 import { between, pick } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
 import type { GameHost, GameSpot } from '../game';
 import type { Dancer } from './chairs';
@@ -15,8 +16,10 @@ import { STAGE, type Layout, type Seat } from './stage';
 
 /** Seconds before someone moves, and metres per second once they do. */
 const REACTS: [number, number] = [0.16, 0.75], RUNS: [number, number] = [3, 4.1];
-/** The best luck in the world is worth this much off the reaction, and as much toughness this much in a shoving match. */
-const LUCKY = 0.07, STRONG = 0.12;
+/** What skills are worth at 1000, see `knack`: so much sooner off, so much faster, so many trips and daydreams less, and so much stronger in a shoving match. */
+const SOONER = 0.6, FASTER = 0.3, SURER = 0.9, STRONGER = 5;
+/** The best luck in the world is worth this much off the reaction. */
+const LUCKY = 0.07;
 /** Some go on dancing. They notice this much later. */
 const DREAMS = 0.07, DREAMS_FOR: [number, number] = [0.5, 1.1];
 const TRIPS = 0.055, LIES_FOR = 1.05;
@@ -80,14 +83,14 @@ export class Scramble {
     this.last = layout.seats.length === 1;
     this.runners = dancers.map((d) => {
       const { c } = d.p, x = c.x - STAGE.x, z = c.z - STAGE.z;
-      const luck = this.host.skill(c, 'Luck') / MAX_SKILL;
-      const dreams = !this.last && r() < DREAMS;
-      const waits = between(r, ...REACTS) * (1 - LUCKY * luck) + (dreams ? between(r, ...DREAMS_FOR) : 0);
+      const luck = this.host.skill(c, 'Luck') / MAX_SKILL, able = knack(host, c, 'chairs'), clumsy = 1 - SURER * able;
+      const dreams = !this.last && r() < DREAMS * clumsy;
+      const waits = between(r, ...REACTS) * (1 - SOONER * able) * (1 - LUCKY * luck) + (dreams ? between(r, ...DREAMS_FOR) : 0);
       if (dreams) d.story = 'went on dancing';
       return {
-        d, r: Math.hypot(x, z), a: Math.atan2(x, z), lane: d.ring, state: 'reacts', until: time + waits, pace: between(r, ...RUNS),
+        d, r: Math.hypot(x, z), a: Math.atan2(x, z), lane: d.ring, state: 'reacts', until: time + waits, pace: between(r, ...RUNS) * (1 + FASTER * able),
         target: null, looks: 0, way: 0, short: 0,
-        tripsAt: dancers.length > 5 && r() < TRIPS ? time + waits + between(r, 0.2, 0.7) : null,
+        tripsAt: dancers.length > 5 && r() < TRIPS * clumsy ? time + waits + between(r, 0.2, 0.7) : null,
       };
     });
   }
@@ -338,7 +341,7 @@ export class Scramble {
     if (time < s.until) return;
     this.shoves.splice(this.shoves.indexOf(s), 1);
     const { random: r } = this.host;
-    const strength = ({ d }: Runner) => 1 + (STRONG * this.host.skill(d.p.c, 'Toughness')) / MAX_SKILL;
+    const strength = ({ d }: Runner) => 1 + STRONGER * knack(this.host, d.p.c, 'chairs');
     const [won, lost] = r() < strength(s.a) / (strength(s.a) + strength(s.b)) ? [s.a, s.b] : [s.b, s.a];
     this.held[s.seat] = { by: won, at: -Infinity };
     this.sit(won, s.seat);

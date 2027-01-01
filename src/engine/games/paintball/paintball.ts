@@ -30,8 +30,10 @@ const FALLS = 1.8;
 const DASH: [number, number] = [4, 4.7];
 /** Metres that a paintball reaches with any hope of hitting something, and how fast it goes. */
 const RANGE = 30, FAST = 34;
-/** How much likelier than usual a shot can be to hit, and the most that skills do to that, at 1000. */
-const SURE = 0.8, TILT = 0.1;
+/** How much likelier than usual a shot can be to hit. */
+const SURE = 0.8;
+/** What a skill is worth at 1000: Weapons makes so many more of somebody's shots hit, and Stealth makes them so much harder to hit. */
+const AIMS = 1.6, SLY = 0.85;
 /** Smaller teams shoot a little better, by this power of how much smaller they are. */
 const UNDERDOG = 0.35;
 
@@ -479,7 +481,7 @@ export class Paintball implements Game {
       this.chances++;
       const sizes = this.teams.filter((t) => t.left), usual = this.alive.length / sizes.length;
       const help = Math.min(1.5, Math.max(0.7, (usual / this.teams[f.team].left) ** UNDERDOG));
-      hit = random() < this.deadly * help * (1.25 - (0.5 * d) / RANGE) * (1 + TILT * f.aim) * (1 - TILT * o.sly);
+      hit = random() < this.deadly * help * (1.25 - (0.5 * d) / RANGE) * (1 + AIMS * f.aim) * (1 - SLY * o.sly);
     }
     if (hit) {
       this.balls.push({ from: f, at: o, lands: time + takes });

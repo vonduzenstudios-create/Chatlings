@@ -1,7 +1,7 @@
 import { MOB_FIGHTERS, MOBS, type Grade, type Mob, type MobMove, type MoveStyle, type Skill } from '../../shared';
 import type { Character } from '../sim/character';
 import { between, type Rng } from '../sim/rng';
-import { winChance } from '../sim/skills';
+import { knack } from '../sim/skills';
 import { BACK_IN, callBack, gradeOf, ORB, THROW_TAKES, type Bout, type BoutAct } from '../taming/summons';
 import type { Point } from './ground';
 import { across, type Site } from './site';
@@ -46,6 +46,9 @@ function teamOf(c: Character, size: number): Contender[] {
 }
 
 export const canBattle = (a: Character, b: Character) => a.mobs.length > 0 && b.mobs.length > 0;
+
+/** What 1000 in Taming is worth against a beginner, see `knack`: so much more chance to hit, and so many times as hard a blow. The same the other way round. */
+const EDGE = 0.17, HARDER = 1.5;
 
 export class MobBattle {
   readonly sides: [Side, Side];
@@ -126,11 +129,11 @@ export class MobBattle {
     const { host, turn: side } = this, { random } = host, foe = this.other(side);
     const mine = this.out(side), theirs = this.out(foe), a = MOB_FIGHTERS[mine.mob.kind], b = MOB_FIGHTERS[theirs.mob.kind];
     const special = random() < SPECIAL.often, move: MobMove = special ? a.special : a.usual;
-    // The better tamer has the better trained mobs. It tilts the odds but never decides them.
-    const odds = winChance(host.skill(this.sides[side].c, 'Taming'), host.skill(this.sides[foe].c, 'Taming'));
-    const hits = random() < (special ? SPECIAL.hits : HITS) - (b.quick - a.quick) * 0.18 + (odds - 0.5) * 0.12;
+    // The better tamer has the better trained mobs.
+    const better = knack(host, this.sides[side].c, 'mobs') - knack(host, this.sides[foe].c, 'mobs');
+    const hits = random() < (special ? SPECIAL.hits : HITS) - (b.quick - a.quick) * 0.18 + better * EDGE;
     const might = MIGHT[MOBS[mine.mob.kind].grade] / MIGHT[MOBS[theirs.mob.kind].grade];
-    const harm = (between(random, ...HARM) * (special ? SPECIAL.harm : 1) * (wild ? WILD : 1) * might * (0.85 + odds * 0.3)) / (100 * b.tough), lands = time + LANDS[move.style];
+    const harm = (between(random, ...HARM) * (special ? SPECIAL.harm : 1) * (wild ? WILD : 1) * might * HARDER ** better) / (100 * b.tough), lands = time + LANDS[move.style];
     this.move = { side, name: move.name, at: time, lands, hits, done: false, harm };
     const faints = hits && theirs.health <= harm;
     this.act(side, { kind: 'strike', at: time, lands, style: move.style, color: move.color ?? null, hits, hard: special });

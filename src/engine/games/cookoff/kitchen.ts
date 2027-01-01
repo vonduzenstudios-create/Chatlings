@@ -114,6 +114,11 @@ export const ringsFor = (players: number) => (players <= 24 ? 2 : players <= 70 
 
 /** The direction of a team's serving counter. They stand round the stage, and leave the north to the lid that opens there. */
 export const passAngle = (team: number, teams: number) => (teams === 1 ? 0.55 : (((team + 0.5) / teams) * 300 - 150) * (Math.PI / 180));
+/**
+ * The middle of a team's part of the kitchen. Those share out the whole round, also the north. If everybody cooked behind their own serving
+ * counter, the first and the last team would have the quiet north to themselves, where the chef hardly looks, and nearly always win.
+ */
+export const homeOf = (team: number, teams: number) => (teams === 1 ? passAngle(team, teams) : ((team + 0.5) / teams) * TAU - Math.PI);
 /** Half of how far round the stage a serving counter reaches. */
 export const PASS = { half: 0.29, d: 1 };
 /** The way off the stage for the chef, between two serving counters. */

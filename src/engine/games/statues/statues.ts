@@ -4,6 +4,7 @@ import { isRemote, type Character } from '../../sim/character';
 import { AISLE, CROW_FIELD, GIANT, INSIDE, middleOfBay, onField, POST } from '../../sim/crowField';
 import { groundHeight } from '../../sim/land';
 import { between, pickWeighted } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { RETRACT, SEES, STRETCH, turnAt, type Look, type StatuesFacts, type Turn, type Visit } from './gaze';
 
@@ -37,8 +38,8 @@ const AWAY: [number, number] = [3.4, 6.2];
 const CATCHES: Record<Look, number> = { plain: 0.15, slow: 0.13, feint: 0, double: 0.21, crow: 0.12, close: 0.1 };
 /** How much likelier the leader is to be caught than somebody at the start. It sees best what is right in front of it. */
 const LEADS_COSTS = 0.7;
-/** The most that skills do, near 1000: they take this share off the chance to be caught. */
-const TILT = { Stealth: 0.2, Luck: 0.07 };
+/** What skills are worth at 1000, see `knack`: so much less likely to be caught, and so much faster. Luck helps a little not to be caught. */
+const SPARED = 0.9, FASTER = 0.25, LUCK = 0.07;
 /** People who wobble and get away with it, for each one who doesn't. */
 const NEAR_MISSES = 0.8;
 /** Times that somebody can be caught before they are out. */
@@ -76,7 +77,7 @@ interface Creeper {
   /** 0 to 1. Bold people are fast and stop late. */
   bold: number;
   /** 0 to 1: how much skill takes off their chance to be caught. */
-  steady: number;
+  knack: number; lucky: number;
   fate: { what: Fate; at: number } | null;
   /** Which way they fall over. */
   side: 1 | -1;
@@ -88,7 +89,6 @@ interface Creeper {
 const COUNT = new Intl.NumberFormat('en');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** Skills run to 1,000, but even a great one only helps a little. */
-const share = (skill: number) => skill / (skill + 300);
 const { length: LENGTH, half: HALF } = CROW_FIELD;
 /** Close enough to touch the post. */
 const TOUCH = LENGTH - 1.9;
@@ -145,7 +145,7 @@ export class Statues implements Game {
     p.doing = 'waiting for the scarecrow to look the other way';
     this.all.push({
       p, c: p.c, s: CROW_FIELD.z - z, u, lane: u, mode: 'wait', since: host.time, until: 0, v: 0, style: 'sneak', goes: Infinity, stops: Infinity,
-      bold: random(), steady: TILT.Stealth * share(host.skill(p.c, 'Stealth')) + TILT.Luck * share(host.skill(p.c, 'Luck')), fate: null, side: random() < 0.5 ? 1 : -1, strikes: 0, outAt: Infinity, flight: null,
+      bold: random(), knack: knack(host, p.c, 'statues'), lucky: host.skill(p.c, 'Luck') / 1000, fate: null, side: random() < 0.5 ? 1 : -1, strikes: 0, outAt: Infinity, flight: null,
     });
   }
 
@@ -241,13 +241,13 @@ export class Statues implements Game {
     const order = this.playing.sort((a, b) => b.s - a.s);
     for (const r of order) {
       const racing = r.s > lead - DASHES;
-      r.v = between(random, ...SPRINT) * (racing ? 1 + 0.018 * (lead - r.s) : 1);
+      r.v = between(random, ...SPRINT) * (1 + FASTER * r.knack) * (racing ? 1 + 0.018 * (lead - r.s) : 1);
       r.style = 'run';
       r.goes = time + between(random, 0.1, 0.7);
       r.stops = Infinity;
       const far = (TOUCH - r.s) / r.v;
       // A trip costs a few seconds. That is about what the leader is ahead by.
-      const trips = racing && order.length > 1 && random() < (r === order[0] ? TRIPS.leader : TRIPS.others);
+      const trips = racing && order.length > 1 && random() < (r === order[0] ? TRIPS.leader : TRIPS.others) * (1 - SPARED * r.knack);
       r.fate = trips ? { what: 'trip', at: r.goes + far * between(random, 0.25, 0.8) } : null;
       if (racing && (r.mode === 'still' || r.mode === 'wait')) soonest = Math.min(soonest, r.goes - time + far + (trips ? LIES + GETS_UP * 0.75 : 0));
     }
@@ -273,7 +273,7 @@ export class Statues implements Game {
     const { random } = this.host;
     r.goes = goes;
     r.stops = Infinity;
-    r.v = clamp((between(random, ...CREEP) + 0.35 * r.bold) * pace * (1 + (CATCH_UP * Math.max(0, lead - r.s)) / LENGTH), 0.6, 4.2);
+    r.v = clamp((between(random, ...CREEP) + 0.35 * r.bold) * (1 + FASTER * r.knack) * pace * (1 + (CATCH_UP * Math.max(0, lead - r.s)) / LENGTH), 0.6, 4.2);
     r.style = r.v > 2.5 ? 'run' : r.v < 1.1 ? 'sneak' : pickWeighted(random, [['sneak', r.v < 1.9 ? 4 : 1.5], ['walk', 1.5], ['strut', 2]] as const);
   }
 
@@ -298,7 +298,7 @@ export class Statues implements Game {
       return;
     }
     const lead = Math.max(1, this.lead);
-    const lots = still.map((r) => ({ r, key: random() ** (1 / ((1 + LEADS_COSTS * clamp(r.s / lead, 0, 1)) * (0.85 + 0.3 * r.bold) * (1 - r.steady))) })).sort((a, b) => b.key - a.key).map(({ r }) => r);
+    const lots = still.map((r) => ({ r, key: random() ** (1 / ((1 + LEADS_COSTS * clamp(r.s / lead, 0, 1)) * (0.85 + 0.3 * r.bold) * (1 - SPARED * r.knack) * (1 - LUCK * r.lucky))) })).sort((a, b) => b.key - a.key).map(({ r }) => r);
     // Once it has gone on for long enough, the scarecrow gets tired too.
     const tired = clamp(2.2 - (time - this.beganAt) / lasts(this.all.length), 0.35, 1);
     const most = Math.max(0, still.length - 1), exact = still.length * CATCHES[look] * tired;
