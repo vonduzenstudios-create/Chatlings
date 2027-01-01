@@ -23,7 +23,11 @@ const SUB = 3, STEP = 0.1, FRAME = STEP / SUB;
 /** Swings slower than this, in seconds, are camera moves. */
 const WINDOW = 1.2;
 
+<<<<<<< HEAD
 interface Sample { kind: string; shot: number; eye: THREE.Vector3; pitch: number; yaw: number; size: number | null; cut: boolean | null; near: number | null; inView: number; tallness: number | null }
+=======
+interface Sample { kind: string; shot: number; eye: THREE.Vector3; pitch: number; yaw: number; size: number | null; cut: boolean | null; crowd: number | null; near: number | null }
+>>>>>>> 65081d91d8ec3bf75ae0ad875ccbebc065fc57a7
 const world = makeWorld();
 const round = (v: number, n = 1) => (Number.isFinite(v) ? v.toFixed(n) : '-');
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
@@ -86,11 +90,15 @@ function film(id: string): Sample[] {
       if (status.game?.id === 'bulls') front = feed.people.filter((p) => p.inEvent && p.visible && p.pose === 'run' && routeAt(p.x, p.z, 8, 300)).map((p) => ({ id: p.id, s: routeAt(p.x, p.z, 8, 300)!.s })).filter((p) => p.s < (facts!.front as unknown as number) + 0.5).sort((a, b) => b.s - a.s).slice(0, 3).map((p) => p.id);
       // In a shot of somebody who is far behind there is no front to be seen.
       if (front?.length && subjects.length && Math.hypot(feed.people[subjects[0]].x - feed.people[front[0]].x, feed.people[subjects[0]].z - feed.people[front[0]].z) > 30) front = null;
+<<<<<<< HEAD
       const taking = feed.people.flatMap((p, i) => (p.inEvent && p.visible ? [i] : [])), some = k === 1 ? taking.filter((_, n) => n % Math.ceil(taking.length / 120) === 0) : [], seen = some.filter(sees);
+=======
+      const crowd = event ? feed.people.filter((p) => p.inEvent && p.visible && p.y > -3) : [];
+>>>>>>> 65081d91d8ec3bf75ae0ad875ccbebc065fc57a7
       const about = subjects.length ? subjects : front ?? [];
       samples.push({
         kind, shot: director.shotNumber, eye: camera.position.clone(), pitch: Math.asin(look.y), yaw: Math.atan2(look.x, look.z),
-        size: subjects.length ? Math.max(...subjects.map(tall)) : null, cut: front?.length ? !front.every(sees) : null,
+        size: subjects.length ? Math.max(...subjects.map(tall)) : null, cut: front?.length ? !front.every(sees) : null, crowd: crowd.length ? crowd.filter((p) => sees(p.id)).length / crowd.length : null,
         near: about.length ? Math.min(...about.map((i) => camera.position.distanceTo(point.set(feed.people[i].x, feed.people[i].y + 1, feed.people[i].z)))) : null,
         inView: some.length ? seen.length / some.length : NaN, tallness: seen.length ? median(seen.map(tall)) : null,
       });
@@ -108,7 +116,11 @@ function swing(line: number[]): number[] {
 
 const DEG = 180 / Math.PI, rms = (a: number[]) => Math.sqrt(mean(a));
 const unwrap = (a: number[]) => { let add = 0; return a.map((v, i) => { if (i) { const d = v - a[i - 1]; if (d > Math.PI) add -= 2 * Math.PI; if (d < -Math.PI) add += 2 * Math.PI; } return v + add; }); };
+<<<<<<< HEAD
 console.log(['shot'.padEnd(26), 'secs', 'size%', 'metres', 'front cut%', 'in view%', 'of them size%', 'up/down cm', 'nod deg', 'pan deg'].join('\t'));
+=======
+console.log(['shot'.padEnd(26), 'secs', 'size%', 'metres', 'front cut%', 'crowd%', 'up/down cm', 'nod deg', 'pan deg'].join('\t'));
+>>>>>>> 65081d91d8ec3bf75ae0ad875ccbebc065fc57a7
 for (const id of what) {
   const samples = film(id), groups = new Map<string, Sample[][]>();
   for (let i = 0; i < samples.length; ) {
@@ -120,7 +132,11 @@ for (const id of what) {
   }
   const row = (name: string, shots: Sample[][]) => {
     const all = shots.flat(), sizes = all.flatMap((s) => (s.size === null ? [] : [s.size])), cuts = all.flatMap((s) => (s.cut === null ? [] : [Number(s.cut)])), near = all.flatMap((s) => (s.near === null ? [] : [s.near]));
+<<<<<<< HEAD
     console.log([name.padEnd(26), round(all.length * FRAME, 0), round(median(sizes) * 100, 0), round(median(near)), round(mean(cuts) * 100, 0), round(mean(all.flatMap((s) => (Number.isNaN(s.inView) ? [] : [s.inView]))) * 100, 0), round(median(all.flatMap((s) => (s.tallness === null ? [] : [s.tallness]))) * 100, 1),
+=======
+    console.log([name.padEnd(26), round(all.length * FRAME, 0), round(median(sizes) * 100, 0), round(median(near)), round(mean(cuts) * 100, 0), round(mean(all.flatMap((s) => (s.crowd === null ? [] : [s.crowd]))) * 100, 0),
+>>>>>>> 65081d91d8ec3bf75ae0ad875ccbebc065fc57a7
       round(rms(shots.flatMap((s) => swing(s.map((o) => o.eye.y)))) * 100), round(rms(shots.flatMap((s) => swing(s.map((o) => o.pitch)))) * DEG, 2), round(rms(shots.flatMap((s) => swing(unwrap(s.map((o) => o.yaw))))) * DEG, 2)].join('\t'));
   };
   console.log(`--- ${id}`);

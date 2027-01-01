@@ -24,7 +24,7 @@ import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
-import { bySize } from '../sim/sizes';
+import { sizeOf } from '../sim/sizes';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
@@ -137,6 +137,8 @@ const UNDER_WAY: Partial<Record<VesselStatus['stage'], (land: string) => string>
 const THRILLS = 0.2;
 /** How often the main camera shows the world rather than one place from close by. */
 const TO_THE_AIR = 0.86;
+/** So many shots of single people at most, or one more, before the main camera shows a whole game again. Matthew wants to see everybody together far more often. Over the battle royale's island it stays three, because hardly anybody is in sight from up there. */
+const BETWEEN_WIDE = 1;
 /** How often a wide shot of a contest is one of those made for it. The others go past faces, or show its second place. */
 const CONTEST_OWN = 0.7;
 /** How many of the last flights not to repeat. */
@@ -899,7 +901,7 @@ export class Director {
         if (shot) return { ...shot, kind: 'last-two', ...(cup ? { rig: finalRig(random, field), seconds: 8.5 } : { seconds: 14 }), title: { text: cup ? 'The final' : 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
       }
       // With a few duels left, they are the show.
-      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= (this.grounds.cliffs ? 3 : BETWEEN_WIDE) + Math.floor(random() * 2)) return this.islandShot(op);
     }
     // The last duels of a cup belong on the main camera, also when the other one found them first.
     const taken = which === MAIN && (this.status.battle!.cup?.rings ?? 9) <= 4 ? [] : this.busyElsewhere(which);
@@ -1021,7 +1023,7 @@ export class Director {
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
     // In a mass of people the crowd itself is the thing to see.
-    if (holds || (which === MAIN && this.sinceWide >= bySize(game.entered, { small: 3, medium: 3, large: 2 }) + Math.floor(random() * 2))) {
+    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE - Number(sizeOf(game.entered) === 'large') + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }
