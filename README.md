@@ -64,6 +64,15 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 
 The coral band over the main camera. Every title goes through `Banner` in `src/engine/camera/banner.ts`, which leaves each one up until it can have been read (`readingTime`) and makes the next wait for that, but never longer than 1.5 seconds. Only countdowns change at once. A game's small stories, such as who slipped, are dropped when they would come right after another title or more than 3 seconds late (`CLIMAX`, `STILL_NEWS` in `director.ts`), and medals get none once the results have left the screen. The caption box still tells of them. `src/ui/panels/title.ts` picks the size of the letters so that all of the words fit. Keep titles short all the same: about four words, and a note of up to eight.
 
+## The stream screen
+
+Matthew wants it tidy, with little text that reads at a glance. Say each thing in one place only: what a graph or a bar shows already doesn't belong in the caption or the heading as well.
+
+- **Top line** (`src/ui/panels/status.ts`): season, weather, a sun or a moon, how many players are awake, and what the town is building. The building goes while an event is on, and the whole line makes way for health bars.
+- **Right column** (`events.ts`): between events the next one, three more, and what players are doing (`doing.ts`, from `doingOf` in `src/engine/feed.ts`). Each of those is named by its command, so the graph also shows newcomers what they can type. While people gather: how many are in and what there is to win. During an event: its graph, and one line for the next event.
+- **The strip for newcomers** (`join.ts`) is 34 pixels tall, a quarter of what it was. Matthew asked for that.
+- Whatever lies on a camera has the color `--card`. Nothing has letters smaller than 26 pixels.
+
 ## Games
 
 A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:

@@ -10,6 +10,8 @@
   --rule-strong: #49655a;
   --paper: #f5efdf;
   --muted: #aec2b7;
+  /* Whatever lies on a camera lets a little of the picture through. */
+  --card: rgb(21 36 31 / 0.88);
   --mint: #dfead9;
   --gold: #f7c744;
   --silver: #dfe5e8;
@@ -116,72 +118,87 @@
   border-radius: 50%;
 }
 
-/* While a title is up, the caption and names make way for it. The weather and the project make way for the health bars. */
+/* While a title is up, the caption and names make way for it. The line at the top makes way for the health bars. */
 .tags,
 .p-caption,
-.p-weather,
-.p-project {
+.p-status {
   transition: opacity 250ms;
 }
 .has-title :is(.tags, .p-caption),
 .has-call .p-caption,
-.has-brawl :is(.p-weather, .p-project),
-.has-boss :is(.p-weather, .p-project) {
+.has-brawl .p-status,
+.has-boss .p-status {
   opacity: 0;
 }
-.we-card {
+/* One line: parts next to each other, with a thin rule between them. */
+.st-card {
   display: flex;
-  gap: 14px;
+  align-items: center;
   width: fit-content;
-  padding: 6px 16px 9px;
-  border-radius: 6px;
-  background: var(--ink);
+  max-width: 100%;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--card);
   color: var(--mint);
+  font-size: 28px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.we-season {
+.st-part {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+}
+.st-part:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.st-part + .st-part {
+  border-left: 2px solid var(--rule-strong);
+}
+.st-card strong {
   color: var(--paper);
   font-weight: 700;
 }
-.pr-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 16px 11px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
+.st-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
 }
-.pr-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  white-space: nowrap;
+.is-sun {
+  color: var(--gold);
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
 }
-.pr-name {
+.is-moon {
+  color: var(--silver);
+}
+.st-name {
+  min-width: 0;
   overflow: hidden;
-  font-weight: 700;
   text-overflow: ellipsis;
 }
-.pr-share {
-  color: var(--mint);
-  font-weight: 700;
-}
-.pr-bar {
+.st-bar {
+  flex: none;
+  width: 150px;
   height: 12px;
   overflow: hidden;
   border-radius: 6px;
-  background: rgb(255 255 255 / 0.16);
+  background: var(--rule-strong);
 }
-.pr-fill {
+.st-fill {
   height: 100%;
   background: var(--mint);
   transform-origin: left;
   transition: transform 400ms;
 }
-.pr-note {
-  font-size: 26px;
+.st-command {
+  color: var(--paper);
+  font-weight: 700;
 }
 .title-band {
   position: absolute;
@@ -229,10 +246,10 @@
 /* Something the whole town fights together, like the last enemy of a game. */
 .boss {
   position: absolute;
-  inset: 24px 32px auto;
-  padding: 8px 24px 14px;
-  border-radius: 10px;
-  background: var(--ink);
+  inset: 24px 24px auto;
+  padding: 6px 20px 14px;
+  border-radius: 8px;
+  background: var(--card);
 }
 .bo-top,
 .bo-way {
@@ -243,18 +260,18 @@
   white-space: nowrap;
 }
 .bo-name {
-  font-size: 48px;
+  font-size: 38px;
   line-height: 1.1;
   font-weight: 700;
 }
 .bo-text {
-  font-size: 34px;
+  font-size: 30px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .bo-bar {
   position: relative;
-  height: 40px;
+  height: 28px;
   margin-top: 4px;
   border-radius: 5px;
   background: var(--panel);
@@ -320,7 +337,7 @@
   background: var(--paper);
 }
 .bo-way-text {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -625,9 +642,9 @@
   flex-direction: column;
   gap: 2px;
   max-width: 100%;
-  padding: 14px 24px 18px;
+  padding: 8px 20px 12px;
   border-radius: 8px;
-  background: var(--ink);
+  background: var(--card);
   font-variant-numeric: tabular-nums;
   animation: cap-in 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -638,7 +655,8 @@
   }
 }
 .cap-place {
-  font-size: 28px;
+  font-size: 26px;
+  font-weight: 600;
   color: var(--muted);
 }
 .cap-line {
@@ -647,7 +665,7 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 40px;
+  font-size: 36px;
   line-height: 1.15;
   font-weight: 700;
 }
@@ -660,10 +678,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 4px 16px 6px 20px;
+  padding: 2px 16px 5px 20px;
   border-radius: 0 8px 0 0;
-  background: var(--ink);
-  font-size: 28px;
+  background: var(--card);
+  font-size: 26px;
   font-weight: 600;
 }
 
@@ -720,34 +738,34 @@
   gap: 16px;
   font-weight: 600;
 }
+.ev-command {
+  padding: 0 10px 2px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+/* How many are in, and what there is to win. */
 .ev-joined {
   flex: none;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 10px 28px 14px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 600;
+  padding: 16px 28px 18px;
 }
-.ev-joined-number {
-  display: inline-block;
+.ev-figure {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--muted);
+  font-size: 28px;
+}
+.ev-figure > :first-child {
   transform-origin: 0 80%;
-  font-size: 52px;
+  color: var(--paper);
+  font-size: 60px;
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-/* What there is to win, across from how many are in. */
-.ev-pool {
-  margin-left: auto;
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-size: 26px;
-  line-height: 1.1;
-  white-space: nowrap;
 }
 /* The graph of the event that is on. It moves with every change, so that a glance shows which way things are going. */
 .chart {
@@ -1042,6 +1060,53 @@
 .ev-who.is-player {
   font-weight: 700;
 }
+/* The rest of the panel is for what players are doing. */
+.ev-list.is-short {
+  flex: none;
+}
+.is-short .ev-row {
+  flex: none;
+  height: 58px;
+}
+.ev-next {
+  flex: none;
+  height: 58px;
+}
+.ev-next .ev-name {
+  flex: 1;
+}
+.ev-doing {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 14px;
+  align-content: space-evenly;
+  padding: 14px 28px 18px;
+  border-top: 2px solid var(--rule);
+}
+/* All bars begin and end at the same place, however wide the words and numbers are. */
+.ev-doing > * {
+  grid-column: 1 / -1;
+}
+.do-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.do-row .ch-bar {
+  overflow: hidden;
+}
+.do-command {
+  min-width: 100px;
+  font-weight: 700;
+}
+.do-people {
+  min-width: 36px;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .ev-list {
   flex: 1;
   min-height: 0;
@@ -1050,7 +1115,7 @@
 }
 .ev-row {
   flex: 1;
-  max-height: 150px;
+  max-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1071,21 +1136,16 @@
 }
 
 .p-join {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
   padding: 0 28px;
   background: var(--mint);
   color: var(--ink);
+  font-size: 26px;
+  line-height: 33px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.join-title {
-  font-size: 36px;
+.p-join strong {
   font-weight: 700;
-}
-.join-note {
-  font-size: 28px;
-  line-height: 1.25;
 }
 
 .p-ticker {

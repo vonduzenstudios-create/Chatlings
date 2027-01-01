@@ -1,9 +1,9 @@
-import { levelAt, MOBS, noGear } from '../shared';
+import { COMMANDS, levelAt, MOBS, MOST_DOING, noGear } from '../shared';
 import { withFeatures } from '../models/people/looks';
 import { onShip } from './sea/charts';
 import { PIRATE_SHIP, STRANGERS } from './sea/fight';
 import type { SeaStatus } from './sea/sea';
-import type { Appearance, ArenaState, BrawlState, FightStyle, Gear, GoodsId, ItemId, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Activity, Appearance, ArenaState, BrawlState, CommandName, FightStyle, Gear, GoodsId, ItemId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { roundName, type Cup } from './arena/bouts';
 import type { VenueId } from './arena/venues';
@@ -361,7 +361,7 @@ export class LocalFeed implements TownFeed {
       liveLeaders: ranking.slice(0, 5).map(([id]) => id),
       abed,
       felled: this.sim.woodland.felled,
-      population: { residents, players, asleep },
+      population: { residents, players, asleep, doing: doingOf(characters) },
       watch: this.sim.watch,
       opened: time - this.sim.age,
     };
@@ -404,6 +404,20 @@ export class LocalFeed implements TownFeed {
 
 /** In steps, so that a scratch doesn't count as news. */
 const barOf = (health: number) => Math.ceil((Math.max(0, health) / HEALTH) * 25) / 25;
+
+/** The command behind each activity. Going home is left out: at night nearly everybody does, without being told. */
+const COMMAND_FOR = new Map((Object.entries(COMMANDS) as [CommandName, (typeof COMMANDS)[CommandName]][])
+  .filter(([name, c]) => c.activity && name !== 'home').map(([name, c]) => [c.activity as Activity, name]));
+
+/** What the players who are awake are up to, most popular first. */
+export function doingOf(characters: readonly Pick<Character, 'userId' | 'asleep' | 'activity'>[]): StreamState['population']['doing'] {
+  const people = new Map<CommandName, number>();
+  for (const c of characters) {
+    const command = c.userId !== null && !c.asleep && COMMAND_FOR.get(c.activity);
+    if (command) people.set(command, (people.get(command) ?? 0) + 1);
+  }
+  return [...people].sort(([a, n], [b, m]) => m - n || a.localeCompare(b)).slice(0, MOST_DOING).map(([command, n]) => ({ command, people: n }));
+}
 
 const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : def.kind === 'game' ? '' : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
 

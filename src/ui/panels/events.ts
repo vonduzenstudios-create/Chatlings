@@ -2,12 +2,21 @@ import { MOST_BARS, type ArenaState, type EventChart, type EventResults, type St
 import { el, setText } from '../dom';
 import { clock, count, wait } from '../format';
 import { Chart } from './chart';
+import { DoingPanel } from './doing';
 
 /** Shortest a row of the upcoming list may get before rows are left out. */
-const MIN_ROW = 76;
+const MIN_ROW = 56;
+/** How many of them there are between events, above what players are doing. */
+const LATER_SHOWN = 3;
 const ENTRANTS_SHOWN = 4;
 
 type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board' | 'results' | 'pool'>;
+
+/** Commands stand out from the words around them. */
+function setWords(node: HTMLElement, text: string): void {
+  if (node.textContent === text) return;
+  node.replaceChildren(...text.split(/(![a-z]+)/).filter(Boolean).map((part) => (part.startsWith('!') ? el('span', 'ev-command', part) : part)));
+}
 
 /** Who won what, unless people can already join the next event. */
 function resultsToShow({ results, arena, ...open }: Shown): EventResults | null {
@@ -22,8 +31,8 @@ export function headline(state: Shown): [title: string, value: string, note: str
   const results = resultsToShow(state);
   if (results) return [results.event, 'Over', results.together ?? (results.team ? `${results.team.name} won` : results.medals.length ? `${results.medals[0].name} won` : 'Nobody scored'), ''];
   const next = upcoming[0];
-  if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, 'left'];
-  if (typeof next?.joined === 'number') return [next.name, clock(next.startsIn), `Type ${next.command} to join in`, 'to start'];
+  if (live) return [live.name, clock(live.endsIn), `Type ${live.command} to join in`, ''];
+  if (typeof next?.joined === 'number') return [next.name, clock(next.startsIn), `Type ${next.command} to join in`, ''];
   return [next?.name ?? '', clock(next?.startsIn ?? 0), 'Coming up next', ''];
 }
 
@@ -85,7 +94,8 @@ export class EventsPanel {
   );
   private readonly joinedNumber = el('span', 'ev-joined-number');
   private readonly pool = el('strong');
-  private readonly joined = el('div', 'ev-joined', this.joinedNumber, 'joined', el('span', 'ev-pool', this.pool, el('span', '', 'in prizes')));
+  private readonly prizes = el('div', 'ev-figure', this.pool, 'coins to win');
+  private readonly joined = el('div', 'ev-joined', el('div', 'ev-figure', this.joinedNumber, 'joined'), this.prizes);
   private joinedShown = Infinity;
   private readonly chart = new Chart();
   /** What everybody else gets, under the medals. */
@@ -93,15 +103,20 @@ export class EventsPanel {
   /** The latest people to enter. */
   private readonly entered = el('div', 'ev-entered');
   private readonly list = el('div', 'ev-list');
+  private readonly doing = new DoingPanel();
+  /** One line under the graph: which event comes after this one. */
+  private readonly nextName = el('span', 'ev-name');
+  private readonly nextWait = el('span', 'ev-wait');
+  private readonly next = el('div', 'ev-row ev-next', el('span', 'ev-heading', 'Next'), this.nextName, this.nextWait);
   private enteredKey = '';
   private listKey = '';
   private waits: HTMLElement[] = [];
 
   constructor(root: HTMLElement) {
-    root.append(this.head, this.joined, this.chart.root, this.rest, this.entered, this.list);
+    root.append(this.head, this.joined, this.chart.root, this.rest, this.entered, this.list, this.doing.root, this.next);
   }
 
-  update(state: Shown): void {
+  update(state: Shown & Pick<StreamState, 'population'>): void {
     const { live, upcoming, arena, board } = state;
     const showsNext = !live && !resultsToShow(state);
     const next = showsNext ? upcoming[0] : undefined;
@@ -114,13 +129,14 @@ export class EventsPanel {
       setText(this.title, title);
       this.head.classList.toggle('is-bare', !value);
       setText(this.value, value);
-      setText(this.note, note);
+      setWords(this.note, note);
       setText(this.until, until);
     }
 
     this.joined.hidden = typeof open?.joined !== 'number' || arena !== null || board !== null;
     this.showJoined(open?.joined ?? Infinity);
-    setText(this.pool, coins(state.pool ?? 0));
+    setText(this.pool, count(state.pool ?? 0));
+    this.prizes.hidden = !state.pool;
 
     const chart = chartFor(state), over = !board && resultsToShow(state) !== null;
     this.chart.update(chart);
@@ -129,6 +145,14 @@ export class EventsPanel {
     this.rest.hidden = !over || !this.rest.textContent;
     // The graph has the panel to itself while an event is on.
     this.list.hidden = chart !== null && !over;
+    const after = this.list.hidden ? upcoming[0] : undefined;
+    this.next.hidden = !after || after.startsIn <= 0;
+    setText(this.nextName, after?.name ?? '');
+    setText(this.nextWait, wait(after?.startsIn ?? 0));
+    const idle = !chart && !live && !open;
+    this.doing.root.hidden = !idle;
+    if (idle) this.doing.update(state.population.doing);
+    this.list.classList.toggle('is-short', idle);
 
     const entrants = chart || live ? [] : state.entrants.slice(0, ENTRANTS_SHOWN);
     this.entered.hidden = !entrants.length;
@@ -139,7 +163,7 @@ export class EventsPanel {
     }
 
     const later = next ? upcoming.slice(1) : upcoming;
-    const shown = later.slice(0, Math.floor(this.list.clientHeight / MIN_ROW));
+    const shown = later.slice(0, idle ? LATER_SHOWN : Math.floor(this.list.clientHeight / MIN_ROW));
     const listKey = JSON.stringify(shown.map((u) => u.name));
     if (listKey !== this.listKey) {
       this.listKey = listKey;

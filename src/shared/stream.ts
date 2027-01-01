@@ -1,3 +1,4 @@
+import type { CommandName } from './chat';
 import type { FightStyle } from './fighting';
 import type { TickerLine } from './gameEvents';
 import type { Grade } from './items';
@@ -39,6 +40,8 @@ export type EventChart =
 export interface ChartName { name: string; player: boolean }
 /** So many bars fit into the panel, and so many names under a ring or a race. */
 export const MOST_BARS = 4, MOST_NAMES = 3;
+/** And so many things that players are doing, while there is no event. */
+export const MOST_DOING = 5;
 
 /** The arena battle, from the moment entries close until the winner has had their cheer. */
 export interface ArenaState {
@@ -185,7 +188,11 @@ export interface StreamState {
   live: { name: string; command: string; endsIn: number; /** Everyone who has set out for it since it opened. Never goes down. */ joined: number; scores: ScoreRow[] } | null;
   /** A large title over the main camera, for openings and winners. Only the note changes during a countdown. */
   title: { text: string; note: string } | null;
-  population: { residents: number; players: number; asleep: number };
+  population: {
+    residents: number; players: number; asleep: number;
+    /** What the players who are awake have been told to do, and how many are at it: most first, at most `MOST_DOING`. */
+    doing: { command: CommandName; people: number }[];
+  };
   /** What the whole town is building together. `wood`, `stone` and `share`, which is both, run from 0 to 1. */
   project: { title: string; wood: number; stone: number; share: number; /** At work on it now. */ builders: number } | null;
 }
