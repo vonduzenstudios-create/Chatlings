@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
-/** Cells across for one frame of every bone, three for each. */
-export const BONE_CELLS = 72;
+/** Cells across for one frame: three for each of up to 24 bones, and three places of a person's body, see PIVOTS. */
+export const BONE_CELLS = 75;
+/** Where a person's hips, neck and the middle of their head are. Parts of a body grow and shrink round these. */
+export const PIVOTS = { hips: 72, neck: 73, head: 74 } as const;
 /** Graphics cards refuse textures of more than 8192 rows, so after this many the next ones go beside them. The shader does the same sum. */
 export const BONE_ROWS = 4096;
 
