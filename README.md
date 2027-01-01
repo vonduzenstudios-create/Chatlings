@@ -74,7 +74,15 @@ The events panel shows whatever `board()` returns, so it needs nothing. End the 
 
 `result` ranks everyone, best first (or names the `team` that won, see "Prizes"), and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
 
-Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. With more than 100 people several of them count, one for every 50 and at most 16 (`SEEKER_FOR`, `MOST_SEEKERS`). How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+
+**Three sizes.** Matthew wants every event to have a mode for 1 to 25 people, one for 25 to 100 and one for 100 to 1,000, "just for balance and camera purposes". `src/engine/sim/sizes.ts` picks it from how many take part, residents included, and the screen doesn't mention it. Most rules follow the number of people smoothly and need nothing of this. Where a small or a huge crowd needs something else, give a value for each size with `bySize`. What differs so far:
+
+- Hide and seek has several seekers in a large crowd.
+- The town race and the triathlon draw lots for the places at the start if a large crowd is likely (`lots` in `GameRules`). Otherwise only those who typed the command first could win.
+- `src/engine/camera/crowdShot.ts` is a wide shot for small and large crowds, made for where the people are instead of for the place: closer to a handful, higher over a mass, and with whoever leads in the picture. `CROWDS` in it says which games use it and how often.
+
+To try a small event, add `&residents=0` to the page address, because the residents join every event. `node --import tsx scripts/measure-cameras.ts race --residents=0` does the same for the camera numbers. `src/engine/games/sizes.test.ts` has the tests.
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
 

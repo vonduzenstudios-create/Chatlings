@@ -23,6 +23,20 @@ function battle(sim: Sim, watch: () => void = () => {}) {
 }
 
 describe('the arena', () => {
+  it.each([5, 9, 12])('lets a Grand Melee of only %i people come to an end', (fighters) => {
+    for (const seed of [1, 2, 3]) {
+      const sim = new Sim({ residents: 0, seed });
+      const all = (command: CommandName) => { for (let i = 0; i < fighters; i++) say(sim, `v${i}`, command); };
+      all('birth');
+      sim.schedule.bringForward('melee', sim.time + 1);
+      sim.tick(2);
+      all('melee');
+      while (sim.arena.phase !== 'fight') sim.tick(0.5);
+      const began = sim.time;
+      while (sim.arena.phase === 'fight') { sim.tick(0.1); expect(sim.time - began, `seed ${seed}`).toBeLessThan(240); }
+    }
+  }, 30_000);
+
   it.each([1, 2, 3])('goes on until one is left, then everyone is back in town (seed %i)', (seed) => {
     const sim = new Sim({ seed });
     for (let i = 0; i < 12; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
