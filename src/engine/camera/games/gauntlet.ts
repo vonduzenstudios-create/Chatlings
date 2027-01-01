@@ -96,6 +96,8 @@ function fromFoot(s: Surroundings, id: number, wide: number): Rig {
 
 /** Seconds after the bell that the picture of the finish stays, before it goes to the face of whoever rang it. */
 const FINISHES = 2.4;
+/** Metres to the side of whoever is on the slope. */
+const BESIDE = 10.5;
 
 /**
  * Beside whoever is in front on the slope, a little further out than they are, and up with them: so they climb across the picture towards
@@ -104,14 +106,18 @@ const FINISHES = 2.4;
  */
 function toTheBell(first: () => number, s: Surroundings): Rig {
   const firstOf = () => { const p = s.people[first()]; return onCourse(p.x, p.z); };
-  const from = firstOf(), side = from.u > 0 ? 1 : -1, along = new Dolly(from.s, 1.1), across = new Dolly(from.u, 1.2, 99), beside = new Dolly(from.u, 2.6, 99);
+  // On the outer lanes there is only room on the inside, because of the stands.
+  const from = firstOf(), way = from.u > 0 ? 1 : -1, sideOf = (u: number) => (way * u > HALF - BESIDE - 2 ? -way : way);
+  const along = new Dolly(from.s, 1.1), across = new Dolly(from.u, 1.2, 99), stands = new Dolly(from.u + sideOf(from.u) * BESIDE, 2.2, 99);
   return {
     move(t, dt, out) {
-      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.from, SLOPE.to + 3), u = across.to(now.u, dt), stands = Math.min(near, SLOPE.to - 1);
-      set(out.eye, at(stands + 1.5, beside.to(now.u, dt) + side * (10.5 - Math.min(1, t * 0.08)), slopeY(stands) + 4.4));
+      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.from, SLOPE.to + 3), u = across.to(now.u, dt), goes = Math.min(near, SLOPE.to - 1);
+      const eye = stands.to(now.u + sideOf(now.u) * BESIDE, dt), off = clamp((eye - u) / BESIDE, -1, 1), room = Math.abs(off);
+      // When somebody takes the lead right beside the camera, it goes ahead of them instead.
+      set(out.eye, at(goes + 1.5 + Math.sqrt(1 - room * room) * BESIDE, eye - off * Math.min(1, t * 0.08), slopeY(goes) + 4.4));
       // Ahead of them, so that there is always the way that they still have to go.
-      const look = near + 2.6;
-      set(out.at, at(look, u - side * 1.5, slopeY(look) + 1.5));
+      const look = near + 2.6 * room;
+      set(out.at, at(look, u - off * 1.5, slopeY(look) + 1.5));
       out.fov = 54;
     },
   };
