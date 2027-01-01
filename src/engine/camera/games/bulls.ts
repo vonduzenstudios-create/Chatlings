@@ -8,7 +8,7 @@ import { sheet } from '../../sim/atlas';
 import { glide, latest, type Rig, type Surroundings } from '../rigs';
 import { Dolly, Level } from '../steady';
 import type { GameCamera } from './index';
-import { aheadOfLine, behindLine, inLine, keepUp, type Way } from './line';
+import { aheadOfLine, behindLine, everybody, inLine, keepUp, type Way } from './line';
 
 /**
  * How the bull run is filmed: from the street itself, because nothing stands in the way there. Mostly backing away in front of
@@ -25,7 +25,7 @@ const factsOf = (g: GameStatus) => g.facts as BullFacts;
 
 const STREETS: Way = {
   at, half: 2.6,
-  find: (p, about = 0) => { const t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y) }; },
+  find: (p, about = 0) => { const t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y - onRoute(t.s, t.u).y) }; },
   // Never through the gate of the ring ahead of them: there the camera stops, and they run in below it.
   eye: (s, up, subject) => ({ s: subject < RING_GATE ? Math.min(s, Math.max(RING_GATE - 5, subject + 2)) : s, up }),
 };
@@ -73,6 +73,9 @@ function withTheHerd(g: GameStatus, s: Surroundings, behind: boolean): Rig {
     },
   };
 }
+
+/** All of it in one picture, from the last bull to the first runner. */
+const everyoneAndTheHerd = (g: GameStatus, s: Surroundings) => everybody(STREETS, s, () => { const { herd, front } = lineOf(g, s); return { back: herd - 4, front }; }, 4.5);
 
 /** Metres into the ring from its middle, to the right, and up, as seen from the gate. */
 const inside = (ahead: number, right: number, up: number): Vec3 => ({ ...inRing(ahead, right), y: up });
@@ -179,7 +182,7 @@ export const BULLS_CAMERA: GameCamera = {
   wide(g, s) {
     const { s: herd } = herdAt(factsOf(g).legs, s.time()), side = s.random() < 0.5 ? -1 : 1;
     // In front of them it would get to the ring first, and run into the seats.
-    const rig = herd > LOOP - 12 ? (s.random() < 0.55 ? fromTheSeats(g, s, side) : fromTheMiddle(g, s)) : herd > RING_GATE - 34 ? throughTheGate(g, s, side) : withTheHerd(g, s, s.random() < 0.4 || lineOf(g, s).front > Math.min(RING_GATE - 60, herd + 34));
+    const rig = herd > LOOP - 12 ? (s.random() < 0.55 ? fromTheSeats(g, s, side) : fromTheMiddle(g, s)) : herd > RING_GATE - 34 ? throughTheGate(g, s, side) : (s.random() < 0.7 && everyoneAndTheHerd(g, s)) || withTheHerd(g, s, s.random() < 0.4 || lineOf(g, s).front > Math.min(RING_GATE - 60, herd + 34));
     return {
       rig, seconds: 5 + s.random() * 1.5,
       place: herd > RING_GATE - 60 ? PLACE_NAMES.bullring : 'The streets of town', tagRange: 40,

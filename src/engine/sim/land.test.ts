@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { offCoast } from './coast';
 import { Curve } from './curve';
 import { groundHeight } from './land';
+import { PLOTS } from './plots';
 import { PLACES } from './places';
 import { MOUNTAIN_RAIL_Z, MOUNTAIN_Y, RAIL, RAIL_Z } from './rail';
 import { HALTS } from './transit';
@@ -13,8 +14,8 @@ describe('the land', () => {
   it('is level on every plot, all the way to its corners', () => {
     for (const { plot } of PLACES) if (!plot.raised) for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) {
       const { w, d } = plot.floor ?? plot, h = groundHeight(plot.x + (i * w) / 2, plot.z + (j * d) / 2);
-      // The verge of the running track comes up to the corner of the footbridge.
-      expect(Math.abs(h - plot.y), `${plot.place} ${i} ${j}`).toBeLessThan(plot.place === 'bridge' ? 0.26 : 0.11);
+      // The verge of the running track comes up to the corner of the footbridge, and behind the clinic on the beach the sand begins.
+      expect(Math.abs(h - plot.y), `${plot.place} ${i} ${j}`).toBeLessThan(plot.place === 'bridge' ? 0.26 : plot === PLOTS.clinicBeach && (i > 0.5 || j > 0) ? 0.31 : 0.11);
     }
   });
 

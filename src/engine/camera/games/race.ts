@@ -6,7 +6,7 @@ import { GO, type RaceFacts } from '../../games/race/race';
 import { ahead, HURDLES, LAP, onTrack, RAILWAY, trackAt } from '../../run/track';
 import { glide, latest, type Rig, type Surroundings } from '../rigs';
 import { comeDown, type GameCamera } from './index';
-import { inLine, keepUp, type Way } from './line';
+import { endsOf, everybody, inLine, keepUp, type Way } from './line';
 
 /**
  * How the town race is filmed: mostly from the track itself, just in front of whoever leads, because nothing stands in the way there.
@@ -26,7 +26,7 @@ const between = (from: number, to: number) => { const d = ahead(from, to); retur
 /** Where the track of the express crosses the running track, and how high a camera may fly to get under it. */
 const UNDER = TRACKS.flatMap((line) => line.flatMap((p) => { const near = trackAt(p.x, p.z); return near ? [{ s: near.s, y: p.y - 2.5 }] : []; }));
 /** Comes down in time to pass under the express, and to see under it. */
-const below = (s: number, up: number) => UNDER.reduce((y, over) => Math.min(y, mix(over.y, up, ease((Math.abs(between(s, over.s)) - 18) / 16))), up);
+const below = (s: number, up: number) => UNDER.reduce((y, over) => Math.min(y, mix(over.y, up, ease((Math.abs(between(s, over.s)) - 18) / 34))), up);
 
 const WAY: Way = { at, half: 3.6, between, find: (p) => { const t = trackAt(p.x, p.z); return t && { s: t.s, u: t.u, up: p.y }; }, eye: (s, up) => ({ s, up: below(s, up) }) };
 const follow = (s: Surroundings, id: number, seconds: number) => keepUp(WAY, s, id, seconds);
@@ -178,7 +178,7 @@ export const RACE_CAMERA: GameCamera = {
     const { lead, front } = factsOf(g);
     return {
       // Nobody should see the finish from behind. On the way in there is the stand to look down from, and on the way out they have the stadium behind them, and a gate that the higher shot would run into.
-      rig: lead > LAP - 24 ? atTheLine(s, front[0]) : lead > LAP - 78 ? fromTheStand(s, front[0]) : helicopter(g, s, lead > 45 && s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
+      rig: lead > LAP - 24 ? atTheLine(s, front[0]) : lead > LAP - 78 ? fromTheStand(s, front[0]) : (s.random() < 0.8 && everybody(WAY, s, endsOf(WAY, s, firstOf(g, s)), 5.2)) || helicopter(g, s, lead > 45 && s.random() < 0.45), seconds: 6 + s.random() * 1.5, place, tagRange: 50,
       caption: (now) => {
         const { front: [first], lead, wonAt } = factsOf(now), { name } = s.people[first], left = Math.round(LAP - lead);
         return wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;

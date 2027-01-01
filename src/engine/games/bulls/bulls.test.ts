@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Ground } from '../../brawl/ground';
+import { groundHeight } from '../../sim/land';
 import { Sim } from '../../sim/sim';
 import { makeWorld } from '../../sim/world';
+import { groundMaker, TILE_WIDE } from '../../view/groundTile';
 import type { BullRun } from './bullRun';
-import { ALLEY, bullAt, FENCE, HALF, herdAt, LOOP, onRoute, planRun, RING_GATE, ROUND, routeAt, when } from './herd';
+import { ALLEY, BULL_LANE, bullAt, FENCE, HALF, herdAt, LOOP, onRoute, planRun, RING_GATE, ROUND, routeAt, when } from './herd';
 import { inBullring, inRing, RING } from './ring';
 
 /** Everybody types !bulls, and it begins. */
@@ -27,6 +29,27 @@ describe('the way of the bulls', () => {
       if (ground.isTaken({ x, z })) taken.push(`${s} ${u}: ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
     expect(taken).toEqual([]);
+  });
+
+  it('runs on top of the ground everywhere, also as it is drawn, and is nowhere steep', () => {
+    const maker = groundMaker([]);
+    for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) maker.near(i, j);
+    for (let s = 0; s < LOOP + ROUND; s += 1) {
+      expect(Math.abs(onRoute(s + 1, 0).y - onRoute(s, 0).y), `${s}`).toBeLessThan(0.17);
+      for (const u of [-HALF - 0.35, -1.5, 0, 1.5, HALF + 0.35]) {
+        const { x, y, z } = onRoute(s, u), where = `${s} ${u}: ${x.toFixed(1)}, ${z.toFixed(1)}`;
+        expect(TILE_WIDE).toBeGreaterThan(Math.max(Math.abs(x), Math.abs(z)));
+        for (const h of [groundHeight(x, z), maker.heightOn(x, z)]) {
+          expect(h - y, where).toBeLessThan(0.01);
+          expect(h - y, where).toBeGreaterThan(-0.2);
+        }
+      }
+    }
+  }, 60_000);
+
+  it('can be walked to the Bullring without sinking into the hills', () => {
+    const { nodes } = makeWorld();
+    for (const a of nodes) if (a && a.z < -75 && BULL_LANE.nearest(a.x, a.z, 1)) expect(Math.abs(groundHeight(a.x, a.z) - a.y), `${a.x} ${a.z}`).toBeLessThan(0.2);
   });
 
   it('leaves an alley behind the fence, all the way round, and a wall behind that', () => {

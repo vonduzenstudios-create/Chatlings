@@ -49,7 +49,7 @@ import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
-import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, everyone, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { backToLife, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, everyone, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY]);
@@ -146,6 +146,8 @@ const UNDER_WAY: Partial<Record<VesselStatus['stage'], (land: string) => string>
 const THRILLS = 0.2;
 /** How often the main camera shows the world rather than one place from close by. */
 const TO_THE_AIR = 0.86;
+/** So many shots of single people at most, or one more, before the main camera shows a whole game again. Matthew wants to see everybody together far more often. Over the battle royale's island it stays three, because hardly anybody is in sight from up there. */
+const BETWEEN_WIDE = 1;
 /** How often a wide shot of a contest is one of those made for it. The others go past faces, or show its second place. */
 const CONTEST_OWN = 0.7;
 /** How many of the last flights not to repeat. */
@@ -864,9 +866,9 @@ export class Director {
     };
   }
 
-  /** Over the street to the clinic, where everybody who died in the event comes back. */
+  /** Down to the clinic where most of those who died in the event come back. */
   private reviveShot(m: Moment): Shot {
-    const { from, to } = BACK_TO_LIFE, seconds = 6.8;
+    const { from, to } = backToLife(m.clinic ?? 0), seconds = 6.8;
     return { kind: 'revive', subjects: [], rig: glide(from, to, 44, seconds + 1), seconds, weight: 78, wide: true, tagRange: 34, place: () => m.place, caption: () => m.caption };
   }
 
@@ -1117,7 +1119,7 @@ export class Director {
       const last = this.lastTwo();
       if (last) return last;
       // With a few duels left, they are the show.
-      if (left > FEW && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+      if (left > FEW && !(cup && cup.rings <= 4) && this.sinceWide >= (this.grounds.cliffs ? 3 : BETWEEN_WIDE) + Math.floor(random() * 2)) return this.islandShot(op);
     }
     const taken = this.takenFrom(which);
     const ranked = spots
@@ -1252,7 +1254,7 @@ export class Director {
       const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
-    if (holds || (which === MAIN && this.sinceWide >= 3 + Math.floor(random() * 2))) {
+    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }

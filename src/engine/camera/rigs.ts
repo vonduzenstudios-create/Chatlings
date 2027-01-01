@@ -24,6 +24,7 @@ import type { Glade } from '../wilds/land';
 import { rayAt, type RayLine, rayPlace, ROOST } from '../wilds/rays';
 import { clearView, type Blocker } from '../sim/world';
 import type { Ground } from '../brawl/ground';
+import { CLINICS, fromHouse } from '../heal/clinics';
 import { groundHeight } from '../view/terrain';
 import { groundBelow } from '../sim/land';
 import { Dolly, Level, Mover } from './steady';
@@ -295,8 +296,15 @@ const Y = (along: number, y: number, across: number): Vec3 => V(CANYON.x + along
 
 /** Measured from where the rays lie down behind the town. */
 const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y, ROOST.z + z);
-/** From across the street, down towards the gate of the clinic. */
-export const BACK_TO_LIFE = { from: { eye: new THREE.Vector3(-15, 12, 31), at: new THREE.Vector3(-30, 0, 13) }, to: { eye: new THREE.Vector3(-20.5, 6.4, 27), at: new THREE.Vector3(-29.5, 0.6, 12.5) } };
+/** From across the street, down towards the gate of the first clinic. */
+const ACROSS_THE_STREET = { from: { eye: new THREE.Vector3(-15, 12, 31), at: new THREE.Vector3(-30, 0, 13) }, to: { eye: new THREE.Vector3(-20.5, 6.4, 27), at: new THREE.Vector3(-29.5, 0.6, 12.5) } };
+/** The clinic with this number, as people come back to life there. The others are seen over their court, from in front. */
+export function backToLife(clinic: number): { from: { eye: THREE.Vector3; at: THREE.Vector3 }; to: { eye: THREE.Vector3; at: THREE.Vector3 } } {
+  const site = CLINICS[clinic];
+  if (!site?.court) return ACROSS_THE_STREET;
+  const at = (right: number, up: number, out: number) => { const { x, z } = fromHouse(site, right * site.side, out); return new THREE.Vector3(x, site.plot.y + up, z); };
+  return { from: { eye: at(12, 12, 27), at: at(0, 0, 8) }, to: { eye: at(6.5, 6.6, 22), at: at(-0.5, 0.8, 7) } };
+}
 
 /** Places that were measured on a sheet of their own. */
 const PIER = sheet('pier').at, BULLS = sheet('bullring').at, WHALES = sheet('whalebay').at, WALLOP = sheet('wallop').at, HARBOUR = sheet('harbour').at, CHEESE = sheet('cheese').at;

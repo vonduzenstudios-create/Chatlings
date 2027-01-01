@@ -3,13 +3,14 @@ import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import type { RaceFacts } from '../../games/race/race';
 import { HOME_STRAIGHT } from '../../run/track';
-import { APRON, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, STAND, TAIL, TRACK, type TriathlonFacts } from '../../games/triathlon/course';
+import { APRON, beside, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, rideHeight, STAND, TAIL, TRACK, type TriathlonFacts } from '../../games/triathlon/course';
 import { sheet } from '../../sim/atlas';
 import { GO } from '../../games/triathlon/triathlon';
 import { fly } from '../aerials';
 import { aboveGround, latest, type Rig, type Surroundings } from '../rigs';
 import { Dolly, Level, overHeads } from '../steady';
 import type { GameCamera } from './index';
+import { endsOf, everybody, type Way } from './line';
 import { RACE_CAMERA } from './race';
 
 /**
@@ -73,6 +74,15 @@ function post(s: Surroundings, id: number, eye: Vec3, o: { fov: number; up?: num
     },
   };
 }
+
+/** The road that they ride along. */
+const ROAD: Way = {
+  at: (s, u, up) => { const on = Math.max(0, Math.min(RIDE.length, s)), p = beside(RIDE, on, u), over = s - on; return { x: p.x + Math.sin(p.heading) * over, y: rideHeight(on) + up, z: p.z + Math.cos(p.heading) * over }; },
+  half: 4,
+  find: (p) => { const on = p.bike ? RIDE.nearest(p.x, p.z, 8) : null; return on && { s: on.s, u: 0, up: 0 }; },
+};
+/** All the riders, and the way that they have come. */
+const allRiders = (g: GameStatus, s: Surroundings) => everybody(ROAD, s, endsOf(ROAD, s, () => Math.min(RIDE.length, Math.max(0, factsOf(latest(g, s)).lead - FROM.ride))), 9);
 
 /** The race camera gets the same facts that it has in the town race. */
 const asRace = (g: GameStatus): GameStatus => { const f = factsOf(g), facts: RaceFacts = { goAt: f.goAt, front: f.front, lead: f.lead - FROM.track + JOINS, wonAt: f.wonAt }; return { ...g, facts }; };
@@ -159,7 +169,7 @@ export const TRIATHLON_CAMERA: GameCamera = {
       place, seconds, tagRange: 45, caption,
       rig: { move(t, _dt, out) { out.eye.set(WHALE.x - 40 + t * 0.5, 9 - t * 0.35, WHALE.z - 24 - t * 0.9); out.at.set(WHALE.x - 19, 0.2, WHALE.z - 41); out.fov = 50; } },
     };
-    return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48 }) };
+    return { place: COAST, seconds, tagRange: 55, caption, rig: (s.random() < 0.8 && allRiders(g, s)) || (s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48 })) };
   },
 
   climax(c, g, s) {

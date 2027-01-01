@@ -1,11 +1,13 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { CommandName } from '../../shared';
 import { onRoad } from '../brawl/ground';
+import { backToLife } from '../camera/rigs';
 import { LocalFeed, type Person } from '../feed';
 import type { Player } from '../games/game';
 import type { Character } from '../sim/character';
-import { PLOTS } from '../sim/plots';
 import { Sim, type Moment } from '../sim/sim';
+import { CLINICS, nearestClinic } from './clinics';
 import { FADE, goneAt } from './fallen';
 
 /** An event that is under way, with so many players in it. */
@@ -19,7 +21,8 @@ function start(id: 'melee' | 'paintball' | 'bulls' | 'pull', players: number, { 
   while (sim.arena.phase !== 'fight' && sim.games.stage !== 'playing') sim.tick(0.5);
   return { sim, say, feed: new LocalFeed(sim) };
 }
-const { gate } = PLOTS.clinic;
+/** How far somebody is from the middle of the clinic they come back at. */
+const fromMiddle = (c: Character) => { const { middle } = CLINICS[c.fallen!.clinic]; return Math.hypot(c.x - middle.x, c.z - middle.z); };
 const isOn = (sim: Sim) => sim.arena.phase !== 'closed' || sim.games.stage !== 'closed';
 const host = (sim: Sim) => (sim.games as unknown as { lent: { die(p: Player, lies?: number): void } }).lent;
 
@@ -61,8 +64,9 @@ describe('dying in an event', () => {
       moments.push(...sim.takeMoments());
       for (const p of feed.people) if (p.fade?.back) {
         back.add(p.id);
-        expect(Math.hypot(p.x - gate.x, p.z - gate.z)).toBeLessThan(35);
-        expect(p.place).toBe('The clinic');
+        const { clinic } = sim.characters[p.id].fallen!;
+        expect(fromMiddle(sim.characters[p.id])).toBeLessThan(CLINICS[clinic].reach + 1);
+        expect(p.place).toBe(CLINICS[clinic].name);
       }
     }
     expect(back.size).toBe(beaten);
@@ -76,7 +80,7 @@ describe('dying in an event', () => {
     expect(sim.characters.every((c) => !c.fallen && !c.arena)).toBe(true);
   });
 
-  it('has room at the clinic for a thousand people at once', () => {
+  it('has room at the clinics for a thousand people at once', () => {
     const { sim } = start('pull', 1000);
     const players = sim.characters.filter((c) => c.game);
     expect(players.length).toBeGreaterThan(990);
@@ -87,13 +91,17 @@ describe('dying in an event', () => {
     while (isOn(sim)) sim.tick(0.1);
     expect(sim.afterlife.left).toBe(players.length);
     const from = sim.time, new_ = new Set<Character>();
-    let tight = 0;
+    const at = CLINICS.map(() => 0);
+    let tight = 0, most = 0;
     while (sim.afterlife.left && sim.time - from < 60) {
       sim.tick(0.1);
       const here = sim.characters.filter((c) => c.fallen?.visible);
+      CLINICS.forEach((_, i) => { most = Math.max(most, here.filter((c) => c.fallen!.clinic === i).length); });
       for (const c of here) {
         if (new_.has(c)) continue;
         new_.add(c);
+        at[c.fallen!.clinic]++;
+        expect(nearestClinic(c)).toBe(c.fallen!.clinic);
         expect(onRoad(c.x, c.z), `${c.x} ${c.z}`).toBe(false);
         expect(sim.brawls.ground.at(c.x, c.z)).not.toBeNull();
         if (here.some((o) => o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 0.65)) tight++;
@@ -101,6 +109,10 @@ describe('dying in an event', () => {
     }
     expect(new_.size).toBe(players.length);
     expect(tight).toBeLessThan(5);
+    // They are spread out: the others take twice as many as the one among the houses, and it never gets crowded anywhere.
+    at.forEach((n, i) => expect(n, CLINICS[i].name).toBeLessThanOrEqual(Math.ceil(players.length * (CLINICS[i].court ? 2 : 1) / 7 * 1.25)));
+    expect(Math.min(...at)).toBeGreaterThan(40);
+    expect(most).toBeLessThan(60);
     expect(sim.time - from).toBeLessThan(40);
     sim.tick(1);
     expect(sim.characters.every((c) => c.game === null && c.fallen === null)).toBe(true);
@@ -123,6 +135,31 @@ describe('dying in an event', () => {
       expect(c.fallen).toBeNull();
     }
     expect(sim.afterlife.left).toBe(0);
+  });
+
+  it('brings everybody back at the clinic nearest to their home, as long as there is room', () => {
+    const { sim } = start('pull', 120), players = sim.characters.filter((c) => c.game);
+    for (const c of players) host(sim).die(c.game!);
+    sim.callOff();
+    while (isOn(sim)) sim.tick(0.1);
+    const near = players.filter((c) => {
+      const home = sim.world.nodes[c.home], d = CLINICS.map(({ middle }) => Math.hypot(middle.x - home.x, middle.z - home.z));
+      return d[c.fallen!.clinic] === Math.min(...d);
+    });
+    expect(near.length).toBeGreaterThan(players.length * 0.5);
+    for (const [i, { name }] of CLINICS.entries()) expect(players.filter((c) => c.fallen!.clinic === i).length, name).toBeGreaterThan(5);
+  });
+
+  it('shows every clinic with nothing in the way', () => {
+    const { blockers } = new Sim({ residents: 0 }).world;
+    const inside = (p: { x: number; y: number; z: number }) => blockers.some((b) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y < b.h && p.y > (b.from ?? -Infinity));
+    CLINICS.forEach(({ name, middle, plot }, i) => {
+      const { from, to } = backToLife(i), head = new Vector3(middle.x, plot.y + 1.5, middle.z);
+      for (let k = 0; k <= 1; k += 0.1) {
+        const eye = from.eye.clone().lerp(to.eye, k);
+        for (let u = 0; u <= 1; u += 0.02) expect(inside(eye.clone().lerp(head, u)), `${name}, ${k.toFixed(1)} and ${u.toFixed(2)}`).toBe(false);
+      }
+    });
   });
 
   it('leaves the ones alone who got away from the bulls', () => {

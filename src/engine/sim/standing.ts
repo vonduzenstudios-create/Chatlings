@@ -3,6 +3,7 @@ import type { RideId } from '../fair/rides';
 import { type Ground } from '../brawl/ground';
 import { fromLine } from './curve';
 import { between, pick, type Rng } from './rng';
+import { CLINICS, nearestClinic } from '../heal/clinics';
 import { shoreAt } from './coast';
 import { groundHeight } from './land';
 import { onQuay } from './plots';
@@ -220,10 +221,13 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
   });
 
   // The clinic: closer together round the dummies, with the way for the stretchers left open.
-  const clinic: Spot[] = [], mats = placements.filter((p) => p.model === 'practice_mat');
-  if (mats.length) fill(spots.clinic.filter((s) => !s.bench), (x, z, near) => {
-    const mat = mats.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
-    if (Math.hypot(mat.x - x, mat.z - z) < 1.9) add(clinic, near, x, z, Math.atan2(mat.x - x, mat.z - z));
+  const clinic: Spot[] = [];
+  CLINICS.forEach((_, i) => {
+    const here = spots.clinic.filter((s) => !s.bench && nearestClinic(s) === i), mats = placements.filter((p) => p.model === 'practice_mat' && nearestClinic(p) === i);
+    if (here.length && mats.length) fill(here, (x, z, near) => {
+      const mat = mats.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
+      if (Math.hypot(mat.x - x, mat.z - z) < 1.9) add(clinic, near, x, z, Math.atan2(mat.x - x, mat.z - z));
+    });
   });
   // Where the town builds: anywhere around, facing the work.
   const site = (place: 'guesthouse' | 'library' | 'bridge') => {
