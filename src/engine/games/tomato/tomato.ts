@@ -2,7 +2,7 @@ import type { GameBoard } from '../../../shared';
 import { Ground, type Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import type { World } from '../../sim/world';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   angleOf, ARRIVES, at, blocked, Field, FOUNT, fromMiddle, GIANT, giantAt, HEAP, heapOf, makeGiant, POURS, turnTo, washedTo, YARD,
   type Giant, type Lorry, type TomatoFacts,
@@ -991,17 +991,11 @@ export class TomatoFight implements Game {
   }
 
   board(): GameBoard {
-    const { left, all, part, fresh } = this, over = this.result !== null;
-    const name = (t: Thrower) => ({ name: t.p.c.name, player: t.p.c.userId !== null });
-    const blocks: GameBoard['blocks'] = [];
-    if (part === 'lorries') return { name: 'Tomato fight', value: COUNT.format(all.length), note: 'Here come the tomatoes', until: 'players', blocks };
-    if (over) blocks.push({ heading: 'Best three', rows: this.result!.places.slice(0, 3).map(([c], i) => ({ rank: String(i + 1), name: c.name, player: c.userId !== null, text: i ? '' : 'the cleanest' })) });
-    else if (left <= 5) blocks.push({ heading: 'Still in it', rows: [...fresh].sort((a, b) => a.splats - b.splats).map((t) => ({ ...name(t), text: t.splats ? `${t.splats} ${t.splats === 1 ? 'splat' : 'splats'}` : 'clean' })) });
-    const arms = [...all].sort((a, b) => b.hits - a.hits).slice(0, 3).filter((t) => t.hits);
-    if (arms.length) blocks.push({ heading: 'Best arm', rows: arms.map((t, i) => ({ rank: String(i + 1), ...name(t), text: `${t.hits} ${t.hits === 1 ? 'hit' : 'hits'}` })) });
-    const latest = this.outs.slice(-3).reverse();
-    if (!over && left > 5 && latest.length) blocks.push({ heading: 'Just out', rows: latest.map((t) => ({ ...name(t), text: ordinal(all.length - this.outs.indexOf(t)) })) });
-    return { name: 'Tomato fight', value: over ? 'Over' : `${COUNT.format(left)} left`, note: 'Three splats and you are out', until: over ? '' : `of ${COUNT.format(all.length)}`, blocks };
+    const early = this.part === 'lorries';
+    return {
+      name: 'Tomato fight', value: '', until: '', note: early ? 'Here come the tomatoes' : 'Three splats and you are out',
+      chart: ringOf(this.fresh.map((t) => t.p.c), this.all.length, early ? 'players' : 'still in'),
+    };
   }
 
   facts(): TomatoFacts {

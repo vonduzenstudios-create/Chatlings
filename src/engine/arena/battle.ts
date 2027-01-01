@@ -1,5 +1,5 @@
 import { fistsOf, greetingOf, guardOf, hurtBy, type Move, MOVES, nextMove, saveOf, SAVE_TAKES, SEES_IT, stubborn, weightOf } from '../fight/moves';
-import { MAX_SKILL, MEDALS, PRIORITY, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
+import { MAX_SKILL, MEDALS, MOST_NAMES, PRIORITY, type ChartName, type GameEvent, type ItemId, type Skill, type Vec3 } from '../../shared';
 import { isRemote, livesOut, type Character } from '../sim/character';
 import { EVENT_TIMING, EVENTS, type ArenaEvent, type OpenEvent } from '../sim/events';
 import { FADE } from '../heal/fallen';
@@ -136,6 +136,8 @@ export class Arena {
   phaseAt = 0;
   entered = 0;
   left = 0;
+  /** The last few who are standing, once there are only that many. */
+  get last(): ChartName[] { return this.entered > this.left && this.left <= MOST_NAMES ? this.fighting.map(({ c }) => ({ name: c.name, player: c.userId !== null })) : []; }
   storm: Storm | null = null;
   supplies: Supply[] = [];
   /** Latest first. */

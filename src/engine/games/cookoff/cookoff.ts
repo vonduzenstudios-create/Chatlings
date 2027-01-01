@@ -2,7 +2,7 @@ import { PRIORITY, type GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { TEAMS, teamsFor } from '../paintball/field';
 import { CART, cartAt, cartLength, floorAt, glareAt, HALF, HISS, hitsAt, inGlare, onCart, stepAt, THRONE, type CookoffFacts, type Glare, type Haul, type Step, type Taste } from './gaze';
 import { across, angleOf, chefDoor, INSIDE, KITCHEN, laneOf, LANES, lengthOf, outOf, PASS, passAngle, polar, RINGS, ringsFor, route, sees, SPOTS, spotsBy, wayFromGate, wrap, type Job, type Point, type Spot } from './kitchen';
@@ -711,23 +711,16 @@ export class Cookoff implements Game {
   }
 
   board(): GameBoard {
-    const { all, teams, part, left, host: { time } } = this;
-    const row = (r: Cook) => ({ name: r.c.name, player: r.c.userId !== null });
-    if (part === 'rise') return { name: 'Cook-off', value: COUNT.format(all.length), note: teams.length > 1 ? `${teams.length} teams` : 'The most dishes win', until: 'cooks', blocks: [] };
+    const { all, teams, part, host: { time } } = this;
     const cooking = part === 'cook' || part === 'rush', togo = Math.max(0, Math.ceil(this.endsAt - time)), over = this.result !== null;
-    const blocks: GameBoard['blocks'] = [];
-    if (part === 'judge' || over) blocks.push({ heading: 'On the stage', rows: this.finalists.map((r) => ({ ...row(r), text: `${r.dishes} ${r.dishes === 1 ? 'dish' : 'dishes'}` })) });
-    if (this.teamPlay) blocks.push({ heading: 'Dishes', rows: teams.map((t, i) => ({ t, i })).sort((a, b) => b.t.dishes - a.t.dishes || b.t.left - a.t.left).map(({ t, i }) => ({ name: TEAMS[i].name, player: false, text: cooking ? `${COUNT.format(t.dishes)}, ${COUNT.format(t.left)} left` : COUNT.format(t.dishes) })) });
-    if (cooking) {
-      const top = all.filter((r) => r.dishes).sort((a, b) => b.dishes - a.dishes || Number(!!b.c.userId) - Number(!!a.c.userId)).slice(0, this.teamPlay ? 3 : 5);
-      if (top.length) blocks.push({ heading: 'Best cooks', rows: top.map((r) => ({ ...row(r), text: `${r.dishes} ${r.dishes === 1 ? 'dish' : 'dishes'}${r.outAt < Infinity ? ', stone' : ''}` })) });
-    }
-    const clock = `${Math.floor(togo / 60)}:${String(togo % 60).padStart(2, '0')}`;
-    return {
-      name: 'Cook-off', value: over ? 'Over' : cooking && this.teamPlay ? clock : cooking ? `${COUNT.format(left)} left` : 'Time is up',
-      note: over ? '' : cooking ? (glareAt({ glares: this.glares }, time) ? 'Hide!' : this.teamPlay ? 'Most dishes win' : 'The last three win') : 'Hands off the pans',
-      until: over || !cooking ? '' : this.teamPlay ? `${COUNT.format(left)} standing` : `of ${COUNT.format(all.length)}`, blocks,
+    const head = {
+      name: 'Cook-off', until: '', value: cooking && this.teamPlay ? `${Math.floor(togo / 60)}:${String(togo % 60).padStart(2, '0')}` : '',
+      note: cooking && glareAt({ glares: this.glares }, time) ? 'Hide!' : over || part === 'judge' ? 'Time is up' : this.teamPlay ? 'Most dishes win' : 'The last three win',
     };
+    if (!this.teamPlay) return { ...head, chart: ringOf(all.filter((r) => r.outAt === Infinity).map((r) => r.c), all.length, 'still cooking') };
+    // The best team's column climbs with the clock and is at the top when time is up, and the others stand in proportion to it.
+    const best = Math.max(1, ...teams.map((t) => t.dishes)), gone = cooking ? clamp((time - this.cookAt) / (this.endsAt - this.cookAt), 0, 1) : 1;
+    return { ...head, chart: { kind: 'columns', full: best / (0.12 + 0.88 * gone), columns: teams.map((t, i) => ({ name: TEAMS[i].name, color: TEAMS[i].color, value: t.dishes })) } };
   }
 
   facts(): CookoffFacts {

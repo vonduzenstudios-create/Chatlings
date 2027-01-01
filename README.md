@@ -70,7 +70,7 @@ A game is an event that people join with one command and that then plays by its 
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
 
-The events panel shows whatever `board()` returns, so it needs nothing. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
+The events panel shows whatever `board()` returns. That is one graph, a name and a few words, because Matthew wants the whole event to be readable at a glance: no lists of names and numbers. The graphs are in `EventChart` in `src/shared/stream.ts`, and they all work for 5 people and for 1,000: a `ring` that runs out with the people who are left (`ringOf` in `game.ts`), `columns` for teams, a `race` with everybody on the track (`raceOf`), and `bars` for scores. `src/ui/panels/chart.ts` draws them. End the page address in `?event=<id>` to have people gather for an event right away; `&crowd=200` adds players and `&speed=4` saves time.
 
 `result` ranks everyone, best first (or names the `team` that won, see "Prizes"), and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
 

@@ -1,15 +1,14 @@
-import { PRIORITY, type GameBoard } from '../../../shared';
+import { MOST_BARS, PRIORITY, type GameBoard } from '../../../shared';
 import { PLACE_NAMES } from '../../../shared/layout';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
-import { ordinal } from '../../sim/prizes';
 import { between, pick } from '../../sim/rng';
 import {
   airTime, angleOf, clamp, ease, FINALISTS, FLAT, FLOOD, HOME_A, inPool, LANDS, LIFT, liftY, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
   STAIRS, TAKES_OFF, upTo, waitsAt, waterQ, waterY,
 } from '../../skate/pool';
 import { halfFor, HOP, newSkater, outOfThePipe, poseFor, roll, skate, slideDown, spread, whereIs, type Pack, type Skater, type Trick } from '../../skate/skater';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, named, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 
 /**
  * The big shred: everybody drops into the Deep End at once and skates until they fall. Whoever falls slides down the plughole,
@@ -80,6 +79,8 @@ export interface Shredder {
   bowled: number;
 }
 
+/** Three ducks with up to ten points each. */
+const BEST_JUMP = 30;
 export interface Jump { id: number; high: number; trick: Trick; lands: boolean; marks: number[]; total: number }
 
 /** What the cameras, the view and the sound get. */
@@ -569,21 +570,18 @@ export class Skate implements Game {
   }
 
   board(): GameBoard {
-    const { final, riders, host: { time } } = this, row = (r: Shredder, text: string, rank?: string) => ({ rank, name: r.c.name, player: r.c.userId !== null, text });
+    const name = 'The big shred';
     if (this.jumps.length || this.part === 'lift') {
-      const now = this.final[this.jumps.length - 1], j = this.jumps.at(-1);
+      const now = this.final[this.jumps.length - 1];
       return {
-        name: 'The big shred', value: j ? (j.marks.length ? `${j.total}` : `${this.jumps.length} of ${final.length}`) : 'Final', note: j ? `${now.c.name}: ${j.trick.name}` : 'One jump each off the tower', until: j ? (j.marks.length ? 'points' : 'jumping') : '',
-        blocks: [{ heading: 'Off the tower', rows: this.ranking.map(({ r, j }, i) => row(r, j ? `${j.total}` : r === now ? 'jumping' : 'up next', j ? `${i + 1}` : '')) }],
+        name, value: '', until: '', note: now ? `${now.c.name} jumps` : 'One jump each',
+        chart: { kind: 'bars', bars: this.ranking.slice(0, MOST_BARS).map(({ r, j }) => ({ ...named(r.c), share: (j?.total ?? 0) / BEST_JUMP, text: j ? `${j.total}` : '' })) },
       };
     }
-    const left = riders.length - this.gone, fallen = this.latest.map(({ id }) => riders.find((r) => r.c.id === id)!), rolling = this.part !== 'wake' && this.part !== 'ready';
+    const waits = this.part === 'wake' || this.part === 'ready';
     return {
-      name: 'The big shred', value: left.toLocaleString('en'), note: this.pack.water !== null ? 'Hold on!' : this.part === 'tap' ? 'What was that noise?' : `The last ${FINALISTS} rolling reach the final`, until: rolling ? 'still rolling' : 'skaters',
-      blocks: rolling ? [
-        { heading: 'Most tricks', rows: this.rolling.slice().sort((a, b) => b.tricks - a.tricks).slice(0, 4).map((r, i) => row(r, `${r.tricks}`, `${i + 1}`)) },
-        { heading: 'Down the plughole', rows: fallen.slice(0, 4).filter((r) => time - r.outAt < 30).map((r) => row(r, ordinal(riders.length - r.out!))) },
-      ].filter((b) => b.rows.length) : [],
+      name, value: '', until: '', note: this.pack.water !== null ? 'Hold on!' : this.part === 'tap' ? 'What was that noise?' : `The last ${FINALISTS} reach the final`,
+      chart: ringOf(this.riders.filter((r) => r.out === null).map((r) => r.c), this.riders.length, waits ? 'skaters' : 'still rolling'),
     };
   }
 

@@ -3,7 +3,7 @@ import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, wayFromGate, type Block, type Cover } from './field';
 
 /**
@@ -634,19 +634,11 @@ export class Paintball implements Game {
   }
 
   board(): GameBoard {
-    const { teams, alive, host: { time } } = this, fighting = this.part === 'fight';
-    const row = (f: Fighter) => ({ name: f.c.name, player: f.c.userId !== null });
-    const n = this.fighters.length, still = teams.filter((t) => t.left > 0).length;
-    const best = [...this.fighters].filter((f) => f.splats > 0).sort((a, b) => b.splats - a.splats || Number(b.alive) - Number(a.alive) || Number(!!b.c.userId) - Number(!!a.c.userId)).slice(0, 4);
+    const { teams, fighters } = this;
     return {
-      name: 'Paintball',
-      value: fighting ? `${alive.length.toLocaleString('en')} left` : teams.length ? `${teams.length} teams` : n.toLocaleString('en'),
-      note: fighting ? (still === 1 ? 'Over' : `${still} teams still in it`) : 'One hit and you are out',
-      until: fighting ? '' : teams.length ? `of ${Math.ceil(n / teams.length).toLocaleString('en')}` : 'players',
-      blocks: [
-        { heading: 'Teams', rows: teams.map((t, i) => ({ i, t })).sort((a, b) => b.t.left - a.t.left || (b.t.outAt ?? 0) - (a.t.outAt ?? 0)).map(({ i, t }) => ({ name: TEAMS[i].name, player: false, text: t.left ? `${t.left.toLocaleString('en')} left` : 'out' })) },
-        { heading: 'Best shots', rows: best.map((f) => ({ ...row(f), text: `${f.splats} ${f.splats === 1 ? 'splat' : 'splats'}${f.alive ? '' : ', out'}` })) },
-      ].filter((b) => time >= this.began && b.rows.length > 0),
+      name: 'Paintball', value: '', until: '', note: 'One hit and you are out',
+      chart: teams.length ? { kind: 'columns', full: Math.max(...teams.map((t) => t.players.length)), columns: teams.map((t, i) => ({ name: TEAMS[i].name, color: TEAMS[i].color, value: t.left, of: t.players.length })) }
+        : ringOf(fighters.map((f) => f.c), fighters.length, 'players'),
     };
   }
 

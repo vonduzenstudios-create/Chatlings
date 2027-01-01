@@ -1,4 +1,4 @@
-import { PRIORITY, type Appearance, type GameBoard, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
+import { MOST_NAMES, PRIORITY, type Appearance, type ChartName, type EventChart, type GameBoard, type ItemId, type Skill, type Slot, type Vec3 } from '../../shared';
 import type { Shot } from '../arena/fighter';
 import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
@@ -221,3 +221,21 @@ export interface GameStatus<Facts = unknown> {
 
 /** The priority of a line about somebody losing or being caught: players' own names matter to them, residents' don't. */
 export const lineFor = (c: Character) => (c.userId ? PRIORITY.milestone : PRIORITY.filler);
+
+// --- Graphs for the events panel ------------------------------------------
+
+export const named = (c: Character): ChartName => ({ name: c.name, player: c.userId !== null });
+
+/** How many are left. `still` is those people, and the last few of them are named. */
+export const ringOf = (still: readonly Character[], of: number, label: string): EventChart =>
+  ({ kind: 'ring', left: still.length, of, label, names: still.length <= MOST_NAMES && of > still.length ? still.map(named) : [] });
+
+/** In a larger field only some of the people have a dot of their own. */
+const MOST_DOTS = 150;
+/** A race. `order` is everybody, best first, and `far` how far somebody has come, from 0 to 1. */
+export function raceOf<T extends { c: Character; place: number | null }>(order: readonly T[], far: (r: T) => number): EventChart {
+  const one = Math.ceil(order.length / MOST_DOTS), front = order.slice(0, MOST_NAMES);
+  // Everybody keeps to their own side of the track, and goes by their id, so that nobody jumps about when the order changes.
+  const dot = (r: T): [number, number] => [Math.round((r.place !== null ? 1 : Math.min(1, Math.max(0, far(r)))) * 1000) / 1000, Math.round(((r.c.id * 0.618034) % 1) * 100) / 100];
+  return { kind: 'race', front: front.map((r) => named(r.c)), dots: [...front, ...order.slice(front.length).filter((r) => r.c.id % one === 0)].map(dot) };
+}

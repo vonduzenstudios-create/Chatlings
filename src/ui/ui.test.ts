@@ -5,7 +5,8 @@ import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
 import { callFor } from './panels/brawl';
 import { SteadyWords } from './panels/caption';
-import { blocks, headline, openEvent } from './panels/events';
+import { PIECES, shapeOf } from './panels/chart';
+import { chartFor, headline, openEvent, restOf } from './panels/events';
 import { findLift } from './panels/nameTags';
 import { projectNote } from './panels/project';
 
@@ -108,16 +109,17 @@ describe('the event people can join', () => {
 describe('the arena on the events panel', () => {
   const later = [{ name: 'Fishing derby', command: '!fish', startsIn: 300, joined: null }];
   const live = { name: 'Arena', command: '!arena', endsIn: 0, scores: [], joined: 24 };
-  const arena = { name: 'Arena', phase: 'fight' as const, left: 23, entered: 24, storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
+  const arena = { name: 'Arena', phase: 'fight' as const, left: 23, entered: 24, last: [], storm: { closing: false, seconds: 14 }, knockouts: [], winner: null };
 
   it('counts down to the start, then counts who is left', () => {
     const entries = { live: null, entrants: [], results: null, pool: null, board: null, arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
     expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
-    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '23 left', 'Storm closes in', '00:14']);
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '00:14', 'Storm closes in', '']);
+    expect(chartFor({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toMatchObject({ kind: 'ring', left: 23, of: 24 });
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);
     // A cup goes by its rounds.
     const round = { name: 'Semifinals', fighting: true, seconds: 9 };
-    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, storm: null, round } })).toEqual(['Arena', '23 left', 'Semifinals', '00:09']);
+    expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, storm: null, round } })).toEqual(['Arena', '00:09', 'Semifinals', '']);
   });
 });
 
@@ -131,14 +133,36 @@ describe('the prizes on the events panel', () => {
   it('are shown until people can join the next event', () => {
     const state = { live: null, upcoming: [next], entrants: [], arena: null, board: null, pool: null, results };
     expect(headline(state)).toEqual(['Fishing derby', 'Over', 'Bea won', '']);
-    expect(blocks(state).map((b) => b.rows.map((r) => `${r.who}: ${r.what}`))).toEqual([['Bea: 1,210 coins'], ['4th place: 60 coins', 'Everyone else (1,200): 10 coins each']]);
+    expect(chartFor(state)).toEqual({ kind: 'bars', bars: [{ name: 'Bea', player: true, medal: 'gold', share: 1, text: '1,210 coins' }] });
+    expect(restOf(state)).toBe('Everyone else gets 10 to 60 coins');
+    expect(restOf({ ...state, results: { event: 'Fishing derby', medals: [], brackets: [{ label: 'Everyone', people: 3, coins: 10 }] } })).toBe('Everyone gets 10 coins');
     expect(headline({ ...state, upcoming: [{ ...next, joined: 3 }] })[0]).toBe('Dojo contest');
   });
 
   it('name the team where one has won', () => {
     const state = { live: null, upcoming: [next], entrants: [], arena: null, board: null, pool: null, results: { event: 'Paintball', team: { name: 'The Red team', people: 5, coins: 100 }, medals: [], brackets: [{ label: 'Everyone else', people: 5, coins: 10 }] } };
     expect(headline(state)).toEqual(['Paintball', 'Over', 'The Red team won', '']);
-    expect(blocks(state).map((b) => [b.heading, ...b.rows.map((r) => `${r.medal}: ${r.who}: ${r.what}`)])).toEqual([['The Red team', 'gold: 5 winners: 100 coins each'], ['More prizes', 'undefined: Everyone else (5): 10 coins each']]);
+    expect(chartFor(state)).toMatchObject({ kind: 'bars', bars: [{ name: '5 winners', medal: 'gold', text: '100 coins each' }] });
+    expect(restOf(state)).toBe('Everyone else gets 10 coins');
+  });
+});
+
+describe('the graph of an event', () => {
+  const contest = { name: 'Fishing derby', command: '!fish', endsIn: 60, joined: 9 };
+  const state = { upcoming: [], entrants: [], arena: null, board: null, pool: null, results: null };
+
+  it('compares the best few in a contest with the leader, once somebody has scored', () => {
+    const scores = [10, 8, 6, 4, 2].map((n) => ({ name: `P${n}`, player: true, score: `${n} lb`, share: n / 10 }));
+    expect(chartFor({ ...state, live: { ...contest, scores: [] } })).toBeNull();
+    expect(chartFor({ ...state, live: { ...contest, scores } })).toMatchObject({ bars: [{ name: 'P10', share: 1, text: '10 lb' }, {}, {}, { share: 0.4 }] });
+  });
+
+  it('is only drawn anew when it is a different graph, so that it can glide', () => {
+    const ring = (left: number, of: number) => shapeOf({ kind: 'ring', left, of, label: '', names: [] });
+    expect(ring(3, 20)).toBe(ring(20, 20));
+    // Somebody came late, and needs a piece as well.
+    expect(ring(20, 20)).not.toBe(ring(21, 21));
+    expect(ring(PIECES + 1, PIECES + 1)).toBe(ring(1, 1000));
   });
 });
 

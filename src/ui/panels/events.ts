@@ -1,18 +1,13 @@
-import type { ArenaState, EventResults, GameBoard, Medal, StreamState } from '../../shared';
+import { MOST_BARS, type ArenaState, type EventChart, type EventResults, type StreamState } from '../../shared';
 import { el, setText } from '../dom';
 import { clock, count, wait } from '../format';
+import { Chart } from './chart';
 
 /** Shortest a row of the upcoming list may get before rows are left out. */
 const MIN_ROW = 76;
-const SCORES_SHOWN = 5;
-/** During a battle the leaders share their space with the latest knockouts. */
-const FIGHTERS_SHOWN = 3;
-const KNOCKOUTS_SHOWN = 4;
-const JUST_NOW = 3;
+const ENTRANTS_SHOWN = 4;
 
 type Shown = Pick<StreamState, 'live' | 'upcoming' | 'entrants' | 'arena' | 'board' | 'results' | 'pool'>;
-interface Row { rank?: string; medal?: Medal; who: string; player: boolean; what: string }
-interface Block { heading: string; rows: Row[] }
 
 /** Who won what, unless people can already join the next event. */
 function resultsToShow({ results, arena, ...open }: Shown): EventResults | null {
@@ -32,45 +27,40 @@ export function headline(state: Shown): [title: string, value: string, note: str
   return [next?.name ?? '', clock(next?.startsIn ?? 0), 'Coming up next', ''];
 }
 
-function battle({ name, phase, left, storm, round, winner }: ArenaState): [string, string, string, string] {
+/** How many are left is in the graph. */
+function battle({ name, phase, storm, round, winner }: ArenaState): [string, string, string, string] {
   if (phase === 'won') return [name, 'Over', winner ? `${winner} won` : '', ''];
-  if (phase === 'fight' && round) return [name, `${count(left)} left`, round.name, round.fighting ? clock(round.seconds) : ''];
-  if (phase === 'fight' && !storm) return [name, `${count(left)} left`, 'Last one standing wins', ''];
-  if (phase !== 'fight' || !storm) return [name, count(left), 'Entries are closed', 'fighters'];
-  return [name, `${count(left)} left`, storm.closing ? 'The storm is closing in' : 'Storm closes in', clock(storm.seconds)];
-}
-
-/** Empty lists are left out. */
-const boardBlocks = ({ blocks }: GameBoard): Block[] => blocks.filter((b) => b.rows.length)
-  .map(({ heading, rows }) => ({ heading, rows: rows.map(({ rank, name, player, text }) => ({ rank, who: name, player, what: text })) }));
-
-/** What fills the space between the headline and the later events. */
-export function blocks(state: Shown): Block[] {
-  const { live, entrants, arena, board } = state;
-  if (board) return boardBlocks(board);
-  const results = resultsToShow(state);
-  if (results) return prizes(results);
-  if (arena && arena.phase !== 'fight' && arena.phase !== 'won') return [];
-  const scores = (live?.scores ?? []).map((s, i): Row => ({ rank: String(i + 1), who: s.name, player: s.player, what: s.score }));
-  if (arena) {
-    const out: Block[] = [];
-    if (scores.length) out.push({ heading: 'Most knockouts', rows: scores.slice(0, FIGHTERS_SHOWN).map((s) => ({ ...s, what: s.what.split(' ')[0] })) });
-    if (arena.knockouts.length) out.push({ heading: 'Just knocked out', rows: arena.knockouts.slice(0, KNOCKOUTS_SHOWN).map((k) => ({ who: k.name, player: k.player, what: `by ${k.by ?? 'the storm'}` })) });
-    return out;
-  }
-  if (live) return [{ heading: scores.length ? 'In the lead' : 'Nobody has scored yet', rows: scores.slice(0, SCORES_SHOWN) }];
-  if (entrants.length) return [{ heading: 'Just entered', rows: entrants.slice(0, SCORES_SHOWN).map((e) => ({ who: e.name, player: e.player, what: e.ago < JUST_NOW ? 'just now' : `${wait(e.ago)} ago` })) }];
-  return [];
+  if (phase !== 'fight') return [name, '', 'Entries are closed', ''];
+  if (round) return [name, round.fighting ? clock(round.seconds) : '', round.name, ''];
+  if (!storm) return [name, '', 'Last one standing wins', ''];
+  return [name, clock(storm.seconds), storm.closing ? 'The storm is closing in' : 'Storm closes in', ''];
 }
 
 const coins = (n: number) => `${count(n)} ${n === 1 ? 'coin' : 'coins'}`;
 
-function prizes({ team, medals, brackets }: EventResults): Block[] {
-  return [
-    { heading: team?.name ?? '', rows: team ? [{ medal: 'gold' as const, who: team.people === 1 ? 'One winner' : `${count(team.people)} winners`, player: false, what: team.people === 1 ? coins(team.coins) : `${coins(team.coins)} each` }] : [] },
-    { heading: 'Medals', rows: medals.map((m) => ({ medal: m.medal, who: m.name, player: m.player, what: coins(m.coins) })) },
-    { heading: 'More prizes', rows: brackets.map(({ label, people, coins: n }) => ({ who: people === 1 ? label : `${label} (${count(people)})`, player: false, what: people === 1 ? coins(n) : `${coins(n)} each` })) },
-  ].filter((b) => b.rows.length);
+/** The graph that fills the panel while an event is on, and for a while afterwards. */
+export function chartFor(state: Shown): EventChart | null {
+  const { live, arena, board } = state;
+  if (board) return board.chart;
+  const results = resultsToShow(state);
+  if (results) return prizes(results);
+  if (arena) return { kind: 'ring', left: arena.left, of: arena.entered, label: arena.phase === 'fight' ? 'still standing' : 'fighters', names: arena.last };
+  if (!live?.scores.length) return null;
+  return { kind: 'bars', bars: live.scores.slice(0, MOST_BARS).map(({ name, player, share, score }) => ({ name, player, share, text: score })) };
+}
+
+function prizes({ team, medals }: EventResults): EventChart | null {
+  if (team) return { kind: 'bars', bars: [{ name: team.people === 1 ? 'One winner' : `${count(team.people)} winners`, player: true, medal: 'gold', share: 1, text: team.people === 1 ? coins(team.coins) : `${coins(team.coins)} each` }] };
+  const most = Math.max(1, ...medals.map((m) => m.coins));
+  return medals.length ? { kind: 'bars', bars: medals.map((m) => ({ name: m.name, player: m.player, medal: m.medal, share: m.coins / most, text: coins(m.coins) })) } : null;
+}
+
+/** What those without a medal get: "Everyone else gets 10 to 60 coins". */
+export function restOf(state: Shown): string {
+  const results = state.board ? null : resultsToShow(state);
+  if (!results?.brackets.length) return '';
+  const all = results.brackets.map((b) => b.coins), least = Math.min(...all), most = Math.max(...all);
+  return `${results.team || results.medals.length ? 'Everyone else' : 'Everyone'} gets ${least < most ? `${count(least)} to ` : ''}${coins(most)}`;
 }
 
 /** The event people can join right now: one they are gathering for, or the one under way. */
@@ -80,7 +70,7 @@ export function openEvent({ live, upcoming }: Pick<StreamState, 'live' | 'upcomi
   return next && typeof next.joined === 'number' ? next : null;
 }
 
-/** The next event and the ones after it. While an event is on, its live scoreboard, and for the arena who is in and who is out. */
+/** The next event and the ones after it. While an event is on, one graph of how it stands. */
 export class EventsPanel {
   private readonly title = el('h1', 'ev-title');
   private readonly value = el('span', 'ev-value');
@@ -97,14 +87,18 @@ export class EventsPanel {
   private readonly pool = el('strong');
   private readonly joined = el('div', 'ev-joined', this.joinedNumber, 'joined', el('span', 'ev-pool', this.pool, el('span', '', 'in prizes')));
   private joinedShown = Infinity;
-  private readonly scores = el('div', 'ev-scores');
+  private readonly chart = new Chart();
+  /** What everybody else gets, under the medals. */
+  private readonly rest = el('div', 'ev-rest');
+  /** The latest people to enter. */
+  private readonly entered = el('div', 'ev-entered');
   private readonly list = el('div', 'ev-list');
-  private scoresKey = '';
+  private enteredKey = '';
   private listKey = '';
   private waits: HTMLElement[] = [];
 
   constructor(root: HTMLElement) {
-    root.append(this.head, this.joined, this.scores, this.list);
+    root.append(this.head, this.joined, this.chart.root, this.rest, this.entered, this.list);
   }
 
   update(state: Shown): void {
@@ -118,6 +112,7 @@ export class EventsPanel {
     if (!empty) {
       const [title, value, note, until] = headline(state);
       setText(this.title, title);
+      this.head.classList.toggle('is-bare', !value);
       setText(this.value, value);
       setText(this.note, note);
       setText(this.until, until);
@@ -127,12 +122,20 @@ export class EventsPanel {
     this.showJoined(open?.joined ?? Infinity);
     setText(this.pool, coins(state.pool ?? 0));
 
-    const parts = blocks(state);
-    this.scores.hidden = !parts.length;
-    const scoresKey = JSON.stringify(parts);
-    if (scoresKey !== this.scoresKey) {
-      this.scoresKey = scoresKey;
-      this.scores.replaceChildren(...parts.flatMap(({ heading, rows }) => [el('span', 'ev-heading', heading), ...rows.map(drawRow)]));
+    const chart = chartFor(state), over = !board && resultsToShow(state) !== null;
+    this.chart.update(chart);
+    this.chart.root.classList.toggle('is-short', over);
+    setText(this.rest, restOf(state));
+    this.rest.hidden = !over || !this.rest.textContent;
+    // The graph has the panel to itself while an event is on.
+    this.list.hidden = chart !== null && !over;
+
+    const entrants = chart || live ? [] : state.entrants.slice(0, ENTRANTS_SHOWN);
+    this.entered.hidden = !entrants.length;
+    const enteredKey = JSON.stringify(entrants.map((e) => [e.name, e.player]));
+    if (enteredKey !== this.enteredKey) {
+      this.enteredKey = enteredKey;
+      this.entered.replaceChildren(el('span', 'ev-heading', 'Just entered'), ...entrants.map((e) => el('span', e.player ? 'ev-who is-player' : 'ev-who', e.name)));
     }
 
     const later = next ? upcoming.slice(1) : upcoming;
@@ -155,12 +158,4 @@ export class EventsPanel {
     this.joinedShown = n;
     setText(this.joinedNumber, count(n));
   }
-}
-
-function drawRow({ rank, medal, who, player, what }: Row): HTMLElement {
-  const row = el('div', player ? 'ev-score is-player' : 'ev-score', el('span', 'ev-who', who), el('span', 'ev-what', what));
-  if (medal) row.prepend(el('span', `ev-medal is-${medal}`));
-  else if (rank) row.prepend(el('span', 'ev-rank', rank));
-  else row.classList.add('is-unranked');
-  return row;
 }

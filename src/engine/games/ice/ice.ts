@@ -2,7 +2,7 @@ import { PLACE_NAMES, type GameBoard } from '../../../shared';
 import type { Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import { CROWN } from '../../sim/crown';
-import { lineFor, type Dress, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Dress, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { BOLT_SPEED, CRACKS_FOR, edgeOf, GIVES_WAY, holeAt, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
 
 /**
@@ -771,15 +771,11 @@ export class ThinIce implements Game {
   }
 
   board(): GameBoard {
-    const { left, all, part } = this, over = this.result !== null;
-    const name = (s: Skater) => ({ name: s.p.c.name, player: s.p.c.userId !== null });
-    const blocks: GameBoard['blocks'] = [];
-    if (part === 'crack' || part === 'run') return { name: 'Thin ice', value: COUNT.format(all.length), note: part === 'run' ? 'Everybody onto the ice' : 'The ice is cracking', until: 'players', blocks };
-    if (over) blocks.push({ heading: 'Best three', rows: this.result!.places.slice(0, 3).map(([c], i) => ({ rank: String(i + 1), name: c.name, player: c.userId !== null, text: i ? '' : 'stayed dry' })) });
-    else if (left <= 5) blocks.push({ heading: 'Still on the ice', rows: this.dry.map((s) => ({ ...name(s), text: s.mode === 'cling' ? 'hanging on' : s.floe >= 0 && this.health[s.floe] < 0.34 ? 'cracking ice' : '' })) });
-    const latest = this.wet.slice(-4).reverse();
-    if (!over && latest.length) blocks.push({ heading: 'Just fell in', rows: latest.map((s) => ({ ...name(s), text: ordinal(all.length - this.wet.indexOf(s)) })) });
-    return { name: 'Thin ice', value: over ? 'Over' : `${COUNT.format(left)} left`, note: 'The last one dry wins', until: over ? '' : `of ${COUNT.format(all.length)}`, blocks };
+    const { all, part } = this, early = part === 'crack' || part === 'run';
+    return {
+      name: 'Thin ice', value: '', until: '', note: part === 'run' ? 'Everybody onto the ice' : part === 'crack' ? 'The ice is cracking' : 'The last one dry wins',
+      chart: ringOf(this.dry.map((s) => s.p.c), all.length, early ? 'players' : 'still dry'),
+    };
   }
 
   facts(): IceFacts {
