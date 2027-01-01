@@ -2,6 +2,7 @@ import type { GameBoard } from '../../../shared';
 import { Ground, type Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import type { World } from '../../sim/world';
+import { FIGHT_IN, WORDS, type FightKind, type FightWords } from './kinds';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   angleOf, ARRIVES, at, blocked, Field, FOUNT, fromMiddle, GIANT, giantAt, HEAP, heapOf, makeGiant, POURS, turnTo, washedTo, YARD,
@@ -9,7 +10,8 @@ import {
 } from './yard';
 
 /**
- * The tomato fight. Two lorries tip a mountain of tomatoes each into the town square, and everybody throws at everybody.
+ * The tomato fight, which is a water balloon fight in summer and a snowball fight in winter: see kinds.ts. Two lorries tip
+ * a mountain of tomatoes each into the town square, and everybody throws at everybody.
  * The third splat puts somebody out, but they go on throwing from where they sit. The last one standing wins.
  */
 
@@ -37,7 +39,7 @@ const TOO_FEW = 4;
 
 /** This many put somebody out. */
 export const LIVES = 3;
-/** How much of somebody is red after so many splats. Whoever is still in it can be told from those who are out. */
+/** How much of somebody is red, wet or white after so many splats. Whoever is still in it can be told from those who are out. */
 const REDNESS = [0, 0.34, 0.6, 1];
 /**
  * How many splats everybody left should still be able to take, all together, `u` being the share of the time that has passed.
@@ -79,6 +81,8 @@ const BATHS = { chance: 0.16, near: 11, share: 0.1, until: 0.82, leaps: 0.8, scr
 const GANG = { every: [13, 22] as [number, number], lasts: 4.5, within: 12 };
 /** The last two run round the step of the fountain, stop, throw, and run on. */
 const DUEL = { runs: 3, stops: 3.1, hits: 0.36, tired: 3 };
+/** Seconds after the fountain goes up that the sun has dried everybody, in summer. They are still cheering then. */
+const DRIES = 5.2;
 
 type Mode =
   | 'wait' | 'stand' | 'run' | 'scoop' | 'throw' | 'reel' | 'dodge' | 'down' | 'rise' | 'duck'
@@ -125,13 +129,16 @@ const COUNT = new Intl.NumberFormat('en');
 const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}`;
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export class TomatoFight implements Game {
   part: TomatoPart = 'lorries';
   partAt: number;
   spots: GameSpot[] = [];
   result: GameResult | null = null;
+  readonly kind: FightKind;
   readonly field: Field;
+  private readonly words: FightWords;
   private all: Thrower[] = [];
   private byId = new Map<number, Thrower>();
   /** Everybody who is still in it. */
@@ -169,6 +176,8 @@ export class TomatoFight implements Game {
   constructor(private host: GameHost, players: Player[]) {
     const { time } = host;
     this.partAt = time;
+    this.kind = FIGHT_IN[host.season];
+    this.words = WORDS[this.kind];
     this.field = fieldOf(host);
     this.startsAt = time + LOOKS_AT_LORRIES + ARRIVES;
     // Not quite at once, so that both can be seen.
@@ -189,7 +198,7 @@ export class TomatoFight implements Game {
     };
     p.held = null;
     p.stain = 0;
-    p.doing = 'waiting for the tomatoes';
+    p.doing = `waiting for the ${this.words.things}`;
     this.all.push(t);
     this.fresh.push(t);
     this.byId.set(p.c.id, t);
@@ -234,7 +243,7 @@ export class TomatoFight implements Game {
 
   private stand(t: Thrower, seconds = between(this.host.random, 0.3, 1.5)) {
     this.set(t, 'stand', this.host.time + seconds);
-    this.act(t, t.umbrella ? 'stand' : 'guard', t.umbrella ? 'under an umbrella in the tomato fight' : 'in the tomato fight');
+    this.act(t, t.umbrella ? 'stand' : 'guard', t.umbrella ? `under an umbrella in the ${this.words.fight}` : `in the ${this.words.fight}`);
   }
 
   private runTo(t: Thrower, to: Point, goal: Thrower['goal'], speed = RUN * between(this.host.random, 0.85, 1.15)) {
@@ -242,7 +251,7 @@ export class TomatoFight implements Game {
     t.way = this.field.route(t.p.c, to);
     t.goal = goal;
     t.speed = speed;
-    this.act(t, 'run', goal === 'heap' ? 'running for more tomatoes' : goal === 'water' ? 'making a dash for the fountain' : 'in the tomato fight');
+    this.act(t, 'run', goal === 'heap' ? `running for more ${this.words.things}` : goal === 'water' ? this.words.bath.dash : `in the ${this.words.fight}`);
   }
 
   /** Somewhere they can go in a straight line. */
@@ -277,14 +286,14 @@ export class TomatoFight implements Game {
   private scoop(t: Thrower) {
     const { random, time } = this.host, short = this.part === 'empty';
     this.set(t, 'scoop', time + SCOOPS * between(random, 0.8, 1.3) * (short ? 1.8 : 1));
-    this.act(t, 'scoop', short ? 'looking for one last tomato' : 'picking up tomatoes');
+    this.act(t, 'scoop', short ? `looking for ${this.words.lastOne}` : `picking up ${this.words.things}`);
   }
 
   /** What to do next. */
   private think(t: Thrower) {
     const { host, part } = this, { random, time } = host, { c } = t.p;
     if (part === 'lorries') return;
-    if (this.result) return this.act(t, 'cheer', this.fresh[0] === t ? 'the cleanest one left' : 'cheering');
+    if (this.result) return this.act(t, 'cheer', this.fresh[0] === t ? `${this.words.best} one left` : 'cheering');
     if (part === 'refill' && random() < 0.75 && t.goal !== 'heap') {
       // Everybody wants to be the first there.
       const heap = heapOf(this.lorries[this.lorries.length - 1].side), a = random() * Math.PI * 2, d = 0.6 + 3.4 * Math.sqrt(random()) * Math.min(2, 1 + this.left / 400);
@@ -303,7 +312,7 @@ export class TomatoFight implements Game {
         t.bathed = true;
         this.baths++;
         this.runTo(t, edge, 'water', RUN * 1.3);
-        return this.scene('dash', [t], 68, `${c.name} is making a dash for the fountain`, 4);
+        return this.scene('dash', [t], 68, `${c.name} is ${this.words.bath.dash}`, 4);
       }
     }
     if (random() < 0.24) {
@@ -356,7 +365,7 @@ export class TomatoFight implements Game {
     const { random, time } = this.host;
     t.ammo--;
     this.set(t, 'throw', time + THROW);
-    this.act(t, 'throw', 'throwing tomatoes');
+    this.act(t, 'throw', `throwing ${this.words.things}`);
     const far = gap(t.p.c, target.p.c);
     const chance = this.chance * (1.2 - far / 32) * (1 + t.aims) * (1 - target.nimble) * (target.mode === 'duck' ? 0.6 : 1);
     this.launch(t, target, WINDS_UP, random() < chance);
@@ -396,7 +405,7 @@ export class TomatoFight implements Game {
     c.heading = a;
     this.set(t, 'dodge', this.host.time + 0.8);
     [t.from, t.to] = [{ x: c.x, y: c.y, z: c.z }, { ...to, y: c.y }];
-    this.act(t, 'dodge', 'dodging tomatoes');
+    this.act(t, 'dodge', `dodging ${this.words.things}`);
   }
 
   private land() {
@@ -435,20 +444,20 @@ export class TomatoFight implements Game {
       t.foe = by;
     }
     if (last) return this.knockOut(t, by);
-    if (this.left < 80 || c.userId) this.scene('splat', [t], 40 + t.splats * 6, by ? `${by.p.c.name} got ${c.name}` : `${c.name} is covered in tomato`, 2.6);
+    if (this.left < 80 || c.userId) this.scene('splat', [t], 40 + t.splats * 6, by ? `${by.p.c.name} got ${c.name}` : `${c.name} is ${this.words.hitLook}`, 2.6);
     if (t.mode === 'duel') {
       t.until = host.time + REELS;
-      return this.act(t, 'hit', 'covered in tomato');
+      return this.act(t, 'hit', this.words.hitLook);
     }
     if (floors) return this.floor(t);
     this.set(t, 'reel', host.time + REELS);
-    this.act(t, 'hit', 'covered in tomato');
+    this.act(t, 'hit', this.words.hitLook);
   }
 
   /** Flat on their back. They get up again if they are still in it. */
   private floor(t: Thrower) {
     this.set(t, 'down', this.host.time + DOWN);
-    this.act(t, 'floored', 'flat on their back in the pulp');
+    this.act(t, 'floored', `flat on their back ${this.words.onGround}`);
   }
 
   private knockOut(t: Thrower, by: Thrower | null) {
@@ -458,11 +467,11 @@ export class TomatoFight implements Game {
     t.umbrella = 0;
     t.p.held = null;
     host.gain(c, 'Toughness', 1.5);
-    if (place <= 3 && this.all.length > 6) host.tell(lineFor(c) - 1, [c], `came ${ordinal(place)} in the tomato fight`);
-    else if (by && by.p.c !== c) host.tell(lineFor(c), [by.p.c], `knocked ${c.name} out of the tomato fight`, { group: 'tomato-out', plural: 'are knocking people out of the tomato fight' });
+    if (place <= 3 && this.all.length > 6) host.tell(lineFor(c) - 1, [c], `came ${ordinal(place)} in the ${this.words.fight}`);
+    else if (by && by.p.c !== c) host.tell(lineFor(c), [by.p.c], `knocked ${c.name} out of the ${this.words.fight}`, { group: 'tomato-out', plural: `are knocking people out of the ${this.words.fight}` });
     if (c.userId || place < 24) this.scene('out', [t], 50 + (place < 10 ? 8 : 0), `${c.name} is out and came ${ordinal(place)}`, 3.5);
     this.set(t, 'out', host.time + DOWN);
-    this.act(t, 'floored', 'red from head to toe');
+    this.act(t, 'floored', this.words.outLook);
     t.lobsAt = host.time + between(host.random, ...SITTING.every);
     if (!inDuel && this.all.length > CROWD) t.goesAt = host.time + DOWN + between(host.random, ...RESTS);
     if (inDuel) {
@@ -477,9 +486,9 @@ export class TomatoFight implements Game {
     const best = [...this.all].sort((a, b) => b.hits - a.hits)[0];
     this.result = {
       places: [t, ...[...this.outs].reverse()].map((o) => [o.p.c]),
-      won: 'won the tomato fight', note: t.splats ? 'The cleanest one left' : 'Not a single splat',
+      won: `won the ${this.words.fight}`, note: t.splats ? `${capital(this.words.best)} one left` : `Not a single ${this.words.hit[0]}`,
     };
-    if (best.hits > 2) this.host.tell(lineFor(best.p.c), [best.p.c], `hit the most people in the tomato fight, ${best.hits} of them`);
+    if (best.hits > 2) this.host.tell(lineFor(best.p.c), [best.p.c], `hit the most people in the ${this.words.fight}, ${best.hits} of them`);
     this.gang = null;
     this.wonAt = this.host.time;
     this.washAt = this.wonAt + 3.6;
@@ -548,7 +557,7 @@ export class TomatoFight implements Game {
         if (!this.go(t, dt)) {
           if (random() < dt * (SLIPS.dry + SLIPS.soaked * clamp(this.progress * 1.6)) * (t.umbrella ? 0 : 1)) {
             this.floor(t);
-            if (this.left < 150 || c.userId) this.scene('slip', [t], 50, `${c.name} slipped on the pulp`, 3);
+            if (this.left < 150 || c.userId) this.scene('slip', [t], 50, `${c.name} ${this.words.slipped}`, 3);
           }
           return;
         }
@@ -586,17 +595,18 @@ export class TomatoFight implements Game {
         this.hop(t, age / BATHS.leaps, 0.95);
         if (time < t.until) return;
         this.set(t, 'scrub', time + BATHS.scrubs);
-        this.act(t, 'scrub', 'having a bath in the fountain');
-        return this.scene('bath', [t], 72, `${c.name} is washing the tomato off`, 4);
+        this.act(t, 'scrub', this.words.bath.doing);
+        return this.scene('bath', [t], 72, `${c.name} ${this.words.bath.caption}`, 4);
       case 'scrub':
         if (!t.rinsed && age > BATHS.scrubs * 0.6) {
           t.rinsed = true;
           t.splats--;
-          p.stain = REDNESS[t.splats];
-          host.tell(lineFor(c), [c], 'jumped into the fountain and is cleaner than before', { group: 'tomato-bath', plural: 'jumped into the fountain to get clean' });
+          // Nobody comes out of a fountain any drier.
+          if (this.kind !== 'balloon') p.stain = REDNESS[t.splats];
+          host.tell(lineFor(c), [c], this.words.bath.news, { group: 'tomato-bath', plural: this.words.bath.newsOfMany });
         }
         if (time < t.until) return;
-        return this.leap(t, 'leap-out', at(angleOf(c), FOUNT.edge + 0.15), YARD.y, 'back in the tomato fight');
+        return this.leap(t, 'leap-out', at(angleOf(c), FOUNT.edge + 0.15), YARD.y, `back in the ${this.words.fight}`);
       case 'leap-out':
         this.hop(t, age / BATHS.leaps, 1);
         if (time < t.until) return;
@@ -606,7 +616,7 @@ export class TomatoFight implements Game {
         if (t.to.x !== t.from.x || t.to.y !== t.from.y) this.hop(t, age / 0.6, 0.7);
         if (p.pose === 'floored') {
           if (time < t.until) return;
-          this.act(t, 'slump', 'sitting in the pulp');
+          this.act(t, 'slump', `sitting ${this.words.onGround}`);
         }
         if (this.result) return;
         if (time > t.goesAt && this.part !== 'refill') return this.stepAside(t);
@@ -620,12 +630,12 @@ export class TomatoFight implements Game {
         this.set(t, 'out', 0);
         this.stay(t);
         c.heading = Math.atan2(YARD.x - c.x, YARD.z - c.z) + between(random, -0.4, 0.4);
-        return this.act(t, 'slump', 'sitting in the pulp');
+        return this.act(t, 'slump', `sitting ${this.words.onGround}`);
       case 'lob':
         if (time < t.until) return;
         this.set(t, 'out', 0);
         this.stay(t);
-        return this.act(t, 'slump', 'sitting in the pulp');
+        return this.act(t, 'slump', `sitting ${this.words.onGround}`);
     }
   }
 
@@ -643,7 +653,7 @@ export class TomatoFight implements Game {
     this.set(t, 'off');
     t.way = this.field.route(t.p.c, to);
     t.speed = between(this.host.random, 1.3, 1.8);
-    this.act(t, 'walk', 'out, and dripping');
+    this.act(t, 'walk', this.words.leaves);
   }
 
   private lob(t: Thrower) {
@@ -698,7 +708,7 @@ export class TomatoFight implements Game {
           t.flat = true;
           this.set(t, 'out', time + DOWN + 0.6);
           this.stay(t);
-          this.act(t, 'floored', 'flattened by a giant tomato');
+          this.act(t, 'floored', `flattened by a ${this.words.giant}`);
           continue;
         }
         t.flat = true;
@@ -706,9 +716,9 @@ export class TomatoFight implements Game {
         else {
           this.floor(t);
           this.splat(t, null, true);
-          if (t.splats < LIVES) t.p.doing = 'flattened by a giant tomato';
-          host.tell(lineFor(c), [c], 'was flattened by a giant tomato', { group: 'tomato-giant', plural: 'were flattened by a giant tomato' });
-          this.scene('flat', [t], 66, `${c.name} was flattened by the giant tomato`, 3.5);
+          if (t.splats < LIVES) t.p.doing = `flattened by a ${this.words.giant}`;
+          host.tell(lineFor(c), [c], `was flattened by a ${this.words.giant}`, { group: 'tomato-giant', plural: `were flattened by a ${this.words.giant}` });
+          this.scene('flat', [t], 66, `${c.name} was flattened by the ${this.words.giant}`, 3.5);
         }
         continue;
       }
@@ -726,7 +736,7 @@ export class TomatoFight implements Game {
       const q = at(angleOf(c) + between(random, -0.35, 0.35), between(random, 11, 13.4));
       if (!this.field.free(q) || !this.field.clear(c, q)) continue;
       this.runTo(t, q, 'spot', 5);
-      return this.act(t, 'panic', 'running from a giant tomato');
+      return this.act(t, 'panic', `running from a ${this.words.giant}`);
     }
   }
 
@@ -762,7 +772,7 @@ export class TomatoFight implements Game {
 
   private toStep(t: Thrower) {
     this.runTo(t, at(angleOf(t.p.c), FOUNT.edge), 'step', RUN * 1.2);
-    t.p.doing = 'in the last duel of the tomato fight';
+    t.p.doing = `in the last duel of the ${this.words.fight}`;
   }
 
   private fence(dt: number) {
@@ -776,7 +786,7 @@ export class TomatoFight implements Game {
           if (!this.go(t, dt)) continue;
           t.angle = angleOf(t.p.c);
           this.set(t, 'duel');
-          this.act(t, 'guard', 'in the last duel of the tomato fight');
+          this.act(t, 'guard', `in the last duel of the ${this.words.fight}`);
         } else if (time >= t.until && t.mode !== 'leap-in' && t.mode !== 'scrub' && t.mode !== 'leap-out') this.toStep(t);
         else this.move(t, dt);
       }
@@ -797,7 +807,7 @@ export class TomatoFight implements Game {
         duel.turns[i] -= turn;
         t.p.speed = speed;
         if (speed > 0.2) t.p.c.heading = t.angle + (Math.sign(turn) * Math.PI) / 2;
-        this.act(t, speed > 2.5 ? 'run' : speed > 0.2 ? 'walk' : 'guard', 'in the last duel of the tomato fight');
+        this.act(t, speed > 2.5 ? 'run' : speed > 0.2 ? 'walk' : 'guard', `in the last duel of the ${this.words.fight}`);
       });
       if (time < duel.until) return;
       duel.phase = 'stop';
@@ -813,12 +823,12 @@ export class TomatoFight implements Game {
       const o = fresh[1 - i].p.c;
       t.p.speed = 0;
       t.p.c.heading = Math.atan2(o.x - t.p.c.x, o.z - t.p.c.z);
-      if (t.p.pose === 'run' || t.p.pose === 'walk' || time >= t.until) { t.until = Infinity; this.act(t, 'guard', 'in the last duel of the tomato fight'); }
+      if (t.p.pose === 'run' || t.p.pose === 'walk' || time >= t.until) { t.until = Infinity; this.act(t, 'guard', `in the last duel of the ${this.words.fight}`); }
     }
     for (const [when, who] of duel.throwsAt) if (time >= when) {
       const t = fresh[who];
       t.until = time + THROW;
-      this.act(t, 'throw', 'in the last duel of the tomato fight');
+      this.act(t, 'throw', `in the last duel of the ${this.words.fight}`);
       this.launch(t, fresh[1 - who], WINDS_UP, random() < (duel.round > DUEL.tired ? 0.75 : DUEL.hits) * (1 + t.aims) * (1 - fresh[1 - who].nimble));
     }
     duel.throwsAt = duel.throwsAt.filter(([when]) => when > time);
@@ -869,7 +879,7 @@ export class TomatoFight implements Game {
         for (const t of [...this.fresh]) if (gap(t.p.c, heap) < HEAP.r + 0.2 && t.mode !== 'down') {
           if (random() < 0.5) this.splat(t, null, true);
           else this.floor(t);
-          this.scene('buried', [t], 64, `${t.p.c.name} wanted to be the first at the tomatoes`, 3.5);
+          this.scene('buried', [t], 64, `${t.p.c.name} wanted to be the first at the ${this.words.things}`, 3.5);
         }
       }
       if (time >= l.at + POURS[1] + 1.2) this.setPart('fight');
@@ -944,10 +954,12 @@ export class TomatoFight implements Game {
     const { host, fresh: [winner] } = this, since = host.time - this.wonAt!;
     if (winner.mode === 'duel' || winner.mode === 'stand') {
       winner.p.speed = 0;
-      this.act(winner, 'cheer', 'the cleanest one left');
+      this.act(winner, 'cheer', `${this.words.best} one left`);
     }
-    const wet = washedTo(host.time - this.washAt!);
-    if (wet) for (const t of this.all) if (t.p.stain && fromMiddle(t.p.c) < wet) t.p.stain = 0;
+    const washes = host.time - this.washAt!, wet = washedTo(washes);
+    // After a water balloon fight the fountain soaks even the driest of them, and then the sun dries everybody.
+    const stain = this.kind === 'balloon' && washes < DRIES ? 1 : 0;
+    if (wet) for (const t of this.all) if (fromMiddle(t.p.c) < wet) t.p.stain = stain;
     // Nobody is left standing in the water, or up on the step, when they go home.
     if (since > 8.6) for (const t of this.all) {
       const r = fromMiddle(t.p.c);
@@ -990,23 +1002,23 @@ export class TomatoFight implements Game {
   }
 
   board(): GameBoard {
-    const { left, all, part, fresh } = this, over = this.result !== null;
+    const { left, all, part, fresh, words } = this, over = this.result !== null;
     const name = (t: Thrower) => ({ name: t.p.c.name, player: t.p.c.userId !== null });
     const blocks: GameBoard['blocks'] = [];
-    if (part === 'lorries') return { name: 'Tomato fight', value: COUNT.format(all.length), note: 'Here come the tomatoes', until: 'players', blocks };
-    if (over) blocks.push({ heading: 'Best three', rows: this.result!.places.slice(0, 3).map(([c], i) => ({ rank: String(i + 1), name: c.name, player: c.userId !== null, text: i ? '' : 'the cleanest' })) });
-    else if (left <= 5) blocks.push({ heading: 'Still in it', rows: [...fresh].sort((a, b) => a.splats - b.splats).map((t) => ({ ...name(t), text: t.splats ? `${t.splats} ${t.splats === 1 ? 'splat' : 'splats'}` : 'clean' })) });
+    if (part === 'lorries') return { name: words.title, value: COUNT.format(all.length), note: `Here come the ${words.things}`, until: 'players', blocks };
+    if (over) blocks.push({ heading: 'Best three', rows: this.result!.places.slice(0, 3).map(([c], i) => ({ rank: String(i + 1), name: c.name, player: c.userId !== null, text: i ? '' : words.best })) });
+    else if (left <= 5) blocks.push({ heading: 'Still in it', rows: [...fresh].sort((a, b) => a.splats - b.splats).map((t) => ({ ...name(t), text: t.splats ? `${t.splats} ${words.hit[t.splats === 1 ? 0 : 1]}` : words.spotless })) });
     const arms = [...all].sort((a, b) => b.hits - a.hits).slice(0, 3).filter((t) => t.hits);
     if (arms.length) blocks.push({ heading: 'Best arm', rows: arms.map((t, i) => ({ rank: String(i + 1), ...name(t), text: `${t.hits} ${t.hits === 1 ? 'hit' : 'hits'}` })) });
     const latest = this.outs.slice(-3).reverse();
     if (!over && left > 5 && latest.length) blocks.push({ heading: 'Just out', rows: latest.map((t) => ({ ...name(t), text: ordinal(all.length - this.outs.indexOf(t)) })) });
-    return { name: 'Tomato fight', value: over ? 'Over' : `${COUNT.format(left)} left`, note: 'Three splats and you are out', until: over ? '' : `of ${COUNT.format(all.length)}`, blocks };
+    return { name: words.title, value: over ? 'Over' : `${COUNT.format(left)} left`, note: `Three ${words.hit[1]} and you are out`, until: over ? '' : `of ${COUNT.format(all.length)}`, blocks };
   }
 
   facts(): TomatoFacts {
     const { x, z, r } = this.hold, { time } = this.host;
     return {
-      lorries: this.lorries.map((l) => ({ ...l, at: +l.at.toFixed(2) })), supply: +this.supply.toFixed(2), giant: this.giant ?? (time < this.burstAt + 8 ? this.lastGiant : null), from: this.from, splats: this.splatted,
+      kind: this.kind, lorries: this.lorries.map((l) => ({ ...l, at: +l.at.toFixed(2) })), supply: +this.supply.toFixed(2), giant: this.giant ?? (time < this.burstAt + 8 ? this.lastGiant : null), from: this.from, splats: this.splatted,
       soup: +clamp(this.splatted / (this.all.length * 14) + this.baths * 0.04).toFixed(2), washAt: this.washAt, hold: { x: +x.toFixed(1), z: +z.toFixed(1), r: +r.toFixed(1) },
     };
   }

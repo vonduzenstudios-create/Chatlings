@@ -1,6 +1,7 @@
 import type { Activity, PlaceId } from '../../shared';
 import type { VenueId } from '../arena/venues';
 import type { GameId } from '../games/game';
+import type { Season } from './climate';
 
 interface EventBase {
   id: string;
@@ -39,6 +40,8 @@ export interface GameEventDef extends EventBase {
   id: GameId;
   /** Reads after "finished 4th in the", if that isn't simply its name. */
   prize?: string;
+  /** What it is called in these seasons, if it isn't the same all year. The other command still works. */
+  seasonal?: Partial<Record<Season, Pick<EventBase, 'name' | 'command'>>>;
 }
 
 export type EventDef = Contest | ArenaEvent | GameEventDef;
@@ -79,7 +82,8 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'cookoff', name: 'The cook-off', command: '!cookoff', places: ['cookoff'], gathers: 190, prize: 'cook-off' },
   { kind: 'arena', id: 'melee', name: 'Grand Melee', command: '!melee', places: ['square'], gathers: EVENT_TIMING.arenaGathers, venue: 'colosseum', prize: 'Grand Melee' },
   { kind: 'game', id: 'gauntlet', name: 'The gauntlet', command: '!gauntlet', places: ['gauntlet'], gathers: 155, prize: 'gauntlet' },
-  { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers },
+  { kind: 'game', id: 'tomato', name: 'Tomato fight', command: '!tomato', places: ['square'], gathers: EVENT_TIMING.gameGathers,
+    seasonal: { summer: { name: 'Water balloon fight', command: '!balloon' }, winter: { name: 'Snowball fight', command: '!snowball' } } },
   { kind: 'game', id: 'cheese', name: 'Cheese roll', command: '!cheese', places: ['cheese'], gathers: 195 },
   { kind: 'game', id: 'skate', name: 'The big shred', command: '!shred', places: ['deepend'], gathers: 200, prize: 'big shred' },
   { kind: 'game', id: 'statues', name: 'Statues', command: '!statues', places: ['crowfield'], gathers: 160, prize: 'game of statues' },
@@ -87,10 +91,22 @@ export const EVENTS: EventDef[] = [
   { kind: 'game', id: 'pull', name: 'Tug of war', command: '!pull', places: ['canyon'], gathers: 245 },
 ];
 
+const seasonal = new Map<string, EventDef>();
+/** An event as it is called at this time of year. Always the same object for the same season. */
+export function inSeason(def: EventDef, season: Season): EventDef {
+  const base = EVENTS.find((e) => e.id === def.id) ?? def, own = base.kind === 'game' ? base.seasonal?.[season] : undefined;
+  if (!own) return base;
+  const key = `${base.id} ${season}`;
+  if (!seasonal.has(key)) seasonal.set(key, { ...base, ...own });
+  return seasonal.get(key)!;
+}
+
 export interface ScheduledEvent { def: EventDef; start: number }
 export interface OpenEvent {
   def: EventDef;
   start: number;
+  /** The time of year at its start. */
+  season: Season;
   /** Infinity for the arena and for games, until there is a winner. */
   end: number;
   /** Everyone who has set out for it since people began to gather. */
@@ -116,7 +132,8 @@ export class Schedule {
   private forced: ScheduledEvent | null = null;
   private now = 0;
 
-  constructor() { this.fill(); }
+  /** `seasonAt` takes game time. */
+  constructor(private seasonAt: (time: number) => Season = () => 'spring') { this.fill(); }
 
   /** The event that is under way. */
   get live(): OpenEvent | null { return this.started ? this.open : null; }
@@ -148,6 +165,8 @@ export class Schedule {
   update(now: number): { gathering?: OpenEvent; started?: OpenEvent; ended?: OpenEvent } {
     if (this.held) this.putOff(now - this.now);
     this.now = now;
+    // What people are gathering for keeps its name, even if a new season begins meanwhile.
+    for (const e of this.upcoming) if (this.open?.def !== e.def) e.def = inSeason(e.def, this.seasonAt(e.start));
     if (this.live && now >= this.live.end) {
       const ended = this.live;
       this.open = null;
@@ -156,7 +175,7 @@ export class Schedule {
     }
     if (!this.open && (!this.held || this.upcoming[0] === this.forced) && now >= this.upcoming[0].start - this.upcoming[0].def.gathers) {
       const { def, start } = this.upcoming[0];
-      this.open = { def, start, end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map(), days: new Map() };
+      this.open = { def, start, season: this.seasonAt(start), end: def.kind === 'contest' ? start + EVENT_TIMING.lasts : Infinity, joined: new Set(), there: new Set(), scores: new Map(), days: new Map() };
       return { gathering: this.open };
     }
     if (this.open && !this.started && now >= this.open.start) {

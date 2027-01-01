@@ -17,7 +17,7 @@ export type Mood =
   | { kind: 'event'; tune: Tune['when']; part: 'whole' | 'waiting' | 'last-two' };
 
 /** Which events have music of their own, by the command that joins them. */
-const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!melee': 'arena', '!duel': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!triathlon': 'cheese', '!bulls': 'cheese', '!gauntlet': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese', '!statues': 'statues', '!pull': 'pull', '!shred': 'skate', '!cookoff': 'cookoff' };
+const EVENT_TUNES: Record<string, Tune['when']> = { '!fish': 'derby', '!train': 'dojo', '!work': 'market', '!arena': 'arena', '!melee': 'arena', '!duel': 'arena', '!mine': 'gold-rush', '!chop': 'timber', '!hide': 'hide', '!defend': 'beast', '!cheese': 'cheese', '!race': 'cheese', '!triathlon': 'cheese', '!bulls': 'cheese', '!gauntlet': 'cheese', '!ice': 'ice', '!chairs': 'chairs', '!tomato': 'cheese', '!balloon': 'cheese', '!snowball': 'cheese', '!statues': 'statues', '!pull': 'pull', '!shred': 'skate', '!cookoff': 'cookoff' };
 /** Seconds before an event that the town's music leaves. */
 export const HUSH = 8;
 /** Between two tunes, the town is left to its own sounds for this many seconds. */

@@ -112,7 +112,7 @@ export interface Person {
   fade: Fade | null;
   /** 0 to 1, for anyone whose health should show in a small bar over their head. */
   health: number | null;
-  /** 0 to 1: how much of them is covered in tomato. */
+  /** 0 to 1: how much of them is covered in tomato, water or snow. */
   stain: number;
   /** 0 to 1: how much of them is stone. */
   stone: number;

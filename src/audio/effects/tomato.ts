@@ -1,6 +1,6 @@
 import { add, decay, filter, layer, mix, noise, shape, silence, swell, tone, type Rng, type Sound } from './dsp';
 
-/** Ripe tomatoes, one at a time and by the lorry load. */
+/** Ripe tomatoes, one at a time and by the lorry load. In summer they are water balloons, and in winter snowballs. */
 
 const thud = (from: number, to: number, half: number) => tone(half * 6, (t) => to + (from - to) * 2 ** (-t / 0.018), (t) => decay(t, half, 0.001));
 
@@ -29,7 +29,58 @@ function pour(r: Rng): Sound {
   return out;
 }
 
+/** The rubber snaps, and then the water slaps down and runs off. `size` as above. */
+function pop(r: Rng, size: number): Sound {
+  const seconds = 0.5 + size * 2, out = silence(seconds), runs = 0.06 + size * 0.28;
+  add(out, filter(shape(noise(0.06 + size * 0.1, r), (t) => decay(t, 0.006 + size * 0.014, 0.0005)), 'high', 1700 - size * 900, 0.8), 0, 1);
+  add(out, thud(330 - size * 190, 120 - size * 75, 0.018 + size * 0.1), 0, 0.6 + size * 0.5);
+  add(out, filter(shape(noise(seconds, r), (t) => decay(t - 0.008, runs, 0.012)), 'band', (t) => mix(3400, 900, t / (runs * 4)), 0.7), 0, 0.9);
+  for (let i = 0; i < 7 + size * 70; i++) {
+    const hz = 620 + r() * 1500;
+    add(out, tone(0.05, (t) => hz * (1 + t * 11), (t) => decay(t, 0.007)), 0.05 + r() ** 1.5 * (seconds - 0.12), 0.1 + r() * 0.2);
+  }
+  return out;
+}
+
+/** Wet rubber wobbles, squeaks and rumbles down, and here and there one bursts. */
+function balloons(r: Rng): Sound {
+  const seconds = 2.7, out = filter(shape(noise(seconds, r), (t) => swell(t, -0.3, seconds)), 'low', 300, 0.7);
+  for (let i = 0; i < 120; i++) {
+    const at = r() ** 0.8 * 2.3, hz = 95 + r() * 130;
+    add(out, tone(0.16, (t) => hz * (1 + 0.25 * Math.sin(t * 95)), (t) => decay(t, 0.03, 0.004)), at, (0.12 + r() * 0.26) * swell(at, -0.6, 2.9));
+  }
+  for (let i = 0; i < 14; i++) {
+    const hz = 700 + r() * 900, long = 0.05 + r() * 0.07;
+    add(out, filter(tone(long, (t) => hz * (1 + t * 3), (t) => swell(t, 0, long), (p) => (p < 0.3 ? 1 : -0.4)), 'band', hz * 1.6, 2), 0.1 + r() * 2.1, 0.05 + r() * 0.06);
+  }
+  for (let i = 0; i < 5; i++) add(out, pop(r, 0), 0.4 + r() * 1.7, 0.1 + r() * 0.14);
+  return out;
+}
+
+/** A dull thump, and then it crunches and crumbles. `size` as above. */
+function powder(r: Rng, size: number): Sound {
+  const seconds = 0.34 + size * 2.2, out = silence(seconds), falls = 0.032 + size * 0.34;
+  add(out, thud(170 - size * 85, 70 - size * 34, 0.024 + size * 0.13), 0, 0.8 + size * 0.4);
+  add(out, filter(shape(noise(seconds, r), (t) => decay(t, falls, 0.003 + size * 0.02)), 'low', (t) => mix(2100, 480, t / (falls * 4)), 0.6), 0, 0.9);
+  // Grains of it against each other.
+  for (let i = 0; i < 16 + size * 220; i++) add(out, filter(shape(noise(0.012, r), (t) => decay(t, 0.0025, 0.0005)), 'band', 1500 + r() * 2300, 1.4), r() ** 1.7 * (seconds - 0.05), (0.2 + r() * 0.4) * (1 - size * 0.45));
+  return out;
+}
+
+/** It slides off the boards like snow off a roof. */
+function slide(r: Rng): Sound {
+  const seconds = 2.7, out = filter(shape(noise(seconds, r), (t) => swell(t, -0.4, seconds)), 'low', (t) => mix(380, 760, t / 1.5), 0.6);
+  for (let i = 0; i < 70; i++) { const at = r() ** 0.8 * 2.2; add(out, powder(r, 0), at, (0.08 + r() * 0.2) * swell(at, -0.6, 2.9)); }
+  return out;
+}
+
 export const TOMATO_SOUNDS = {
+  balloonPop: { versions: 8, make: (r) => pop(r, 0) },
+  balloonPour: { versions: 2, make: balloons },
+  giantPop: { versions: 1, make: (r) => pop(r, 1) },
+  snowHit: { versions: 8, make: (r) => powder(r, 0) },
+  snowPour: { versions: 2, make: slide },
+  giantSnow: { versions: 1, make: (r) => powder(r, 1) },
   splat: { versions: 8, make: (r) => splat(r, 0) },
   pour: { versions: 2, make: pour },
   giantSplat: { versions: 1, make: (r) => splat(r, 1) },

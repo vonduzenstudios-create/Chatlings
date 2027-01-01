@@ -11,7 +11,7 @@ import type { Game, GameHost, GameResult, GameRules, GameStatus, Meeting, Player
 /** Runs one game after another, each by its own rules: from the first entry until everybody is back in town. */
 
 /** What the runner needs from the town, on top of what it passes on to the game. */
-export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit' | 'die'> {
+export interface RunnerHost extends Omit<GameHost, 'letGo' | 'recruit' | 'die' | 'season'> {
   readonly characters: readonly Character[];
   /** Break off a chat, a row or a street fight, and leave the house or the bed. */
   freeUp(c: Character): void;
@@ -64,7 +64,7 @@ export class Games {
   readonly buses: Buses;
 
   constructor(private host: RunnerHost) {
-    this.lent = Object.create(host, { letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() }, die: { value: (p: Player, lies?: number) => this.die(p, lies) } }) as GameHost;
+    this.lent = Object.create(host, { season: { get: () => this.open!.season }, letGo: { value: (p: Player) => this.letGo(p) }, recruit: { value: () => this.recruit() }, die: { value: (p: Player, lies?: number) => this.die(p, lies) } }) as GameHost;
     this.buses = new Buses(host);
   }
 

@@ -27,11 +27,14 @@ import { weatherAt } from '../sim/climate';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
+import { nearbyOf } from './nearby';
+import { passing, type Traffic } from './passing';
 import { openingPart, openingRig, type OpeningPart } from './openings';
 import { pickAerial, rollingTrain } from './aerials';
 import type { Landmark } from '../sim/places/landmarks';
 import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
+import { Banner, readingTime, type Title } from './banner';
 import { crowdShot } from './crowdShot';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
@@ -85,9 +88,11 @@ interface Shot {
   story?: string;
   /** Asked for on the admin page. */
   watch?: string;
-  title?: { text: string; note: string };
+  title?: Title;
+  /** Seconds that the title stays up, if not the usual. */
+  titleFor?: number;
   /** For a title that changes while the shot goes on. */
-  titled?: () => { text: string; note: string } | null;
+  titled?: () => Title | null;
 }
 
 interface Waiting { moment: Moment; since: number }
@@ -110,6 +115,8 @@ const FLY_WITHIN = 130;
 const PACKED = 20;
 /** How long a winner's title stays up. */
 const TITLE_FOR = 7;
+/** A game's story from this score on decides something, so its title may follow another one. Every other story only gets one when there hasn't been any for a while, and only so many seconds after it happened. */
+const CLIMAX = 90, STILL_NEWS = 3;
 /** Share of the picture's height that a title pushes it up by. */
 const TITLE_ROOM = 0.1;
 const UNSEEN_MATTERS = 300;
@@ -144,6 +151,12 @@ const CONTEST_OWN = 0.7;
 const REMEMBERS = 10;
 /** Then it makes way for the people who run. */
 const DASH_TITLE_FOR = 2.8;
+/** How many seconds ahead a new shot minds what drives past. Most are over by then, and the others are left when something does come. */
+const LOOKS_AHEAD = 9;
+/** Seconds that a train or a bus may stand in front of the camera. A car is gone by then. */
+const COVERED_FOR = 0.35;
+/** Metres to each side of somebody that matter to whoever films them. */
+const NEAR = 72;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
 
@@ -154,6 +167,8 @@ class Operator {
   number = 0;
   age = 0;
   blocked = 0;
+  /** The same for a train, a bus or anything else that has come in between. */
+  covered = 0;
   /** Seconds that the arms of the kraken have been in front of the camera. */
   armsFor = 0;
   tagged: number[] = [];
@@ -167,7 +182,7 @@ class Operator {
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
-    this.age = this.blocked = this.armsFor = this.tagTimer = 0;
+    this.age = this.blocked = this.covered = this.armsFor = this.tagTimer = 0;
     this.stuck = false;
   }
 
@@ -216,12 +231,23 @@ export class Director {
   /** Everything in the way of a camera, and which part of it `around` holds now. */
   private all: Blocker[];
   private near = '';
+  /** What stands round whoever is filmed, without what drives past. */
+  private standing: Blocker[];
+  /** Everything that drives past while the next shot is being picked. Otherwise none. */
+  private coming: Blocker[] = [];
+  /** What only stands there during a battle. */
+  private brought: Blocker[] = [];
+  private traffic: Traffic;
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
   /** The round of a cup that has had its wide shot. */
   private roundOf = 0;
   /** Titles that a game has already had on screen, and when that game began. */
   private told = { of: -1, titles: new Set<string>() };
+  /** When each title of that game could first have been shown. */
+  private heard = new Map<string, number>();
+  private banner = new Banner();
+  private shown: Title | null = null;
   /** The street fight on each camera, and how many shots of it there have been. */
   private following: ({ id: number; shown: number } | null)[] = [null, null];
   /** The same for a fight at sea, and when the last one was on the main camera. */
@@ -233,9 +259,10 @@ export class Director {
   /** Where magic creatures live. */
   private homes: readonly Glade[];
 
-  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; landmarks?: readonly Landmark[]; glades?: readonly Glade[] }) {
+  constructor(private feed: TownFeed, private blockers: Blocker[], private ground: Ground, opts: { sun: THREE.Vector3; lift: (id: number) => number; random?: () => number; trees?: readonly TreePlan[]; placements?: readonly Placement[]; landmarks?: readonly Landmark[]; glades?: readonly Glade[]; /** What drives in the streets, now and in the next seconds. */ streets?: Traffic['streets'] }) {
     this.trees = opts.trees ?? [];
-    this.all = blockers;
+    this.all = this.standing = blockers;
+    this.traffic = { trip: null, battle: false, streets: opts.streets ?? (() => []) };
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
     this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random, game: () => this.status.game };
     this.status = feed.status();
@@ -252,13 +279,17 @@ export class Director {
     // The ground there is known from its number.
     if (status.sea.explore.land) continentOf(status.sea.explore.land.id);
     this.mindTheCrates();
+    Object.assign(this.traffic, { trip: status.trip, battle: status.wilds.isle });
+    const passers = passing(this.feed.time, 0, this.traffic);
+    this.hearNews();
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
     this.waiting = this.waiting.filter((w) => this.now - w.since < (isNewLand(w.moment) ? LAND_WAITS : FRESH[w.moment.kind]));
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
       if (this.isOver(op, which)) this.cut(op, which);
+      if (which === MAIN) this.shown = this.banner.next(this.wantedTitle(), this.now);
       op.move(dt, which === MAIN && this.title() !== null, this.bulky);
-      this.watchTheView(op, dt);
+      this.watchTheView(op, dt, passers);
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
   }
@@ -293,17 +324,41 @@ export class Director {
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
     });
-    this.around.blockers = this.all = [...this.blockers, ...this.scenery, ...racks];
+    this.brought = [...this.scenery, ...racks];
+    this.all = this.brought.length ? [...this.blockers, ...this.brought] : this.blockers;
+    this.lookNear(undefined);
   }
 
-  /** Among the thousands of rocks and trees of a large island, only those near the subject are worth asking about. Everywhere else all of them count, because the camera may be far away from whoever was filmed last. */
+  /** Among the many thousands of things in the world, only those near the subject are worth asking about. Without one all of them count. */
   private lookNear(at: { x: number; z: number } | undefined) {
-    const cell = 12, land = at && landAt(at.x, at.z), growth = land && growthOf(land.id), key = at && (growth || (this.status.battle && this.grounds.cliffs)) ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
+    const cell = 12, key = at ? `${Math.floor(at.x / cell)} ${Math.floor(at.z / cell)}` : '';
     if (key === this.near) return;
     this.near = key;
+    this.standing = at ? this.standingNear(at) : this.all;
+    this.around.blockers = this.coming.length ? [...this.standing, ...this.coming] : this.standing;
+  }
+
+  private standingNear(at: { x: number; z: number }): Blocker[] {
+    const near = (b: Blocker) => b.x1 > at.x - NEAR && b.x0 < at.x + NEAR && b.z1 > at.z - NEAR && b.z0 < at.z + NEAR;
     // On a new continent nothing is in the way but what grows there.
-    const all = growth ? growth.bulky.filter((b) => Math.abs(b.x - at.x) < 70 && Math.abs(b.z - at.z) < 70).map(({ x, z, r, top }) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, h: top })) : this.all;
-    this.around.blockers = !key ? all : all.filter((b) => b.x1 > at!.x - 58 && b.x0 < at!.x + 58 && b.z1 > at!.z - 58 && b.z0 < at!.z + 58);
+    const land = landAt(at.x, at.z), growth = land && growthOf(land.id);
+    if (growth) return growth.bulky.map(({ x, z, r, top }) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, h: top })).filter(near);
+    // The land where battles are fought has things on it that the town doesn't know of, also when there is no battle.
+    const grounds = this.status.battle ? null : groundsAt(at.x, at.z), there = grounds ? nearbyOf(grounds.blockers).at(at.x, at.z) : this.brought.filter(near);
+    const here = nearbyOf(this.blockers).at(at.x, at.z);
+    return there.length ? [...here, ...there] : here;
+  }
+
+  /** While `pick` picks a shot, whatever will drive past in the meantime counts as if it were there. */
+  private mindingTraffic(pick: () => Shot): Shot {
+    this.coming = passing(this.feed.time, LOOKS_AHEAD, this.traffic);
+    this.near = '-';
+    this.lookNear(undefined);
+    const shot = pick();
+    this.coming = [];
+    this.near = '-';
+    this.lookNear(undefined);
+    return shot;
   }
 
   // --- When to cut --------------------------------------------------------
@@ -316,6 +371,9 @@ export class Director {
     const opening = which === MAIN ? this.opening : null;
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
+    // A train has pulled in, or a bus has stopped right in front of the camera.
+    if (op.covered > COVERED_FOR && age > 1) return true;
+    if (shot.kind === 'pool' && !isInPool(this.feed.people[shot.subjects[0]])) return true;
     if ((shot.brawl ?? shot.sea) !== undefined && age > SHORTEST && this.newLand(which)) return true;
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
     if (shot.sea !== undefined) return this.seaMovedOn(op, which);
@@ -356,12 +414,13 @@ export class Director {
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
-  private watchTheView(op: Operator, dt: number) {
+  private watchTheView(op: Operator, dt: number, passers: Blocker[]) {
     const { shot, pose } = op;
     if (shot!.sea !== undefined) op.armsFor = armsInFront(this.chart, pose) > ARMS_COVER ? op.armsFor + dt : 0;
     if (!shot!.subjects.length) return;
     this.lookNear(this.feed.people[shot!.subjects[0]]);
     op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
+    op.covered = openAir(passers, pose.eye, 0.2) && seesAll({ ...this.around, blockers: passers }, pose.eye, shot!.subjects, false) ? 0 : op.covered + dt;
   }
 
   // --- What to show -------------------------------------------------------
@@ -373,7 +432,7 @@ export class Director {
       this.wideAt = this.now;
       this.wideAfter = WIDE_AFTER[0] + random() * (WIDE_AFTER[1] - WIDE_AFTER[0]);
     }
-    const shot = this.choose(op, which);
+    const shot = this.mindingTraffic(() => this.choose(op, which));
     const to = this.feed.people[shot.subjects[0]];
     // From high above the town, fly down to the next subject instead of cutting. Not all the way to the mountains, through the hills.
     const near = to && Math.hypot(to.x - op.pose.eye.x, to.z - op.pose.eye.z) < FLY_WITHIN;
@@ -540,8 +599,11 @@ export class Director {
     };
   }
 
-  /** The large title for the main camera, if it wants one. */
-  title(): { text: string; note: string } | null {
+  /** The large title over the main camera. */
+  title(): Title | null { return this.shown; }
+
+  /** The one that suits the picture at this moment. */
+  private wantedTitle(): Title | null {
     const { event, battle } = this.status;
     const { opening } = this;
     if (event && this.status.game && opening) return this.ops[MAIN].shot?.titled?.() ?? null;
@@ -551,7 +613,7 @@ export class Director {
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
     const { shot, age } = this.ops[MAIN];
-    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
+    return (shot?.title && age < (shot.titleFor ?? (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR)) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
@@ -596,6 +658,8 @@ export class Director {
 
   private momentShot(op: Operator, m: Moment): Shot | null {
     const { people } = this.feed;
+    // These may be filmed far away from whoever they are about.
+    this.lookNear(m.kind === 'built' || m.kind === 'explore' || m.kind === 'ship' ? undefined : people[m.subjects[0]]);
     if (m.kind === 'birth') return this.birthShot(m);
     if (m.kind === 'winner') return this.winnerShot(m);
     if (m.kind === 'built') return this.builtShot(m);
@@ -675,12 +739,14 @@ export class Director {
   private lootShot(op: Operator, m: Moment): Shot | null {
     const p = this.feed.people[m.subjects[0]];
     const { show } = p;
+    // Once the results of the event have left the screen, so has the time for large titles about its medals.
+    const title = m.medal && !this.status.results ? undefined : m.title;
     // The arena or a fight may have called them away.
     if (!show || show.until - this.feed.time < SHOW_LEFT) return null;
     const seconds = show.over - this.feed.time + (show.wears ? -0.3 : 0.8);
     const sweep = (this.around.random() < 0.5 ? -1 : 1) * 0.045;
     // Look at the space between their face and the find.
-    const around = { ...this.around, lift: (id: number) => this.around.lift(id) + (m.title ? 0.38 : 0.48) };
+    const around = { ...this.around, lift: (id: number) => this.around.lift(id) + (title ? 0.38 : 0.48) };
     // They may still be turning round, or stepping out from behind a counter.
     const people = [...this.feed.people];
     people[p.id] = { ...p, x: show.x, z: show.z, yaw: show.facing, speed: 0 };
@@ -693,7 +759,7 @@ export class Director {
       const angle = bestAngle(settled, m.subjects, radius, height, { face: 1.8, turn, push: 0.1, seconds });
       if (angle === null) continue;
       return {
-        kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
+        kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title,
         rig: orbit(around, m.subjects, { angle, radius, height, turn, fov, push: 0.1, seconds }),
         place: () => p.place, caption,
       };
@@ -701,7 +767,7 @@ export class Director {
     // Under low branches: from where their face can be seen, but wide enough for the find over their head.
     const angle = bestAngle({ ...this.around, people }, m.subjects, 4.2, 0.2, { face: 1.8, push: 0.1, seconds });
     if (angle !== null) return {
-      kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title: m.title,
+      kind: 'loot', subjects: m.subjects, seconds, weight: 90, wide: false, tagRange: 14, title,
       rig: orbit(around, m.subjects, { angle, radius: 4.2, height: -0.2, turn: 0, fov: 54, push: 0.1, seconds }), place: () => p.place, caption,
     };
     // Hemmed in, as between two stalls: any view of them will do.
@@ -978,11 +1044,24 @@ export class Director {
     };
   }
 
-  /** A spot whose title everybody has yet to see. It goes on the main camera at once. */
+  /** Remembers how old the stories of a game are, also of those that can't have a title yet. */
+  private hearNews() {
+    if (!this.play) return;
+    const { startsAt } = this.status.event!;
+    if (this.told.of !== startsAt) {
+      this.told = { of: startsAt, titles: new Set() };
+      this.heard.clear();
+    }
+    for (const { title } of this.play.spots) if (title && !this.heard.has(title.text)) this.heard.set(title.text, this.now);
+  }
+
+  /** A spot whose title everybody has yet to see, if this is the time for it. It goes on the main camera at once. */
   private get news(): GameSpot | undefined {
-    const { spots } = this.play!, { startsAt } = this.status.event!;
-    if (this.told.of !== startsAt) this.told = { of: startsAt, titles: new Set() };
-    return spots.find((s) => s.title && !this.told.titles.has(s.title.text) && s.subjects.every((id) => this.feed.people[id].visible));
+    const { banner, now } = this;
+    if (!banner.isRead(now)) return undefined;
+    const quiet = banner.isQuiet(now), { titles } = this.told;
+    return this.play!.spots.find(({ title, score, subjects }) => title && !titles.has(title.text)
+      && (score >= CLIMAX || (quiet && now - this.heard.get(title.text)! < STILL_NEWS)) && subjects.every((id) => this.feed.people[id].visible));
   }
 
   private playMovedOn({ shot, age }: Operator, which: number): boolean {
@@ -1019,7 +1098,7 @@ export class Director {
       this.told.titles.add(news.title!.text);
       // With no clear view of them, the title goes over the wide shot.
       const shot = holds ? wide(news) : film(news) ?? wide();
-      if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
+      if (shot) return { ...shot, title: news.title, titleFor: readingTime(news.title!) + 1, seconds: Math.max(shot.seconds, 7) };
     }
     if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
       const shot = wide();
@@ -1267,7 +1346,7 @@ export class Director {
     const train = rollingTrain(this.feed.time, 8);
     if (train === null || op.shot?.kind === 'train' || this.ops.some((o) => o.shot?.kind === 'train')) return null;
     // From close enough to see who sits on the open carriages, or from higher up.
-    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 }, from = sideOfTrain(this.around, train, look);
+    const look = { up: random() < 0.6 ? 0.3 : 0.55, fov: 40, seconds: 8 }, from = sideOfTrain({ ...this.around, blockers: this.standing }, train, look);
     if (from === null) return null;
     const rig = besideTrain(this.around, train, { ...look, from });
     return { kind: 'train', subjects: [], seconds: 8, weight: 20, wide: true, tagRange: 45, rig, place: () => ON_TRAIN, caption: () => '' };
@@ -1356,6 +1435,7 @@ export class Director {
     const chosen: number[] = [];
     const height = which === MAIN ? 0.045 : 0.15, clearing = this.clearingOf(op);
     for (const { p } of near.slice(0, 60)) {
+      const at = p.stall ?? p;
       if (chosen.length >= TAG_LIMIT[which]) break;
       if (which === ALT && !subjects.includes(p.id) && subjects.length) continue;
       const t = this.tag(op, p);
@@ -1364,7 +1444,8 @@ export class Director {
       if (fadedBy(clearing, camera, p) > 0.5) continue;
       const w = (which === MAIN ? 1 : 3) * (0.052 + p.name.length * 0.0098) / Math.max(1, camera.aspect / 1.44);
       if (boxes.some((b) => Math.abs(b.y - t.y) < height && Math.abs(b.x - t.x) < (b.w + w) / 2)) continue;
-      if (!subjects.includes(p.id) && !clearView(this.around.blockers, pose.eye, headOf(p))) continue;
+      // From both ends, because each of them only knows what is near.
+      if (!subjects.includes(p.id) && ![pose.eye, at].every(({ x, z }) => clearView(nearbyOf(this.blockers).at(x, z), pose.eye, headOf(p)) && (!this.brought.length || clearView(this.brought, pose.eye, headOf(p))))) continue;
       boxes.push({ x: t.x, y: t.y, w });
       chosen.push(p.id);
     }

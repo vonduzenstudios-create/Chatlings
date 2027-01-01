@@ -50,7 +50,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   cheese: { ready: true, activity: null, help: 'Chase the cheese down the mountain' },
   ice: { ready: true, activity: null, help: 'Go out on the thin ice. The last one dry wins' },
   chairs: { ready: true, activity: null, help: 'Play the next musical chairs' },
-  tomato: { ready: true, activity: null, help: 'Throw tomatoes at everybody in the square' },
+  tomato: { ready: true, activity: null, help: 'Throw tomatoes at everybody in the square. In summer it is water balloons (!balloon), in winter snowballs (!snowball)' },
   run: { ready: true, activity: 'run', help: 'Run laps round the town, and get everywhere faster' },
   race: { ready: true, activity: null, help: 'Run in the next town race' },
   paintball: { ready: true, activity: null, help: 'Join a team for the next paintball. One hit and you are out' },

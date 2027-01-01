@@ -1,3 +1,4 @@
+import type { Passer } from '../camera/passing';
 import { isFistPose } from '../fight/moves';
 import type { Field } from '../../shared';
 import type { BrawlStatus, Person, Pose } from '../feed';
@@ -94,6 +95,16 @@ class Vehicle {
     this.yaw = Math.atan2(front.x - back.x, front.z - back.z);
   }
 
+  /** Where it is, and everywhere it can get to in some seconds. */
+  ahead(seconds: number): Passer[] {
+    const out: Passer[] = [], { model, size } = this;
+    for (let s = 0; s <= this.top * seconds; s += size) {
+      const front = this.pointAt(this.along + s + size * 0.3), back = this.pointAt(this.along + s - size * 0.3);
+      out.push({ model, x: (front.x + back.x) / 2, z: (front.z + back.z) / 2, yaw: Math.atan2(front.x - back.x, front.z - back.z) });
+    }
+    return out;
+  }
+
   /** Out of sight, until it drives on. */
   park() { this.field.move(this.handle, { x: this.x, y: -50, z: this.z, yaw: this.yaw }); }
 
@@ -171,6 +182,9 @@ export class Traffic {
       ...this.running.filter((b) => b.speed > 0).map(({ x, z, speed }) => ({ kind: 'bus' as const, x, z, speed })),
     ];
   }
+
+  /** For the cameras: what drives in the streets, now and in the next seconds. */
+  ahead(seconds: number): Passer[] { return this.closed ? [] : this.vehicles.flatMap((v) => v.ahead(seconds)); }
 
   update(dt: number, time: number, people: readonly Person[], brawls: readonly BrawlStatus[], trip: Trip | null, closed = false, battle = false) {
     this.running = busesAt(trip, time);

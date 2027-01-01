@@ -580,7 +580,8 @@ export class BullRun implements Game {
         if (!r || c.stays || time > c.at + c.takes) continue;
         const title = this.part === 'ring' && n <= 3 ? { text: 'Round and round', note: 'The last one still running wins' }
           : c === first && time > this.goesOn - 1 && time < this.goesOn + 3 ? { text: 'They are not happy', note: 'Run!' } : undefined;
-        add('charge', [r], 84 + known(r) / 2 + (n < 6 ? 8 : 0), `${BULLS[c.bull]} is after ${r.c.name}`, title);
+        // What the bulls do next matters to everybody, so this title may follow the one about the flowers.
+        add('charge', [r], title ? 92 : 84 + known(r) / 2 + (n < 6 ? 8 : 0), `${BULLS[c.bull]} is after ${r.c.name}`, title);
       }
       const byGap = alive.filter((r) => r.task === 'run' && r.s > herd.s).sort((a, b) => a.s - b.s);
       const [near] = byGap;
