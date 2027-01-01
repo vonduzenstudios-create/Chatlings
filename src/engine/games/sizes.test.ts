@@ -9,7 +9,7 @@ import { Sim } from '../sim/sim';
 import { bySize, sizeOf } from '../sim/sizes';
 import { makeWorld } from '../sim/world';
 import type { GameId, GameStatus } from './game';
-import type { HideAndSeek } from './hide/hide';
+import type { HideFacts } from './hide/hide';
 import type { TugOfWar } from './pull/pull';
 import type { Race } from './race/race';
 
@@ -54,7 +54,7 @@ describe('the three sizes of an event', () => {
 
   it('send out more seekers for a large crowd', () => {
     for (const [players, seekers] of [[20, 1], [100, 1], [300, 6]]) {
-      const sim = open('hide', 'hide', players, 2), facts = (sim.games.game as HideAndSeek).facts();
+      const sim = open('hide', 'hide', players, 2), facts = sim.games.game!.facts!() as HideFacts;
       expect(facts.seekers, `${players}`).toHaveLength(seekers);
       expect(new Set(facts.seekers).size).toBe(seekers);
     }
