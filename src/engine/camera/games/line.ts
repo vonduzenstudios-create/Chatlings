@@ -180,10 +180,14 @@ export function everybody(way: Way, s: Surroundings, ends: () => { back: number;
   for (const angle of [0.6, -0.6, 1.1, -1.1, 2.2, -2.2]) consider(aside(way, angle, heading), ACROSS, (Math.abs(angle) < 2 ? 0.02 : -0.04) + s.random() * 0.06);
   if (!best) return null;
   const view: ReturnType<typeof along> = best, front = new Dolly(now.front, 1, 60), length = new Dolly(long, 2.5, 200);
+  // The way may have a step or a ramp in it, and from up here nobody should notice.
+  let eye: Dolly | null = null, look: Dolly | null = null;
   return {
     move(t, dt, out) {
       const { back, front: first } = ends(), lead = front.to(front.at + apart(way, front.at, first), dt);
       view(lead - length.to(first - back, dt), lead, t, out);
+      out.eye.y = (eye ??= new Dolly(out.eye.y, 1.5)).to(out.eye.y, dt);
+      out.at.y = (look ??= new Dolly(out.at.y, 1.5)).to(out.at.y, dt);
       aboveGround(out.eye, 2);
     },
   };

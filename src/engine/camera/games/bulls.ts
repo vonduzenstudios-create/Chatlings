@@ -25,7 +25,7 @@ const factsOf = (g: GameStatus) => g.facts as BullFacts;
 
 const STREETS: Way = {
   at, half: 2.6,
-  find: (p, about = 0) => { const t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y) }; },
+  find: (p, about = 0) => { const t = routeAt(p.x, p.z, 20, about); return t && { s: t.s, u: t.u, up: Math.max(0, p.y - onRoute(t.s, t.u).y) }; },
   // Never through the gate of the ring ahead of them: there the camera stops, and they run in below it.
   eye: (s, up, subject) => ({ s: subject < RING_GATE ? Math.min(s, Math.max(RING_GATE - 5, subject + 2)) : s, up }),
 };

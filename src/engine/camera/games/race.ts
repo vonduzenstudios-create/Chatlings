@@ -26,7 +26,7 @@ const between = (from: number, to: number) => { const d = ahead(from, to); retur
 /** Where the track of the express crosses the running track, and how high a camera may fly to get under it. */
 const UNDER = TRACKS.flatMap((line) => line.flatMap((p) => { const near = trackAt(p.x, p.z); return near ? [{ s: near.s, y: p.y - 2.5 }] : []; }));
 /** Comes down in time to pass under the express, and to see under it. */
-const below = (s: number, up: number) => UNDER.reduce((y, over) => Math.min(y, mix(over.y, up, ease((Math.abs(between(s, over.s)) - 18) / 16))), up);
+const below = (s: number, up: number) => UNDER.reduce((y, over) => Math.min(y, mix(over.y, up, ease((Math.abs(between(s, over.s)) - 18) / 34))), up);
 
 const WAY: Way = { at, half: 3.6, between, find: (p) => { const t = trackAt(p.x, p.z); return t && { s: t.s, u: t.u, up: p.y }; }, eye: (s, up) => ({ s, up: below(s, up) }) };
 const follow = (s: Surroundings, id: number, seconds: number) => keepUp(WAY, s, id, seconds);

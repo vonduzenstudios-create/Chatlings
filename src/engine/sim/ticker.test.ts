@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { PRIORITY } from '../../shared';
+import type { Character } from './character';
+import { Sim } from './sim';
 import { Ticker } from './ticker';
 
 const line = (name: string, text: string, priority: number = PRIORITY.progress, group?: string) => ({ names: [name], text, priority, group });
@@ -27,12 +29,53 @@ it('merges the same milestone reached by many', () => {
   expect(t.next(2)).toBeNull();
 });
 
-it('drops small news that has gone stale, but keeps big news', () => {
+it('drops news that has gone stale, small news sooner than big news', () => {
   const t = new Ticker();
   t.push(line('Ada', 'caught a perch'), 0);
   t.push(line('Bram', 'was born', PRIORITY.big), 0);
-  expect(t.next(500)!.names).toEqual(['Bram']);
-  expect(t.next(501)).toBeNull();
+  t.push(line('Cleo', 'won the market rush', PRIORITY.event), 0);
+  expect(t.next(60)!.names).toEqual(['Cleo']);
+  expect(t.next(60)!.names).toEqual(['Bram']);
+  expect(t.next(60)).toBeNull();
+  t.push(line('Cleo', 'won the market rush', PRIORITY.event), 60);
+  expect(t.next(500)).toBeNull();
+});
+
+it('tells about events in the order in which things happened', () => {
+  const t = new Ticker();
+  t.push(line('Market rush', 'starts soon', PRIORITY.event), 0);
+  t.next(1);
+  t.push(line('Market rush', 'has started', PRIORITY.event), 2);
+  t.push(line('Poppy', 'won the market rush', PRIORITY.event), 3);
+  expect([t.next(4)!.text, t.next(5)!.text]).toEqual(['has started', 'won the market rush']);
+});
+
+it('no longer asks people to join what they can no longer join', () => {
+  const t = new Ticker();
+  t.push({ ...line('Bull run', 'starts soon', PRIORITY.event), until: 50 }, 0);
+  t.push({ ...line('Bull run', 'has begun', PRIORITY.event), during: 'Bull run' }, 1);
+  t.push(line('Bull run', 'is called off', PRIORITY.event), 2);
+  t.over('Bull run');
+  expect(t.next(51)!.text).toBe('is called off');
+  expect(t.next(52)).toBeNull();
+});
+
+it('shows the latest small news when there is too much of it', () => {
+  const t = new Ticker();
+  for (let i = 0; i < 40; i++) t.push(line(`P${i}`, 'caught a perch'), i);
+  expect(t.next(40)!.names).toEqual(['P39']);
+});
+
+it('puts players before residents, and what they achieve before what they do all day', () => {
+  const sim = new Sim({ seed: 1, residents: 5 }), player = sim.hear({ userId: '1', name: 'Ada', color: null, command: 'birth' })!;
+  while (sim.ticker.next(sim.time));
+  const resident = sim.characters.find((c) => !c.userId)!;
+  const emit = (sim as unknown as { emit(priority: number, kind: string, who: Character[], text: string): void }).emit.bind(sim);
+  emit(PRIORITY.milestone, 'loot', [resident], 'found a satchel');
+  emit(PRIORITY.progress, 'catch', [player], 'caught a perch');
+  emit(PRIORITY.progress, 'level', [player], 'reached level 4');
+  const shown = [1, 2, 3].map(() => sim.ticker.next(sim.time)!.text);
+  expect(shown).toEqual(['reached level 4', 'caught a perch', 'found a satchel']);
 });
 
 it('gives merged lines plural wording, and keeps a turn for those who were only counted', () => {
