@@ -18,7 +18,14 @@ const times = (a: P3, k: number): P3 => [a[0] * k, a[1] * k, a[2] * k];
 
 // ---- clothes ---------------------------------------------------------------------------------
 
-const trunkBone = (y: number) => [B.hips, B.chest, ease(0.66, 0.82, y)] as const;
+/**
+ * How far the cloth over a shoulder goes along with the arm. Without it the round end of the shoulder stays behind as a
+ * lump on the side of the chest when the arm goes up. Keep it under a half: an arm that points straight up would turn
+ * the cloth inside out.
+ */
+const shoulder = (x: number, y: number) => 0.46 * ease(0.11, 0.21, Math.abs(x)) * ease(0.82, 0.93, y);
+/** Follows the hips below the waist, the chest above it, and at the shoulders the arms a little. */
+const trunk = (x: number, y: number) => (y > 0.82 ? ([B.chest, x > 0 ? B.armL : B.armR, shoulder(x, y)] as const) : ([B.hips, B.chest, ease(0.66, 0.82, y)] as const));
 const FLAT = 0.76;
 /** Half the width of the sweater at each height. */
 const WIDE: [y: number, r: number][] = [[0.5, 0.19], [0.545, 0.193], [0.575, 0.209], [0.62, 0.201], [0.72, 0.188], [0.82, 0.19], [0.9, 0.197], [0.97, 0.18], [1.02, 0.13], [1.06, 0.1], [1.1, 0.09]];
@@ -52,7 +59,7 @@ const ROUND = 80, UP = 1 / 0.0118;
 const BAND = 0.735;
 const sweaterLook = (x: number, y: number, z: number): Look => {
   const a = Math.atan2(x, z / FLAT), hem = y < 0.552;
-  return { c: hem ? GREEN_DARK : GREEN, tile: TILE.knit, pattern: hem ? 2 : 1, uv: [((a / (Math.PI * 2)) * ROUND) / 8, ((y - BAND) * UP) / 8], bone: y > 0.6 ? trunkBone(y) : [B.hips, x > 0 ? B.thighL : B.thighR, (1 - ease(0.5, 0.6, y)) * 0.5 * ease(0, 0.09, Math.abs(x))] };
+  return { c: hem ? GREEN_DARK : GREEN, tile: TILE.knit, pattern: hem ? 2 : 1, uv: [((a / (Math.PI * 2)) * ROUND) / 8, ((y - BAND) * UP) / 8], bone: y > 0.6 ? trunk(x, y) : [B.hips, x > 0 ? B.thighL : B.thighR, (1 - ease(0.5, 0.6, y)) * 0.5 * ease(0, 0.09, Math.abs(x))] };
 };
 
 const roll: Form = (x, y, z) => {
@@ -300,8 +307,8 @@ export const PIECES: Record<string, (k: number) => Shape> = {
   roll: (k) => carve(roll, [-0.16, 1.0, -0.16], [0.16, 1.12, 0.16], 0.0052 * k, rollLook, { shade: upper, wrap: 7 }),
   sleeves: (k) => both(carve(sleeve, [0.1, 0.58, -0.1], [0.34, 1.03, 0.1], 0.0055 * k, sleeveLook, { shade: arm, wrap: 4 })),
   hands: (k) => both(carve(handForm, [0.16, 0.4, -0.09], [0.33, 0.67, 0.13], 0.0042 * k, handLook, { shade: handForm, reach: 0.5 })),
-  tee: (k) => carve(tee, [-0.28, 0.48, -0.24], [0.28, 1.1, 0.24], 0.006 * k, cotton(1, (_x, y) => trunkBone(y)), { shade: light }),
-  'tucked-tee': (k) => carve(tuckedTee, [-0.28, 0.48, -0.24], [0.28, 1.1, 0.24], 0.006 * k, cotton(1, (_x, y) => trunkBone(y)), { shade: light }),
+  tee: (k) => carve(tee, [-0.28, 0.48, -0.24], [0.28, 1.1, 0.24], 0.006 * k, cotton(1, trunk), { shade: light }),
+  'tucked-tee': (k) => carve(tuckedTee, [-0.28, 0.48, -0.24], [0.28, 1.1, 0.24], 0.006 * k, cotton(1, trunk), { shade: light }),
   collar: (k) => carve(collar, [-0.15, 0.99, -0.15], [0.15, 1.1, 0.15], 0.005 * k, cotton(0.8, () => [B.chest, B.chest, 0]), { shade: light }),
   'short-sleeves': (k) => both(carve(shortSleeve, [0.1, 0.76, -0.1], [0.34, 1.03, 0.1], 0.0055 * k, cotton(1, armBone), { shade: bare })),
   forearms: (k) => both(carve(forearm, [0.14, 0.58, -0.08], [0.34, 0.9, 0.08], 0.0055 * k, (x, y) => ({ c: SHADE(1), slot: Slot.skin, tile: TILE.skin, bone: armBone(x, y) }), { shade: bare, reach: 0.5 })),
