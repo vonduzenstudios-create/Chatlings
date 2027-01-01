@@ -105,7 +105,7 @@ export class Stage {
     this.scene.add(this.terrain.object, this.sky.object, this.celebration.object, this.fightLight.object, models.field.object, models.crowd.object, models.animals.object, this.weather.object, this.dog.object, this.forge.object);
     for (const p of world.placements) models.field.add(p.model, p);
     // On top of the plain water that their models have.
-    const basins = world.placements.flatMap(({ model, x, y, z }) => (model === 'monument' ? [{ x, y: y + 0.795, z, r: 5.47 }] : model === 'fountain' ? [{ x, y: y + 0.675, z, r: 2.36 }] : []));
+    const basins = world.placements.flatMap(({ model, x, y, z }) => (model === 'monument' ? [{ x, y: y + 0.795, z, r: 9.66 }] : model === 'side_fountain' ? [{ x, y: y + 0.795, z, r: 3.57 }] : model === 'fountain' ? [{ x, y: y + 0.675, z, r: 2.36 }] : []));
     this.scene.add(basinWater(this.terrain.sea, basins));
     this.traffic = new Traffic(models.field);
     this.fair = new FairView(models.field);

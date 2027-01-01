@@ -109,8 +109,9 @@ function scrap(): THREE.BufferGeometry {
 /** No snow settles on something that rolls. */
 const ROLLING = { uTime: { value: 0 }, uNight: { value: 0 }, uSnow: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0 } };
 
-/** They all have their middle at the origin, and are 3.5 m across. */
-const R = 1.75;
+/** The radius that they are drawn with. They all have their middle at the origin. */
+export const GIANT_DRAWN = 1.75;
+const R = GIANT_DRAWN;
 
 /** Eyes and a very pleased mouth. None of them looks sorry. */
 function face(s: Sculpt, dark: number) {

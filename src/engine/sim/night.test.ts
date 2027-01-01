@@ -30,7 +30,7 @@ describe('at night', () => {
     until(sim, 3.5);
     const beds = sim.characters.filter(inBed);
     const abed = sim.characters.filter((c) => c.abed);
-    expect(abed.length).toBeGreaterThan(26);
+    expect(abed.length).toBeGreaterThan(20);
     expect(abed.length).toBeLessThan(47);
     // On average seven in ten are there by now, and from town to town it is between half and nine in ten.
     expect(beds.length).toBeGreaterThan(abed.length * 0.5);

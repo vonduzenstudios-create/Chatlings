@@ -10,7 +10,7 @@ import { inRing, RING } from './ring';
 // --- The way ----------------------------------------------------------------
 
 /** From the station along the shore, round the east and the north of town, past the town hall, and out in the west. */
-export const STOPS: Corner[] = ['station', 'south', 'dojo', 'east', 'farEast', 'bend', 'north', 'hall', 'hallWest', 'hillWest'];
+export const STOPS: Corner[] = ['station', 'south', 'shore', 'east', 'farEast', 'bend', 'north', 'hillWest'];
 /** How much of a street before and after a corner goes into the bend. */
 const BEND = 6.5;
 const P = (x: number, z: number, y = 0) => ({ x, y, z });
@@ -18,7 +18,7 @@ const P = (x: number, z: number, y = 0) => ({ x, y, z });
 export const ROAD_CROSSING = 1;
 /** Off the street in the west, between two gardens, over the running track and through the hills behind the sky tower, to the gate of the Bullring.
  * The last number is the height. The land is cut and filled to meet it (land.ts), so it has to stay gentle, and level where the track and the road cross. */
-const LANE = [P(-50.6, -31.6), P(-54.6, -33.6), P(-56.6, -38.5), P(-57.8, -45), P(-60.4, -52.5), P(-64.4, -62), P(-69, -73), P(-76, -86, 0.15), P(-88, -99, 1), P(-104, -110, 2.5), P(-122, -120, 4.2), P(-138, -132, 4.7), P(-152, -147, 3.7), P(-166, -160, 1.6), P(-171.5, -164, ROAD_CROSSING), P(-180, -170.5, ROAD_CROSSING), P(inRing(-34, 0).x, inRing(-34, 0).z), P(inRing(-28, 0).x, inRing(-28, 0).z)];
+const LANE = [P(-63.6, -33.6), P(-66.3, -36), P(-67.2, -40.5), P(-66.9, -46.5), P(-66, -54), P(-65.6, -62), P(-69, -73), P(-76, -86, 0.15), P(-88, -99, 1), P(-104, -110, 2.5), P(-122, -120, 4.2), P(-138, -132, 4.7), P(-152, -147, 3.7), P(-166, -160, 1.6), P(-171.5, -164, ROAD_CROSSING), P(-180, -170.5, ROAD_CROSSING), P(inRing(-34, 0).x, inRing(-34, 0).z), P(inRing(-28, 0).x, inRing(-28, 0).z)];
 /** Through the gate, and over to the side, where it goes round and round. */
 const THROUGH = 13;
 const WAY_IN = [-24, -20, -16, -13, -10.4, -7.8, -5.2, -2.6, -1.3, 0].map((a) => { const k = Math.max(0, a + THROUGH) / THROUGH, p = inRing(a, RING.run * k * k * (3 - 2 * k)); return P(p.x, p.z); });
@@ -57,7 +57,7 @@ export const HALF = 3;
 export const ALLEY = (RING.fence + RING.front) / 2 - RING.run;
 export const FENCE = RING.fence - RING.run;
 /** Where they stop for the flowers, by the town hall. */
-export const FLOWERS = ROUTE.nearest(CORNERS.hall[0], CORNERS.hall[1], 9)!.s + 3;
+export const FLOWERS = ROUTE.nearest(CORNERS.north[0], CORNERS.north[1], 9)!.s + 3;
 
 /** Some metres along the way, and to the right of its middle, with the height that people stand on there. It goes straight on before the start, and round for ever in the ring. */
 export function onRoute(s: number, u: number) {

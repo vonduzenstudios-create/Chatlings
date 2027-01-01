@@ -21,7 +21,7 @@ export interface Act {
 }
 
 /** Where it comes up out of the water, and where its nose touches the monument. */
-export const START_Z = 64, END_Z = 26.5;
+export const START_Z = 64, END_Z = FOUNTAIN.z + FOUNTAIN.r + 11.15;
 export const NORTH = Math.PI;
 export const MONUMENT = FOUNTAIN;
 

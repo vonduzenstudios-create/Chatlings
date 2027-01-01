@@ -239,7 +239,7 @@ function fromTheSquare(s: Surroundings, seconds: number, low: boolean): Rig {
     move(t, dt, pose) {
       const b = beast(s), k = Math.min(1, t / seconds);
       at.lerp(goal.set(b.x, 9, b.z - 6), soft(dt, 0.7));
-      pose.eye.set(side * (11.5 - k * 1.5), low ? 2.2 + k * 0.8 : 13 - k * 2, MONUMENT.z - (low ? 9.5 : 13));
+      pose.eye.set(side * (17 - k * 2), low ? 2.4 + k * 0.8 : 14 - k * 2, MONUMENT.z - (low ? 9 : 13));
       pose.at.copy(at).x += side * 1.2;
       const d = pose.eye.distanceTo(at);
       pose.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan((low ? 13 : 17) / d)), 26, 60);
@@ -362,11 +362,11 @@ function glideAfter(s: Surroundings): Rig {
     move(t, dt, pose: Pose) {
       const now = beast(s);
       at.lerp(goal.set(now.x, 5.5, now.z), soft(dt, 0.5));
-      pose.eye.set(12.5, 9 + t * 0.4, 1 + t * 0.8);
+      pose.eye.set(17, 9 + t * 0.4, MONUMENT.z - 4 + t * 0.8);
       pose.at.copy(at);
       pose.fov = 48 - t * 1.4;
     },
   });
 }
 
-const placeOf = (z: number) => (z > 50 ? 'The beach' : z > 34 ? 'The road from the beach' : 'Town square');
+const placeOf = (z: number) => (z > 50 ? 'The beach' : z > 30 ? 'The road from the beach' : 'Town square');

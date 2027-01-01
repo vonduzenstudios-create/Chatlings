@@ -1,5 +1,6 @@
 import { ISLE, isleHeight } from '../isle';
 import { BRIDGE, GUEST_HOUSE, SITES } from '../sites';
+import { beside, LIBRARY } from '../square';
 import type { Builder, BuildPlace } from './kit';
 
 /** Where people stand to build. What rises there is in sites.ts, because it isn't there from the start. */
@@ -38,12 +39,12 @@ export const buildGuestHouse: BuildPlace = (b, _plot, gate) => {
 };
 
 export const buildLibrary: BuildPlace = (b, _plot, gate) => {
-  const { x, z } = SITES.library;
-  row(b, gate, x, z, 0, 2.7 + REACH, 8);
+  const { x, z, yaw } = LIBRARY;
+  row(b, gate, x, z, yaw, 2.7 + REACH, 8);
   for (const side of [-1, 1]) {
-    const corner = b.node(x + side * 6.6, -5.4);
+    const at = beside(LIBRARY, side * 6.6, 3.3), corner = b.node(at.x, at.z);
     b.link(gate, corner);
-    row(b, corner, x, z, (side * Math.PI) / 2, 5.4 + REACH, 3);
+    row(b, corner, x, z, yaw + (side * Math.PI) / 2, 5.4 + REACH, 3);
   }
 };
 

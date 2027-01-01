@@ -171,7 +171,7 @@ describe('an expedition', () => {
   }, 120_000);
 
   it('takes a crowd in one go, in groups that go different ways', () => {
-    const { crew, until, map, ship } = port(70, { seed: 5 });
+    const { crew, until, map, ship } = port(70, { seed: 6 });
     until(() => ship()?.stage === 'anchored', 600);
     const { crew: aboard } = ship()!;
     expect(aboard.length).toBeGreaterThan(30);

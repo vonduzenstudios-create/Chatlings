@@ -7,7 +7,7 @@ import type { ModelId } from './catalogue';
  */
 
 /** Made of ropes, lamps and posts, or cloth that one can see past. */
-const THIN = new Set<string>(['string_lights', 'bunting', 'sign', 'street_lamp', 'note_lamp', 'cheese_lamp', 'orb_lamp', 'ice_lamp', 'splat_net', 'titan_rope', 'scaffold', 'bike_sign', 'news_board', 'stretcher', 'parachute', 'balloons', 'mooring_mast', 'scarecrow']);
+const THIN = new Set<string>(['string_lights', 'bunting', 'sign', 'street_lamp', 'square_lights', 'candelabra', 'note_lamp', 'cheese_lamp', 'orb_lamp', 'ice_lamp', 'splat_net', 'titan_rope', 'scaffold', 'bike_sign', 'news_board', 'stretcher', 'parachute', 'balloons', 'mooring_mast', 'scarecrow']);
 /** They come and go, or are always on the move. Trains and everything else that drives is in engine/camera/passing.ts. */
 const MOVES = /^(train_|bus$|car$|express_car|sky_ray|airship|cable_cabin|cheese_cabin|ferris_(wheel|cabin)|carousel_|mousetrap_bar|whale_tail|bicycle|coaster_car|rowboat|fishing_boat|ferry|ship_|pirate|supply_|armoury|weapon_)/;
 /** engine/sim/world.ts, run/stadium.ts, games/bulls/ring.ts, skate/pieces.ts and sim/titansPit.ts say what is solid of these. */

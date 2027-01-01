@@ -28,7 +28,7 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
 /** Damage that people do between them by the time it reaches the monument, for each of them.
  * In a big crowd more of them stand at the back and throw things, above all once its feet are full, so each does a little less.
  * From about 250 on it stays the same. Measured over many attacks, with the medics at work: the town wins about three in four, whatever its size. */
-export const expected = (n: number) => Math.max(220, 342 - 22 * Math.log(Math.max(2, n)));
+export const expected = (n: number) => Math.max(204, 320 - 21 * Math.log(Math.max(2, n)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
 const TOUGH = [0.86, 1.12] as const;
 /** What skills are worth at 1000, see `knack`: so much more harm on top of what a beginner does. */
@@ -52,8 +52,9 @@ const RISES = BEAST.clips.rise.seconds, ROARS = BEAST.clips.roar.seconds;
 export const OPENING = RISES + ROARS;
 const FALLS = BEAST.clips.collapse.seconds;
 /** After a win it lies there for the party, until the sky takes it. After a loss it has to walk all the way back. */
-const LIES_FOR = 8.4, WALKS_OFF_FOR = 11;
-const PACE = 0.62;
+const LIES_FOR = 8.4, WALKS_OFF_FOR = 12.5;
+/** Of its everyday walk. With so long a way to go it takes large steps. */
+const PACE = 0.74;
 const LIE = [0.5, 1.5] as const, GET_UP = 2.4;
 
 // --- Medics -----------------------------------------------------------------
@@ -208,12 +209,12 @@ export class BeastAttack implements Game {
       // Once in every attack it loses its patience and just goes.
       this.charges = 2;
       this.push('roar', ROARS, { ...to, yaw: NORTH });
-      walk(8.5, 5);
+      walk(11.7, 6.9);
       this.charging = this.acts.at(-1)!;
       this.push('idle', 2.4, this.acts.at(-1)!.to);
       return;
     }
-    walk(between(random, 1.7, 2.7), BEAST.walkSpeed * PACE * (angry ? 1.25 : 1));
+    walk(between(random, 2.35, 3.7), BEAST.walkSpeed * PACE * (angry ? 1.25 : 1));
     const here = this.acts.at(-1)!.to;
     const blows = random() < 0.35 ? 2 : 1;
     let last: BeastClip | null = null;
@@ -270,7 +271,7 @@ export class BeastAttack implements Game {
     this.push('idle', 0.6, here);
     this.push('walk', 2.2, { ...here, yaw: 2 * Math.PI });
     const back = WALKS_OFF_FOR - 2.8 - 0.5;
-    this.push('walk', back, { x: 0, z: here.z + 40, yaw: 2 * Math.PI });
+    this.push('walk', back, { x: 0, z: START_Z + 2, yaw: 2 * Math.PI });
     this.leaves = this.acts.at(-1)!.until - 0.9;
   }
 
@@ -401,7 +402,7 @@ export class BeastAttack implements Game {
   }
 
   private mayLand(x: number, z: number) {
-    if (Math.abs(x) > 71 || z < 1 || z > 71) return false;
+    if (Math.abs(x) > 71 || z < -16 || z > 71) return false;
     return !(z > 43 && Math.abs(x - PIER.x) < 3.5) && !this.host.ground.isTaken({ x, z });
   }
 

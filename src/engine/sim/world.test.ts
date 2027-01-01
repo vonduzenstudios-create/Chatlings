@@ -31,7 +31,7 @@ it('numbers every point of the paths by its place on the list', () => {
   expect(world.nodes.length).toBeGreaterThan(Math.max(...world.homes));
 });
 
-it('gives every house a plot of its own beside a street, with its door facing it', () => {
+it('gives every house a plot of its own beside a street or the square, with its door facing it', () => {
   const corners = HOUSES.map(([, model, x, z, yaw]) => {
     const { w, d } = MODELS[model];
     return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: x + (i * w * Math.cos(yaw) + j * d * Math.sin(yaw)) / 2, z: z + (j * d * Math.cos(yaw) - i * w * Math.sin(yaw)) / 2 }));
@@ -39,13 +39,14 @@ it('gives every house a plot of its own beside a street, with its door facing it
   HOUSES.forEach(([door, model, x, z, yaw], i) => {
     for (const c of corners[i]) expect(onStreet(c.x, c.z, PAVEMENT_WIDTH) || onPlot(c.x, c.z) || inSquare(c.x, c.z) || !!RAIL.nearest(c.x, c.z, 3), `house ${door}`).toBe(false);
     // No corner of one house inside another.
-    corners.forEach((theirs, k) => { if (k !== i) for (const c of theirs) {
+    // The guild houses have several doors, with a home behind each.
+    corners.forEach((theirs, k) => { if (HOUSES[k][2] !== x || HOUSES[k][3] !== z) for (const c of theirs) {
       const dx = c.x - x, dz = c.z - z, { w, d } = MODELS[model];
       expect(Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < w / 2 && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < d / 2, `houses ${door} and ${HOUSES[k][0]}`).toBe(false);
     } });
     const { x: dx, z: dz } = world.nodes[door];
-    expect(Math.hypot(dx - x, dz - z)).toBeLessThan(5);
-    expect(onStreet(dx, dz, 3.5), `the door of ${door}`).toBe(true);
+    expect(Math.hypot(dx - x, dz - z)).toBeLessThan(model.startsWith('guild') ? 8 : 5);
+    expect(onStreet(dx, dz, 3.5) || (model.startsWith('guild') && inSquare(dx, dz, -1)), `the door of ${door}`).toBe(true);
   });
 });
 
@@ -72,7 +73,7 @@ describe('the square', () => {
     const ground = new Ground(world);
     for (const s of square) {
       if (!s.sit) expect(Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z)).toBeGreaterThan(FOUNTAIN.r + 0.4);
-      const near = world.placements.filter((p) => !['monument', 'town_hall', 'tavern', 'bank'].includes(p.model) && Math.hypot(p.x - s.x, p.z - s.z) < 0.7);
+      const near = world.placements.filter((p) => !['monument', 'side_fountain', 'town_hall', 'tavern', 'bank'].includes(p.model) && Math.hypot(p.x - s.x, p.z - s.z) < 0.7);
       if (!s.sit) expect(near.map((p) => p.model)).toEqual([]);
     }
     expect(square.filter((s) => !s.sit && ground.at(s.x, s.z) !== null).length).toBeGreaterThan(50);
@@ -92,8 +93,8 @@ describe('the square', () => {
       sim.tick(0.4);
       for (const c of sim.characters) {
         if (c.brawl || c.arena || c.inside) continue;
-        const inWater = Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < 5.6;
-        if (inWater || (Math.abs(c.x) < 6 && c.z > -14 && c.z < -7)) strays.add(`${c.name} ${sim.describe(c)}`);
+        const inWater = Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < FOUNTAIN.r - 1;
+        if (inWater || (Math.abs(c.x) < 12 && c.z > -55 && c.z < -43.5)) strays.add(`${c.name} ${sim.describe(c)}`);
       }
     }
     expect([...strays]).toEqual([]);
