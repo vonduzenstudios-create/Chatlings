@@ -1621,7 +1621,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   pray: {
-    seconds: 7, mood: 'calm', empty: true,
+    seconds: 7, keeps: 'ground', mood: 'calm', empty: true,
     pose(p, u, t) {
       // On both knees with the hands together, and then all the way down until the forehead is nearly on the ground.
       const bow = key(u, [[0, 0], [0.34, 0], [0.5, 1], [0.68, 1], [0.84, 0], [1, 0]]), calm = 1 - bow;
