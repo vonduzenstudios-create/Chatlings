@@ -2,7 +2,8 @@ import { el } from './dom';
 import { clampRect, DEFAULT_LAYOUT, PANEL_IDS, PANEL_NAMES, parseLayout, STAGE, type Layout, type PanelId, type Rect } from './layout';
 import type { StreamScreen } from './screen';
 
-const STORAGE_KEY = 'tpl.layout';
+/** Counts up when the panels change so much that a layout saved before no longer fits. */
+const STORAGE_KEY = 'tpl.layout.2';
 const SNAP = 8;
 
 /** The layout last saved on this computer, or the default one. */

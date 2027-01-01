@@ -253,17 +253,17 @@ const toGo = (s: Surroundings) => Math.ceil(wayLeft(beast(s).z));
 /** The course before this one, so that no two in a row look alike. */
 let last: CourseId | 'square' | null = null;
 
-/** In turn how far it still has to go, and what is happening to one of the players down there. */
+/** What is happening to one of the players down there, and then to the next. How far the beast has to go is in the bar above. */
 function whatHappens(s: Surroundings): (g: GameStatus) => string {
-  const WAY = 3, SOMEBODY = 3.2;
-  let until = s.time() + WAY, about = '';
+  const SOMEBODY = 3.2;
+  let until = -Infinity, about = '';
   return (g) => {
     const now = s.time();
     if (now >= until) {
-      about = about ? '' : g.spots.find((o) => s.people[o.subjects[0]].player && !o.title)?.caption ?? '';
-      until = now + (about ? SOMEBODY : WAY);
+      about = g.spots.find((o) => s.people[o.subjects[0]].player && !o.title && o.caption !== about)?.caption ?? '';
+      until = now + SOMEBODY;
     }
-    return about || `The beast is ${toGo(s)} metres from the monument`;
+    return about;
   };
 }
 

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { BrawlState, NameTag } from '../shared';
-import { clock, either, wait } from './format';
+import { clock, wait } from './format';
 import { clampRect, DEFAULT_LAYOUT, parseLayout } from './layout';
 import { altText } from './panels/altLabel';
 import { callFor } from './panels/brawl';
 import { SteadyWords } from './panels/caption';
 import { PIECES, shapeOf } from './panels/chart';
+import { rowsFor } from './panels/doing';
 import { chartFor, headline, openEvent, restOf } from './panels/events';
 import { findLift } from './panels/nameTags';
-import { projectNote } from './panels/project';
+import { isDay, missing } from './panels/status';
 import { fitted } from './panels/title';
 
 describe('times', () => {
@@ -22,7 +23,6 @@ describe('times', () => {
     expect(wait(59.5 * 60)).toBe('1 hr');
     expect(wait(64 * 60)).toBe('1 hr 4 min');
     expect(wait(0)).toBe('now');
-    expect(either(['!fish', '!train', '!work'])).toBe('!fish, !train or !work');
   });
 });
 
@@ -31,7 +31,7 @@ describe('layout', () => {
     expect(parseLayout('nonsense')).toEqual(DEFAULT_LAYOUT);
     expect(parseLayout('{"alt":{"x":"a"}}')).toEqual(DEFAULT_LAYOUT);
     expect(parseLayout('{"alt":{"x":5000,"y":0,"w":400,"h":200}}').alt).toEqual({ x: 1520, y: 0, w: 400, h: 200 });
-    expect(clampRect({ x: -9, y: 0, w: 1, h: 9999 })).toEqual({ x: 0, y: 0, w: 40, h: 1080 });
+    expect(clampRect({ x: -9, y: 0, w: 1, h: 9999 })).toEqual({ x: 0, y: 0, w: 30, h: 1080 });
   });
 });
 
@@ -53,13 +53,23 @@ describe('the large title', () => {
   });
 });
 
-describe('what the town is building', () => {
-  it('says what is missing, or how many are at work', () => {
-    const note = (wood: number, stone: number, builders = 0) => projectNote({ title: 'Library', wood, stone, share: 0.5, builders });
-    expect(note(0.6, 0.3, 9)).toBe('Needs stone');
-    expect(note(0.3, 0.6, 9)).toBe('Needs logs');
-    expect(note(0.5, 0.5, 1200)).toBe('1,200 at work');
-    expect(note(0.5, 0.5)).toBe('Needs builders');
+describe('the line at the top', () => {
+  it('says what the town is short of', () => {
+    const short = (wood: number, stone: number) => missing({ title: 'Library', wood, stone, share: 0.5, builders: 9 });
+    expect(short(0.6, 0.3)).toBe('Needs stone');
+    expect(short(0.3, 0.6)).toBe('Needs logs');
+    expect(short(0.5, 0.5)).toBe('');
+  });
+
+  it('knows day from night', () => {
+    expect([0, 0.2, 0.3, 0.8, 0.9].map(isDay)).toEqual([false, false, true, true, false]);
+  });
+});
+
+describe('what players are doing', () => {
+  it('always has something to try, and never the same thing twice', () => {
+    expect(rowsFor([]).map((r) => r.command)).toEqual(['fish', 'train', 'work', 'mine', 'chop']);
+    expect(rowsFor([{ command: 'mine', people: 3 }]).map((r) => r.command)).toEqual(['mine', 'fish', 'train', 'work', 'chop']);
   });
 });
 
@@ -123,7 +133,7 @@ describe('the arena on the events panel', () => {
 
   it('counts down to the start, then counts who is left', () => {
     const entries = { live: null, entrants: [], results: null, pool: null, board: null, arena: null, upcoming: [{ name: 'Arena', command: '!arena', startsIn: 60, joined: 3 }] };
-    expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', 'to start']);
+    expect(headline(entries)).toEqual(['Arena', '01:00', 'Type !arena to join in', '']);
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toEqual(['Arena', '00:14', 'Storm closes in', '']);
     expect(chartFor({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena })).toMatchObject({ kind: 'ring', left: 23, of: 24 });
     expect(headline({ live, upcoming: later, entrants: [], results: null, pool: null, board: null, arena: { ...arena, phase: 'won', left: 1, winner: 'Bea' } })).toEqual(['Arena', 'Over', 'Bea won', '']);

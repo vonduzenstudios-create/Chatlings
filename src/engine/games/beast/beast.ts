@@ -917,7 +917,7 @@ export class BeastAttack implements Game {
     const up = this.all.reduce((n, d) => n + Number(d.task !== 'fly' && d.task !== 'lie' && d.task !== 'rise' && d.task !== 'blown'), 0);
     const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '', rises = this.part === 'rise';
     return {
-      name: 'Beast attack', value: over || rises ? '' : `${left} m`, note: over || (rises ? 'Here it comes' : 'Stop it in time'), until: over || rises ? '' : 'to the square',
+      name: 'Beast attack', value: '', note: over || (rises ? 'Here it comes' : 'Stop it in time'), until: '',
       chart: { kind: 'ring', left: up, of: this.all.length, label: 'on their feet', names: [] },
       bar: rises || this.result ? undefined : {
         name: 'The beast', value: this.share, text: `${Math.ceil(this.health).toLocaleString('en')} health`,
