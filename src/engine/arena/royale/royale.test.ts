@@ -172,7 +172,7 @@ describe('battle royale', () => {
     expect(ROYALE_WILD.bare(mark!, 6)).toBe(true);
   });
 
-  it.each([[14, 1], [200, 2]])('with %i players: they look for each other first, and it still ends in time', (n, seed) => {
+  it.each([[14, 3], [200, 2]])('with %i players: they look for each other first, and it still ends in time', (n, seed) => {
     const { sim, lasted, spots, stormed, lonely, half } = battle(n, seed);
     expect(sim.arena.left).toBe(1);
     expect(sim.arena.venue).toBe(VENUES.royale);

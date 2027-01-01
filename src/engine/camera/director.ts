@@ -320,7 +320,7 @@ export class Director {
     this.near = '';
     this.bulky = [...this.trunks, ...big.map(({ kind, x, z }) => ({ x, z, r: kind === 'armoury' ? 2.4 : 1.15, top: groundHeight(x, z) + (kind === 'crate' ? 1.5 : kind === 'armoury' ? 4.3 : 2.1), low: kind === 'crate' }))];
     const racks = big.map(({ kind, x, z }) => {
-      const wide = kind === 'armoury' ? 1.4 : 0.8, h = kind === 'crate' ? MODELS.supply_crate.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
+      const wide = kind === 'armoury' ? 1.4 : 0.8, h = kind === 'crate' ? MODELS.crate_epic.h : kind === 'armoury' ? 4.1 : MODELS.weapon_rack.h;
       // Smaller than they are, or everyone reaching into one would count as hidden.
       return { x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide, h: groundHeight(x, z) + h };
     });

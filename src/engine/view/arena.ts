@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import type { Field, PlaceOptions, Vec3 } from '../../shared';
-import { CRATE_FALLS_FOR } from '../arena/battle';
+import type { Field, Models, PlaceOptions, Vec3 } from '../../shared';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
 import { ISLAND } from '../arena/island';
 import { ringAt } from '../arena/bouts';
@@ -9,18 +8,18 @@ import { GROUNDS, venueOf, type Grounds } from '../arena/venues';
 import type { BattleStatus, Person } from '../feed';
 import type { Audience } from './audience';
 import type { Celebration } from './celebration';
+import { Crates } from './crates';
 import { HealthBars } from './healthBars';
 import { Missiles } from './missiles';
 import { groundHeight } from './terrain';
 
 /** The arena on screen: the colosseum and its audience, the weapons on the floor, the airship and whatever carries people, and the storm. */
 
-const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', armoury: 'armoury', crate: 'supply_crate' } as const;
+const MODEL = { pile: 'weapon_pile', rack: 'weapon_rack', armoury: 'armoury', crate: null } as const;
 const MOST_BEAMS = 260;
 /** Light adds up, so with more beams than this each one gets dimmer. */
 const BRIGHT_BEAMS = 24;
 const BEAM_HEIGHT = 120;
-const CRATE_FROM = 42;
 const MOST_ROPES = 1500, MOST_RINGS = 1024;
 /** Seconds that a rope takes to come down. */
 const ROPE_TAKES = 0.35;
@@ -31,7 +30,8 @@ interface Beam { x: number; y: number; z: number; strength: number; phase: numbe
 
 export class ArenaView {
   readonly object = new THREE.Group();
-  private supplies = new Map<number, { handle: number; at: PlaceOptions; landsAt: number }>();
+  private supplies = new Map<number, { handle: number; at: PlaceOptions }>();
+  private crates: Crates;
   private beams = new Map<number, Beam>();
   private beamFacts = new THREE.InstancedBufferAttribute(new Float32Array(MOST_BEAMS * 2), 2);
   private beamPlaces = new THREE.InstancedBufferAttribute(new Float32Array(MOST_BEAMS * 3), 3);
@@ -56,7 +56,11 @@ export class ArenaView {
   private mood = [0, 0, 0, 0];
   private lastKnock = -1;
 
-  constructor(private field: Field, private celebration: Celebration, private audience: Audience) {
+  private field: Field;
+
+  constructor(models: Models, private celebration: Celebration, private audience: Audience) {
+    const field = (this.field = models.field);
+    this.crates = new Crates(models, celebration);
     for (const g of GROUNDS) for (const p of g.placements) field.add(p.model, p);
     field.add('mooring_mast', { ...MAST, y: ISLAND.heightAt(MAST.x, MAST.z) - 0.2, yaw: 0 });
     this.airship = field.add('airship', { x: 0, y: -80, z: 0, yaw: 0 });
@@ -85,12 +89,12 @@ export class ArenaView {
       m.frustumCulled = false;
       this.object.add(m);
     }
-    this.object.add(this.missiles.object, this.health.object);
+    this.object.add(this.crates.object, this.missiles.object, this.health.object);
     this.storm.renderOrder = 1;
     this.beamMesh.renderOrder = 2;
   }
 
-  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg) {
+  update(dt: number, time: number, battle: BattleStatus | null, people: readonly Person[], others: readonly Person[], airship: Leg, eye: { x: number; z: number }) {
     if (battle) this.ground = venueOf(battle.venue).grounds;
     const ship = airshipAt(airship, time);
     // A gentle rise and fall, and a slow roll of its nose.
@@ -99,7 +103,8 @@ export class ArenaView {
     this.missiles.update(time, people);
     // Also for street games and fights at sea, against people who don't live here.
     this.health.update(dt, time, others.some((p) => p.visible) ? [...people, ...others] : people);
-    this.layOut(time, battle?.supplies ?? []);
+    this.layOut(battle?.supplies ?? []);
+    this.crates.update(dt, time, battle?.supplies ?? [], (x, z) => this.ground.heightAt(x, z), eye);
     this.shine(dt, time, people, battle?.star ?? null);
     this.draw(time, battle);
     this.cheer(dt, time, battle, people);
@@ -172,19 +177,18 @@ export class ArenaView {
     rings.instanceMatrix.needsUpdate = true;
   }
 
-  private layOut(time: number, supplies: BattleStatus['supplies']) {
+  private layOut(supplies: BattleStatus['supplies']) {
     const gone = new Set(this.supplies.keys());
     for (const s of supplies) {
+      const model = MODEL[s.kind];
+      if (!model) continue;
       gone.delete(s.id);
-      const known = this.supplies.get(s.id);
-      const y = this.ground.heightAt(s.x, s.z), u = (time - (s.landsAt - CRATE_FALLS_FOR)) / CRATE_FALLS_FOR;
+      const known = this.supplies.get(s.id), y = this.ground.heightAt(s.x, s.z);
       if (!known) {
-        const at = { x: s.x, y: s.landsAt > time ? y + CRATE_FROM * (1 - u) : y, z: s.z, yaw: s.yaw, seed: s.id };
-        this.supplies.set(s.id, { handle: this.field.add(MODEL[s.kind], at), at, landsAt: s.landsAt });
+        const at = { x: s.x, y, z: s.z, yaw: s.yaw, seed: s.id };
+        this.supplies.set(s.id, { handle: this.field.add(model, at), at });
       } else if (known.at.y !== y) {
-        known.at.y = u >= 1 ? y : y + CRATE_FROM * (1 - u);
-        // Swings a little under its parachute.
-        known.at.yaw = s.yaw + (u < 1 ? Math.sin(time * 1.3) * 0.25 : 0);
+        known.at.y = y;
         this.field.move(known.handle, known.at);
       }
     }

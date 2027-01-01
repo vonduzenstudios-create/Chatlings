@@ -117,7 +117,7 @@ export class Stage {
     this.wildlife = new Wildlife(models.animals, world);
     this.flocks = new Flocks(models.animals, world);
     this.mobs = new Mobs(models.animals, this.celebration, new Ground(world));
-    this.arena = new ArenaView(models.field, this.celebration, this.audience);
+    this.arena = new ArenaView(models, this.celebration, this.audience);
     this.finds = new Finds(models, this.celebration);
     this.games = new GameViews(this.scene, models, this.celebration, this.audience);
     this.scene.add(this.lift.object, this.arena.object, this.mobs.object, this.finds.object, this.sea.object, this.newLand.object, this.projects.object, this.departed.object);
@@ -207,7 +207,7 @@ export class Stage {
     this.mobs.update(dt, time, people, wilds, eyes);
     this.flocks.update(dt, eyes, this.sky.night);
     this.wildlife.update(dt, people, brawls, this.traffic.engines, this.sky.night);
-    this.arena.update(dt, time, battle, people, others, airship);
+    this.arena.update(dt, time, battle, people, others, airship, eyes[0]);
     this.games.update(dt, time, game, people, this.sky.night);
     this.dog.update(dt, time, dog, people, this.sky.night);
     this.sea.update(dt, time, sea, people, others, this.sky.night);
@@ -432,6 +432,7 @@ function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
     case 'down': case 'floored': return 'knocked-down';
     case 'dangle': case 'hoist': case 'glide': case 'balloon': return 'hang';
     case 'hide': return 'crouch';
+    case 'unpack': return 'unpack';
     // Holding still is the same as tiptoeing, stopped in the middle of a step.
     case 'sneak': case 'freeze': case 'stalk': case 'hold-still': return 'sneak';
     case 'offer': return 'offer';

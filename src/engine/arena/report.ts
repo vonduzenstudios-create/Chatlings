@@ -1,8 +1,8 @@
 import { ITEMS } from '../../shared';
 import { signed } from '../sim/smithing';
-import { gap, HEALTH, type Fighter } from './fighter';
+import { gap, HEALTH, opening, type Fighter, type Supply } from './fighter';
 import type { Wild } from './venues';
-import { powerOf, RANGED } from './weapons';
+import { powerOf, RANGED, treasureOf } from './weapons';
 
 /** Tells the cameras and the screen what is going on in a battle. */
 
@@ -11,6 +11,12 @@ export interface Spot { kind: 'duel' | 'shoot' | 'chase' | 'ambush' | 'hide' | '
 
 /** "a katana", or "Fern's katana". */
 const armOf = ({ weapon, maker, c }: Fighter) => signed({ item: weapon!, maker }, c);
+
+/** "a care package with a sun blade" */
+const crateOf = ({ weapons }: Supply, { c }: Fighter) => (weapons.length ? `a care package with ${signed(weapons[0], c)}` : 'an empty care package');
+
+/** How much more worth filming the better ones are. */
+const rich = ({ weapons: [prize] }: Supply) => (prize && treasureOf(prize.item) === 'Legendary' ? 10 : 0);
 
 const isShooting = (f: Fighter) => !!f.foe && f.clear && !!f.weapon && !!RANGED[f.weapon];
 
@@ -47,7 +53,9 @@ export function findSpots(fighting: readonly Fighter[], around: (f: Fighter, rea
       const other = passing as Fighter | null;
       if (other) add('ambush', 60 - distance, f.health < 50 ? `${name} is hiding from ${other.c.name}` : `${name} is lying in wait for ${other.c.name}`, other);
       else add('hide', f.health < 50 ? 34 : 24, `${name} ${f.health < 50 ? 'is getting their breath back' : 'is hiding'}`);
-    } else if (f.mode === 'arm' && f.supply?.kind === 'crate') add('arm', 40, `${name} is running for the crate`);
+    } else if (opening(f)) add('arm', 52 + rich(f.supply!), `${name} is opening ${crateOf(f.supply!, f)}`);
+    else if (f.mode === 'arm' && f.supply?.kind === 'crate') add('arm', 40 + rich(f.supply), `${name} is running for ${crateOf(f.supply, f)}`);
+    else if (foe && opening(foe) && gap(foe.c, f.c) < 18) add('hunt', 54 + rich(foe.supply!), `${name} is after ${foe.c.name}, who is opening ${crateOf(foe.supply!, foe)}`, foe);
     else if (f.mode === 'arm') add('arm', 20, `${name} is looking for a weapon`);
     else if (f.mode === 'flee') add('flee', 32, `${name} is running from the storm`);
     else if (foe && isShooting(f)) add('shoot', 46 + drama + (foe.foe === f ? 6 : 0), `${name} is shooting at ${foe.c.name}`, foe);
@@ -78,7 +86,7 @@ export function describeFighter(f: Fighter, wild?: Wild): string {
   const { foe } = f;
   switch (f.mode) {
     case 'called': return 'on the way to the next duel';
-    case 'arm': return f.supply?.kind === 'crate' ? 'running for the crate' : 'looking for a weapon';
+    case 'arm': return f.supply?.kind === 'crate' ? `${opening(f) ? 'opening' : 'running for'} ${crateOf(f.supply, f)}` : 'looking for a weapon';
     case 'hide': return f.health < 50 ? 'getting their breath back' : 'hiding';
     case 'flee': return 'running from the storm';
     case 'escape': return 'running away';

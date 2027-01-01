@@ -94,6 +94,8 @@ export type Clip =
   | 'quench'
   /** In the arena. `shoot` is with a bow, `cast` with a staff, and `dodge` is a roll forwards. */
   | 'shoot' | 'cast' | 'throw' | 'dodge' | 'panic'
+  /** Bent over a crate with its lid at the height of the waist, heaving and tugging at it. */
+  | 'unpack'
   /**
    * In the tomato fight. `slump` sits on the ground with the legs out, and `lob` throws from there: it leaves the hand after 0.42 s.
    * `scoop` picks things up with both hands, over and over, and `scrub` is a wash while standing in water.

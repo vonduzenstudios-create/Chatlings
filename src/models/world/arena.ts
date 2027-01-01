@@ -55,18 +55,46 @@ export function weaponPile(s: Sculpt, v: number) {
   s.at(-0.45, 0.32, 0.35, () => shield(s, [C.red, C.teal, C.purple, C.yellow][v % 4]), { rx: -0.6, ry: -0.5 });
 }
 
-/** A crate of loot hanging from a parachute. It sits on y = 0; move it down through the air to drop it. */
-export function supplyCrate(s: Sculpt) {
-  s.box(0, 0, 0, 1.2, 1, 1.2, C.woodLight, { bevel: 0.04 });
-  for (const y of [0, 0.84]) s.box(0, y, 0, 1.28, 0.16, 1.28, C.wood, { bevel: 0.03 });
-  for (const x of [-0.55, 0.55]) for (const z of [-0.55, 0.55]) s.box(x, 0, z, 0.17, 1, 0.17, C.wood, { bevel: 0.03 });
-  for (const k of [0, 1, 2, 3]) s.at(0, 0.5, 0, () => { s.at(0, 0, 0.61, () => s.at(0, 0, 0, () => s.cyl(0, 0, 0, 0.23, 0.23, 0.03, pulse(0xffd35c), { seg: 14 }), { rx: Math.PI / 2 })); }, { ry: (k * Math.PI) / 2 });
-  const n = 8;
-  s.moving(Motion.bob, [0, 1, 0], () => {
-    for (let i = 0; i < n; i++) s.cloth(4, 5, (u, v) => { const a = ((i + u) / n) * Math.PI * 2, q = Math.sin(v * 1.45), sag = Math.sin(u * Math.PI) * 0.09 * v; return [Math.sin(a) * 1.7 * q, 5 - (1 - Math.cos(v * 1.45)) * 1.45 + sag, Math.cos(a) * 1.7 * q]; }, i % 2 ? C.white : C.coral, { back: i % 2 ? 0xd9d4c6 : darker(C.coral, 0.15) });
-    if (s.mid) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; s.tube([[Math.sin(a) * 1.68, 3.73, Math.cos(a) * 1.68], [Math.sign(Math.sin(a + 0.1)) * 0.5, 1.02, Math.sign(Math.cos(a + 0.1)) * 0.5]], 0.014, C.cream, { seg: 4 }); }
-  });
+/** The colours of a care package, by what is in it. They match the glow of finds. */
+export const EPIC = 0xb45cf0, LEGENDARY = 0xffb020;
+
+/** The boards and posts that a care package has whether it is shut or not. Its sides go into the ground a little, for slopes. */
+function crateSides(s: Sculpt, trim: Paint) {
+  for (const k of [0, 1, 2, 3]) s.at(0, 0, 0, () => {
+    s.box(0, -0.3, 0.56, 1.16, 1.24, 0.08, C.woodLight, { bevel: 0.02 });
+    s.box(0, 0, 0.6, 1.24, 0.14, 0.09, C.wood, { bevel: 0.03 });
+    s.box(0, 0.8, 0.6, 1.24, 0.14, 0.09, trim, { bevel: 0.03 });
+    s.box(0.57, -0.3, 0.57, 0.19, 1.24, 0.19, trim, { bevel: 0.03 });
+  }, { ry: (k * Math.PI) / 2 });
 }
+
+/** A care package, shut. It sits on y = 0. */
+export const supplyCrate = (color: number) => (s: Sculpt) => {
+  crateSides(s, metal(color, 0.6));
+  s.box(0, 0.94, 0, 1.32, 0.12, 1.32, metal(color, 0.6), { bevel: 0.04 });
+  s.box(0, 1.03, 0, 1.06, 0.06, 1.06, C.woodLight, { bevel: 0.02 });
+  for (const k of [0, 1, 2, 3]) s.at(0, 0.45, 0, () => s.at(0, 0, 0.6, () => s.cyl(0, 0, 0, 0.23, 0.23, 0.04, pulse(color), { seg: 14 }), { rx: Math.PI / 2 }), { ry: (k * Math.PI) / 2 });
+};
+
+/** The same once somebody has been at it: nothing in it but shadow and a little straw, its colours gone, and the lid on the ground beside it. */
+export function emptyCrate(s: Sculpt) {
+  const dull = darker(C.wood, 0.35);
+  crateSides(s, dull);
+  s.box(0, 0.05, 0, 1.06, 0.05, 1.06, 0x1d1712, { bevel: 0.005 });
+  // Boards on the inside, dark, so that it is a hole from every side.
+  for (const k of [0, 1, 2, 3]) s.at(0, 0, 0, () => s.box(0, 0.08, 0.5, 1.02, 0.8, 0.03, 0x2b211a, { bevel: 0.005, shade: [0.4, 1] }), { ry: (k * Math.PI) / 2 });
+  if (s.mid) for (let i = 0; i < 9; i++) s.at(Math.sin(i * 2.4) * 0.3, 0.12, Math.cos(i * 2.4) * 0.3, () => s.box(0, 0, 0, 0.34, 0.02, 0.025, 0xb39a5c, { bevel: 0.004 }), { ry: i * 1.9, rz: 0.1 });
+  s.at(0.9, 0.5, 0.12, () => { s.box(0, -0.06, 0, 1.3, 0.12, 1.3, dull, { bevel: 0.04 }); s.box(0, 0.04, 0, 1.06, 0.06, 1.06, C.woodLight, { bevel: 0.02 }); }, { rz: -1.12, ry: 0.12 });
+}
+
+/** What a care package comes down under. y = 0 is the lid that its lines are tied to. */
+export const crateChute = (color: number) => (s: Sculpt) => {
+  const n = 8;
+  s.moving(Motion.bob, [0, 0, 0], () => {
+    for (let i = 0; i < n; i++) s.cloth(4, 5, (u, v) => { const a = ((i + u) / n) * Math.PI * 2, q = Math.sin(v * 1.45), sag = Math.sin(u * Math.PI) * 0.09 * v; return [Math.sin(a) * 2.2 * q, 5.2 - (1 - Math.cos(v * 1.45)) * 1.7 + sag, Math.cos(a) * 2.2 * q]; }, i % 2 ? C.white : color, { back: i % 2 ? 0xd9d4c6 : darker(color, 0.15) });
+    if (s.mid) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; s.tube([[Math.sin(a) * 2.18, 3.71, Math.cos(a) * 2.18], [Math.sign(Math.sin(a + 0.1)) * 0.6, 0.02, Math.sign(Math.cos(a + 0.1)) * 0.6]], 0.014, C.cream, { seg: 4 }); }
+  });
+};
 
 /** Where people arrive when a beam brings them. */
 export function beamPad(s: Sculpt) {

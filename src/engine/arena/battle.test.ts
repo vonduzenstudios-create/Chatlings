@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandName, GameEvent } from '../../shared';
+import { ITEMS, type CommandName, type GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING, EVENTS } from '../sim/events';
 import { Sim } from '../sim/sim';
 import { airshipAt, MOORED, OVER_SQUARE } from './airship';
 import { royaleRadius } from './royale/grounds';
 import { FLOOR } from './colosseum';
+import { opening } from './fighter';
+import { TREASURES } from './weapons';
 import { groundsAt, VENUES, type Venue } from './venues';
 
 const say = (sim: Sim, name: string, command: CommandName | null) => sim.hear({ userId: `id-${name}`, name, color: null, command });
@@ -69,7 +71,8 @@ describe('the arena', () => {
       expect(c.arena).toBeNull();
       // Others may be out at sea, or on a walk to Arena Island. Whoever was called away from a train comes back at the station it was going to.
       const atStation = Object.values(sim.world.stops).some((n) => Math.hypot(sim.world.nodes[n].x - c.x, sim.world.nodes[n].z - c.z) < 30);
-      if (fought.has(c.id) && !atStation) expect(c.z).toBeLessThan(120);
+      // And some were on their way to the rides on Whirligig Pier.
+      if (fought.has(c.id) && !atStation && c.activity !== 'ride') expect(c.z).toBeLessThan(120);
     }
   });
 
@@ -280,6 +283,43 @@ describe('the arena', () => {
     expect(won).toBeGreaterThan(14);
     expect(won).toBeLessThan(30);
   }, 60_000);
+
+  it('drops care packages that are better than what lies around, and riskier the better they are', () => {
+    const { Epic, Legendary } = TREASURES;
+    expect(Legendary.takes).toBeGreaterThan(Epic.takes);
+    expect(Legendary.draws).toBeGreaterThan(Epic.draws);
+    const sim = new Sim({ seed: 8, residents: 20 });
+    for (let i = 0; i < 40; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'arena'); }
+    const begun = new Map<number, number>(), emptied = new Map<number, number>(), taken = new Set<string>();
+    let drew = false;
+    battle(sim, () => {
+      const { arena } = sim;
+      if (arena.phase !== 'fight') return;
+      for (const s of arena.supplies) {
+        if (s.kind !== 'crate') { for (const w of s.weapons) expect(['Common', 'Uncommon', 'Rare']).toContain(ITEMS[w.item].grade); continue; }
+        // Everything that the screen shows of one.
+        const shown = new LocalFeed(sim).status().battle!.supplies.find((x) => x.id === s.id)!;
+        expect(shown.prize).toBe(s.weapons[0]?.item ?? null);
+        if (s.opener && !begun.has(s.id)) {
+          begun.set(s.id, sim.time);
+          expect(sim.time).toBeGreaterThanOrEqual(s.landsAt);
+          expect(s.opener.pose).toBe('unpack');
+        }
+        if (s.weapons.length) { expect(['Epic', 'Legendary']).toContain(ITEMS[s.weapons[0].item].grade); expect(emptied.has(s.id)).toBe(false); }
+        else if (!emptied.has(s.id)) {
+          emptied.set(s.id, sim.time);
+          expect(sim.time - begun.get(s.id)!).toBeGreaterThan(Epic.takes - 0.3);
+        }
+      }
+      for (const s of arena.spots) if (/care package with/.test(s.caption)) taken.add(s.kind);
+      drew ||= arena.supplies.some((s) => s.kind === 'crate' && s.opener && opening(s.opener) === s && s.opener.attackers > 0);
+      // Empty ones stay where they are.
+      for (const id of emptied.keys()) expect(arena.supplies.some((s) => s.id === id)).toBe(true);
+    });
+    expect(emptied.size).toBeGreaterThan(0);
+    expect(taken.size).toBeGreaterThan(0);
+    expect(drew).toBe(true);
+  });
 
   it('keeps up with a big crowd, and still ends', () => {
     const sim = new Sim();

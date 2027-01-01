@@ -8,7 +8,7 @@ import type { Arena, ArenaPhase } from './arena/battle';
 import { roundName, type Cup } from './arena/bouts';
 import type { VenueId } from './arena/venues';
 import type { Leg } from './arena/airship';
-import { HEALTH, type FighterPose, type Shot, type Supply } from './arena/fighter';
+import { HEALTH, opening, type FighterPose, type Shot, type Supply } from './arena/fighter';
 import type { Spot } from './arena/report';
 import type { Circle, Storm } from './arena/storm';
 import { BRAWL_TIMING, type Brawl, type BrawlPose } from './brawl/brawls';
@@ -176,7 +176,8 @@ export interface BattleStatus {
   storm: Storm | null;
   /** The round of duels that is on, in a cup. */
   cup: Cup | null;
-  supplies: Pick<Supply, 'id' | 'kind' | 'x' | 'z' | 'yaw' | 'landsAt'>[];
+  /** With what can be seen in a crate, null once it is empty, and whether somebody is getting it open. */
+  supplies: (Pick<Supply, 'id' | 'kind' | 'x' | 'z' | 'yaw' | 'landsAt'> & { prize: ItemId | null; busy: boolean })[];
   spots: Spot[];
   /** Whoever the opening follows. */
   star: number | null;
@@ -345,7 +346,7 @@ export class LocalFeed implements TownFeed {
       battle: arena.phase === 'closed' ? null : {
         venue: arena.def.venue, command: arena.def.command, prize: arena.def.prize, phase: arena.phase, phaseAt: arena.phaseAt, entered: arena.entered, left: arena.left, storm: arena.storm, cup: arena.cup, spots: arena.spots, star: arena.star,
         field: arena.field, mark: arena.mark,
-        supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt }) => ({ id, kind, x, z, yaw, landsAt })),
+        supplies: arena.supplies.map(({ id, kind, x, z, yaw, landsAt, weapons, opener }) => ({ id, kind, x, z, yaw, landsAt, prize: kind === 'crate' ? weapons[0]?.item ?? null : null, busy: !!opener && !!opening(opener) })),
       },
       airship: arena.ship,
       game: games.status(),

@@ -1181,6 +1181,23 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       p.brows.dy = 0.01;
     },
   },
+  unpack: {
+    seconds: 1.3, mood: 'angry', empty: true,
+    pose(p, u) {
+      // Both hands under the edge of the lid: down into the knees, and a heave.
+      const heave = soft(0.5 + 0.8 * sin(u)), rock = sin(u, 2);
+      p.hips.dy = -0.17 + heave * 0.1;
+      p.hips.x = 0.28 - heave * 0.16;
+      p.hips.y = rock * 0.08;
+      p.stand(0.18, { z: 0.14 }, { z: -0.16 });
+      p.chest.set(0.38 - heave * 0.26, rock * 0.08, 0);
+      p.head.set(0.02 - heave * 0.16, -rock * 0.1, 0);
+      p.handL = { x: 0.26, y: 0.84 + heave * 0.14, z: 0.5, bend: [0.9, -0.4, -0.3] };
+      p.handR = { x: -0.26, y: 0.84 + heave * 0.14, z: 0.5, bend: [-0.9, -0.4, -0.3] };
+      p.brows.dy = -0.01 * heave;
+      p.eyes.sy = 1 - 0.55 * heave;
+    },
+  },
   scrub: {
     seconds: 1.2, mood: 'joy', empty: true,
     pose(p, u) {
