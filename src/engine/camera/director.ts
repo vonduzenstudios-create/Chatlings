@@ -845,7 +845,7 @@ export class Director {
     // Whoever we followed was knocked out or thrown overboard.
     if (f.phase === 'fight' && age > 2.5 && shot!.subjects.some((id) => !this.feed.people[id].visible || this.feed.people[id].pose === 'floored')) return true;
     // An arm of the kraken has come down in front of the camera, and it stays there.
-    if (f.phase === 'fight' && age > 1.5 && armsFor > ARMS_MOST) return true;
+    if (f.phase === 'fight' && age > 1 && armsFor > ARMS_MOST) return true;
     return age >= shot!.seconds;
   }
 
