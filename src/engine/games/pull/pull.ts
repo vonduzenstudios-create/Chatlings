@@ -282,7 +282,8 @@ export class TugOfWar implements Game {
       }
       case 'fallen':
         if (this.result) return;
-        if (Math.max(...this.wins) >= WINS) return age < ALL_OVER ? undefined : this.finish();
+        // In a small game a whole side can be gone after one round.
+        if (Math.max(...this.wins) >= WINS || this.standing.some((side) => !side.length)) return age < ALL_OVER ? undefined : this.finish();
         if (age < FALLEN) return;
         this.round++;
         this.setPart('line-up');
@@ -308,6 +309,8 @@ export class TugOfWar implements Game {
     const { host, need, mood } = this, { time, random } = host;
     const u = (time - this.partAt) / this.lasts, far = this.middle / this.need;
     const force = [0, 0];
+    // In a small game the last of a side can lose their footing at the edge with the round still going.
+    for (const side of [0, 1] as const) if (!this.standing[side].length) return this.giveWay(side);
     for (const side of [0, 1] as const) {
       let on = 0;
       // Whoever is out doesn't count, or the first round would decide the next.
@@ -347,7 +350,7 @@ export class TugOfWar implements Game {
     this.nextFall[side] = time + between(random, ...FALLS) / (0.75 + Math.max(0, u) * 0.8);
     const up = team.filter((m) => m.mode === 'pull' && m.fallsAt === Infinity);
     // Never the last few of them, or there would be nobody left on the rope.
-    if (up.length < team.length * 0.6) return;
+    if (!up.length || up.length < team.length * 0.6) return;
     const first = pick(random, up);
     const near = up.map((m) => ({ m, d: Math.hypot((m.along - first.along) * (m.along > first.along ? 0.7 : 1.3), (m.across - first.across) * 0.8) })).sort((a, b) => a.d - b.d);
     const falling = near.slice(0, Math.max(1, Math.round(team.length * between(random, ...TAKES_DOWN) ** (u < 0.3 ? 1.3 : 1)))).filter(({ m }) => m === first || random() < 0.88);

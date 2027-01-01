@@ -1,6 +1,6 @@
 import type { GameBoard } from '../../../shared';
 import { newBody, Pack, place, poseOf, type Body } from '../../run/pack';
-import { ahead, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/track';
+import { ahead, fromLine, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack, trackAt } from '../../run/track';
 import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
@@ -73,7 +73,7 @@ export interface RaceFacts {
 }
 
 export const RACE: GameRules = {
-  id: 'race', fewest: 14, home: 'walk',
+  id: 'race', fewest: 14, lots: true, home: 'walk',
   meet(i, host): Meeting {
     // Shoulder to shoulder behind the line, the first to enter in front.
     const { s, u } = gridAt(i), { x, z, heading } = onTrack(s, u);
@@ -117,7 +117,7 @@ export class Race implements Game {
   }
 
   add(p: Player) {
-    const { random } = this.host, { c } = p, i = this.runners.length, { s, u } = gridAt(i);
+    const { random } = this.host, { c } = p, i = this.runners.length, at = trackAt(p.meet.x, p.meet.z)!, s = fromLine(at.s), { u } = at;
     const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.track;
     p.held = null;
@@ -127,7 +127,7 @@ export class Race implements Game {
       p, pace: between(random, ...PACE), nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
       skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
       stitchAt: random() < STITCH ? between(random, 0.2, 0.85) * LAP : Infinity, stitchUntil: 0,
-      startsAt: this.goAt + random() * 0.35 + Math.min(4, Math.floor(i / ABREAST) * 0.06), rank: i, was: i, place: null, slot: null,
+      startsAt: this.goAt + random() * 0.35 + Math.min(4, Math.max(0, Math.floor(-1.2 - s)) * 0.06), rank: i, was: i, place: null, slot: null,
     };
     this.runners.push(r);
     this.order.push(r);

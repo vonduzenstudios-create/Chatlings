@@ -665,7 +665,8 @@ export class Arena {
       const score = d + o.attackers * 5;
       if (score < bestScore) { best = o; bestScore = score; }
     };
-    if (this.left <= 12 && !lost) for (const o of this.fighting) consider(o, gap(o.c, f.c));
+    // Without a storm only the very last go for somebody out of sight. Anybody else would give up at once, and again and again, and stand there for ever.
+    if (this.left <= (this.storm ? 12 : FEW) && !lost) for (const o of this.fighting) consider(o, gap(o.c, f.c));
     else this.around(f.c, sight, consider);
     return best;
   }

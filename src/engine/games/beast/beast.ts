@@ -3,7 +3,7 @@ import { BEAST, type BeastClip } from '../../../models/catalogue';
 import { SWING } from '../../arena/battle';
 import { fistsOf, MOVES, nextMove } from '../../fight/moves';
 import { SHOTS } from '../../arena/weapons';
-import { between, pickWeighted } from '../../sim/rng';
+import { between, pickWeighted, shuffled } from '../../sim/rng';
 import { landsCharge, summonToCharge, THROW_TAKES } from '../../taming/summons';
 import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
@@ -26,8 +26,8 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
 
 /** Damage that people do between them by the time it reaches the monument, for each of them.
  * In a big crowd more of them stand at the back and throw things, above all once its feet are full, so each does a little less.
- * Measured over many attacks, with the medics at work: the town wins about three in four. */
-export const expected = (n: number) => 342 - 22 * Math.log(Math.max(2, Math.min(n, 10_000))) - 32 * Math.min(1, Math.max(0, Math.log(n / 150)));
+ * From about 250 on it stays the same. Measured over many attacks, with the medics at work: the town wins about three in four, whatever its size. */
+export const expected = (n: number) => Math.max(220, 342 - 22 * Math.log(Math.max(2, n)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
 const TOUGH = [0.86, 1.12] as const;
 /** What the best fighter there could be does on top of what a beginner does. */
@@ -138,7 +138,8 @@ export class BeastAttack implements Game {
     // The first thing it does is send somebody flying.
     this.push('idle', 2.2, stand);
     this.push('swipe', BEAST.clips.swipe.seconds, stand);
-    for (const p of players) this.add(p);
+    // By lot, because the first ones get the places at its feet, and hit it the hardest.
+    for (const p of shuffled(players, random)) this.add(p);
     this.callMedics();
   }
 
