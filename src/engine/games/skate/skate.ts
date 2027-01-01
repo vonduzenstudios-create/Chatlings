@@ -5,7 +5,7 @@ import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between, pick } from '../../sim/rng';
 import {
-  airTime, angleOf, clamp, ease, FINALISTS, FLAT, FLOOD, HOME_A, inPool, LANDS, LIFT, liftY, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
+  airTime, angleOf, cageY, clamp, ease, FINALISTS, FLAT, FLOOD, GOES_UP, HOME_A, inPool, LANDS, LIFT, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
   STAIRS, TAKES_OFF, upTo, waitsAt, waterQ, waterY,
 } from '../../skate/pool';
 import { halfFor, HOP, newSkater, outOfThePipe, poseFor, roll, skate, slideDown, spread, whereIs, type Pack, type Skater, type Trick } from '../../skate/skater';
@@ -36,7 +36,7 @@ const TILT = 0.15;
 /** Seconds of "four left", of the way up, and of each part of a jump. */
 export const STEPS = 1.4;
 const CUT = 3.6, LANDED = 2.6, SCORED = 4.2;
-export const UP = 7.4;
+const UP = GOES_UP.waits + GOES_UP.takes + 1;
 /** Metres over the rim of the jumps off the tower. */
 const HIGH: [number, number] = [8, 13];
 /** Metres per second on the way back up from the foam. */
@@ -506,9 +506,10 @@ export class Skate implements Game {
     const put = (at: { x: number; y: number; z: number }, heading: number, pose: Pose, doing: string) => { [c.x, c.y, c.z, c.heading, p.pose, p.doing] = [at.x, at.y, at.z, heading, pose, doing]; };
     const east = Math.PI / 2;
     p.speed = 0;
+    p.footing = null;
     if (part === 'lift') {
-      const up = clamp((time - this.liftAt! - 0.6) / (UP - 1.6), 0, 1);
-      return put({ x: LIFT.x + ((i % 2) - 0.5) * 1.5, y: liftY(up), z: LIFT.z + (i < 2 ? -0.7 : 0.7) }, i % 2 ? east : east + 0.5, i === this.final.length - 1 ? 'cheer' : 'stand', 'on the way up the tower');
+      p.footing = { on: 'cage', n: 0 };
+      return put({ x: LIFT.x + ((i % 2) - 0.5) * 1.5, y: cageY(this.liftAt, time), z: LIFT.z + (i < 2 ? -0.7 : 0.7) }, i % 2 ? east : east + 0.5, i === this.final.length - 1 ? 'cheer' : 'stand', 'on the way up the tower');
     }
     if (i < k || (i === k && part === 'score') || this.result) {
       // They have jumped. The best so far stands in the middle.

@@ -4,6 +4,7 @@ import type { Ground } from '../brawl/ground';
 import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
 import type { Pose } from '../feed';
+import type { Footing } from '../footing';
 import type { Character } from '../sim/character';
 import type { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
@@ -67,6 +68,8 @@ export interface Player {
   health: number | null;
   /** Game time that they begin to come apart, once they are dead. */
   fadesAt?: number;
+  /** What they stand on, while that moves with them on it. */
+  footing?: Footing | null;
   /** On their way by bus, to a game out of town or back. */
   bus?: BusRide | null;
   /** False while they are somewhere off the streets, so that nobody in town steps aside for them. */

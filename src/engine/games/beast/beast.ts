@@ -792,6 +792,7 @@ export class BeastAttack implements Game {
       const { p } = d, { c } = p;
       if (p.task !== 'playing') continue;
       if (d !== this.champion) this.act(d, b, dt);
+      p.footing = d.task === 'ride' ? { on: 'beast', n: 0 } : null;
       p.place = d.task === 'ride' || d.task === 'leap' || d === this.champion ? 'On the beast' : placeName(c.x, c.z);
     }
     // The bigger the crowd, the less often.

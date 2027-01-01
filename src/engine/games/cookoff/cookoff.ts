@@ -623,7 +623,7 @@ export class Cookoff implements Game {
         const cart = cartAt(h, time);
         if (!cart) return;
         const on = onCart(cart, h.who.indexOf(c.id), h.who.length), k = clamp((time - h.there) / (CART.lifts * 0.7), 0, 1);
-        if (r.mode === 'stone') { r.mode = 'cart'; r.way = [{ x: c.x, z: c.z }]; p.doing = 'on the way out as a statue'; }
+        if (r.mode === 'stone') { r.mode = 'cart'; p.footing = { on: 'cart', n: h.n }; r.way = [{ x: c.x, z: c.z }]; p.doing = 'on the way out as a statue'; }
         const [from] = r.way;
         host.put(p, from.x + (on.x - from.x) * k, on.y * k + Math.sin(k * Math.PI) * 0.7, from.z + (on.z - from.z) * k, k < 1 ? c.heading : cart.yaw);
         if (cart.hidden) this.away(r, 0, true);

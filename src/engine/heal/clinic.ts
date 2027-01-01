@@ -543,7 +543,12 @@ export interface StretcherStatus {
   /** The game time at which it leaves the ground, if that is about to happen. */
   liftsAt: number | null;
 }
-export { LIFT };
+/** Where a stretcher stands, or is on its way up to their hands. Null once they carry it. */
+export function stretcherAt({ at, liftsAt }: StretcherStatus, time: number): (Vec3 & { yaw: number }) | null {
+  if (!at) return null;
+  const u = liftsAt === null ? 0 : Math.min(1, Math.max(0, (time - liftsAt) / LIFT));
+  return { ...at, y: at.y + (CANVAS.high - CANVAS.low) * u * u * (3 - 2 * u) };
+}
 
 const at = ({ x, z }: Point): Point => ({ x, z });
 const names = (team: Character[]) => team.map((c) => c.name).join(' and ');

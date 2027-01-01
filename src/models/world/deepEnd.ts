@@ -1,7 +1,7 @@
 import { BAY, DEEP_END as D } from '../catalogue';
 import { C, Glow, lit, metal, type Paint } from '../kit/paint';
 import type { Sculpt, V2, V3 } from '../kit/sculpt';
-import { FOAM, FORECOURT, HINGE, POOL, RAMP, STAIRS, TOWER } from '../../engine/skate/pool';
+import { EAVES, FOAM, FORECOURT, HINGE, LIFT, POOL, RAMP, STAIRS, TOWER } from '../../engine/skate/pool';
 import { sheet } from '../../engine/sim/atlas';
 
 const ON = sheet('deepend');
@@ -142,10 +142,15 @@ export function tower(s: Sculpt) {
   // A stripe of neon down each edge towards the pool.
   for (const k of [-1, 1]) s.tube([[middle + 3.75, 12, k * (half + 0.1)], [middle + 3.2, top - 1.4, k * (half + 0.1)]], 0.16, NEON(0xff6f91), { seg: 8 });
   // The platform, with its railing.
-  s.box((back - 0) / 2, top - 0.75, 0, -back + 0.2, 0.75, half * 2 + 3.6, WHITE, { bevel: 0.12 });
+  s.box((back - 0) / 2, top - 0.75, 0, -back + 0.2, 0.75, EAVES * 2, WHITE, { bevel: 0.12 });
   s.box((back - 0) / 2, top - 1.15, 0, -back - 0.6, 0.45, half * 2 + 2.6, CORAL, { bevel: 0.1 });
   for (const k of [-1, 1]) {
-    for (const y of [0.55, 1.1]) s.tube([[-0.3, top + y, k * 4.7], [back + 0.2, top + y, k * 4.7]], 0.06, STEEL, { seg: 5 });
+    // In the north it is open where people step out of the lift.
+    const lift = edge - TOWER.x, open = LIFT.half + 0.1;
+    for (const [from, to] of k > 0 ? [[-0.3, back + 0.2]] : [[-0.3, lift + open], [lift - open, back + 0.2]]) {
+      for (const y of [0.55, 1.1]) s.tube([[from, top + y, k * 4.7], [to, top + y, k * 4.7]], 0.06, STEEL, { seg: 5 });
+      if (k < 0) for (const x of [from, to]) s.cyl(x, top, k * 4.7, 0.05, 0.05, 1.12, STEEL, { seg: 5 });
+    }
     if (k > 0) for (let i = 0; i <= 5; i++) s.cyl(-0.3 + (i * (back + 0.5)) / 5, top, k * 4.7, 0.05, 0.05, 1.12, STEEL, { seg: 5 });
   }
   // A roof on four posts. The largest of all the ducks looks down on everybody from there, and she isn't impressed.
