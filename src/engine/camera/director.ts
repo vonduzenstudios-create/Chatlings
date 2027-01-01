@@ -24,7 +24,6 @@ import type { Glade } from '../wilds/land';
 import { RAY_LINES, rayAt, raysOn } from '../wilds/rays';
 import { trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
-import { sizeOf } from '../sim/sizes';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import { clearView, type Blocker } from '../sim/world';
@@ -1001,7 +1000,7 @@ export class Director {
     const wide = (about?: GameSpot): Shot | null => {
       if (!camera) return null;
       const own = camera.wide(game, this.around, about), crowd = about || camera.holds ? null : crowdShot(game, this.around), { seconds, place, tagRange, caption } = { ...own, ...crowd }, rig = crowd?.rig ?? own.rig;
-      return { kind: crowd ? 'game-wide-CROWD' : 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
+      return { kind: crowd ? 'game-crowd' : 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
     const film = (s: GameSpot): Shot | null => {
       const caption = () => {
@@ -1022,8 +1021,7 @@ export class Director {
       const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, seconds: Math.max(shot.seconds, 7) };
     }
-    // In a mass of people the crowd itself is the thing to see.
-    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE - Number(sizeOf(game.entered) === 'large') + Math.floor(random() * 2))) {
+    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }
