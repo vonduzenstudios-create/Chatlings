@@ -140,6 +140,8 @@ export class Crates {
       for (const shape of exhibit.item3d.children) shape.rotation.z = LEANS;
     }
     const name = new THREE.Sprite(this.nameOf(item));
+    // Over the light, not behind it.
+    name.renderOrder = 4;
     const high = 0.46;
     name.scale.set(high * name.material.userData.wide, high, 1);
     const shaft = new THREE.Mesh(this.column, shaftMaterial(gradeColor(GRADES.indexOf(ITEMS[item].grade))));

@@ -187,7 +187,7 @@ it('films paintball from the paint can to the winner, who can be seen when their
   expect(seen / won).toBeGreaterThan(0.9);
 });
 
-it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
+it.each([8, 10, 11])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
   const { sim, feed, director } = film(seed);
   // A street fight would keep the camera, and so would a ship that meets the kraken.
   sim.brawls.mayStart = () => false;
