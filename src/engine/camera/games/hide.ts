@@ -112,7 +112,9 @@ function pastThem(s: Surroundings, id: number, hunter: number): Rig | null {
       track.update(dt);
       other.update(dt);
       // The hunter walks about, so it goes round to where both can be seen, unless something stands there.
-      const r = 4.6 - Math.min(0.5, t * 0.07), next = beside.from(angle, h, f, dt);
+      const r = 4.6 - Math.min(0.5, t * 0.07), to = beside.from(angle, h, f, dt) - last;
+      // After something that stood in the way it catches up, without a jump.
+      const next = last + Math.max(-ROUND * dt, Math.min(ROUND * dt, to));
       at(next, r);
       focus.copy(f).setY(f.y - 0.5);
       if (openAir(s.blockers, eye, 0.25) && clearView(s.blockers, eye, focus)) last = next;
@@ -147,6 +149,9 @@ function downLow(s: Surroundings, id: number): Rig | null {
   return null;
 }
 
+/** How fast a camera goes round the two at most, in radians a second. */
+const ROUND = 1;
+
 /** In front of whoever runs, flying backwards, with the hunter behind them. Where something is in the way it rises, and it stays up there. */
 function chase(s: Surroundings, id: number, hunter?: number): Rig {
   const track = new Tracker(s, [id], 0.55), after = hunter === undefined ? null : new Tracker(s, [hunter], 0.7), side = s.random() < 0.5 ? 0.5 : -0.5, AWAY = 7.5, LOWEST = 2.4, HIGHEST = 9;
@@ -160,7 +165,8 @@ function chase(s: Surroundings, id: number, hunter?: number): Rig {
       after?.update(dt);
       facing += Math.atan2(Math.sin(yaw - facing), Math.cos(yaw - facing)) * (1 - Math.exp(-dt / 1.2));
       const two = both(), turn = (two?.a ?? facing) - from;
-      from += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / 1.1));
+      // No faster than that, or the picture is a blur when they turn back or the hunter drops out of it.
+      from += Math.max(-ROUND * dt, Math.min(ROUND * dt, Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / 1.1))));
       // Looks a second ahead as well, so that it is up there in time.
       for (const on of [0, 4, 8, 12]) {
         const x = f.x + Math.sin(facing) * on, z = f.z + Math.cos(facing) * on, aim = { x, y: f.y, z };
