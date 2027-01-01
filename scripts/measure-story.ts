@@ -86,7 +86,7 @@ function seen(s: Sample, id: number): number {
 const round = (v: number, n = 1) => (Number.isFinite(v) ? v.toFixed(n) : '-'), mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 /** Smaller than this, in percent of the picture's height, nobody can tell who it is. */
 const TELLS = 4;
-const REASONS: Record<string, number> = {};
+const REASONS: Record<string, number> = {}, KINDS: Record<string, number[]> = {};
 
 if (process.argv[1]?.includes('measure-story')) {
   console.log(['event'.padEnd(10), 'seed', 'run-up s', 'seen at it', 'size %', 'cuts in 4s', 'after s', 'dropped', 'shot at the moment'].join('\t'));
@@ -96,6 +96,7 @@ if (process.argv[1]?.includes('measure-story')) {
       const { samples, winner, decided, together } = play(id, seed);
       if (winner === null) { console.log([id.padEnd(10), seed, together ? 'together' : 'nobody won'].join('\t')); continue; }
       const k = samples.findIndex((s) => s.t >= decided - 0.01), at = samples[k] ?? samples.at(-1)!;
+      for (const s of samples) if (s.subjects.length) (KINDS[s.kind] ??= []).push(Number(seen(s, s.subjects[0]) > 0));
       // How long they had been in the picture, allowing for the blink of an eye.
       let from = k, missed = 0;
       for (let i = k; i >= 0 && missed < 5; i--) if (seen(samples[i], winner) >= TELLS) { from = i; missed = 0; } else missed++;
@@ -118,6 +119,7 @@ if (process.argv[1]?.includes('measure-story')) {
     }
     if (rows.length) console.log([`= ${id}`.padEnd(10), '', round(mean(rows.map((r) => Math.min(r[0], 15)))), `${Math.round(mean(rows.map((r) => r[1])) * 100)}%`, round(mean(rows.map((r) => r[2]))), round(mean(rows.map((r) => r[3]))), round(mean(rows.map((r) => r[4]))), round(mean(rows.map((r) => r[5])))].join('\t'));
   }
+  if (process.argv.includes('--kinds')) for (const [kind, all] of Object.entries(KINDS).sort((a, b) => a[0].localeCompare(b[0]))) console.log(`  ${kind.padEnd(18)} ${round(all.length * STEP, 0).padStart(4)} s, whom it is about can be seen ${round(mean(all) * 100, 0)}%`);
   const worst = Object.entries(REASONS).sort((a, b) => b[1] - a[1]).slice(0, 25);
   if (worst.length) console.log(`\nLeft something good for something lesser:\n${worst.map(([r, n]) => `  ${n}  ${r}`).join('\n')}`);
 }

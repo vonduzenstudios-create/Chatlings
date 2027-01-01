@@ -653,7 +653,7 @@ export function bestAngle(s: Surroundings, ids: number[], radius: number, height
 /** Somebody who has just gone down stays in the picture for so long, because that is what everybody was waiting for. */
 const LINGERS = 2;
 /** Further apart than this, people would be too small in one picture. With more than six of them it is about all of them rather than about each. */
-const TOO_FAR_APART = [34, 46];
+const TOO_FAR_APART = [38, 46];
 /** How steeply it may look down on them, and the seconds that somebody may be hidden before it goes round whatever they are behind. */
 const HEIGHTS = [0.2, 0.36, 0.55, 0.8, 1.05, 1.3], HIDES = 0.4;
 /** The closest that it comes, with room round them for whatever is about to hit them. */

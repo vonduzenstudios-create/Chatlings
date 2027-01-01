@@ -98,20 +98,21 @@ function fromFoot(s: Surroundings, id: number, wide: number): Rig {
 const FINISHES = 2.4;
 
 /**
- * Up beside the bell, a little further out than whoever is in front, looking down the slope and across it: the others who are close
- * are behind them in the picture, and when they make it they run right past the camera to the bell.
+ * Beside whoever is in front on the slope, a little further out than they are, and up with them: so they climb across the picture towards
+ * the bell, the others who are close are behind them, and it is easy to see how steep it is and how little is missing.
+ * At the top it stays where it is, and they run on to the bell.
  */
-function atTheBell(c: Climax, g: GameStatus, s: Surroundings): Rig {
+function toTheBell(c: Climax, g: GameStatus, s: Surroundings): Rig {
   const firstOf = () => { const p = s.people[latest(g, s).climax?.ids[0] ?? c.ids[0]]; return onCourse(p.x, p.z); };
-  const from = firstOf(), side = from.u > 0 ? 1 : -1, along = new Dolly(from.s, 0.9), across = new Dolly(from.u, 1.2, 99), beside = new Dolly(from.u, 2.6, 99);
+  const from = firstOf(), side = from.u > 0 ? 1 : -1, along = new Dolly(from.s, 1.1), across = new Dolly(from.u, 1.2, 99), beside = new Dolly(from.u, 2.6, 99);
   return {
     move(t, dt, out) {
-      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.to - 11, SLOPE.to + 2), u = across.to(now.u, dt), k = ease((near - SLOPE.to + 11) / 13);
-      set(out.eye, at(SLOPE.to + 6.5, beside.to(now.u, dt) + side * (7.5 - Math.min(0.8, t * 0.06)), TOP + 3.6));
-      // A little towards the bell, and more so the closer they are to it.
-      const look = near + 0.6 + k;
-      set(out.at, at(look, u * (1 - 0.12 * k), slopeY(look) + 1 + k * 0.4));
-      out.fov = 52 + 6 * k;
+      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.from, SLOPE.to + 3), u = across.to(now.u, dt), stands = Math.min(near, SLOPE.to - 1);
+      set(out.eye, at(stands + 1.5, beside.to(now.u, dt) + side * (10.5 - Math.min(1, t * 0.08)), slopeY(stands) + 4.4));
+      // Ahead of them, so that there is always the way that they still have to go.
+      const look = near + 2.6;
+      set(out.at, at(look, u - side * 1.5, slopeY(look) + 1.5));
+      out.fov = 54;
     },
   };
 }
@@ -190,7 +191,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
 
   // Somebody is on the last metres. Most of them slip, so it says how far they still have to go.
   climax: (c, g, s) => ({
-    place: PLACE, rig: atTheBell(c, g, s),
+    place: PLACE, rig: toTheBell(c, g, s),
     caption: (now) => {
       const { wonAt } = factsOf(now), first = now.climax?.ids[0], p = s.people[first ?? c.ids[0]], left = Math.max(1, Math.round(100 - onCourse(p.x, p.z).s));
       return wonAt !== null ? `${s.people[factsOf(now).front[0]].name} rang the bell` : first === undefined ? `So close, ${p.name}` : `${p.name} is ${left} ${left === 1 ? 'metre' : 'metres'} from the bell`;

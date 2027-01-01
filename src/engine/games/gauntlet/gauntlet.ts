@@ -51,7 +51,7 @@ const LONGEST = 210;
 /** Seconds between two beach balls, on the full width and on the narrowest course. */
 const BALLS: [number, number] = [1.9, 4.2];
 /** So many metres below the bell, somebody gets the main camera until they are up there or have slipped. */
-const LAST_METRES = 12;
+const LAST_METRES = 10;
 const GRAVITY = 13;
 const APART = 0.8;
 /** Where feet are while people swim, and while they hang on to an edge of this height. */

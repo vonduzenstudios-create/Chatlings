@@ -118,6 +118,8 @@ const SHOW_TITLE_FOR = 4.5;
 const FLY_WITHIN = 130;
 /** More people than this within 3 m is a packed place. A full dojo yard has about 13. */
 const PACKED = 20;
+/** A title gets out of the way of an ending after this. It lies over the part of the picture where people stand. */
+const ENDING_TITLE_FOR = 3;
 /** How long a winner's title stays up. */
 const TITLE_FOR = 7;
 /** Share of the picture's height that a title pushes it up by. */
@@ -482,7 +484,7 @@ export class Director {
       // Somebody has won already, and others are still on their way.
       if (shot.kind === 'winner') return null;
       // So late that a cut would lose it, if it is to be seen from here.
-      if (ending.within < A_LOOK && ending.within > 0 && !shot.wide && seen(leader.id) && op.blocked < 0.3) return false;
+      if (ending.within < A_LOOK && ending.within > 0 && age < SHORTEST && !shot.wide && seen(leader.id) && op.blocked < 0.3) return false;
       return age > (seen(leader.id) ? 2.5 : 1);
     }
     // The third of them is out, and the last two get their introduction.
@@ -551,8 +553,7 @@ export class Director {
       const news = this.play?.spots.find((s) => s.subjects.some((id) => now.includes(id) || id === out));
       return news?.caption ?? (left > 1 ? `Only ${left} are left` : sentence(people[now[0] ?? ids[0]]));
     };
-    const shot = this.endingOf(rig, () => first.place, caption, rig.shows), { left } = (this.play ?? this.fight)!;
-    return left > 2 && left === ids.length ? { ...shot, title: { text: `The last ${left}`, note: left < 4 ? names(ids.map((id) => people[id].name)) : 'It can be over any moment' } } : shot;
+    return this.endingOf(rig, () => first.place, caption, rig.shows);
   }
 
   private endingOf(rig: Rig, place: () => string, caption: () => string, about: () => number[], titled?: Shot['titled']): Shot {
@@ -769,7 +770,7 @@ export class Director {
     }
     const { shot, age } = this.ops[MAIN], own = shot?.ending && shot.titled?.();
     if (own) return own;
-    return (shot?.title && age - (shot.titleAt ?? 0) < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
+    return (shot?.title && age - (shot.titleAt ?? 0) < (shot.ending ? ENDING_TITLE_FOR : shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
@@ -1623,5 +1624,4 @@ const PUT_ON: Record<Slot, string> = {
   hat: 'put it on', top: 'put it on', legs: 'put them on', feet: 'put them on', back: 'put it on', held: 'is keeping it to hand',
 };
 
-const names = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]);
 const sentence = (p: Person) => `${p.name} ${p.doing}`;
