@@ -4,7 +4,7 @@ import { CRATE_FALLS_FOR } from '../arena/battle';
 import { airshipAt, MAST, ropeOf, type Berth, type Leg } from '../arena/airship';
 import { ISLAND } from '../arena/island';
 import { ringAt } from '../arena/bouts';
-import { circleAt } from '../arena/storm';
+import { circleAt, type Circle } from '../arena/storm';
 import { GROUNDS, venueOf, type Grounds } from '../arena/venues';
 import type { BattleStatus, Person } from '../feed';
 import type { Audience } from './audience';
@@ -25,7 +25,7 @@ const MOST_ROPES = 1500, MOST_RINGS = 1024;
 /** Seconds that a rope takes to come down. */
 const ROPE_TAKES = 0.35;
 const DIRECTION = new THREE.Vector3(), UPWARDS = new THREE.Vector3(0, 1, 0), AT = new THREE.Vector3(), SIZE = new THREE.Vector3(), TURN = new THREE.Quaternion(), PLACE = new THREE.Matrix4();
-const STORM_HEIGHT = 34;
+const STORM_HEIGHT = 34, STORM_SIDES = 192;
 
 interface Beam { x: number; y: number; z: number; strength: number; phase: number; on: boolean }
 
@@ -48,6 +48,7 @@ export class ArenaView {
   private hung = new Map<number, number>();
   private down = new Set<number>();
   private stormShows = 0;
+  private feet = new Float32Array(STORM_SIDES + 1);
   /** Where the battle is that goes on, or where the last one was. */
   private ground: Grounds = ISLAND;
 
@@ -78,7 +79,7 @@ export class ArenaView {
     g.instanceCount = 0;
     this.beamMesh = new THREE.Mesh(g, beamMaterial());
 
-    this.storm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, STORM_HEIGHT, 128, 1, true).translate(0, STORM_HEIGHT / 2 - 3, 0), stormMaterial());
+    this.storm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, STORM_HEIGHT, STORM_SIDES, 1, true), stormMaterial());
     this.storm.visible = false;
     for (const m of [this.beamMesh, this.storm]) {
       m.frustumCulled = false;
@@ -110,13 +111,27 @@ export class ArenaView {
     storm.visible = this.stormShows > 0;
     if (s) {
       const c = circleAt(s, time);
-      storm.position.set(c.x, this.ground.heightAt(c.x, c.z), c.z);
+      storm.position.set(c.x, 0, c.z);
+      this.drape(c);
       storm.scale.set(Math.max(0.1, c.r), 1, Math.max(0.1, c.r));
       storm.material.uniforms.radius.value = c.r;
       storm.material.uniforms.closing.value = time > s.closesAt ? 1 : 0;
     }
     storm.material.uniforms.time.value = time;
     storm.material.uniforms.strength.value = this.stormShows;
+  }
+
+  /** The foot of the storm follows the ground, up and down the mountain. */
+  private drape({ x, z, r }: Circle) {
+    const at = this.storm.geometry.getAttribute('position') as THREE.BufferAttribute, side = STORM_SIDES + 1, feet = this.feet;
+    for (let k = 0; k < side; k++) feet[k] = Math.max(0, this.ground.heightAt(x + at.getX(k) * r, z + at.getZ(k) * r));
+    for (let k = 0; k < side; k++) {
+      // As deep as the lower one of its neighbours, so that there is never a gap below it.
+      const foot = Math.min(feet[k], feet[k ? k - 1 : side - 2], feet[k < side - 1 ? k + 1 : 1]) - 3;
+      at.setY(k, foot + STORM_HEIGHT);
+      at.setY(k + side, foot);
+    }
+    at.needsUpdate = true;
   }
 
   /** The house goes quiet for the storm, and jumps up when somebody goes down in front of it. */

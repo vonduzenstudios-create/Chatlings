@@ -3,7 +3,7 @@ import { between, type Rng } from '../sim/rng';
 import type { Shore } from '../sim/shores';
 import type { Blocker } from '../sim/world';
 import { cupReach } from './bouts';
-import { openness, royaleApart, ROYALE_FIELD, royaleField, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
+import { royaleApart, ROYALE_FIELD, royaleField, royaleHeart, royaleLanding, royaleWeapons, ROYALE_GROUNDS, ROYALE_WILD } from './royale/grounds';
 import { AT_THE_WALL, ISLAND, type Bulk, type Obstacle } from './island';
 import { type Circle, type Pace } from './storm';
 import type { SupplyKind } from './weapons';
@@ -141,7 +141,7 @@ export const VENUES = {
   /** Battle royale on an island of its own, with a mountain, valleys and seven landscapes. */
   royale: {
     grounds: ROYALE_GROUNDS, wild: ROYALE_WILD, rule: 'Last one standing wins', field: royaleField, landsWithin: (field) => field.r, landing: royaleLanding, apart: royaleApart, weapons: royaleWeapons,
-    storm: { shrink: 0.52, shrinkLarge: 0.4, fastest: 3.3, waits: [3, 9, 7, 5, 4], suits: openness, hurts: [2, 3], begins: ROYALE_FIELD },
+    storm: { shrink: 0.52, shrinkLarge: 0.4, fastest: 2.1, fastestLarge: 3, waits: [3, 5, 5, 5, 5], heart: royaleHeart, ring: { r: 12, stands: 45 }, hurts: [2, 1], begins: ROYALE_FIELD },
     crossing: { arrives: 4, seconds: 11, height: 96, falls: 8, glides: 130 }, takes: { lift: 17, drop: 17 }, dash: () => 0,
     harm: () => 1 / HARDY,
   },

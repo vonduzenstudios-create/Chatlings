@@ -13,7 +13,7 @@ import { turnTo } from '../sim/turn';
 import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
 import { gap, HEALTH, inTown, type Fighter, type Stage, type Supply } from './fighter';
 import { describeFighter, findSpots, greeting, type Spot } from './report';
-import { circleAt, firstStorm, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
+import { circleAt, firstStorm, isRing, nextStorm, reachesAt, stormHurts, type Circle, type Storm } from './storm';
 import { Bouts } from './bouts';
 import { clearing, groundsAt, venueOf, type Venue, type Wild } from './venues';
 import { floors, FISTS, powerOf, RANGED, ROCK, SHOTS, stock, THROWN, type Aim, type SupplyKind } from './weapons';
@@ -109,6 +109,16 @@ const FAINT = 60;
 const FEW = 6;
 /** Without a storm: after this many seconds every blow gets harder, twice as hard after as many again, so that no fight goes on for ever. */
 const LONG = 80;
+/** In the wild: while the storm is at least this many metres behind them, people on their way in stop for a fight. */
+const AHEAD = 10;
+/** In the wild: how much people on the lookout for others prefer places nearer to the next circle. */
+const INWARD = 0.5;
+/** In the wild: once the storm stands this close, in metres from its middle, nobody waits for it to move them on. */
+const GATHER = 70;
+/** The storm hurts the last ones, this many, but doesn't finish them off. */
+const SPARED = 5;
+/** In the last ring of the storm every blow gets harder, twice as hard after this many seconds, so that it is decided by a fight. */
+const DECIDES = 25;
 /** The most that Running does, at 1000: this much faster while fleeing, and while after somebody who flees. */
 const FLEET = 0.08;
 /** The swing of a weapon: how long it takes, and when it lands. It matches the clip in src/models/people/clips.ts. */
@@ -139,6 +149,8 @@ export class Arena {
   /** The last few who are standing, once there are only that many. */
   get last(): ChartName[] { return this.entered > this.left && this.left <= MOST_NAMES ? this.fighting.map(({ c }) => ({ name: c.name, player: c.userId !== null })) : []; }
   storm: Storm | null = null;
+  /** When it last came to a stop, so in the end when it reached its last ring. */
+  private ringAt = 0;
   supplies: Supply[] = [];
   /** Latest first. */
   knockouts: Knockout[] = [];
@@ -614,7 +626,8 @@ export class Arena {
     const s = this.storm;
     if (!s || time < s.closedAt) return;
     this.round++;
-    this.storm = nextStorm(this.host.random, s.to, time, this.round, this.venue.storm!);
+    this.ringAt = time;
+    this.storm = nextStorm(s.to, s.heart, time, this.round, this.venue.storm!);
     // While it waits, crates come down inside the next circle for everyone to fight over.
     if (this.storm.to.r > 4 && this.left > 3) for (let k = 0; k < Math.min(6, Math.max(1, Math.floor(Math.sqrt(this.left) / 6))); k++) this.supply('crate', ...this.clearing(this.storm.to, 0, this.storm.to.r * 0.7), 0, time + CRATE_FALLS_FOR);
   }
@@ -655,12 +668,12 @@ export class Arena {
   private nearestFoe(f: Fighter, sight: number): Fighter | null {
     const { host: { time }, venue: { wild } } = this, afar = !!f.weapon && !!RANGED[f.weapon];
     // On a large island even the last few have to look for each other, until the storm has brought them together.
-    const lost = wild && this.storm!.from.r > 34;
+    const lost = wild && this.storm!.from.r > 34, { cornered } = this;
     let best: Fighter | null = null, bestScore = Infinity;
     const consider = (o: Fighter, d: number) => {
       if (o === f || o.stage !== 'fighting' || (o.pose === 'hide' && this.left > 6 && d > 4 * (1 - 0.25 * this.stealth(o)))) return;
       if (this.left > 2 && (o.upAt > time || (o === f.bored && time < f.boredUntil))) return;
-      if (wild && (lost || this.left > 4) && !wild.sees(f.c, o.c, afar)) return;
+      if (wild && !cornered && (lost || this.left > 4) && !wild.sees(f.c, o.c, afar)) return;
       if (o.attackers >= 2 && o.foe !== f && this.left > 4) return;
       const score = d + o.attackers * 5;
       if (score < bestScore) { best = o; bestScore = score; }
@@ -714,8 +727,28 @@ export class Arena {
     const { c } = f, { wild } = this.venue, crow = gap(s.to, c) - s.to.r;
     const way = wild && crow > 0 ? Math.max(crow, wild.metres(c, s.to) - s.to.r * 0.9) : crow;
     // On a large island they stay for as long as they can, or everybody would be on the road all the time.
-    const leaves = wild ? reachesAt(s, c) - (f.shy ? 20 : 9) - Math.max(0, way - crow * 0.9) * 0.16 : s.closesAt - (f.shy ? 9 : 4) - way * 0.15;
+    const leaves = wild ? reachesAt(s, c) - (f.shy ? 10 : 5) - Math.max(0, way - crow * 0.9) * 0.16 : s.closesAt - (f.shy ? 9 : 4) - way * 0.15;
     return way > 0 && time > leaves ? s.to : s.from;
+  }
+
+  /** The storm stands round its last ring. Nobody runs, hides or gives up on anybody in there. */
+  private get cornered() { return this.storm !== null && isRing(this.storm.from, this.venue.storm!); }
+
+  /** Is the edge of the storm right behind them, or past them already? */
+  private chased(c: Character, time: number) { const now = circleAt(this.storm!, time); return now.r - gap(now, c) < 3; }
+
+  /** On the way in: a fight with somebody close by, as long as the storm is far enough behind. */
+  private meets(f: Fighter, safe: Circle, time: number): boolean {
+    const now = circleAt(this.storm!, time), round = this.venue.wild!.metres(f.c, safe) - gap(safe, f.c);
+    // Round the cliffs it is further than it looks, and the storm comes straight through them.
+    if (now.r - gap(now, f.c) < AHEAD + round * 0.8) return false;
+    const aim = f.weapon ? RANGED[f.weapon] : undefined;
+    if (this.saveYourself(f, safe, time, aim) || this.keepAtIt(f, time, aim)) return true;
+    const reach = this.notices(f, aim), foe = this.nearestFoe(f, reach);
+    if (!foe) return false;
+    this.target(f, foe, reach + 4);
+    this.keepAtIt(f, time, aim);
+    return true;
   }
 
   /** How far out people look for each other. Without a storm to drive them together they do it by themselves, closer the fewer there are. */
@@ -739,6 +772,7 @@ export class Arena {
     const { wild } = this.venue, safe = this.safeFor(f, time);
     const outside = this.storm !== null && gap(safe, c) > Math.max(0.5, safe.r - 1);
     if (outside && safe.r > 1) {
+      if (wild && this.meets(f, safe, time)) return;
       // Through the valleys they all head for the middle, and stop as soon as they are safe.
       if (wild) { wild.metres(c, safe); f.goal = { x: safe.x, z: safe.z }; }
       else if (f.mode !== 'flee') {
@@ -765,7 +799,7 @@ export class Arena {
       f.goal = inFrontOf(wanted, c.id);
       return;
     }
-    if (f.health < Math.min(RESTED, f.nerve + 25) || (f.shy && this.left > Math.max(5, this.entered * 0.3))) {
+    if (!this.cornered && (f.health < Math.min(RESTED, f.nerve + 25) || (f.shy && this.left > Math.max(5, this.entered * 0.3)))) {
       // Jump out at someone who comes too close.
       if (foe && gap(foe.c, c) < 3.4) {
         if (f.pose === 'hide') f.surpriseUntil = time + 2;
@@ -779,7 +813,8 @@ export class Arena {
     if (foe) { this.target(f, foe, Math.max(reach, aim ? aim.range : 0) + 4); this.keepAtIt(f, time, aim); return; }
     if (f.mode !== 'roam' || gap(f.goal, c) < (wild ? 4 : 1.5) || gap(f.goal, safe) > (this.storm ? safe.r : this.roams(safe) + 1)) {
       f.mode = 'roam';
-      if (wild) { f.goal = this.lookAround(f, safe, wild); return; }
+      // Near the end they go on ahead to where the storm will stop, and meet there.
+      if (wild) { f.goal = this.lookAround(f, this.storm!.from.r < GATHER ? this.storm!.to : safe, wild); return; }
       const [x, z] = this.clearing(safe, 0, this.roams(safe));
       f.goal = { x, z };
     }
@@ -803,7 +838,9 @@ export class Arena {
       // Mostly onwards, rather than back to where they have just been.
       // With only a few on a whole island they would never meet, so many of them have a feeling where the nearest one is.
       const scent = this.left <= FAINT && random() < 0.6 ? this.fighting.reduce<Fighter | null>((a, o) => (o !== f && (!a || gap(o.c, c) < gap(a.c, c)) ? o : a), null) : null;
-      const ahead = (h: { x: number; z: number }) => Math.cos(Math.atan2(h.x - c.x, h.z - c.z) - c.heading) * 22 - gap(h, c) * 0.4 + random() * 40 - (scent ? gap(h, scent.c) : 0);
+      // And towards the next circle, so that fewer of them have to run when the storm comes.
+      const next = this.storm!.to;
+      const ahead = (h: { x: number; z: number }) => Math.cos(Math.atan2(h.x - c.x, h.z - c.z) - c.heading) * 22 - gap(h, c) * 0.4 + random() * 40 - (scent ? gap(h, scent.c) : 0) - Math.max(0, gap(h, next) - next.r) * INWARD;
       return list.map((h) => ({ h, worth: ahead(h) })).reduce((a, b) => (b.worth > a.worth ? b : a)).h;
     }
     for (let tries = 0; tries < 6; tries++) {
@@ -844,7 +881,7 @@ export class Arena {
   private saveYourself(f: Fighter, safe: Circle, time: number, aim: Aim | undefined): boolean {
     const { random } = this.host;
     const { c } = f;
-    if (f.mode === 'escape') {
+    if (f.mode === 'escape' && !this.cornered) {
       const from = this.hunterOf(f);
       if (from && (time < f.windedAt || gap(from.c, c) > 2.6)) {
         f.goal = this.wayOut(f, from.c, safe);
@@ -855,7 +892,7 @@ export class Arena {
       f.mode = 'roam';
       return f.health < RESTED && this.hide(f, safe, 24);
     }
-    if (time < f.restedAt || this.left <= 2) return false;
+    if (time < f.restedAt || this.left <= 2 || this.cornered) return false;
     const scared = f.health < f.nerve;
     if (!scared && !aim) return false;
     const from = this.hunterOf(f);
@@ -969,6 +1006,8 @@ export class Arena {
     const now = this.storm && circleAt(this.storm, time);
     if (now && gap(now, c) > now.r) {
       f.health -= stormHurts(this.round, this.venue.storm!) * dt;
+      // It doesn't take the last few. Somebody has to beat them, unless it is closing for good.
+      if (this.left <= SPARED && (this.storm!.to.r > 0 || time < this.storm!.closesAt)) f.health = Math.max(1, f.health);
       if (f.health <= 0) { this.knockOut(f, null); return; }
     }
     if (f.landsAt && f.hits === null && time >= f.landsAt - SEES_IT) this.foresee(f, time);
@@ -1036,6 +1075,8 @@ export class Arena {
     const dash = f.mode === 'arm' && this.dashing, back = f.mode === 'roam' && this.farOut(f);
     const { wild } = this.venue, strolls = f.mode === 'roam' && !back && (!wild || left < 26);
     f.speed = scared ? (time < f.windedAt ? SPRINT : WINDED) : dash ? RUSH + f.form * 0.4 : back ? SPRINT : strolls ? 1.7 : f.mode === 'roam' ? 3 : 3.1 + f.form * 0.4;
+    // The storm has caught up with them.
+    if (wild && f.mode === 'flee' && this.chased(c, this.host.time)) f.speed = SPRINT;
     // In time for the next duel, however far it is.
     if (f.mode === 'called') f.speed = Math.max(f.speed, left / Math.max(0.5, this.bouts!.endsAt - 0.8 - time));
     f.pose = scared ? 'panic' : strolls ? 'walk' : 'run';
@@ -1156,7 +1197,7 @@ export class Arena {
 
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number, move: Move | null = null) {
     const { random } = this.host;
-    const hard = this.venue.harm?.(this.left) ?? (this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG));
+    const hard = (this.venue.harm?.(this.left) ?? (this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG))) * (this.cornered ? 1 + Math.max(0, time - this.ringAt) / DECIDES : 1);
     o.health -= (harm * hard * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
     o.hitBy = by;
     o.hitAt = time;

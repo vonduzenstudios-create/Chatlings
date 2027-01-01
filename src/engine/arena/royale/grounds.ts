@@ -114,8 +114,27 @@ export const ROYALE_FIELD: Circle = (() => {
 const inside = (c: Circle) => LAND.filter((at) => gap(at, c) < c.r);
 const MOUNTAIN = { x: ROYALE.x + PEAK.x, z: ROYALE.z + PEAK.z };
 
-/** The fewer they are, the smaller the part of the island that they come down on, so that they find each other soon. From about 360 on it is all of it. */
-export const royaleRadius = (entered: number) => Math.min(ROYALE_FIELD.r, 60 + 20 * Math.sqrt(entered));
+/** How often the storm closes in on the summit. The other battles end somewhere else, so that nobody can be sure. */
+const ON_THE_HILL = 0.8;
+/** Places on the summit, beside the stone head, with the most room for a last fight. All are high up, and the steps of the mountain are all round them. */
+const SUMMIT: readonly Spot[] = (() => {
+  const top = royaleHeight(MOUNTAIN.x, MOUNTAIN.z) - 6, spots = Array.from({ length: 24 }, (_, i) => ({ x: MOUNTAIN.x + Math.sin((i / 24) * Math.PI * 2) * 10, z: MOUNTAIN.z + Math.cos((i / 24) * Math.PI * 2) * 10 }));
+  const room = (c: Spot) => { let n = 0; for (let k = 0; k < 120; k++) { const a = k * 2.4, d = 12 * Math.sqrt((k + 0.5) / 120), x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (royaleHeight(x, z) > top && PLAN.isClear(x, z, 0.6)) n++; } return n; };
+  return spots.map((at) => ({ at, n: room(at) })).sort((a, b) => b.n - a.n).slice(0, 6).map(({ at }) => at);
+})();
+/** Open places away from the mountain, all over the island, for the other battles. */
+const ELSEWHERE: readonly Spot[] = HAUNTS.filter((h) => gap(h, MOUNTAIN) > 72 && openness({ ...h, r: 12 }) > 0.8 && openness({ ...h, r: 25 }) > 0.45);
+/** Where the storm closes in on, for a battle on this field. With only a few people the field hardly has any such place, and it is nearly always the summit. */
+export function royaleHeart(random: Rng, field: Circle): Spot {
+  const others = random() < ON_THE_HILL ? [] : ELSEWHERE.filter((h) => gap(h, field) < field.r * 0.8), list = others.length ? others : SUMMIT;
+  return list[Math.floor(random() * list.length)];
+}
+
+/** The fewer they are, the smaller the part of the island that they come down on, so that they find each other soon. From about 950 on it is all of it. */
+export const royaleRadius = (entered: number) => Math.min(ROYALE_FIELD.r, 70 + 12 * Math.sqrt(entered));
+
+/** The mountain is at most this share of the way from the middle of the field to its edge, so that nobody has to run all across it in the end. */
+const NEAR = 0.5;
 
 /** Where a battle begins: another part of the island each time, with the mountain in it, and as much open land as possible. */
 export function royaleField(random: Rng, entered: number): Circle {
@@ -125,8 +144,8 @@ export function royaleField(random: Rng, entered: number): Circle {
   let best: Circle = { ...ROYALE_FIELD, r }, score = -1;
   for (let i = 0; i < 40 && far > 0; i++) {
     // Round the mountain, or round the middle of the island, whichever leaves less to choose from.
-    const about = r * 0.9 < far ? MOUNTAIN : ROYALE_FIELD, a = random() * Math.PI * 2, d = Math.sqrt(random()) * Math.min(r * 0.9, far), c = { x: about.x + Math.sin(a) * d, z: about.z + Math.cos(a) * d, r };
-    if (gap(c, MOUNTAIN) > r * 0.9 || gap(c, ROYALE_FIELD) > far) continue;
+    const about = r * NEAR < far ? MOUNTAIN : ROYALE_FIELD, a = random() * Math.PI * 2, d = Math.sqrt(random()) * Math.min(r * NEAR, far), c = { x: about.x + Math.sin(a) * d, z: about.z + Math.cos(a) * d, r };
+    if (gap(c, MOUNTAIN) > r * NEAR || gap(c, ROYALE_FIELD) > far) continue;
     const open = openness({ ...c, r: r * 0.99 });
     if (open > score) { best = c; score = open; }
   }
