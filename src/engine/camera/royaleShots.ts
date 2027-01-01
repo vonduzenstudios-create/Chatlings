@@ -4,6 +4,7 @@ import type { Circle } from '../arena/storm';
 import type { Grounds, Wild } from '../arena/venues';
 import { groundHeight } from '../view/terrain';
 import { bestAngle, focusOf, openAir, type Rig, type Surroundings } from './rigs';
+import { Level, Mover, shortOfCliffs } from './steady';
 
 /**
  * How the battle royale on Last Laugh Island is filmed where that differs from the colosseum. People take a while to find each
@@ -51,17 +52,15 @@ export function closeCallRig(around: Surroundings, ids: number[]): Rig | null {
   const [a, b] = ids.map((id) => s.people[id]), apart = () => Math.hypot(a.x - b.x, a.z - b.z);
   const turn = (s.random() < 0.5 ? -1 : 1) * 0.05;
   for (const steep of [0.75, 1.1, 1.7]) {
-    const radius = 5 + apart() * 0.85, angle = bestAngle(s, ids, radius, radius * steep, { turn, seconds: 6 });
+    const radius = 6.5 + apart() * 0.85, angle = bestAngle(s, ids, radius, radius * steep, { turn, seconds: 6 });
     if (angle === null) continue;
-    const point = focusOf(s, ids, new THREE.Vector3()), next = new THREE.Vector3();
-    let r = radius;
+    const mover = new Mover(focusOf(s, ids, new THREE.Vector3()), 0.6), next = new THREE.Vector3(), room = new Level(radius, 1.3), settle = shortOfCliffs();
     return {
       move(t, dt, out) {
-        point.lerp(focusOf(s, ids, next), 1 - Math.exp(-dt / 0.4));
-        r += (5 + Math.min(30, apart()) * 0.85 - r) * (1 - Math.exp(-dt / 0.8));
+        const point = mover.to(focusOf(s, ids, next), dt), r = room.to(6.5 + Math.min(30, apart()) * 0.85, dt);
         out.at.copy(point);
         out.eye.set(point.x + Math.sin(angle + turn * t) * r, point.y + r * steep, point.z + Math.cos(angle + turn * t) * r);
-        out.eye.y = Math.max(out.eye.y, groundHeight(out.eye.x, out.eye.z) + 0.8);
+        settle(out.eye, point, dt);
         out.fov = 46;
       },
     };

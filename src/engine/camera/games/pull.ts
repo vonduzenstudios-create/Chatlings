@@ -2,7 +2,8 @@ import type { Vec3 } from '../../../shared';
 import type { GameStatus } from '../../games/game';
 import { FIELD, inWorld, lineup, onField, out, READY, SIDES, type PullFacts, type SideId } from '../../games/pull/field';
 import { ARCH, bendAt, CANYON } from '../../canyon/land';
-import { aboveGround, focusOf, type Rig, type Surroundings } from '../rigs';
+import { aboveGround, focusOf, latest, type Rig, type Surroundings } from '../rigs';
+import { Mover } from '../steady';
 import type { GameCamera, GamePart } from './index';
 import * as THREE from 'three';
 
@@ -37,8 +38,8 @@ const farOff = (g: GameStatus) => Math.min(UNDER, (reach(g) * 2) / 1.25);
 const lens = (g: GameStatus, d: number) => Math.min(58, (Math.atan(reach(g) / SHAPE / d) * 360) / Math.PI);
 
 /** Both sides, all of the rope, and the drop between them. */
-function broadside(g: GameStatus, drift: number, up = 0.24): Rig {
-  const d = farOff(g), rope = follow(g);
+function broadside(g: GameStatus, s: Surroundings, drift: number, up = 0.24): Rig {
+  const d = farOff(g), rope = follow(g, s);
   return {
     move(t, dt, o) {
       const x = rope(dt) * 0.5 + drift * (t - 4);
@@ -49,10 +50,11 @@ function broadside(g: GameStatus, drift: number, up = 0.24): Rig {
   };
 }
 
-/** Where the flag is, followed softly. The facts are the same object only as long as the page has no news, so they are read afresh. */
-function follow(g: GameStatus) {
-  let x = factsOf(g).rope.along;
-  return (dt: number) => (x += (factsOf(g).rope.along - x) * softly(dt, 0.8));
+/** Where the flag is, followed softly. */
+function follow(g: GameStatus, s: Surroundings) {
+  const now = () => factsOf(latest(g, s)).rope.along;
+  let x = now();
+  return (dt: number) => (x += (now() - x) * softly(dt, 1));
 }
 
 /** From behind and above one side, down the length of the rope and across to the other. */
@@ -81,8 +83,8 @@ function fromAbove(g: GameStatus): Rig {
 }
 
 /** From down at the river: the two of them against the sky, with the rope in between. */
-function fromTheRiver(g: GameStatus, side: number): Rig {
-  const rope = follow(g);
+function fromTheRiver(g: GameStatus, s: Surroundings, side: number): Rig {
+  const rope = follow(g, s);
   return {
     move(t, dt, o) {
       set(o.eye, at(side * (5 - t * 0.5), mix(-50, -46, ease(t / 7)), 27 - t * 0.5));
@@ -155,12 +157,11 @@ function fly(eye: THREE.Curve<THREE.Vector3>, aim: THREE.Curve<THREE.Vector3>, s
 
 /** Looks at somebody from a place measured from where they are: metres towards the canyon and to the south, and up from where people stand. */
 function from(s: Surroundings, id: number, o: { gap: number; up: number; south: number; fov: number; push?: number; look?: number }): Rig {
-  const goal = new THREE.Vector3(), focus = focusOf(s, [id], new THREE.Vector3()), way = onField(s.people[id].x, s.people[id].z).along < 0 ? 1 : -1;
+  const goal = new THREE.Vector3(), focus = focusOf(s, [id], new THREE.Vector3()), mover = new Mover(focus, 0.6, 30), way = onField(s.people[id].x, s.people[id].z).along < 0 ? 1 : -1;
   return {
     move(t, dt, out_) {
       focusOf(s, [id], goal);
-      // Over the edge they are fast.
-      focus.lerp(goal, focus.distanceTo(goal) > 30 ? 1 : softly(dt, goal.y < FIELD.y - 3 ? 0.12 : 0.35));
+      focus.copy(mover.to(goal, dt));
       const k = 1 - (o.push ?? 0.12) * ease(t / 7);
       out_.eye.set(focus.x + way * o.gap * k, FIELD.y + o.up, focus.z + o.south * k);
       aboveGround(out_.eye, 0.6);
@@ -177,9 +178,9 @@ function downWith(s: Surroundings, id: number): Rig {
   return {
     move(_t, dt, o) {
       focusOf(s, [id], goal);
-      focus.lerp(goal, focus.distanceTo(goal) > 30 ? 1 : softly(dt, 0.05));
-      y += (goal.y - y) * softly(dt, 0.16);
-      o.eye.set(focus.x + way * 3.4, Math.max(y + 0.9, 1.7), focus.z + 5.2);
+      focus.lerp(goal, focus.distanceTo(goal) > 30 ? 1 : softly(dt, 0.1));
+      y += (goal.y - y) * softly(dt, 0.25);
+      o.eye.set(focus.x + way * 4.6, Math.max(y + 1.2, 1.9), focus.z + 7);
       aboveGround(o.eye, 0.9);
       o.at.set(focus.x, focus.y - 0.3, focus.z);
       o.fov = 52;
@@ -274,7 +275,7 @@ export const PULL_CAMERA: GameCamera = {
     const luck = s.random(), side: SideId = s.random() < 0.5 ? 0 : 1, { drag } = factsOf(g);
     return {
       rig: g.part === 'fallen' && drag && luck < 0.6 ? proud(g, (1 - drag.loser) as SideId)
-        : luck < 0.34 ? broadside(g, side ? 0.5 : -0.5) : luck < 0.46 ? endOn(g, side) : luck < 0.58 ? fromAbove(g) : luck < 0.72 ? fromTheRiver(g, out(side)) : luck < 0.87 ? towardsTheArch(g, out(side)) : fromAfar(out(side)),
+        : luck < 0.34 ? broadside(g, s, side ? 0.5 : -0.5) : luck < 0.46 ? endOn(g, side) : luck < 0.58 ? fromAbove(g) : luck < 0.72 ? fromTheRiver(g, s, out(side)) : luck < 0.87 ? towardsTheArch(g, out(side)) : fromAfar(out(side)),
       seconds: 6 + s.random() * 1.5, place: FIELD.name, tagRange: 45,
       caption: (now) => (now.part === 'pull' ? closeTo(factsOf(now)) : now.part === 'line-up' ? `Everybody back to the rope for round ${factsOf(now).round}` : 'There is nobody left at that end of the rope'),
     };
@@ -285,14 +286,14 @@ export const PULL_CAMERA: GameCamera = {
     // In a small round there is nobody in front, so the camera can come down.
     const crowded = planOf(g).lanes > 1;
     switch (spot.kind) {
-      case 'edge': case 'front': return from(s, id, { gap: 5.2, up: 2.4, south: 2.2, fov: 42, look: -0.7 });
-      case 'brink': return from(s, id, { gap: 4.6, up: 2.8, south: 2.6, fov: 46, look: -0.6 });
+      case 'edge': case 'front': return from(s, id, { gap: 7, up: 3.2, south: 3, fov: 46, look: -0.7 });
+      case 'brink': return from(s, id, { gap: 6.2, up: 3.4, south: 3.6, fov: 48, look: -0.6 });
       // From above, so that everything they are hanging over is in the picture.
-      case 'hanging': return from(s, id, { gap: 3.2, up: 3.4, south: 3.4, fov: 50, look: -0.8, push: 0.2 });
+      case 'hanging': return from(s, id, { gap: 4.4, up: 4.2, south: 4.8, fov: 52, look: -0.8, push: 0.15 });
       case 'fallen': return downWith(s, id);
-      case 'last': return from(s, id, { gap: -4.2, up: 2.8, south: 3.4, fov: 46, look: -0.5 });
-      case 'topple': return from(s, id, { gap: 2.4, up: crowded ? 4.6 : 2.4, south: (crowded ? 6 : 5.4), fov: 44, look: -0.9 });
-      default: return from(s, id, { gap: 3.1, up: crowded ? 3.1 : 1.8, south: (crowded ? 2.7 : 3.4), fov: 38, look: -0.4 });
+      case 'last': return from(s, id, { gap: -5.6, up: 3.6, south: 4.8, fov: 48, look: -0.5 });
+      case 'topple': return from(s, id, { gap: 3.4, up: crowded ? 5.4 : 3, south: (crowded ? 7.6 : 7), fov: 46, look: -0.9 });
+      default: return from(s, id, { gap: 4.6, up: crowded ? 3.9 : 2.6, south: (crowded ? 4.2 : 5), fov: 42, look: -0.4 });
     }
   },
 };

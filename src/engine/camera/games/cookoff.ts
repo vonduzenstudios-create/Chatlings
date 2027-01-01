@@ -138,7 +138,7 @@ function inTheLane(s: Surroundings, id: number, o: { away: number; up: number; f
     if (score > best) [best, eye] = [score, { ...q, y: o.up }];
   }
   if (!eye) return null;
-  const from = eye, track = new Tracker(s, [id], 0.3);
+  const from = eye, track = new Tracker(s, [id], 0.55);
   return shaking(s, {
     move(t, dt, pose) {
       pose.eye.set(from.x, from.y + t * 0.05, from.z);
@@ -153,17 +153,17 @@ function inTheLane(s: Surroundings, id: number, o: { away: number; up: number; f
 
 /** Ahead of a cart and above the counters, on its way out. */
 function beforeTheCart(s: Surroundings, id: number): Rig {
-  const p = s.people[id], track = new Tracker(s, [id], 0.25), goal = new THREE.Vector3(), eye = new THREE.Vector3();
+  const p = s.people[id], track = new Tracker(s, [id], 0.55), goal = new THREE.Vector3(), eye = new THREE.Vector3();
   let yaw = p.yaw;
-  const stand = (at: THREE.Vector3) => within(goal.set(at.x + sin(yaw + 0.5) * 6.4, at.y + 2.7, at.z + cos(yaw + 0.5) * 6.4));
+  const stand = (at: THREE.Vector3) => within(goal.set(at.x + sin(yaw + 0.5) * 7.6, at.y + 2.7, at.z + cos(yaw + 0.5) * 7.6));
   eye.copy(stand(track.point));
   return {
     move(_t, dt, pose) {
       yaw += wrap(p.yaw - yaw) * softly(dt, 0.8);
       const at = track.update(dt);
-      pose.eye.copy(eye.lerp(stand(at), softly(dt, 0.35)));
+      pose.eye.copy(eye.lerp(stand(at), softly(dt, 0.6)));
       pose.at.copy(at);
-      pose.fov = 42;
+      pose.fov = 46;
     },
   };
 }
@@ -277,11 +277,11 @@ export const COOKOFF_CAMERA: GameCamera = {
     const [id] = spot.subjects;
     switch (spot.kind) {
       case 'cart': return beforeTheCart(s, id);
-      case 'dish': return facts().dishes.length > 1 && s.random() < 0.5 && s.people[id].crew !== undefined ? atTheCounter(s.people[id].crew!, 6) : inTheLane(s, id, { away: 4.8, up: 2.7, fov: 44 });
-      case 'stone': return inTheLane(s, id, { away: 4.6, up: 2.5, fov: 42 });
+      case 'dish': return facts().dishes.length > 1 && s.random() < 0.5 && s.people[id].crew !== undefined ? atTheCounter(s.people[id].crew!, 6) : inTheLane(s, id, { away: 5.6, up: 3, fov: 50 });
+      case 'stone': return inTheLane(s, id, { away: 5.4, up: 2.9, fov: 50 });
       case 'shine': return roundTheChef(s, 'low', 6);
       case 'taste': return closeUp(s, id);
-      default: return inTheLane(s, id, { away: 4.8, up: 2.6, fov: 44 });
+      default: return inTheLane(s, id, { away: 5.6, up: 3, fov: 50 });
     }
   },
 
@@ -299,9 +299,9 @@ function closeUp(s: Surroundings, id: number): Rig {
   const p = s.people[id], side = s.random() < 0.5 ? 1 : -1;
   return {
     move(t, _dt, pose: Pose) {
-      pose.eye.set(p.x + side * (1.5 - t * 0.08), p.y + 1.9, p.z + 2.9 - t * 0.06);
+      pose.eye.set(p.x + side * (2 - t * 0.08), p.y + 2, p.z + 3.9 - t * 0.06);
       pose.at.set(p.x, p.y + 1.25, p.z);
-      pose.fov = 40;
+      pose.fov = 46;
     },
   };
 }

@@ -4,6 +4,7 @@ import type { GameStatus } from '../../games/game';
 import { HEAD, seesAt, type StatuesFacts } from '../../games/statues/gaze';
 import { AISLE, bayAt, BAYS, CROW_FIELD, middleOfBay, onField, STOREY } from '../../sim/crowField';
 import { glide, type Rig, type Surroundings } from '../rigs';
+import { Dolly, Level } from '../steady';
 import type { GameCamera, GamePart } from './index';
 
 /**
@@ -42,21 +43,21 @@ function stare(g: GameStatus, s: Surroundings): Rig {
   const { star, front } = factsOf(g), id = star?.id ?? front[0], from = s.time();
   const who = place(s, id), side = who.u > 0 ? -1 : 1, there = Math.max(1.4, (star?.at ?? from + 2.5) - from);
   // The fuller it is, the more from above.
-  const crowd = standing(s, who.s + 0.7, who.s + 6, who.u - 3, who.u + 3, [id]), up = 1.45 + Math.min(3.4, crowd * 0.34), back = 3.7 + Math.min(1.8, crowd * 0.18);
+  const crowd = standing(s, who.s + 0.7, who.s + 6, who.u - 3, who.u + 3, [id]), up = 1.8 + Math.min(3.4, crowd * 0.34), back = 5.2 + Math.min(1.8, crowd * 0.18);
   const look = new THREE.Vector3(), goal = new THREE.Vector3();
-  let settled = false, wide = 40;
+  let settled = false, wide = 42;
   return {
     move(t, dt, out) {
       const k = ease(t / there), now = place(s, id), off = side * 7 * (1 - k);
       set(out.eye, at(who.s + back - 0.35 * ease((t - there) / 2), clamp(who.u + off + side * 0.7, 1.5 - HALF, HALF - 1.5), up));
       // Off they go, and the camera looks after them.
       const flies = now.y > 0.8 || Math.hypot(now.s - who.s, now.u - who.u) > 1.5;
-      if (flies) set(goal, at(now.s, now.u, now.y + 0.8));
+      if (flies) set(goal, at(now.s, now.u, now.y * 0.8 + 0.8));
       else set(goal, at(who.s, who.u + off * 0.96, 1.02));
       if (!settled) { look.copy(goal); settled = true; }
-      look.lerp(goal, flies ? softly(dt, 0.06) : 1);
+      look.lerp(goal, flies ? softly(dt, 0.35) : 1);
       out.at.copy(look);
-      wide += ((flies ? 58 : 40) - wide) * softly(dt, 0.25);
+      wide += ((flies ? 60 : 42) - wide) * softly(dt, 0.5);
       out.fov = wide;
     },
   };
@@ -101,7 +102,7 @@ function noseToNose(g: GameStatus, s: Surroundings): Rig {
   return {
     move(t, dt, out) {
       const k = ease(t / 2.4), now = place(s, id), moved = Math.hypot(now.s - who.s, now.u - who.u) > 1;
-      set(out.eye, at(who.s + mix(1.4, 0.4, k), clamp(who.u + side * mix(12.5, 9.6, k), 1.5 - HALF, HALF - 1.5), mix(3.8, up + 0.3, k)));
+      set(out.eye, at(who.s + mix(1.4, 0.4, k), clamp(who.u + side * mix(13, 11, k), 1.5 - HALF, HALF - 1.5), mix(3.8, up + 0.3, k)));
       y += ((moved ? Math.min(now.y, 2.2) : 0) - y) * softly(dt, 0.4);
       set(out.at, at(who.s + mix(5, 1.9, k), who.u, mix(5, 1.75, k) + y));
       out.fov = 42;
@@ -117,8 +118,8 @@ function crowned(g: GameStatus, s: Surroundings): Rig {
   return {
     move(t, dt, out) {
       const k = ease(t / 2.6), now = place(s, id);
-      set(out.eye, at(who.s + mix(5.4, 3.3, k), who.u + side * mix(2.6, 1.5, k), mix(up + 0.6, up, k)));
-      y += (Math.min(now.y, 5) - y) * softly(dt, 0.2);
+      set(out.eye, at(who.s + mix(6.6, 4.7, k), who.u + side * mix(2.6, 1.5, k), mix(up + 0.6, up, k)));
+      y += (Math.min(now.y, 5) - y) * softly(dt, 0.45);
       set(out.at, at(who.s, who.u, mix(1.3, 1.05, k) + y));
       out.fov = 40;
     },
@@ -171,7 +172,7 @@ function dash(g: GameStatus, s: Surroundings): Rig {
       if (!ready) { look.copy(goal); ready = true; }
       out.at.copy(look.lerp(goal, softly(dt, 0.4)));
       // Closer to begin with, and wider as they arrive.
-      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(3.1 / out.eye.distanceTo(out.at))), 26, 56);
+      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.2 / out.eye.distanceTo(out.at))), 30, 60);
     },
   };
 }
@@ -284,28 +285,27 @@ function after(s: Surroundings, id: number, eye: Vec3): Rig {
     move(_t, dt, out) {
       const p = s.people[id];
       // High enough to look over the hedge, for whoever comes down behind it.
-      up += ((Math.abs(p.x - CROW_FIELD.x) > HALF - 1.5 ? 1 : 0) - up) * softly(dt, 0.45);
+      up += ((Math.abs(p.x - CROW_FIELD.x) > HALF - 1.5 ? 1 : 0) - up) * softly(dt, 0.9);
       goal.set(p.x, p.y + 0.9, p.z);
       if (!ready) { look.copy(goal); ready = true; }
       out.eye.set(eye.x, eye.y + 5.5 * up, eye.z);
-      out.at.copy(look.lerp(goal, softly(dt, 0.12)));
-      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(3.4 / Math.max(4, out.eye.distanceTo(out.at)))), 17, 46);
+      out.at.copy(look.lerp(goal, softly(dt, 0.35)));
+      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(4.8 / Math.max(4, out.eye.distanceTo(out.at)))), 24, 54);
     },
   };
 }
 
 /** Backs away in front of somebody who is creeping, with everybody else behind them. */
 function ahead(s: Surroundings, id: number, side: number): Rig {
-  const now = place(s, id), rise = { y: 0 }, slow = { s: now.s, u: now.u };
+  const now = place(s, id), rise = { y: 0, need: 0 }, along = new Dolly(now.s, 0.8), across = new Level(now.u);
   return {
     move(t, dt, out) {
-      const p = place(s, id), k = t ? softly(dt, 0.35) : 1;
-      slow.s += (p.s - slow.s) * k;
-      slow.u += (p.u - slow.u) * k;
-      const eye = { s: Math.min(slow.s + 5, LENGTH - 2.6), u: clamp(slow.u + side * (2.2 + t * 0.12), 1.5 - HALF, HALF - 1.5) };
-      const near = Math.min(3, standing(s, p.s + 0.6, eye.s + 1.5, Math.min(p.u, eye.u) - 1, Math.max(p.u, eye.u) + 1, [id]) * 0.4);
-      rise.y += (near - rise.y) * (t ? softly(dt, 0.8) : 1);
-      set(out.eye, at(eye.s, eye.u, 1.5 + rise.y));
+      const p = place(s, id), slow = { s: along.to(p.s, dt), u: across.to(p.u, dt) };
+      const eye = { s: Math.min(slow.s + 7, LENGTH - 2.6), u: clamp(slow.u + side * (2.2 + t * 0.12), 1.5 - HALF, HALF - 1.5) };
+      // Only ever up: people come and go in front of the lens.
+      rise.need = Math.max(rise.need, Math.min(3, standing(s, p.s + 0.6, eye.s + 1.5, Math.min(p.u, eye.u) - 1, Math.max(p.u, eye.u) + 1, [id]) * 0.4));
+      rise.y += (rise.need - rise.y) * (t ? softly(dt, 1.1) : 1);
+      set(out.eye, at(eye.s, eye.u, 2 + rise.y));
       set(out.at, at(slow.s - 0.6, slow.u, 1.05));
       out.fov = 42;
     },

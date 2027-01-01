@@ -4,6 +4,7 @@ import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, STRETCHES, TOP, type Gauntle
 import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
 import type { GameStatus } from '../../games/game';
 import type { Rig, Surroundings } from '../rigs';
+import { Dolly, Level } from '../steady';
 import type { GameCamera, GamePart, GameWide } from './index';
 
 /**
@@ -18,7 +19,6 @@ const at = (s: number, u: number, y: number): Vec3 => ({ ...inWorld(s, u), y });
 const set = (out: THREE.Vector3, v: Vec3) => out.set(v.x, v.y, v.z);
 const clamp = THREE.MathUtils.clamp;
 const ease = (t: number) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
-const softly = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 const factsOf = (g: GameStatus) => g.facts as GauntletFacts;
 const people = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
@@ -36,29 +36,25 @@ function fly(stops: [Vec3, Vec3][], fov: [number, number], seconds: number): Rig
   };
 }
 
-/** Where somebody is, followed softly. Somebody who is flying is followed more closely. */
+/** Where somebody is, kept up with. */
 function follow(s: Surroundings, id: number, seconds: number) {
   const now = () => { const p = s.people[id]; return { ...onCourse(p.x, p.z), y: Math.max(SEA - 0.2, p.y) }; };
-  const place = now();
-  return (dt: number) => {
-    const next = now(), k = Math.abs(next.s - place.s) > 9 ? 1 : softly(dt, seconds);
-    place.s += (next.s - place.s) * k;
-    place.u += (next.u - place.u) * k;
-    place.y += (next.y - place.y) * k;
-    return place;
-  };
+  const from = now(), along = new Dolly(from.s, seconds, 9), across = new Dolly(from.u, seconds, 9), high = new Level(from.y, 0.8);
+  return (dt: number) => { const next = now(); return { s: along.to(next.s, dt), u: across.to(next.u, dt), y: high.to(next.y, dt) }; };
 }
 
+/** So much more than just them belongs in the picture: whoever runs beside them, and what comes next. */
+const ROOMY = 1.35;
 /** Stays in one place and turns after somebody, zoomed so that they stay the same size. `wide` is how many metres fit beside them. */
 function watch(s: Surroundings, id: number, eye: Vec3, wide: number, o: { up?: number; drift?: number; most?: number } = {}): Rig {
-  const track = follow(s, id, 0.2);
+  const track = follow(s, id, 0.65);
   return {
     move(t, dt, out) {
       const p = track(dt);
       set(out.eye, eye);
       out.eye.x += (o.drift ?? 0) * t;
       set(out.at, at(p.s, p.u, p.y + (o.up ?? 0.9)));
-      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(wide / out.eye.distanceTo(out.at))), 15, o.most ?? 50);
+      out.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan((wide * ROOMY) / out.eye.distanceTo(out.at))), 20, o.most ?? 58);
     },
   };
 }
@@ -74,14 +70,14 @@ function fromAhead(s: Surroundings, id: number, wide: number, up = 3.4): Rig {
 
 /** Out over the water, close to somebody who is hanging on to something. */
 function overWater(s: Surroundings, id: number, radius: number): Rig {
-  const p = s.people[id], here = onCourse(p.x, p.z), track = follow(s, id, 0.3), side = -Math.sign(Math.sin(p.yaw)) || 1;
+  const p = s.people[id], here = onCourse(p.x, p.z), track = follow(s, id, 0.6), side = -Math.sign(Math.sin(p.yaw)) || 1;
   return {
     move(t, dt, out) {
       const q = track(dt);
       // They face the bridge, so this is from beside them, with their legs over the water.
-      set(out.eye, at(here.s + radius * 0.8 - t * 0.15, here.u + side * radius * 0.62, DECK + 1.5));
+      set(out.eye, at(here.s + radius * 0.8 - t * 0.15, here.u + side * radius * 0.62, DECK + 2.2));
       set(out.at, at(q.s, q.u, q.y + 1));
-      out.fov = 46;
+      out.fov = 50;
     },
   };
 }
@@ -178,7 +174,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
         const { from, to } = STRETCHES[2], side = here.u > 0 ? -1 : 1;
         return fly([[at(to + 1.6, here.u + side * 5.5, 5.4), at((from + to) / 2 + 1, here.u, 0.2)], [at(to + 0.6, here.u + side * 4, 4.4), at((from + to) / 2, here.u, 0)]], [46, 42], 5);
       }
-      case 'cling': case 'back': return overWater(s, id, 4);
+      case 'cling': case 'back': return overWater(s, id, 6);
       case 'slope':
         // The first time, all of the slope with the bell on top of it.
         if (spot.title) return fly([[at(68, here.u * 0.4 + 9, 9), at(92, 0, 5)], [at(73, here.u * 0.6 + 4, 5.4), at(93, 0, 5.4)]], [50, 46], 6);
