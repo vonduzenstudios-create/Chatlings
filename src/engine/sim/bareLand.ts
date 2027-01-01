@@ -59,6 +59,7 @@ const FLATS: Flat[] = [
   { x0: PLOTS.skytower.x - 12, x1: PLOTS.skytower.x + 12, z0: PLOTS.skytower.z - 12, z1: -60, y: 0, edge: 26 },
   { x0: MINE.x(34), x1: MINE.x(124), z0: MINE.z(-201), z1: MINE.z(-153), y: MOUNTAIN_Y, edge: 20 },
   onItsOwn(PLOTS.roost, 24),
+  onItsOwn(PLOTS.clinicNorth, 8),
   onItsOwn(PLOTS.green, 24),
   onItsOwn(PLOTS.cablecar, 16),
   onItsOwn(PLOTS.cheeselift, 16),

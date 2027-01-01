@@ -25,7 +25,7 @@ export class BullSounds {
     if (!facts) return;
     const { legs, charges, bulls, opens, tossed } = facts;
     const passed = (moment: number) => moment > before && moment <= time;
-    const where = (i: number) => { const b = bullAt(legs, charges, i, time), p = onRoute(b.s, b.u); return { x: p.x, y: 1, z: p.z }; };
+    const where = (i: number) => { const b = bullAt(legs, charges, i, time), p = onRoute(b.s, b.u); return { x: p.x, y: p.y + 1, z: p.z }; };
     for (const s of [3, 2, 1]) if (passed(opens - s)) this.jukebox.drum('blockHigh', 0.45);
     if (passed(opens)) {
       this.jukebox.drum('crash', 0.35);

@@ -171,7 +171,7 @@ export interface StreamState {
 
 export interface StreamSource {
   state(): StreamState;
-  /** Takes the next line off the ticker's queue. Ask only when there is room for it. */
+  /** Takes the next line off the ticker's queue, or null if there is none yet. Ask only when there is room for it, so that it is still news when it shows. */
   nextTickerLine(): TickerLine | null;
 }
 
