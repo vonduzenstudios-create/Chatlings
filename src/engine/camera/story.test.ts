@@ -61,6 +61,36 @@ it.each([['gauntlet', 3], ['cheese', 4], ['race', 5], ['triathlon', 6], ['bulls'
   expect(close.filter((p) => p.spoken).length / close.length).toBeGreaterThan(0.7);
 });
 
+it('follows those who chat while nothing is on, rather than residents and players who have left', () => {
+  const sim = new Sim({ seed: 2, residents: 100 }), feed = new LocalFeed(sim);
+  let state = 5;
+  const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  sim.schedule.held = true;
+  for (const [i, command] of (['fish', 'train', 'mine', 'chop', 'work', 'run', 'cook', 'fish', 'train', 'mine'] as const).entries()) {
+    const who = { userId: `${i}`, name: `Viewer${i}`, color: null };
+    sim.hear({ ...who, command: 'birth' });
+    sim.hear({ ...who, command });
+  }
+  sim.tick(400);
+  // Five of them go on chatting. The others have gone.
+  const chats = sim.characters.slice(-10, -5).map((c) => c.id);
+  for (const c of sim.characters.slice(-5)) c.awakeUntil = sim.time;
+  const director = new Director(feed, world.blockers, new Ground(world), { sun: new THREE.Vector3(0.4, 0.8, 0.4).normalize(), lift: () => 0, random, placements: world.placements });
+  const on = { chatters: 0, others: 0 }, whom = new Set<number>();
+  for (let i = 0; i < 3600; i++) {
+    for (const [n, id] of chats.entries()) if ((i + n * 61) % 300 === 0) sim.hear({ userId: sim.characters[id].userId!, name: sim.characters[id].name, color: null, command: null });
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const [first] = director.showing('main').subjects;
+    if (first === undefined || i < 200) continue;
+    on[chats.includes(first) ? 'chatters' : 'others']++;
+    if (chats.includes(first)) whom.add(first);
+  }
+  expect(on.chatters).toBeGreaterThan(on.others * 2);
+  expect(whom.size, 'not always the same one').toBeGreaterThan(2);
+}, 30_000);
+
 it('keeps the last ones of a game in one picture, and lets go of whoever is out', () => {
   const sim = new Sim({ seed: 2 }), feed = new LocalFeed(sim);
   sim.tick(1);

@@ -30,6 +30,7 @@ import { MOB_TIMING, type MobBattle } from './brawl/mobBattle';
 import { THROW_TAKES, type Summon } from './taming/summons';
 import type { TamePose, WildAnimal } from './taming/taming';
 import type { Point } from './taming/taming';
+import type { Chatter } from './sim/chatter';
 import { Schedule, type OpenEvent } from './sim/events';
 import type { GamePose } from './games/game';
 import { isHidden } from './sim/riders';
@@ -42,6 +43,7 @@ import { onLaughIsland } from './wilds/land';
 import { QUENCH } from './sim/smithing';
 import type { ProjectStatus } from './sim/projects';
 import type { Felled } from './sim/woodland';
+import type { Scout } from './scout';
 
 /** What a body is doing, for whoever draws it. */
 export type Pose =
@@ -89,6 +91,8 @@ export interface Person {
   name: string;
   player: boolean;
   color: string | null;
+  /** How much they chat, for a player who is around. See sim/chatter.ts. Null for everybody else. */
+  chat: Chatter | null;
   /** Their overall level, for the badge by their name. */
   level: number;
   /** What they believe in, for the ring round that badge. */
@@ -236,6 +240,8 @@ export interface TownFeed {
   status(): TownStatus;
   takeMoments(): Moment[];
   nextTickerLine(): TickerLine | null;
+  /** What has happened and will only be shown in a few seconds, if this feed runs behind the town. */
+  readonly ahead?: Scout | null;
 }
 
 /** Centimetres are enough, and take less to send. */
@@ -279,10 +285,10 @@ export class LocalFeed implements TownFeed {
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
       const stall = this.sim.stands.of(c);
       const w = c.fallen, fadesAt = f ? (f.stage === 'down' ? f.since + FADE.falls : undefined) : m?.task === 'dead' ? m.fadesAt : w?.visible ? w.at : undefined;
-      const key = `${c.faith}|${stall && `${stall.hall} ${stall.x} ${stall.z}`}|${fadesAt}|${w?.visible}|${c.style}|${place}|${footing?.on}|${footing?.n}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${c.chat.at}|${c.faith}|${stall && `${stall.hall} ${stall.x} ${stall.z}`}|${fadesAt}|${w?.visible}|${c.style}|${place}|${footing?.on}|${footing?.n}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.level = level; p.faith = c.faith; p.style = c.style; p.pose = pose; p.visible = stall ? false : f ? f.visible : m ? m.visible : v ? v.visible : w ? w.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.chat = c.userId && !c.asleep ? c.chat : null; p.level = level; p.faith = c.faith; p.style = c.style; p.pose = pose; p.visible = stall ? false : f ? f.visible : m ? m.visible : v ? v.visible : w ? w.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
       p.fade = fadesAt === undefined ? null : { at: fadesAt, back: !!w };
       p.stain = m?.stain ?? 0;
@@ -440,7 +446,7 @@ function arenaState({ def, cup, phase, left, entered, last, storm, knockouts, wi
 
 function newPerson(c: Character): Person {
   return {
-    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), faith: c.faith, x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, footing: null, stall: null, speed: 0,
+    id: c.id, name: c.name, player: c.userId !== null, color: c.color, chat: null, level: levelAt(c.xp), faith: c.faith, x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, footing: null, stall: null, speed: 0,
     pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
@@ -450,7 +456,7 @@ const RUNS = 3;
 
 function stranger(id: number): Person {
   return {
-    id, name: '', player: false, color: null, level: 0, faith: null, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, footing: null, stall: null, speed: 0,
+    id, name: '', player: false, color: null, chat: null, level: 0, faith: null, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, footing: null, stall: null, speed: 0,
     pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }

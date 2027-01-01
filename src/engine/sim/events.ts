@@ -53,10 +53,10 @@ export type EventDef = Contest | ArenaEvent | GameEventDef;
  * the ride itself, which is up to two and a half minutes. events.test.ts sends people to each of them.
  *
  * `forgives` is how long the arena goes on taking entries after its countdown shows zero. The stream reaches
- * viewers a few seconds late, so they still see time on the clock. The screen never mentions it. Contests
+ * viewers a few seconds late, three of them because the picture runs behind the town, so they still see time on the clock. The screen never mentions it. Contests
  * don't need it, because people can join those until the end.
  */
-export const EVENT_TIMING = { first: 120, every: 480, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, forgives: 5 };
+export const EVENT_TIMING = { first: 120, every: 480, lasts: 150, gathers: 45, arenaGathers: 90, gameGathers: 75, forgives: 8 };
 
 /** They come round in this order, contests and games in turn. There are too many games for that, so from the town race on, games follow each other. */
 export const EVENTS: EventDef[] = [

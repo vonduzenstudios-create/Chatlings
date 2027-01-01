@@ -4,6 +4,7 @@ import { Director } from './camera/director';
 import { openingCentre } from './camera/openings';
 import { Ground } from './brawl/ground';
 import { LocalFeed, type BrawlStatus, type TownFeed, type TownStatus } from './feed';
+import { LateFeed } from './lateFeed';
 import type { FightStatus } from './sea/fight';
 import type { Moment } from './sim/sim';
 import type { Scene } from './scene';
@@ -20,24 +21,28 @@ export { SEASONS, WEATHER_KINDS, type Season, type WeatherKind } from './sim/cli
 /** A town living inside this page. */
 export class LocalTown {
   readonly sim: Sim;
-  readonly feed: LocalFeed;
+  /** The town as it is shown. */
+  readonly feed: LocalFeed | LateFeed;
   readonly admin: Admin;
 
-  constructor(private chat: ChatSource, residents = RESIDENTS) {
+  /** With a `delay`, it is shown that many real seconds late, as on the stream. */
+  constructor(private chat: ChatSource, residents = RESIDENTS, delay = 0) {
     this.sim = new Sim({ seed: Date.now(), residents });
-    this.feed = new LocalFeed(this.sim);
+    this.feed = delay > 0 ? new LateFeed(this.sim, delay) : new LocalFeed(this.sim);
     this.admin = new Admin(this.sim);
   }
 
   /** Goes to a time with this season, weather and hour, for trying things out. The people don't notice. */
   visit(want: Parameters<typeof findAge>[0]) { this.sim.skipTo(findAge(want, this.sim.age)); }
 
-  /** Move the town on by some seconds of game time. */
-  tick(dt: number) {
+  /** Move the town on by some seconds of game time, which take `real` ones. Returns the game time that passed on screen. */
+  tick(dt: number, real = dt): number {
     for (const m of this.chat.drain()) this.sim.hear(m);
     this.sim.tick(dt);
     this.admin.step(dt);
+    if (this.feed instanceof LateFeed) return this.feed.pass(real, dt);
     this.feed.sync();
+    return dt;
   }
 }
 

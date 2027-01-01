@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOME_IDS, type BiomeId, ITEMS, PLACE_NAMES, type CameraInfo, type Clearing, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
+import { clearingAtLens, clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
 import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
 import { cupReach, roundName } from '../arena/bouts';
@@ -12,6 +12,8 @@ import { goneAt } from '../heal/fallen';
 import type { Spot } from '../arena/report';
 import { circleAt, type Circle } from '../arena/storm';
 import type { Ground } from '../brawl/ground';
+import type { Deed, DeedKind } from '../scout';
+import { liveliness } from '../sim/chatter';
 import type { BrawlStatus, Person, TownFeed, TownStatus } from '../feed';
 import { unitOf, type Seat } from '../fair/rides';
 import { pick, pickWeighted } from '../sim/rng';
@@ -41,7 +43,7 @@ import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, du
 import { closeCallRig, valleyRig } from './royaleShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
-import type { Climax, GameSpot } from '../games/game';
+import type { Climax, GameSpot, GameStatus } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { armsInFront, deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
@@ -131,8 +133,8 @@ const CLIMAX = 90, STILL_NEWS = 3;
 /** Share of the picture's height that a title pushes it up by. */
 const TITLE_ROOM = 0.1;
 const UNSEEN_MATTERS = 300;
-/** Leave a fighter for a scene that is this much better. */
-const BETTER = 26;
+/** Leave somebody for a scene that is this much better. */
+const BETTER = 24;
 /** Seconds between two fights at sea on the main camera, unless there are players in one. */
 const SEA_RESTS = 420;
 /** How much of the picture the kraken's arms may cover, and for how many seconds more than that. */
@@ -176,6 +178,28 @@ const TAKEN_IN = 2.3;
 const SEE_IT_THROUGH = 2;
 /** Seconds that it takes at least to understand a new picture. Nobody cuts to an ending, or away from one, closer to the end than this. */
 const A_LOOK = 1.2;
+/** What it adds to somebody's story that this is about to happen to them. Less when it happens to people all the time. */
+const DEED: Record<DeedKind, number> = { dies: 26, falls: 20, hurt: 10 }, COMMON = 4, LEAST = 0.4;
+/** Cutting to something takes this long to understand, so what happens sooner than that is missed anyway. And after it, this long to see what became of them. */
+const IN_TIME = 0.6, AFTERMATH = 1.8;
+/** A story that will be over by the time anybody has understood the picture is worth this much less. */
+const ALL_BUT_OVER = 16;
+/** How much more somebody is worth who is chatting all the time: in an event, where the most exciting thing comes first, and when nothing else is on. */
+const CHATTER = 26, CHATTER_IDLE = 40;
+/** What a chatter in a game is worth who does nothing special. */
+const CHATTER_BUSY = 34;
+/** Between events, and while a chatter is around, whatever happens to somebody else is worth so much less. */
+const NOT_A_CHATTER = 60;
+/** From this on somebody counts as chatting. */
+const IS_CHATTING = 0.3;
+/** News of the town itself, whoever is in it. */
+const TOWN_NEWS = new Set<Moment['kind']>(['winner', 'built', 'birth', 'revive', 'ship', 'explore']);
+/** The cameras go to these before they happen, if they know of them, so many seconds ahead at most. The others only begin with what there is to see. */
+const SEEN_COMING = new Set<Moment['kind']>(['catch', 'strike', 'dish', 'forge', 'level', 'skate', 'tame', 'deliver', 'sneak', 'rescue', 'argue', 'chat']), COMES_IN = 2.2;
+/** Two people who will have a fight in a moment are in one picture if they are this close, in metres. */
+const TOGETHER = 12;
+/** A story with such a score doesn't have to wait until everybody has been in one picture again. */
+const CANT_MISS = 84;
 /** With so many left in a battle, it can be over any moment. */
 const LAST_FEW = 3;
 /** With no more than this many left, the main camera goes from one of them to the next, without a look at the whole battlefield in between. */
@@ -282,6 +306,12 @@ export class Director {
   private told = { of: -1, titles: new Set<string>() };
   /** When each title of that game could first have been shown. */
   private heard = new Map<string, number>();
+  /** What is about to happen to people, or only just has. Empty if nobody knows. */
+  private deeds = new Map<number, Deed>();
+  /** Is there somebody to film who is chatting? */
+  private chatting = false;
+  /** When something that the cameras knew of in advance is on screen. */
+  private dueAt = new WeakMap<Moment, number>();
   private banner = new Banner();
   private shown: Title | null = null;
   /** The street fight on each camera, and how many shots of it there have been. */
@@ -318,7 +348,8 @@ export class Director {
     Object.assign(this.traffic, { trip: status.trip, battle: status.wilds.isle });
     const passers = passing(this.feed.time, 0, this.traffic);
     this.hearNews();
-    for (const moment of moments) this.waiting.push({ moment, since: this.now });
+    this.lookAhead();
+    for (const moment of moments) if (!this.dueAt.has(moment)) this.waiting.push({ moment, since: this.now });
     this.waiting = this.waiting.filter((w) => this.now - w.since < (isNewLand(w.moment) ? LAND_WAITS : FRESH[w.moment.kind]));
     this.ending = this.findEnding();
     if (this.ending) this.endingAt = this.now;
@@ -332,6 +363,56 @@ export class Director {
       for (const id of op.shot!.subjects) this.lastSeen[id] = this.now;
     }
   }
+
+  /** What the town has told that isn't on screen yet, if the picture runs behind it. */
+  private lookAhead() {
+    const { ahead, people } = this.feed;
+    this.chatting = !this.covering && people.some((p) => p.chat && p.visible && this.lively(p.id) >= IS_CHATTING);
+    this.deeds.clear();
+    if (!ahead) return;
+    // The first thing that is still to come counts, or else the last thing that happened.
+    for (const d of ahead.deeds) if (people[d.id] && (this.deeds.get(d.id)?.in ?? -1) < 0) this.deeds.set(d.id, d);
+    for (const { moment, in: seconds } of ahead.moments) {
+      if (seconds > COMES_IN || !SEEN_COMING.has(moment.kind) || this.dueAt.has(moment) || !moment.subjects.every((id) => people[id])) continue;
+      this.dueAt.set(moment, this.now + seconds);
+      this.waiting.push({ moment, since: this.now + seconds });
+    }
+  }
+
+  /** 0 to 1: how much somebody chats. */
+  private lively(id: number) { return liveliness(this.feed.people[id].chat, this.feed.time); }
+
+  /** What it adds to a story that something is about to happen to somebody in it. */
+  private tension(ids: readonly number[]): number {
+    const common = Math.max(LEAST, Math.min(1, COMMON / Math.max(1, this.deeds.size)));
+    return Math.max(0, ...ids.map((id) => { const d = this.deeds.get(id); return d && d.in > IN_TIME ? DEED[d.kind] * common : 0; }));
+  }
+
+  /** Is something about to happen to somebody in this shot, or has it only just? */
+  private isAboutTo({ shot }: Operator): boolean { return shot!.subjects.some((id) => (this.deeds.get(id)?.in ?? -99) > -AFTERMATH); }
+
+  /** The same game or battle as it will be on screen in a few seconds. */
+  private get gameAhead() {
+    const next = this.feed.ahead?.status, { event } = this.status;
+    return next?.game?.stage === 'playing' && next.game.id === this.status.game?.id && next.event?.startsAt === event?.startsAt ? next.game : null;
+  }
+  private get fightAhead() {
+    const next = this.feed.ahead?.status?.battle;
+    return next?.phase === 'fight' && next.phaseAt === this.status.battle?.phaseAt ? next : null;
+  }
+
+  /** All that is going on, with what is about to begin. Each with what it is worth apart from who it is about and when they were last seen. */
+  private stories<S extends { kind: string; subjects: number[]; score: number }>(now: readonly S[], next: readonly S[] | undefined): { s: S; worth: number }[] {
+    const same = (a: S, b: S) => a.kind === b.kind && a.subjects[0] === b.subjects[0];
+    const coming = next?.filter((s) => s.subjects.every((id) => this.feed.people[id]?.visible) && !now.some((o) => same(s, o))) ?? [];
+    return [
+      ...now.map((s) => ({ s, worth: s.score + this.tension(s.subjects) - (next && !next.some((o) => same(s, o)) && !this.tension(s.subjects) ? ALL_BUT_OVER : 0) })),
+      ...coming.map((s) => ({ s, worth: s.score + this.tension(s.subjects) })),
+    ];
+  }
+
+  /** What somebody in the picture brings with them: that they chat, and that they haven't been seen for a while. */
+  private turn(ids: readonly number[]): number { return Math.max(...ids.map((id) => 8 * this.unseen(id) + CHATTER * this.lively(id))); }
 
   /** Where the battle is that goes on. */
   private get grounds(): Grounds { return this.status.battle ? venueOf(this.status.battle.venue).grounds : ISLAND; }
@@ -423,7 +504,8 @@ export class Director {
     // The winner of a battle keeps the camera for as long as they are on the island.
     // Somebody has just won. Nothing may cut away in that very moment, and after it comes the winner.
     if (which === MAIN && shot.kind !== 'winner' && shot.subjects.length && this.now - (this.waiting.find((w) => w.moment.kind === 'winner')?.since ?? -99) < LAST_BLOW && (this.status.game || this.status.battle)) return false;
-    if (age >= shot.seconds && !(which === MAIN && shot.kind === 'winner' && (this.status.battle?.phase === 'won' || this.status.game?.stage === 'won')) && !(age < shot.seconds + GOES_ON && which === MAIN && this.goesOn(shot))) return true;
+    const holds = age < shot.seconds + GOES_ON && age > SHORTEST - 1 && this.isAboutTo(op);
+    if (age >= shot.seconds && !holds && !(which === MAIN && shot.kind === 'winner' && (this.status.battle?.phase === 'won' || this.status.game?.stage === 'won')) && !(age < shot.seconds + GOES_ON && which === MAIN && this.goesOn(shot))) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible || ON_BOARD.has(this.feed.people[id].place))) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
@@ -448,13 +530,15 @@ export class Director {
     if (this.covering && shot.wide && !this.isVenue(shot.place())) return true;
     const urgent = this.bestMoment(which);
     if (urgent?.moment.kind === 'winner' && shot.kind !== 'winner') return !(this.status.battle || this.status.game) || this.now - urgent.since > LAST_BLOW;
+    if (shot.kind === 'brewing' && this.brawlToFilm(which)) return true;
     if (age < SHORTEST) return false;
+    if (this.brewing && shot.kind !== 'brewing' && shot.weight < 90) return true;
     if (this.newLand(which) && shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot') return true;
     // The world gets to be looked at.
     if (shot.wide && !this.covering && age < TAKE_IT_IN && !(urgent && (CANT_WAIT.has(urgent.moment.kind) || urgent.moment.medal))) return false;
     // A newborn, a winner and a find get to finish.
     if (shot.kind !== 'birth' && shot.kind !== 'winner' && shot.kind !== 'loot' && shot.kind !== 'ship-land-ho' && (this.seaFight(which) || this.brawlToFilm(which))) return true;
-    return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
+    return !!urgent && this.scoreOf(urgent.moment) >= INTERRUPTS && this.scoreOf(urgent.moment) > shot.weight;
   }
 
   // --- How it ends --------------------------------------------------------
@@ -467,20 +551,32 @@ export class Director {
     const { people } = this.feed, { battle, event, live, liveLeaders } = this.status;
     const open = (ids: number[]) => ids.filter((id) => people[id].visible && people[id].inEvent);
     if (this.play) {
-      const { climax } = this.play, ids = climax ? open(climax.ids) : [];
-      return ids.length ? { ids, within: climax!.within } : null;
+      const { climax } = this.play, ids = climax ? open(climax.ids) : [], next = this.gameAhead?.climax, winner = this.winnerAhead;
+      // Who it will be is known by now, so that is the one to be with.
+      if (winner && open([winner.id]).length) return { ids: [winner.id, ...ids.filter((id) => id !== winner.id)], within: winner.in };
+      if (ids.length) return { ids, within: climax!.within };
+      const soon = next ? open(next.ids) : [];
+      return soon.length ? { ids: soon, within: next!.within + this.feed.ahead!.lead } : null;
     }
     if (this.fight) {
       const { left } = this.fight;
       if (left !== this.few.left) this.few = { left, since: this.now };
       // A cup ends with a final, in a ring of its own.
-      if (battle!.cup || left < 2 || left > LAST_FEW) return null;
+      if (battle!.cup || left < 2 || left > LAST_FEW + 1 || (left > LAST_FEW && !this.winnerAhead && (this.fightAhead?.left ?? left) > LAST_FEW)) return null;
       const ids = people.filter((p) => p.inEvent && p.visible && p.health !== null && p.pose !== 'down').sort((a, b) => b.health! - a.health!).map((p) => p.id);
+      const winner = this.winnerAhead?.id;
+      if (winner !== undefined && ids.includes(winner)) ids.splice(0, ids.length, winner, ...ids.filter((id) => id !== winner));
       return ids.length > 1 ? { ids, within: 1 } : null;
     }
     if (battle || this.status.game || !this.covering || !live || !event || live.endsIn <= 0 || live.endsIn > LAST_SECONDS) return null;
     const ids = open(liveLeaders.slice(0, 2));
     return ids.length ? { ids, within: live.endsIn } : null;
+  }
+
+  /** Whoever will have won in a few seconds. */
+  private get winnerAhead(): { id: number; in: number } | null {
+    const next = this.feed.ahead?.moments.find(({ moment: m }) => m.kind === 'winner' && m.subjects.length);
+    return next ? { id: next.moment.subjects[0], in: next.in } : null;
   }
 
   /** Null if it is for the usual rules to say. */
@@ -501,22 +597,24 @@ export class Director {
     }
     // The third of them is out, and the last two get their introduction.
     if (this.fight?.left === 2 && this.finalOf !== this.fight.phaseAt && this.now - this.few.since > LAST_BLOW) return true;
+    // Whoever leads a contest can leave it at any time.
+    if (!this.play && !this.fight && shot.subjects.some((id) => !this.mayFilm(MAIN, this.feed.people[id]))) return true;
     if (op.covered > COVERED_FOR && age > (shot.about ? A_LOOK * 2 : 1)) return true;
     if (op.blocked > (shot.about ? 3 : 1.2) && age > 2) return true;
     if (op.stuck && age > 1) return true;
     if (op.astray > SEE_IT_THROUGH) return true;
     // Somebody else is about to win, or to lose.
     if (ending.within < 1.5 && !shot.about && !seen(leader.id) && age > 2) return true;
-    this.announce(op);
+    this.announce(op, ending.ids);
     return age > shot.seconds && ending.within > A_LOOK * 2;
   }
 
-  /** A title that comes up while an ending is on goes over that, instead of cutting to somewhere else. */
-  private announce(op: Operator) {
+  /** A title that comes up about somebody who is in the picture already goes over that, instead of cutting to somewhere else. */
+  private announce(op: Operator, about: readonly number[]) {
     const shot = op.shot!;
     if (!this.play || (shot.title && op.age - (shot.titleAt ?? 0) < TITLE_STAYS)) return;
     const { news } = this;
-    if (!news || !news.subjects.some((id) => this.ending!.ids.includes(id))) return;
+    if (!news || !news.subjects.some((id) => about.includes(id))) return;
     this.told.titles.add(news.title!.text);
     shot.title = news.title;
     shot.titleFor = readingTime(news.title!);
@@ -714,6 +812,8 @@ export class Director {
     this.afloat[which] = null;
     const brawl = winner ? null : this.brawlToFilm(which);
     if (brawl) return this.brawlShot(which, brawl);
+    const row = which === MAIN && !winner && this.brewing && this.brewingShot(op, this.brewing);
+    if (row) return row;
     this.following[which] = null;
     const falling = this.fallsOn(op);
     if (falling) {
@@ -724,13 +824,13 @@ export class Director {
     const best = this.bestMoment(which);
     const person = this.bestPerson(which);
     const momentWorth = best ? this.worth(best.moment) + 14 : -1;
-    const urgent = best && best.moment.score >= INTERRUPTS;
+    const urgent = best && this.scoreOf(best.moment) >= INTERRUPTS;
 
     const waited = this.now - this.wideAt;
     const wideDue = which === ALT ? random() < 0.4 : this.covering ? this.sinceWide >= 2 + Math.floor(random() * 2) : waited > this.wideAfter;
     // After a while the world comes before all but the rarest moments, and it always comes before those of residents.
     const canWait = !(best && (CANT_WAIT.has(best.moment.kind) || best.moment.medal));
-    const overdue = which === MAIN && !this.covering && canWait && (waited > WIDE_OVERDUE || !best?.moment.subjects.some((id) => this.feed.people[id].player));
+    const overdue = which === MAIN && !this.covering && canWait && (waited > WIDE_OVERDUE || !best?.moment.subjects.some((id) => this.feed.people[id].chat));
     if (wideDue && (!urgent || overdue)) {
       const wide = this.wideShot(op, which);
       if (wide) return wide;
@@ -797,7 +897,10 @@ export class Director {
   private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
 
   /** Whoever won comes before everything else, such as a ship in trouble in that same second. And they have only just been seen, which must not cost them the picture of their prize. */
-  private worth(m: Moment) { return m.kind === 'winner' ? 1000 : m.score + 20 * (m.medal ? 1 : Math.max(0, ...m.subjects.map((id) => this.unseen(id)))); }
+  private worth(m: Moment) { return m.kind === 'winner' ? 1000 : this.scoreOf(m) + 20 * (m.medal ? 1 : Math.max(0, ...m.subjects.map((id) => this.unseen(id)))) + CHATTER * Math.max(0, ...m.subjects.map((id) => this.lively(id))); }
+
+  /** While somebody is around who chats, they come before residents and players who have left, whatever those are up to. */
+  private scoreOf(m: Moment) { return m.score - (this.chatting && !m.medal && !TOWN_NEWS.has(m.kind) && !m.subjects.some((id) => this.lively(id) >= IS_CHATTING) ? NOT_A_CHATTER : 0); }
 
   private bestMoment(which: number): Waiting | null {
     const taken = this.busyElsewhere(which);
@@ -816,7 +919,7 @@ export class Director {
     return best;
   }
 
-  /** Whoever most deserves a turn: players before residents, and whoever has waited longest. */
+  /** Whoever most deserves a turn: those who chat, then other players who are around, then everybody else. Among those, whoever has waited longest. */
   private bestPerson(which: number): { id: number; worth: number } | null {
     const taken = this.busyElsewhere(which);
     const { random } = this.around;
@@ -824,7 +927,8 @@ export class Director {
     for (const p of this.feed.people) {
       if (taken.includes(p.id) || !this.mayFilm(which, p)) continue;
       const rank = this.status.liveLeaders.indexOf(p.id);
-      const worth = 10 + 34 * this.unseen(p.id) + (p.player ? 16 : 0) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : p.pose === 'sleep' ? -24 : 0) + random() * 9;
+      const again = this.ops[which].shot?.subjects.includes(p.id) ? -20 : 0;
+      const worth = 10 + again + (p.chat ? 34 : 18) * this.unseen(p.id) + CHATTER_IDLE * this.lively(p.id) + (rank >= 0 ? 16 - rank * 2 : 0) + (p.pose === 'stand' || p.pose === 'sit' ? -8 : p.pose === 'sleep' ? -24 : 0) + random() * 9;
       if (!best || worth > best.worth) best = { id: p.id, worth };
     }
     return best;
@@ -845,11 +949,14 @@ export class Director {
     if (m.kind === 'explore') return this.discoveryShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
     if (m.kind === 'ship') return this.shipShot(m) ?? this.personShot(op, m.subjects.slice(0, 1), () => m.caption, m.score);
     const ids = [...m.subjects], first = people[ids[0]], { pose } = first;
-    const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length ? m.caption : sentence(first)), m.score);
+    // Nobody gives away what is about to happen.
+    const due = this.dueAt.get(m) ?? 0;
+    const shot = this.personShot(op, ids, () => (ids.length === m.subjects.length && this.now >= due ? m.caption : sentence(first)), m.score);
     if (shot && ids.length > 1) {
       // Once they have finished, stay with the first of them and say what they are doing instead.
       const { rig } = shot;
-      shot.rig = { move(t, dt, out) { if (first.pose !== pose) ids.length = 1; rig.move(t, dt, out); } };
+      const begun = () => this.now >= due;
+      shot.rig = { move(t, dt, out) { if (first.pose !== pose && begun()) ids.length = 1; rig.move(t, dt, out); } };
     }
     return shot;
   }
@@ -957,21 +1064,39 @@ export class Director {
   private brawlToFilm(which: number): BrawlStatus | null {
     if (which === MAIN && this.covering) return null;
     const elsewhere = this.ops[1 - which].shot?.brawl;
-    // The second camera takes over when an event has the main one, or when there are two fights.
-    if (which === ALT && !this.covering && elsewhere === undefined) return null;
-    const open = this.status.brawls.filter((b) => b.id !== elsewhere && b.ids.every((id) => this.feed.people[id].visible));
-    const mine = open.find((b) => b.id === this.following[which]?.id);
-    if (mine) return mine;
+    // The second camera takes over when an event has the main one, or when there are two fights. Otherwise it only gets those that aren't for the main one.
+    const all = this.status.brawls.filter((b) => b.id !== elsewhere && b.ids.every((id) => this.feed.people[id].visible));
+    const mine = all.find((b) => b.id === this.following[which]?.id);
+    const open = all.filter((b) => (which === MAIN ? this.isForMain(b) : this.covering || elsewhere !== undefined || !this.isForMain(b)));
+    if (mine && (which === MAIN || this.covering || elsewhere !== undefined || !this.isForMain(mine))) return mine;
     // Too late to join one that is all but over.
-    return open.filter((b) => b.phase !== 'over').sort((a, b) => worthOf(b) - worthOf(a))[0] ?? null;
+    return open.filter((b) => b.phase !== 'over').sort((a, b) => worthOf(b) - worthOf(a) + 40 * (Math.max(...b.ids.map((id) => this.lively(id))) - Math.max(...a.ids.map((id) => this.lively(id)))))[0] ?? null;
   }
+
+  /** While somebody is around who chats, a fight between two residents is for the second camera. */
+  private isForMain(b: BrawlStatus) { return !this.chatting || b.ids.some((id) => this.feed.people[id].chat); }
 
   private brawlMovedOn({ shot, age }: Operator, which: number): boolean {
     const b = this.status.brawls.find((o) => o.id === shot!.brawl);
     if (!b || !this.brawlToFilm(which)) return true;
     if (b.phase === 'over') return shot!.kind !== 'brawl-over' && this.feed.time - b.phaseAt > LAST_PUNCH;
     if (b.phase === 'fight' && shot!.kind === 'brawl-intro') return true;
-    return age >= shot!.seconds && b.phase === 'fight';
+    // The last punch is about to land.
+    const next = this.feed.ahead?.status?.brawls.find((o) => o.id === b.id);
+    return age >= shot!.seconds && b.phase === 'fight' && next?.phase !== 'over';
+  }
+
+  /** Two people who will be at each other's throats in a few seconds. */
+  private get brewing(): BrawlStatus | null {
+    if (this.covering || this.status.brawls.length) return null;
+    return this.feed.ahead?.status?.brawls.find((b) => b.ids.every((id) => this.feed.people[id]?.visible) && this.areTogether(b.ids) && this.isForMain(b)) ?? null;
+  }
+
+  private areTogether(ids: readonly number[]) { const [a, b] = ids.map((id) => this.feed.people[id]); return !b || Math.hypot(a.x - b.x, a.z - b.z) < TOGETHER; }
+
+  private brewingShot(op: Operator, b: BrawlStatus): Shot | null {
+    const shot = this.personShot(op, [...b.ids], () => sentence(this.feed.people[b.ids[0]]), 92);
+    return shot && { ...shot, kind: 'brewing', seconds: this.feed.ahead!.lead + 1 };
   }
 
   private brawlShot(which: number, b: BrawlStatus): Shot {
@@ -1108,11 +1233,12 @@ export class Director {
     const pair = shot!.subjects.map((id) => this.feed.people[id]);
     if (pair.some((p) => p.pose === 'down')) return shot!.kind === 'duel' && pair.length === 2 && Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 6;
     const taken = this.takenFrom(which);
-    const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
-    const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
+    const stories = this.battles(spots).sort((a, b) => b.worth - a.worth);
+    const best = stories.find(({ s }) => !s.subjects.some((id) => taken.includes(id)));
+    const mine = stories.find(({ s }) => s.subjects.includes(shot!.subjects[0]));
     // These two are filmed in a way that only suits what they were doing.
-    if ((shot!.story === 'shoot' || shot!.story === 'chase' || shot!.story === 'close-call') && mine?.kind !== shot!.story) return true;
-    return !!best && best.score > (mine?.score ?? 0) + BETTER;
+    if ((shot!.story === 'shoot' || shot!.story === 'chase' || shot!.story === 'close-call') && mine?.s.kind !== shot!.story) return true;
+    return !!best && !this.isAboutTo({ shot } as Operator) && best.worth > (mine?.worth ?? 0) + BETTER;
   }
 
   private fightShot(op: Operator, which: number): Shot | null {
@@ -1141,11 +1267,11 @@ export class Director {
       if (left > FEW && !(cup && cup.rings <= 4) && this.sinceWide >= (this.grounds.cliffs ? 3 : BETWEEN_WIDE) + Math.floor(random() * 2)) return this.islandShot(op);
     }
     const taken = this.takenFrom(which);
-    const ranked = spots
-      .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
+    const ranked = this.battles(spots)
+      .filter(({ s }) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
       // The second camera likes the quiet ones: someone in a bush, someone running for a crate.
       // Neither of them likes the same thing twice in a row.
-      .map((s) => ({ s, worth: s.score * (which === ALT && s.kind === 'duel' ? 0.6 : 1) - (s.kind === op.shot?.story ? 16 : 0) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + random() * 10 }))
+      .map(({ s, worth }) => ({ s, worth: worth * (which === ALT && s.kind === 'duel' ? 0.6 : 1) - (s.kind === op.shot?.story ? 16 : 0) + this.turn(s.subjects) + random() * 8 }))
       .sort((a, b) => b.worth - a.worth);
     // Nothing much is going on yet, so there is time for the land.
     if (which === MAIN && this.grounds.cliffs && left > 12 && !op.shot?.wide && (ranked[0]?.s.score ?? 0) < 44 && random() < 0.4) return this.islandShot(op);
@@ -1154,6 +1280,11 @@ export class Director {
       if (shot) return { ...shot, story: s.kind };
     }
     return which === MAIN ? this.islandShot(op) : null;
+  }
+
+  /** What goes on in a battle. Two who are about to fight have to be close to each other already, or they don't fit in one picture. */
+  private battles(spots: readonly Spot[]) {
+    return this.stories(spots, this.fightAhead?.spots).filter(({ s }) => spots.includes(s) || this.areTogether(s.subjects));
   }
 
   /** Once in every battle, the last two get an introduction, and the camera stays for the whole of their fight. */
@@ -1246,23 +1377,43 @@ export class Director {
       && (score >= CLIMAX || (quiet && now - this.heard.get(title.text)! < STILL_NEWS)) && subjects.every((id) => this.feed.people[id].visible));
   }
 
-  private playMovedOn({ shot, age }: Operator, which: number): boolean {
+  /** What goes on in a game, and its chatters, whom the game may not have thought of: those to whom something is about to happen, and a few more who just do what everybody does. */
+  private plays(game: GameStatus): { s: GameSpot; worth: number }[] {
+    const stories = this.stories(game.spots, this.gameAhead?.spots), told = new Set(stories.map(({ s }) => s.subjects[0]));
+    const mine: { s: GameSpot; worth: number }[] = [];
+    for (const p of this.feed.people) {
+      if (!p.chat || !p.inEvent || !p.visible || told.has(p.id) || p.pose === 'cheer' || this.lively(p.id) < IS_CHATTING) continue;
+      // Whoever lies there already is out of it for now.
+      if ((this.deeds.get(p.id)?.in ?? 1) < IN_TIME) continue;
+      mine.push({ s: { kind: 'chatter', subjects: [p.id], score: CHATTER_BUSY, caption: '' }, worth: CHATTER_BUSY + this.tension([p.id]) });
+    }
+    return [...stories, ...mine.sort((a, b) => b.worth + this.turn(b.s.subjects) - a.worth - this.turn(a.s.subjects)).slice(0, 3)];
+  }
+
+  private playMovedOn(op: Operator, which: number): boolean {
+    const { shot, age } = op;
+    // They are in the picture already, because the camera saw it coming.
+    if (which === MAIN && !shot!.wide && shot!.story && shot!.story === this.news?.kind) this.announce(op, shot!.subjects);
     if (which === MAIN && this.news && (age > JUST_BEGUN || shot!.wide)) return true;
     // Give a title time to be read.
-    if (shot!.wide || shot!.title || age < SHORTEST) return false;
-    const taken = this.takenFrom(which), { spots } = this.play!;
-    const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
-    const mine = spots.filter((s) => s.subjects.includes(shot!.subjects[0])).reduce((a, s) => Math.max(a, s.score), 0);
-    return !!best && best.score > mine + BETTER;
+    if (shot!.title || age < SHORTEST) return false;
+    const taken = this.takenFrom(which), stories = this.plays(this.play!);
+    const best = stories.filter(({ s }) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, this.feed.people[id]))).reduce((a, { worth }) => Math.max(a, worth), 0);
+    // Everybody together is a picture to stay with, for anything but the best.
+    if (shot!.wide) return which === MAIN && !!this.feed.ahead && !this.camera?.holds && age > TAKE_IT_IN - 1 && best >= CANT_MISS;
+    if (this.isAboutTo(op)) return false;
+    const mine = stories.filter(({ s }) => s.subjects.includes(shot!.subjects[0])).reduce((a, { worth }) => Math.max(a, worth), 0);
+    return best > mine + BETTER;
   }
 
   /** One of the spots that the game has reported. */
   private spotShot(op: Operator, which: number, s: GameSpot): Shot | null {
-    const { people } = this.feed;
+    const { people } = this.feed, coming = !this.play?.spots.some((o) => o.subjects[0] === s.subjects[0] && o.kind === s.kind);
     const caption = () => {
       const now = this.status.game?.spots.find((o) => o.subjects[0] === s.subjects[0] && o.kind === s.kind);
       const first = people[s.subjects[0]];
-      return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
+      // Nobody gives away what is about to happen.
+      return now?.caption ?? (this.ops[which].age < 2.5 && !coming && s.caption ? s.caption : sentence(first));
     };
     this.lookNear(people[s.subjects[0]]);
     const rig = this.camera?.spot?.(s, this.play!, this.around);
@@ -1288,14 +1439,15 @@ export class Director {
       const shot = holds ? wide(news) : film(news) ?? wide();
       if (shot) return { ...shot, title: news.title, titleFor: readingTime(news.title!) + 1, seconds: Math.max(shot.seconds, 7) };
     }
-    if (holds || (which === MAIN && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
+    const taken = this.takenFrom(which);
+    const stories = this.plays(game).filter(({ s }) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])));
+    const cantMiss = this.sinceWide <= BETWEEN_WIDE + 1 && stories.some(({ worth }) => worth >= CANT_MISS);
+    if (holds || (which === MAIN && !cantMiss && this.sinceWide >= BETWEEN_WIDE + Math.floor(random() * 2))) {
       const shot = wide();
       if (shot) return shot;
     }
-    const taken = this.takenFrom(which);
-    const ranked = game.spots
-      .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
-      .map((s) => ({ s, worth: s.score - (s.kind === op.shot?.story ? 14 : 0) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + (people[s.subjects[0]].player ? 8 : 0) + random() * 10 }))
+    const ranked = stories
+      .map(({ s, worth }) => ({ s, worth: worth - (s.kind === op.shot?.story ? 14 : 0) + this.turn(s.subjects) + random() * 6 }))
       .sort((a, b) => b.worth - a.worth);
     for (const { s } of ranked.slice(0, 5)) {
       const shot = film(s);
@@ -1560,12 +1712,15 @@ export class Director {
   /** Goes up with every cut on the main camera. */
   get shotNumber() { return this.ops[MAIN].number; }
 
-  /** In a fight, whoever walks between the camera and the fighters isn't drawn in that picture. */
+  /** In a fight, whoever walks between the camera and the fighters isn't drawn in that picture. In other shots, that is whoever stands right at the lens. */
   clearing(which: 'main' | 'alt'): Clearing { return this.clearingOf(this.ops[which === 'main' ? MAIN : ALT]); }
   private clearingOf({ shot, camera }: Operator): Clearing {
-    if (!shot || !shot.subjects.length || (shot.brawl === undefined && !(this.fight && this.feed.people[shot.subjects[0]].inEvent))) return NO_CLEARING;
+    if (!shot || !shot.subjects.length) return NO_CLEARING;
+    const people = shot.subjects.map((id) => this.feed.people[id]), [first] = people;
+    // Whoever sits beside somebody on a ride or a ship belongs in the picture.
+    if (shot.brawl === undefined && !(this.fight && first.inEvent)) return first.seat || first.carried || first.stall || first.aboard !== null ? NO_CLEARING : clearingAtLens(camera, people);
     // The ring round a street fight is open towards the camera, so whoever is in front of it is only passing by.
-    return clearingRound(camera, shot.subjects.map((id) => this.feed.people[id]), shot.brawl === undefined ? 0 : 0.6);
+    return clearingRound(camera, people, shot.brawl === undefined ? 0 : 0.6);
   }
 
   onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }

@@ -64,7 +64,7 @@ describe.each(['walk', 'beam'] as const)('a game that sends people home by %s', 
     say(sim, 'Dan', 'birth');
     say(sim, 'Dan', 'chairs');
     const { entered } = sim.games;
-    sim.tick(5);
+    sim.tick(EVENT_TIMING.forgives);
     say(sim, 'Eve', 'birth');
     say(sim, 'Eve', 'chairs');
     expect(sim.games.entered).toBe(entered);
@@ -74,7 +74,7 @@ describe.each(['walk', 'beam'] as const)('a game that sends people home by %s', 
     // An order during the game waits until it is over.
     say(sim, 'Ada', 'mine');
     expect(ada.game?.task).toBe('playing');
-    sim.tick(27);
+    sim.tick(32 - EVENT_TIMING.forgives);
     expect(heard).toHaveLength(1);
     expect(sim.takeMoments().filter((m) => m.kind === 'winner')).toHaveLength(1);
     sim.tick(WON_FOR + 8);
