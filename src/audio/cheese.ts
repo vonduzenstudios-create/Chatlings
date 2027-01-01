@@ -36,7 +36,7 @@ export class CheeseSounds {
 
     const wheel = wheelAt(facts.legs, time), place = wheelInWorld(wheel);
     const { level, pan } = town.heard(scene, place, 24);
-    const rolling = wheel.air > 0.05 ? 0 : wheel.kind === 'roll' ? Math.min(1, wheel.speed / 14) : wheel.kind === 'spin' ? 0.45 : 0;
+    const rolling = wheel.air > 0.05 ? 0 : wheel.kind === 'roll' ? Math.min(1, Math.hypot(wheel.speed, wheel.across) / 12) : 0;
     town.loop('wheel', 0.75 * level * rolling, pan, 0.7 + 0.6 * Math.min(1, wheel.speed / 20));
     if (wheel.air > 0.05) this.leapt = Math.max(this.leapt, wheel.air);
     else if (this.leapt) {

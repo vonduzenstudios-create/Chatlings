@@ -1,19 +1,24 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../../shared';
 import { LET_GO, type CheeseFacts } from '../../games/cheese/cheeseRoll';
-import { wheelAt, wheelInWorld } from '../../games/cheese/wheel';
+import { wheelAt } from '../../games/cheese/wheel';
 import type { GameStatus } from '../../games/game';
-import { HILL, hillAt, onHill, SNAP, SPANS, TRAP } from '../../sim/cheeseHill';
+import { byHill, HILL, hillAt, onHill, SNAP, SPANS, TRAP } from '../../sim/cheeseHill';
 import { sheet } from '../../sim/atlas';
 import { aboveGround, latest, type Rig, type Surroundings } from '../rigs';
+import { frameAll } from '../framing';
 import { Dolly, Level, overHeads } from '../steady';
 import type { GameCamera } from './index';
 import { inLine, keepUp, type Way } from './line';
 
 /**
  * How the cheese roll is filmed. All of Cheese Mountain first, then up the run and through its arches to the crowd in the castle
- * gate, face to face with the cheese, and then mostly from further down the hill, so that whoever leads runs at the camera with
- * everybody else behind them. When it is won, the mousetrap goes off.
+ * gate, and face to face with the cheese. When it is won, the mousetrap goes off.
+ *
+ * The race itself is filmed the way the real one at Cooper's Hill is: wide, with the cheese in front and everybody tumbling after it
+ * in one picture. From the bottom of the hill with a long lens, from the top over their backs, from the side, from a drone that backs
+ * away down the hill, and from the finish. Every one of these zooms so that the cheese and the field fit (`Field`). Falls and faces
+ * are for the small camera.
  *
  * The run is open up to 13 m from its middle. Beyond that stand lamps, the legs of the arches, and the stands.
  */
@@ -21,7 +26,6 @@ import { inLine, keepUp, type Way } from './line';
 const at = (s: number, u: number, up: number): Vec3 => { const p = onHill(s, u); return { x: p.x, y: p.y + up, z: p.z }; };
 const set = (out: THREE.Vector3, v: Vec3) => out.set(v.x, v.y, v.z);
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
-const softly = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const factsOf = (g: GameStatus) => g.facts as CheeseFacts;
 
@@ -92,59 +96,145 @@ function atTheLine(s: Surroundings, ids: number[]): Rig {
   };
 }
 
-/** The front of the race and the hill behind it, or from behind, with the valley ahead. */
-function helicopter(g: GameStatus, s: Surroundings, behind: boolean): Rig {
-  const place = firstOf(g, s), way = new Dolly(place(), 1, 60);
+/** The cheese and everybody after it, as the wide shots frame them. All of it moves evenly, however much they stumble. */
+class Field {
+  front: number; back: number; wheel: number;
+  private ways: [Dolly, Dolly, Dolly];
+  private side: Level;
+
+  constructor(private g: GameStatus, private s: Surroundings) {
+    const { lead, back, wheel } = this.now();
+    [this.front, this.back, this.wheel] = [lead, back, wheel.s];
+    this.ways = [new Dolly(lead, 1, 60), new Dolly(back, 1.6, 60), new Dolly(wheel.s, 0.7, 60)];
+    this.side = new Level(wheel.u, 0.8);
+  }
+
+  private now() {
+    const { lead, pack, legs } = factsOf(latest(this.g, this.s)), wheel = wheelAt(legs, this.s.time());
+    return { lead: Math.min(HILL.finish + 4, lead), back: Math.max(pack, lead - LONGEST), wheel };
+  }
+
+  /** Call this once for every picture. Gives back the points that belong in it. */
+  move(dt: number): Vec3[] {
+    const { lead, back, wheel } = this.now(), { ways: [a, b, c] } = this;
+    [this.front, this.back, this.wheel] = [a.to(lead, dt), b.to(back, dt), c.to(wheel.s, dt)];
+    const u = this.side.to(wheel.u, dt), points = [at(this.wheel, u, 3), at(this.wheel, u, 0)];
+    for (const k of [-1, 1]) points.push(at(this.front + 1, k * HALF, 1.8), at(this.back, k * HALF, 1.8), at(this.back, k * HALF, 0));
+    return points;
+  }
+
+  /** The middle of it all. */
+  get middle() { return (Math.max(this.front, this.wheel) + this.back) / 2; }
+}
+/** Nobody further behind the first than this has to be in the picture, and this far to either side of the middle is enough. */
+const LONGEST = 48, HALF = 7;
+
+/** From the foot of the hill with a long lens, as everybody films it who has come to Cooper's Hill. It stands still, and only turns and zooms. */
+function fromBelow(g: GameStatus, s: Surroundings): Rig {
+  // Just above the upper arch at first, or that hides the gate.
+  const field = new Field(g, s), eye = field.front < 20 ? SPANS[0].s - 6 : Math.min(HILL.end - 4, field.front + 74), side = s.random() < 0.5 ? -4.5 : 3.5;
   return {
     move(t, dt, out) {
-      const lead = way.to(place(), dt);
-      if (behind) {
-        set(out.eye, at(Math.max(-24, lead - 24), -5 + t * 0.4, 11));
-        set(out.at, at(lead + 9, 0, 0));
-        out.fov = 52;
-      } else {
-        set(out.eye, at(Math.min(HILL.end - 4, lead + 19), -9 + t * 0.7, 6.5));
-        set(out.at, at(lead - 9, 1, 0.5));
-        out.fov = 50;
-      }
+      set(out.eye, at(eye, side, 9.5 + t * 0.12));
+      frameAll(out, field.move(dt), { least: 27, most: 62 });
     },
   };
 }
 
-/** From behind, through the lower arch into the bowl, with the mousetrap at the end of it. The way below that arch is too steep to see anybody coming from there. */
-function intoTheBowl(gate: number): Rig {
-  return {
-    move(t, _dt, out) {
-      set(out.eye, at(gate - 25 + t * 1.3, -4 + t * 0.3, 8.5 - t * 0.2));
-      set(out.at, at(gate + 28, 0, 5));
-      out.fov = 50;
-    },
-  };
-}
-
-/** Stands below the upper arch, and lets the whole race come through. */
-function through(g: GameStatus, s: Surroundings, gate: number, below: number): Rig {
-  const most = gate + below * 0.35, now = () => Math.min(most, firstOf(g, s)()), way = new Dolly(now(), 1);
+/** From the edge at the top, over the backs of everybody who throws themselves down there, with the valley below. */
+function fromTheTop(g: GameStatus, s: Surroundings): Rig {
+  const field = new Field(g, s);
   return {
     move(t, dt, out) {
-      const look = Math.min(most, way.to(now(), dt));
-      set(out.eye, at(gate + below - t * 0.5, -7.5 + t * 0.35, 3.2 + t * 0.25));
-      set(out.at, at(look, 0.5, 5.5));
-      out.fov = 54;
+      // In front of the gate, or its sign is in the way.
+      set(out.eye, at(3.5 + t * 0.4, -5 + t * 0.3, 13 + t * 0.15));
+      frameAll(out, field.move(dt), { least: 40, most: 60 });
     },
   };
 }
 
-/** From high up in front of the mousetrap, with a stand on either side and the way they come down in the middle. */
-function bowl(): Rig {
+/** Along a cable on the open side, a little above the race: the cheese on one side of the picture, the field behind it, and the mountain as the wall. */
+function fromTheSide(g: GameStatus, s: Surroundings): Rig {
+  // Up there the express runs along the run, so the camera stays on this side of it. Further down it is far overhead.
+  const field = new Field(g, s), away = field.front > 60 ? 42 : 25.5;
   return {
-    move(t, _dt, out) {
-      set(out.eye, at(HILL.end - 4.5, -7 + t * 0.6, 12.5 - t * 0.35));
-      set(out.at, at(HILL.finish - 20, 0, 1.5));
-      out.fov = 58;
+    move(t, dt, out) {
+      const points = field.move(dt), mid = field.middle, p = byHill(mid + 4, t * 0.2 - away);
+      out.eye.set(p.x, onHill(mid, 0).y + (away > 30 ? 14.5 : 10.5), p.z);
+      aboveGround(out.eye, 3);
+      frameAll(out, points, { least: 40, most: 66 });
     },
   };
 }
+
+/** A drone that backs away down the hill in front of everybody, low enough to go through the arches. */
+function drone(g: GameStatus, s: Surroundings): Rig {
+  const field = new Field(g, s), side = s.random() < 0.5 ? -1 : 1, away = new Dolly(0, 1.5, 60);
+  let first = true;
+  return {
+    move(t, dt, out) {
+      const points = field.move(dt), goal = Math.max(field.front + 24, field.wheel + 13);
+      if (first) away.at = goal;
+      first = false;
+      set(out.eye, at(Math.min(HILL.end - 4, away.to(goal, dt)), side * (5 - t * 0.35), 10.5));
+      frameAll(out, points, { least: 42, most: 64 });
+    },
+  };
+}
+
+/** The same from behind: after the whole field, with the cheese getting away at the far end of it. */
+function after(g: GameStatus, s: Surroundings): Rig {
+  const field = new Field(g, s), side = s.random() < 0.5 ? -1 : 1;
+  return {
+    move(t, dt, out) {
+      const points = field.move(dt);
+      set(out.eye, at(Math.max(-12, field.back - 13), side * (4 - t * 0.3), 7.5));
+      frameAll(out, points, { least: 42, most: 62 });
+    },
+  };
+}
+
+/** From high up in front of the mousetrap, with a stand on either side, and the cheese and everybody after it coming down in the middle. */
+function bowl(g: GameStatus, s: Surroundings): Rig {
+  const field = new Field(g, s);
+  return {
+    move(t, dt, out) {
+      set(out.eye, at(HILL.end - 4.5, -7 + t * 0.6, 12.5 - t * 0.2));
+      frameAll(out, field.move(dt), { least: 31, most: 62 });
+    },
+  };
+}
+
+/** The end of it, from the corner of the field, where the sign of the gate hides nobody: whoever can still win comes down at the line, in one picture with the gate and what they are after. */
+export function finish(g: GameStatus, s: Surroundings): Rig {
+  const field = new Field(g, s);
+  return {
+    move(t, dt, out) {
+      const [cheese, foot] = field.move(dt), points = [cheese, foot];
+      for (const k of [-1, 1]) points.push(at(field.front + 1, k * 5, 1.8), at(field.front - 13, k * 5, 2.2), at(HILL.finish, k * HILL.gate, 0));
+      set(out.eye, at(HILL.end - 7, -14.5 + t * 0.2, 7.5));
+      frameAll(out, points, { least: 34, most: 62, room: 1.1 });
+    },
+  };
+}
+
+type WideShot = 'below' | 'top' | 'side' | 'drone' | 'after' | 'bowl' | 'finish';
+export const WIDE: Record<WideShot, (g: GameStatus, s: Surroundings) => Rig> = { below: fromBelow, top: fromTheTop, side: fromTheSide, drone, after, bowl, finish };
+/**
+ * Which of them may come next, by how far down the first is, and how likely. The arches, the gate and the ledges decide that:
+ * each of them hides the race from some places for a while.
+ */
+export const NEXT: [until: number, chances: Partial<Record<WideShot, number>>][] = [
+  [20, { side: 1 }],
+  [34, { top: 3, side: 2 }],
+  [50, { below: 3, top: 1, after: 1 }],
+  [84, { drone: 3, after: 2 }],
+  [98, { side: 3, drone: 2, after: 1 }],
+  [110, { drone: 2, after: 1 }],
+  [148, { bowl: 2, drone: 1 }],
+  [Infinity, { finish: 1 }],
+];
+let lastWide: WideShot | null = null;
 
 /** The trap part of the show: from so long after the win, for so long. */
 const TRAP_SHOT = { from: 0.75, until: SNAP.after + 2.3 };
@@ -246,28 +336,26 @@ export const cheeseCamera: GameCamera = {
         },
       };
     }
-    let look: THREE.Vector3 | null = null;
+    const from = fromBelow(g, s);
+    lastWide = 'below';
     return {
       place: HILL.name, caption: () => 'After that cheese!', title: () => (s.time() < letGo + 1.4 ? { text: 'Go, cheese, go!', note: 'It gets a head start' } : { text: 'After it!', note: 'First to the bottom wins' }),
-      rig: {
-        // The cheese goes past, and then everybody else comes over the edge.
-        move(t, dt, out) {
-          const wheel = wheelInWorld(wheelAt(factsOf(g).legs, s.time()));
-          set(out.eye, at(17, -7.5, 4));
-          const crowd = at(Math.max(-2, (t - 1.8) * 3.2 - 2), 0, 1.9), k = ease((t - 1.5) / 0.9);
-          const x = mix(wheel.x, crowd.x, k), y = mix(wheel.y, crowd.y, k), z = mix(wheel.z, crowd.z, k);
-          look = look ? look.lerp(new THREE.Vector3(x, y, z), softly(dt, 0.3)) : new THREE.Vector3(x, y, z);
-          out.at.copy(look);
-          out.fov = 62;
-        },
-      },
+      // The cheese comes over the edge, and then everybody else.
+      rig: from,
     };
   },
 
-  wide(g, s) {
-    const { lead } = factsOf(g), arch = SPANS.find((o) => o.s - lead > 6 && o.s - lead < 32);
+  // Everybody and the cheese in one picture, from beginning to end.
+  holds: true,
+
+  wide(g, s, news) {
+    const { lead } = factsOf(g), chances = Object.entries(NEXT.find(([until]) => lead < until)![1]) as [WideShot, number][];
+    const open = chances.length > 1 ? chances.filter(([id]) => id !== lastWide) : chances;
+    let luck = s.random() * open.reduce((sum, [, n]) => sum + n, 0);
+    // The cheese comes after them: that has to be seen from in front.
+    const id = (lastWide = news?.kind === 'chased' ? 'drone' : news?.kind === 'sprint' ? 'finish' : (open.find(([, n]) => (luck -= n) < 0) ?? open[0])[0]);
     return {
-      rig: arch && s.random() < 0.75 ? (arch === SPANS[0] ? through(g, s, arch.s, 21) : intoTheBowl(arch.s)) : lead > HILL.finish - 34 ? bowl() : helicopter(g, s, s.random() < 0.4), seconds: 6 + s.random() * 1.5, place: HILL.name, tagRange: 60,
+      rig: WIDE[id](g, s), seconds: 8 + s.random() * 1.5, place: HILL.name, tagRange: 60,
       caption: (now) => {
         const [first] = factsOf(now).front;
         const { name } = s.people[first], left = Math.round(HILL.finish - factsOf(now).lead);
