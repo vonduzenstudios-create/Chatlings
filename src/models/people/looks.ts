@@ -29,9 +29,9 @@ export const BODIES: Record<'curvy' | 'straight' | 'broad' | 'pot-belly' | 'pear
   straight: {},
   broad: { shoulder: 1.22, hip: 0.95, arm: 1.1 },
   'pot-belly': { shoulder: 0.9, waist: 1.2, hip: 0.95, belly: 0.75, arm: 0.85, leg: 0.8 },
-  pear: { shoulder: 0.76, waist: 0.98, hip: 1.6, leg: 1.4, rear: 0.5, arm: 0.85, head: 0.95 },
+  pear: { shoulder: 0.84, waist: 1.02, hip: 1.28, leg: 1.22, rear: 0.22, arm: 0.9, head: 0.97 },
   gorilla: { legs: 0.72, upper: 1.16, shoulder: 1.75, waist: 1.2, hip: 0.86, arm: 1.75, leg: 0.8, head: 0.9 },
-  'all-legs': { legs: 1.45, upper: 0.8, shoulder: 0.85, waist: 0.82, hip: 0.86, leg: 0.85, arm: 0.85 },
+  'all-legs': { legs: 1.42, upper: 0.86, shoulder: 0.9, waist: 0.88, hip: 0.92, leg: 0.96, arm: 0.94 },
   'no-legs': { legs: 0.5, upper: 1.2, shoulder: 1.1, waist: 1.12, hip: 1.1 },
 };
 /** How much of somebody there is. */
@@ -41,17 +41,17 @@ export const BUILDS = sizes({
   medium: { shoulder: 1, waist: 1, hip: 1, arm: 1, leg: 1, belly: 0, rear: 0 },
   sturdy: { shoulder: 1.14, waist: 1.16, hip: 1.12, arm: 1.16, leg: 1.12, belly: 0.05, rear: 0 },
   round: { shoulder: 1.2, waist: 1.42, hip: 1.32, arm: 1.22, leg: 1.22, belly: 0.3, rear: 0.1 },
-  enormous: { shoulder: 1.42, waist: 2.05, hip: 1.8, arm: 1.5, leg: 1.55, belly: 0.55, rear: 0.3 },
+  enormous: { shoulder: 1.42, waist: 2.25, hip: 1.85, arm: 1.5, leg: 1.55, belly: 0.55, rear: 0.3 },
 });
 /** Short people have short legs and a large head; tall ones are mostly legs. An ordinary person is 1.7 metres tall. */
 export const HEIGHTS = sizes({
-  tiny: { legs: 0.42, upper: 0.62, head: 0.92, wide: 0.74, foot: 0.74 },
+  tiny: { legs: 0.45, upper: 0.68, head: 0.92, wide: 0.74, foot: 0.74 },
   small: { legs: 0.68, upper: 0.84, head: 0.96, wide: 0.9, foot: 0.88 },
   short: { legs: 0.86, upper: 0.93, head: 0.98, wide: 0.96, foot: 0.95 },
   average: { legs: 1, upper: 1, head: 1, wide: 1, foot: 1 },
   tall: { legs: 1.16, upper: 1.05, head: 1, wide: 1.02, foot: 1.04 },
   towering: { legs: 1.42, upper: 1.13, head: 1, wide: 1.05, foot: 1.12 },
-  giant: { legs: 1.85, upper: 1.26, head: 1.02, wide: 1.13, foot: 1.28 },
+  giant: { legs: 1.7, upper: 1.24, head: 1.03, wide: 1.15, foot: 1.26 },
 });
 
 /** What each part of a look can be set to. */

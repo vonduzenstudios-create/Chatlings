@@ -22,14 +22,20 @@ export interface Physique {
 
 export const ORDINARY: Physique = { legs: 1, upper: 1, head: 1, arm: 1, leg: 1, foot: 1, shoulder: 1, waist: 1, hip: 1, belly: 0, rear: 0 };
 
+/** Leaves a number alone up to `from` and squeezes what is over it, so that it never gets past `most`. */
+const soft = (v: number, from: number, most: number) => (v <= from ? v : from + (most - from) * (1 - Math.exp(-(v - from) / (most - from))));
+
+/** Height, build and shape are multiplied, but two extremes together don't add up to a caricature that no longer looks like a body. */
 export function physiqueOf({ height, build, body }: Pick<Appearance, 'height' | 'build' | 'body'>): Physique {
   const h = HEIGHTS[height as keyof typeof HEIGHTS] ?? HEIGHTS.average, b = BUILDS[build as keyof typeof BUILDS] ?? BUILDS.medium, s = BODIES[body as keyof typeof BODIES] ?? BODIES.straight;
-  const legs = h.legs * (s.legs ?? 1), upper = h.upper * (s.upper ?? 1);
+  const legs = Math.max(0.3, soft(h.legs * (s.legs ?? 1), 1.4, 1.85)), upper = h.upper * (s.upper ?? 1);
+  // How wide somebody gets goes by how tall their trunk is.
+  const wide = (v: number, from: number, most: number) => upper * soft((h.wide * v) / upper, from, most);
   return {
     legs, upper, head: h.head * (s.head ?? 1),
     arm: h.wide * b.arm * (s.arm ?? 1), leg: h.wide * b.leg * (s.leg ?? 1), foot: h.foot * (s.foot ?? 1) * (0.8 + 0.2 * b.leg),
-    shoulder: h.wide * b.shoulder * (s.shoulder ?? 1), waist: h.wide * b.waist * (s.waist ?? 1), hip: h.wide * b.hip * (s.hip ?? 1),
-    belly: h.wide * (b.belly + (s.belly ?? 0)), rear: h.wide * (b.rear + (s.rear ?? 0)),
+    shoulder: wide(b.shoulder * (s.shoulder ?? 1), 1.6, 2.3), waist: wide(b.waist * (s.waist ?? 1), 1.4, 2.05), hip: wide(b.hip * (s.hip ?? 1), 1.35, 1.9),
+    belly: wide(b.belly + (s.belly ?? 0), 0.5, 0.85), rear: wide(b.rear + (s.rear ?? 0), 0.2, 0.45),
   };
 }
 

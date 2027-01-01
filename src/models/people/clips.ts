@@ -3,7 +3,7 @@ import { SNEAK, STATUES } from '../catalogue';
 import { clamp, type ClipInfo, cos, type Key, key, sin, soft, TAU } from './clipKit';
 import { FIGHTING } from './fighting';
 import { BOWL, ROD_TILT } from './held';
-import { B, BONES, HIP_Y, Pose, Solver } from './rig';
+import { B, BONES, DECK_Y, HIP_Y, Pose, Solver } from './rig';
 
 /** On a skateboard, sideways, with the left foot in front and the eyes on the way ahead. `down` is how deep the knees are, `sway` how far they lean over the edge. */
 function onBoard(p: Pose, down: number, sway = 0) {
@@ -20,8 +20,6 @@ function onBoard(p: Pose, down: number, sway = 0) {
 }
 /** Heights of a seat, of water somebody swims in, and of ice they hang on. */
 const SEAT = 0.45, WATER = 1.15, EDGE = 1.25;
-/** Height of the top of a skateboard. */
-const DECK_Y = 0.15;
 /** In the air, sideways, with the board held to the feet by nothing but hope. */
 function tucked(p: Pose, forward: number, bend: number, out: number) {
   p.hips.y = -1.3;
@@ -342,7 +340,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   sleep: {
-    seconds: 4, mood: 'calm', empty: true,
+    seconds: 4, keeps: 'ground', mood: 'calm', empty: true,
     pose(p, u) {
       // Flat on the back, head towards -z.
       const b = sin(u);
@@ -863,7 +861,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   skate: {
-    seconds: 2.4, mood: 'happy',
+    seconds: 2.4, keeps: DECK_Y, mood: 'happy',
     pose(p, u) {
       const b = sin(u), c = sin(u, 1, 0.25);
       onBoard(p, 0.12 + 0.025 * b, 0.05 * c);
@@ -874,7 +872,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-low': {
-    seconds: 1.4, mood: 'joy',
+    seconds: 1.4, keeps: DECK_Y, mood: 'joy',
     pose(p, u) {
       const b = sin(u);
       onBoard(p, 0.25 + 0.02 * b, 0.04 * sin(u, 1, 0.25));
@@ -884,7 +882,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-cool': {
-    seconds: 3, mood: 'calm',
+    seconds: 3, keeps: DECK_Y, mood: 'calm',
     pose(p, u) {
       const b = sin(u);
       onBoard(p, 0.05 + 0.012 * b, 0.035 * b);
@@ -896,7 +894,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-wobble': {
-    seconds: 0.9, mood: 'gasp', empty: true,
+    seconds: 0.9, keeps: DECK_Y, mood: 'gasp', empty: true,
     pose(p, u) {
       const side = sin(u), late = sin(u, 1, -0.12);
       onBoard(p, 0.14 + 0.05 * sin(u, 2), 0.24 * side);
@@ -912,7 +910,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-grab': {
-    seconds: 1.2, mood: 'joy', empty: true,
+    seconds: 1.2, keeps: DECK_Y, mood: 'joy', empty: true,
     pose(p, u) {
       const b = sin(u);
       tucked(p, 1.25, 2.25, 0.28);
@@ -924,7 +922,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-spread': {
-    seconds: 1.2, mood: 'joy', empty: true,
+    seconds: 1.2, keeps: DECK_Y, mood: 'joy', empty: true,
     pose(p, u) {
       const b = sin(u);
       p.hips.y = -1.35;
@@ -939,7 +937,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-kick': {
-    seconds: 0.55, mood: 'gasp', empty: true,
+    seconds: 0.55, keeps: DECK_Y, mood: 'gasp', empty: true,
     pose(p, u) {
       tucked(p, 1.3, 2.3, 0.3);
       p.chest.set(0.35);
@@ -950,7 +948,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-flip': {
-    seconds: 2.6, once: true, mood: 'wail', empty: true,
+    seconds: 2.6, keeps: DECK_Y, once: true, mood: 'wail', empty: true,
     pose(p, u) {
       const a = key(u, [[0, 0], [0.12, 0.35, 'slow'], [0.9, 5.85 * 2 + 0.6, 'line'], [1, TAU * 2, 'fast']]), tuck = key(u, [[0, 0.5], [0.15, 1], [0.85, 1], [1, 0.4]]), middle = 0.55;
       tucked(p, 1.35 * tuck, 2.35 * tuck, 0.28);
@@ -964,7 +962,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'skate-sofa': {
-    seconds: 2, mood: 'calm', empty: true,
+    seconds: 2, keeps: DECK_Y, mood: 'calm', empty: true,
     pose(p, u) {
       const b = sin(u);
       // Down on one side, one hand under the head, one leg up, as if there was all the time in the world.
@@ -1001,7 +999,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   slide: {
-    seconds: 0.6, mood: 'wail', empty: true,
+    seconds: 0.6, keeps: 'ground', mood: 'wail', empty: true,
     pose(p, u) {
       const bump = Math.max(0, sin(u, 2)), kick = sin(u, 2);
       p.root.x = Math.PI / 2 - 0.06 + 0.03 * sin(u, 2, 0.2);
@@ -1142,7 +1140,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   slump: {
-    seconds: 4, mood: 'sad', empty: true,
+    seconds: 4, keeps: 'ground', mood: 'sad', empty: true,
     pose(p, u, t) {
       const b = sin(u, 2);
       onTheSeat(p);
@@ -1155,7 +1153,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   lob: {
-    seconds: 0.95, once: true, mood: 'angry', empty: true,
+    seconds: 0.95, keeps: 'ground', once: true, mood: 'angry', empty: true,
     pose(p, _u, t) {
       // Over the head, and it leaves the hand at 0.42 s.
       const back = key(t, [[0, 0], [0.24, 1], [0.3, 1], [0.4, 0, 'slow'], [0.95, 0]]), out = key(t, [[0.28, 0], [0.42, 1, 'slow'], [0.55, 1.1], [0.95, 0]]);
@@ -1264,7 +1262,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
   skid: { seconds: 0.8, keeps: 'hands', mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, -1) },
   'skid-left': { seconds: 0.8, keeps: 'hands', mood: 'wail', empty: true, pose: (p, u) => skidding(p, u, 1) },
   'knocked-down': {
-    seconds: 1.1, once: true, mood: 'gasp', empty: true,
+    seconds: 1.1, keeps: 'ground', reaches: 0.55, once: true, mood: 'gasp', empty: true,
     pose(p, u) {
       const fall = key(u, [[0, 0], [0.5, 1, 'slow'], [1, 1]]);
       const bump = u > 0.5 ? Math.abs(Math.sin((u - 0.5) * 2 * Math.PI)) * (1 - u) * 0.16 : 0;
@@ -1281,7 +1279,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'out-cold': {
-    seconds: 4, mood: 'gasp', empty: true,
+    seconds: 4, keeps: 'ground', mood: 'gasp', empty: true,
     pose(p, u) {
       flat(p);
       const b = (1 - cos(u)) / 2;
@@ -1293,7 +1291,7 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
     },
   },
   'get-up': {
-    seconds: 2.4, once: true, mood: 'gasp', empty: true,
+    seconds: 2.4, keeps: 'ground', leaves: [0.9, 1.6], once: true, mood: 'gasp', empty: true,
     pose(p, u) {
       // Sit up, gather the feet, push off the knees, sway, and feel for the bump.
       flat(p);

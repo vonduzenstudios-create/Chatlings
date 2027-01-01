@@ -5,7 +5,7 @@ import { fineMaterials } from '../fine/material';
 import { fitOf, shape } from '../fine/shelf';
 import { Batch, View } from '../kit/batch';
 import { DataTable } from '../kit/dataTexture';
-import { HAT, LINE, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, STEP, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { HAT, LINE, LOAD, LOOK_CELLS, makeMaterials, PEOPLE_MOVE_CELLS, STEP, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { C } from '../kit/paint';
 import type { Lod, Sculpt } from '../kit/sculpt';
 import { farBody, type Mood } from './body';
@@ -17,6 +17,7 @@ import { HEADS, withFeatures, type HeadId } from './looks';
 import { motion, type Track } from './motion';
 import { heightOn, ORDINARY, physiqueOf, type Physique } from './physique';
 import { PACKS } from './packs';
+import { B } from './rig';
 import { HAND_TOOLS, PLAIN, PUT_AWAY, SHAPES } from './wardrobe';
 
 /**
@@ -93,6 +94,13 @@ function asLine(g: THREE.BufferGeometry) {
 function asStep(g: THREE.BufferGeometry) {
   const mat = g.getAttribute('aMat');
   for (let i = 0; i < mat.count; i++) mat.setZ(i, STEP);
+  return g;
+}
+/** Marks what people hold in front of them with both hands, so that it keeps its shape and is further out on a large belly. */
+const LOADS = new Set(['tool_crate', 'tool_bowl']);
+function asLoad(g: THREE.BufferGeometry) {
+  const mat = g.getAttribute('aMat'), bone = g.getAttribute('aBone');
+  for (let i = 0; i < mat.count; i++) if (bone.getX(i) === B.chest) mat.setZ(i, LOAD);
   return g;
 }
 /** The shape of an item, or of the plain clothes when `id` is null. Null when there is none, or it hasn't been fetched yet. */
@@ -203,7 +211,7 @@ export class PeopleCrowd implements Crowd {
 
   /** A part made on the spot from simple shapes. */
   private made(name: string, build: Build, slot?: Slot): Part {
-    return this.part(name, (level) => { const g = garment(name, build, LOD[level], slot); return slot === 'hat' ? asHat(g) : g; }, false);
+    return this.part(name, (level) => { const g = garment(name, build, LOD[level], slot); return slot === 'hat' ? asHat(g) : LOADS.has(name) ? asLoad(g) : g; }, false);
   }
   /** A part that was worked out beforehand, see fine/shelf.ts. */
   private fetched(name: string): Part {
@@ -492,14 +500,22 @@ function* make(parts: (Part | null)[], seen: Level[], shadow: Level[]) {
 /** From here on the flash says how much of somebody is gone. The shaders know it too, see DISSOLVE. */
 const GONE = 2;
 
+/** How high the middle of somebody is who lies down, and how long legs are at most on a seat and on a skateboard. */
+const LYING = 0.15, FOLDED = 1.12, SPREAD = 1.4;
+
 /**
  * How long somebody's legs are and how far up they are while they do something. Clips are made for an ordinary body, so whoever isn't one
  * would sink into a seat or float over it, and not reach a rope. See `keeps` in clipKit.ts.
  */
 export function settle(size: Physique, clip: AnyClip, k: Track, time: number): { legs: number; up: number } {
-  const { keeps, reaches } = CLIPS[clip], { legs, upper } = size;
+  const { keeps, reaches, leaves } = CLIPS[clip], { legs, upper } = size;
   if (keeps === undefined || (legs === 1 && upper === 1)) return { legs, up: 0 };
-  if (typeof keeps === 'number') return { legs, up: (keeps - heightOn(size, keeps, k.hips)) * (reaches ? Math.min(1, Math.max(0, time / reaches)) : 1) };
+  if (typeof keeps === 'number' || keeps === 'ground') {
+    const there = Math.min(1, reaches ? Math.max(0, time / reaches) : 1, leaves ? Math.max(0, (leaves[1] - time) / (leaves[1] - leaves[0])) : 1);
+    // On a seat long legs are folded up out of sight, or they would go through the floor and into whoever sits in front.
+    const now = keeps !== 'ground' && keeps < 1 ? legs + (Math.min(legs, keeps < 0.3 ? SPREAD : FOLDED) - legs) * there : legs, at = keeps === 'ground' ? LYING : keeps;
+    return { legs: now, up: (at - heightOn({ legs: now, upper }, at, k.hips)) * there };
+  }
   const up = k.hands - heightOn(size, k.hands, k.hips);
   if (clip === 'hang') return { legs, up };
   if (keeps !== 'legs' && up > 0) return { legs, up };
