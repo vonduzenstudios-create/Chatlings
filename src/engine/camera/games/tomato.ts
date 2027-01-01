@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
+import { WORDS } from '../../games/tomato/kinds';
 import { angleOf, at, FOUNT, fromMiddle, giantAt, GIANT, HEAP, heapOf, lorryAt, turnTo, WASHES, YARD, type TomatoFacts } from '../../games/tomato/yard';
 import { aboveGround, bestAngle, glide, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera, GamePart, GameWide } from '.';
@@ -39,29 +40,29 @@ export const TOMATO_CAMERA: GameCamera = {
   },
 
   part(part, g, s): GamePart {
-    const own = { place: PLACE }, f = factsOf(g), many = n(g.entered);
+    const own = { place: PLACE }, f = factsOf(g), many = n(g.entered), w = WORDS[f.kind];
     switch (part) {
       // From over people's heads, down the street that the first one comes along.
       case 'lorries': return {
-        ...own, caption: () => 'Here come the tomatoes', title: () => ({ text: 'Tomato fight', note: 'Everybody throws at everybody' }),
+        ...own, caption: () => `Here come the ${w.things}`, title: () => ({ text: w.title, note: 'Everybody throws at everybody' }),
         rig: skids(g, s),
       };
       case 'tips': return { ...own, caption: () => 'A whole lorry load, for each side of the square', rig: heapShot(f.lorries[0].side, 5) };
       case 'grab': return {
-        ...own, caption: () => `${many} people are running for the tomatoes`, title: () => ({ text: `${many} people, two heaps`, note: 'Three splats and you are out' }),
+        ...own, caption: () => `${many} people are running for the ${w.things}`, title: () => ({ text: `${many} people, two heaps`, note: `Three ${w.hit[1]} and you are out` }),
         rig: glide({ eye: V(-5, 15, 34), at: V(0, 0, 9) }, { eye: V(3, 11, 30.5), at: V(0, 0, 8.5) }, 50, RUSH + 1),
       };
       case 'empty': return {
-        ...own, caption: () => 'There is nothing left to throw', title: () => ({ text: 'Out of tomatoes', note: `${n(g.left)} are still in it` }),
+        ...own, caption: () => 'There is nothing left to throw', title: () => ({ text: `Out of ${w.things}`, note: `${n(g.left)} are still in it` }),
         rig: glide({ eye: V(-4, 5.2, 28), at: V(0, 0.6, 14) }, { eye: V(4, 4.4, 26.5), at: V(1, 0.6, 14) }, 46, 5),
       };
-      case 'again': return { ...own, caption: () => 'One more lorry is on its way', title: () => ({ text: 'More tomatoes!', note: 'Whoever is there first gets the most' }), rig: skids(g, s) };
+      case 'again': return { ...own, caption: () => 'One more lorry is on its way', title: () => ({ text: `More ${w.things}!`, note: 'Whoever is there first gets the most' }), rig: skids(g, s) };
       case 'refill': return { ...own, caption: () => 'Those who came first are somewhere under there', rig: heapShot(latest(g).side, 4.5) };
       case 'giant': return { ...own, caption: () => 'What does this one have on the back?', rig: skids(g, s) };
-      case 'rolls': return { ...own, caption: () => 'A giant tomato is rolling round the monument', title: () => (s.time() < f.giant!.at + RUN_TITLE ? { text: 'Run!', note: 'That tomato weighs two tons' } : null), rig: chase(g, s) };
+      case 'rolls': return { ...own, caption: () => `A ${w.giant} is rolling round the monument`, title: () => (s.time() < f.giant!.at + RUN_TITLE ? { text: 'Run!', note: `That ${w.giant} weighs two tons` } : null), rig: chase(g, s) };
       case 'burst': return { ...own, caption: () => 'There it goes', rig: burst(g) };
       default: return {
-        ...own, caption: () => 'The fountain washes the whole square',
+        ...own, caption: () => w.wash,
         rig: glide({ eye: V(-9, 13, 39), at: V(0, 3, 9) }, { eye: V(-3, 17, 42), at: V(0, 2, 9) }, 48, WASHES.after + WASHES.takes + 0.5),
       };
     }

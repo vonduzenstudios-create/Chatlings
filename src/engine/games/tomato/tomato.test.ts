@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { parseCommand } from '../../../chat/parse';
+import { findAge, type Season } from '../../sim/climate';
+import { EVENTS, inSeason, Schedule } from '../../sim/events';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
+import { FIGHT_IN, WORDS } from './kinds';
 import { TomatoFight } from './tomato';
 import { ARRIVES, FOUNT, fromMiddle, giantAt, GIANT, lorryAt, makeGiant, washedTo, WASHES, YARD, type TomatoFacts } from './yard';
 
@@ -30,8 +34,9 @@ describe('the lorries and the giant tomato', () => {
   });
 });
 
-function open(players: number, seed: number) {
+function open(players: number, seed: number, season: Season) {
   const sim = new Sim({ residents: 16, seed });
+  sim.visit({ season });
   const say = (i: number, command: 'birth' | 'tomato') => sim.hear({ userId: `v${i}`, name: `Viewer${i}`, color: null, command });
   for (let i = 0; i < players; i++) say(i, 'birth');
   sim.tick(2);
@@ -43,14 +48,19 @@ function open(players: number, seed: number) {
 }
 
 describe('the tomato fight', () => {
-  it.each([[0, 1], [0, 2], [30, 3], [300, 4]])('with %i players ends on time, with everybody ranked and the winner still in it', (players, seed) => {
-    const { sim, game } = open(players, seed);
+  it.each([[0, 1, 'spring'], [0, 2, 'winter'], [30, 3, 'summer'], [300, 4, 'fall']] as const)('with %i players (seed %i) in %s ends on time, with everybody ranked and the winner still in it', (players, seed, season) => {
+    const { sim, game } = open(players, seed, season);
+    const words = WORDS[FIGHT_IN[season]], said = new Set<string>();
+    expect(game.kind).toBe(FIGHT_IN[season]);
+    expect(sim.schedule.live!.def.name).toBe(words.title);
+    expect(game.board().name).toBe(words.title);
     const from = sim.time, parts = new Set<string>();
     while (!game.result && sim.time - from < 300) {
       sim.tick(0.1);
       parts.add(game.part);
       for (const c of sim.characters) {
         if (c.game?.task !== 'playing') continue;
+        said.add(c.game.doing);
         expect(game.splatsOn(c.id)).toBeGreaterThanOrEqual(0);
         // Whoever is in the fountain is on its wall, in its water, or on the way in or out.
         if (fromMiddle(c) < FOUNT.step - 0.1) expect(['leap', 'scrub', 'floored', 'slump', 'lob']).toContain(c.game.pose);
@@ -59,6 +69,9 @@ describe('the tomato fight', () => {
     expect(sim.time - from).toBeGreaterThan(85);
     expect(sim.time - from).toBeLessThan(240);
     expect([...parts]).toEqual(expect.arrayContaining(['grab', 'fight', 'empty', 'refill', 'giant', 'duel']));
+    // Nobody throws tomatoes in the snow.
+    if (season === 'summer' || season === 'winter') expect([...said].join()).not.toMatch(/tomato|pulp/);
+    expect(said).toContain(`throwing ${words.things}`);
     const { places } = game.result!, ids = places.map(([c]) => c.id);
     expect(ids).toHaveLength(sim.games.entered);
     expect(new Set(ids).size).toBe(ids.length);
@@ -74,5 +87,39 @@ describe('the tomato fight', () => {
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
     // Nobody was left in the water. The town sits on the step again.
     expect(sim.characters.every((c) => c.voyage || fromMiddle(c) > FOUNT.step + 0.2)).toBe(true);
+  });
+});
+
+describe('the time of year', () => {
+  const tomato = EVENTS.find((e) => e.id === 'tomato')!;
+
+  it('gives the fight its name and its command, which all work all year', () => {
+    expect((['spring', 'summer', 'fall', 'winter'] as const).map((s) => inSeason(tomato, s).name)).toEqual(['Tomato fight', 'Water balloon fight', 'Tomato fight', 'Snowball fight']);
+    for (const s of ['summer', 'winter'] as const) {
+      expect(inSeason(inSeason(tomato, 'summer'), s).name).toBe(WORDS[FIGHT_IN[s]].title);
+      expect(parseCommand(inSeason(tomato, s).command)).toBe('tomato');
+    }
+    for (const e of EVENTS) if (e.id !== 'tomato') expect(inSeason(e, 'winter')).toBe(e);
+  });
+
+  it('does not change what people are already gathering for', () => {
+    let season: Season = 'summer';
+    const schedule = new Schedule(() => season);
+    schedule.bringForward('tomato', 0);
+    expect(schedule.update(0).gathering?.def.name).toBe('Water balloon fight');
+    season = 'fall';
+    schedule.update(1);
+    expect(schedule.upcoming[0].def.name).toBe('Water balloon fight');
+    const { started } = schedule.update(tomato.gathers + 1);
+    expect([started?.def.name, started?.season]).toEqual(['Water balloon fight', 'summer']);
+  });
+
+  it('follows the town when it is shown in another season', () => {
+    const sim = new Sim({ residents: 2, seed: 5 });
+    sim.schedule.held = true;
+    sim.skipTo(findAge({ season: 'winter' }));
+    sim.schedule.upcoming[0].def = tomato;
+    sim.tick(0.1);
+    expect(sim.schedule.upcoming[0].def.name).toBe('Snowball fight');
   });
 });

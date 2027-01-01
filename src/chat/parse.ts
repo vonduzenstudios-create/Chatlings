@@ -30,7 +30,10 @@ const ALIASES: Record<string, CommandName> = {
   rides: 'ride', riding: 'ride', coaster: 'ride', rollercoaster: 'ride', park: 'ride', themepark: 'ride', amusementpark: 'ride', carousel: 'ride', ferriswheel: 'ride', whirligig: 'ride', fair: 'ride',
   bull: 'bulls', bullrun: 'bulls', stampede: 'bulls',
   gauntlets: 'gauntlet', gantlet: 'gauntlet', guantlet: 'gauntlet', obstacle: 'gauntlet', obstacles: 'gauntlet', wallop: 'gauntlet',
-  tomatoes: 'tomato', tomatina: 'tomato',
+  tomatoes: 'tomato', tomatina: 'tomato', tomatofight: 'tomato',
+  // What the same fight is called in summer and in winter.
+  balloon: 'tomato', balloons: 'tomato', waterballoon: 'tomato', waterballoons: 'tomato', waterfight: 'tomato', baloon: 'tomato', baloons: 'tomato', waterbaloon: 'tomato', waterbaloons: 'tomato',
+  snowball: 'tomato', snowballs: 'tomato', snowballfight: 'tomato', snowfight: 'tomato', snow: 'tomato',
   defence: 'defend', defense: 'defend', beast: 'defend',
   tri: 'triathlon', triathalon: 'triathlon', triatlon: 'triathlon', triathlete: 'triathlon', ironman: 'triathlon', swim: 'triathlon', bike: 'triathlon', cycle: 'triathlon',
   skating: 'skate', skateboard: 'skate', skateboarding: 'skate', skatepark: 'skate', sk8: 'skate', deepend: 'skate',

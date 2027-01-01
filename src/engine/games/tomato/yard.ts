@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../../shared';
 import type { Ground, Point } from '../../brawl/ground';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
+import type { FightKind } from './kinds';
 
 /**
  * Where everything of the tomato fight is in the town square: the heaps, the lorries that bring them, the way of the
@@ -25,7 +26,7 @@ const soft = (v: number) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 
 // --- Lorries ----------------------------------------------------------------
 
-/** `side` is -1 for the west gate and 1 for the east one. `at` is the game time that it begins to tip. */
+/** `side` is -1 for the west gate and 1 for the east one. `at` is the game time that it begins to tip. In summer `tomatoes` are water balloons, and in winter snowballs. */
 export interface Lorry { side: -1 | 1; at: number; load: 'tomatoes' | 'giant' }
 
 /** Seconds from when a lorry comes round the corner until it tips. */
@@ -171,6 +172,7 @@ export function blocked(a: Point, b: Point): boolean {
 
 /** What the page needs to draw and film it. Everything else follows from the time. */
 export interface TomatoFacts {
+  kind: FightKind;
   lorries: Lorry[];
   /** How much is left of the heaps, from 0 to 1, on top of what the lorries have just brought. */
   supply: number;
@@ -179,7 +181,7 @@ export interface TomatoFacts {
   from: number | null;
   /** Splats on the ground so far. */
   splats: number;
-  /** How red the fountain is, from 0 to 1. */
+  /** How red the fountain is, from 0 to 1. Only tomatoes do that. */
   soup: number;
   washAt: number | null;
   /** Where those are who are still in it. */
