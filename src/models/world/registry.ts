@@ -42,6 +42,7 @@ import * as Trade from './trade';
 import * as V from './vehicles';
 import * as W from './fair';
 import * as Way from './wayside';
+import * as Shrine from './shrines';
 import * as Wild from './wilds';
 
 export interface Tints { primary: number; secondary: number; accent: number }
@@ -98,6 +99,13 @@ export const RECIPES: Record<ModelId, Recipe> = {
   stretcher: { build: M.stretcher },
   clinic_court: { build: M.clinicCourt, shadow: false },
   practice_mat: { build: M.practiceMat },
+  helix_idol: { build: Shrine.helixIdol, made: PLAIN },
+  cheese_idol: { build: Shrine.cheeseIdol, made: PLAIN },
+  duck_idol: { build: Shrine.duckIdol, made: PLAIN },
+  helix_court: { build: Shrine.helixCourt, shadow: false },
+  cheese_court: { build: Shrine.cheeseCourt, shadow: false },
+  duck_court: { build: Shrine.duckCourt, shadow: false },
+  prayer_candles: { build: Shrine.prayerCandles },
   kitchen: { build: K.kitchen, tints: () => ({ primary: 0xf5ead2, secondary: 0xc4683c, accent: 0xf3ead6 }), made: HOUSE },
   forge: { build: Forge.forge, tints: () => ({ secondary: 0x4f5468, accent: 0x74492c }), made: HOUSE },
   forge_post: { build: Forge.forgePost },

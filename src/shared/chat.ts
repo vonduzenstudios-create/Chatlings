@@ -1,3 +1,4 @@
+import type { FaithId } from './faiths';
 import type { Activity } from './people';
 
 /** Commands are only things for a character to go and do, never how to feel or behave. */
@@ -11,7 +12,8 @@ export type CommandName =
   | 'triathlon'
   | 'shred'
   | 'cookoff'
-  | 'ride' | 'skate';
+  | 'ride' | 'skate'
+  | 'pray';
 
 export interface CommandInfo {
   /** False while the engine has nothing for it yet. Don't show those to viewers. */
@@ -58,6 +60,7 @@ export const COMMANDS: Record<CommandName, CommandInfo> = {
   bulls: { ready: true, activity: null, help: 'Run from the bulls, all the way through town' },
   gauntlet: { ready: true, activity: null, help: 'Run the obstacle course at Wallop Bay' },
   skate: { ready: true, activity: 'skate', help: 'Skate a few rounds in the Deep End, then carry on' },
+  pray: { ready: true, activity: 'pray', help: 'Choose your faith: !pray helix, !pray duck or !pray cheese. Walk to its shrine and wear its colors, then carry on' },
   shred: { ready: true, activity: null, help: 'Drop into the Deep End, and be the last one still on a skateboard' },
   cookoff: { ready: true, activity: null, help: 'Cook for your team in the Gorgon\u2019s Kitchen, and hide when the chef looks' },
   statues: { ready: true, activity: null, help: 'Creep up on the giant scarecrow, and freeze when it looks' },
@@ -74,6 +77,8 @@ export interface ChatInput {
   color: string | null;
   /** Their latest command, or null for ordinary talk. Ordinary talk still wakes a sleeping character. */
   command: CommandName | null;
+  /** What they want to pray to, if they said so: "!pray duck". */
+  faith?: FaithId | null;
 }
 
 /** A code from the player website that somebody typed in chat, to show that a character there is theirs. */

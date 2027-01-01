@@ -3,7 +3,7 @@ import { Sim } from '../engine/sim/sim';
 import { ChatInbox } from './inbox';
 import { parseIrcLine, toChatMessage } from './irc';
 import type { ChatMessage } from './message';
-import { parseCommand, parsePageCode } from './parse';
+import { parseCommand, parseFaith, parsePageCode } from './parse';
 import { PretendChat } from './pretend';
 import { channelName, TwitchChat, type SocketLike } from './twitch';
 
@@ -34,6 +34,12 @@ describe('parseCommand', () => {
   for (const [text, expected] of cases) {
     it(`${JSON.stringify(text)} is ${expected}`, () => expect(parseCommand(text)).toEqual(expected));
   }
+});
+
+describe('prayers', () => {
+  for (const [text, faith] of [['!pray', null], ['!pray duck', 'duck'], ['!worship the Helix Fossil!', 'helix'], ['!PRAY stinky cheese', 'cheese'], ['!duck', 'duck'], ['!fossil', 'helix'], ['!pray rubber ducky', 'duck'], ['!stinkycheese', 'cheese'], ['!pray to my cat', null]] as const)
+    it(text, () => expect([parseCommand(text), parseFaith(text)]).toEqual(['pray', faith]));
+  it('leaves the cheese roll its command', () => expect(parseCommand('!cheese')).toBe('cheese'));
 });
 
 describe('parsePageCode', () => {

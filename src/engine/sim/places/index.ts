@@ -17,6 +17,7 @@ import { buildPark } from './park';
 import { buildBridge, buildGuestHouse, buildIsland, buildLibrary, buildSkyTower, buildWatchtower } from './projects';
 import { buildDeepEnd } from './deepEnd';
 import { buildPit } from './pit';
+import { buildCheeseShrine, buildDuckShrine, buildHelixShrine } from './shrines';
 import { buildRoost } from './roost';
 import { buildScrapyard } from './scrapyard';
 import { buildBullring } from './bullring';
@@ -65,4 +66,7 @@ export const PLACES: { plot: Plot; build: BuildPlace }[] = [
   { plot: PLOTS.clinicWest, build: buildClinicWithCourt },
   { plot: PLOTS.clinicNorth, build: buildClinicWithCourt },
   { plot: PLOTS.clinicBeach, build: buildClinicWithCourt },
+  { plot: PLOTS.helixshrine, build: buildHelixShrine },
+  { plot: PLOTS.duckshrine, build: buildDuckShrine },
+  { plot: PLOTS.cheeseshrine, build: buildCheeseShrine },
 ];

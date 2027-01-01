@@ -70,6 +70,8 @@ const FLATS: Flat[] = [
   { x0: KITCHEN.x, x1: KITCHEN.x, z0: KITCHEN.z, z1: KITCHEN.z, y: 0, edge: 17, r: KITCHEN.rim + 5 },
   { x0: KITCHEN.x - 26, x1: KITCHEN.x + 26, z0: KITCHEN.z, z1: KITCHEN.z + 56, y: 0, edge: 14 },
   onItsOwn(PLOTS.bikeyard, 6),
+  // The court of a shrine reaches nearly to the edge of its plot.
+  ...[PLOTS.helixshrine, PLOTS.duckshrine, PLOTS.cheeseshrine].map((p) => onItsOwn({ ...p, w: p.w + 16, d: p.d + 16 }, 20)),
   { x0: 90, x1: 146, z0: -66, z1: 14, y: 0, edge: 26 },
   { x0: RING.x - 23, x1: RING.x + 23, z0: RING.z - 23, z1: RING.z + 23, y: 0, edge: 30 },
   // The platforms of the railway stations out in the country.

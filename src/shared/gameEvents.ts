@@ -5,7 +5,7 @@ export interface PersonRef { id: number; name: string; player: boolean }
 
 export type GameEventKind =
   | 'born' | 'home' | 'level' | 'catch' | 'dig' | 'timber' | 'strike' | 'loot' | 'bank' | 'dish' | 'meal' | 'friends' | 'rivals' | 'scuffle'
-  | 'knockout' | 'medal' | 'prize' | 'game' | 'sneak' | 'tame' | 'pack' | 'deliver' | 'sail' | 'ship' | 'run' | 'rescue' | 'forge' | 'shop' | 'built' | 'ride' | 'skate' | 'explore'
+  | 'knockout' | 'medal' | 'prize' | 'game' | 'sneak' | 'tame' | 'pack' | 'deliver' | 'sail' | 'ship' | 'run' | 'rescue' | 'forge' | 'shop' | 'built' | 'ride' | 'skate' | 'explore' | 'pray' | 'faith'
   | 'event-start' | 'event-lead' | 'event-end';
 
 /** Lower numbers are shown first on the ticker. `everyday` is a player's ordinary catch or meal. Whatever residents do comes as `filler`, unless it is big. */

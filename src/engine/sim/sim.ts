@@ -1,6 +1,6 @@
 import {
-  amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
-  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf, type TickerLine,
+  amountOf, aPack, COMMANDS, FAITH_IDS, FAITHS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
+  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type FaithId, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf, type TickerLine,
   type SkilledEvent,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HEADS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
@@ -72,7 +72,7 @@ import { FOUNTAIN, inSquare, theWorld, PLATFORM, RAIL_Z, type Spot, type PathNod
 
 /** Something worth pointing a camera at. */
 export interface Moment {
-  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate' | 'revive' | 'explore';
+  kind: 'birth' | 'catch' | 'strike' | 'dish' | 'loot' | 'chat' | 'argue' | 'level' | 'winner' | 'timber' | 'sneak' | 'tame' | 'deliver' | 'ship' | 'run' | 'rescue' | 'forge' | 'built' | 'ride' | 'skate' | 'revive' | 'explore' | 'pray';
   score: number;
   subjects: number[];
   caption: string;
@@ -106,6 +106,8 @@ export const AWAKE_FOR = 30 * 60;
 /** Metres per second that people step aside, at most. */
 const SIDESTEP = 1.3;
 const REST_FOR = 90;
+/** After a prayer, before they get going again. */
+const GLAD_FOR = 3.5;
 /** How long someone holds up what they found. */
 export const SHOW_FOR = 10;
 /** And then how long they stand there wearing it. */
@@ -515,11 +517,12 @@ export class Sim {
       if (!c.abed && this.hasBed(c)) this.goToBed(c, false);
       if (c.abed) return c;
     } else if (c.abed) this.getUp(c);
-    if (m.command) this.obey(c, m.command);
+    if (m.command) this.obey(c, m.command, m.faith);
     return c;
   }
 
-  private obey(c: Character, command: CommandName) {
+  private obey(c: Character, command: CommandName, faith?: FaithId | null) {
+    if (command === 'pray') c.calling = faith ?? c.faith ?? this.nearestFaith(c);
     // While the big shred takes entries, that is what somebody means who wants to skate.
     const event = eventOf(command === 'skate' && this.schedule.open?.def.id === 'skate' ? 'shred' : command);
     if (event && event.kind === 'arena') this.arena.enter(c, event.id);
@@ -700,6 +703,7 @@ export class Sim {
   private choose(c: Character) {
     const t = c.temperament;
     const lean = (v: number) => 1 + v / 130;
+    c.calling = null;
     if (livesOut(c)) {
       // Out in the country there is always something to do, and never far from home.
       const free = this.standing.free('village', Infinity).filter((s) => s.village === settlementOfDoor(c.home)), some = (work: boolean, w: number) => (free.some((s) => !!s.chore === work) ? w : 0);
@@ -736,6 +740,8 @@ export class Sim {
       weight('ride', Math.min(...RIDE_IDS.map((ride) => this.waitAt(ride))) > LONG_LINE ? 0 : 0.8 * lean((t.bold + t.sociable) / 2)),
       // The young at heart, and nobody who has to be somewhere at dusk.
       weight('skate', this.games.rules?.id === 'skate' ? 0 : 0.55 * lean(t.bold)),
+      // Nobody finds a faith by accident, and it is a long way to go.
+      weight('pray', c.faith ? 0.2 * lean((t.patient + t.kind) / 2) : 0),
       weight('home', 0.35),
     ]), false);
   }
@@ -752,7 +758,9 @@ export class Sim {
     const lost = activity === 'home' && c.homeless && !c.spot && !(c.inside && c.lastNode === bunk);
     // Whoever has just sold a pack has to go and get the next.
     const sold = activity === 'pack' && !c.pack && c.spot?.place !== 'depot';
-    if (c.activity === activity && !lost && !sold && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
+    // Half-way to one shrine, they have thought better of it.
+    const converted = activity === 'pray' && c.spot?.place !== FAITHS[this.faithFor(c)].shrine;
+    if (c.activity === activity && !lost && !sold && !converted && (c.phase === 'doing' || c.route.length) && !(c.phase === 'doing' && c.activity === 'hangout')) {
       c.ordered = ordered;
       if (c.phase === 'doing' && !ordered) c.doingUntil = this.time + between(this.r, 80, 200);
       return;
@@ -786,7 +794,7 @@ export class Sim {
   private setOut(c: Character, goal: number, end: Vec3 | null) {
     this.route(c, goal, end);
     c.phase = 'going';
-    c.hurry = this.packs.pace(c) * (c.activity === 'tame' ? EAGER : 1);
+    c.hurry = this.packs.pace(c) * (c.activity === 'tame' || c.activity === 'pray' ? EAGER : 1);
     c.inside = false;
   }
 
@@ -827,6 +835,7 @@ export class Sim {
       ship: ['shipyard'],
       explore: ['harbour'],
       skate: ['deepend'],
+      pray: [FAITHS[this.faithFor(c)].shrine],
       fish: ['pier', 'beach'],
       train: ['dojo'],
       mine: ['mine'],
@@ -1187,12 +1196,16 @@ export class Sim {
     [c.offX, c.offZ] = [at.x - c.baseX, at.z - c.baseZ];
     if (c.spot) c.heading = c.spot.heading;
     c.inside = c.activity === 'home' && !c.spot;
-    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [420, 720], cook: [120, 240], eat: [14, 22], pack: [0, 0], sail: [150, 260], ship: [110, 240], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300], ride: [0, 0], skate: [0, 0], explore: [150, 260] };
+    const span: Record<Activity, [number, number]> = { fish: [120, 260], train: [80, 180], mine: [240, 480], work: [90, 200], home: [REST_FOR, REST_FOR], bank: [6, 10], hangout: [25, 80], chop: [160, 320], sneak: [150, 300], tame: [420, 720], cook: [120, 240], eat: [14, 22], pack: [0, 0], sail: [150, 260], ship: [110, 240], run: [150, 330], heal: [200, 400], smith: [160, 320], shop: [8, 13], build: [150, 300], ride: [0, 0], skate: [0, 0], explore: [150, 260], pray: [20, 30] };
     // Going from one tree to the next isn't a fresh start.
     if (c.activity !== 'chop' || c.doingUntil < this.time) c.doingUntil = this.time + between(this.r, ...span[c.activity]);
     // Nobody walks all that way for half a minute.
     if (c.activity === 'hangout' && (c.spot?.place === 'gladiator' || c.spot?.place === 'colosseum')) c.doingUntil += between(this.r, 40, 110);
     c.nextResult = this.time + between(this.r, 8, 22);
+    if (c.activity === 'pray') {
+      c.nextResult = c.doingUntil;
+      c.doingUntil += GLAD_FOR;
+    }
     if (c.activity === 'cook') this.kitchen.start(c);
     if (c.activity === 'eat') this.kitchen.serve(c);
     // Not everybody at once, and not before they have begun.
@@ -1305,6 +1318,12 @@ export class Sim {
         if (this.time < c.doingUntil) break;
         this.backToIt(c);
         return;
+      case 'pray':
+        this.drift(c, 'patient', 3 * minutes);
+        if (this.time >= c.nextResult) this.worship(c);
+        if (this.time < c.doingUntil) return;
+        this.backToIt(c);
+        return;
       case 'pack':
         this.trade(c, minutes);
         return;
@@ -1399,6 +1418,34 @@ export class Sim {
   private backToIt(c: Character) {
     if (c.resume) this.assign(c, c.resume, true);
     else this.choose(c);
+  }
+
+  /** What they pray to when they get there. */
+  private faithFor(c: Character): FaithId { return c.calling ?? c.faith ?? this.nearestFaith(c); }
+
+  /** For those who leave it to chance: wherever the shortest way leads. */
+  private nearestFaith(c: Character): FaithId {
+    const way = (id: FaithId) => { const s = this.world.spots[FAITHS[id].shrine][0]; return Math.hypot(s.x - c.x, s.z - c.z); };
+    return FAITH_IDS.reduce((a, b) => (way(b) < way(a) ? b : a));
+  }
+
+  /** They have said their prayer. From the first one on they follow this faith, and a prayer to another one makes them change sides. */
+  private worship(c: Character) {
+    const id = this.faithFor(c), { name, prayers } = FAITHS[id], before = c.faith;
+    c.nextResult = Infinity;
+    c.calling = null;
+    c.cheerUntil = this.time + GLAD_FOR;
+    c.prayers = before === id ? c.prayers + 1 : 1;
+    c.faith = id;
+    if (before === id) {
+      const text = pick(this.r, prayers);
+      this.emit(PRIORITY.progress, 'pray', [c], text, { group: `pray ${id}`, plural: `prayed to ${name}` });
+      if (c.userId) this.moment({ kind: 'pray', score: 40, subjects: [c.id], caption: `${c.name} ${text}`, place: this.placeOf(c) });
+      return;
+    }
+    const text = before ? `turned from ${FAITHS[before].name} to ${name}` : `now follows ${name}`;
+    this.emit(PRIORITY.milestone, 'faith', [c], text, { group: `faith ${id}`, plural: `now follow ${name}` });
+    this.moment({ kind: 'pray', score: c.userId ? 62 : 40, subjects: [c.id], caption: `${c.name} ${text}`, place: this.placeOf(c) });
   }
 
   /** Everything they carry goes in the bank. */
@@ -2289,6 +2336,7 @@ export class Sim {
       case 'build': return this.time < c.cheerUntil ? `admiring ${place}` : `building ${this.projects.called}`;
       case 'ride': return 'at Whirligig Pier';
       case 'skate': return 'on the edge of the Deep End';
+      case 'pray': return `praying to ${FAITHS[this.faithFor(c)].name}`;
       case 'explore': return 'waiting in the harbour for a ship that goes further than the map';
       case 'home': if (c.inside && c.phase === 'doing') return 'resting at home';
       // Without a home, and with no room by the fire, they rest where others hang around.
@@ -2322,7 +2370,7 @@ export class Sim {
       sleepsIn: c.userId && !c.asleep ? Math.max(0, c.awakeUntil - this.time) : null,
       diary: c.diary.map((d) => ({ ago: this.time - d.at, text: d.text })).reverse(),
       friends: known((b) => b >= FRIENDS_AT), rivals: known((b) => b <= RIVALS_AT),
-      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, fights: c.style,
+      bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, fights: c.style, faith: c.faith && { id: c.faith, prayers: c.prayers },
     };
   }
 
@@ -2344,7 +2392,7 @@ export class Sim {
       walkSpeed: 0, walked: 0, style: 'box', stroll: between(r, 1.9, 2.6), pace: 1, hurry: 1, aside: 0, queues: false, toTrack: Infinity, looksAt: 0, moving: false,
       activity: 'home', phase: 'doing', ordered: false, resume: null, doingUntil: 0, nextResult: 0, laid: 0, laidFor: 0, split: 0, spot: null,
       route: [], lastNode: 0, baseX: 0, baseY: 0, baseZ: 0, home: pick(r, this.world.homes), homeless: userId !== null, inside: false, ride: null, abed: false, turnAt: Infinity,
-      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
+      social: null, socialReadyAt: this.time + 6, awakeUntil: this.time + AWAKE_FOR, asleep: false, restedUntil: 0, cooking: null, work: null, meal: '', fed: 0, fedUntil: -Infinity, finds: [], show: null, cheerUntil: 0, stained: null, arena: null, game: null, voyage: null, bestArenaFinish: null, medals: { gold: 0, silver: 0, bronze: 0 }, faith: null, prayers: 0, calling: null, brawl: null, sneak: null, taming: null, mobs: [], summon: null, summonAt: 0, run: null, bestLap: 0, fun: null, skating: null, care: null, fallen: null, fightsWon: 0, fightsLost: 0, mobWins: 0, mobLosses: 0, diary: [],
     };
     this.hasten(c);
     this.characters.push(c);
@@ -2380,6 +2428,9 @@ export class Sim {
     const own = makeRng(7001 + c.id);
     c.skills.Exploring = Math.floor(own() ** 2 * (50 + t.bold * 0.4));
     c.progress.Exploring = own() * minutesForNext(c.skills.Exploring);
+    // Two in three believe in something.
+    c.faith = own() < 0.67 ? pick(own, FAITH_IDS) : null;
+    c.prayers = c.faith ? 1 + Math.floor(own() ** 2 * 30) : 0;
     c.xp = residentXp(c);
     this.hasten(c);
     this.settleStyle(c, false);
@@ -2516,7 +2567,7 @@ export class Sim {
 const CHATS = ['are swapping gossip', 'are getting along', 'are comparing hats', 'are discussing fish'];
 
 /** How much likelier each thing is for those who stay up. */
-const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, tame: 0.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0, ship: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4, ride: 0.9, skate: 0.9, explore: 0 };
+const AT_NIGHT: Record<Activity, number> = { fish: 1, train: 0.4, work: 0.3, home: 0.3, bank: 0.2, hangout: 1.6, chop: 0.3, mine: 0.2, sneak: 1.4, tame: 0.4, cook: 0.4, eat: 0.5, pack: 0.3, sail: 0, ship: 0.3, run: 0.3, heal: 0.6, smith: 0.4, shop: 0.1, build: 0.4, ride: 0.9, skate: 0.9, explore: 0, pray: 0.2 };
 
 /** Reads after "found a top hat". */
 const HIDING_PLACES = ['up in a tree', "in a bird's nest", 'inside a hollow trunk'];
@@ -2537,7 +2588,7 @@ const opens = (s: Skill, level: number) => {
 };
 
 /** Things people do in passing, before going back to what they were told to do. */
-const isErrand = (a: Activity) => a === 'bank' || a === 'eat' || a === 'shop' || a === 'ride' || a === 'skate';
+const isErrand = (a: Activity) => a === 'bank' || a === 'eat' || a === 'shop' || a === 'ride' || a === 'skate' || a === 'pray';
 
 /** Something that the town could build with. */
 const hasSupplies = (c: Character) => !!c.materials.stone || !!c.materials['pine-log'] || !!c.materials['birch-log'];
@@ -2545,7 +2596,7 @@ const hasSupplies = (c: Character) => !!c.materials.stone || !!c.materials['pine
 /** Seconds that a line on the ticker takes from one side of the screen to the other. */
 const CROSSING = 20;
 /** Everyday things, the first to be forgotten in a diary. */
-const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run', 'forge', 'shop', 'ride', 'skate']);
+const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run', 'forge', 'shop', 'ride', 'skate', 'pray']);
 
 /** How much people like each ride. */
 const APPEAL: Record<RideId, number> = { coaster: 1, wheel: 0.4, carousel: 0.32 };

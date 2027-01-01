@@ -15,7 +15,8 @@ import { ISLE } from '../sim/isle';
 import type { ProjectId } from '../sim/projects';
 import { BRIDGE, SITES } from '../sim/sites';
 import { YARD } from '../sneak/yard';
-import type { BiomeId, PlaceId, Vec3 } from '../../shared';
+import type { BiomeId, FaithId, PlaceId, Vec3 } from '../../shared';
+import { onShrine, SHRINES } from '../faith/shrines';
 import type { Person } from '../feed';
 import type { GameStatus } from '../games/game';
 import { ELDER } from '../sim/places/forest';
@@ -312,6 +313,15 @@ const PIER = sheet('pier').at, BULLS = sheet('bullring').at, WHALES = sheet('wha
 const beside = (b: Bridge) => (share: number, side: number, up: number): Vec3 => { const p = onBridge(b, b.length * share, side); return V(p.x, p.y + up, p.z); };
 const onStone = beside(BRIDGES.gladiator);
 
+/** At a shrine: round the court with the idol behind it, and low past those who kneel there, up to the face of it. */
+const atShrine = (id: FaithId) => {
+  const s = SHRINES[id], at = (right: number, up: number, out: number): Vec3 => { const { x, z } = onShrine(s, right, out); return V(x, s.plot.y + up, z); };
+  return [
+    { from: { eye: at(17, 12, 27), at: at(0, 4.5, -7) }, to: { eye: at(9, 7, 25), at: at(0, 5.5, -9) } },
+    { from: { eye: at(-15, 2.6, 19), at: at(0, 5, -11) }, to: { eye: at(-9, 2.2, 17), at: at(0, 6.5, -11) } },
+  ];
+};
+
 /** Two ends of a glide for a first look at each place. */
 export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3; at: Vec3 }; to: { eye: Vec3; at: Vec3 } }[]> = {
   // Down towards the middle of one of the small towns. vistas.ts films all of them from every side.
@@ -337,6 +347,7 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
     // Below the loop.
     { from: { eye: PIER(304, 5, 104), at: PIER(288, 7, 90) }, to: { eye: PIER(296, 3, 107), at: PIER(286, 8.5, 90) } },
   ],
+  helixshrine: atShrine('helix'), duckshrine: atShrine('duck'), cheeseshrine: atShrine('cheese'),
   cablecar: [
     // Along the hall with the cabins coming in, then up after one of them to the mountain.
     { from: { eye: V(96, 4.2, -62), at: V(114, 4, -77) }, to: { eye: V(102.5, 3, -65), at: V(118, 5, -82) } },

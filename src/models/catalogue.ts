@@ -245,6 +245,14 @@ export const MODELS = {
   stretcher: { w: 0.7, d: 2.72, h: 0.2, solid: false },
   /** The round paving in front of a clinic, with a heart in the middle that glows at night. The heart points to +z. */
   clinic_court: { w: 12, d: 12, h: 0.05, solid: false },
+  // The shrines of the three faiths, see world/shrines.ts.
+  helix_idol: { w: 16, d: 12, h: 13.6, solid: true },
+  cheese_idol: { w: 15.4, d: 16, h: 14, solid: true },
+  duck_idol: { w: 15, d: 15.4, h: 13.8, solid: true },
+  helix_court: { w: 24, d: 24, h: 0.15, solid: false },
+  cheese_court: { w: 24, d: 24, h: 0.15, solid: false },
+  duck_court: { w: 24, d: 24, h: 0.15, solid: false },
+  prayer_candles: { w: 1.6, d: 0.8, h: 0.8, solid: false },
   /** `stand` is where medics kneel, on either side of a dummy that lies along z. */
   practice_mat: { w: 1.1, d: 2.1, h: 0.45, solid: false, anchors: { stand: [-1, 1].flatMap((side) => [-0.45, 0.4].map((z) => ({ x: side * 0.76, y: 0, z }))) } },
   cook_pot: { w: 1.4, d: 1.4, h: 0.8, solid: false, anchors: { stand: [{ x: 0, y: 0, z: 0.9 }, { x: 0.9, y: 0, z: 0 }, { x: 0, y: 0, z: -0.9 }, { x: -0.9, y: 0, z: 0 }] } },

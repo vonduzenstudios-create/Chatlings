@@ -1,6 +1,6 @@
-import { COMMANDS, type ChatInput, type CommandName } from '../shared';
+import { COMMANDS, type ChatInput, type CommandName, type FaithId } from '../shared';
 import type { ChatMessage } from './message';
-import { parseCommand } from './parse';
+import { parseCommand, parseFaith } from './parse';
 
 /** Chat bots that post reminders such as "!birth to join", which would give them a character. */
 const BOTS = new Set([
@@ -15,6 +15,8 @@ const slotOf = (command: CommandName): Slot =>
 
 interface Waiting extends Record<Slot, CommandName | null> {
   message: ChatMessage;
+  /** Goes with an activity that is a prayer. */
+  faith: FaithId | null;
 }
 
 /**
@@ -27,11 +29,14 @@ export class ChatInbox {
 
   add(message: ChatMessage): void {
     if (BOTS.has(message.login)) return;
-    const entry = this.waiting.get(message.userId) ?? { message, birth: null, activity: null, event: null };
+    const entry = this.waiting.get(message.userId) ?? { message, birth: null, activity: null, event: null, faith: null };
     entry.message = message;
     const command = parseCommand(message.text);
     // A command the game can't do yet counts as talk, so it doesn't push out one that works.
-    if (command && COMMANDS[command].ready) entry[slotOf(command)] = command;
+    if (command && COMMANDS[command].ready) {
+      entry[slotOf(command)] = command;
+      if (command === 'pray') entry.faith = parseFaith(message.text);
+    }
     this.waiting.set(message.userId, entry);
   }
 
@@ -51,7 +56,7 @@ export class ChatInbox {
         entry[slotOf(command)] = null;
         if (entry.birth ?? entry.activity ?? entry.event) this.waiting.set(userId, entry);
       }
-      return { userId, name, color, command };
+      return { userId, name, color, command, ...(command === 'pray' && { faith: entry.faith }) };
     });
   }
 }

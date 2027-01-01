@@ -42,7 +42,9 @@ export type PlaceId = 'village' | 'pier' | 'beach' | 'dojo' | 'market' | 'statio
   /** Red rock country in the far west, where the tug of war is held. */
   | 'canyon'
   /** The long bridge to Arena Island, and the square in front of the Colosseum. */
-  | 'gladiator' | 'colosseum';
+  | 'gladiator' | 'colosseum'
+  /** The shrines of the three faiths, see faiths.ts. */
+  | 'helixshrine' | 'duckshrine' | 'cheeseshrine';
 
 export const PLACE_NAMES: Record<PlaceId, string> = {
   village: 'Out in the country', pier: 'The pier', beach: 'The beach', dojo: 'The dojo', market: 'The market',
@@ -60,5 +62,6 @@ export const PLACE_NAMES: Record<PlaceId, string> = {
   gauntlet: 'Wallop Bay', bullring: 'The Bullring', whalebay: 'Whale Bay', bikeyard: 'The bike yard', deepend: 'The Deep End', cookoff: 'The Gorgon\u2019s Kitchen', canyon: 'So Long Canyon',
   gladiator: 'The Gladiator Bridge', colosseum: 'The Colosseum',
   roost: 'The ray roost',
+  helixshrine: 'The shrine of the Helix Fossil', duckshrine: 'The shrine of the Rubber Duck', cheeseshrine: 'The shrine of the Stinky Cheese',
   mumblewood: 'Mobs in the forests', brrrlands: 'Mobs in the snow', grumble: 'Mobs in the red rocks', gloop: 'Mobs in the marshes', sizzle: 'Mobs in the dunes', hollow: 'Mobs in the mountains',
 };

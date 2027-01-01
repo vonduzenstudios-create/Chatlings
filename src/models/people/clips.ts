@@ -1620,6 +1620,23 @@ export const CLIPS: Record<AnyClip, ClipInfo> = {
       blink(p, t, [1.0, 2.3]);
     },
   },
+  pray: {
+    seconds: 7, mood: 'calm', empty: true,
+    pose(p, u, t) {
+      // On both knees with the hands together, and then all the way down until the forehead is nearly on the ground.
+      const bow = key(u, [[0, 0], [0.34, 0], [0.5, 1], [0.68, 1], [0.84, 0], [1, 0]]), calm = 1 - bow;
+      hipsAt(p, 0.27 - 0.02 * bow + 0.003 * sin(u, 2), -0.06 - 0.12 * bow, 0.04 + 0.78 * bow);
+      p.footL = { x: 0.11, y: 0.09, z: -0.36 - 0.06 * bow, bend: [0.16, -0.5, 0.9] };
+      p.footR = { x: -0.11, y: 0.09, z: -0.36 - 0.06 * bow, bend: [-0.16, -0.5, 0.9] };
+      p.flatL = p.flatR = 1.25;
+      p.chest.set(0.05 + 0.55 * bow + 0.012 * sin(u, 2), 0, 0.02 * sin(u) * calm);
+      p.head.set(0.2 * calm + 0.25 * bow, 0, 0.03 * sin(u) * calm);
+      const hand = (side: 1 | -1) => ({ x: side * (0.035 + 0.17 * bow), y: 0.68 - 0.6 * bow, z: 0.3 + 0.3 * bow, bend: [side * 0.9, -0.5, -0.3] as [number, number, number] });
+      p.handL = hand(1);
+      p.handR = hand(-1);
+      blink(p, t, [0.9, 2, 6.2]);
+    },
+  },
   bear: {
     seconds: 0.655, mood: 'calm', empty: true,
     pose(p, u) {

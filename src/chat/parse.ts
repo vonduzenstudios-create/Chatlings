@@ -1,4 +1,4 @@
-import { COMMANDS, type CommandName } from '../shared';
+import { COMMANDS, FAITHS, faithCalled, type CommandName, type FaithId } from '../shared';
 
 /** Other words people will naturally try. */
 const ALIASES: Record<string, CommandName> = {
@@ -39,10 +39,13 @@ const ALIASES: Record<string, CommandName> = {
   skating: 'skate', skateboard: 'skate', skateboarding: 'skate', skatepark: 'skate', sk8: 'skate', deepend: 'skate',
   shredding: 'shred', bigshred: 'shred', shredder: 'shred', halfpipe: 'shred',
   gorgon: 'cookoff', ramsay: 'cookoff', gordon: 'cookoff', gorgonramsay: 'cookoff', medusa: 'cookoff', cookingevent: 'cookoff', cookout: 'cookoff', masterchef: 'cookoff', bakeoff: 'cookoff',
+  praying: 'pray', prayer: 'pray', prayers: 'pray', worship: 'pray', worshipping: 'pray', worshiping: 'pray', shrine: 'pray', faith: 'pray', religion: 'pray', god: 'pray',
   statue: 'statues', scarecrow: 'statues', freeze: 'statues',
 };
 
 const LOOKUP = new Map<string, CommandName>([
+  // "!duck" means the same as "!pray duck". Commands come later in this list, so "!cheese" stays the cheese roll.
+  ...Object.values(FAITHS).flatMap((f) => f.words.map((w) => [w, 'pray'] as const)),
   ...Object.entries(ALIASES),
   ...(Object.keys(COMMANDS) as CommandName[]).map((name) => [name, name] as const),
 ]);
@@ -64,6 +67,9 @@ export function parseCommand(text: string): CommandName | null {
   const word = /^!+\s*([a-z]+)(?![\p{L}\p{N}_])/iu.exec(cleaned(text))?.[1];
   return (word && LOOKUP.get(word.toLowerCase())) || null;
 }
+
+/** What somebody wants to pray to, in a message like "!pray duck", "!worship the helix fossil" or "!helix". */
+export const parseFaith = (text: string): FaithId | null => faithCalled(cleaned(text));
 
 /** The code in a message like "!sheet 482913", with which a viewer opens their character on the player website. */
 export function parsePageCode(text: string): string | null {

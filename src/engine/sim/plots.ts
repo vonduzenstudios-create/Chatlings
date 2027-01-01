@@ -96,6 +96,10 @@ export const PLOTS = {
   clinicWest: { place: 'clinic', x: -81.2, z: -48.5, w: 19.6, d: 13.4, y: 0, gate: { x: -75.5, z: -55.6 } },
   clinicNorth: { place: 'clinic', x: 27, z: -103.4, w: 15, d: 19.6, y: 0, gate: { x: 35.6, z: -97.5 } },
   clinicBeach: { place: 'clinic', x: 74.2, z: 60, w: 15, d: 19.6, y: 0, gate: { x: 73.6, z: 50.2 } },
+  // The shrines, far out in the country and far from each other. See faith/shrines.ts.
+  helixshrine: { place: 'helixshrine', x: 1040, z: -1324, w: 44, d: 44, y: 9.7, gate: { x: 1040, z: -1302 } },
+  duckshrine: { place: 'duckshrine', x: -4590, z: 1380, w: 44, d: 44, y: 1.3, gate: { x: -4568, z: 1380 } },
+  cheeseshrine: { place: 'cheeseshrine', x: 1720, z: 203, w: 44, d: 44, y: 1.3, gate: { x: 1720, z: 181 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

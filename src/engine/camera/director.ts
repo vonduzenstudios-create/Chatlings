@@ -101,7 +101,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14, explore: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14, explore: 14, pray: 5 };
 const INTERRUPTS = 74;
 /** The first sight of a new continent happens far less often than a fight. The main camera leaves nearly anything for it, and it waits this long for its turn. */
 const isNewLand = (m: Moment) => m.ship?.what === 'land-ho' && !!m.title, LAND_WAITS = 14;
@@ -1420,7 +1420,7 @@ export class Director {
     const v = this.point.set(at.x, at.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), at.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
     if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !(p.visible || p.stall) || (p.fade && goneAt(p.fade, this.feed.time) > 0.5)) return null;
-    return { id: p.id, name: p.name, player: p.player, level: p.level, faith: null, x, y };
+    return { id: p.id, name: p.name, player: p.player, level: p.level, faith: p.faith, x, y };
   }
 
   /** Whoever is out of the tomato fight comes after everybody who is still in it, and so does whoever only watches an event. */
