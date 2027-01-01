@@ -2520,9 +2520,9 @@ const isErrand = (a: Activity) => a === 'bank' || a === 'eat' || a === 'shop' ||
 /** Something that the town could build with. */
 const hasSupplies = (c: Character) => !!c.materials.stone || !!c.materials['pine-log'] || !!c.materials['birch-log'];
 
-/** Everyday things, the first to be forgotten in a diary. */
 /** Seconds that a line on the ticker takes from one side of the screen to the other. */
 const CROSSING = 20;
+/** Everyday things, the first to be forgotten in a diary. */
 const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run', 'forge', 'shop', 'ride', 'skate']);
 
 /** How much people like each ride. */
