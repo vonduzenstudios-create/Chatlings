@@ -21,6 +21,8 @@ const GAP = 1.33;
 const BED = 1.6;
 /** Room to leave on either side of a path. */
 const WALKWAY = 1.4;
+/** In the square, how far from the places to stand there is spare room, so that the large open parts of it stay open. */
+const NEARBY = 3.4;
 /** New arrivals choose between this many of the best free spots. */
 const CHOICE = 14;
 
@@ -190,12 +192,19 @@ function spareRoom({ spots, camp, extra, nodes, placements }: World, ground: Gro
 
   // The square: next to a stall people help out there, and everywhere else they hang around.
   const square: Spot[] = [], market: Spot[] = [], stalls = placements.filter((p) => p.model === 'market_stall');
+  const around = spots.square.filter((s) => !s.sit);
   fill([...spots.square, ...spots.market], (x, z) => {
     const nearest = (list: Spot[]) => list.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
     const stall = stalls.find((s) => Math.hypot(s.x - x, s.z - z) < 3.2);
     if (stall) add(market, nearest(spots.market), x, z, Math.atan2(stall.x - x, stall.z - z));
-    else add(square, nearest(spots.square.filter((s) => !s.sit)), x, z, Math.atan2(FOUNTAIN.x - x, FOUNTAIN.z - z));
+    else if (around.some((s) => Math.hypot(s.x - x, s.z - z) < NEARBY)) add(square, nearest(around), x, z, Math.atan2(FOUNTAIN.x - x, FOUNTAIN.z - z));
   });
+  // The best places fill up first, a little further out with each round, so that people stand in groups and not in rows from one corner on.
+  const order = new Map(around.map((s, i) => [s, i])), rank = new Map(square.map((p) => {
+    const near = around.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
+    return [p, Math.floor(Math.hypot(near.x - p.x, near.z - p.z) / 1.1) * 10_000 + order.get(near)!];
+  }));
+  square.sort((a, b) => rank.get(a)! - rank.get(b)!);
 
   // The platform: between the others.
   const station: Spot[] = [];

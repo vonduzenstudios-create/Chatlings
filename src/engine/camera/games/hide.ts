@@ -18,7 +18,7 @@ const TOGETHER = 9;
 const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seekers[0]];
 
 export const HIDE_CAMERA: GameCamera = {
-  meets: { eye: { x: -9.5, y: 5.6, z: 28.5 }, at: { x: 0, y: 1.6, z: 11 }, place: 'Town square' },
+  meets: { eye: { x: -12, y: 7, z: 21 }, at: { x: 0, y: 2, z: -1 }, place: 'Town square' },
 
   opening(g, time) {
     const age = time - g.partAt;
@@ -30,7 +30,7 @@ export const HIDE_CAMERA: GameCamera = {
     const { name: first, id } = seekerOf(g, s), many = (g.facts as HideFacts).seekers.length, name = andOthers(first, many), several = many > 1;
     if (part === 'scatter') return {
       // Up and away over the square, so that everybody can be seen to run.
-      rig: glide({ eye: { x: 7, y: 7, z: 27 }, at: { x: 0, y: 0.5, z: 12 } }, { eye: { x: 17, y: 27, z: 41 }, at: { x: 0, y: 0, z: 7 } }, 46, SHOWS.scatter),
+      rig: glide({ eye: { x: 8, y: 7, z: 20 }, at: { x: 0, y: 0.5, z: 4 } }, { eye: { x: 24, y: 34, z: 42 }, at: { x: 0, y: 0, z: -3 } }, 46, SHOWS.scatter),
       place: 'Town square', caption: () => 'Everybody runs off to hide',
     };
     if (part === 'ready') {
@@ -51,7 +51,9 @@ export const HIDE_CAMERA: GameCamera = {
   wide(_g, s) {
     const busy = s.people.filter((p) => p.visible && p.inEvent && p.speed > 1);
     const over = busy.length && s.random() < 0.85 ? busy[Math.floor(s.random() * busy.length)] : { x: FOUNTAIN.x, z: FOUNTAIN.z };
-    const a = s.random() * Math.PI * 2, turn = s.random() < 0.5 ? 0.06 : -0.06;
+    // Clear of the monument, the towers and the roofs.
+    const open = (a: number) => openAir(s.blockers, new THREE.Vector3(over.x * 0.9 + Math.sin(a) * 19, 14, over.z * 0.9 + Math.cos(a) * 19), 2);
+    const tries = Array.from({ length: 6 }, () => s.random() * Math.PI * 2), a = tries.find(open) ?? tries[0], turn = s.random() < 0.5 ? 0.06 : -0.06;
     return {
       rig: {
         move(t, _dt, out) {

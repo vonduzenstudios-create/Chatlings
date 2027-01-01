@@ -21,8 +21,3 @@ export function wait(seconds: number): string {
 export function count(n: number): string {
   return n.toLocaleString('en-US');
 }
-
-/** "a", "a or b", "a, b or c". */
-export function either(words: readonly string[]): string {
-  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
-}

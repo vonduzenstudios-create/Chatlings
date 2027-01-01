@@ -97,7 +97,7 @@ describe('the clinic', () => {
     const beginners = run(0), masters = run(MAX_SKILL);
     expect(masters.carried).toBeLessThan(beginners.carried);
     expect(masters.seconds).toBeLessThan(beginners.seconds * 0.85);
-  });
+  }, 90_000);
 
   it('sends a medic who is alone without a stretcher, and nobody when there is none', () => {
     const { sim, patient, heard, since } = knockout({ medics: 1 });

@@ -5,7 +5,7 @@ import type { World } from '../../sim/world';
 import { FIGHT_IN, WORDS, type FightKind, type FightWords } from './kinds';
 import { lineFor, ringOf, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
-  angleOf, ARRIVES, at, blocked, Field, FOUNT, fromMiddle, GIANT, giantAt, HEAP, heapOf, makeGiant, POURS, turnTo, washedTo, YARD,
+  angleOf, ARRIVES, at, blocked, BOWL, Field, FOUNT, fromMiddle, GIANT, giantAt, HEAP, heapOf, inTheWay, makeGiant, POURS, reachFor, turnTo, washedTo, YARD,
   type Giant, type Lorry, type TomatoFacts,
 } from './yard';
 
@@ -76,7 +76,7 @@ const SLIPS = { dry: 0.02, soaked: 0.09 };
 /** Out of all who are in, as long as there are enough of them, this share has an umbrella. It takes a few tomatoes, and then it has had enough. */
 const UMBRELLAS = { share: 0.035, takes: [3, 6] as [number, number], every: 9 };
 /** A bath in the fountain takes one splat off again, once for each person. Only so many get one. */
-const BATHS = { chance: 0.16, near: 11, share: 0.1, until: 0.82, leaps: 0.8, scrubs: 2.3 };
+const BATHS = { chance: 0.16, near: FOUNT.edge + 3.8, share: 0.1, until: 0.82, leaps: 0.8, scrubs: 2.3 };
 /** Everybody goes for one person for a while. */
 const GANG = { every: [13, 22] as [number, number], lasts: 4.5, within: 12 };
 /** The last two run round the step of the fountain, stop, throw, and run on. */
@@ -148,6 +148,7 @@ export class TomatoFight implements Game {
   private lorries: Lorry[];
   /** How many have gone to sit at the side. */
   private aside = 0;
+  private readonly sides: Point[];
   private giant: Giant | null = null;
   private burstAt = Infinity;
   /** The page goes on needing it for a while after it has burst, to draw the mess. */
@@ -168,7 +169,7 @@ export class TomatoFight implements Game {
   private wonAt: number | null = null;
   private washAt: number | null = null;
   private duel: { began: number; ready: boolean; phase: 'run' | 'stop'; until: number; round: number; turns: [number, number]; throwsAt: [number, number][] } | null = null;
-  private hold: TomatoFacts['hold'] = { x: YARD.x, z: YARD.z, r: 14 };
+  private hold: TomatoFacts['hold'] = { x: YARD.x, z: YARD.z, r: reachFor(0) };
   private looksAt = 0;
   private scenes: { spot: GameSpot; until: number }[] = [];
   private atHeap: Record<string, number> = {};
@@ -179,6 +180,7 @@ export class TomatoFight implements Game {
     this.kind = FIGHT_IN[host.season];
     this.words = WORDS[this.kind];
     this.field = fieldOf(host);
+    this.sides = this.field.sides(reachFor(players.length));
     this.startsAt = time + LOOKS_AT_LORRIES + ARRIVES;
     // Not quite at once, so that both can be seen.
     this.lorries = [{ side: -1, at: this.startsAt, load: 'tomatoes' }, { side: 1, at: this.startsAt + 0.7, load: 'tomatoes' }];
@@ -253,18 +255,21 @@ export class TomatoFight implements Game {
 
   private runTo(t: Thrower, to: Point, goal: Thrower['goal'], speed = RUN * between(this.host.random, 0.85, 1.15)) {
     this.set(t, 'run');
-    t.way = this.field.route(t.p.c, to);
+    // To where it is now: it may be somebody who runs on, and following them would lead straight through the fountain.
+    t.way = this.field.route(t.p.c, { x: to.x, z: to.z });
     t.goal = goal;
     t.speed = speed;
     this.act(t, 'run', goal === 'heap' ? `running for more ${this.words.things}` : goal === 'water' ? this.words.bath.dash : `in the ${this.words.fight}`);
   }
 
-  /** Somewhere they can go in a straight line. */
+  /** Somewhere they can go in a straight line, no further out than the fight still goes. */
   private elsewhere(t: Thrower, least = 2.5, most = 7): Point | null {
-    const { random } = this.host, { c } = t.p;
+    const { random } = this.host, { c } = t.p, reach = reachFor(this.left), r = fromMiddle(c);
     for (let k = 0; k < 7; k++) {
-      const q = pick(random, this.field.places), d = gap(q, c);
-      if (d > least && d < most && this.field.clear(c, q)) return q;
+      // Whoever is too far out comes back in.
+      const a = r > reach ? angleOf(c) + Math.PI + between(random, -0.9, 0.9) : random() * Math.PI * 2, d = Math.sqrt(between(random, least * least, most * most));
+      const q = { x: c.x + Math.sin(a) * d, z: c.z + Math.cos(a) * d };
+      if ((r > reach || fromMiddle(q) < reach) && !inTheWay(q) && this.field.free(q) && this.field.clear(c, q)) return q;
     }
     return null;
   }
@@ -274,7 +279,7 @@ export class TomatoFight implements Game {
     const side = c.x < YARD.x ? -1 : 1, heap = heapOf(side), far = gap(c, heap);
     const eager = this.part === 'grab' || this.part === 'refill';
     // Only so many fit round a heap. The others pick up what has rolled all over the square.
-    if (this.supply > 0.12 && far < (eager ? 18 : 9) && (this.atHeap[side] ?? 0) < 34) {
+    if (this.supply > 0.12 && far < (eager ? 26 : 13) && (this.atHeap[side] ?? 0) < 50) {
       for (let k = 0; k < 5; k++) {
         const a = random() * Math.PI * 2, d = HEAP.r * (0.75 + 0.35 * this.supply) + random() * 0.9, q = { x: heap.x + Math.sin(a) * d, z: heap.z + Math.cos(a) * d };
         if (!this.field.free(q)) continue;
@@ -301,7 +306,7 @@ export class TomatoFight implements Game {
     if (this.result) return this.act(t, 'cheer', this.fresh[0] === t ? `${this.words.best} one left` : 'cheering');
     if (part === 'refill' && random() < 0.75 && t.goal !== 'heap') {
       // Everybody wants to be the first there.
-      const heap = heapOf(this.lorries[this.lorries.length - 1].side), a = random() * Math.PI * 2, d = 0.6 + 3.4 * Math.sqrt(random()) * Math.min(2, 1 + this.left / 400);
+      const heap = heapOf(this.lorries[this.lorries.length - 1].side), a = random() * Math.PI * 2, d = 0.8 + 4.6 * Math.sqrt(random()) * Math.min(2, 1 + this.left / 400);
       const q = { x: heap.x + Math.sin(a) * d, z: heap.z + Math.cos(a) * d };
       if (this.field.free(q)) return this.runTo(t, q, 'heap', RUN * 1.25);
     }
@@ -397,7 +402,7 @@ export class TomatoFight implements Game {
   /** Whatever flies too far ends up on the ground, in the water or on the monument. */
   private floorAt(x: number, z: number) {
     const r = fromMiddle({ x, z });
-    return r < 2.8 ? YARD.y + 2.6 : r < FOUNT.wall ? FOUNT.surface : r < 6.6 ? FOUNT.stepY : YARD.y;
+    return r < BOWL.r ? BOWL.y : r < FOUNT.wall ? FOUNT.surface : r < FOUNT.step + 0.34 ? FOUNT.stepY : YARD.y;
   }
 
   private dodge(t: Thrower, lands: number) {
@@ -478,7 +483,7 @@ export class TomatoFight implements Game {
     this.set(t, 'out', host.time + DOWN);
     this.act(t, 'floored', this.words.outLook);
     t.lobsAt = host.time + between(host.random, ...SITTING.every);
-    if (!inDuel && this.all.length > CROWD) t.goesAt = host.time + DOWN + between(host.random, ...RESTS);
+    if (!inDuel && (this.all.length > CROWD || inTheWay(c))) t.goesAt = host.time + DOWN + between(host.random, ...RESTS);
     if (inDuel) {
       // Backwards into the soup.
       this.stay(t);
@@ -647,7 +652,7 @@ export class TomatoFight implements Game {
   /** To the next free place at the edge, if there still is one. */
   private stepAside(t: Thrower) {
     t.goesAt = Infinity;
-    const { sides } = this.field, from = this.aside;
+    const { sides, aside: from } = this;
     // The nearest of the next few, so that hardly anybody has to cross the whole square.
     let best = -1, bestD = Infinity;
     for (let k = from; k < Math.min(sides.length, from + 40); k++) { const d = gap(sides[k], t.p.c); if (d < bestD) [best, bestD] = [k, d]; }
@@ -730,7 +735,7 @@ export class TomatoFight implements Game {
       if (out || (t.mode !== 'stand' && t.mode !== 'run' && t.mode !== 'scoop' && t.mode !== 'duck') || t.p.pose === 'panic') continue;
       // It is coming their way.
       const ahead = turnTo(g.angle, angleOf(c)) * giant.way * GIANT.ring;
-      if (g.s > -2 && r < GIANT.ring + GIANT.r + 0.7 && ahead > 0 && ahead < 8 && random() < 0.35) this.flee(t);
+      if (g.s > -2 && r < GIANT.ring + GIANT.r + 0.7 && ahead > 0 && ahead < 12 && random() < 0.35) this.flee(t);
     }
   }
 
@@ -738,7 +743,7 @@ export class TomatoFight implements Game {
   private flee(t: Thrower) {
     const { random } = this.host, { c } = t.p;
     for (let k = 0; k < 6; k++) {
-      const q = at(angleOf(c) + between(random, -0.35, 0.35), between(random, 11, 13.4));
+      const q = at(angleOf(c) + between(random, -0.35, 0.35), GIANT.ring + GIANT.r + between(random, 1, 4));
       if (!this.field.free(q) || !this.field.clear(c, q)) continue;
       this.runTo(t, q, 'spot', 5);
       return this.act(t, 'panic', `running from a ${this.words.giant}`);
@@ -750,7 +755,7 @@ export class TomatoFight implements Game {
     this.splatted += 30;
     for (const t of [...this.fresh]) {
       const d = gap(t.p.c, where);
-      if (d < 7 && random() < 0.85 - d * 0.07) this.splat(t, null, d < 4.5);
+      if (d < 9 && random() < 0.85 - d * 0.055) this.splat(t, null, d < 6);
     }
     for (const t of this.all) t.flat = false;
     this.giant = null;
@@ -801,7 +806,7 @@ export class TomatoFight implements Game {
     }
     // Up onto the step, whatever else they do.
     for (const t of fresh) {
-      const r = fromMiddle(t.p.c), to = Math.max(FOUNT.step, r - 1.6 * dt), p = at(t.angle, to), k = clamp((6.95 - to) / 0.35);
+      const r = fromMiddle(t.p.c), to = Math.max(FOUNT.step, r - 1.6 * dt), p = at(t.angle, to), k = clamp((FOUNT.edge - 0.25 - to) / 0.35);
       host.put(t.p, p.x, YARD.y + (FOUNT.stepY - YARD.y) * k, p.z);
     }
     if (duel.phase === 'run') {
@@ -845,13 +850,14 @@ export class TomatoFight implements Game {
     const { random, time } = this.host, duel = this.duel!;
     duel.round++;
     duel.phase = 'run';
-    duel.until = time + DUEL.runs;
-    const way = random() < 0.5 ? -1 : 1, apart = turnTo(a.angle, b.angle), goal = between(random, 0.72, 1.25) * (random() < 0.5 ? -1 : 1);
+    const way = random() < 0.5 ? -1 : 1, apart = turnTo(a.angle, b.angle), goal = (between(random, 4.5, 7.8) / FOUNT.step) * (random() < 0.5 ? -1 : 1);
     // One runs, and the other runs after them.
-    const turn = way * between(random, 0.7, 1.6);
+    const turn = (way * between(random, 4.4, 10)) / FOUNT.step;
     let after = turnTo(apart, goal);
     if (Math.abs(after) > 2.4) after = turnTo(apart, -goal);
     duel.turns = [turn - after / 2, turn + after / 2];
+    // It takes longer if they begin on opposite sides of the fountain.
+    duel.until = time + Math.max(DUEL.runs, (Math.max(...duel.turns.map(Math.abs)) * FOUNT.step) / 4.8);
   }
 
   // --- One step ------------------------------------------------------------------------

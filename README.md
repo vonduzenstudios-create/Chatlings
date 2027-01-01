@@ -64,6 +64,15 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 
 The coral band over the main camera. Every title goes through `Banner` in `src/engine/camera/banner.ts`, which leaves each one up until it can have been read (`readingTime`) and makes the next wait for that, but never longer than 1.5 seconds. Only countdowns change at once. A game's small stories, such as who slipped, are dropped when they would come right after another title or more than 3 seconds late (`CLIMAX`, `STILL_NEWS` in `director.ts`), and medals get none once the results have left the screen. The caption box still tells of them. `src/ui/panels/title.ts` picks the size of the letters so that all of the words fit. Keep titles short all the same: about four words, and a note of up to eight.
 
+## The stream screen
+
+Matthew wants it tidy, with little text that reads at a glance. Say each thing in one place only: what a graph or a bar shows already doesn't belong in the caption or the heading as well.
+
+- **Top line** (`src/ui/panels/status.ts`): season, weather, a sun or a moon, how many players are awake, and what the town is building. The building goes while an event is on, and the whole line makes way for health bars.
+- **Right column** (`events.ts`): between events the next one, three more, and what players are doing (`doing.ts`, from `doingOf` in `src/engine/feed.ts`). Each of those is named by its command, so the graph also shows newcomers what they can type. While people gather: how many are in and what there is to win. During an event: its graph, and one line for the next event.
+- **The strip for newcomers** (`join.ts`) is 34 pixels tall, a quarter of what it was. Matthew asked for that.
+- Whatever lies on a camera has the color `--card`. Nothing has letters smaller than 26 pixels.
+
 ## Games
 
 A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
@@ -311,6 +320,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 `!tomato`: two lorries tip a load of tomatoes into the square and everybody throws at everybody. The third splat puts you out. Whoever is out sits in the pulp and still throws now and then. The last one left wins, and the others are ranked by how long they lasted.
 
 - `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Running gets people out of the way, and Weapons makes them hit.
+- The more people join, the further the fight spreads: close round the fountain with a few, nearly to the ends of the square with a thousand (`reachFor` in `yard.ts`). Those who are out sit round the edge of it.
 - `yard.ts` works out where the lorries, the heaps and the giant tomato are from the time alone, so the rules, the picture, the cameras and the sounds all agree.
 - `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
 - In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
@@ -518,17 +528,19 @@ Eight trains go round the middle of the continent on one long loop, evenly space
 
 ## The town plan
 
-`src/engine/sim/world.ts` puts the town together. Three lists say what goes where:
+`src/engine/sim/world.ts` puts the town together. Four files say what goes where:
 
 - `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
-- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself.
+- `square.ts` has the town square in numbers: its outline, the monument and its fountain, the masts with lights, the town hall, and where the dojo and the library stand beside it. `places/square.ts` builds it from those numbers, and the tomato fight, the beast attack, hide and seek and most cameras take their measures from them too.
+- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself. The guild houses round the square are a crescent worked out in `square.ts`, with two front doors each and a home behind every door.
 - `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`. The stops of the express are in `src/engine/coach/roads.ts`, and the small towns in `country.ts`.
 
 When you change any of it:
 
-- A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street.
+- A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street or the square.
 - Gardens, lamps and trees in the fields (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
-- `SQUARE` is the paved part without cars.
+- `SQUARE` is the paved part without cars, 108 by 64 m with two round corners in the north. Ask `inSquare(x, z, margin)`, not `SQUARE` alone, because of those corners. The streets run round it in a ring. Keep 7 m either side of `x = 0` free from the monument to the sea for the beast, and the two lanes at `x = ±30` and `z = -10` for the tomato lorries (`inTheWay` in `games/tomato/yard.ts`).
+- People take the first free places in `world.spots.square`, so the list goes round the quarters of the square in twos and threes: that is what makes them meet and talk.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
 - `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
 - Nobody walks through the picture of a fight: whoever comes between the camera and the fighters fades out, in that picture only. `src/models/people/clearing.ts` has the sums, `clearing` in `director.ts` says for which shots. It works for street fights, mob battles and arena battles. In every other shot of somebody on foot, whoever stands closer than about 3 metres to the lens fades out in the same way.
@@ -753,6 +765,10 @@ Heads, hands and people's own clothes are detailed models that take minutes to w
 - **Shoulders**: a top that is carved with a round shoulder takes its bones from `trunk` in `fine/person.ts`. It lets the cloth go along with the arm a little; without it the shoulder stays behind as a lump when the arm goes up. Look at a new top with `clip: 'cheer', u: 0`, on a round and on a slim body.
 - **Look at them**: `npm run dev`, open `/models.html`, and type for example `sheet.people(sheet.heads.map(head => ({ head, gear: { hat: 'top-hat' } })), { at: 1.5, size: 0.5 })` in the console.
 - **A new head** is a row in `FACES` in `fine/heads.ts` (a list of numbers: the masses of the head, eyes, brows, mouth, hair), its name in `HEADS` in `people/looks.ts`, and its words in `website/page/words.ts`. Players then find it under Looks. Never take a head out or rename it without telling `headLike` in `looks.ts` who gets which instead, because characters are saved with it.
+- **Bodies**: everybody has the same skeleton, clothes and animations. `people/looks.ts` has the heights, builds and shapes as lists of multiples of an ordinary body, `people/physique.ts` multiplies the three and keeps two extremes together from going too far (`soft`), and the shader reshapes body and clothes alike (`PHYSIQUE` and `GROWN` in `kit/material.ts`). So a new item or a new animation fits every body by itself. A new height, build or shape is a row in `looks.ts` and, where its id doesn't say it, a name in `website/page/words.ts`. Never take one out, because characters are saved with it.
+- **Animations and bodies**: a clip that sits, lies, hangs, swims or works at something says so with `keeps` in `people/clips.ts`, and then short people aren't inside the bench and tall ones don't float over it. At a worktop short people get a box to stand on. `strides` is for clips whose feet go with the ground. Something large that hangs in front of the chest goes in `LOADS` in `people/crowd.ts`, or a big belly bends it.
+- **Look at a new item or clip on all kinds of bodies**: `sheet.people([['tiny', 'enormous', 'pot-belly'], ['giant', 'skinny', 'all-legs'], ['average', 'sturdy', 'gorilla']].map(([height, build, body]) => ({ look: { height, build, body }, clip: 'sit', gear: { top: 'hoodie' } })), { at: 1.1, size: 1.4 })`.
+- Whatever floats over people or films them asks `tallerOf` on the stage how much higher than usual the top of a head is. The cameras get it with `lift`.
 - **A new hat** is modelled on one plain skull and fits every head: `people/fit.ts` says how each hat sits (`SITS`) and works out how it is resized for a head, from sizes that were measured when the head was made. The same file picks one of four cuts of hair, so that none pokes through. Look at a new hat on all heads, from the front and from behind.
 - Something that goes round the waist or the shins, over the plain shirt or trousers, belongs in `WAISTS` or `SHINS` in `people/crowd.ts`.
 - People have four levels of detail, by distance: 0 for the few that fill the picture, then 1, 2 and 3. What costs time is the number of different shapes on screen, not the triangles, so everybody with the same head or shirt is drawn at once.

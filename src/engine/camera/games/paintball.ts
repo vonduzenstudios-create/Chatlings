@@ -239,8 +239,9 @@ export const PAINTBALL_CAMERA: GameCamera = {
     return {
       rig: luck < 0.24 ? beforeTheFalls(g, s) : luck < 0.4 && factsOf(g).r > 40 ? fromTheWalkway(g, s) : drone(g, s, luck < 0.6), seconds: 6 + s.random() * 2, place, tagRange: 45,
       caption: (now) => {
-        const { teams } = factsOf(now), still = teams.flatMap((left, i) => (left ? [`${TEAMS[i].name} ${left}`] : []));
-        return still.length > 1 ? `Still in it: ${still.join(', ')}` : `The ${TEAMS[teams.findIndex((n) => n > 0)]?.name} team wins`;
+        // How many are left of each team is in the graph next to the picture.
+        const still = TEAMS.filter((_, i) => factsOf(now).teams[i] > 0);
+        return still.length === 1 ? `The ${still[0].name} team wins` : '';
       },
     };
   },

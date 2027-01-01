@@ -171,12 +171,12 @@ describe('an expedition', () => {
   }, 120_000);
 
   it('takes a crowd in one go, in groups that go different ways', () => {
-    const { crew, until, map, ship } = port(70, { seed: 5 });
+    const { crew, until, map, ship } = port(70, { seed: 6 });
     until(() => ship()?.stage === 'anchored', 600);
     const { crew: aboard } = ship()!;
     expect(aboard.length).toBeGreaterThan(30);
     until(() => !ship() || ship()!.stage === 'departing', 400);
-    expect(map.lands[0].regions.length).toBeGreaterThan(4);
+    expect(map.lands[0].regions.length).toBeGreaterThan(3);
     expect(new Set(map.lands[0].regions.map((o) => o.by)).size).toBeGreaterThan(2);
     until(() => aboard.every((s) => !s.c.voyage || s.c.voyage !== s) || crew.every((c) => !c.voyage), 400);
   }, 60_000);

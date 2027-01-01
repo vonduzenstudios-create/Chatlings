@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { BONE_CELLS, BONE_ROWS } from './boneTexture';
+import { BONE_CELLS, BONE_ROWS, PIVOTS } from './boneTexture';
 import { DATA_GLSL } from './dataTexture';
 import { Glow, Slot } from './paint';
 import { CLEARING_FRAGMENT, CLEARING_VERTEX } from '../people/clearing';
 import { SITS } from '../people/fit';
-import { B, HEAD_Y, joint } from '../people/rig';
+import { B, DECK_Y, HEAD_Y, joint } from '../people/rig';
 import { LID_TURN, Motion, SHED_STEPS } from './sculpt';
 
-/** Cells per instance in the two data tables. */
+/** Cells per instance in the two data tables. The last of these, and the spare number in the one before, are somebody's shoulders, waist, hips, belly and behind. */
 export const LOOK_CELLS = 8;
 /** The last one is only for what has a card, see world/cards.ts: its sheet, its radius, how high up its middle is and half of what its picture shows. */
 export const WORLD_MOVE_CELLS = 4;
-export const PEOPLE_MOVE_CELLS = 3;
+export const PEOPLE_MOVE_CELLS = 4;
 
 export interface SharedUniforms {
   uTime: { value: number };
@@ -123,6 +123,10 @@ vec3 placed = iTurn * ( mPos * iMore.x ) + iPlace.xyz;
 
 /** Points of a hat carry this as their pattern. */
 export const HAT = 3;
+/** What is carried in front of the belly with both hands. */
+export const LOAD = 6;
+/** So do those of the box that short people stand on, whose top is at the height of their feet, and of a fishing line, whose far end stays on the water. */
+export const STEP = 4, LINE = 5;
 /** Resizes a hat for the head that it is on. The numbers come from seat() in people/fit.ts. */
 const HAT_SEAT = /* glsl */ `
 if ( int( aMat.z + .5 ) == ${HAT} ) {
@@ -151,14 +155,139 @@ if ( int( aMat.z + .5 ) == ${HAT} ) {
 }
 `;
 
+/** From here to here up the body, the trunk takes its width from the hips, then the waist, then the shoulders, and the neck fits the head. */
+const BODY = /* glsl */ `
+/** How many times its usual size the trunk is at a height: across, in front and behind. */
+vec3 trunkAt( float y, vec4 wide, float rear, float neck ) {
+  float w = mix( mix( wide.z, wide.y, smoothstep( .54, .7, y ) ), wide.x, smoothstep( .74, .94, y ) );
+  float b = ( y - .68 ) / .14, r = ( y - .56 ) / .1;
+  float belly = wide.w * exp( - b * b );
+  return mix( vec3( w + belly * .18, w + belly, w + rear * exp( - r * r ) ), vec3( neck ), smoothstep( .99, 1.06, y ) );
+}
+/** How much arms and what they hold make way for the trunk, this far from its middle. */
+float reach( float r ) { float far = max( 0., r - .2 ) / .4; return 1. / ( 1. + far * far ); }
+/** Which way, and how far, a point on or near the trunk moves as the trunk grows. What is further out keeps its own size. */
+vec3 pushed( vec3 q, vec3 k ) {
+  float r = length( vec2( q.x, q.z / .76 ) ), front = smoothstep( -.05, .05, q.z );
+  return vec3( q.x * ( k.x - 1. ), 0., q.z * ( mix( k.z, k.y, front ) - 1. ) ) * min( 1., .205 / max( r, .001 ) );
+}
+`;
+
+/**
+ * Gives the body its own proportions, see people/physique.ts. Everybody shares one set of animations, so this happens in two steps.
+ * First each part gets thicker or thinner where it is, before the bones move it. Then, in GROWN, the legs are made longer or shorter from
+ * the ground up, everything above is resized round the hips, and the head round the neck. So the feet stay on the ground, hands that meet
+ * go on meeting, and arms go round a belly instead of through it. All of it follows from where a point is and which bone it is on, so it
+ * fits every piece of clothing. \`swell\` is for the normals.
+ */
+const PHYSIQUE = /* glsl */ `
+vec3 fat = mPos, grew = vec3( 0. );
+mat3 swell = mat3( 1. );
+#ifdef FOLK
+vec4 iSize = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 3 ); // how large they are above the hips, their head, their shoes, and how far they are off the ground
+vec4 iWide = cell( tLook, aInst, ${LOOK_CELLS}, 7 ) / iSize.x; // shoulders, waist, hips, belly
+int bone0 = int( aBone.x + .5 ), bone1 = int( aBone.y + .5 );
+float second = aBone.z / 255.;
+#define IS_LEG( b ) ( b >= ${B.thighL} && b <= ${B.footR} ? 1. : 0. )
+#define IS_FOOT( b ) ( b == ${B.footL} || b == ${B.footR} ? 1. : 0. )
+float onLeg = mix( IS_LEG( bone0 ), IS_LEG( bone1 ), second ), onFoot = mix( IS_FOOT( bone0 ), IS_FOOT( bone1 ), second );
+bool onArm = bone0 >= ${B.armL} && bone0 <= ${B.handR}, inHand = bone0 == ${B.held} || bone0 == ${B.off} || bone0 == ${B.staff} || bone0 == ${B.ride};
+bool onHead = bone0 == ${B.head} || ( bone0 >= ${B.eyes} && bone0 <= ${B.mouth} ), onTrunk = ! onArm && ! inHand && ! onHead && onLeg < .999;
+float rearOf = cell( tLook, aInst, ${LOOK_CELLS}, 6 ).a / iSize.x, neckOf = iSize.y / iSize.x * ( .65 + .35 * min( 1.9, iWide.x ) );
+float side = sign( position.x );
+if ( onTrunk ) {
+  float y = bone0 == ${B.back} ? min( mPos.y, .95 ) : mPos.y;
+  vec3 k = trunkAt( y, iWide, rearOf, neckOf ), move = pushed( mPos, k );
+  bool isLoad = int( aMat.z + .5 ) == ${LOAD};
+  if ( isLoad ) move = pushed( vec3( 0., .8, .38 ), trunkAt( .8, iWide, rearOf, neckOf ) ) * reach( .5 );
+  // How fast it widens on the way up turns the surface up or down.
+  vec3 more = ( pushed( mPos, trunkAt( y + .015, iWide, rearOf, neckOf ) ) - pushed( mPos, trunkAt( y - .015, iWide, rearOf, neckOf ) ) ) / .03;
+  grew = move;
+  fat += move;
+  // Capes hang clear of a breastplate.
+  if ( bone0 == ${B.back} ) fat.z -= .02 + .03 * max( 0., k.z - 1. );
+  vec2 f = vec2( abs( mPos.x ) > .01 ? 1. + move.x / mPos.x : k.x, abs( mPos.z ) > .01 ? 1. + move.z / mPos.z : mix( k.z, k.y, .5 ) );
+  if ( ! isLoad ) swell = mat3( 1. / f.x, - more.x / f.x, 0., 0., 1., 0., 0., - more.z / f.y, 1. / f.y );
+}
+if ( onArm ) {
+  // Thicker or thinner round its own middle.
+  float mid = side * ( .204 + ( .99 - mPos.y ) * .115 - max( 0., .8 - mPos.y ) * .02 ), thick = iBody.z / iSize.x;
+  // Strong arms are strongest below the elbow.
+  thick = mix( thick, min( thick, 1. + ( thick - 1. ) * .55 ), smoothstep( .74, .92, mPos.y ) );
+  fat.x = mid + ( mPos.x - mid ) * thick;
+  fat.z = mPos.z * thick;
+}
+if ( onLeg > 0. ) {
+  float mid = .098 + ( .57 - mPos.y ) * .012, x = abs( mPos.x ), thick = iBody.x / iClip.w, shoe = iSize.z / iClip.w;
+  float stance = max( thick * .92, mix( 1., iWide.z * iSize.x, .55 ) / max( 1., iClip.w ) );
+  // Feet stand under the legs, and are as large as they like.
+  float out_ = mid * ( stance - thick ) * smoothstep( 0., .07, x );
+  // Shins reach down to the shoes, however long the legs are.
+  vec3 leg = vec3( side * ( x * thick + out_ ), mPos.y * mix( shoe, 1., smoothstep( .12, .36, mPos.y ) ), mPos.z * thick ), foot = vec3( side * ( mid * stance + ( x - mid ) * shoe ), mPos.y * shoe, mPos.z * shoe );
+  fat = mix( fat, mix( leg, foot, onFoot / onLeg ), onLeg );
+}
+#endif
+`;
+/** Only the crowd is made of people. Animals, the beast and the guard dog have skeletons of their own, and are only made larger or smaller. */
+export const FOLK = '#define FOLK\n';
+/** The second step, once the bones have moved everything. */
+const GROWN = /* glsl */ `
+#ifndef FOLK
+stood *= iClip.w;
+#else
+if ( int( aMat.z + .5 ) == ${STEP} ) stood = vec3( mPos.x, mPos.y * max( 0., iSize.w ), mPos.z );
+else {
+  vec3 hips = pivotAt( ${PIVOTS.hips} );
+  float above = 1. - onLeg, upper = iSize.x / iClip.w;
+  if ( bone0 == ${B.ride} ) {
+    // Under their feet it goes with the legs, and under an arm or on a hand with the rest.
+    if ( ( skin * vec4( 0., 0., 0., 1. ) ).y < hips.y - .15 ) {
+      above = 0.;
+      inHand = false;
+      // A skateboard keeps its size, apart from making room for large shoes, and its top stays under the soles.
+      vec3 deck = vec3( 0., ${DECK_Y}, 0. );
+      stood = skin * vec4( deck, 1. ) + mat3( skin ) * ( ( mPos - deck ) * vec3( max( 1., iSize.z ), 1., max( 1., iSize.z ) ) / iClip.w );
+    }
+  }
+  if ( onArm || inHand ) {
+    // A hand and what it holds move as one.
+    vec3 held = vec3( ${joint(B.held).map((v) => v.toFixed(3)).join(', ')} ), mid = onArm && bone0 != ${B.handL} && bone0 != ${B.handR} ? vec3( side * ( .204 + ( .99 - mPos.y ) * .115 ), mPos.y, 0. ) : bone0 == ${B.ride} ? vec3( 0. ) : vec3( bone0 == ${B.handL} || bone0 == ${B.off} ? - held.x : held.x, held.yz );
+    vec3 at = skin * vec4( mid, 1. );
+    mat4x3 chest = iClip.z > .002 ? boneAt( iClip.x, ${B.chest} ) * ( 1. - iClip.z ) + boneAt( iClip.y, ${B.chest} ) * iClip.z : boneAt( iClip.x, ${B.chest} );
+    vec3 q = ( at - chest[ 3 ] ) * mat3( chest );
+    float r = length( vec2( q.x, q.z / .76 ) ), toHead = distance( at, pivotAt( ${PIVOTS.head} ) );
+    float near = smoothstep( .28, .46, q.y ) * mix( 1., smoothstep( .24, .4, toHead ), smoothstep( 1., 1.12, q.y ) ) * reach( r );
+    // Below the widest part of a belly arms hang straight down, unless the hips are wider still.
+    vec3 move = pushed( q, max( trunkAt( min( q.y, .98 ), iWide, rearOf, iWide.x ), trunkAt( clamp( q.y, .7, .98 ), iWide, rearOf, iWide.x ) ) );
+    move.xz += normalize( q.xz + vec2( 1e-4 ) ) * max( 0., iBody.z / iSize.x - 1. ) * .05 * smoothstep( 0., .1, r );
+    stood += mat3( chest ) * move * near;
+    // Near the face it goes with the head, so that a phone is still at the ear and a spoon at the mouth.
+    vec3 neck = pivotAt( ${PIVOTS.neck} );
+    stood += ( at - neck ) * ( iSize.y / iSize.x - 1. ) * ( 1. - smoothstep( .3, .5, toHead ) );
+  }
+  // Shoulders move outwards on the chest, also where the cloth goes along with a raised arm.
+  if ( onTrunk && ( bone1 == ${B.armL} || bone1 == ${B.armR} ) ) {
+    mat3 chest = mat3( boneAt( iClip.x, ${B.chest} ) );
+    if ( iClip.z > .002 ) chest = chest * ( 1. - iClip.z ) + mat3( boneAt( iClip.y, ${B.chest} ) ) * iClip.z;
+    stood += ( chest - mat3( skin ) ) * grew;
+  }
+  if ( onHead ) { vec3 neck = pivotAt( ${PIVOTS.neck} ); stood = neck + ( stood - neck ) * ( iSize.y / iSize.x ); }
+  stood = ( hips + ( stood - hips ) * mix( 1., upper, above ) ) * iClip.w;
+  stood.y += iSize.w;
+  // However tall they are, the float lies on the water.
+  if ( int( aMat.z + .5 ) == ${LINE} ) stood = mix( stood, skin * vec4( mPos, 1. ), aMat.w / 255. );
+}
+#endif
+`;
+
 /**
  * Works out where a person's vertex goes. Every animation is stored as bone positions in a texture;
  * each person points at a row for the current clip and one for the clip they are leaving.
  */
 export const PEOPLE_PLACE = /* glsl */ `
 vec4 iPlace = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 0 );
-vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, scale
-vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // girth, flash, body shape from curvy (-1) to broad (1), and one of three things: how much tomato is on them (0 to 1), 1 plus how much of them is stone (over 1, up to 2), or how they are tilted (4096 and up)
+vec4 iClip = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 1 ); // row now, row before, weight of before, how long the legs are
+vec4 iBody = cell( tMove, aInst, ${PEOPLE_MOVE_CELLS}, 2 ); // how thick the legs are, flash, how thick the arms are, and one of three things: how much tomato is on them (0 to 1), 1 plus how much of them is stone (over 1, up to 2), or how they are tilted (4096 and up)
 mat4x3 skin;
 {
   #ifdef FAR
@@ -182,32 +311,7 @@ mat4x3 skin;
 #define LEAN 0.
 ${MOTION}
 ${HAT_SEAT}
-vec3 fat = mPos;
-{
-  // Stocky and slim people: widen the body and move the arms and legs out to match. Heads stay the same.
-  float g = iBody.x - 1.;
-  int b = int( aBone.x + .5 );
-  float isTrunk = b <= 2 ? 1. : 0.;
-  float isHeld = b == 19 || b >= 21 ? 1. : 0.;
-  float isArm = ( b >= 4 && b <= 9 ) || isHeld > .5 ? 1. : 0.;
-  float isLeg = b >= 10 && b <= 15 ? 1. : 0.;
-  float sx = sign( position.x );
-  float curvy = max( 0., -iBody.z ), broad = max( 0., iBody.z );
-  float atShoulder = smoothstep( .76, .97, position.y ), atHip = 1. - smoothstep( .6, .78, position.y );
-  float shoulder = broad * .2 - curvy * .13;
-  float hip = curvy * .23 - broad * .05;
-  float across = shoulder * atShoulder + hip * atHip - curvy * .13 * ( 1. - atShoulder ) * ( 1. - atHip );
-  fat.x *= 1. + ( g + across ) * isTrunk;
-  fat.z *= 1. + ( g + across * .6 ) * isTrunk;
-  // Arms start at the shoulder and hang clear of the hips. Whatever they hold moves with the hand.
-  float hang = mix( max( hip, shoulder ), shoulder, smoothstep( .55, .95, position.y ) * ( 1. - isHeld ) );
-  fat.x += sx * isArm * ( g + hang ) * .2;
-  // Legs spread under wide hips, and get thinner so that they never stick out from narrow ones.
-  float wide = g + hip;
-  fat.x = fat.x * ( 1. + isLeg * min( 0., wide ) ) + sx * isLeg * max( 0., wide ) * .08;
-  if ( b == 20 ) fat.z -= g * .14;
-}
-mat3 iTurn = turnY( iPlace.w );
+${PHYSIQUE}mat3 iTurn = turnY( iPlace.w );
 if ( iBody.w > 2. ) {
   // Two numbers in one, as Crowd.setTransform packs them: how far over, and which way from their front.
   float over = floor( iBody.w / 4096. ), a = over * ${Math.PI} / 4095., way = ( iBody.w - over * 4096. ) * ${2 * Math.PI} / 4096.;
@@ -216,20 +320,6 @@ if ( iBody.w > 2. ) {
 vec3 stood = skin * vec4( fat, 1. );
 mat3 bent = mat3( skin );
 #ifndef FAR
-{
-  // Arms turn around a place that is as far out as the shoulders are. Otherwise a raised arm would sink into wide people
-  // and come off narrow ones. It wears off towards the hand, so that hands stay where the animation puts them, and the widest
-  // people only get part of it, or their arms would look like rubber.
-  int b = int( aBone.x + .5 ), arm = b == ${B.chest} ? int( aBone.y + .5 ) : b;
-  bool isUpper = b == ${B.armL} || b == ${B.armR};
-  float much = isUpper ? smoothstep( .6, .94, position.y ) : arm == ${B.armL} || arm == ${B.armR} ? aBone.z / 255. : 0.;
-  float further = min( .04, ( iBody.x - 1. + max( 0., iBody.z ) * .2 + min( 0., iBody.z ) * .13 ) * .2 ) * sign( position.x );
-  if ( much > .002 && abs( further ) > .001 ) {
-    vec3 apart = boneAt( iClip.x, ${B.chest} )[ 0 ] - boneAt( iClip.x, arm )[ 0 ];
-    if ( iClip.z > .002 ) apart = mix( apart, boneAt( iClip.y, ${B.chest} )[ 0 ] - boneAt( iClip.y, arm )[ 0 ], iClip.z );
-    stood += apart * further * much;
-  }
-}
 if ( aAnim.x > ${Motion.own - 0.5} ) {
   // Animations squash the eyes, brows and mouth around one place on the face, but every head has its own somewhere else.
   mat3 own = mat3( normalize( skin[ 0 ] ), normalize( skin[ 1 ] ), normalize( skin[ 2 ] ) );
@@ -252,12 +342,14 @@ if ( aAnim.x > ${Motion.own - 0.5} ) {
   }
 }
 #endif
-vec3 placed = iTurn * ( stood * iClip.w ) + iPlace.xyz;
+${GROWN}
+vec3 placed = iTurn * stood + iPlace.xyz;
 `;
 
 export const BONES_GLSL = /* glsl */ `
 attribute vec4 aBone;
 uniform highp sampler2D tBones;
+${BODY}
 mat4x3 boneRow( int row, int b ) {
   ivec2 at = ivec2( b * 3 + ( row / ${BONE_ROWS} ) * ${BONE_CELLS}, row % ${BONE_ROWS} );
   vec4 r0 = texelFetch( tBones, at, 0 );
@@ -276,6 +368,12 @@ mat4x3 boneAt( float row, int b ) {
     return m;
   #endif
 }
+/** One of the places in PIVOTS. */
+vec3 pivotIn( float row, int k ) {
+  int r = int( floor( row ) );
+  return mix( texelFetch( tBones, ivec2( k + ( r / ${BONE_ROWS} ) * ${BONE_CELLS}, r % ${BONE_ROWS} ), 0 ).xyz, texelFetch( tBones, ivec2( k + ( ( r + 1 ) / ${BONE_ROWS} ) * ${BONE_CELLS}, ( r + 1 ) % ${BONE_ROWS} ), 0 ).xyz, row - floor( row ) );
+}
+#define pivotAt( k ) ( iClip.z > .002 ? mix( pivotIn( iClip.x, k ), pivotIn( iClip.y, k ), iClip.z ) : pivotIn( iClip.x, k ) )
 `;
 
 export const PAINT = /* glsl */ `
@@ -423,7 +521,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
   const place = kind === 'world' ? WORLD_PLACE : PEOPLE_PLACE;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared);
-    const head = (far ? '#define FAR\n' : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\nvarying float vSnow;\n');
+    const head = (far ? '#define FAR\n' : '') + (shared.uClear ? FOLK : '') + `#define SEED ${kind === 'world' ? 'iMore.z' : '0.'}\n` + HEAD + (kind === 'people' ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\nvarying float vSnow;\n');
     sh.vertexShader = head + sh.vertexShader;
     if (depthOnly) {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
@@ -433,7 +531,7 @@ function patch(m: THREE.Material, kind: Kind, far: boolean, shared: SharedUnifor
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <beginnormal_vertex>',
-        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( bent * ( mTurn * normal ) )'};
+        `${place}\nvec3 objectNormal = ${kind === 'world' ? 'iTurn * ( mTurn * normal )' : 'iTurn * ( bent * ( swell * ( mTurn * normal ) ) )'};
         vFlash = ${kind === 'people' ? 'iBody.y' : '0.'};${kind === 'people' ? STAINED : ''}\n${PAINT}${kind === 'world' ? WEATHER : ''}`,
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');

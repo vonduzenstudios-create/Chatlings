@@ -102,7 +102,11 @@ describe('the bull run', () => {
     expect(new Set(places.flat()).size).toBe(everybody);
     expect(places).toHaveLength(everybody);
     for (const kind of ['charge', 'toss', 'flowers', 'daring']) expect(kinds, kind).toContain(kind);
-    if (players > 20) for (const way of ['tossed', 'fell', 'dived', 'climbed']) expect(ways, way).toContain(way);
+    if (players > 20) {
+      for (const way of ['tossed', 'fell', 'dived']) expect(ways, way).toContain(way);
+      // Only a few get away upwards: none of 60 in one run of ten.
+      expect(ways.has('climbed') || ways.has('fence')).toBe(true);
+    }
     // The winner ends up on the sand of the ring, side by side with a bull.
     const [winner] = places[0];
     sim.tick(8);

@@ -32,6 +32,7 @@ import { groundHeight, noise, smooth } from '../sim/land';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SQUARE, type Track, type World } from '../sim/world';
+import { BEND, DOJO, OUTLINE, SIDE_FOUNTAINS } from '../sim/square';
 import { seaMaterial, seaSheet } from './water';
 
 export { groundHeight, MADE, meadow };
@@ -224,25 +225,64 @@ function runningTrack(): THREE.BufferGeometry[] {
 
 /** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
 function townSquare(p: Paint) {
-  const { x0, x1, z0, z1, y } = SQUARE;
-  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  p.slab(cx, cz, w, d, y - 0.03, '#a8946c');
-  const across = 20, along = 13, border = 0.7, tw = (w - border * 2) / across, td = (d - border * 2) / along;
-  for (let i = 0; i < across; i++) for (let j = 0; j < along; j++)
-    p.slab(x0 + border + (i + 0.5) * tw, z0 + border + (j + 0.5) * td, tw, td, y - 0.022, (i + j) % 2 ? '#cdb98f' : '#d6c59d', 0.02);
-  const flat = (g: THREE.BufferGeometry, top: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(FOUNTAIN.x, top, FOUNTAIN.z), hex);
-  // The tail points at the corner nearest to the sea and the pier. Corners are x and minus z, from the middle.
-  const tail = (grow: number) => {
-    const s = new THREE.Shape([[4.4 - grow, -8 + grow], [10.4 + grow, -3.4 + grow], [15 + grow * 1.7, -11.3 - grow * 1.5]].map(([a, b]) => new THREE.Vector2(a, b)));
-    return new THREE.ShapeGeometry(s);
+  const { x0, x1, z0, z1, y } = SQUARE, PALE = '#d6c59d', WARM = '#cdb98f', teal = '#3d8a8c', cream = '#f6efdb', coral = '#e08a6a', gold = '#eadcb6';
+  const flat = (g: THREE.BufferGeometry, x: number, z: number, top: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(x, top, z), hex);
+  const shape = (corners: readonly (readonly [number, number])[]) => new THREE.Shape(corners.map(([a, b]) => new THREE.Vector2(a, b)));
+  // A kerb round the whole of it, and a bed for the slabs.
+  const edge = OUTLINE.map(({ x, z }) => [x, -z] as const);
+  flat(new THREE.ExtrudeGeometry(shape(edge), { depth: 0.3, bevelEnabled: false, curveSegments: 1 }), 0, 0, y - 0.33, '#a8946c');
+  const inner = OUTLINE.map(({ x, z }) => ({ x: x * (1 - 0.45 / x1), y: 0, z: z + (z > 0 ? -0.45 : ((-10 - z) / 32) * 0.45) }));
+  p.ribbon([...inner, inner[0], inner[1]], 0.9, y - 0.014, '#c9c1ae');
+  // Large squares in the middle and along the south side, and fans in the two bends.
+  const tile = 4, laid = (fx: number, tx: number, fz: number, tz: number) => {
+    const nx = Math.round((tx - fx) / tile), nz = Math.round((tz - fz) / tile), w = (tx - fx) / nx, d = (tz - fz) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) p.slab(fx + (i + 0.5) * w, fz + (j + 0.5) * d, w, d, y - 0.022, (i + j) % 2 ? WARM : PALE, 0.02);
   };
-  const teal = '#3d8a8c';
-  flat(new THREE.CircleGeometry(11.8, 64), y - 0.012, teal);
-  flat(tail(0.7), y - 0.012, teal);
-  flat(new THREE.CircleGeometry(11.1, 64), y - 0.003, '#f6efdb');
-  flat(tail(0), y - 0.003, '#f6efdb');
-  for (let i = 0; i < 24; i += 2) flat(new THREE.RingGeometry(8.6, 10.6, 4, 1, (i / 24) * Math.PI * 2, Math.PI / 12), y + 0.005, '#eadcb6');
-  flat(new THREE.RingGeometry(7.9, 8.3, 64), y + 0.005, '#e08a6a');
+  laid(x0 + 0.8, x1 - 0.8, BEND.z, z1 - 0.8);
+  laid(-BEND.x, BEND.x, z0 + 0.8, BEND.z);
+  const fans = 8, deep = (BEND.r - 0.8) / fans;
+  for (const side of [-1, 1]) for (let k = 0; k < fans; k++) {
+    const n = Math.max(1, Math.round(((k + 0.5) * deep * Math.PI) / 2 / tile)), turn = Math.PI / 2 / n;
+    for (let i = 0; i < n; i++) flat(new THREE.RingGeometry(k * deep, (k + 1) * deep, Math.max(2, Math.ceil(24 / n)), 1, (side > 0 ? 0 : Math.PI / 2) + i * turn, turn), side * BEND.x, BEND.z, y - 0.022, (i + k) % 2 ? WARM : PALE);
+  }
+  // Wide bands from the middle to the town hall, to the sea, and round the small fountains.
+  const band = (x: number, z: number, w: number, d: number) => {
+    const along = d > w;
+    p.slab(x, z, w, d, y - 0.016, cream, 0.02);
+    for (const k of [-1, 1]) p.slab(x + (along ? (k * w) / 2 : 0), z + (along ? 0 : (k * d) / 2), along ? 0.5 : w, along ? d : 0.5, y - 0.01, teal, 0.02);
+    for (let i = 0, n = Math.floor((along ? d : w) / 3); i < n; i++) flat(new THREE.CircleGeometry(0.75, 4), x + (along ? 0 : (i + 0.5 - n / 2) * 3), z + (along ? (i + 0.5 - n / 2) * 3 : 0), y - 0.006, coral);
+  };
+  const R = FOUNTAIN.r + 13.4, seaside = z1 - 0.9 - (FOUNTAIN.z + R - 1);
+  band(0, (z0 + 1 + FOUNTAIN.z - R + 1) / 2, 7, FOUNTAIN.z - R + 1 - z0 - 1);
+  band(0, z1 - 0.9 - seaside / 2, 7, seaside);
+  for (const f of SIDE_FOUNTAINS) {
+    const near = Math.sign(f.x) * (R - 1), far = Math.sign(f.x) * (x1 - 1);
+    band((near + far) / 2, f.z, Math.abs(far - near), 5);
+    flat(new THREE.CircleGeometry(f.r + 4, 48), f.x, f.z, y - 0.002, teal);
+    flat(new THREE.CircleGeometry(f.r + 3.4, 48), f.x, f.z, y + 0.005, cream);
+    for (let i = 0; i < 16; i++) flat(new THREE.RingGeometry(f.r + 0.9, f.r + 2.7, 2, 1, (i / 16) * Math.PI * 2, Math.PI / 16), f.x, f.z, y + 0.012, i % 2 ? coral : teal);
+  }
+  // The large speech bubble. Its tail points at the corner nearest to the sea and the pier. Corners are x and minus z, from the middle.
+  const tail = (grow: number) => new THREE.ShapeGeometry(shape([[9 - grow, -16.5 + grow], [21.4 + grow, -7 + grow], [30.6 + grow * 1.7, -23.6 - grow * 1.5]]));
+  flat(new THREE.CircleGeometry(R, 96), FOUNTAIN.x, FOUNTAIN.z, y - 0.002, teal);
+  flat(tail(0.9), FOUNTAIN.x, FOUNTAIN.z, y - 0.002, teal);
+  flat(new THREE.CircleGeometry(R - 1, 96), FOUNTAIN.x, FOUNTAIN.z, y + 0.006, cream);
+  flat(tail(0), FOUNTAIN.x, FOUNTAIN.z, y + 0.006, cream);
+  // Inside it a sun with long and short rays round the fountain.
+  const mid = { x: FOUNTAIN.x, z: FOUNTAIN.z }, rays = 32;
+  flat(new THREE.RingGeometry(R - 2.6, R - 2.1, 96), mid.x, mid.z, y + 0.014, coral);
+  for (let i = 0; i < 48; i += 2) flat(new THREE.RingGeometry(R - 5.4, R - 3.2, 3, 1, (i / 48) * Math.PI * 2, Math.PI / 24), mid.x, mid.z, y + 0.014, gold);
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2, half = Math.PI / rays, foot = FOUNTAIN.r + 1.6, tip = i % 4 ? (i % 2 ? foot + 2.2 : foot + 4) : R - 3.4, at = (r: number, t: number) => [Math.cos(t) * r, Math.sin(t) * r] as const;
+    flat(new THREE.ShapeGeometry(shape([at(foot, a - half), at(tip, a), at(foot, a + half)])), mid.x, mid.z, y + 0.02 + (i % 4 ? 0 : 0.006), i % 4 ? (i % 2 ? gold : coral) : teal);
+  }
+  flat(new THREE.RingGeometry(FOUNTAIN.r - 0.3, FOUNTAIN.r + 1.7, 96), mid.x, mid.z, y + 0.032, teal);
+  flat(new THREE.RingGeometry(FOUNTAIN.r + 0.5, FOUNTAIN.r + 1.1, 96), mid.x, mid.z, y + 0.04, cream);
+
+  // The ways out: both alleys beside the town hall, and between the yards to the streets in the west and the east.
+  p.slab(0, -49.4, 34.4, 15.4, 0.03, '#c9c1ae');
+  p.slab(-62, -14.2, 16.2, 2.8, 0.03, '#c9c1ae');
+  p.slab(66.6, 2.8, 25.4, 2.8, 0.03, '#c9c1ae');
 }
 
 /** The floor of the Harvest Cathedral: flagstones, and the field coming through wherever they are gone. */
@@ -292,9 +332,9 @@ function places(): THREE.BufferGeometry {
   // Large tiles in front of the Gorgon's Kitchen, up to the road.
   for (let i = -6; i < 6; i++) for (let j = 0; j < 6; j++) p.slab(KITCHEN.x + (i + 0.5) * 2.2, KITCHEN.z + 45 + (j + 0.5) * 2, 2.2, 2, 0.012, (i + j) % 2 ? '#d9bd95' : '#b9775a');
   // Dojo yard: raked earth with a stone path.
-  p.slab(36, 15.5, 19, 13, 0.05, '#d9c08e');
-  for (let i = 0; i < 9; i++) p.slab(28 + i * 2, 15.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);
-  p.slab(36, 22.6, 2.6, 2.6, 0.06, '#b9b4a6');
+  p.slab(DOJO.x, DOJO.z + 9.5, 19, 13, 0.05, '#d9c08e');
+  for (let i = 0; i < 9; i++) p.slab(DOJO.x - 8 + i * 2, DOJO.z + 9.5, 0.05, 12.6, 0.055, '#c4a873', 0.02);
+  p.slab(DOJO.x, DOJO.z + 16.6, 2.6, 2.6, 0.06, '#b9b4a6');
   // Path to the platform, and boards over the rails at each crossing.
   p.slab(-12, 30, 2.6, 3.4, 0.02, '#c9c1ae');
   for (const x of CROSSINGS) for (const z of [-1.25, 0, 1.25]) p.slab(x, RAIL_Z + z, 8.4, z ? 0.85 : 1.2, 0.17, '#8b6f52', 0.15);

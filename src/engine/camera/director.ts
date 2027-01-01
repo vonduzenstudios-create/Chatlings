@@ -1808,7 +1808,7 @@ const isBiome = (id: PlaceId): id is BiomeId => (BIOME_IDS as readonly PlaceId[]
 const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;
 
 /** For a game that hasn't said how it wants to be filmed. */
-const TOWN = { eye: { x: 2, y: 9, z: 34 }, at: { x: 0, y: 4, z: 8 }, place: 'Town square' };
+const TOWN = { eye: { x: 5, y: 13, z: 38 }, at: { x: 0, y: 10, z: -8 }, place: 'Town square' };
 
 /** Reads on from their name, once they are wearing what they found. */
 const PUT_ON: Record<Slot, string> = {

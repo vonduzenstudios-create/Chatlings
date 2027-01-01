@@ -158,7 +158,7 @@ export class BullsView implements GameView {
       }
     });
     // The last street goes on, past where they turn off into their lane.
-    const last = STREETS.find((s) => s.from === 'hillWest' && s.to === 'farWest')!.line, past = last.at(last.nearest(-60, -26.5, 9)!.s);
+    const last = STREETS.find((s) => s.from === 'hillWest' && s.to === 'farWest')!.line, past = last.at(last.nearest(-67.8, -25.4, 9)!.s);
     for (const u of [-1.7, 0, 1.7]) this.props.push(put('fence', past.x - Math.cos(past.heading) * u, past.z + Math.sin(past.heading) * u, past.heading, { scale: 0.95 }));
     for (let s = 34; s < RING_GATE - 60; s += 46) if (Math.abs(s - FLOWERS) > 14) beside('bunting', s, 0, 0);
     // What the bulls like best.

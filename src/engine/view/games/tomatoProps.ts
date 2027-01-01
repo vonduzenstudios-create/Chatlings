@@ -4,7 +4,7 @@ import type { Sculpt } from '../../../models/kit/sculpt';
 import { solo } from '../../../models/solo';
 import { SQUARE } from '../../sim/world';
 import { KIND_NUMBER, type FightKind } from '../../games/tomato/kinds';
-import { YARD } from '../../games/tomato/yard';
+import { LORRY, YARD } from '../../games/tomato/yard';
 import { createCab, type FightLook } from './tomatoLooks';
 
 /** What the tomato fight is made of whatever is thrown in it: heaps of small things, the lorries that bring them, and what they leave on the ground. What they look like is in tomatoLooks.ts. */
@@ -91,6 +91,7 @@ export class Lorry {
     this.bed.position.set(0, HINGE.y, HINGE.z);
     this.axles.forEach((a, i) => a.position.set(0, WHEEL, i ? 1.7 : -1.35));
     this.object.add(...Object.values(this.cabs), this.bed, ...this.axles);
+    this.object.scale.setScalar(LORRY);
     this.wear('tomato');
   }
   wear(kind: FightKind) { for (const k of Object.keys(this.cabs) as FightKind[]) this.cabs[k].visible = k === kind; }
@@ -98,7 +99,7 @@ export class Lorry {
     this.object.position.set(x, 0.06, z);
     this.object.rotation.y = yaw;
     this.bed.rotation.x = -tilt;
-    this.rolled += rolls / WHEEL;
+    this.rolled += rolls / (WHEEL * LORRY);
     for (const a of this.axles) a.rotation.x = this.rolled;
   }
 }
@@ -106,7 +107,7 @@ export class Lorry {
 // --- What is left on the ground ---------------------------------------------------------
 
 /** Dots for each metre of the square. */
-const FINE = 20;
+const FINE = 16;
 const W = Math.round((SQUARE.x1 - SQUARE.x0) * FINE), H = Math.round((SQUARE.z1 - SQUARE.z0) * FINE);
 const SHAPE = 64, SHAPES = 10;
 
@@ -135,7 +136,7 @@ export class Pulp {
     // The plane lies in the town's own metres, measured from the middle of the fight.
     const g = new THREE.PlaneGeometry(SQUARE.x1 - SQUARE.x0, SQUARE.z1 - SQUARE.z0).rotateX(-Math.PI / 2).translate((SQUARE.x0 + SQUARE.x1) / 2 - YARD.x, 0, (SQUARE.z0 + SQUARE.z1) / 2 - YARD.z);
     this.mesh = new THREE.Mesh(g, material);
-    this.mesh.position.set(YARD.x, SQUARE.y + 0.016, YARD.z);
+    this.mesh.position.set(YARD.x, SQUARE.y + 0.05, YARD.z);
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 1;
   }

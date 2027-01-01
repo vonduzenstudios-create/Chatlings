@@ -34,18 +34,20 @@ const BEHIND: Partial<Record<ModelId, string>> = {
   tavern: 'behind the tavern', bank: 'behind the bank', town_hall: 'behind the town hall', dojo: 'behind the dojo',
   house_1: 'behind a house', house_2: 'behind a house', house_3: 'behind a house', house_4: 'behind a house', house_5: 'behind a house', house_6: 'behind a house',
   townhouse_1: 'behind a house', townhouse_2: 'behind a house', townhouse_3: 'behind a house',
+  guild_house_1: 'behind a guild house', guild_house_2: 'behind a guild house', guild_house_3: 'behind a guild house', side_fountain: 'behind a fountain',
+  statue_column: 'behind a column', candelabra: 'behind a lamp', square_lights: 'behind a mast',
   tyre_stack: 'behind a stack of tyres', wrecked_car: 'behind a wrecked car', grandstand: 'behind the stand', cook_pot: 'behind a cook pot', forge: 'behind the forge', forge_post: 'behind an anvil',
 };
 /** Too thin to hide anybody, which doesn't stop them. */
-const THIN = new Set<string>(['street_lamp', 'banner', 'bench', 'parasol_table', 'cook_pot', 'forge_post']);
-const TRUNKS = new Set<string>(['tree_oak', 'tree_pine', 'tree_street', 'tree_palm', 'street_lamp', 'banner']);
+const THIN = new Set<string>(['street_lamp', 'banner', 'bench', 'parasol_table', 'cook_pot', 'forge_post', 'candelabra', 'square_lights']);
+const TRUNKS = new Set<string>(['tree_oak', 'tree_pine', 'tree_street', 'tree_palm', 'street_lamp', 'banner', 'candelabra', 'square_lights']);
 
 /** The furthest a hiding place may be from a path. */
 const REACH = 15;
 /** Room to leave between two hiding places. */
 const APART = 1.1;
 /** Everything has to be in and around the town, where the hunters go. */
-const inBounds = ({ x, z }: Point) => Math.abs(x) < 72 && z > -52 && z < SHORE_Z - 1 && Math.abs(z - RAIL_Z) > 4.5;
+const inBounds = ({ x, z }: Point) => Math.abs(x) < 92 && z > -74 && z < SHORE_Z - 1 && Math.abs(z - RAIL_Z) > 4.5;
 
 export function findPlaces(world: World, ground: Ground): HidingPlace[] {
   const r = makeRng(5);

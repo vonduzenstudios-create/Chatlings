@@ -24,6 +24,8 @@ export const B = {
 export const BONES = 24;
 
 export const HIP_Y = 0.6;
+/** Height of the top of a skateboard. */
+export const DECK_Y = 0.15;
 export const HEAD_Y = 1.36;
 
 /** Where each joint sits when standing with the arms down, and what it hangs from. */

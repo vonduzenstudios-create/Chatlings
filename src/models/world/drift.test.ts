@@ -20,7 +20,7 @@ describe('what drifts through the air', () => {
   });
 
   it('has leaves and fireflies beside the trees of the square', () => {
-    const [leaves, , fireflies] = near(10, 21);
+    const [leaves, , fireflies] = near(20, 20);
     expect(leaves).toBeGreaterThan(0.9);
     expect(fireflies).toBeGreaterThan(0.9);
   });

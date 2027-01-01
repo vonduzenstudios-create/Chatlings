@@ -10,10 +10,9 @@ import { DuelPanel } from './panels/duel';
 import { EventsPanel, openEvent } from './panels/events';
 import { JoinPanel } from './panels/join';
 import { NameTags } from './panels/nameTags';
-import { ProjectPanel } from './panels/project';
+import { StatusPanel } from './panels/status';
 import { TickerPanel } from './panels/ticker';
 import { TitlePanel } from './panels/title';
-import { WeatherPanel } from './panels/weather';
 
 /** Text panels don't need redrawing on every frame. Name tags and the ticker do. */
 const PANELS_EVERY_MS = 200;
@@ -37,8 +36,7 @@ export class StreamScreen implements StreamUi {
   private readonly events: EventsPanel;
   private readonly ticker: TickerPanel;
   private readonly title: TitlePanel;
-  private readonly weather: WeatherPanel;
-  private readonly project: ProjectPanel;
+  private readonly status: StatusPanel;
   private readonly brawl: BrawlPanel;
   private readonly boss: BossBar;
   private readonly duel: DuelPanel;
@@ -51,8 +49,7 @@ export class StreamScreen implements StreamUi {
       alt: el('section', 'panel p-alt', this.altView),
       events: el('section', 'panel p-events'),
       join: el('section', 'panel p-join'),
-      weather: el('section', 'panel p-weather'),
-      project: el('section', 'panel p-project'),
+      status: el('section', 'panel p-status'),
       caption: el('section', 'panel p-caption'),
       ticker: el('section', 'panel p-ticker'),
     };
@@ -61,8 +58,7 @@ export class StreamScreen implements StreamUi {
     root.replaceChildren(this.stage);
 
     this.tags = new NameTags(tagLayer);
-    this.weather = new WeatherPanel(this.panels.weather);
-    this.project = new ProjectPanel(this.panels.project);
+    this.status = new StatusPanel(this.panels.status);
     this.caption = new CaptionPanel(this.panels.caption);
     this.alt = new AltLabelPanel(this.panels.alt);
     this.events = new EventsPanel(this.panels.events);
@@ -88,8 +84,7 @@ export class StreamScreen implements StreamUi {
     this.sincePanels += dt;
     if (this.sincePanels >= PANELS_EVERY_MS) {
       this.sincePanels = 0;
-      this.weather.update(state);
-      this.project.update(state);
+      this.status.update(state);
       this.caption.update(state.main, now);
       this.alt.update(state.alt);
       this.events.update(state);
@@ -101,7 +96,7 @@ export class StreamScreen implements StreamUi {
     this.stage.classList.toggle('has-call', this.brawl.update(state.brawl, dt));
     this.stage.classList.toggle('has-brawl', state.brawl !== null);
     if (!this.measurable) return;
-    this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea(), ...this.weatherArea(), ...this.projectArea()], dt);
+    this.tags.frame(state.main.shot, state.main.tags, [...this.captionArea(), ...this.brawlArea(), ...this.statusArea()], dt);
     this.ticker.frame(openEvent(state)?.name ?? null, dt);
   }
 
@@ -120,16 +115,10 @@ export class StreamScreen implements StreamUi {
     return size ? [{ x: caption.x - main.x, y: caption.y + caption.h - size.h - main.y, ...size }] : [];
   }
 
-  private weatherArea(): Rect[] {
-    const { width: w } = this.weather;
-    const { weather, main } = this.layout;
-    return w && !this.barHeight() ? [{ x: weather.x - main.x, y: weather.y - main.y, w, h: weather.h }] : [];
-  }
-
-  private projectArea(): Rect[] {
-    const { size } = this.project;
-    const { project, main } = this.layout;
-    return size && !this.barHeight() ? [{ x: project.x - main.x, y: project.y - main.y, ...size }] : [];
+  private statusArea(): Rect[] {
+    const { size } = this.status;
+    const { status, main } = this.layout;
+    return size && !this.barHeight() ? [{ x: status.x - main.x, y: status.y - main.y, ...size }] : [];
   }
 
   /** How far down the bars along the top of the main camera reach: a fight, a beast, or two sides against each other. */

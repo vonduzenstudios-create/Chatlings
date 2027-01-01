@@ -24,6 +24,7 @@ import * as Q from './harbour';
 import * as Deep from './deepEnd';
 import * as Gk from './gorgon';
 import * as G from './gramophone';
+import * as Guild from './guildHouses';
 import * as H from './houses';
 import * as Forge from './forge';
 import * as K from './kitchen';
@@ -36,6 +37,7 @@ import * as Works from './paintWorks';
 import * as Splat from './splatter';
 import * as Roy from './royale';
 import * as S from './square';
+import { townHall } from './townHall';
 import * as Titans from './titans';
 import * as Rural from './countryside';
 import * as Trade from './trade';
@@ -68,6 +70,7 @@ const pines = [0x3a7656, 0x2f6a55, 0x4a8558];
 const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), accent: r.pick(trims) });
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
+const wealthy = (r: Rng) => ({ primary: r.pick(Guild.GUILD_WALLS), secondary: r.pick(Guild.GUILD_ROOFS), accent: r.pick([0xfaf3e2, 0xf6e8cc, 0xefe9dc]) });
 /** Plaster walls, a tiled roof and wooden trim. */
 const HOUSE: Surfaces = { primary: TILE.plaster, secondary: TILE.clay, accent: TILE.wood };
 const PLAIN: Surfaces = { brown: TILE.none, grey: TILE.none };
@@ -89,11 +92,14 @@ export const RECIPES: Record<ModelId, Recipe> = {
   townhouse_1: { build: H.townhouse1, tints: urban, made: HOUSE },
   townhouse_2: { build: H.townhouse2, tints: urban, made: HOUSE },
   townhouse_3: { build: H.townhouse3, tints: homely, made: HOUSE },
+  guild_house_1: { build: Guild.guildHouse1, tints: wealthy, made: HOUSE },
+  guild_house_2: { build: Guild.guildHouse2, tints: wealthy, made: HOUSE },
+  guild_house_3: { build: Guild.guildHouse3, tints: wealthy, made: HOUSE },
   boarding_house: { build: H.boardingHouse, tints: homely, made: HOUSE },
   tavern: { build: H.tavern, tints: () => ({ primary: 0xf3e3c2, secondary: 0x8f4a35, accent: 0x74492c }), made: HOUSE },
   dojo: { build: H.dojo, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f5f73, accent: 0xb8402f }), made: HOUSE },
 
-  town_hall: { build: L.townHall, tints: () => ({ primary: 0xf3e4c4, secondary: 0x3f6f73, accent: 0xfaf5e8 }), made: HOUSE },
+  town_hall: { build: townHall, tints: () => ({ primary: 0xf0dcb0, secondary: 0x3f8478, accent: 0xfaf3e2 }), made: HOUSE },
   bank: { build: L.bank, tints: () => ({ primary: 0xe6d3a8, secondary: 0x3f8a63, accent: 0xfaf5e8 }), made: HOUSE },
   clinic: { build: M.clinic, tints: (r) => ({ secondary: r.pick([0x3f9a96, 0xd9784f, 0x4f78ad, 0xe0aa3e]), accent: 0xf7f4ea }), made: HOUSE },
   stretcher: { build: M.stretcher },
@@ -138,6 +144,11 @@ export const RECIPES: Record<ModelId, Recipe> = {
 
   monument: { build: S.monument },
   string_lights: { build: S.stringLights },
+  square_lights: { build: S.squareLights },
+  side_fountain: { build: S.sideFountain },
+  candelabra: { build: S.candelabra },
+  statue_column: { build: S.statueColumn, variants: 2 },
+  parterre: { build: S.parterre, variants: 3 },
   gramophone_case: { build: G.gramophoneCase },
   gramophone_record: { build: G.gramophoneRecord },
   gramophone_horn: { build: G.gramophoneHorn },

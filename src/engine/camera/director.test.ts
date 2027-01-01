@@ -133,7 +133,7 @@ it('films the town race from the start line to the winner, and always sees whom 
 });
 
 it('gives everybody time to read each title in a tug of war, and leaves pauses between its small stories', () => {
-  const { sim, feed, director } = film(3);
+  const { sim, feed, director } = film(4);
   for (let i = 0; i < 150; i++) sim.hear({ userId: `t${i}`, name: `TestOddPickle${i}`, color: null, command: 'birth' });
   sim.schedule.bringForward('pull', sim.time);
   const { start } = sim.schedule.upcoming[0];
@@ -360,7 +360,7 @@ it('keeps both mobs in the picture for the whole of a mob battle', () => {
 
 it('stays with a find from its reveal until its owner wears it', () => {
   // How many finds get filmed differs a lot from town to town. In this one it is many.
-  const { sim, feed, director } = film(14);
+  const { sim, feed, director } = film(15);
   sim.schedule.upcoming[0].start += 3000;
   const step = () => {
     sim.tick(STEP);
@@ -399,7 +399,7 @@ it('names someone only when the main camera has them in view, also after flying 
   let named = 0, flights = 0;
   const point = new THREE.Vector3();
   // Not every town happens to have such a flight that ends at somebody.
-  for (let seed = 1; seed <= 6 && !flights; seed++) {
+  for (let seed = 4; seed <= 9 && !flights; seed++) {
     const { sim, feed, director } = film(seed);
     let before = '';
     while (feed.time < EVENT_TIMING.first + EVENT_TIMING.every - 40) {

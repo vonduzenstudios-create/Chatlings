@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import { ELDER } from '../sim/places/forest';
 import { PLOTS } from '../sim/plots';
+import { DOJO } from '../sim/square';
 import { clearView } from '../sim/world';
 import { aboveGround, focusOf, glide, inFront, openAir, seesAll, Tracker, type Rig, type Surroundings } from './rigs';
 
@@ -22,6 +23,7 @@ export interface ContestCamera {
 const LASTS = 9;
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
+const D = (x: number, y: number, z: number): Vec3 => V(DOJO.x + x, y, DOJO.z + z);
 const T = (x: number, y: number, z: number): Vec3 => V(ELDER.x + x, y, ELDER.z + z);
 const pan = (from: [Vec3, Vec3], to: [Vec3, Vec3], fov: number) => () => glide({ eye: from[0], at: from[1] }, { eye: to[0], at: to[1] }, fov, LASTS);
 
@@ -100,8 +102,8 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
   dojo: {
     wide: [
       above(36, 0, 15.5, 21),
-      pan([V(26, 1.1, 9.2), V(38, 1.4, 15)], [V(45, 1.1, 9.2), V(34, 1.4, 15)], 50),
-      pan([V(52, 13, 32), V(36, 0.5, 13)], [V(42, 17, 35), V(36, 0.5, 13)], 44),
+      pan([D(-10, 1.1, 3.2), D(2, 1.4, 9)], [D(9, 1.1, 3.2), D(-2, 1.4, 9)], 50),
+      pan([D(16, 15, 24), D(0, 0.5, 7)], [D(6, 19, 27), D(0, 0.5, 7)], 44),
     ],
     person: (s, id) => [
       ['dojo-low', 4, () => at(s, id, { sides: both(0.35, 0.7, 1), radius: 4.61, height: -0.5, fov: 44, push: 0.15, up: 0.25 })],
@@ -112,9 +114,9 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
   market: {
     wide: [
       // Down one row of stalls and up the other, and all of the square from its south side.
-      pan([V(11, 8.5, 25), V(17.5, 1, 9)], [V(11.5, 7, 2), V(17.8, 1, 8)], 50),
-      pan([V(-10.5, 8, 27), V(-17.5, 1, 11)], [V(-11, 6.5, 3), V(-17.6, 1, 11)], 50),
-      pan([V(-16, 25, 46), V(0, 0, 11)], [V(14, 22, 44), V(0, 0, 11)], 46),
+      pan([V(31, 10, 27), V(41, 1, 9)], [V(31.5, 8, -1), V(41.25, 1, 8)], 50),
+      pan([V(-31, 9.5, 27), V(-41, 1, 11)], [V(-31.5, 7.5, 1), V(-41.25, 1, 10)], 50),
+      pan([V(-22, 40, 66), V(0, 0, 0)], [V(18, 36, 64), V(0, 0, 0)], 48),
     ],
     person: (s, id) => [
       ['rush-face', 4, () => at(s, id, { sides: both(0.4, 0.8, 1.2), radius: 4.74, height: 0.2, fov: 46, turn: 0.12 })],

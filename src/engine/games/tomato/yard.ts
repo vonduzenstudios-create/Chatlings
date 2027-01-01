@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../../shared';
 import type { Ground, Point } from '../../brawl/ground';
-import { FOUNTAIN, SQUARE } from '../../sim/world';
+import { FOUNTAIN, inSquare, SQUARE } from '../../sim/world';
 import type { FightKind } from './kinds';
 
 /**
@@ -11,9 +11,11 @@ import type { FightKind } from './kinds';
 /** The middle of the fight. */
 export const YARD = { x: FOUNTAIN.x, y: SQUARE.y, z: FOUNTAIN.z };
 /** From the middle: the step round the water, the wall between them, and how near to it people fight. */
-export const FOUNT = { step: 6.28, stepY: YARD.y + 0.45, wall: 6, water: 5, waterY: YARD.y + 0.52, surface: YARD.y + 0.78, edge: 7.2 };
+export const FOUNT = { step: FOUNTAIN.r - 0.34, stepY: YARD.y + 0.45, wall: FOUNTAIN.r - 0.6, water: FOUNTAIN.r - 1.8, waterY: YARD.y + 0.52, surface: YARD.y + 0.78, edge: FOUNTAIN.r + 0.7 };
+/** The large bowl under the statue, which stops anything that is thrown. */
+export const BOWL = { r: 5.3, y: YARD.y + 3.2 };
 /** A heap at its largest. */
-export const HEAP = { x: 12.4, r: 2.3, h: 1.65 };
+export const HEAP = { x: 20.6, r: 3.4, h: 2.45 };
 
 export const at = (angle: number, r: number): Point => ({ x: YARD.x + Math.sin(angle) * r, z: YARD.z + Math.cos(angle) * r });
 export const angleOf = (p: Point) => Math.atan2(p.x - YARD.x, p.z - YARD.z);
@@ -29,14 +31,17 @@ const soft = (v: number) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 /** `side` is -1 for the west gate and 1 for the east one. `at` is the game time that it begins to tip. In summer `tomatoes` are water balloons, and in winter snowballs. */
 export interface Lorry { side: -1 | 1; at: number; load: 'tomatoes' | 'giant' }
 
+/** How much larger the lorries are than the drawing of one, which is 4.9 m long. */
+export const LORRY = 1.4;
 /** Seconds from when a lorry comes round the corner until it tips. */
-export const ARRIVES = 5.4;
+export const ARRIVES = 6.5;
 /** Seconds after `at`: when the load slides out, when all of it has, when it drives off, and when it is gone. */
 export const POURS: [number, number] = [0.45, 2.3];
-const LEAVES = 3, GONE = 7.6;
+const LEAVES = 3, GONE = 9.2;
 /** Its middle while it tips, and how far behind that its load comes down. */
-const TIPS_AT = 16.7;
-const STREET = { x: 24, z: 26, from: 44 };
+export const TIPS_AT = 26.05;
+/** They come along the street by the shore, and turn into the square between the market and the lights. */
+const STREET = { x: 30, z: 26, from: 52 };
 export const TIPPED = 0.95;
 
 export interface LorryPlace extends Point { yaw: number; /** Radians that the bed is tipped. */ tilt: number; /** 1 full, 0 empty. */ load: number; speed: number }
@@ -57,14 +62,14 @@ export function lorryAt({ side, at }: Lorry, time: number): LorryPlace | null {
     return place(x, z, away ? yaw + Math.PI : yaw, away ? 9 : 11);
   };
   const long = STREET.from - STREET.x - 3 + 3 * 1.57 + (STREET.z - 3 - YARD.z);
-  const comes = 3.2, skids = 0.55;
+  const comes = 4.3, skids = 0.55;
   if (t < 0) {
     const k = t + ARRIVES;
     // It brakes hard at the end of the street.
     if (k < comes) { const u = k / comes; return street(long * (u < 0.8 ? u * 1.12 : 0.896 + 0.104 * (1 - (1 - (u - 0.8) / 0.2) ** 2)), false); }
     if (k < comes + skids) return place(STREET.x, YARD.z, north + turnTo(north, out) * soft((k - comes) / skids), 4);
     const back = soft((k - comes - skids) / (ARRIVES - comes - skids));
-    return place(STREET.x + (TIPS_AT - STREET.x) * back, YARD.z, out, back > 0 && back < 1 ? -4.5 : 0);
+    return place(STREET.x + (TIPS_AT - STREET.x) * back, YARD.z, out, back > 0 && back < 1 ? -3.5 : 0);
   }
   if (t < LEAVES) return place(TIPS_AT + Math.sin(clamp(t / 0.4) * Math.PI) * 0.12, YARD.z, out, 0);
   const k = t - LEAVES;
@@ -73,6 +78,9 @@ export function lorryAt({ side, at }: Lorry, time: number): LorryPlace | null {
   if (k < 1.7) return place(STREET.x, YARD.z, out + turnTo(out, 0) * soft((k - 1.3) / 0.4), 4);
   return street(Math.max(0, long - (k - 1.7) * 13), true);
 }
+
+/** Where the lorries drive and tip, so that nobody stays there. */
+export const inTheWay = ({ x, z }: Point, room = 0) => { const side = Math.abs(x); return (Math.abs(side - STREET.x) < 2.2 + room && z > YARD.z - 5) || (Math.abs(z - YARD.z) < 2.2 + room && side > HEAP.x && side < STREET.x + 5); };
 
 /** How much of its load a lorry has added to its heap, from 0 to 1. */
 export const heaped = (l: Lorry, time: number) => (l.load === 'giant' ? 0 : soft((time - l.at - POURS[0]) / (POURS[1] - POURS[0])));
@@ -83,9 +91,9 @@ export const heapOf = (side: number): Point => ({ x: side * HEAP.x, z: YARD.z })
 /** Rolls out of a lorry and round the monument, until it bursts in the south. */
 export interface Giant { side: -1 | 1; /** Which way round: 1 turns towards the east when it is in the south. */ way: -1 | 1; laps: number; /** When it hits the ground and rolls. */ at: number; burstsAt: number }
 
-export const GIANT = { r: 1.75, ring: 8.75 };
+export const GIANT = { r: 2.5, ring: 14.6 };
 /** Metres per second once it is rolling. */
-const ROLLS = 8.2, STARTS = 1.1;
+const ROLLS = 11.5, STARTS = 1.1;
 
 export function makeGiant(side: -1 | 1, way: -1 | 1, at: number): Giant {
   // It ends where the most people can see it, after at least three quarters of a lap.
@@ -117,33 +125,39 @@ export function giantAt(g: Giant, time: number): GiantPlace | null {
 // --- Cleaning up ---------------------------------------------------------------
 
 /** The fountain washes everything clean again. How far out its water has come, so many seconds after it began. */
-export const WASHES = { reach: 34, takes: 4.2, after: 0.7 };
+export const WASHES = { reach: 63, takes: 5.4, after: 0.7 };
 export const washedTo = (since: number) => (since < WASHES.after ? 0 : WASHES.reach * clamp((since - WASHES.after) / WASHES.takes) ** 1.25);
 
 // --- Standing and running about -------------------------------------------------
 
 const APART = 0.84;
+/** How far from the middle the fight goes with so many people in it: to the ends of the square with a thousand, and close round the fountain with a few. */
+export const reachFor = (people: number) => Math.sqrt(FOUNT.edge ** 2 + (900 + 2.6 * people) / Math.PI);
+
 /** Every place where somebody can stand, in even rows, and the ways between them. */
 export class Field {
   readonly places: Point[] = [];
   /** The same, in the order in which people gather: near the fountain, on the side of the sea. */
   readonly waits: Point[];
-  /** Where those sit who are out: at the edge, the outermost first. */
-  readonly sides: Point[];
 
   constructor(private ground: Ground) {
     for (let row = 0; SQUARE.z0 + 0.6 + row * APART < SQUARE.z1 - 0.5; row++) for (let x = SQUARE.x0 + 0.6 + (row % 2) * (APART / 2); x < SQUARE.x1 - 0.6; x += APART) {
       const p = { x, z: SQUARE.z0 + 0.6 + row * APART };
-      if (this.free(p)) this.places.push(p);
+      // Clear of where the lorries drive.
+      if (this.free(p) && !inTheWay(p)) this.places.push(p);
     }
-    // Clear of where the lorries come in, and of where they tip.
-    const open = this.places.filter((p) => !(Math.abs(p.z - YARD.z) < 1.8 && Math.abs(p.x) > 8.6) && Math.hypot(Math.abs(p.x) - HEAP.x, p.z - YARD.z) > HEAP.r + 1);
-    const late = new Map(open.map((p, i) => [p, Math.abs(fromMiddle(p) - 9.4) + (p.z < YARD.z ? 2.4 : 0) + ((i * 0.618) % 1) * 1.6]));
-    this.sides = open.filter((p) => fromMiddle(p) > 12.6).sort((a, b) => fromMiddle(b) - fromMiddle(a));
+    // And of where they tip.
+    const open = this.places.filter((p) => !(Math.abs(p.z - YARD.z) < 1.8 && Math.abs(p.x) > FOUNT.edge + 1.4) && Math.hypot(Math.abs(p.x) - HEAP.x, p.z - YARD.z) > HEAP.r + 1);
+    const late = new Map(open.map((p, i) => [p, Math.abs(fromMiddle(p) - FOUNT.edge - 2.2) + (p.z < YARD.z ? 2.4 : 0) + ((i * 0.618) % 1) * 1.6]));
     this.waits = open.sort((a, b) => late.get(a)! - late.get(b)!);
   }
 
-  free(p: Point) { return p.x > SQUARE.x0 + 0.4 && p.x < SQUARE.x1 - 0.4 && p.z > SQUARE.z0 + 0.4 && p.z < SQUARE.z1 - 0.4 && fromMiddle(p) > FOUNT.edge - 0.1 && !this.ground.isTaken(p); }
+  /** Where those sit who are out of a fight that goes so far: round it, the outermost first. */
+  sides(reach: number) {
+    return this.places.filter((p) => { const r = fromMiddle(p); return r > reachFor(0) - 1 && r < reach + 4; }).sort((a, b) => fromMiddle(b) - fromMiddle(a));
+  }
+
+  free(p: Point) { return inSquare(p.x, p.z, 0.4) && fromMiddle(p) > FOUNT.edge - 0.1 && !this.ground.isTaken(p); }
 
   clear(a: Point, b: Point) {
     const long = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.ceil(long / 0.45);
@@ -154,8 +168,8 @@ export class Field {
   /** Straight there, or else round the fountain. */
   route(a: Point, b: Point): Point[] {
     if (this.clear(a, b)) return [b];
-    const from = angleOf(a), turn = turnTo(from, angleOf(b)), steps = Math.ceil(Math.abs(turn) / 0.4);
-    const way = Array.from({ length: steps + 1 }, (_, k) => at(from + (turn * k) / Math.max(1, steps), 8.8));
+    const from = angleOf(a), turn = turnTo(from, angleOf(b)), steps = Math.ceil(Math.abs(turn) / 0.3);
+    const way = Array.from({ length: steps + 1 }, (_, k) => at(from + (turn * k) / Math.max(1, steps), FOUNT.edge + 1.6));
     // No further round than needed.
     let first = 0;
     for (let k = way.length - 1; k > 0; k--) if (this.clear(a, way[k])) { first = k; break; }
@@ -167,7 +181,7 @@ export class Field {
 /** Is the monument in the middle in the way of a throw? */
 export function blocked(a: Point, b: Point): boolean {
   const dx = b.x - a.x, dz = b.z - a.z, k = clamp(((YARD.x - a.x) * dx + (YARD.z - a.z) * dz) / (dx * dx + dz * dz || 1));
-  return Math.hypot(a.x + dx * k - YARD.x, a.z + dz * k - YARD.z) < 3.1;
+  return Math.hypot(a.x + dx * k - YARD.x, a.z + dz * k - YARD.z) < BOWL.r;
 }
 
 /** What the page needs to draw and film it. Everything else follows from the time. */

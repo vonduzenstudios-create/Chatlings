@@ -81,7 +81,7 @@ describe('what goes with the picture', () => {
     expect(groundUnder(WALLOP.at(-186, 8.3, 172))).toBe('wood');
     expect(groundUnder(WALLOP.at(-186, -0.3, 48))).toBe('sand');
     expect(groundUnder({ x: 24, z: 10 })).toBe('stone');
-    expect(groundUnder({ x: 36, z: 12 })).toBe('grass');
+    expect(groundUnder({ x: 64, z: -6 })).toBe('grass');
     expect(groundUnder({ x: -100, z: 14 })).toBe('dirt');
     expect(groundUnder(sheet('crown').at(250, 46, -230), 'ice')).toBe('iceStep');
     expect(groundUnder(sheet('gramophone').at(292, 15, -38), 'chairs')).toBe('wood');

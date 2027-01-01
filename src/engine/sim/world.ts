@@ -39,6 +39,8 @@ import { buildLaughGlades, isleBlockers } from './places/laughGlades';
 import { buildCanyon } from './places/canyon';
 import { buildBridges } from './places/bridges';
 import { bridgeAt, BRIDGES } from '../bridges/plan';
+import { buildSquare, SEAT } from './places/square';
+import { DOJO, inSquare } from './square';
 import { buildHomes, buildWildCorners, nearWildCorner } from './places/mobHomes';
 import type { Glade } from '../wilds/land';
 import { treeBlockers } from './places/forest';
@@ -51,6 +53,8 @@ import type { TreePlan } from './woodland';
 
 export { findPath } from './paths';
 export { onStreet } from './streets';
+export { SEAT } from './places/square';
+export { FOUNTAIN, inSquare, SQUARE } from './square';
 export { RAIL_Z, SHORE_Z };
 
 /** The town map: what stands where, and the network of paths people walk on. Units are metres. */
@@ -103,11 +107,6 @@ export interface World {
   blockers: Blocker[];
 }
 
-/** The paved square in the middle of town, where two streets are closed to cars. */
-export const SQUARE = { x0: -19.75, x1: 19.75, z0: -4.25, z1: 21.75, y: 0.1 };
-export const inSquare = (x: number, z: number) => x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1;
-/** The monument in the middle of the square, with water round it. People sit on its edge. */
-export const FOUNTAIN = { x: 0, z: 8.75, r: 6.6 };
 export const CAMPFIRE = { x: -13, z: 49.4 };
 export const PIER = { x: 30, z0: 45, z1: 72, halfWidth: 2 };
 /** How far in front of somebody's feet the float hangs while they fish. */
@@ -133,12 +132,6 @@ export const onPlatform = (x: number, z: number, margin = 0) => PLATFORMS.find((
 
 /** Room for the places out of town, and for what goes on in front of their gates. */
 const isReserved = (x: number, z: number, room = 3) => onPlot(x, z, room) || nearShrine(x, z, room) || !!bridgeAt(x, z, 3 + room) || nearWildCorner(x, z, room) || inStadium(x, z, room) || nearBullring(x, z, room) || !!roadAt(x, z, ROADSIDE + room) || Object.values(PLOTS).some(({ gate }) => Math.hypot(x - gate.x, z - gate.z) < 7 + room);
-
-/** Would people in these two places strike up a conversation? They have to be in the same 3 m square, as in `Sim.meetings`. */
-const canTalk = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) < 2.4 && Math.floor(a.x / 3) === Math.floor(b.x / 3) && Math.floor(a.z / 3) === Math.floor(b.z / 3);
-
-/** How high a seat is for someone sitting with their feet on the ground. */
-export const SEAT = 0.45;
 
 let built: World | null = null;
 /** The world that every town is in. It never changes, so it is only laid out once. */
@@ -184,174 +177,41 @@ export function makeWorld(seed = 7): World {
     stops[street].push({ s, n });
     return n;
   };
-  /** The way past the front doors on the square, from the street on one side of it to the one on the other. */
-  const pastDoors = [corners.squareWest, corners.squareEast];
-  const doorstep = (x: number) => {
-    const found = pastDoors.find((n) => Math.abs(nodes[n].x - x) < 0.01);
-    if (found !== undefined) return found;
-    const n = node(x, 0, SQUARE.y);
-    if (!inSquare(x, 0)) nodes[n].y = 0;
-    pastDoors.push(n);
-    return n;
-  };
-
   const put = (model: ModelId, x: number, z: number, more: Partial<Placement> = {}) =>
     placements.push({ model, x, y: 0, z, yaw: 0, scale: 1, ...more, seed: more.seed ?? Math.floor(r() * 1e6) });
-  const tree = (x: number, z: number, scale = 1) => {
-    const model = r() < 0.5 ? 'tree_pine' : 'tree_oak', yaw = r() * Math.PI * 2;
-    if (!isReserved(x, z) && !onStreet(x, z, 2.6)) put(model, x, z, { scale, yaw });
-  };
-
-  /** Seats of a bench or table, as places to sit. */
-  const seats = (model: 'bench' | 'parasol_table', x: number, y: number, z: number, yaw: number, at: number, place: PlaceId) => {
-    put(model, x, z, { y, yaw });
-    for (const s of MODELS[model].anchors.seat) spots[place].push({
-      x: x + s.x * Math.cos(yaw) + s.z * Math.sin(yaw), z: z - s.x * Math.sin(yaw) + s.z * Math.cos(yaw), y: y + s.y - SEAT,
-      node: at, heading: model === 'bench' ? yaw : Math.atan2(-s.x, -s.z) + yaw, place, sit: true,
-    });
-  };
 
   /** Where a front door is, for a building that stands here. */
-  const doorOf = (model: ModelId, x: number, z: number, yaw: number) => {
+  const doorOf = (model: ModelId, x: number, z: number, yaw: number, which = 0) => {
     const { d, anchors } = MODELS[model] as { d: number; anchors: { door: Vec3[] } };
-    const across = anchors.door[0].x, out = d / 2 + 0.4;
+    const across = anchors.door[which].x, out = d / 2 + 0.4;
     return { x: x + across * Math.cos(yaw) + out * Math.sin(yaw), z: z - across * Math.sin(yaw) + out * Math.cos(yaw) };
   };
-  for (const [door, model, x, z, yaw, seed] of HOUSES) {
-    put(model, x, z, { yaw, seed });
-    const at = doorOf(model, x, z, yaw);
+  for (const [door, model, x, z, yaw, seed, which] of HOUSES) {
+    // Two homes can share a house.
+    if (!which) put(model, x, z, { yaw, seed });
+    const at = doorOf(model, x, z, yaw, which);
     nodes[door] = { id: door, ...at, y: 0, road: false, links: [] };
-    link(streetAt(at.x, at.z), door);
+    if (which === undefined) link(streetAt(at.x, at.z), door);
     homes.push(door);
   }
-  /** The tavern and the bank, with their doors on the square. */
-  const onSquareFront = (model: ModelId, x: number, z: number) => {
-    put(model, x, z);
-    const at = doorOf(model, x, z, 0), door = node(at.x, at.z);
-    link(doorstep(at.x), door);
-    return door;
-  };
+
+  const onSquare = buildSquare({ r, nodes, spots, corners, placements, put, node, link, streetAt, doorOf }, HOUSES.filter((h) => h[6] !== undefined));
 
   // Dojo: a hall at the back and a yard of training dummies in front.
-  put('dojo', 36, 6);
-  const yard = node(36, 22.5);
-  link(streetAt(36, 26), yard);
-  for (const z of [11.5, 15, 18.5]) for (let i = 0; i < 6; i++) {
-    const x = 28.6 + i * 2.95;
+  const at = (x: number, z: number) => [DOJO.x + x, DOJO.z + z] as const, yard = node(...at(0, 16.5));
+  put('dojo', DOJO.x, DOJO.z);
+  link(onSquare.yard, yard);
+  for (const row of [5.5, 9, 12.5]) for (let i = 0; i < 6; i++) {
+    const [x, z] = at(-7.4 + i * 2.95, row);
     put('training_dummy', x, z - 1.15);
     spots.dojo.push({ x, y: 0.1, z, node: yard, heading: Math.PI, place: 'dojo' });
   }
-
   // When every dummy is taken, people drill in rows between them.
-  for (const z of [20, 16.7, 13.2]) for (let i = 0; i < 12; i++) spots.dojo.push({ x: 28 + i * 1.46, y: 0.05, z, node: yard, heading: Math.PI, place: 'dojo' });
-
-  for (let x = 27.6; x < 45; x += 2.05) if (Math.abs(x - 36) > 2.2) put('fence', x, 22.1);
+  for (const row of [14, 10.7, 7.2]) for (let i = 0; i < 12; i++) { const [x, z] = at(-8 + i * 1.46, row); spots.dojo.push({ x, y: 0.05, z, node: yard, heading: Math.PI, place: 'dojo' }); }
+  for (let x = -8.4; x < 9; x += 2.05) if (Math.abs(x) > 2.2) put('fence', ...at(x, 16.1));
   for (const side of [-1, 1]) {
-    for (let z = 10.2; z < 21.5; z += 2.05) put('fence', 36 + side * 9.35, z, { yaw: Math.PI / 2 });
-    put('banner', 36 + side * 2.6, 22.2);
-  }
-
-  // Town square. The town hall looks down on it from the north, between the tavern and the bank, with the monument
-  // in the middle, a row of market stalls on either side, and the street to the sea in the south.
-  const { y } = SQUARE;
-  const round = (angle: number, distance: number) => ({ x: FOUNTAIN.x + Math.sin(angle) * distance, z: FOUNTAIN.z + Math.cos(angle) * distance });
-  const onSquare: number[] = [];
-  const pave = (x: number, z: number) => { const n = node(x, z, y); onSquare.push(n); return n; };
-
-  put('town_hall', 0, -10.8);
-  const tavernDoor = onSquareFront('tavern', -13, -7.4), bankDoor = onSquareFront('bank', 13, -7.4);
-  for (let i = 0; i < 6; i++) spots.tavern.push({ x: -16 + i * 1.2, y, z: -3.4, node: tavernDoor, heading: 0.4 - i * 0.16, place: 'tavern' });
-  // One at each teller window, then a line behind them.
-  for (const row of [0, 1.1]) for (const t of MODELS.bank.anchors.stand) spots.bank.push({ x: 13 + t.x, y, z: -7.4 + t.z + row, node: bankDoor, heading: Math.PI, place: 'bank' });
-
-  // A path round the monument. It meets the one past the front doors, where the street used to be, in the north.
-  put('monument', FOUNTAIN.x, FOUNTAIN.z, { y });
-  const ring = Array.from({ length: 12 }, (_, i) => {
-    if (i === 6) return doorstep(0);
-    const p = round((i / 12) * Math.PI * 2, FOUNTAIN.z);
-    return pave(p.x, p.z);
-  });
-  ring.forEach((n, i) => link(n, ring[(i + 1) % 12]));
-  link(corners.south, ring[0]);
-
-  const stallZ = [2.4, 5.8, 11.7, 15.1, 18.5];
-  const stalls: { x: number; z: number; side: number; front: number; back: number }[] = [];
-  for (const side of [-1, 1]) {
-    // One path in front of the stalls and one behind them.
-    let front = doorstep(side * 15.2), back = doorstep(side * 19.2);
-    for (const z of [...stallZ, FOUNTAIN.z].sort((a, b) => a - b)) {
-      const f = pave(side * 15.2, z);
-      link(front, f);
-      front = f;
-      if (z === FOUNTAIN.z) {
-        // In from the street on this side.
-        link(f, streetAt(side * 24, z));
-        link(f, ring[side > 0 ? 3 : 9]);
-        continue;
-      }
-      const b = pave(side * 19.2, z);
-      link(back, b);
-      back = b;
-      stalls.push({ x: side * 17.4, z, side, front: f, back: b });
-      put('market_stall', side * 17.4, z, { y, yaw: (-side * Math.PI) / 2, seed: stalls.length * 7 });
-    }
-    const corner = pave(side * 12, 20.4);
-    link(front, corner);
-    link(corner, streetAt(side * 12, 26));
-    link(corner, ring[side > 0 ? 1 : 11]);
-    link(doorstep(side * 8), ring[side > 0 ? 4 : 8]);
-  }
-  // Sellers behind the counter first, then helpers in front and in the gaps.
-  for (const [along, out, turn] of [[-0.6, -1.05, 0], [0.6, -1.05, 0], [0, 1.6, Math.PI], [1.7, 0.2, 0], [1.1, 1.7, Math.PI], [-1.1, 1.7, Math.PI]])
-    for (const s of stalls) spots.market.push({ x: s.x - s.side * out, y, z: s.z + along, node: out < 0 ? s.back : s.front, heading: (-s.side * Math.PI) / 2 + turn, place: 'market' });
-
-  // The sides stay open, for people to gather and for a fight now and then.
-  for (const a of [28, 60, 120]) for (const side of [-1, 1]) {
-    const p = round((side * a * Math.PI) / 180, 13.4);
-    put('string_lights', p.x, p.z, { y, yaw: (side * a * Math.PI) / 180 + Math.PI });
-  }
-  const nearest = (p: { x: number; z: number }) => [...onSquare, ...ring].reduce((a, b) => (Math.hypot(nodes[b].x - p.x, nodes[b].z - p.z) < Math.hypot(nodes[a].x - p.x, nodes[a].z - p.z) ? b : a));
-  for (const a of [14, 44]) for (const side of [-1, 1]) {
-    const angle = (side * a * Math.PI) / 180, p = round(angle, 11.4);
-    seats('bench', p.x, y, p.z, angle + Math.PI, nearest(p), 'square');
-    for (const k of [-1, 1]) put('planter', p.x + Math.cos(angle) * k * 1.6, p.z - Math.sin(angle) * k * 1.6, { y, yaw: angle });
-  }
-  for (const x of [-8.1, 8.1]) seats('bench', x, y, 20.9, Math.PI, nearest({ x, z: 20.9 }), 'square');
-  for (const [x, z] of [[-17.9, -1.9], [-8.3, -2.6], [-7.9, -5.4]]) seats('parasol_table', x, y, z, r() * 6, tavernDoor, 'tavern');
-  for (const side of [-1, 1]) {
-    for (const x of [6, 10, 16.6]) put('tree_street', side * x, 21, { y, scale: 0.95 });
-    put('tree_street', side * 8.2, -8, { scale: 1.1 });
-    for (const [x, z] of [[3.2, 21], [4.7, -3.6], [19.2, 21]]) put('banner', side * x, z, { y });
-    for (const [x, z] of [[9.2, -2.6], [13.4, 21], [19.1, 0.9]]) put('street_lamp', side * x, z, { y });
-    // Behind the buildings.
-    for (const [x, z] of [[8.6, -12.5], [12.4, -13.6], [17.9, -12.2]]) tree(side * x, z, 0.8 + r() * 0.2);
-    for (const [x, z] of [[18, -7], [18.4, -8.6], [15.2, -13.2]]) put('bush', side * x, z, { yaw: r() * 6 });
-  }
-  put('news_board', 7.8, -3.4, { y });
-
-  // On the step round the water, then standing about, looking at the monument or at each other.
-  const inSquareSpots: Spot[] = MODELS.monument.anchors.seat.map((s) => {
-    const p = { x: FOUNTAIN.x + s.x, z: FOUNTAIN.z + s.z };
-    return { ...p, y: y + s.y - SEAT, node: nearest(p), heading: Math.atan2(s.x, s.z), place: 'square', sit: true };
-  });
-  const things = placements.filter((p) => inSquare(p.x, p.z) && !['monument', 'town_hall', 'tavern', 'bank'].includes(p.model));
-  for (const [d, count] of [[7.6, 20], [10.1, 26], [12.4, 34]]) for (let i = 0; i < count; i++) {
-    const angle = ((i + 0.5) / count) * Math.PI * 2, p = round(angle, d);
-    // Leave room for the way past the front doors, and for whatever stands here.
-    if (p.z < 1.2 || p.z > 20.4 || things.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.model === 'market_stall' ? 2.4 : 1.15))) continue;
-    inSquareSpots.push({ ...p, y, node: nearest(p), heading: angle + (r() < 0.75 ? Math.PI : 0) + (r() - 0.5) * 1.4, place: 'square' });
-  }
-  for (let i = 0; i < 8; i++) inSquareSpots.push({ x: -3.5 + i, y, z: -2 - (i % 2) * 0.9, node: ring[6], heading: i % 3 ? (r() - 0.5) * 2 : Math.PI, place: 'square' });
-  // People fill the square in twos and threes, close enough to talk, a little thicker by the water.
-  const late = new Map(inSquareSpots.map((s) => [s, Math.hypot(s.x - FOUNTAIN.x, s.z - FOUNTAIN.z) + r() * 7]));
-  const waiting = inSquareSpots.sort((a, b) => late.get(a)! - late.get(b)!);
-  for (let i = 0; waiting.length; i++) {
-    // Each group goes to the next quarter of the square, while there is room.
-    const first = waiting.find((s) => (s.x > FOUNTAIN.x ? 1 : 0) + (s.z > FOUNTAIN.z ? 2 : 0) === i % 4) ?? waiting[0];
-    waiting.splice(waiting.indexOf(first), 1);
-    const beside = waiting.filter((s) => canTalk(first, s)).slice(0, 2);
-    spots.square.push(first, ...beside);
-    for (const s of beside) waiting.splice(waiting.indexOf(s), 1);
+    for (let z = 4.2; z < 15.5; z += 2.05) put('fence', ...at(side * 9.35, z), { yaw: Math.PI / 2 });
+    put('banner', ...at(side * 2.6, 16.2));
   }
 
   // Station platform beside the railway.
@@ -392,7 +252,7 @@ export function makeWorld(seed = 7): World {
   }
 
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
-  for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58, 70]) put('tree_palm', x + r() * 3, 44.6 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
+  for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58]) put('tree_palm', x + r() * 3, 45 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
   for (const x of [-24, 13, 40, 63]) put('rowboat', x, 49.1, { y: -0.3, yaw: Math.PI + (r() - 0.5) });
   put('campfire', CAMPFIRE.x, CAMPFIRE.z, { y: -0.3 });
   const camp: Spot[] = [];
@@ -467,7 +327,7 @@ export function makeWorld(seed = 7): World {
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
-  link(streetAt(-24, PLOTS.clinic.gate.z), toClinic);
+  link(onSquare.clinic, toClinic);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
   // Between the last houses in the north-east.
   link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.roost.gate], 0).at(-1)!, toRoost);
@@ -565,7 +425,7 @@ export function makeWorld(seed = 7): World {
   const guestHouse = node(GUEST_HOUSE.x - bedroom.x, GUEST_HOUSE.z - bedroom.z - 0.4);
   link(toGuestHouse, guestHouse);
   link(streetAt(84, 19.2), toWatchtower);
-  link(streetAt(45.5, -1), toLibrary);
+  link(onSquare.library, toLibrary);
   for (const [foot, n] of [[FEET.west, toBuses], [FEET.east, nodes.find((n) => n?.x === FEET.east.x && n.z === FEET.east.z)!.id]] as const) link(streetAt(foot.x, 26), n);
   // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
   link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
@@ -625,12 +485,6 @@ export function makeWorld(seed = 7): World {
   for (const [from, to] of [[fordunes, forred], [forred, forsnow]]) { const a = nodes[from], b = nodes[to], x = a.x + 34; link(footpath(from, [[x, a.z - 4], [x, (a.z + b.z) / 2], [x, b.z + 4]]).at(-1)!, to); tracks.push({ points: [{ x, y: a.y, z: b.z + 4 }, { x: b.x, y: b.y, z: b.z }], width: 2.4 }); }
   for (const [line, home] of [['snow', forsnow], ['red', forred], ['dunes', fordunes]] as const) fly(line, home, perches[line]);
 
-  // A green among the houses in the north, with a footpath over it from street to street.
-  const green = { x: 28, z: -46.5 };
-  put('fountain', green.x, green.z);
-  for (const a of [0.5, 2.1, 3.9, 5.4]) put('bench', green.x + Math.sin(a) * 4.4, green.z + Math.cos(a) * 4.4, { yaw: a + Math.PI });
-  link(track(streetAt(8, -37), [{ x: 14.5, z: -36.4 }, { x: 22, z: -40.4 }, { x: 30, z: -40.6 }, { x: 32.4, z: -33 }, { x: 31.4, z: -25 }], 0, 2).at(-1)!, streetAt(31, -21));
-
   const lap = buildTrack({ put, node, link, streetAt, nodes, placements, tracks, spots: spots.track });
 
   // Everybody has said where they join the streets, so now those can be linked up. Bends get points in between, to follow them closely.
@@ -667,8 +521,6 @@ export function makeWorld(seed = 7): World {
       link(last, to.n);
     });
   });
-  pastDoors.sort((a, b) => nodes[a].x - nodes[b].x);
-  pastDoors.slice(1).forEach((n, i) => link(pastDoors[i], n));
 
   plantGreenery({ r, put, nodes, homes, tracks });
   buildCheeseMountain(placements);
@@ -705,8 +557,9 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   const paths = [...tracks.map((t) => t.points), ...homes.map((h) => [nodes[h], nodes[nodes[h].links[0].to]])];
   const isFree = (x: number, z: number, room: number) => {
     if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || BULL_LANE.nearest(x, z, 4.4 + room) || nearBullring(x, z, room + 1) || onPlatform(x, z, 1.5 + room)) return false;
-    // The square with the hall behind it, the dojo and its yard, and the bus stop.
-    if ((Math.abs(x) < 20.4 && z > -17 && z < 26) || (Math.abs(x - 36) < 9.8 && z > 1 && z < 26) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
+    // The square with the buildings north of it and the ways out on both sides, the dojo and its yard, and the bus stop.
+    if (inSquare(x, z, -0.6 - room) || (Math.abs(x) < 25.5 && z > -58 && z < -40) || (x > -71 && x < -52 && Math.abs(z + 14.2) < 1.8 + room) || (x > 52 && x < 81 && Math.abs(z - 2.6) < 2 + room)) return false;
+    if ((Math.abs(x - DOJO.x) < 9.8 && z > DOJO.z - 5 && z < DOJO.z + 20) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
     for (const [, model, hx, hz, yaw] of HOUSES) {
       const dx = x - hx, dz = z - hz;
       if (Math.abs(dx) + Math.abs(dz) > 14) continue;
@@ -851,8 +704,12 @@ function toBlocker(p: Placement): Blocker[] {
   if (p.model === 'gramophone_case') return [{ x0: p.x - CASE.half, x1: p.x + CASE.half, z0: p.z + CASE.back, z1: p.z + CASE.front, h: p.y + CASE.top - 0.2 }];
   if (p.model === 'monument') {
     const box = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
-    return [box(4.6, 1.1), box(2.7, 4.6), box(1.5, 11), box(1.9, m.h)];
+    return [box(7.4, 1.2), box(4.4, 8), box(2.5, 21), box(3.4, m.h)];
   }
+  if (p.model === 'side_fountain') return [ring(3.2, 1), ring(0.9, 5)];
+  if (p.model === 'statue_column') return [ring(0.9, m.h)];
+  // Its tower is much narrower than the hall.
+  if (p.model === 'town_hall') return [{ x0: p.x - 13, x1: p.x + 13, z0: p.z - 6.5, z1: p.z + 6, h: p.y + 15 }, { x0: p.x - 3.4, x1: p.x + 3.4, z0: p.z - 3.4, z1: p.z + 3.4, h: p.y + m.h }];
   // Cheese Mountain has things to walk under and stands to sit in. Each part is given from the middle of the model: to its side, to its front, and how large it is.
   const hollow = HOLLOW[p.model as ModelId];
   if (hollow) return hollow.map(({ x, z, w, d, h, from }) => turned(p, x, z, w, d, h, from));

@@ -28,7 +28,7 @@ interface Flight {
 
 export const FLIGHTS: Flight[] = [
   // In from the sea, over the pier and the railway, to the monument with the town hall behind it.
-  { kind: 'aerial-arrival', seconds: 13, fov: 46, eye: [V(34, 12, 128), V(27, 15, 96), V(10, 19, 62), V(3, 24, 38)], at: [V(22, 5, 40), V(12, 5, 20), V(2, 6, 6), V(0, 5, -4)] },
+  { kind: 'aerial-arrival', seconds: 13, fov: 46, eye: [V(34, 12, 128), V(28, 17, 98), V(15, 24, 68), V(7, 31, 42)], at: [V(22, 5, 40), V(12, 7, 12), V(2, 10, -6), V(0, 11, -18)] },
   // Along the waterline, with the town going by behind the beach.
   { kind: 'aerial-coast', seconds: 13, fov: 44, eye: [V(-68, 13, 84), V(-30, 11, 80), V(8, 11, 82), V(40, 14, 92)], at: [V(-26, 2, 40), V(-2, 2, 34), V(22, 2, 36), V(26, 2, 36)] },
   // In over the harbour, past the golden shoe with the flame in it, and round over the roof of the stadium.
@@ -36,15 +36,15 @@ export const FLIGHTS: Flight[] = [
   // Up the lane to the bull on its gate, over its horns, and back down on the ring.
   { kind: 'aerial-bullring', seconds: 13, fov: 50, eye: [BULLS(-44, 16, -28), BULLS(-47, 20, -56), BULLS(-46, 32, -92), BULLS(-62, 38, -128)], at: [BULLS(-71, 15, -80), BULLS(-72, 16, -82), BULLS(-77, 7, -96), BULLS(-79, 2, -102)] },
   // Low over the roofs from the end of town, and round the front of the square.
-  { kind: 'aerial-roofs', seconds: 13, fov: 50, eye: [V(-74, 24, -8), V(-44, 20, 0), V(-14, 21, 22), V(20, 25, 28)], at: [V(-36, 3, -6), V(-4, 5, 0), V(0, 6, 4), V(4, 4, -2)] },
+  { kind: 'aerial-roofs', seconds: 13, fov: 50, eye: [V(-92, 32, -16), V(-60, 27, 6), V(-22, 25, 30), V(24, 30, 36)], at: [V(-40, 4, -12), V(-12, 7, -14), V(0, 11, -14), V(3, 10, -22)] },
   // Out of the hills behind the town, until the sea comes into view.
-  { kind: 'aerial-hills', seconds: 14, fov: 48, eye: [V(-34, 18, -112), V(-26, 22, -84), V(-14, 29, -58), V(2, 36, -36)], at: [V(-10, 8, -50), V(0, 6, -10), V(2, 4, 12), V(8, 0, 34)] },
+  { kind: 'aerial-hills', seconds: 14, fov: 48, eye: [V(-34, 20, -116), V(-34, 31, -92), V(-33, 42, -70), V(-28, 48, -48)], at: [V(-8, 12, -48), V(0, 10, -18), V(2, 5, 4), V(8, 0, 32)] },
   // Straight up from the square, until the whole town fits.
-  { kind: 'aerial-rise', seconds: 12, fov: 46, eye: [V(7, 12, 32), V(13, 26, 46), V(18, 42, 62), V(22, 58, 80)], at: [V(0, 7, 8), V(0, 3, 8), V(1, 0, 6), V(2, 0, 2)] },
+  { kind: 'aerial-rise', seconds: 12, fov: 46, eye: [V(6, 11, 29), V(17, 33, 48), V(25, 56, 70), V(30, 80, 92)], at: [V(0, 15, -10), V(0, 7, -10), V(1, 0, -10), V(2, 0, -8)] },
   // A wide turn round the far side, over the houses at the edge of town.
-  { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(88, 34, 34), V(84, 30, -8), V(62, 30, -48), V(22, 34, -76)], at: [V(22, 0, 8), V(14, 2, 4), V(6, 3, 2), V(0, 3, 4)] },
+  { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(96, 38, 42), V(88, 37, -8), V(68, 40, -56), V(24, 46, -90)], at: [V(20, 2, 0), V(12, 6, -8), V(5, 7, -12), V(0, 7, -12)] },
   // From the last houses over the sawmill and the tree tops, until the hills stand behind the giant tree.
-  { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(2, 22, -40), V(-8, 19, -62), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(6, 18, -210)] },
+  { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(34, 26, -46), V(8, 22, -70), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(6, 18, -210)] },
   // Out along the coast road, over whoever carries their pack, to the village in the west.
   { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-280, 18, 92), V(-340, 26, 86), V(-392, 28, 92), V(-440, 23, 112)], at: [V(-330, 1, 38), V(-390, 1, 46), V(-450, 2, 68), V(-487, 2, 84)] },
   // Round the Sea Fortress, from behind the octopus to the gate, with the coast behind it.
@@ -109,11 +109,11 @@ const EITHER_WAY = new Set(['aerial-coast', 'aerial-round']);
 
 /** Looking almost straight down on the streets, turning slowly. */
 function birdsEye(random: () => number): Rig {
-  const x = -18 + random() * 36, z = -14 + random() * 26, start = random() * 6.28, turn = random() < 0.5 ? -0.035 : 0.035;
+  const x = -34 + random() * 68, z = -32 + random() * 46, start = random() * 6.28, turn = random() < 0.5 ? -0.035 : 0.035;
   return {
     move(t, _dt, out) {
       const a = start + turn * t;
-      out.eye.set(x + Math.sin(a) * 14, 52 - t * 0.9, z + Math.cos(a) * 14);
+      out.eye.set(x + Math.sin(a) * 14, 66 - t * 0.9, z + Math.cos(a) * 14);
       out.at.set(x, 0, z);
       out.fov = 46;
     },
@@ -152,7 +152,7 @@ export function pickAerial(s: Surroundings, lately: string[], vistas: Vistas, vi
   add('aerial-above', () => ({ rig: birdsEye(random), seconds: 11 }));
   // Drifting round the whole town, mostly from over the sea.
   add('aerial-town', () => ({
-    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 92 + random() * 40, 46 + random() * 34),
+    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 112 + random() * 40, 54 + random() * 36),
     seconds: 9 + random() * 3,
   }));
   return options[Math.floor(random() * options.length)]();

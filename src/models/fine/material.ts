@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONES_GLSL, DISSOLVE, EMBER, fades, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
+import { BONES_GLSL, DISSOLVE, EMBER, fades, FOLK, FRAG_HEAD, HEAD, PAINT, PEOPLE_PLACE, SPLATS, STAINED, WEATHER, WORLD_PLACE, type MaterialSet, type SharedUniforms } from '../kit/material';
 import { CHART_ROWS, LAYERS, makeChart, makeTiles, TILE, TILE_SIZE } from './tiles';
 
 /**
@@ -111,14 +111,14 @@ function patch(m: THREE.Material, kind: 'world' | 'people', shared: SharedUnifor
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { tTiles: tiles, tChart: chart, uBump: bump });
     const vary = /* glsl */ `varying vec3 vLoc; varying vec3 vLocN; varying float vTile; varying float vAo; varying float vPattern;\n`;
-    sh.vertexShader = `#define SEED ${people ? '0.' : 'iMore.z'}\n${HEAD}${people ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\nvarying float vSnow;\n'}attribute vec4 aLoc; attribute vec4 aLocN;\n${vary}${sh.vertexShader}`;
+    sh.vertexShader = `${shared.uClear ? FOLK : ''}#define SEED ${people ? '0.' : 'iMore.z'}\n${HEAD}${people ? BONES_GLSL : 'uniform float uSnow, uWet, uWind;\nvarying float vSnow;\n'}attribute vec4 aLoc; attribute vec4 aLocN;\n${vary}${sh.vertexShader}`;
     if (depthOnly) {
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `${place}\nvec3 transformed = placed;`);
       return;
     }
     if (shared.uClear) fades(sh);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <beginnormal_vertex>', `${place}\nvec3 objectNormal = ${people ? 'iTurn * ( bent * ( mTurn * normal ) )' : 'iTurn * ( mTurn * normal )'};
+      .replace('#include <beginnormal_vertex>', `${place}\nvec3 objectNormal = ${people ? 'iTurn * ( bent * ( swell * ( mTurn * normal ) ) )' : 'iTurn * ( mTurn * normal )'};
         vFlash = ${people ? 'iBody.y' : '0.'};${people ? STAINED : ''}\n${PAINT}${people ? '' : WEATHER}
         vLoc = aLoc.xyz; vTile = aLoc.w; vLocN = aLocN.xyz; vAo = aLocN.w; vPattern = ${people ? 'aMat.z' : '0.'};`)
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');

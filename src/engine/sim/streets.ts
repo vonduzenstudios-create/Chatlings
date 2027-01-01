@@ -18,45 +18,30 @@ type At = readonly [x: number, z: number];
 
 /** Where streets meet or end. */
 export const CORNERS = {
-  // Along the shore.
-  station: [-24, 26], south: [0, 26], dojo: [24, 26], sand: [0, ROAD_END_Z], pier: [24, ROAD_END_Z],
+  // Along the shore. The town square lies north of it, from the station to the kitchen, and no street leads through it.
+  station: [-24, 26], south: [0, 26], shore: [24, 26], sand: [0, ROAD_END_Z], pier: [24, ROAD_END_Z],
   // The ends of town, by the scrapyard and past the kitchen.
-  west: [-70, 14], east: [81, 0],
-  // Beside the square, and behind the town hall.
-  squareWest: [-24, 0], squareEast: [24, 0], hallWest: [-27, -14], hallEast: [27, -14], hall: [0, -24],
-  // The north of town.
-  hillWest: [-37, -30], hillEast: [41, -25], farWest: [-73, -13], north: [-9, -57], bend: [53, -45], farEast: [75, -16],
+  west: [-71, 14.5], east: [82, 0],
+  // Round the back of the houses on the square.
+  farWest: [-73, -13], hillWest: [-57.4, -40.2], north: [0, -60.5], bend: [66, -51], farEast: [82, -24],
 } as const satisfies Record<string, At>;
 export type Corner = keyof typeof CORNERS;
 
 export interface Street { from: Corner; to: Corner; line: Curve }
 
 const LAID: [from: Corner, to: Corner, through?: At[]][] = [
-  ['west', 'station', [[-61, 21], [-50, 25], [-40, 26]]],
+  ['west', 'station', [[-65, 22], [-54, 25.6], [-42, 26]]],
   ['station', 'south'],
-  ['south', 'dojo'],
-  ['dojo', 'east', [[48, 26], [62, 26.3], [73.5, 27], [83, 21.5], [85.5, 11.5]]],
-  ['station', 'squareWest'],
-  ['dojo', 'squareEast'],
+  ['south', 'shore'],
+  ['shore', 'east', [[48, 26], [62, 26.3], [74.5, 27.2], [84, 21.9], [85.5, 11.5]]],
   ['south', 'sand'],
-  ['dojo', 'pier'],
-  ['squareWest', 'hallWest', [[-24.8, -7]]],
-  ['squareEast', 'hallEast', [[24.8, -7]]],
-  ['hallWest', 'hall', [[-19, -20], [-9.5, -23.4]]],
-  ['hall', 'hallEast', [[9.5, -23.4], [19, -20]]],
-  ['hallWest', 'hillWest', [[-31, -22]]],
-  ['hallEast', 'hillEast', [[33.5, -19.5]]],
-  ['hillWest', 'north', [[-41.5, -39], [-38, -49], [-28.5, -55.5], [-18, -57.8]]],
-  ['hillEast', 'bend', [[49, -34]]],
-  ['bend', 'north', [[52, -56], [42, -64.5], [26, -66.5], [8, -62]]],
-  ['hall', 'north', [[7.5, -32], [8, -43], [1, -52]]],
-  ['hillWest', 'farWest', [[-50, -31.5], [-63, -25]]],
+  ['shore', 'pier'],
+  ['hillWest', 'north', [[-46.6, -49.6], [-34, -56.2], [-18, -60]]],
+  ['north', 'bend', [[18, -62], [36, -62.2], [54, -58.4]]],
+  ['bend', 'farEast', [[76, -40]]],
+  ['farEast', 'east', [[83.6, -12]]],
+  ['hillWest', 'farWest', [[-66.6, -27.4]]],
   ['farWest', 'west', [[-75, 2]]],
-  ['squareWest', 'farWest', [[-35, 0.8], [-48, -3], [-60, -8.5]]],
-  ['squareEast', 'east', [[37, -1.2], [51, -1], [66, -3.5]]],
-  ['hillEast', 'farEast', [[53, -25.5], [65, -22.5]]],
-  ['farEast', 'east', [[79.5, -8]]],
-  ['bend', 'farEast', [[65, -49], [77.5, -43], [82, -30]]],
 ];
 
 const point = ([x, z]: At): Vec3 => ({ x, y: 0, z });

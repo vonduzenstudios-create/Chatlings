@@ -583,7 +583,7 @@ export class Wildlife {
     // Wherever the square is, and however big.
     const { square } = world.spots, mid = { x: 0, z: 0, r: 0 };
     for (const s of square) { mid.x += s.x / square.length; mid.z += s.z / square.length; }
-    for (const s of square) mid.r = Math.max(mid.r, far(s, mid));
+    for (const s of square) mid.r = Math.min(24, Math.max(mid.r, far(s, mid)));
     // Homes near the square, where most happens. Not all next door to each other.
     const doors = world.homes.map((n) => world.nodes[n]).sort((a, b) => far(a, mid) - far(b, mid));
     const near = (door: Point) => free(town.ground, door, 1, 4, 0.6) ?? door;

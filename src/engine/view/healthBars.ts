@@ -34,7 +34,7 @@ export class HealthBars {
     this.object.renderOrder = 3;
   }
 
-  update(dt: number, time: number, people: readonly Person[]) {
+  update(dt: number, time: number, people: readonly Person[], taller: (id: number) => number) {
     const { bars, places, facts } = this;
     for (const b of bars.values()) b.seen = false;
     let n = 0;
@@ -50,7 +50,7 @@ export class HealthBars {
       b.shows = Math.min(1, Math.max(0, b.shows + (p.pose === 'down' ? -dt : dt * 2)));
       b.y += ((LOW.has(p.pose) ? LOW_HEIGHT : HEIGHT) - b.y) * Math.min(1, dt * 6);
       if (n === MOST || b.shows === 0) continue;
-      places.setXYZ(n, p.x, p.y + b.y, p.z);
+      places.setXYZ(n, p.x, p.y + b.y + taller(p.id), p.z);
       facts.setXYZ(n++, b.health, b.lost, b.shows);
     }
     for (const [id, b] of bars) if (!b.seen) bars.delete(id);

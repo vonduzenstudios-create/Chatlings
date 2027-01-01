@@ -2,13 +2,13 @@ import { accent, C, darker, Glow, lighter, lit, metal, pulse, secondary, type Pa
 import { rng } from '../kit/rng';
 import { Motion, type Sculpt, type V2, type V3 } from '../kit/sculpt';
 import { barrel } from './houses';
-import { bush, chimney, door, gableRoof, hangingSign, hipRoof, lantern, ROOF, TRIM, WALL, walls, window } from './parts';
+import { bush, chimney, door, gableRoof, hangingSign, lantern, ROOF, TRIM, WALL, walls, window } from './parts';
 import { fishShape } from './props';
 
 /** Bigger buildings that give the skyline a shape, and the places where people work. */
 
 /** A clock face. The hands sit at ten past ten, like in every shop window. */
-function clock(s: Sculpt, r: number) {
+export function clock(s: Sculpt, r: number) {
   s.at(0, 0, 0, () => { s.cyl(0, 0, 0, r * 1.16, r * 1.16, 0.12, metal(C.gold, 0.5), { seg: 24, bevel: 0.03 }); s.cyl(0, 0.09, 0, r, r, 0.07, lit(0xfdf3d8), { seg: 24, bevel: 0.01 }); }, { rx: Math.PI / 2 });
   if (!s.mid) return;
   const hand = (a: number, l: number, w: number) => s.at(0, 0, 0.18, () => s.box(0, -0.08 * r, 0, w, l * r, 0.03, C.ink, { bevel: 0.01, taper: 0.6 }), { rz: -a });
@@ -18,56 +18,11 @@ function clock(s: Sculpt, r: number) {
 }
 
 /** Column with a base and a cap. */
-const column = (s: Sculpt, x: number, y: number, z: number, h: number, r: number, paint: Paint) => {
+export const column = (s: Sculpt, x: number, y: number, z: number, h: number, r: number, paint: Paint) => {
   s.box(x, y, z, r * 2.7, 0.18, r * 2.7, paint, { bevel: 0.04 });
   s.cyl(x, y + 0.16, z, r, r * 0.84, h - 0.36, paint, { seg: 14, bevel: 0.02 });
   s.box(x, y + h - 0.22, z, r * 2.7, 0.22, r * 2.7, paint, { bevel: 0.05 });
 };
-
-/** Town hall with a clock tower, a columned porch and a balcony for speeches. */
-export function townHall(s: Sculpt) {
-  const w = 12, d = 7.4, h = 6, stone = C.stoneLight;
-  s.box(0, 0, 0, w + 0.7, 0.5, d + 0.7, C.stone, { bevel: 0.08 });
-  s.at(0, 0.5, 0, () => {
-    walls(s, w, h, d, WALL, { foot: 0.5 });
-    s.box(0, h - 0.35, 0, w + 0.4, 0.4, d + 0.4, TRIM, { bevel: 0.08 });
-    hipRoof(s, w, d, h, 2.3, 0.42);
-    s.box(0, 3.05, 0, w + 0.16, 0.2, d + 0.16, TRIM, { bevel: 0.05 });
-    for (const x of [-4.7, -3, 3, 4.7]) for (const y of [1.65, 4.35]) window(s, x, y, d / 2, 0.95, 1.55, { arch: y > 3, hood: y < 3, panes: [2, 3] });
-    for (const x of [-4.2, -1.4, 1.4, 4.2]) for (const y of [1.7, 4.4]) window(s, x, y, -d / 2, 0.95, 1.5, { panes: [2, 3] }, Math.PI);
-    for (const k of [1, -1]) for (const z of [-1.9, 1.9]) for (const y of [1.7, 4.4]) window(s, (k * w) / 2, y, z, 0.95, 1.5, { panes: [2, 3] }, (k * Math.PI) / 2);
-    // Porch.
-    door(s, 0, 0, d / 2, { w: 1.7, h: 2.35, double: true, arch: false, steps: 0 });
-    for (const x of [-1.95, -0.98 * 1.35, 0.98 * 1.35, 1.95]) if (s.mid || Math.abs(x) > 1.5) column(s, x, 0, d / 2 + 1.35, 3, 0.17, stone);
-    s.box(0, 3, d / 2 + 0.85, 4.6, 0.28, 1.85, stone, { bevel: 0.05 });
-    // Balcony.
-    window(s, 0, 4.45, d / 2, 1.5, 2, { arch: true, panes: [2, 3], sill: false });
-    const rail = s.fine ? 13 : 7;
-    if (s.mid) for (let i = 0; i < rail; i++) s.cyl(-2.1 + (i / (rail - 1)) * 4.2, 3.28, d / 2 + 1.62, 0.07, 0.05, 0.55, stone, { seg: 7 });
-    s.box(0, 3.8, d / 2 + 1.62, 4.5, 0.13, 0.2, stone, { bevel: 0.03 });
-    for (const k of [-1, 1]) s.box(k * 2.16, 3.28, d / 2 + 0.9, 0.18, 0.62, 1.55, stone, { bevel: 0.03 });
-    // Tower.
-    s.box(0, h, 0.6, 3.5, 5.4, 3.5, WALL, { bevel: 0.05, shade: [0.9, 1] });
-    if (s.mid) for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(x * 1.68, h + 0.6, 0.6 + z * 1.68, 0.36, 4.8, 0.36, TRIM, { bevel: 0.04 });
-    s.box(0, h + 5.2, 0.6, 4, 0.36, 4, TRIM, { bevel: 0.08 });
-    for (let k = 0; k < 4; k++) s.at(0, h + 3.7, 0.6, () => s.at(0, 0, 1.76, () => clock(s, 1.05)), { ry: (k * Math.PI) / 2 });
-    // Open belfry.
-    s.at(0, h + 5.55, 0.6, () => {
-      for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(x * 1.25, 0, z * 1.25, 0.4, 1.7, 0.4, TRIM, { bevel: 0.05 });
-      if (s.mid) { s.lathe(0, 0.35, 0, [[0.62, 0], [0.56, 0.08], [0.42, 0.5], [0.36, 0.78], [0.16, 0.9], [0, 0.92]], metal(C.brass, 0.7), { seg: 16 }); s.ball(0, 0.36, 0, 0.12, metal(C.steelDark), { seg: 8 }); s.box(0, 1.25, 0, 2.3, 0.14, 0.14, C.woodDark, { bevel: 0.03 }); }
-      s.box(0, 1.7, 0, 3.3, 0.24, 3.3, TRIM, { bevel: 0.06 });
-      const rows = s.mid ? 6 : 1;
-      for (let i = 0; i < rows; i++) { const a = 1 - i / rows, b = 1 - (i + 1) / rows; s.box(0, 1.94 + (i * 3) / rows, 0, 3.2 * a ** 1.15 + 0.08, 3 / rows + 0.01, 3.2 * a ** 1.15 + 0.08, i % 2 ? secondary(0.9) : ROOF, { bevel: 0.03, taper: (b ** 1.15 * 3.2 + 0.02) / (3.2 * a ** 1.15 + 0.08) }); }
-      s.cyl(0, 4.8, 0, 0.06, 0.03, 1.1, metal(C.gold), { seg: 7 });
-      s.ball(0, 5.05, 0, 0.17, metal(C.gold), { seg: 10 });
-    });
-    if (s.mid) for (const x of [-1.25, 1.25]) lantern(s, x, 2.1, d / 2 + 0.2);
-  });
-  // Steps up to the door.
-  for (let i = 0; i < 3; i++) s.box(0, 0, d / 2 + 2.05 + i * 0.34, 4.8 + i * 0.35, 0.5 - i * 0.165, 0.7, stone, { bevel: 0.03 });
-  if (s.mid) for (const x of [-4.2, 4.2]) { bush(s, x, 0, d / 2 + 0.95, 0.55, x > 0 ? 2 : 5); bush(s, x * 0.78, 0, d / 2 + 0.9, 0.42, x > 0 ? 7 : 3); }
-  s.grounded(1.4);
-}
 
 /** A big gold coin standing upright with its middle at the origin, with a star on both faces. */
 function coin(s: Sculpt, r: number, thick: number) {

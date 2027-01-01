@@ -3,6 +3,7 @@ import type { Placement, Vec3 } from '../../shared';
 import { ISLE } from './isle';
 import { PLOTS } from './plots';
 import type { ProjectId } from './projects';
+import { beside, LIBRARY } from './square';
 
 /** Where each of the town's projects stands, and what it is made of. The world, the pictures and the cameras all read it from here. */
 
@@ -56,7 +57,8 @@ export const towerFloor = (floor: number): Part => {
 };
 
 const TOWER = { x: 91.6, z: 22.4 };
-const LIBRARY = { x: 45.5, z: -8.7 };
+/** Around the library: metres to the right of its middle, seen from inside, and in front of it. */
+const byLibrary = (right: number, out: number, turn = 0) => ({ ...beside(LIBRARY, right, out), yaw: LIBRARY.yaw + turn });
 
 export const SITES: Record<ProjectId, Site> = {
   guesthouse: {
@@ -84,11 +86,11 @@ export const SITES: Record<ProjectId, Site> = {
     plaque: { x: 88.6, y: 0, z: 27.6, yaw: -Math.PI / 2 },
   },
   library: {
-    ...LIBRARY, y: 0, yaw: 0, h: 8.6, r: 6.5,
-    parts: [part('library', LIBRARY.x, 0, LIBRARY.z)],
-    scaffolding: [{ x: LIBRARY.x - 3.6, y: 0, z: LIBRARY.z + 2.9, yaw: 0, bays: 2, top: 5 }, { x: LIBRARY.x + 3.6, y: 0, z: LIBRARY.z + 2.9, yaw: 0, bays: 2, top: 5 }],
-    yard: [{ model: 'trestle', x: 38.4, z: -7.4, yaw: Math.PI / 2 }, { model: 'trestle', x: 52.8, z: -7.4, yaw: Math.PI / 2 }, { model: 'stone_blocks', x: 53, z: -9.9, yaw: 0.4 }, { model: 'log_pile', x: 38.4, z: -9.9, yaw: 0.1 }],
-    plaque: { x: 53, y: 0, z: -6.6, yaw: 0 },
+    ...LIBRARY, y: 0, h: 8.6, r: 6.5,
+    parts: [part('library', LIBRARY.x, 0, LIBRARY.z, LIBRARY.yaw)],
+    scaffolding: [-3.6, 3.6].map((right) => ({ ...byLibrary(right, 2.9), y: 0, bays: 2, top: 5 })),
+    yard: [{ model: 'trestle', ...byLibrary(-7.1, 1.3, Math.PI / 2) }, { model: 'trestle', ...byLibrary(7.3, 1.3, Math.PI / 2) }, { model: 'stone_blocks', ...byLibrary(7.5, -1.2, 0.4) }, { model: 'log_pile', ...byLibrary(-7.1, -1.2, 0.1) }],
+    plaque: { y: 0, ...byLibrary(7.3, 2.6) },
   },
   skytower: {
     x: SKY.x, y: 0, z: SKY.z, yaw: Math.PI / 2, h: 14, r: 8,

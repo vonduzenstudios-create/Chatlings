@@ -9,6 +9,7 @@ import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
+import { DOJO } from '../sim/square';
 import { CANYON } from '../canyon/land';
 import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
@@ -155,8 +156,8 @@ export function city(angle: number, turn: number, radius: number, height: number
   return {
     move(t, _dt, out) {
       const a = angle + turn * t;
-      out.eye.set(4 + Math.sin(a) * radius, height, 4 + Math.cos(a) * radius);
-      out.at.set(4 - Math.sin(a) * 4, 0, 6 - Math.cos(a) * 4);
+      out.eye.set(3 + Math.sin(a) * radius, height, -8 + Math.cos(a) * radius);
+      out.at.set(3 - Math.sin(a) * 4, 3, -8 - Math.cos(a) * 4);
       out.fov = 38;
     },
   };
@@ -297,12 +298,18 @@ const Y = (along: number, y: number, across: number): Vec3 => V(CANYON.x + along
 
 /** Measured from where the rays lie down behind the town. */
 const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y, ROOST.z + z);
-/** From across the street, down towards the gate of the first clinic. */
-const ACROSS_THE_STREET = { from: { eye: new THREE.Vector3(-15, 12, 31), at: new THREE.Vector3(-30, 0, 13) }, to: { eye: new THREE.Vector3(-20.5, 6.4, 27), at: new THREE.Vector3(-29.5, 0.6, 12.5) } };
+/** Measured from the middle of the dojo's hall, and from the middle of the first clinic's plot. */
+const D = (x: number, y: number, z: number): Vec3 => V(DOJO.x + x, y, DOJO.z + z);
+const Q = (x: number, y: number, z: number): Vec3 => V(PLOTS.clinic.x + x, y, PLOTS.clinic.z + z);
+/** From the edge of the square, down towards the gate of the first clinic. */
+const ACROSS_THE_STREET = { from: { eye: Q(20, 12, 7), at: Q(4, 0, -0.5) }, to: { eye: Q(13.5, 6.4, 4), at: Q(4.5, 0.6, -1) } };
 /** The clinic with this number, as people come back to life there. The others are seen over their court, from in front. */
 export function backToLife(clinic: number): { from: { eye: THREE.Vector3; at: THREE.Vector3 }; to: { eye: THREE.Vector3; at: THREE.Vector3 } } {
   const site = CLINICS[clinic];
-  if (!site?.court) return ACROSS_THE_STREET;
+  if (!site?.court) {
+    const { from, to } = ACROSS_THE_STREET, v = (p: Vec3) => new THREE.Vector3(p.x, p.y, p.z);
+    return { from: { eye: v(from.eye), at: v(from.at) }, to: { eye: v(to.eye), at: v(to.at) } };
+  }
   const at = (right: number, up: number, out: number) => { const { x, z } = fromHouse(site, right * site.side, out); return new THREE.Vector3(x, site.plot.y + up, z); };
   return { from: { eye: at(12, 12, 27), at: at(0, 0, 8) }, to: { eye: at(6.5, 6.6, 22), at: at(-0.5, 0.8, 7) } };
 }
@@ -369,24 +376,27 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
     { from: { eye: CHEESE(-212, 62, -104), at: CHEESE(-110, 26, -224) }, to: { eye: CHEESE(-184, 56, -110), at: CHEESE(-98, 32, -224) } },
   ],
   dojo: [
-    { from: { eye: V(44, 9, 30), at: V(36, 1, 14) }, to: { eye: V(33, 6, 27), at: V(36, 1.4, 13) } },
-    { from: { eye: V(26, 4, 24), at: V(36, 1.4, 13) }, to: { eye: V(27.5, 3, 20), at: V(38, 1.4, 13) } },
+    { from: { eye: D(8, 11, 24), at: D(0, 1, 8) }, to: { eye: D(-3, 7.5, 19), at: D(0, 1.4, 7) } },
+    { from: { eye: D(-10, 4, 16.5), at: D(0, 1.4, 7) }, to: { eye: D(-8.5, 3, 14), at: D(2, 1.4, 7) } },
   ],
   market: [
-    { from: { eye: V(12.2, 6.4, 20), at: V(17, 1.4, 9) }, to: { eye: V(13.4, 4.4, 17.4), at: V(17.4, 1.4, 8) } },
-    { from: { eye: V(-13, 5.8, -1), at: V(-17, 1.2, 10) }, to: { eye: V(-13.6, 3.8, 1.6), at: V(-17.4, 1.3, 11.5) } },
+    // Down into the aisle between two rows of stalls, and over the other pair of rows from the side of the monument.
+    { from: { eye: V(41.25, 7, 26), at: V(41.25, 1.2, 9) }, to: { eye: V(41.25, 3.6, 21), at: V(41.25, 1.4, 6) } },
+    { from: { eye: V(-27, 13, 21), at: V(-41, 1.2, 7) }, to: { eye: V(-31, 9.5, 17), at: V(-41.5, 1.3, 6) } },
   ],
   square: [
-    { from: { eye: V(-9, 7.2, 32), at: V(0, 5.4, 8) }, to: { eye: V(6, 8.5, 33), at: V(0, 6, 8) } },
-    { from: { eye: V(-1, 24, 36), at: V(0, 1, 8) }, to: { eye: V(12, 9, 27.5), at: V(0, 5, 8) } },
+    { from: { eye: V(-17, 10, 36), at: V(0, 11, -10) }, to: { eye: V(13, 12, 37), at: V(0, 12, -10) } },
+    { from: { eye: V(-4, 48, 46), at: V(0, 2, -10) }, to: { eye: V(27, 17, 25), at: V(0, 10, -12) } },
     // Low over the paving, with the monument against the sky and the clock tower beside it.
-    { from: { eye: V(-5.8, 1.5, 18.3), at: V(0.5, 6.6, 6) }, to: { eye: V(-3.4, 1.7, 18.6), at: V(0.3, 7, 6) } },
+    { from: { eye: V(-13, 1.6, 15), at: V(1, 14, -14) }, to: { eye: V(-8, 1.8, 16.5), at: V(0.6, 15, -14) } },
+    // From one end to the other, past the crescent of guild houses.
+    { from: { eye: V(-43, 5, 1), at: V(-8, 9, -34) }, to: { eye: V(-27, 4, 1), at: V(6, 11, -38) } },
   ],
   station: [
     { from: { eye: V(-26, 6, 43), at: V(-12, 1.5, 33) }, to: { eye: V(-16, 4.5, 42), at: V(-9, 1.5, 33) } },
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
-  tavern: [{ from: { eye: V(-7.4, 4.4, 4.6), at: V(-13.6, 1.4, -4) }, to: { eye: V(-9, 2.8, 1.8), at: V(-13.6, 1.5, -3.8) } }],
+  tavern: [{ from: { eye: V(-13, 5, -28), at: V(-21, 1.4, -40) }, to: { eye: V(-15, 3, -31.5), at: V(-21, 1.5, -40) } }],
   kitchen: [
     // Down over the tables to the stoves, then along the cooks' faces.
     { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
@@ -394,15 +404,15 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
   ],
   clinic: [
     // Over the fence and the dummies to the beds, then along the row of them.
-    { from: { eye: V(-19, 7, 21), at: V(-34, 1, 13) }, to: { eye: V(-27.4, 3.1, 13.4), at: V(-37, 0.9, 13.2) } },
-    { from: { eye: V(-31.8, 2.4, 16.8), at: V(-37.6, 0.8, 13.6) }, to: { eye: V(-31.8, 2.3, 10.2), at: V(-37.6, 0.8, 13.4) } },
+    { from: { eye: Q(15, 7, 7.5), at: Q(0, 1, -0.5) }, to: { eye: Q(6.6, 3.1, -0.1), at: Q(-3, 0.9, -0.3) } },
+    { from: { eye: Q(2.2, 2.4, 3.3), at: Q(-3.6, 0.8, 0.1) }, to: { eye: Q(2.2, 2.3, -3.3), at: Q(-3.6, 0.8, -0.1) } },
   ],
   forge: [
     // Down past the giant anvil on the roof to the smiths, then along the row of them.
     { from: { eye: F(13, 11, 17), at: F(1, 3.5, -5) }, to: { eye: F(2.5, 3.6, 6), at: F(-1.5, 1.5, -5) } },
     { from: { eye: F(3.4, 2.5, 0.6), at: F(0, 1.3, -4.6) }, to: { eye: F(-4.8, 2.3, 0.6), at: F(-2.6, 1.3, -4.6) } },
   ],
-  bank: [{ from: { eye: V(14.4, 4.5, 6), at: V(13, 1.6, -4) }, to: { eye: V(14.2, 2.8, 3.2), at: V(12.8, 1.5, -4) } }],
+  bank: [{ from: { eye: V(23.4, 5, -28), at: V(20.4, 1.6, -41) }, to: { eye: V(22, 3, -32), at: V(20.2, 1.5, -41) } }],
   forest: [
     // Over the gate and the sawmill, then in under the trees towards the giant one.
     { from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } },
@@ -569,10 +579,10 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
     { from: { eye: V(47, 1.2, 57), at: V(42, 0.9, 51.5) }, to: { eye: V(38, 1.2, 57), at: V(34, 0.9, 51.5) } },
     { from: { eye: V(12, 1.2, 57), at: V(17, 0.9, 51.5) }, to: { eye: V(22, 1.2, 57), at: V(26, 0.9, 51.5) } },
   ],
-  dojo: [{ from: { eye: V(42, 2.1, 9.7), at: V(39, 1.3, 14) }, to: { eye: V(31, 1.9, 9.7), at: V(33, 1.3, 14) } }],
+  dojo: [{ from: { eye: D(6, 2.1, 3.7), at: D(3, 1.3, 8) }, to: { eye: D(-5, 1.9, 3.7), at: D(-3, 1.3, 8) } }],
   market: [
-    { from: { eye: V(14, 2, 18.6), at: V(18, 1.4, 14.6) }, to: { eye: V(14, 2, 9.4), at: V(18, 1.4, 5.4) } },
-    { from: { eye: V(-14, 2, 4), at: V(-18, 1.4, 8) }, to: { eye: V(-14, 2, 14), at: V(-18, 1.4, 18) } },
+    { from: { eye: V(41.6, 2.2, 18.6), at: V(37.2, 1.4, 14.6) }, to: { eye: V(41.6, 2.2, 8.4), at: V(37.2, 1.4, 4.4) } },
+    { from: { eye: V(-41.6, 2.2, -1), at: V(-37.2, 1.4, 3) }, to: { eye: V(-41.6, 2.2, 9), at: V(-37.2, 1.4, 13) } },
   ],
   forge: [{ from: { eye: F(3.6, 2.2, -0.4), at: F(0.2, 1.3, -4.6) }, to: { eye: F(-6.2, 2.1, -0.4), at: F(-3.8, 1.3, -4.6) } }],
   // From between the two rows of rocks, over the front one.
