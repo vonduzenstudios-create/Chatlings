@@ -13,7 +13,8 @@ const RETRY_MS = 2000;
 /** Slightly longer than the gap between position updates, so movement never has to wait. */
 const GLIDE = 0.13;
 const TELEPORT = 6;
-const LINES_AHEAD = 2;
+/** Milliseconds for which a line can wait for room on the ticker. */
+const LINE_KEEPS = 10_000;
 
 /** Watches a town that runs in its own program. Reconnects by itself, and starts afresh if the town did. */
 export class RemoteFeed implements TownFeed {
@@ -28,8 +29,9 @@ export class RemoteFeed implements TownFeed {
   private glides = new Map<number, { from: Frame; to: Frame; t: number; on: Footing | null; base: Frame | null }>();
   private latest: TownStatus = { upcoming: [], live: null, entrants: [], pool: null, results: null, arena: null, battle: null, airship: AT_REST, game: null, trip: null, board: null, brawls: [], felled: [], stretchers: [], project: null, event: null, sea: { ships: [], yard: { type: 'sloop', progress: 0, logs: 0, need: 1, name: null, empty: Infinity }, fight: null, explore: { land: null, lands: 0, regions: 0, seas: 0 } }, dog: { mood: 'asleep', since: 0, until: 0, target: null, clatter: null }, wilds: { isle: true, herd: [], won: [] }, liveLeaders: [], abed: 0, population: { residents: 0, players: 0, asleep: 0 }, opened: 0, watch: null };
   private moments: Moment[] = [];
-  private lines: TickerLine[] = [];
-  private asked = 0;
+  /** At most one line waits here. Another page may ask for more than this one has room for, and a queue of them would only ever get longer. */
+  private line: { line: TickerLine; came: number } | null = null;
+  private asked = false;
   private socket: WebSocket | null = null;
   private ready: () => void = () => {};
   /** Settles once the first people have arrived. */
@@ -41,7 +43,7 @@ export class RemoteFeed implements TownFeed {
     const socket = new WebSocket(this.url);
     socket.binaryType = 'arraybuffer';
     socket.onmessage = ({ data }) => (typeof data === 'string' ? this.hear(JSON.parse(data) as TownMessage) : this.shift(data as ArrayBuffer));
-    socket.onopen = () => { this.socket = socket; this.asked = 0; this.onStatus?.(true); };
+    socket.onopen = () => { this.socket = socket; this.asked = false; this.onStatus?.(true); };
     socket.onclose = () => {
       this.socket = null;
       this.onStatus?.(false);
@@ -75,8 +77,8 @@ export class RemoteFeed implements TownFeed {
       case 'status': this.latest = m.status; break;
       case 'moments': this.moments.push(...m.moments); break;
       case 'line':
-        this.lines.push(m.line);
-        this.asked = Math.max(0, this.asked - 1);
+        if (!this.waiting || m.line.priority <= this.waiting.priority) this.line = { line: m.line, came: performance.now() };
+        this.asked = false;
         break;
     }
   }
@@ -156,11 +158,16 @@ export class RemoteFeed implements TownFeed {
     return m.filter((x) => x.subjects.every((id) => this.people[id]));
   }
 
+  private get waiting() { return this.line && performance.now() - this.line.came < LINE_KEEPS ? this.line.line : null; }
+
+  /** The town only chooses a line once there is room for it, so the first time this asks for one and returns null. */
   nextTickerLine() {
-    if (this.lines.length + this.asked < LINES_AHEAD && this.socket) {
-      this.asked++;
+    const line = this.waiting;
+    this.line = null;
+    if (!line && !this.asked && this.socket) {
+      this.asked = true;
       this.send({ type: 'want-line' });
     }
-    return this.lines.shift() ?? null;
+    return line;
   }
 }

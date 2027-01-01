@@ -56,7 +56,7 @@ export class BullsView implements GameView {
     if (!game) return this.graze(dt, time, night);
     const facts = game.facts as BullFacts | null, { animals, field } = this.models;
     const legs = facts?.legs ?? [], charges = facts?.charges ?? [], count = facts?.bulls ?? 5;
-    const down = people.filter((p) => p.visible && p.y < 1 && DOWN.has(p.pose) && p.inEvent);
+    const down = people.filter((p) => p.visible && DOWN.has(p.pose) && p.inEvent);
     // Open wide, in half a second.
     const open = facts ? Math.min(1, Math.max(0, (time - facts.opens) / 0.5)) : 0;
     this.gate.forEach((handle, i) => {
@@ -77,10 +77,10 @@ export class BullsView implements GameView {
       const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw);
       if (v > 2) for (const o of down) {
         const dx = o.x - p.x, dz = o.z - p.z, along = dx * sin + dz * cos, across = Math.abs(dx * cos - dz * sin);
-        if (across < 1.1 && Math.abs(along) < 2.6) hop = Math.max(hop, (1 - (along / 2.6) ** 2) * Math.min(1, (v - 2) / 2));
+        if (o.y < p.y + 1 && across < 1.1 && Math.abs(along) < 2.6) hop = Math.max(hop, (1 - (along / 2.6) ** 2) * Math.min(1, (v - 2) / 2));
       }
       b.hop += (hop - b.hop) * (1 - Math.exp(-dt * 14));
-      animals.setTransform(b.handle, p.x, b.hop * 1.05, p.z, b.yaw);
+      animals.setTransform(b.handle, p.x, p.y + b.hop * 1.05, p.z, b.yaw);
       const stays = charges.find((c) => c.bull === i && c.stays), calm = stays && time > stays.at + stays.takes;
       const clip: AnimalClip = v > 2.6 ? 'run' : v > 0.35 ? 'walk'
         : calm ? (time > stays.at + stays.takes + 1.6 ? 'sit' : 'idle')
@@ -90,7 +90,7 @@ export class BullsView implements GameView {
       animals.play(b.handle, clip, { speed: pace, fade: 0.2 });
       if (clip !== 'run' || time < b.puffAt || b.hop > 0.3) return;
       b.puffAt = time + PUFF * (0.8 + Math.random() * 0.5);
-      this.puffs.add({ x: p.x - sin * 0.8 + (Math.random() - 0.5) * 0.8, y: 0.15, z: p.z - cos * 0.8 + (Math.random() - 0.5) * 0.8 }, { x: -sin * 0.6, y: 0.5 + Math.random() * 0.6, z: -cos * 0.6 }, DUST[i % 3], 0.34, time, 0.9 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
+      this.puffs.add({ x: p.x - sin * 0.8 + (Math.random() - 0.5) * 0.8, y: p.y + 0.15, z: p.z - cos * 0.8 + (Math.random() - 0.5) * 0.8 }, { x: -sin * 0.6, y: 0.5 + Math.random() * 0.6, z: -cos * 0.6 }, DUST[i % 3], 0.34, time, 0.9 + Math.random() * 0.6, 0.9 + Math.random() * 0.7);
     });
   }
 
@@ -142,7 +142,7 @@ export class BullsView implements GameView {
     this.flowers = [];
     if (!on) { for (const b of this.bulls) animals.setVisible(b.handle, true); return; }
     const put = (model: string, x: number, z: number, yaw: number, more: Partial<PlaceOptions> = {}) => field.add(model, { x, y: 0, z, yaw, seed: Math.round(Math.abs(x * 7 + z)), ...more });
-    const beside = (model: string, s: number, u: number, turn: number, more: Partial<PlaceOptions> = {}) => { const p = onRoute(s, u); this.props.push(put(model, p.x, p.z, p.heading + turn, more)); };
+    const beside = (model: string, s: number, u: number, turn: number, more: Partial<PlaceOptions> = {}) => { const p = onRoute(s, u); this.props.push(put(model, p.x, p.z, p.heading + turn, { y: p.y, ...more })); };
     // The pen: two long sides and a back.
     for (const side of [-1, 1]) for (let s = PEN.from; s < PEN.gate; s += 2.4) beside('fence', s + 1, side * 3.2, Math.PI / 2, { scale: 1.25 });
     for (const u of [-2.2, 0, 2.2]) beside('fence', PEN.from - 0.2, u, 0, { scale: 1.25 });

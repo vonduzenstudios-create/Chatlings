@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bendAt, footAt, onArch, rimAt, route, toField } from '../../canyon/land';
 import { CANYON_STAND } from '../../canyon/road';
 import { groundHeight } from '../../sim/land';
+import { CLINICS } from '../../heal/clinics';
 import { Sim } from '../../sim/sim';
 import { WON_FOR } from '../runner';
 import { FIELD, haulOf, inWorld, lineup, needOf, onField, out } from './field';
@@ -101,8 +102,8 @@ describe('the tug of war', () => {
     expect(winner.c.game!.pose).toBe('cheer');
     expect(lost.every(({ p }) => !p.visible)).toBe(true);
     sim.tick(WON_FOR + 34);
-    // The dead are back in one piece in front of the clinic, long before the winners get out of the bus.
-    const { x, z } = sim.world.spots.clinic[0], near = lost.filter(({ c }) => Math.hypot(c.x - x, c.z - z) < 110);
+    // The dead are back in one piece in front of the clinics, long before the winners get out of the bus.
+    const near = lost.filter(({ c }) => CLINICS.some(({ middle }) => Math.hypot(c.x - middle.x, c.z - middle.z) < 90));
     // One or two may have walked off already.
     expect(near.length).toBeGreaterThan(lost.length * 0.8);
     expect(lost.every(({ c }) => c.game === null)).toBe(true);
