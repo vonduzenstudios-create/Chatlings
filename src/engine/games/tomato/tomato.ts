@@ -255,7 +255,8 @@ export class TomatoFight implements Game {
 
   private runTo(t: Thrower, to: Point, goal: Thrower['goal'], speed = RUN * between(this.host.random, 0.85, 1.15)) {
     this.set(t, 'run');
-    t.way = this.field.route(t.p.c, to);
+    // To where it is now: it may be somebody who runs on, and following them would lead straight through the fountain.
+    t.way = this.field.route(t.p.c, { x: to.x, z: to.z });
     t.goal = goal;
     t.speed = speed;
     this.act(t, 'run', goal === 'heap' ? `running for more ${this.words.things}` : goal === 'water' ? this.words.bath.dash : `in the ${this.words.fight}`);

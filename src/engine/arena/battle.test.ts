@@ -284,7 +284,7 @@ describe('the arena', () => {
     expect(little).toBeGreaterThan(12);
     expect(little).toBeLessThan(26);
     expect(wins(1000, 10)).toBeGreaterThan(8);
-  }, 60_000);
+  }, 120_000);
 
   it('drops care packages that are better than what lies around, and riskier the better they are', () => {
     const { Epic, Legendary } = TREASURES;

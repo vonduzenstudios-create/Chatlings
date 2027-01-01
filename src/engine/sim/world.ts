@@ -252,7 +252,7 @@ export function makeWorld(seed = 7): World {
   }
 
   // Along the beach: palms, boats pulled up on the sand, a campfire, things washed ashore.
-  for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58, 86]) put('tree_palm', x + r() * 3, 45 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
+  for (const x of [-58, -47, -31, -18, -9, 9, 17, 47, 58]) put('tree_palm', x + r() * 3, 45 + r(), { y: -0.22, yaw: r() * 6, scale: 0.9 + r() * 0.3 });
   for (const x of [-24, 13, 40, 63]) put('rowboat', x, 49.1, { y: -0.3, yaw: Math.PI + (r() - 0.5) });
   put('campfire', CAMPFIRE.x, CAMPFIRE.z, { y: -0.3 });
   const camp: Spot[] = [];

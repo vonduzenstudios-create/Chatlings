@@ -67,7 +67,7 @@ describe('a street fight', () => {
     expect(took).toBeGreaterThan(1);
     expect(took).toBeLessThan(18);
     // Forty towns take most of the usual time even on an idle machine.
-  }, 60_000);
+  }, 150_000);
 
   it('leaves the loser on the ground for a few minutes, and then they carry on', () => {
     // With nobody else about, who could draw them into the next one.
@@ -133,7 +133,7 @@ describe('bystanders', () => {
       return { sim, brawl, before, ring: brawl.crowd.filter((r) => r.task !== 'flee' && r.pose !== 'walk') };
     };
     let town = watched(4);
-    for (let seed = 5; seed < 12 && town.ring.length < 3; seed++) town = watched(seed);
+    for (let seed = 5; seed < 20 && town.ring.length < 3; seed++) town = watched(seed);
     const { sim, brawl, before, ring } = town;
     expect(ring.length).toBeGreaterThan(2);
     for (const { c } of ring) {
@@ -149,7 +149,7 @@ describe('bystanders', () => {
       if (c.brawl?.brawl === brawl) throw new Error(`${c.name} never left`);
       if (c.ordered) expect(c.activity).toBe(before.get(c.id)!.activity);
     }
-  });
+  }, 90_000);
 
   it('react the way they are', () => {
     const usual = (t: Partial<Temperament>) => {

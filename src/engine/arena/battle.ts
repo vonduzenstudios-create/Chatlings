@@ -554,7 +554,7 @@ export class Arena {
       this.enterStage(f, 'dropping');
       f.visible = false;
       f.delay = c.id === this.star ? JUMPS.first + 0.5 : JUMPS.first + random() * JUMPS.spread;
-      // The one that the camera waits for lands where it can see them coming.
+      // The one that the camera waits for lands where it can see them coming. Hardly any place is open for 14 m all round, so that is only the first wish.
       const open = venue.wild && c.id === this.star, inTheOpen = (reach: number) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => this.ground.isClear(c.x + Math.sin(k * 0.785) * reach, c.z + Math.cos(k * 0.785) * reach, 0.6));
       if (this.bouts) Object.assign(c, this.bouts.cornerOf(f));
       else for (let tries = 0; tries < (open ? 600 : venue.wild ? 60 : 12); tries++) {
@@ -563,7 +563,7 @@ export class Arena {
         c.x = to.x;
         c.z = to.z;
         f.cell = this.ground.cellOf(c.x, c.z);
-        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, venue.wild ? roomy * 0.95 ** tries : roomy) && (!open || (inTheOpen(7) && inTheOpen(14) && venue.wild!.bare(c, tries < 300 ? 9 : tries < 500 ? 7 : 4)))) break;
+        if (this.ground.isClear(c.x, c.z, 0.7) && !this.near(c, venue.wild ? roomy * 0.95 ** tries : roomy) && (!open || (inTheOpen(7) && (tries > 200 || inTheOpen(14)) && venue.wild!.bare(c, tries < 450 ? 9 : 7)))) break;
       }
       this.stands(f);
       // From the hatch, or as near to it as they can glide from.
