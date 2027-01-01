@@ -187,7 +187,7 @@
   bottom: 96px;
   display: flex;
   flex-direction: column;
-  padding: 20px 64px 34px;
+  padding: 12px 48px 20px;
   background: var(--live);
   color: var(--ink);
   clip-path: inset(0 100% 0 0);
@@ -201,20 +201,26 @@
   visibility: visible;
   transition-delay: 0s;
 }
-.title-text {
+.title-text,
+.title-note {
+  /* The panel picks the size, so that all of the words fit. */
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 136px;
+}
+.title-text {
+  font-size: 64px;
   line-height: 1.15;
   font-weight: 700;
 }
-.title-text.is-long {
-  font-size: 88px;
-}
 .title-note {
-  font-size: 52px;
+  font-size: 36px;
   font-weight: 600;
+}
+.title-text.wraps,
+.title-note.wraps {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* Something the whole town fights together, like the last enemy of a game. */

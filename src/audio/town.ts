@@ -481,7 +481,7 @@ export class TownSounds {
       const starring = scene.shot.kind.startsWith('brawl') && scene.shot.subjects.includes(p.id);
       // Nobody near: it came through the air.
       const sound = !by && isHurt(p.pose) ? 'arrowHit' : weapon ? soundOf(weapon) : by?.pose === 'slaps' ? 'slap' : by && isMove(by.pose) && MOVES[by.pose].with !== 'fist' ? 'kick' : 'punch';
-      // The splat of a tomato is heard anyway: see tomato.ts.
+      // The splat of a tomato, or whatever else it was, is heard anyway: see tomato.ts.
       if (by || !p.stain) this.at(scene, sound, head, starring ? 0.5 : 0.42, 10);
       if (this.random() < 0.5) this.say(scene, p, 'ouch', 0.4);
     }

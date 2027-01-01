@@ -6,6 +6,7 @@ import { SETTLEMENTS } from '../sim/country';
 import type { Landmark } from '../sim/places/landmarks';
 import { PLOTS, type Plot } from '../sim/plots';
 import { clearView, type Blocker } from '../sim/world';
+import { nearbyOf } from './nearby';
 import { highAir } from '../view/sky';
 import { groundHeight } from '../view/terrain';
 import type { Glade } from '../wilds/land';
@@ -110,16 +111,21 @@ export class Vistas {
   readonly sights: readonly Sight[];
   private eye = new THREE.Vector3();
   private at = new THREE.Vector3();
-  constructor(private blockers: Blocker[], homes?: readonly Glade[], landmarks?: readonly Landmark[]) { this.sights = sightsOf(blockers, homes, landmarks); }
+  /** What is large enough to hide a place from far away. */
+  private large: readonly Blocker[];
+  constructor(private blockers: readonly Blocker[], homes?: readonly Glade[], landmarks?: readonly Landmark[]) {
+    this.sights = sightsOf(blockers, homes, landmarks);
+    this.large = blockers.filter((b) => Math.max(b.x1 - b.x0, b.z1 - b.z0) > 3 || b.h - (b.from ?? 0) > 4);
+  }
 
   /** Is this course clear the whole way, with its subject in view? `view` is how many metres one can see. */
   private isOpen(course: Course, { x, y, z, top, reach }: Sight, across: boolean, view: number): boolean {
     const { eye, at } = this, aim = { x, y: y + top * 0.7 + 1, z };
     // What stands on the place itself is what we came for.
-    const others = this.blockers.filter((b) => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) > reach);
+    const others = this.large.filter((b) => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) > reach);
     for (let k = 0; k <= 1; k += 0.125) {
       course(k, eye, at);
-      if (eye.y < groundHeight(eye.x, eye.z) + ABOVE || !openAir(this.blockers, eye, ROOM)) return false;
+      if (eye.y < groundHeight(eye.x, eye.z) + ABOVE || !openAir(nearbyOf(this.blockers).at(eye.x, eye.z), eye, ROOM)) return false;
       // Flying across, it only comes into view on the way.
       if (across && k < 0.7) continue;
       if (eye.distanceTo(at) > Math.min(WIDEST, view * highAir(eye.y) * THROUGH_HAZE) || !overTheHills(eye, aim)) return false;

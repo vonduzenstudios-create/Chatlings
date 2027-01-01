@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { propMaterial } from '../../../models/fine/props';
-import { BAY, DEEP_END } from '../../../models/catalogue';
+import { DEEP_END } from '../../../models/catalogue';
 import type { Models } from '../../../shared';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
 import { UP, type SkateFacts } from '../../games/skate/skate';
-import { clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, liftY, POOL, profile, RAMP, SPOUT, STAIRS, TOWER, waterQ, waterY } from '../../skate/pool';
-import { sheet } from '../../sim/atlas';
+import { clamp, ease, FLOOD, floorY, FOAM, FORECOURT, HINGE, JUDGES, LIFT, liftY, POOL, profile, RAMP, SPOUT, waterQ, waterY } from '../../skate/pool';
+import { GATE, PIECES, SCREEN, TAP } from '../../skate/pieces';
 import type { Audience } from '../audience';
 import type { Celebration } from '../celebration';
 import type { GameView } from '.';
 import { Puffs } from './puffs';
 import {
-  Board, boardShape, bowlShape, cageShape, chrome, duckShape, FONT, GATE, graffiti, handleShape, hatShape, jetPaint, jetShape, leafShape, LUMPS, lumpShape, plugShape, SCREEN, screenShape, shaftShape, spoutShape, TAP, tapShape,
+  Board, boardShape, bowlShape, cageShape, chrome, duckShape, FONT, graffiti, handleShape, hatShape, jetPaint, jetShape, leafShape, LUMPS, lumpShape, plugShape, screenShape, shaftShape, spoutShape, tapShape,
   tiles, waterPaint, waterShape, type Shared,
 } from './skateProps';
 
@@ -114,20 +114,7 @@ export class SkateView implements GameView {
   }
 
   /** Everything that never moves is built like the houses of the town. */
-  private build({ field }: Models) {
-    DEEP_END.pieces.forEach((piece, i) => {
-      const a = i * BAY_ARC;
-      field.add(`deep_end_${piece}`, { x: POOL.x + Math.sin(a) * BAY.origin, y: 0, z: POOL.z + Math.cos(a) * BAY.origin, yaw: a + Math.PI });
-    });
-    const edge = { x: POOL.x - TOWER.edge, y: 0, z: POOL.z, yaw: 0 };
-    field.add('deep_end_tower', edge);
-    field.add('deep_end_ramp', edge);
-    field.add('deep_end_stairs', { x: POOL.x, y: 0, z: STAIRS.foot, yaw: 0 });
-    field.add('deep_end_gateway', { x: GATE.x, y: FORECOURT.y, z: GATE.z, yaw: 0 });
-    field.add('deep_end_yard', { x: (FORECOURT.x0 + FORECOURT.x1) / 2, y: 0, z: FORECOURT.z0, yaw: 0 });
-    for (const j of JUDGES) field.add('judge_chair', { x: POOL.x + Math.sin(j.a) * j.r, y: POOL.rim, z: POOL.z + Math.cos(j.a) * j.r, yaw: j.a + Math.PI });
-    for (const [x, z, seed] of sheet('deepend').line([[-358, 47.6, 1], [-331, 47.4, 2], [-292, 47.4, 3], [-284, 58.2, 4], [-256.4, 47.6, 5], [-363.6, 57, 6]])) field.add('tree_palm', { x, y: FORECOURT.y - 0.1, z, yaw: seed * 1.3, scale: 1.25, seed });
-  }
+  private build({ field }: Models) { for (const p of PIECES) field.add(p.model, p); }
 
   private judges() {
     JUDGES.forEach((j, i) => {
@@ -391,7 +378,6 @@ export class SkateView implements GameView {
   }
 }
 
-const BAY_ARC = (Math.PI * 2) / BAY.count;
 const floorAt = (r: number) => { let q = r; for (let i = 0; i < 3; i++) q += r - profile(q).r; return profile(Math.max(POOL.hole, q)).y; };
 
 function backdrop(c: CanvasRenderingContext2D, w: number, h: number) {

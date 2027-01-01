@@ -1,3 +1,4 @@
+import { RAIL } from '../sim/rail';
 import { clearView, type Blocker } from '../sim/world';
 import { onRoad, type Ground, type Point } from './ground';
 
@@ -56,7 +57,7 @@ export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point
       const front = (i / FRONTS) * Math.PI * 2;
       const behind = free.filter((is, j) => is && Math.cos(front - (j / FRONTS) * Math.PI * 2) < Math.cos(OPENING)).length;
       // Out of the traffic if possible, and with the light behind the camera, which comes from the sea.
-      const score = behind * 1.5 - d * 0.55 - (onRoad(at.x, at.z) ? 7 : 0) + Math.cos(front) + 10;
+      const score = behind * 1.5 - d * 0.55 - (onRoad(at.x, at.z) ? 7 : 0) - (overRails(at, front) ? 8 : 0) + Math.cos(front) + 10;
       if (score <= bestScore || !roomToFight(ground, { ...at, y }, front, room) || !roomToFilm(ground, blockers, { ...at, y }, front, room)) continue;
       best = { ...at, y, front };
       bestScore = score;
@@ -64,6 +65,9 @@ export function findSite(ground: Ground, blockers: Blocker[], a: Point, b: Point
   }
   return best && { ...best, ring: ringAround(ground, best, room) };
 }
+
+/** Would a train drive between them and the camera? */
+const overRails = (at: Point, front: number) => at.z > 20 && [1.5, 3.5, CAMERA.away].some((d) => { const p = from(at, front, d); return RAIL.nearest(p.x, p.z, 2); });
 
 function stands(ground: Ground, centre: Place, p: Point): boolean {
   const y = ground.at(p.x, p.z);

@@ -2,17 +2,19 @@ import * as THREE from 'three';
 import type { Shot } from '../../arena/fighter';
 import type { Person } from '../../feed';
 import type { GameStatus } from '../../games/game';
+import type { FightKind } from '../../games/tomato/kinds';
 import { ARRIVES, fromMiddle, FOUNT, giantAt, HEAP, heaped, heapOf, lorryAt, POURS, washedTo, WASHES, YARD, type Giant, type Lorry as Trip, type TomatoFacts } from '../../games/tomato/yard';
 import { makeRng } from '../../sim/rng';
 import { Bits } from './cheese';
 import type { GameView } from './index';
 import { Puffs } from './puffs';
-import { createGiant, createLoad, createMound, HINGE, Lorry, Pulp, Tomatoes, tomatoShape } from './tomatoProps';
+import { makeLook, type FightLook } from './tomatoLooks';
+import { HINGE, Lorry, Pulp, Tomatoes } from './tomatoProps';
 
-/** The tomato fight: lorries, heaps, tomatoes in the air, and what becomes of them. */
+/** The tomato fight: lorries, heaps, tomatoes in the air, and what becomes of them. In summer all of it is water balloons, and in winter snow. */
 
 const C = (hex: string) => new THREE.Color(hex);
-const JUICE = [C('#ff6a35'), C('#ee4322'), C('#ffa040')], FLESH = [C('#e8391f'), C('#c92c17'), C('#ff7a3c'), C('#ffd06a')], SPRAY = [C('#f4fbff'), C('#d9f0f8'), C('#bfe6f2')];
+const SPRAY = [C('#f4fbff'), C('#d9f0f8'), C('#bfe6f2')];
 /** How large a tomato is, in metres from its middle. Larger than life, so that it can be seen from afar. */
 const R = 0.125;
 const IN_HEAP = 430, LOOSE = 300, LEFTOVERS = 420, IN_AIR = 1100;
@@ -27,9 +29,14 @@ export class TomatoView implements GameView {
   private puffs = new Puffs();
   private bits = new Bits();
   private lorries = [new Lorry(), new Lorry()];
-  private loads = [createLoad(), createLoad()];
-  private giant = createGiant();
-  private mounds = [createMound(), createMound()];
+  private looks: Record<FightKind, FightLook> = { tomato: makeLook('tomato'), balloon: makeLook('balloon'), snowball: makeLook('snowball') };
+  private kind: FightKind = 'tomato';
+  private look = this.looks.tomato;
+  /** Each of these holds all three kinds, and shows one of them. */
+  private loads = [0, 1].map(() => this.oneOf('load'));
+  private giant = this.oneOf('giant');
+  private mounds = [0, 1].map(() => this.oneOf('mound'));
+  private skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: this.look.rough });
   private heaps: Tomatoes[];
   private levels = [-1, -1];
   private loose: Tomatoes;
@@ -39,7 +46,7 @@ export class TomatoView implements GameView {
   private red = 0;
   private flying: Flight[] = [];
   private known = new Map<number, number>();
-  private left: { x: number; z: number; r: number; spin: number }[] = [];
+  private left: { x: number; z: number; r: number; spin: number; tint: number }[] = [];
   private nextLeft = 0;
   private shown = false;
   private burst: number | null = null;
@@ -48,11 +55,11 @@ export class TomatoView implements GameView {
   private splatSize = 1;
 
   constructor() {
-    const shape = tomatoShape(), skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 });
-    this.heaps = [0, 1].map(() => new Tomatoes(IN_HEAP, shape, skin, true));
-    this.loose = new Tomatoes(LOOSE, shape, skin, true);
-    this.squashed = new Tomatoes(LEFTOVERS, shape, skin);
-    this.air = new Tomatoes(IN_AIR, shape, skin, true);
+    const { look, skin } = this;
+    this.heaps = [0, 1].map(() => new Tomatoes(IN_HEAP, look, 'shape', skin, true));
+    this.loose = new Tomatoes(LOOSE, look, 'shape', skin, true);
+    this.squashed = new Tomatoes(LEFTOVERS, look, 'leftover', skin);
+    this.air = new Tomatoes(IN_AIR, look, 'shape', skin, true);
     this.soup = new THREE.Mesh(new THREE.CircleGeometry(5.46, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e2452a', transparent: true, opacity: 0, roughness: 0.2, depthWrite: false }));
     this.soup.position.set(YARD.x, FOUNT.surface + 0.012, YARD.z);
     this.soup.renderOrder = 1;
@@ -61,12 +68,36 @@ export class TomatoView implements GameView {
     this.object.visible = false;
   }
 
+  /** One of each kind, in the same place. */
+  private oneOf(part: 'load' | 'giant' | 'mound'): THREE.Group {
+    const group = new THREE.Group();
+    for (const kind of Object.keys(this.looks) as FightKind[]) {
+      const one = this.looks[kind][part]();
+      one.userData.kind = kind;
+      one.visible = kind === this.kind;
+      group.add(one);
+    }
+    return group;
+  }
+
+  private wear(kind: FightKind) {
+    if (kind === this.kind) return;
+    this.kind = kind;
+    this.look = this.looks[kind];
+    for (const group of [...this.loads, this.giant, ...this.mounds]) for (const one of group.children) one.visible = one.userData.kind === kind;
+    for (const all of [...this.heaps, this.loose, this.squashed, this.air]) all.wear(this.look);
+    for (const lorry of this.lorries) lorry.wear(kind);
+    this.pulp.wear(kind);
+    this.skin.roughness = this.look.rough;
+  }
+
   update(dt: number, time: number, game: GameStatus | null, people: readonly Person[], night: number) {
     if (!!game !== this.shown) this.setUp(!!game);
     this.puffs.update(time, night);
     if (!game) return;
     const facts = game.facts as TomatoFacts | null;
     if (!facts) return;
+    this.wear(facts.kind);
     const washed = facts.washAt === null ? 0 : washedTo(time - facts.washAt);
     if (this.burst === null) this.catchUp(facts, time, game.entered);
     this.trips(facts.lorries, facts.giant, time, dt);
@@ -80,10 +111,11 @@ export class TomatoView implements GameView {
     this.pulp.update(time, washed);
     this.bits.update(dt);
     // The water turns red slowly, and is clear again as soon as the fountain runs wild.
-    const red = washed > 0 ? 0 : facts.soup;
+    const red = washed > 0 || this.kind !== 'tomato' ? 0 : facts.soup;
     this.red += Math.max(-dt * 0.8, Math.min(dt * 0.25, red - this.red));
     this.soup.material.opacity = this.red * 0.88;
     this.soup.visible = this.red > 0.01;
+    if (this.kind === 'snowball' && Math.random() < dt * 16) this.steam(time, 1);
   }
 
   private setUp(on: boolean) {
@@ -109,6 +141,12 @@ export class TomatoView implements GameView {
       const a = Math.random() * Math.PI * 2, r = 7 + 12 * Math.sqrt(Math.random());
       this.pulp.splat(YARD.x + Math.sin(a) * r, YARD.z + Math.cos(a) * r, this.reach());
     }
+  }
+
+  /** The fountain is heated for a snowball fight, so that people can thaw out in it. */
+  private steam(time: number, much: number) {
+    const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 2;
+    this.puffs.add({ x: YARD.x + Math.sin(a) * r, y: FOUNT.surface + 0.2, z: YARD.z + Math.cos(a) * r }, { x: (Math.random() - 0.5) * 0.8, y: 1.5 * much + Math.random(), z: (Math.random() - 0.5) * 0.8 }, SPRAY[0], 0.3, time, 2.6 + Math.random() * 1.6, 1.5 + Math.random() * 1.5 * much);
   }
 
   private reach() { return (0.3 + Math.random() * 0.34) * this.splatSize; }
@@ -162,7 +200,7 @@ export class TomatoView implements GameView {
       mound.scale.set(wide * 0.93, high * 0.98, wide * 0.93);
       if (level > 0.02) for (const p of IN_PLACE.slice(0, Math.ceil(IN_HEAP * (0.35 + 0.65 * level)))) {
         const r = p.r * wide;
-        heap.put(middle.x + Math.sin(p.a) * r, YARD.y + 0.06 + high * Math.sqrt(Math.max(0, 1 - p.r * p.r)) + p.up * 0.05, middle.z + Math.cos(p.a) * r, R * p.size, p.spin);
+        heap.put(middle.x + Math.sin(p.a) * r, YARD.y + 0.06 + high * Math.sqrt(Math.max(0, 1 - p.r * p.r)) + p.up * 0.05, middle.z + Math.cos(p.a) * r, R * p.size, p.spin, p.tint);
       }
       heap.done();
     });
@@ -172,7 +210,7 @@ export class TomatoView implements GameView {
       const load = now[p.side], mine = load?.from;
       if (!mine || time < mine.at + POURS[0] + p.late || (k + 0.5) / LOOSE > load.supply * 1.1) continue;
       const u = Math.min(1, (time - mine.at - POURS[0] - p.late) / p.takes), e = 1 - (1 - u) ** 2.2;
-      this.loose.put(p.from.x + (p.to.x - p.from.x) * e, YARD.y + R * 0.8, p.from.z + (p.to.z - p.from.z) * e, R * p.size, p.spin + e * p.far * 3);
+      this.loose.put(p.from.x + (p.to.x - p.from.x) * e, YARD.y + R * 0.8, p.from.z + (p.to.z - p.from.z) * e, R * p.size, p.spin + e * p.far * 3, k);
     }
     this.loose.done();
     if (washed && this.left.length) {
@@ -187,11 +225,11 @@ export class TomatoView implements GameView {
       const t = time - trip.at;
       if (trip.load !== 'tomatoes' || t < POURS[0] - 0.1 || t > POURS[1] + 0.9) continue;
       const lip = trip.side * (16.7 - 2.35);
-      for (const p of FALLING) {
+      for (const [i, p] of FALLING.entries()) {
         const k = (t - POURS[0] - p.at * (POURS[1] - POURS[0])) / 0.62;
         if (k < 0 || k > 1) continue;
         const x = lip + (trip.side * (HEAP.x + p.dx) - lip) * k, y = 1 + 1.5 * k - (1.5 + 0.9 - p.dy) * k * k;
-        this.air.put(x, YARD.y + Math.max(0.1, y), YARD.z + p.dz * (0.55 + 0.6 * k), R * p.size, p.spin + k * 6);
+        this.air.put(x, YARD.y + Math.max(0.1, y), YARD.z + p.dz * (0.55 + 0.6 * k), R * p.size, p.spin + k * 6, i);
       }
       if (time - this.poured > 0.09) {
         this.poured = time;
@@ -220,7 +258,7 @@ export class TomatoView implements GameView {
         // Back over the shoulder with it, and forward again.
         const k = 1 - (shot.at - time) / HELD, back = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4, low = f.seated ? 0.42 : 0;
         const out = hand(by, -0.36 + 0.2 * (1 - back), 1.42 + 0.14 * (1 - back) - low, -0.24 * back + 0.42 * (1 - back));
-        this.air.put(out.x, out.y, out.z, size, f.by);
+        this.air.put(out.x, out.y, out.z, size, f.by, tintOf(f));
         return true;
       }
       f.from ??= hand(by, -0.16, f.seated ? 1.14 : 1.56, 0.45).clone();
@@ -229,42 +267,43 @@ export class TomatoView implements GameView {
       const to = target ? { x: target.x, y: target.y + down, z: target.z } : shot, far = Math.hypot(to.x - f.from.x, to.z - f.from.z);
       const x = f.from.x + (to.x - f.from.x) * k, z = f.from.z + (to.z - f.from.z) * k, y = f.from.y + ((target ? to.y : shot.y + 0.08) - f.from.y) * k + 4 * k * (1 - k) * Math.min(1.9, far * 0.1);
       if (k < 1) {
-        this.air.put(x, y, z, size, f.by + (time - shot.at) * 9);
+        this.air.put(x, y, z, size, f.by + (time - shot.at) * 9, tintOf(f));
         return true;
       }
-      this.lands(x, y, z, time, !!target, loud++);
+      this.lands(x, y, z, time, !!target, loud++, tintOf(f));
       return false;
     });
   }
 
-  private lands(x: number, y: number, z: number, time: number, onSomebody: boolean, loud: number) {
+  private lands(x: number, y: number, z: number, time: number, onSomebody: boolean, loud: number, tint: number) {
     const r = fromMiddle({ x, z });
     // In a large crowd so many land at once that nobody can tell if some of them make less of a mess.
     const many = loud < 6 ? 1 : loud < 20 ? 0.5 : 0.2;
     this.juice(x, y, z, time, Math.ceil((onSomebody ? 9 : 4) * many), onSomebody ? 3.4 : 2.4);
-    if (many > 0.4) this.bits.throw(x, y, z, onSomebody ? 5 : 2, 2.3, FLESH);
+    if (many > 0.4) this.bits.throw(x, y, z, onSomebody ? 5 : 2, 2.3, this.look.tints.length ? [this.look.tints[tint % this.look.tints.length]] : this.look.bits);
     if (r < 6.7) return;
     this.pulp.splat(x + (Math.random() - 0.5) * 0.5, z + (Math.random() - 0.5) * 0.5, this.reach() * (onSomebody ? 1.15 : 1));
-    if (Math.random() < 0.45) this.leave(x + (Math.random() - 0.5) * 0.9, z + (Math.random() - 0.5) * 0.9);
+    if (Math.random() < 0.45) this.leave(x + (Math.random() - 0.5) * 0.9, z + (Math.random() - 0.5) * 0.9, tint);
   }
 
-  /** Half of a tomato that nobody will want any more. */
-  private leave(x: number, z: number) {
+  /** Half of a tomato that nobody will want any more, or a shred of a balloon. */
+  private leave(x: number, z: number, tint: number) {
     if (fromMiddle({ x, z }) < 7.1) return;
-    this.left[this.nextLeft] = { x, z, r: R * (0.8 + Math.random() * 0.5), spin: Math.random() * 6 };
+    this.left[this.nextLeft] = { x, z, r: R * (0.8 + Math.random() * 0.5), spin: Math.random() * 6, tint };
     this.nextLeft = (this.nextLeft + 1) % LEFTOVERS;
     this.lay();
   }
   private lay() {
     this.squashed.clear();
-    for (const l of this.left) this.squashed.put(l.x, YARD.y + 0.03, l.z, l.r, l.spin, 0.38);
+    for (const l of this.left) this.squashed.put(l.x, YARD.y + 0.03, l.z, l.r, l.spin, l.tint, 0.38);
     this.squashed.done();
   }
 
   private juice(x: number, y: number, z: number, time: number, count: number, speed: number) {
+    const { juice } = this.look;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, out = speed * (0.25 + Math.random() * 0.75);
-      this.puffs.add({ x, y, z }, { x: Math.sin(a) * out, y: speed * (0.1 + Math.random() * 0.8), z: Math.cos(a) * out }, JUICE[i % JUICE.length], 0.9, time, 0.4 + Math.random() * 0.35, 0.12 + Math.random() * 0.2, 9.8);
+      this.puffs.add({ x, y, z }, { x: Math.sin(a) * out, y: speed * (0.1 + Math.random() * 0.8), z: Math.cos(a) * out }, juice[i % juice.length], 0.9, time, 0.4 + Math.random() * 0.35, 0.12 + Math.random() * 0.2, 9.8);
     }
   }
 
@@ -277,6 +316,9 @@ export class TomatoView implements GameView {
       this.giant.visible = true;
       this.giant.position.set(at.x, at.y, at.z);
       this.giant.rotation.set(at.roll - 1.2, at.yaw, 0, 'YXZ');
+      // So much water wobbles.
+      const wobble = this.kind === 'balloon' ? 0.06 * Math.sin(time * 13) : 0;
+      this.giant.scale.set(1 + wobble, 1 - wobble, 1 + wobble * Math.cos(time * 7));
       // It leaves a trail.
       if (Math.random() < 0.5) this.pulp.splat(at.x + (Math.random() - 0.5) * 1.6, at.z + (Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.5);
       if (Math.random() < 0.5) this.juice(at.x, YARD.y + 0.3, at.z, time, 2, 3);
@@ -284,19 +326,19 @@ export class TomatoView implements GameView {
     }
     if (time < g.burstsAt || this.burst === g.at) return;
     this.burst = g.at;
-    const end = giantAt(g, g.burstsAt - 0.01)!;
+    const end = giantAt(g, g.burstsAt - 0.01)!, { juice } = this.look;
     if (time > g.burstsAt + 1.5) return;
     for (let i = 0; i < 140; i++) {
       const a = Math.random() * Math.PI * 2, out = Math.random() * 9, up = 3 + Math.random() * 8;
-      this.puffs.add({ x: end.x, y: end.y, z: end.z }, { x: Math.sin(a) * out, y: up, z: Math.cos(a) * out }, JUICE[i % JUICE.length], 0.95, time + Math.random() * 0.06, 0.8 + Math.random() * 0.8, 0.3 + Math.random() * 0.9, 9.8);
+      this.puffs.add({ x: end.x, y: end.y, z: end.z }, { x: Math.sin(a) * out, y: up, z: Math.cos(a) * out }, juice[i % juice.length], 0.95, time + Math.random() * 0.06, 0.8 + Math.random() * 0.8, 0.3 + Math.random() * 0.9, 9.8);
     }
-    this.bits.throw(end.x, end.y, end.z, 110, 9, FLESH);
+    this.bits.throw(end.x, end.y, end.z, 110, 9, this.look.bits);
     this.pulp.splat(end.x, end.z, 5.4);
     this.pulp.splat(end.x, end.z, 3.6);
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 7, x = end.x + Math.sin(a) * r, z = end.z + Math.cos(a) * r;
       this.pulp.splat(x, z, 0.4 + Math.random() * 0.9);
-      if (i % 3 === 0) this.leave(x, z);
+      if (i % 3 === 0) this.leave(x, z, i);
     }
   }
 
@@ -305,6 +347,7 @@ export class TomatoView implements GameView {
   /** The fountain goes up like a geyser, and its water runs over the whole square. */
   private wash(since: number, washed: number, time: number, dt: number) {
     if (since < 0 || since > WASHES.after + WASHES.takes + 0.8) return;
+    if (this.kind === 'snowball' && Math.random() < dt * 60) this.steam(time, 3);
     for (this.sprayed += dt * (since < WASHES.takes ? 330 : 90); this.sprayed > 1; this.sprayed--) {
       const a = Math.random() * Math.PI * 2, color = SPRAY[Math.floor(Math.random() * 3)];
       if (Math.random() < 0.55 && since < WASHES.takes) {
@@ -319,6 +362,9 @@ export class TomatoView implements GameView {
   }
 }
 
+/** What somebody has in their hand keeps its colour until it lands. */
+const tintOf = (f: Flight) => f.by + Math.floor(f.shot.at * 10);
+
 const SMOKE = C('#e8e4dc');
 /** Down there already. */
 const LOW = new Set(['slump', 'lob', 'floored', 'get-up', 'scoop']);
@@ -332,7 +378,7 @@ function hand(p: Person, side: number, up: number, front: number) {
 
 const luck = makeRng(41);
 /** Over the surface of a heap: `r` from 0 in the middle to 1 at its edge. */
-const IN_PLACE = Array.from({ length: IN_HEAP }, (_, i) => ({ r: Math.sqrt((i * 0.7548777) % 1), a: ((i * 0.5698403) % 1) * Math.PI * 2, up: luck(), size: 0.9 + luck() * 0.35, spin: luck() * 9 }));
+const IN_PLACE = Array.from({ length: IN_HEAP }, (_, i) => ({ r: Math.sqrt((i * 0.7548777) % 1), a: ((i * 0.5698403) % 1) * Math.PI * 2, up: luck(), size: 0.9 + luck() * 0.35, spin: luck() * 9, tint: Math.floor(luck() * 60) }));
 const FALLING = Array.from({ length: 330 }, () => {
   const a = luck() * Math.PI * 2, r = Math.sqrt(luck()) * HEAP.r * 0.9;
   return { at: luck() * 0.95, dx: Math.sin(a) * r, dz: Math.cos(a) * r, dy: 0.2 + luck() * 0.9, size: 0.9 + luck() * 0.4, spin: luck() * 9 };
