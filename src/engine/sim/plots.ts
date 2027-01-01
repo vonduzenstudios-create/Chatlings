@@ -92,6 +92,10 @@ export const PLOTS = {
   bikeyard: { place: 'bikeyard', x: -143, z: 21, w: 22, d: 30, y: 0, gate: { x: -145, z: 37 } },
   /** The Gorgon's Kitchen, a round stadium past the Paint Works, with a yard in front of it for the bus. */
   cookoff: { place: 'cookoff', x: KITCHEN.x, z: sheet('gorgon').z(-32), w: 116, d: 116, floor: { w: 76, d: 76 }, y: 0, gate: GATE_OF_KITCHEN },
+  // More clinics, where people come back after an event: beside the windmill, past the forest, and on the beach by the stone bridge. See heal/clinics.ts.
+  clinicWest: { place: 'clinic', x: -81.2, z: -48.5, w: 19.6, d: 13.4, y: 0, gate: { x: -75.5, z: -55.6 } },
+  clinicNorth: { place: 'clinic', x: 27, z: -103.4, w: 15, d: 19.6, y: 0, gate: { x: 35.6, z: -97.5 } },
+  clinicBeach: { place: 'clinic', x: 74.2, z: 60, w: 15, d: 19.6, y: 0, gate: { x: 73.6, z: 50.2 } },
 } as const satisfies Record<string, Plot>;
 
 /** Is this on the deck of the trade post? People step onto it from the sand in the north. */

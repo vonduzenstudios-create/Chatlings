@@ -13,7 +13,8 @@ import { Fair } from '../fair/fair';
 import { Skatepark } from '../skate/park';
 import { RIDE_IDS, RIDES, waitFor, type RideId } from '../fair/rides';
 import { paceOf, RunningTrack, strideOf } from '../run/running';
-import { LAP, trackAt } from '../run/track';
+import { BULL_LANE } from '../games/bulls/herd';
+import { LAP, trackAt, VERGE } from '../run/track';
 import { LEVEL_CROSSINGS } from './crossings';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
@@ -25,6 +26,7 @@ import { groundHeight } from './land';
 import { bridgeAt } from '../bridges/plan';
 import { onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
+import { clinicAt, CLINICS, midSentence, nearestClinic } from '../heal/clinics';
 import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
 import { inTown } from '../arena/fighter';
@@ -45,7 +47,7 @@ import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
 import type { Look } from '../explore/expedition';
-import { BOARDING_HOUSE, plotAt, PLOTS } from './plots';
+import { BOARDING_HOUSE, plotAt } from './plots';
 import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
@@ -86,6 +88,8 @@ export interface Moment {
   look?: Look;
   /** What the town has just finished, and which floor of the sky tower if it was one. */
   built?: { id: Plan['id']; floor: number };
+  /** The number of the clinic where people come back after an event. */
+  clinic?: number;
   /** The tree that is about to come down, and the game time that it starts to topple. */
   tree?: { id: number; at: number };
 }
@@ -455,14 +459,18 @@ export class Sim {
     this.afterlife = new Afterlife({
       get time() { return sim.time; },
       random: this.r,
-      gate: PLOTS.clinic.gate,
+      clinics: CLINICS,
+      homeOf: (c) => this.world.nodes[c.home],
       floor: (x, z) => this.floorByClinic(x, z),
       roomAt: (x, z, enough) => this.crowd.roomAt(x, z, enough),
       put: (c, { x, y, z }, heading) => this.put(c, x, y, z, heading),
       resume: (c) => this.resumeLife(c),
-      began: (all) => {
-        this.thank(all, `${all.length > 1 ? 'are' : 'is'} back at the clinic, good as new`);
-        this.moment({ kind: 'revive', score: 90, subjects: [], caption: all.length > 1 ? `${all.length.toLocaleString('en')} people are back at the clinic, good as new` : `${all[0].name} is back at the clinic, good as new`, place: PLACE_NAMES.clinic });
+      began: (all, at) => {
+        // The camera goes to the one where most of them are.
+        const clinic = at.indexOf(Math.max(...at)), used = at.filter((n) => n).length;
+        const back = `back at ${used > 1 ? `${used} clinics` : midSentence(CLINICS[clinic].name)}, good as new`;
+        this.thank(all, `${all.length > 1 ? 'are' : 'is'} ${back}`);
+        this.moment({ kind: 'revive', score: 90, subjects: [], caption: all.length > 1 ? `${all.length.toLocaleString('en')} people are ${back}` : `${all[0].name} is ${back}`, place: CLINICS[clinic].name, clinic });
       },
     });
     this.diggings = {
@@ -1124,10 +1132,10 @@ export class Sim {
     this.afterlife.bring(dead);
   }
 
-  /** Open ground round the clinic, with a way to the streets. Not on the road, in somebody else's yard, or where people practise. */
+  /** Open ground round a clinic, with a way to the streets. Not on a road, the running track or the lane of the bulls, in somebody else's yard, or where people practise. */
   private floorByClinic(x: number, z: number): number | null {
     const { ground } = this.brawls, y = ground.at(x, z), plot = plotAt(x, z);
-    if (y === null || Math.abs(y) > 0.35 || onRoad(x, z) || Math.abs(z - RAIL_Z) < 4 || (plot && plot.place !== 'clinic')) return null;
+    if (y === null || Math.abs(y) > 0.35 || onRoad(x, z) || Math.abs(z - RAIL_Z) < 4 || trackAt(x, z, VERGE) || BULL_LANE.nearest(x, z, 4.4) || (plot && plot.place !== 'clinic')) return null;
     if (this.world.spots.clinic.some((s) => Math.hypot(s.x - x, s.z - z) < 1)) return null;
     return ground.clear({ x, z }, this.world.nodes[this.nodeBy(x, z)]) ? y : null;
   }
@@ -2161,18 +2169,18 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && !inTown(c.arena)) return groundsAt(c.x, c.z)?.name ?? 'Up in the air';
     if (c.game?.place) return c.game.place;
-    if (c.fallen) return PLACE_NAMES.clinic;
+    if (c.fallen) return CLINICS[c.fallen.clinic].name;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? (c.ride.line === 'rail' ? ON_TRAIN : ON_RAY) : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
     if (c.fun) return PLACE_NAMES.park;
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
     const corner = this.gladeOf(c)?.title;
-    if (c.phase === 'doing' && c.spot && c.spot.village === undefined && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
+    if (c.phase === 'doing' && c.spot && c.spot.village === undefined && !c.game && !c.care) return corner ?? (c.spot.place === 'clinic' ? CLINICS[nearestClinic(c.spot)].name : PLACE_NAMES[c.spot.place]);
     const bridge = bridgeAt(c.x, c.z)?.bridge.id;
     if (bridge) return PLACE_NAMES[bridge];
     const plot = plotAt(c.x, c.z);
-    if (plot) return PLACE_NAMES[plot.place];
+    if (plot) return clinicAt(c.x, c.z) ?? PLACE_NAMES[plot.place];
     const isle = groundsAt(c.x, c.z);
     if (isle) return isle.name;
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
@@ -2190,7 +2198,7 @@ export class Sim {
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.game) return c.game.doing;
-    if (c.fallen) return 'coming back to life at the clinic';
+    if (c.fallen) return `coming back to life at ${midSentence(CLINICS[c.fallen.clinic].name)}`;
     if (this.stands.of(c)) return this.stands.describe();
     if (c.voyage) return this.sea.describe(c.voyage);
     if (c.brawl) return this.brawls.describe(c.brawl);

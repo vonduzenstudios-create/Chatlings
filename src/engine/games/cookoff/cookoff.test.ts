@@ -101,7 +101,7 @@ describe('the cook-off', () => {
     expect(ducks).toBeGreaterThan(shields);
     expect(bytes).toBeLessThan(5000);
     for (const kind of ['stone', 'duck', 'dish', 'cook', 'taste']) expect(kinds, kind).toContain(kind);
-    // Whoever was turned to stone comes back in front of the clinic, and only they.
+    // Whoever was turned to stone comes back in front of a clinic, and only they.
     const out = game.all.filter((r) => r.outAt < Infinity), back = new Set<number>();
     sim.tick(1);
     expect(game.all.filter((r) => r.p.task === 'dead')).toHaveLength(out.length);
