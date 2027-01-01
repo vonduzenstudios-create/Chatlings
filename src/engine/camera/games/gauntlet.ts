@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
 import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, slopeY, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
 import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
-import type { Climax, GameStatus } from '../../games/game';
+import type { GameStatus } from '../../games/game';
 import { latest, type Rig, type Surroundings } from '../rigs';
 import { Dolly, Level } from '../steady';
 import type { GameCamera, GamePart, GameWide } from './index';
@@ -102,8 +102,8 @@ const FINISHES = 2.4;
  * the bell, the others who are close are behind them, and it is easy to see how steep it is and how little is missing.
  * At the top it stays where it is, and they run on to the bell.
  */
-function toTheBell(c: Climax, g: GameStatus, s: Surroundings): Rig {
-  const firstOf = () => { const p = s.people[latest(g, s).climax?.ids[0] ?? c.ids[0]]; return onCourse(p.x, p.z); };
+function toTheBell(first: () => number, s: Surroundings): Rig {
+  const firstOf = () => { const p = s.people[first()]; return onCourse(p.x, p.z); };
   const from = firstOf(), side = from.u > 0 ? 1 : -1, along = new Dolly(from.s, 1.1), across = new Dolly(from.u, 1.2, 99), beside = new Dolly(from.u, 2.6, 99);
   return {
     move(t, dt, out) {
@@ -190,14 +190,19 @@ export const GAUNTLET_CAMERA: GameCamera = {
   },
 
   // Somebody is on the last metres. Most of them slip, so it says how far they still have to go.
-  climax: (c, g, s) => ({
-    place: PLACE, rig: toTheBell(c, g, s),
-    caption: (now) => {
-      const { wonAt } = factsOf(now), first = now.climax?.ids[0], p = s.people[first ?? c.ids[0]], left = Math.max(1, Math.round(100 - onCourse(p.x, p.z).s));
-      return wonAt !== null ? `${s.people[factsOf(now).front[0]].name} rang the bell` : first === undefined ? `So close, ${p.name}` : `${p.name} is ${left} ${left === 1 ? 'metre' : 'metres'} from the bell`;
-    },
-    title: (now) => (factsOf(now).wonAt !== null ? { text: 'Ding!', note: `${s.people[factsOf(now).front[0]].name} is at the top` } : null),
-  }),
+  climax(c, g, s) {
+    let last = c.ids[0];
+    // Whoever rang the bell, or is closest to it. When they all slip, it stays with the one who nearly made it.
+    const first = (now = latest(g, s)) => (last = factsOf(now).wonAt !== null ? factsOf(now).front[0] : now.climax?.ids[0] ?? last);
+    return {
+      place: PLACE, rig: toTheBell(first, s),
+      caption: (now) => {
+        const p = s.people[first(now)], left = Math.max(1, Math.round(100 - onCourse(p.x, p.z).s));
+        return factsOf(now).wonAt !== null ? `${p.name} rang the bell` : now.climax ? `${p.name} is ${left} ${left === 1 ? 'metre' : 'metres'} from the bell` : `So close, ${p.name}`;
+      },
+      title: (now) => (factsOf(now).wonAt !== null ? { text: 'Ding!', note: `${s.people[first(now)].name} is at the top` } : null),
+    };
+  },
 
   spot(spot, _g, s) {
     const [id, second] = spot.subjects, p = s.people[id], here = onCourse(p.x, p.z), onSlope = here.s > SLOPE.from;
