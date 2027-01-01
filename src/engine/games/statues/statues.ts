@@ -4,7 +4,7 @@ import { isRemote, type Character } from '../../sim/character';
 import { AISLE, CROW_FIELD, GIANT, INSIDE, middleOfBay, onField, POST } from '../../sim/crowField';
 import { groundHeight } from '../../sim/land';
 import { between, pickWeighted } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { RETRACT, SEES, STRETCH, turnAt, type Look, type StatuesFacts, type Turn, type Visit } from './gaze';
 
 /**
@@ -85,7 +85,6 @@ interface Creeper {
   flight: { x0: number; z0: number; x1: number; z1: number; y1: number; high: number } | null;
 }
 
-const COUNT = new Intl.NumberFormat('en');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** Skills run to 1,000, but even a great one only helps a little. */
 const share = (skill: number) => skill / (skill + 300);
@@ -603,18 +602,14 @@ export class Statues implements Game {
   }
 
   board(): GameBoard {
-    const { all, part, left } = this, { time } = this.host;
-    const name = (r: Creeper) => ({ name: r.c.name, player: r.c.userId !== null });
-    if (part === 'rise') return { name: 'Statues', value: COUNT.format(all.length), note: 'Don\'t move while it looks', until: 'players', blocks: [] };
-    const order = this.ranking(), over = this.result !== null;
-    const blocks: GameBoard['blocks'] = [{
-      heading: over ? 'Best three' : 'Closest',
-      rows: order.slice(0, over ? 3 : 5).filter((r) => r.outAt === Infinity).map((r, i) => ({ rank: `${i + 1}`, ...name(r), text: r === this.winner ? 'touched it' : r.mode === 'topple' || r.mode === 'sway' ? 'wobbling' : `${Math.max(1, Math.round(TOUCH - r.s))} m` })),
-    }];
-    const fresh = this.caught.filter((k) => time - k.at < 8).sort((x, y) => Number(!!y.r.c.userId) - Number(!!x.r.c.userId) || y.at - x.at).slice(0, 4);
-    if (!over && fresh.length) blocks.push({ heading: 'Sent flying', rows: fresh.map(({ r, how }) => ({ ...name(r), text: r.outAt < Infinity ? 'out' : how === 'was knocked over' ? 'knocked over' : how })) });
-    const looking = part === 'look' && turnAt(this.turns, time) > SEES;
-    return { name: 'Statues', value: over ? 'Over' : `${COUNT.format(left)} left`, note: over ? '' : looking ? 'Don\'t move!' : part === 'dash' ? 'Run for it!' : 'First to touch it wins', until: over ? '' : `of ${COUNT.format(all.length)}`, blocks };
+    const { all, part } = this, { time } = this.host, rises = part === 'rise', over = this.result !== null;
+    const still = all.filter((r) => r.outAt === Infinity), closest = Math.max(0, ...still.map((r) => r.s));
+    const looking = rises || (part === 'look' && turnAt(this.turns, time) > SEES);
+    return {
+      name: 'Statues', value: rises || over ? '' : `${Math.max(1, Math.round(TOUCH - closest))} m`, until: rises || over ? '' : 'to touch it',
+      note: over ? `${this.winner?.c.name ?? 'Nobody'} won` : looking ? 'Don\'t move!' : 'Run for it!',
+      chart: ringOf(still.map((r) => r.c), all.length, rises ? 'players' : 'still in'),
+    };
   }
 
   facts(): StatuesFacts {

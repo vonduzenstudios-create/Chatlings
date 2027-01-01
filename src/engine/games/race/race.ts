@@ -5,7 +5,7 @@ import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 
 /**
  * The town race: one lap of the running track, past every side of the town, over the hurdles and over whoever didn't clear them.
@@ -311,33 +311,13 @@ export class Race implements Game {
   }
 
   board(): GameBoard {
-    const { order, home, runners, host: { time } } = this, first = order[0], running = time > this.goAt + 1;
-    const row = (r: Racer) => ({ name: r.c.name, player: r.c.userId !== null });
-    const down = (r: Racer) => r.task === 'tumble' || r.task === 'lie' || r.task === 'rise';
-    const lead = Math.max(first.s, 0);
+    const { order, home, host: { time } } = this, running = time > this.goAt + 1, lead = Math.max(order[0].s, 0);
     return {
       name: 'Town race',
-      value: home.length ? (this.result ? 'Over' : 'Finish!') : running ? `${Math.max(1, Math.round(LAP - lead))} m` : runners.length.toLocaleString('en'),
-      note: home.length ? `${home[0].c.name} won` : running ? `${first.c.name} leads` : 'One lap round the town',
-      until: home.length ? '' : running ? 'to go' : 'runners',
-      blocks: [
-        {
-          heading: home.length ? 'At the finish' : 'In front',
-          rows: !running ? [] : order.slice(0, 5).map((r, i) => ({
-            rank: `${i + 1}`, ...row(r),
-            text: r.place !== null ? 'home' : down(r) ? 'down!' : r.held ? 'the train!' : i === 0 ? 'leads' : `${Math.max(1, Math.round(lead - r.s))} m behind`,
-          })),
-        },
-        { heading: 'Latest falls', rows: home.length ? [] : this.latestFalls().map(({ r }) => ({ ...row(r), text: `fall ${r.falls}` })) },
-      ],
+      value: home.length ? '' : running ? `${Math.max(1, Math.round(LAP - lead))} m` : '', until: home.length || !running ? '' : 'to go',
+      note: home.length ? `${home[0].c.name} won` : 'One lap round the town',
+      chart: running ? raceOf(order, (r) => r.s / LAP) : ringOf(order.map((r) => r.c), order.length, 'runners'),
     };
-  }
-
-  /** Players first, because it's their names that people look for. */
-  private latestFalls() {
-    const { time } = this.host;
-    const worth = (w: Wipeout) => (w.r.c.userId ? 4 : 0) + w.at - time;
-    return this.wipeouts.filter((w) => time - w.at < 6).sort((a, b) => worth(b) - worth(a)).slice(0, 4);
   }
 
   facts(): RaceFacts {

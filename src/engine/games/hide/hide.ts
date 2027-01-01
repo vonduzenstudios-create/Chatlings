@@ -3,7 +3,7 @@ import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
 import { IN_FRONT, roundTheMonument } from '../../sim/monument';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
-import { lineFor, type Exit, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, ringOf, type Exit, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { onRoad } from '../../brawl/ground';
 import { findPlaces, type HidingPlace } from './places';
 
@@ -608,22 +608,10 @@ class Hide implements Game {
   }
 
   board(): GameBoard {
-    const { time } = this.host;
-    const row = (r: Role, text: string) => ({ name: r.p.c.name, player: r.p.c.userId !== null, text });
-    const counting = this.part === 'count';
-    const blocks: GameBoard['blocks'] = [];
-    if (counting) blocks.push({ heading: 'Counting', rows: [row(this.seeker, `${Math.max(1, Math.ceil(COUNT - (time - this.partAt)))}`)] });
-    else {
-      if (this.hiding.length <= 4) blocks.push({ heading: 'Still hidden', rows: this.hiding.map((r) => row(r, '')) });
-      blocks.push({ heading: 'Just found', rows: this.outed.slice(-3).reverse().map((r) => row(r, ago(time - r.found))) });
-      // There is no room for all three lists.
-      const best = this.hiding.length <= 4 ? [] : this.hunters.filter((r) => r.finds).sort((a, b) => b.finds - a.finds).slice(0, 3);
-      blocks.push({ heading: 'Best hunters', rows: best.map((r, i) => ({ rank: `${i + 1}`, ...row(r, `${r.finds} found`) })) });
-    }
+    const counting = this.part === 'count', togo = Math.max(1, Math.ceil(COUNT - (this.host.time - this.partAt)));
     return {
-      name: 'Hide and seek', value: `${this.hiding.length.toLocaleString('en')} left`,
-      note: counting ? 'Everybody hides' : `${this.hunters.length.toLocaleString('en')} hunting`, until: 'Last one wins',
-      blocks: blocks.filter((b) => b.rows.length),
+      name: 'Hide and seek', value: counting ? `${togo}` : '', until: '', note: counting ? 'Everybody hides' : 'The last one hidden wins',
+      chart: ringOf(this.hiding.map((r) => r.p.c), this.hiding.length + this.outed.length, 'still hidden'),
     };
   }
 
@@ -631,7 +619,6 @@ class Hide implements Game {
 }
 
 const top = (spots: GameSpot[]) => spots.sort((a, b) => b.score - a.score).slice(0, MOST_SPOTS);
-const ago = (s: number) => `${Math.floor(s)} s ago`;
 
 /** From a ring round the monument to where the counting is done, without wading through the fountain. */
 function round({ x, z }: Character): Vec3[] {

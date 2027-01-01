@@ -4,7 +4,7 @@ import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   BALL, ballAt, BOUNCERS, BRIDGE, bridgeY, clockAt, DECK, FINISH, FISH, fishAngle, fishWay, floorAt, gapAt, HALF, inWorld, laneAt, MALLETS, malletAt,
   nearestGap, nearestLane, onCourse, openFor, SEA, slopeY, START, STRETCHES, type Ball, type Clock, type GauntletFacts, type Open, type Stretch,
@@ -863,20 +863,12 @@ export class Gauntlet implements Game {
   }
 
   board(): GameBoard {
-    const { order, home, host: { time } } = this, [first] = order;
-    const running = time > this.goAt, wet = this.racers.reduce((n, r) => n + Number(r.task === 'swim' || r.task === 'fly' || r.task === 'cling'), 0);
-    const where = (r: Racer) => r.place !== null ? 'at the bell'
-      : r.task === 'swim' || r.task === 'fly' ? 'in the water' : r.task === 'cling' || r.task === 'haul' || r.task === 'breath' ? 'climbing out'
-        : r.task === 'slide' || r.task === 'down' || r.task === 'rise' ? 'sliding back' : SHORT[r.stage];
+    const { order, home, host: { time } } = this, running = time > this.goAt, lead = Math.max(order[0].far, 0);
     return {
       name: 'The gauntlet',
-      value: home.length ? (this.result ? 'Over' : 'Ding!') : running ? `${Math.max(1, Math.round(FINISH - Math.max(0, first.far)))} m` : this.racers.length.toLocaleString('en'),
-      note: home.length ? `${home[0].c.name} rang the bell` : running ? `${wet.toLocaleString('en')} in the water` : 'First to ring the bell wins',
-      until: home.length ? '' : running ? 'to the bell' : 'runners',
-      blocks: running ? [{
-        heading: home.length ? 'At the top' : 'Got furthest',
-        rows: order.slice(0, 7).map((r, i) => ({ rank: `${i + 1}`, name: r.c.name, player: r.c.userId !== null, text: where(r) })),
-      }] : [],
+      value: home.length ? '' : running ? `${Math.max(1, Math.round(FINISH - lead))} m` : '', until: home.length || !running ? '' : 'to go',
+      note: home.length ? `${home[0].c.name} rang the bell` : 'First to ring the bell wins',
+      chart: running ? raceOf(order, (r) => r.far / FINISH) : ringOf(order.map((r) => r.c), order.length, 'runners'),
     };
   }
 
@@ -893,6 +885,5 @@ export class Gauntlet implements Game {
 export const BELL = { s: 105.5 };
 const SAYS: Record<string, string> = { mallet: 'was knocked into the bay by a mallet', fish: 'was slapped into the bay by a fish', bridge: 'fell off a wobbly bridge', bouncer: 'was bounced into the bay' };
 const SAYS_ALL: Record<string, string> = { mallet: 'were knocked into the bay by mallets', fish: 'were slapped into the bay by fish', bridge: 'fell off a wobbly bridge', bouncer: 'were bounced into the bay' };
-const SHORT = ['at the mallets', 'at the fish', 'on the bridges', 'on the bouncers', 'on the slope'];
 const worth = (r: Racer) => r.s + (r.c.userId ? 6 : 0) + (r.rash ? 3 : 0);
 const cellOf = (s: number, u: number) => Math.floor(s) * 128 + Math.floor(u) + 64;

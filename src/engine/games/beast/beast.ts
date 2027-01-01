@@ -910,23 +910,15 @@ export class BeastAttack implements Game {
   }
 
   board(): GameBoard {
-    const { z } = this.beast;
-    const left = Math.ceil(wayLeft(z)), share = Math.ceil(this.share * 100);
-    const who = (d: Defender) => ({ name: d.p.c.name, player: d.p.c.userId !== null });
-    const ranked = this.all.filter((d) => d.damage > 0).sort((a, b) => b.damage - a.damage).slice(0, 5);
-    const medics = this.all.filter((d) => d.revived > 0).sort((a, b) => b.revived - a.revived).slice(0, 3);
-    const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '';
+    const left = Math.ceil(wayLeft(this.beast.z));
+    const up = this.all.reduce((n, d) => n + Number(d.task !== 'fly' && d.task !== 'lie' && d.task !== 'rise' && d.task !== 'blown'), 0);
+    const over = this.part === 'fall' ? 'The town wins' : this.part === 'lost' ? 'It got through' : '', rises = this.part === 'rise';
     return {
-      name: 'Beast attack', value: over ? 'Over' : this.part === 'rise' ? this.all.length.toLocaleString('en') : `${share}%`,
-      note: over || (this.part === 'rise' ? 'Here it comes' : `${left} m to the square`), until: over ? '' : this.part === 'rise' ? 'defenders' : 'health left',
-      blocks: [
-        { heading: 'Hit it the hardest', rows: ranked.map((d, i) => ({ rank: String(i + 1), ...who(d), text: Math.round(d.damage).toLocaleString('en') })) },
-        { heading: 'Flew the furthest', rows: this.flights.map(({ d, metres }) => ({ ...who(d), text: `${Math.round(metres)} m` })) },
-        ...(medics.length ? [{ heading: 'Got others back up', rows: medics.map((d) => ({ ...who(d), text: String(d.revived) })) }] : []),
-      ],
-      bar: this.part === 'rise' || this.result ? undefined : {
+      name: 'Beast attack', value: over || rises ? '' : `${left} m`, note: over || (rises ? 'Here it comes' : 'Stop it in time'), until: over || rises ? '' : 'to the square',
+      chart: { kind: 'ring', left: up, of: this.all.length, label: 'on their feet', names: [] },
+      bar: rises || this.result ? undefined : {
         name: 'The beast', value: this.share, text: `${Math.ceil(this.health).toLocaleString('en')} health`,
-        way: { value: 1 - wayLeft(z) / (START_Z - END_Z), text: over || `${left} m to the monument` },
+        way: { value: 1 - wayLeft(this.beast.z) / (START_Z - END_Z), text: over || `${left} m to the monument` },
       },
     };
   }

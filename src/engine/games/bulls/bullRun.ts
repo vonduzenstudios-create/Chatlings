@@ -3,7 +3,7 @@ import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { ALLEY, BULL, bullAt, BULLS, comeToRest, FENCE, HALF, herdAt, herdOf, LOOP, onRoute, PEN, planRun, RING_GATE, routeAt, when, type Charge, type Leg } from './herd';
 
 /**
@@ -607,21 +607,12 @@ export class BullRun implements Game {
   }
 
   board(): GameBoard {
-    const { alive, out, host: { time } } = this, running = time > this.opens;
-    const row = (r: Runner) => ({ name: r.c.name, player: r.c.userId !== null });
-    const herd = herdAt(this.legs, time);
-    const near = alive.slice().sort((a, b) => a.s - b.s).slice(0, 5);
-    const TOLD: Record<Way, string> = { tossed: 'tossed', fell: 'tripped', dived: 'in a doorway', climbed: 'up a lamp', fence: 'over the fence' };
-    // Players first, because it's their names that people look for.
-    const worth = (r: Runner) => (r.c.userId ? 5 : 0) + r.out!.at - time;
+    const { alive, out, host: { time } } = this, running = time > this.opens, herd = herdAt(this.legs, time);
+    const toRing = running && !this.winner && herd.s < RING_GATE;
     return {
-      name: 'Bull run', value: alive.length.toLocaleString('en'),
-      note: this.winner ? `${this.winner.c.name} won` : !running ? 'The last one running wins' : herd.v < 0.5 && this.part === 'run' ? 'The bulls have stopped' : herd.s < RING_GATE ? `${Math.round(RING_GATE - herd.s)} m to the Bullring` : 'Round and round the ring',
-      until: running ? 'still running' : 'runners',
-      blocks: [
-        { heading: 'Nearest to the horns', rows: running ? near.map((r) => ({ ...row(r), text: r.doom ? 'watch out!' : `${Math.max(1, Math.round(r.s - herd.s))} m` })) : [] },
-        { heading: 'Latest out', rows: out.slice(-40).filter((r) => time - r.out!.at < 8).sort((a, b) => worth(b) - worth(a)).slice(0, 4).map((r) => ({ ...row(r), text: TOLD[r.out!.how] })) },
-      ],
+      name: 'Bull run', value: toRing ? `${Math.round(RING_GATE - herd.s)} m` : '', until: toRing ? 'to the ring' : '',
+      note: this.winner ? `${this.winner.c.name} won` : !running ? 'The last one running wins' : herd.v < 0.5 && this.part === 'run' ? 'The bulls stopped' : toRing ? 'Run!' : 'Round and round the ring',
+      chart: ringOf(alive.map((r) => r.c), alive.length + out.length, running ? 'still running' : 'runners'),
     };
   }
 

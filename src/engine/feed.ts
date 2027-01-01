@@ -332,7 +332,7 @@ export class LocalFeed implements TownFeed {
       // A game is over as soon as somebody has won it, and the prizes take its place on the screen.
       live: live && games.stage !== 'won' ? {
         name: live.def.name, command: live.def.command, endsIn: live.end === Infinity ? 0 : Math.max(0, live.end - time), joined: live.joined.size,
-        scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n) })),
+        scores: ranking.slice(0, 10).map(([id, n]) => ({ name: characters[id].name, player: characters[id].userId !== null, score: scoreOf(live, n), share: ranking[0][1] > 0 ? n / ranking[0][1] : 0 })),
       } : null,
       pool: open && poolOf(open.joined.size),
       results: this.sim.results,
@@ -403,11 +403,11 @@ const barOf = (health: number) => Math.ceil((Math.max(0, health) / HEALTH) * 25)
 
 const scoreOf = ({ def }: OpenEvent, n: number) => (def.kind === 'contest' ? def.score(n) : def.kind === 'game' ? '' : `${n} ${n === 1 ? 'knockout' : 'knockouts'}`);
 
-function arenaState({ def, cup, phase, left, entered, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
+function arenaState({ def, cup, phase, left, entered, last, storm, knockouts, winner }: Arena, time: number): ArenaState | null {
   if (phase === 'closed' || phase === 'entries') return null;
   const closing = storm !== null && time >= storm.closesAt;
   return {
-    name: def.name, phase, left, entered,
+    name: def.name, phase, left, entered, last,
     round: cup && { name: roundName(cup), fighting: cup.part === 'fight', seconds: Math.max(0, cup.endsAt - time) },
     storm: storm && phase === 'fight' ? { closing, seconds: Math.max(0, (closing ? storm.closedAt : storm.closesAt) - time) } : null,
     knockouts: knockouts.map(({ name, player, by }) => ({ name, player, by })),

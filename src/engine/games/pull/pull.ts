@@ -658,18 +658,13 @@ export class TugOfWar implements Game {
   }
 
   board(): GameBoard {
-    const { wins, part, round, best } = this;
-    const strongest = (side: SideId) => ({
-      heading: `Strongest of ${SIDES[side].name}`,
-      rows: [...this.sides[side]].filter((m) => m.kilos > 0).sort((a, b) => b.kilos - a.kilos).slice(0, 3).map((m, i) => ({ rank: String(i + 1), name: m.c.name, player: m.c.userId !== null, text: `${count(Math.round(m.kilos))} kg` })),
-    });
-    const ahead = wins[0] === wins[1] ? (wins[0] ? 'Whoever wins this one wins' : 'Best of three rounds') : `${SIDES[wins[0] > wins[1] ? 0 : 1].name} leads`;
+    const { wins, part, round, sides, standing } = this;
     return {
-      name: 'Tug of war', value: `${wins[0]} : ${wins[1]}`, note: ahead, until: `Round ${round}`,
-      blocks: best[0] ? [strongest(0), strongest(1)] : [],
+      name: 'Tug of war', value: `${wins[0]} : ${wins[1]}`, note: 'Best of three rounds', until: `Round ${round}`,
+      chart: { kind: 'columns', full: Math.max(...sides.map((s) => s.length)), columns: sides.map((s, i) => ({ name: SIDES[i].name, color: SIDES[i].color, value: standing[i].length, of: s.length })) },
       duel: {
-        sides: [0, 1].map((s) => ({ name: SIDES[s].name, color: SIDES[s].color, people: this.standing[s as SideId].length, wins: wins[s] })) as [Duellist, Duellist],
-        at: clamp(part === 'line-up' ? 0 : this.part === 'pull' ? this.middle / this.need : this.rope / this.need, -1, 1), wins: WINS,
+        sides: [0, 1].map((s) => ({ name: SIDES[s].name, color: SIDES[s].color, people: standing[s as SideId].length, wins: wins[s] })) as [Duellist, Duellist],
+        at: clamp(part === 'line-up' ? 0 : part === 'pull' ? this.middle / this.need : this.rope / this.need, -1, 1), wins: WINS,
       },
     };
   }

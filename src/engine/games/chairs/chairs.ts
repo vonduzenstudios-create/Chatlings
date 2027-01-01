@@ -2,7 +2,7 @@ import { PLACE_NAMES, type GameBoard } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { PLOTS } from '../../sim/plots';
 import { between } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { Scramble } from './scramble';
 import { below, chairsFor, deckAt, labelFor, layoutOf, radiusFor, STAGE, TIMES, type ChairsFacts, type Layout } from './stage';
 import { CASE, inHorn, LABEL, LYING, STALLS, STEPS_END, wayTo, type Stall } from './venue';
@@ -47,8 +47,6 @@ const LIFT_TAKES = 4.6;
 /** All the music of a whole game, in seconds. With many rounds there is less for each. */
 const MUSIC = 78;
 const FALLS_AT = 15;
-/** Letters that fit on one line of the board. */
-const ROOM = 28;
 /** They come out of the horn this deep inside it, and rise this much before they sink. */
 const DEEP = 7, RISES = 6;
 /** Share of people who fall for a false stop, and of those, who sit down. */
@@ -500,23 +498,11 @@ class MusicalChairs implements Game {
   }
 
   board(): GameBoard {
-    // A name matters more than the one it happened with, when both don't fit.
-    const row = ({ c, story }: { c: Character; story: string }) => ({
-      name: c.name, player: !!c.userId, text: c.name.length + story.length > ROOM ? story.replace(/ with .*/, '').replace(/on \S+'s lap$/, 'on a lap') : story,
-    });
-    const n = (count: number) => count.toLocaleString('en');
     const playing = this.round > 0;
-    const lucky = this.dancers.filter((d) => d.closeCalls).sort((a, b) => b.closeCalls - a.closeCalls).slice(0, 3)
-      .map((d) => ({ c: d.p.c, story: d.closeCalls === 1 ? 'last chair' : `last chair ×${d.closeCalls}` }));
     return {
-      name: 'Musical chairs',
-      value: playing ? `${n(this.chairs)} ${this.chairs === 1 ? 'chair' : 'chairs'}` : n(this.dancers.length),
+      name: 'Musical chairs', value: playing ? this.chairs.toLocaleString('en') : '', until: !playing ? '' : this.chairs === 1 ? 'chair' : 'chairs',
       note: playing ? `Round ${this.round} of ${this.plan.length}` : 'Get ready',
-      until: playing ? `for ${n(this.people)} players` : 'players',
-      blocks: [
-        ...(this.out.length ? [{ heading: 'Just out', rows: this.out.slice(0, lucky.length ? 5 : 8).map(row) }] : []),
-        ...(lucky.length ? [{ heading: 'Only just', rows: lucky.map(row) }] : []),
-      ],
+      chart: ringOf(this.dancers.map((d) => d.p.c), this.dancers.length + this.out.length, playing ? 'still in' : 'players'),
     };
   }
 
