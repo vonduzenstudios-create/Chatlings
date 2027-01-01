@@ -90,7 +90,7 @@ export class StreamScreen implements StreamUi {
       this.sincePanels = 0;
       this.weather.update(state);
       this.project.update(state);
-      this.caption.update(state.main);
+      this.caption.update(state.main, now);
       this.alt.update(state.alt);
       this.events.update(state);
       const duel = this.duel.update(state.board?.duel);
