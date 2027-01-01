@@ -43,6 +43,8 @@ import { treeBlockers } from './places/forest';
 import { BULL_LANE } from '../games/bulls/herd';
 import { nearBullring, ringBlockers } from '../games/bulls/ring';
 import { inStadium, stadiumBlockers } from '../run/stadium';
+import { PIECES, poolBlockers } from '../skate/pieces';
+import { SOLIDS } from '../../models/solids';
 import type { TreePlan } from './woodland';
 
 export { findPath } from './paths';
@@ -55,6 +57,8 @@ export { RAIL_Z, SHORE_Z };
 export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number;
   /** Low or full of holes: one can look past it, but a camera must not stand in it. */
   open?: true;
+  /** A bus or car that will drive past here in a moment. */
+  brief?: true;
   /** For a box that stands askew: x0 to z1 is the space it takes up, and this is the box itself, seen from its middle. */
   askew?: { x: number; z: number; sin: number; cos: number; w: number; d: number } }
 
@@ -679,7 +683,7 @@ export function makeWorld(seed = 7): World {
   const lake = buildLaughGlades(wild);
   fly('laugh', roost, lake);
 
-  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING].flatMap(toBlocker), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers(),
+  return { placements, nodes, spots, camp, extra, trees, stops: { ...stations, ...perches, roost, lake }, homes, villageHomes, boardingHouse, lap, guestHouse, tracks, glades, landmarks, blockers: [...[...placements, ...STANDING, ...PIECES].flatMap(toBlocker), ...poolBlockers(), ...treeBlockers(trees, (id) => MODELS[id]), ...stadiumBlockers(), ...ringBlockers(), ...isleBlockers(),
     ...trackBlockers(),
     // The platform of the express with its roof, which people walk under.
     { x0: HALT.x0, x1: HALT.x1, z0: HALT.z0 - 0.3, z1: 34, from: STATION.y - 1.6, h: STATION.y + 4 }] };
@@ -786,17 +790,20 @@ const HOLLOW: Partial<Record<ModelId, { x: number; z: number; w: number; d: numb
   mousetrap: [{ x: 0, z: -2.5, w: 17.4, d: 6, h: 12 }, { x: 0, z: -8, w: 17.4, d: 7, h: 25.5, from: 9 }],
 };
 
+const LAMPS = new Set(['street_lamp', 'note_lamp', 'cheese_lamp', 'orb_lamp', 'ice_lamp']);
+
+/** A box that is part of a model: the middle of it from the middle of the model, its size, its top and its underside. It turns and grows with the model. */
+export function turned(p: Placement, px: number, pz: number, width: number, depth: number, top: number, under?: number): Blocker {
+  const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), k = p.scale, w = width * k, d = depth * k;
+  const x = p.x + (px * cos + pz * sin) * k, z = p.z + (pz * cos - px * sin) * k, rx = (Math.abs(w * cos) + Math.abs(d * sin)) / 2, rz = (Math.abs(w * sin) + Math.abs(d * cos)) / 2;
+  return { x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, h: p.y + top * k, ...(under !== undefined && { from: p.y + under * k }), ...(Math.abs(sin * cos) > 0.02 && { askew: { x, z, sin, cos, w, d } }) };
+}
+
 function toBlocker(p: Placement): Blocker[] {
   if (p.model.startsWith('titan_') || p.model.startsWith('pit_stand')) return pitBlockers(p);
   const m = MODELS[p.model as ModelId];
-  const boxes = (m as ModelInfo).boxes;
-  if (boxes) {
-    const c = Math.cos(p.yaw) * p.scale, n = Math.sin(p.yaw) * p.scale;
-    return boxes.map(([x0, x1, y0, y1, z0, z1]) => {
-      const xs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.x + x * c + z * n)), zs = [x0, x1].flatMap((x) => [z0, z1].map((z) => p.z - x * n + z * c));
-      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), h: p.y + y1 * p.scale, ...(y0 > 0 && { from: p.y + y0 * p.scale }) };
-    });
-  }
+  const boxes = (m as ModelInfo).boxes ?? SOLIDS[p.model as ModelId];
+  if (boxes) return boxes.map(([x0, x1, y0, y1, z0, z1]) => turned(p, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y1, y0 > 0 ? y0 : undefined));
   const ring = (r: number, h: number) => ({ x0: p.x - r, x1: p.x + r, z0: p.z - r, z1: p.z + r, h: p.y + h });
   // Miners stand close to all sides of the front, so only its middle counts.
   if (p.model === 'ore_rock') return [ring(0.95, 1.5)];
@@ -847,28 +854,20 @@ function toBlocker(p: Placement): Blocker[] {
   }
   // Cheese Mountain has things to walk under and stands to sit in. Each part is given from the middle of the model: to its side, to its front, and how large it is.
   const hollow = HOLLOW[p.model as ModelId];
-  if (hollow) {
-    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-    return hollow.map(({ x: px, z: pz, w, d, h, from }) => {
-      const x = p.x + px * cos + pz * sin, z = p.z - px * sin + pz * cos, rx = (Math.abs(w * cos) + Math.abs(d * sin)) / 2, rz = (Math.abs(w * sin) + Math.abs(d * cos)) / 2;
-      return { x0: x - rx, x1: x + rx, z0: z - rz, z1: z + rz, h: p.y + h, ...(from !== undefined && { from: p.y + from }), askew: { x, z, sin, cos, w, d } };
-    });
-  }
+  if (hollow) return hollow.map(({ x, z, w, d, h, from }) => turned(p, x, z, w, d, h, from));
+  // Anybody can be seen past a lamp, unless it stands right in front of the lens.
+  if (LAMPS.has(p.model)) return [{ ...turned(p, 0, 0, 1.6, 1.6, m.h), open: true }];
+  if (p.model === 'tree_palm') return [turned(p, 0, 0, 0.5, 0.5, 3), turned(p, 0, 0, 2.2, 2.2, m.h, 3)];
   // People walk under a banner, but a camera can't see through one.
   if (!m.solid && p.model !== 'banner') return [];
   // Only the roof of a platform hides anything, and people wait under it.
-  if (p.model === 'platform') return [{ x0: p.x - 8.5, x1: p.x + 8.5, z0: p.z - 1.9, z1: p.z + 0.8, from: p.y + 2.95, h: p.y + m.h }];
+  if (p.model === 'platform') return [turned(p, 0, -0.55, 17, 2.7, m.h, 2.95)];
   const { d } = m;
   const sideways = Math.abs(Math.sin(p.yaw)) > 0.8;
   const [w, dd] = (sideways ? [d, m.w] : [m.w, d]).map((size) => size * p.scale + 0.6);
   if (p.model === 'market_stall') {
     // The sellers can be seen between the counter and the awning.
-    const front = 0.45, x = p.x + Math.sin(p.yaw) * front, z = p.z + Math.cos(p.yaw) * front;
-    const [cw, cd] = sideways ? [1.1, 2.7] : [2.7, 1.1];
-    return [
-      { x0: x - cw / 2, x1: x + cw / 2, z0: z - cd / 2, z1: z + cd / 2, h: p.y + 1 },
-      { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, from: p.y + 1.9, h: p.y + m.h },
-    ];
+    return [turned(p, 0, 0.45, 2.7, 1.1, 1), turned(p, 0, 0, m.w + 0.6, d + 0.6, m.h, 1.9)];
   }
   const h = p.y + m.h * p.scale, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   if (p.model.startsWith('tree_') || Math.abs(sin * cos) < 0.02) return [{ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - dd / 2, z1: p.z + dd / 2, h }];

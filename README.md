@@ -60,12 +60,16 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 - **What is heard when**: `town.ts` listens from where the main camera is, and takes its timing from the animations. If a clip in `src/models/people/clips.ts` changes length, `audio.test.ts` says so. `jukebox.ts` picks the music. `index.ts` does countdowns and fanfares.
 - OBS plays the sound at once: tick "Control audio via OBS" in the browser source. Other browsers wait for a click on the page, so a second copy that is only being looked at stays quiet.
 
+## Large titles
+
+The coral band over the main camera. Every title goes through `Banner` in `src/engine/camera/banner.ts`, which leaves each one up until it can have been read (`readingTime`) and makes the next wait for that, but never longer than 1.5 seconds. Only countdowns change at once. A game's small stories, such as who slipped, are dropped when they would come right after another title or more than 3 seconds late (`CLIMAX`, `STILL_NEWS` in `director.ts`), and medals get none once the results have left the screen. The caption box still tells of them. `src/ui/panels/title.ts` picks the size of the letters so that all of the words fit. Keep titles short all the same: about four words, and a note of up to eight.
+
 ## Games
 
 A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
-2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
+2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once, but below a score of 90 only if there has been no other title for 10 seconds.
 3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
@@ -277,6 +281,8 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 - `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
 - In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
 - When somebody has won, the fountain washes the square and everybody in it. No cars drive during the fight.
+- In summer it is a water balloon fight (`!balloon`), and in winter a snowball fight (`!snowball`). All three commands work all year. The rules, places and timing are the same. The season at the start decides, and it stays what it was announced as even if a new season begins meanwhile. `kinds.ts` has the words, `view/games/tomatoLooks.ts` the looks, and `src/audio/tomato.ts` the sounds. The splats on people and on the ground have a version of each in their shaders (`SPLATS` in `src/models/kit/material.ts`, `PULP` in `tomatoProps.ts`). To see one: `?season=winter&event=tomato`.
+- Any event can have another name and command in some seasons: `seasonal` in `src/engine/sim/events.ts`. A game reads the season from `host.season`.
 
 ### The tug of war
 
@@ -739,6 +745,18 @@ All ground is drawn by one shader in `src/engine/view/terrain.ts` (`SURFACES`), 
 - **Paving, roads, paths and floors**: a new colour in `Paint` also goes into `MADE_OF`, which says what it is made of (slabs, setts, asphalt, soil, wood, sand...). A colour that isn't listed looks like plain stone.
 - **Land**: colours, and the way the ground faces, belong to the corners of the triangles (`soft`), so grass, sand and rock run into each other. `stony` says where rock comes through, where crops grow and where there is pasture. `crag`, `strata` and `ash` are rock in the colours of the land itself, as on Last Laugh Island. Ground without a `made` is grass where `lie` says so and rippled sand everywhere else.
 - The surfaces themselves are layers in `src/models/fine/tiles.ts`. A layer that only the town needs goes into `WORLD_ONLY`, so that the player website doesn't have to make it.
+
+### What the cameras keep out of
+
+A camera looks for a place from which nothing large stands between it and whoever it films. It can only do that with things it knows, so anything new has to be on one of these lists:
+
+- **Large models**: `src/models/solids.ts` holds the boxes of every large model. Run `npx tsx scripts/solids.ts` after adding or changing one (45 seconds, and a test says so when one is missing). `src/models/seeThrough.ts` names the thin ones that hide nobody, and the few whose walls are written down somewhere else.
+- **Placed by a view** instead of by the world, such as the Deep End: put the placements in a list that `makeWorld` can read too, such as `src/engine/skate/pieces.ts`.
+- **Hills** are looked at by themselves (`overLand` in `camera/rigs.ts`).
+- **Anything that drives** goes in `camera/passing.ts`: where it is now and in the next seconds. While a shot is chosen, a train that will pull in within nine seconds (`LOOKS_AHEAD`) already counts as being there. A fight by the rails picks a side without rails in front, and looks down from above when there is none.
+- If something covers the view all the same for more than `COVERED_FOR` seconds, the director cuts away.
+
+There are about 24,000 boxes in the world, so go through `nearbyOf(blockers)` and not through the whole list.
 
 ## Ground rules
 
