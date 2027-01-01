@@ -1,4 +1,4 @@
-import { FAITH_IDS, FAITHS, type FaithId } from '../../shared';
+import { FAITH_IDS, type FaithId } from '../../shared';
 import { isOn, PLOTS, type Plot } from '../sim/plots';
 
 /** Where the shrines are, far apart from each other, and how each is laid out on its plot: the idol at the back, a round court, and the way in at the front. */
@@ -28,9 +28,6 @@ export function onShrine({ plot, yaw }: Pick<Shrine, 'plot' | 'yaw'>, right: num
   const sin = Math.round(Math.sin(yaw)), cos = Math.round(Math.cos(yaw));
   return { x: plot.x + right * cos + out * sin, z: plot.z - right * sin + out * cos };
 }
-
-/** Whose shrine a place is. */
-export const faithOfPlace = (place: string): FaithId | undefined => FAITH_IDS.find((id) => FAITHS[id].shrine === place);
 
 /** Round a shrine no tree may hide it from whoever comes up the path, or from the cameras. */
 const OPEN = 14;

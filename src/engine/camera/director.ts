@@ -1412,7 +1412,7 @@ export class Director {
     const v = this.point.set(at.x, at.y + this.around.lift(p.id) + (p.show && this.feed.time < p.show.until ? 3.05 : 2.35), at.z).project(op.camera);
     const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
     if (v.z > 1 || x < 0.01 || x > 0.99 || y < 0.02 || y > 0.99 || !(p.visible || p.stall) || (p.fade && goneAt(p.fade, this.feed.time) > 0.5)) return null;
-    return { id: p.id, name: p.name, player: p.player, level: p.level, faith: null, x, y };
+    return { id: p.id, name: p.name, player: p.player, level: p.level, faith: p.faith, x, y };
   }
 
   /** Whoever is out of the tomato fight comes after everybody who is still in it, and so does whoever only watches an event. */

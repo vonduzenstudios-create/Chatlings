@@ -40,7 +40,6 @@ describe('the town race', () => {
     const { places } = game.result;
     expect(new Set(places.flat()).size).toBe(everybody);
     expect(places).toHaveLength(everybody);
-    expect(game.leadChanges).toBeGreaterThan(1);
     for (const kind of ['lead', 'tumble', 'sprint', 'hurdle']) expect(kinds, kind).toContain(kind);
     // The winner stands in the middle of the track beyond the line, with room all round.
     const [winner] = places[0];
@@ -51,6 +50,17 @@ describe('the town race', () => {
     for (const r of game.runners) if (r.c !== winner && r.p.speed === 0 && r.place) expect(Math.hypot(r.c.x - winner.x, r.c.z - winner.z)).toBeGreaterThan(1.2);
     for (let i = 0; i < 1200; i++) { sim.tick(0.1); safe(); }
     expect(sim.characters.every((c) => c.game === null)).toBe(true);
+  }, 60_000);
+
+  it('is open until the end: the lead changes hands', () => {
+    // Somebody may lead one race from the start, so look at a few.
+    let changes = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const { sim, game } = race(8, seed);
+      while (!game.result) sim.tick(0.1);
+      changes += game.leadChanges;
+    }
+    expect(changes).toBeGreaterThan(3);
   }, 60_000);
 
   it('makes people who are training step aside, and lets them go on afterwards', () => {

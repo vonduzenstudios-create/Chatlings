@@ -97,6 +97,16 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* The ribs of a shell, drops of orange on yellow, and holes in a moldy cheese. */
+.level-badge[data-faith='helix'] {
+  --ring: repeating-conic-gradient(#3f74d8 0 22deg, #bfe3ff 22deg 36deg);
+}
+.level-badge[data-faith='duck'] {
+  --ring: repeating-conic-gradient(from -18deg, #ff7a1a 0 30deg, #ffd21f 30deg 90deg);
+}
+.level-badge[data-faith='cheese'] {
+  --ring: conic-gradient(#6fae1f 0 38deg, #ffe066 38deg 66deg, #6fae1f 66deg 128deg, #ffe066 128deg 146deg, #6fae1f 146deg 205deg, #ffe066 205deg 240deg, #6fae1f 240deg 300deg, #ffe066 300deg 318deg, #6fae1f 318deg);
+}
 .level-badge.rose {
   animation: level-rose 1.4s cubic-bezier(0.2, 1.6, 0.4, 1);
 }

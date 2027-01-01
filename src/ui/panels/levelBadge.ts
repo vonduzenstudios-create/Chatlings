@@ -1,15 +1,16 @@
+import type { FaithId } from '../../shared';
 import { el, setText } from '../dom';
 
 /** Someone's level, in a white circle beside their name. The ring around it shows their faith. It jumps when they reach a new level. */
 export class LevelBadge {
   readonly node = el('span', 'level-badge');
   private level = NaN;
-  private faith: string | null = null;
+  private faith: FaithId | null = null;
 
-  constructor(level = 1, faith: string | null = null) { this.show(level, faith); }
+  constructor(level = 1, faith: FaithId | null = null) { this.show(level, faith); }
 
   /** `sameOne` is false when the badge goes to somebody else. */
-  show(level: number, faith: string | null, sameOne = true): void {
+  show(level: number, faith: FaithId | null, sameOne = true): void {
     if (faith !== this.faith) {
       this.faith = faith;
       // styles.css has a ring for each.
