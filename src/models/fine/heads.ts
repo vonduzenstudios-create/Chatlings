@@ -205,6 +205,17 @@ const cheek = (d: number, ax: number, y: number, z: number, at: V3, r: number, k
 /** A fold from beside the nose to beyond the corner of the mouth. */
 const fold = (d: number, ax: number, y: number, z: number, a: V3, b: V3, deep: number) => cut(d, rod(ax, y, z, a, b, deep, 0.0005), 0.024);
 
+/** Long, with a bump on the bridge. Solid all the way back to the face, or it hangs in the air when seen from the side. */
+const longNose: Sculptor = (d, x, ax, y, z) => {
+  let n = rod(x, y, z, [0, 0.078, 0.172], [0, 0.03, 0.222], 0.019, 0.023);
+  n = melt(n, rod(x, y, z, [0, 0.03, 0.222], [0, -0.044, 0.288], 0.023, 0.034), 0.03);
+  // What holds it up: from the bridge down to the lip.
+  n = melt(n, rod(x, y, z, [0, 0.0, 0.19], [0, -0.05, 0.235], 0.028, 0.04), 0.03);
+  n = melt(n, ellipsoid(ax, y, z, [0.036, -0.056, 0.232], [0.025, 0.026, 0.038]), 0.016);
+  n = cut(n, ellipsoid(ax, y, z, [0.02, -0.092, 0.262], [0.0105, 0.014, 0.018]), 0.01);
+  return melt(d, n, 0.026);
+};
+
 /** Expressive eyes under strong brows, and everything else exaggerated: jaws, noses, chins, ears and hair. */
 export const FACES: Record<string, Face> = {
   quiff: {
@@ -239,9 +250,9 @@ export const FACES: Record<string, Face> = {
   },
   tail: {
     mass: [[[0, 0.08, -0.015], [0.178, 0.195, 0.2], 2.2, 0], [[0, -0.155, 0.05], [0.145, 0.155, 0.17], 2.5, 0.13]],
-    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.11, -0.035, 0.14], 0.054, 0.05); d = melt(d, lump(x, y, z, [0, -0.262, 0.175], [0.07, 0.05, 0.062], 2.4), 0.035); d = melt(d, rod(x, y, z, [0, 0.06, 0.185], [0, 0.02, 0.278], 0.02, 0.03), 0.022); d = melt(d, rod(x, y, z, [0, 0.02, 0.278], [0, -0.055, 0.318], 0.03, 0.037), 0.02); return melt(d, ellipsoid(ax, y, z, [0.036, -0.058, 0.265], [0.024, 0.019, 0.028]), 0.012); },
+    clay: (d, x, ax, y, z) => { d = cheek(d, ax, y, z, [0.11, -0.035, 0.14], 0.054, 0.05); d = melt(d, lump(x, y, z, [0, -0.262, 0.175], [0.07, 0.05, 0.062], 2.4), 0.035); return longNose(d, x, ax, y, z); },
     ears: { x: 0.175, y: -0.005, r: 0.064, out: 0.5 }, eyes: { x: 0.072, y: 0.038, r: 0.053, out: 0.18, pupil: 0.58, iris: 0x6a4526, lid: 0.62, low: -0.6, roll: 0.05, gaze: [-0.08, 0.02] }, brows: { up: 0.08, wide: 0.055, thick: 0.015, arch: 0.02, slant: -0.12, lift: -0.02 },
-    mouth: { y: -0.142, w: 0.115, curve: 0.042, open: 0.05, teeth: 'row', skew: -0.08 }, nose: [0, -0.055, 0.345], hair: tail(0.4), rings: 0xe3b04b,
+    mouth: { y: -0.142, w: 0.115, curve: 0.042, open: 0.05, teeth: 'row', skew: -0.08 }, nose: [0, -0.05, 0.325], hair: tail(0.4), rings: 0xe3b04b,
   },
   moustache: {
     mass: [[[0, 0.075, -0.015], [0.165, 0.21, 0.19], 2.2, 0], [[0, -0.14, 0.035], [0.168, 0.14, 0.165], 2.3, 0.13]],
