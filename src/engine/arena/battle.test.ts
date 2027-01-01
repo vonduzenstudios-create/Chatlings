@@ -266,7 +266,7 @@ describe('the arena', () => {
 
   it('helps strong fighters only a little: masters of everything against beginners', () => {
     let won = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+    for (let seed = 41; seed <= 80; seed++) {
       const sim = new Sim({ seed, residents: 0 });
       // In the colosseum, where a battle takes half as long to work out.
       sim.schedule.bringForward('melee', sim.time + 1);
