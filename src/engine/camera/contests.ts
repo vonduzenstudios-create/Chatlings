@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import { ELDER } from '../sim/places/forest';
 import { PLOTS } from '../sim/plots';
-import { DOJO } from '../sim/square';
+import { byMonument as B, DOJO, over } from '../sim/square';
 import { clearView } from '../sim/world';
 import { aboveGround, focusOf, glide, inFront, openAir, seesAll, Tracker, type Rig, type Surroundings } from './rigs';
 
@@ -101,7 +101,7 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
   // The dojo contest. Rows of people in time with each other, and faces from below, as in a fighting film.
   dojo: {
     wide: [
-      above(36, 0, 15.5, 21),
+      above(DOJO.x, 0, DOJO.z + 9.5, 21),
       pan([D(-10, 1.1, 3.2), D(2, 1.4, 9)], [D(9, 1.1, 3.2), D(-2, 1.4, 9)], 50),
       pan([D(16, 15, 24), D(0, 0.5, 7)], [D(6, 19, 27), D(0, 0.5, 7)], 44),
     ],
@@ -114,9 +114,9 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
   market: {
     wide: [
       // Down one row of stalls and up the other, and all of the square from its south side.
-      pan([V(31, 10, 27), V(41, 1, 9)], [V(31.5, 8, -1), V(41.25, 1, 8)], 50),
-      pan([V(-31, 9.5, 27), V(-41, 1, 11)], [V(-31.5, 7.5, 1), V(-41.25, 1, 10)], 50),
-      pan([V(-22, 40, 66), V(0, 0, 0)], [V(18, 36, 64), V(0, 0, 0)], 48),
+      pan([over(28, 30, 10), over(43, 38, 1)], [over(59, 30, 8), over(47, 38, 1)], 50),
+      pan([over(-28, 30, 9.5), over(-43, 38, 1)], [over(-59, 30, 7.5), over(-47, 38, 1)], 50),
+      pan([B(-22, 40, 76), B(0, 0, 10)], [B(18, 36, 74), B(0, 0, 10)], 48),
     ],
     person: (s, id) => [
       ['rush-face', 4, () => at(s, id, { sides: both(0.4, 0.8, 1.2), radius: 4.74, height: 0.2, fov: 46, turn: 0.12 })],
@@ -140,7 +140,7 @@ export const CONTEST_CAMERAS: Partial<Record<PlaceId, ContestCamera>> = {
     wide: [
       pan([T(30, 34, 44), T(4, 0, 6)], [T(8, 30, 40), T(0, 0, 4)], 46),
       pan([T(3, 1, 9), T(0, 15, 0)], [T(6.5, 1.8, 11), T(0, 4, 0)], 54),
-      pan([V(4, 27, -66), V(-18, 0, -96)], [V(-34, 25, -64), V(-22, 0, -98)], 46),
+      pan([V(4, 27, -120), V(-18, 0, -150)], [V(-34, 25, -118), V(-22, 0, -152)], 46),
     ],
     person: (s, id) => [
       ['timber-roots', 2, () => at(s, id, { sides: both(1.3, 1.7, 0.9, 2.1), radius: 5.63, height: -0.5, fov: 48, up: 0.55 })],

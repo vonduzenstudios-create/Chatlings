@@ -32,7 +32,8 @@ import { groundHeight, noise, smooth } from '../sim/land';
 import { RAIL } from '../sim/rail';
 import { CORNERS, CROSSINGS, onCrossing, PAVEMENT_WIDTH, ROAD_WIDTH, STREETS } from '../sim/streets';
 import { FOUNTAIN, PIER, RAIL_Z, SQUARE, type Track, type World } from '../sim/world';
-import { BEND, DOJO, OUTLINE, SIDE_FOUNTAINS } from '../sim/square';
+import { around, DOJO, GATE_AT, HALL, RADIUS, SIDE_FOUNTAINS, WAYS } from '../sim/square';
+import { WAY_Y } from '../sim/places/square';
 import { seaMaterial, seaSheet } from './water';
 
 export { groundHeight, MADE, meadow };
@@ -223,66 +224,82 @@ function runningTrack(): THREE.BufferGeometry[] {
   return [red, line].map((p) => p.join());
 }
 
-/** Paving in big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
+/** Paving in rings of big slabs, with a speech bubble laid out round the monument that only shows from the sky. */
 function townSquare(p: Paint) {
-  const { x0, x1, z0, z1, y } = SQUARE, PALE = '#d6c59d', WARM = '#cdb98f', teal = '#3d8a8c', cream = '#f6efdb', coral = '#e08a6a', gold = '#eadcb6';
+  const { y } = SQUARE, PALE = '#d6c59d', WARM = '#cdb98f', GREY = '#c9c1ae', teal = '#3d8a8c', cream = '#f6efdb', coral = '#e08a6a', gold = '#eadcb6';
   const flat = (g: THREE.BufferGeometry, x: number, z: number, top: number, hex: string) => p.add(g.rotateX(-Math.PI / 2).translate(x, top, z), hex);
+  const disc = (r: number, top: number, hex: string) => flat(new THREE.CircleGeometry(r, 128), FOUNTAIN.x, FOUNTAIN.z, top, hex);
+  const ring = (from: number, to: number, top: number, hex: string) => flat(new THREE.RingGeometry(from, to, 128), FOUNTAIN.x, FOUNTAIN.z, top, hex);
   const shape = (corners: readonly (readonly [number, number])[]) => new THREE.Shape(corners.map(([a, b]) => new THREE.Vector2(a, b)));
-  // A kerb round the whole of it, and a bed for the slabs.
-  const edge = OUTLINE.map(({ x, z }) => [x, -z] as const);
-  flat(new THREE.ExtrudeGeometry(shape(edge), { depth: 0.3, bevelEnabled: false, curveSegments: 1 }), 0, 0, y - 0.33, '#a8946c');
-  const inner = OUTLINE.map(({ x, z }) => ({ x: x * (1 - 0.45 / x1), y: 0, z: z + (z > 0 ? -0.45 : ((-10 - z) / 32) * 0.45) }));
-  p.ribbon([...inner, inner[0], inner[1]], 0.9, y - 0.014, '#c9c1ae');
-  // Large squares in the middle and along the south side, and fans in the two bends.
-  const tile = 4, laid = (fx: number, tx: number, fz: number, tz: number) => {
-    const nx = Math.round((tx - fx) / tile), nz = Math.round((tz - fz) / tile), w = (tx - fx) / nx, d = (tz - fz) / nz;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) p.slab(fx + (i + 0.5) * w, fz + (j + 0.5) * d, w, d, y - 0.022, (i + j) % 2 ? WARM : PALE, 0.02);
-  };
-  laid(x0 + 0.8, x1 - 0.8, BEND.z, z1 - 0.8);
-  laid(-BEND.x, BEND.x, z0 + 0.8, BEND.z);
-  const fans = 8, deep = (BEND.r - 0.8) / fans;
-  for (const side of [-1, 1]) for (let k = 0; k < fans; k++) {
-    const n = Math.max(1, Math.round(((k + 0.5) * deep * Math.PI) / 2 / tile)), turn = Math.PI / 2 / n;
-    for (let i = 0; i < n; i++) flat(new THREE.RingGeometry(k * deep, (k + 1) * deep, Math.max(2, Math.ceil(24 / n)), 1, (side > 0 ? 0 : Math.PI / 2) + i * turn, turn), side * BEND.x, BEND.z, y - 0.022, (i + k) % 2 ? WARM : PALE);
+  /** How large the speech bubble is, and where the walk along the houses runs. */
+  const R = FOUNTAIN.r + 13.4, WALK = RADIUS - 4.6;
+  // The ground that the houses and the arcades stand on, with the alleys beside the town hall, and the paths through the gardens.
+  ring(RADIUS - 1, RADIUS + 8.4, 0.03, GREY);
+  p.slab(HALL.x, HALL.z - 0.2, 34.4, 15.4, 0.032, GREY);
+  for (const side of [-1, 1]) {
+    const gate = around(side * GATE_AT, RADIUS + 9.6), walk = (...points: [number, number][]) => p.ribbon(points.map(([x, z]) => ({ x, y: 0, z })), 2.8, 0.034, GREY);
+    walk([gate.x - side * 4, gate.z - 3.8], [gate.x, gate.z], [side * 47.4, 14.2], [side * 47.4, 22]);
+    if (side < 0) walk([gate.x, gate.z], [-51.4, -4.5], [-54, -4.5]);
+    else walk([side * 47.4, 14.2], [54.2, 2.8], [64.6, 2.8], [79, 2.8]);
   }
-  // Wide bands from the middle to the town hall, to the sea, and round the small fountains.
-  const band = (x: number, z: number, w: number, d: number) => {
+  // A kerb round the whole of it, and a bed for the slabs.
+  flat(new THREE.ExtrudeGeometry(new THREE.Shape().absarc(0, 0, RADIUS, 0, Math.PI * 2), { depth: 0.3, bevelEnabled: false, curveSegments: 128 }), FOUNTAIN.x, FOUNTAIN.z, y - 0.33, '#a8946c');
+  ring(RADIUS - 0.9, RADIUS, y - 0.014, GREY);
+  const tile = 4, rings = 5, deep = (WALK - R + 0.5) / rings;
+  for (let k = 0; k < rings; k++) {
+    const from = R - 0.5 + k * deep, n = Math.round(((from + deep / 2) * Math.PI) / tile) * 2, turn = (Math.PI * 2) / n;
+    for (let i = 0; i < n; i++) flat(new THREE.RingGeometry(from, from + deep, 3, 1, i * turn, turn), FOUNTAIN.x, FOUNTAIN.z, y - 0.022, (i + k) % 2 ? WARM : PALE);
+  }
+  // The walk along the houses goes all the way round.
+  ring(WALK, RADIUS - 0.9, y - 0.02, cream);
+  ring(WALK - 0.25, WALK + 0.25, y - 0.015, teal);
+  ring(RADIUS - 1.3, RADIUS - 0.9, y - 0.015, teal);
+  for (let i = 0; i < 90; i++) { const at = around((i / 90) * Math.PI * 2, (WALK + RADIUS - 1.1) / 2); flat(new THREE.CircleGeometry(0.62, 4).rotateZ((i / 90) * Math.PI * 2), at.x, at.z, y - 0.015, coral); }
+  // Wide bands to the town hall, to the sea and to the streets on both sides.
+  const band = (x: number, z: number, w: number, d: number, top = y) => {
     const along = d > w;
-    p.slab(x, z, w, d, y - 0.016, cream, 0.02);
-    for (const k of [-1, 1]) p.slab(x + (along ? (k * w) / 2 : 0), z + (along ? 0 : (k * d) / 2), along ? 0.5 : w, along ? d : 0.5, y - 0.01, teal, 0.02);
-    for (let i = 0, n = Math.floor((along ? d : w) / 3); i < n; i++) flat(new THREE.CircleGeometry(0.75, 4), x + (along ? 0 : (i + 0.5 - n / 2) * 3), z + (along ? (i + 0.5 - n / 2) * 3 : 0), y - 0.006, coral);
+    p.slab(x, z, w, d, top - 0.012, cream, 0.02);
+    for (const k of [-1, 1]) p.slab(x + (along ? (k * w) / 2 : 0), z + (along ? 0 : (k * d) / 2), along ? 0.5 : w, along ? d : 0.5, top - 0.006, teal, 0.02);
+    for (let i = 0, n = Math.floor((along ? d : w) / 3); i < n; i++) flat(new THREE.CircleGeometry(0.75, 4), x + (along ? 0 : (i + 0.5 - n / 2) * 3), z + (along ? (i + 0.5 - n / 2) * 3 : 0), top - 0.003, coral);
   };
-  const R = FOUNTAIN.r + 13.4, seaside = z1 - 0.9 - (FOUNTAIN.z + R - 1);
-  band(0, (z0 + 1 + FOUNTAIN.z - R + 1) / 2, 7, FOUNTAIN.z - R + 1 - z0 - 1);
-  band(0, z1 - 0.9 - seaside / 2, 7, seaside);
+  const edge = RADIUS - 0.5, mid = (R - 1 + edge) / 2, long = edge - R + 1;
+  for (const side of [-1, 1]) {
+    band(0, FOUNTAIN.z + side * mid, 7, long);
+    band(side * mid, FOUNTAIN.z, long, 5);
+  }
+  /** Outside the circle the same goes on a little lower, between slabs. */
+  const way = (x0: number, x1: number, z0: number, z1: number) => {
+    const nx = Math.round((x1 - x0) / 3.4), nz = Math.round((z1 - z0) / 3.4), w = (x1 - x0) / nx, d = (z1 - z0) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) p.slab(x0 + (i + 0.5) * w, z0 + (j + 0.5) * d, w, d, WAY_Y - 0.01, (i + j) % 2 ? WARM : PALE, 0.02);
+  };
+  const { sea, east, west } = WAYS, south = FOUNTAIN.z + RADIUS;
+  way(-sea.half, sea.half, south - 1, sea.to);
+  band(0, (south + sea.to) / 2, 7, sea.to - south, WAY_Y + 0.012);
+  for (const [from, to, half] of [[west.to, FOUNTAIN.x - RADIUS + 1, west.half], [FOUNTAIN.x + RADIUS - 1, east.to, east.half]]) {
+    way(from, to, FOUNTAIN.z - half, FOUNTAIN.z + half);
+    band((from + to) / 2, FOUNTAIN.z, to - from - 1, 5, WAY_Y + 0.012);
+  }
   for (const f of SIDE_FOUNTAINS) {
-    const near = Math.sign(f.x) * (R - 1), far = Math.sign(f.x) * (x1 - 1);
-    band((near + far) / 2, f.z, Math.abs(far - near), 5);
     flat(new THREE.CircleGeometry(f.r + 4, 48), f.x, f.z, y - 0.002, teal);
     flat(new THREE.CircleGeometry(f.r + 3.4, 48), f.x, f.z, y + 0.005, cream);
     for (let i = 0; i < 16; i++) flat(new THREE.RingGeometry(f.r + 0.9, f.r + 2.7, 2, 1, (i / 16) * Math.PI * 2, Math.PI / 16), f.x, f.z, y + 0.012, i % 2 ? coral : teal);
   }
-  // The large speech bubble. Its tail points at the corner nearest to the sea and the pier. Corners are x and minus z, from the middle.
-  const tail = (grow: number) => new THREE.ShapeGeometry(shape([[9 - grow, -16.5 + grow], [21.4 + grow, -7 + grow], [30.6 + grow * 1.7, -23.6 - grow * 1.5]]));
-  flat(new THREE.CircleGeometry(R, 96), FOUNTAIN.x, FOUNTAIN.z, y - 0.002, teal);
+  // The large speech bubble. Its tail points at the pier. Corners are x and minus z, from the middle.
+  const tail = (grow: number) => new THREE.ShapeGeometry(shape([[4.2 - grow, -21], [17.6 + grow, -15.4 + grow], [16.4 + grow * 1.5, -39 - grow * 2.2]]));
+  disc(R, y - 0.002, teal);
   flat(tail(0.9), FOUNTAIN.x, FOUNTAIN.z, y - 0.002, teal);
-  flat(new THREE.CircleGeometry(R - 1, 96), FOUNTAIN.x, FOUNTAIN.z, y + 0.006, cream);
+  disc(R - 1, y + 0.006, cream);
   flat(tail(0), FOUNTAIN.x, FOUNTAIN.z, y + 0.006, cream);
   // Inside it a sun with long and short rays round the fountain.
-  const mid = { x: FOUNTAIN.x, z: FOUNTAIN.z }, rays = 32;
-  flat(new THREE.RingGeometry(R - 2.6, R - 2.1, 96), mid.x, mid.z, y + 0.014, coral);
-  for (let i = 0; i < 48; i += 2) flat(new THREE.RingGeometry(R - 5.4, R - 3.2, 3, 1, (i / 48) * Math.PI * 2, Math.PI / 24), mid.x, mid.z, y + 0.014, gold);
+  const rays = 32;
+  ring(R - 2.6, R - 2.1, y + 0.014, coral);
+  for (let i = 0; i < 48; i += 2) flat(new THREE.RingGeometry(R - 5.4, R - 3.2, 3, 1, (i / 48) * Math.PI * 2, Math.PI / 24), FOUNTAIN.x, FOUNTAIN.z, y + 0.014, gold);
   for (let i = 0; i < rays; i++) {
     const a = (i / rays) * Math.PI * 2, half = Math.PI / rays, foot = FOUNTAIN.r + 1.6, tip = i % 4 ? (i % 2 ? foot + 2.2 : foot + 4) : R - 3.4, at = (r: number, t: number) => [Math.cos(t) * r, Math.sin(t) * r] as const;
-    flat(new THREE.ShapeGeometry(shape([at(foot, a - half), at(tip, a), at(foot, a + half)])), mid.x, mid.z, y + 0.02 + (i % 4 ? 0 : 0.006), i % 4 ? (i % 2 ? gold : coral) : teal);
+    flat(new THREE.ShapeGeometry(shape([at(foot, a - half), at(tip, a), at(foot, a + half)])), FOUNTAIN.x, FOUNTAIN.z, y + 0.02 + (i % 4 ? 0 : 0.006), i % 4 ? (i % 2 ? gold : coral) : teal);
   }
-  flat(new THREE.RingGeometry(FOUNTAIN.r - 0.3, FOUNTAIN.r + 1.7, 96), mid.x, mid.z, y + 0.032, teal);
-  flat(new THREE.RingGeometry(FOUNTAIN.r + 0.5, FOUNTAIN.r + 1.1, 96), mid.x, mid.z, y + 0.04, cream);
-
-  // The ways out: both alleys beside the town hall, and between the yards to the streets in the west and the east.
-  p.slab(0, -49.4, 34.4, 15.4, 0.03, '#c9c1ae');
-  p.slab(-62, -14.2, 16.2, 2.8, 0.03, '#c9c1ae');
-  p.slab(66.6, 2.8, 25.4, 2.8, 0.03, '#c9c1ae');
+  ring(FOUNTAIN.r - 0.3, FOUNTAIN.r + 1.7, y + 0.032, teal);
+  ring(FOUNTAIN.r + 0.5, FOUNTAIN.r + 1.1, y + 0.04, cream);
 }
 
 /** The floor of the Harvest Cathedral: flagstones, and the field coming through wherever they are gone. */

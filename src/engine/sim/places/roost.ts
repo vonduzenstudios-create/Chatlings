@@ -11,8 +11,8 @@ export const buildRoost: BuildPlace = (b, plot) => {
   // The way in leads under the arch.
   b.put('ray_arch', 53.4, z0 + 0.4, { yaw: 1.1 });
   for (const x of [x0 - 1.4, (x0 + x1) / 2, x1 + 1.4]) b.put('orb_lamp', x, z1 + 1.2);
-  for (const [x, z, yaw] of [[84.4, -96, -0.9], [43.6, -98.4, 0.9]] as const) b.put('banner', x, z, { yaw });
-  for (const [m, x, z, yaw] of [['hay', 44, -102.4, 0.4], ['hay', 43.4, -104.4, 1.3], ['barrel', 45.6, -100.4, 0], ['crate', 82.6, -94, 0.4], ['crate', 83.8, -94.6, 1], ['handcart', 43.8, -108, 2.4]] as const) b.put(m, x, z, { yaw });
+  for (const [x, z, yaw] of [[84.4, 14, -0.9], [43.6, 11.6, 0.9]] as const) b.put('banner', x, plot.z + z, { yaw });
+  for (const [m, x, z, yaw] of [['hay', 44, 7.6, 0.4], ['hay', 43.4, 5.6, 1.3], ['barrel', 45.6, 9.6, 0], ['crate', 82.6, 16, 0.4], ['crate', 83.8, 15.4, 1], ['handcart', 43.8, 2, 2.4]] as const) b.put(m, x, plot.z + z, { yaw });
   // Nothing taller than a flower where the wings go.
   const clear = (x: number, z: number) => Math.hypot(x - ROOST.x, (z - ROOST.z) * 0.7) > 11 && z < z0 - 1.5;
   for (let i = 0; i < 150; i++) {

@@ -126,7 +126,7 @@ export class Standing {
 /** Where to stand around a spot that is already taken: whichever of a few tries leaves the most room. */
 export function squeezeIn(s: Spot, others: number, fishing: boolean, ground: Ground, roomAt: (x: number, z: number, enough: number) => number, r: Rng): { x: number; y: number; z: number } {
   // The map of what is in the way only covers the town. Out of it, level ground will do, but not in front of them, where the rock is.
-  const outOfTown = !onQuay(s.x, s.z) && (s.z < -60 || Math.abs(s.x) > 84), reach = (outOfTown ? 1.3 : 0.7) * Math.sqrt(others + 1);
+  const outOfTown = !onQuay(s.x, s.z) && (s.z < -114 || Math.abs(s.x) > 84), reach = (outOfTown ? 1.3 : 0.7) * Math.sqrt(others + 1);
   let best = { x: s.x, y: s.y, z: s.z }, room = 0;
   for (let k = 0; k < 6; k++) {
     const x = s.x + between(r, -reach, reach);

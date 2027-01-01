@@ -13,6 +13,7 @@ import { TILE } from '../fine/tiles';
 import type { Surfaces } from './structure';
 import * as A from './arena';
 import * as Air from './airship';
+import * as Arc from './arcades';
 import * as Br from './bridges';
 import * as Col from './colosseum';
 import * as Crow from './crowField';
@@ -71,6 +72,8 @@ const homely = (r: Rng) => ({ primary: r.pick(walls), secondary: r.pick(roofs), 
 const urban = (r: Rng) => ({ primary: r.pick(brick), secondary: r.pick(roofs), accent: r.pick([0xfaf5e8, 0xf3e4c4, 0xe3dccb]) });
 const painted = (r: Rng) => ({ primary: r.pick(paintwork), secondary: r.pick(roofs), accent: 0xfaf5e8 });
 const wealthy = (r: Rng) => ({ primary: r.pick(Guild.GUILD_WALLS), secondary: r.pick(Guild.GUILD_ROOFS), accent: r.pick([0xfaf3e2, 0xf6e8cc, 0xefe9dc]) });
+/** The arcades are one long building, in the colours of the town hall across from them. */
+const arcade = () => ({ primary: 0xf4dfb4, secondary: 0x3f8478, accent: 0xfaf3e2 });
 /** Plaster walls, a tiled roof and wooden trim. */
 const HOUSE: Surfaces = { primary: TILE.plaster, secondary: TILE.clay, accent: TILE.wood };
 const PLAIN: Surfaces = { brown: TILE.none, grey: TILE.none };
@@ -95,6 +98,9 @@ export const RECIPES: Record<ModelId, Recipe> = {
   guild_house_1: { build: Guild.guildHouse1, tints: wealthy, made: HOUSE },
   guild_house_2: { build: Guild.guildHouse2, tints: wealthy, made: HOUSE },
   guild_house_3: { build: Guild.guildHouse3, tints: wealthy, made: HOUSE },
+  arcade_bay: { build: Arc.arcadeBay, variants: 4, tints: arcade, made: HOUSE },
+  arcade_gate: { build: Arc.arcadeGate, tints: arcade, made: HOUSE },
+  arcade_tower: { build: Arc.arcadeTower, tints: arcade, made: HOUSE },
   boarding_house: { build: H.boardingHouse, tints: homely, made: HOUSE },
   tavern: { build: H.tavern, tints: () => ({ primary: 0xf3e3c2, secondary: 0x8f4a35, accent: 0x74492c }), made: HOUSE },
   dojo: { build: H.dojo, tints: () => ({ primary: 0xf3ead6, secondary: 0x3f5f73, accent: 0xb8402f }), made: HOUSE },

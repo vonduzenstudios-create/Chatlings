@@ -29,7 +29,7 @@ export const GLADE = { roam: 11, edge: 19 };
 const MINE = sheet('mine'), LAUGH = sheet('laugh');
 /** Two homes of magic creatures on the mainland that were chosen by hand, close to where people work. All the others find themselves: see sim/places/mobHomes.ts. */
 export const WILD_CORNERS: readonly Glade[] = [
-  { id: 0, biome: 'mumblewood', x: -34, z: -107.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest', from: { x: -26, z: -102 }, land: 'forest' },
+  { id: 0, biome: 'mumblewood', x: -34, z: -161.5, y: 0, size: 0.5, where: 'the forest', title: 'The forest', place: 'forest', from: { x: -26, z: -156 }, land: 'forest' },
   { id: 1, biome: 'hollow', x: MINE.x(113), z: MINE.z(-185), y: 22, size: 0.88, where: 'the mountains', title: 'Up in the mountains', place: 'mine', from: { x: MINE.x(85), z: MINE.z(-170) }, land: 'mountains' },
 ];
 /** Open places on Last Laugh Island, for when nobody fights there. Nothing was built there. */

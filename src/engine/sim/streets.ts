@@ -18,12 +18,12 @@ type At = readonly [x: number, z: number];
 
 /** Where streets meet or end. */
 export const CORNERS = {
-  // Along the shore. The town square lies north of it, from the station to the kitchen, and no street leads through it.
+  // Along the shore. The town square lies behind the gardens north of it, and no street leads through it.
   station: [-24, 26], south: [0, 26], shore: [24, 26], sand: [0, ROAD_END_Z], pier: [24, ROAD_END_Z],
   // The ends of town, by the scrapyard and past the kitchen.
   west: [-71, 14.5], east: [82, 0],
   // Round the back of the houses on the square.
-  farWest: [-73, -13], hillWest: [-57.4, -40.2], north: [0, -60.5], bend: [66, -51], farEast: [82, -24],
+  farWest: [-73, -13], hillWest: [-57.4, -94.2], north: [0, -114.5], bend: [66, -105], farEast: [82, -78],
 } as const satisfies Record<string, At>;
 export type Corner = keyof typeof CORNERS;
 
@@ -36,11 +36,11 @@ const LAID: [from: Corner, to: Corner, through?: At[]][] = [
   ['shore', 'east', [[48, 26], [62, 26.3], [74.5, 27.2], [84, 21.9], [85.5, 11.5]]],
   ['south', 'sand'],
   ['shore', 'pier'],
-  ['hillWest', 'north', [[-46.6, -49.6], [-34, -56.2], [-18, -60]]],
-  ['north', 'bend', [[18, -62], [36, -62.2], [54, -58.4]]],
-  ['bend', 'farEast', [[76, -40]]],
-  ['farEast', 'east', [[83.6, -12]]],
-  ['hillWest', 'farWest', [[-66.6, -27.4]]],
+  ['hillWest', 'north', [[-46.6, -103.6], [-34, -110.2], [-18, -114]]],
+  ['north', 'bend', [[18, -116], [36, -116.2], [54, -112.4]]],
+  ['bend', 'farEast', [[76, -94]]],
+  ['farEast', 'east', [[83.6, -62], [82.6, -46], [83.4, -30], [83.6, -12]]],
+  ['hillWest', 'farWest', [[-63.4, -82], [-66, -68], [-66.2, -50], [-68.6, -31]]],
   ['farWest', 'west', [[-75, 2]]],
 ];
 

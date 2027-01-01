@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { andOthers, COUNTS_AT, type HideFacts } from '../../games/hide/hide';
+import { byMonument } from '../../sim/square';
 import { clearView, FOUNTAIN } from '../../sim/world';
 import { aboveGround, bestAngle, glide, openAir, orbit, Tracker, type Rig, type Surroundings } from '../rigs';
 import { Level } from '../steady';
@@ -18,7 +19,7 @@ const TOGETHER = 9;
 const seekerOf = (g: GameStatus, s: Surroundings) => s.people[(g.facts as HideFacts).seekers[0]];
 
 export const HIDE_CAMERA: GameCamera = {
-  meets: { eye: { x: -12, y: 7, z: 21 }, at: { x: 0, y: 2, z: -1 }, place: 'Town square' },
+  meets: { eye: byMonument(-12, 7, 31), at: byMonument(0, 2, 9), place: 'Town square' },
 
   opening(g, time) {
     const age = time - g.partAt;
@@ -30,7 +31,7 @@ export const HIDE_CAMERA: GameCamera = {
     const { name: first, id } = seekerOf(g, s), many = (g.facts as HideFacts).seekers.length, name = andOthers(first, many), several = many > 1;
     if (part === 'scatter') return {
       // Up and away over the square, so that everybody can be seen to run.
-      rig: glide({ eye: { x: 8, y: 7, z: 20 }, at: { x: 0, y: 0.5, z: 4 } }, { eye: { x: 24, y: 34, z: 42 }, at: { x: 0, y: 0, z: -3 } }, 46, SHOWS.scatter),
+      rig: glide({ eye: byMonument(8, 7, 30), at: byMonument(0, 0.5, 14) }, { eye: byMonument(24, 34, 52), at: byMonument(0, 0, 7) }, 46, SHOWS.scatter),
       place: 'Town square', caption: () => 'Everybody runs off to hide',
     };
     if (part === 'ready') {

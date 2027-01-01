@@ -36,10 +36,10 @@ function flight(points: Vec3[], line: RayLine, count: number, pace: Pace, from =
 
 /** Up and round over the stadium, over the town and the sea, in from the east beside the Horn, and home a little further north. */
 const TO_THE_LAKE = flight([
-  ROOST, { x: 86, z: -110, y: 9 }, { x: 102, z: -99, y: 25 }, { x: 109, z: -78, y: 43 }, { x: 103, z: -54, y: 60 }, { x: 80, z: -34, y: 76 }, { x: 40, z: -14, y: 90 }, { x: -60, z: 28, y: 104 },
+  ROOST, { x: 86, z: -164, y: 9 }, { x: 102, z: -153, y: 25 }, { x: 110, z: -131, y: 43 }, { x: 107, z: -103, y: 60 }, { x: 86, z: -68, y: 76 }, { x: 44, z: -28, y: 90 }, { x: -60, z: 28, y: 104 },
   { x: -240, z: 170, y: 114 }, { x: -600, z: 420, y: 118 }, { x: -1000, z: 700, y: 118 }, { x: -1340, z: 930, y: 112 }, LAUGH.at(-460, 86, 292), LAUGH.at(-540, 60, 360), LAUGH.at(-600, 43, 392), LAUGH.at(-640, 23, 402),
   LAKE, { x: LAKE.x - 20, z: LAKE.z - 2, y: 21 }, { x: LAKE.x - 40, z: LAKE.z - 16, y: 42 }, { x: LAKE.x - 48, z: LAKE.z - 44, y: 56 }, { x: LAKE.x - 32, z: LAKE.z - 76, y: 76 }, { x: LAKE.x + 14, z: LAKE.z - 100, y: 92 },
-  LAUGH.at(-560, 106, 268), { x: -1360, z: 800, y: 124 }, { x: -1000, z: 520, y: 128 }, { x: -600, z: 260, y: 124 }, { x: -320, z: 80, y: 120 }, { x: -160, z: -34, y: 106 }, { x: -70, z: -86, y: 78 }, { x: -20, z: -104, y: 52 }, { x: 18, z: -112, y: 29 }, { x: 48, z: -113, y: 9 },
+  LAUGH.at(-560, 106, 268), { x: -1360, z: 800, y: 124 }, { x: -1000, z: 520, y: 128 }, { x: -600, z: 260, y: 124 }, { x: -320, z: 80, y: 120 }, { x: -160, z: -76, y: 106 }, { x: -70, z: -138, y: 78 }, { x: -20, z: -158, y: 52 }, { x: 18, z: -166, y: 29 }, { x: 48, z: -167, y: 9 },
 ], 'laugh', 2, { speed: 58, pull: 3.4 });
 
 /** How they take off and come down again: metres in front of the nest or behind it, and how high above it. */
@@ -133,5 +133,5 @@ export function rayIn(stop: RayStop, time: number, line: RayLine = 'laugh'): num
 export interface Waiting { x0: number; x1: number; z0: number; z1: number; y: number }
 export const RAY_WAITING = Object.fromEntries((Object.keys(NESTS) as RayStop[]).map((stop) => {
   const { x, y, z, side } = NESTS[stop];
-  return [stop, stop === 'roost' ? { x0: 56, x1: 80, z0: -97, z1: -93.6, y: 0 } : { x0: x - 7, x1: x + 7, z0: z + (side > 0 ? 15 : -19), z1: z + (side > 0 ? 19 : -15), y: y + 0.05 }];
+  return [stop, stop === 'roost' ? { x0: 56, x1: 80, z0: ROOST.z + 14, z1: ROOST.z + 17.4, y: 0 } : { x0: x - 7, x1: x + 7, z0: z + (side > 0 ? 15 : -19), z1: z + (side > 0 ? 19 : -15), y: y + 0.05 }];
 })) as Record<RayStop, Waiting>;

@@ -6,6 +6,7 @@ import { type BridgeId, BRIDGES, onBridge } from '../bridges/plan';
 import { trainAt, TRAINS } from '../sim/transit';
 import { besideTrain, city, sideOfTrain, type Rig, type Surroundings } from './rigs';
 import { TOWN, type Vistas } from './vistas';
+import { byMonument as B, FOUNTAIN } from '../sim/square';
 
 /** Drone flights that show the world rather than one person. All stay well above the rooftops. */
 
@@ -28,7 +29,7 @@ interface Flight {
 
 export const FLIGHTS: Flight[] = [
   // In from the sea, over the pier and the railway, to the monument with the town hall behind it.
-  { kind: 'aerial-arrival', seconds: 13, fov: 46, eye: [V(34, 12, 128), V(28, 17, 98), V(15, 24, 68), V(7, 31, 42)], at: [V(22, 5, 40), V(12, 7, 12), V(2, 10, -6), V(0, 11, -18)] },
+  { kind: 'aerial-arrival', seconds: 13, fov: 46, eye: [V(34, 12, 128), V(28, 17, 98), V(15, 26, 60), B(5, 31, 46)], at: [V(22, 5, 40), V(12, 7, 6), B(2, 10, 12), B(0, 12, -8)] },
   // Along the waterline, with the town going by behind the beach.
   { kind: 'aerial-coast', seconds: 13, fov: 44, eye: [V(-68, 13, 84), V(-30, 11, 80), V(8, 11, 82), V(40, 14, 92)], at: [V(-26, 2, 40), V(-2, 2, 34), V(22, 2, 36), V(26, 2, 36)] },
   // In over the harbour, past the golden shoe with the flame in it, and round over the roof of the stadium.
@@ -36,15 +37,15 @@ export const FLIGHTS: Flight[] = [
   // Up the lane to the bull on its gate, over its horns, and back down on the ring.
   { kind: 'aerial-bullring', seconds: 13, fov: 50, eye: [BULLS(-44, 16, -28), BULLS(-47, 20, -56), BULLS(-46, 32, -92), BULLS(-62, 38, -128)], at: [BULLS(-71, 15, -80), BULLS(-72, 16, -82), BULLS(-77, 7, -96), BULLS(-79, 2, -102)] },
   // Low over the roofs from the end of town, and round the front of the square.
-  { kind: 'aerial-roofs', seconds: 13, fov: 50, eye: [V(-92, 32, -16), V(-60, 27, 6), V(-22, 25, 30), V(24, 30, 36)], at: [V(-40, 4, -12), V(-12, 7, -14), V(0, 11, -14), V(3, 10, -22)] },
+  { kind: 'aerial-roofs', seconds: 13, fov: 50, eye: [B(-98, 33, -8), B(-64, 28, 26), B(-24, 26, 50), B(26, 32, 56)], at: [B(-40, 4, -2), B(-12, 7, -4), B(0, 11, -4), B(3, 10, -12)] },
   // Out of the hills behind the town, until the sea comes into view.
-  { kind: 'aerial-hills', seconds: 14, fov: 48, eye: [V(-34, 20, -116), V(-34, 31, -92), V(-33, 42, -70), V(-28, 48, -48)], at: [V(-8, 12, -48), V(0, 10, -18), V(2, 5, 4), V(8, 0, 32)] },
+  { kind: 'aerial-hills', seconds: 14, fov: 48, eye: [V(-34, 20, -170), V(-34, 32, -146), V(-33, 44, -124), V(-28, 52, -104)], at: [V(-8, 12, -102), B(0, 10, -8), B(2, 5, 16), V(8, 0, 20)] },
   // Straight up from the square, until the whole town fits.
-  { kind: 'aerial-rise', seconds: 12, fov: 46, eye: [V(6, 11, 29), V(17, 33, 48), V(25, 56, 70), V(30, 80, 92)], at: [V(0, 15, -10), V(0, 7, -10), V(1, 0, -10), V(2, 0, -8)] },
+  { kind: 'aerial-rise', seconds: 12, fov: 46, eye: [B(6, 11, 39), B(17, 33, 58), B(25, 58, 82), B(32, 90, 110)], at: [B(0, 15, 0), B(0, 7, 0), B(1, 0, 4), B(2, 0, 12)] },
   // A wide turn round the far side, over the houses at the edge of town.
-  { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(96, 38, 42), V(88, 37, -8), V(68, 40, -56), V(24, 46, -90)], at: [V(20, 2, 0), V(12, 6, -8), V(5, 7, -12), V(0, 7, -12)] },
+  { kind: 'aerial-round', seconds: 14, fov: 44, eye: [V(102, 40, 18), V(94, 39, -44), V(72, 42, -106), V(24, 48, -144)], at: [B(20, 2, 20), B(12, 6, 6), B(5, 7, -2), B(0, 7, -2)] },
   // From the last houses over the sawmill and the tree tops, until the hills stand behind the giant tree.
-  { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(34, 26, -46), V(8, 22, -70), V(-16, 25, -84), V(-14, 38, -104)], at: [V(-18, 2, -84), V(-19, 3, -104), V(-18, 8, -128), V(6, 18, -210)] },
+  { kind: 'aerial-forest', seconds: 14, fov: 48, eye: [V(34, 26, -100), V(8, 22, -124), V(-16, 25, -138), V(-14, 38, -158)], at: [V(-18, 2, -138), V(-19, 3, -158), V(-18, 8, -182), V(6, 18, -264)] },
   // Out along the coast road, over whoever carries their pack, to the village in the west.
   { kind: 'aerial-coast-road', seconds: 14, fov: 46, eye: [V(-280, 18, 92), V(-340, 26, 86), V(-392, 28, 92), V(-440, 23, 112)], at: [V(-330, 1, 38), V(-390, 1, 46), V(-450, 2, 68), V(-487, 2, 84)] },
   // Round the Sea Fortress, from behind the octopus to the gate, with the coast behind it.
@@ -58,7 +59,7 @@ export const FLIGHTS: Flight[] = [
   // Along the shore to the Grand Gramophone, and over its seats until the record lies below.
   { kind: 'aerial-gramophone', seconds: 14, fov: 48, eye: [GREEN(386, 38, 38), GREEN(360, 34, 24), GREEN(330, 32, 19), GREEN(292, 36, 14)], at: [GREEN(300, 16, -60), GREEN(296, 17, -62), GREEN(294, 14, -64), GREEN(294, 12, -66)] },
   // Along the cliffs in the north, past the rocks in the water, until the bay opens with the forest and the town behind it.
-  { kind: 'aerial-great-bay', seconds: 16, fov: 54, eye: [V(-330, 46, -575), V(-236, 38, -462), V(-140, 38, -385), V(-52, 52, -335)], at: [V(-330, 34, -440), V(-220, 18, -330), V(-80, 12, -270), V(-8, 10, -90)] },
+  { kind: 'aerial-great-bay', seconds: 16, fov: 54, eye: [V(-330, 46, -575), V(-236, 38, -462), V(-140, 38, -385), V(-52, 52, -335)], at: [V(-330, 34, -440), V(-220, 18, -330), V(-80, 12, -270), V(-8, 10, -130)] },
   // Round the head of the long arm in the north, over the water that it shelters.
   { kind: 'aerial-long-arm', seconds: 16, fov: 54, eye: [RED(-600, 54, -700), RED(-660, 40, -620), RED(-740, 38, -570), RED(-800, 64, -520)], at: [RED(-790, 34, -780), RED(-840, 34, -760), RED(-920, 30, -680), RED(-900, 30, -440)] },
   // Past the red cape in the far west, with So Long Canyon's table land above it.
@@ -68,7 +69,7 @@ export const FLIGHTS: Flight[] = [
   // Over the village in the west and the gate of the paint works, to the giant tin and its falls.
   { kind: 'aerial-paint-works', seconds: 14, fov: 50, eye: [PAINT(-226, 27, 56), PAINT(-262, 28, 36), PAINT(-289, 31, 8), PAINT(-304, 24, -26)], at: [PAINT(-292, 4, -28), PAINT(-299, 8, -60), PAINT(-300, 14, -120), PAINT(-300, 18, -150)] },
   // Over the bulls' field, with the town behind it.
-  { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-137, 13, -30), V(-138, 10.5, -39), V(-136, 10.5, -50), V(-131, 14, -61)], at: [V(-118, 1, -46), V(-116, 1, -47), V(-113, 1, -47), V(-100, 2, -40)] },
+  { kind: 'aerial-pasture', seconds: 12, fov: 46, eye: [V(-154, 13, -33), V(-155, 10.5, -42), V(-153, 10.5, -53), V(-148, 14, -64)], at: [V(-135, 1, -49), V(-133, 1, -50), V(-130, 1, -50), V(-117, 2, -46)] },
   // In from the harbour towards the two titans and the rope between them, and along the pit.
   { kind: 'aerial-titans', seconds: 14, fov: 48, eye: [PIT(128, 30, 66), PIT(146, 33, 34), PIT(153, 38, -4), PIT(152, 46, -46)], at: [PIT(188, 18, 0), PIT(190, 17, -26), PIT(191, 14, -36), PIT(194, 10, -30)] },
   // In from the sea, up the river of So Long Canyon, under the arch and out between the two noses of rock.
@@ -80,7 +81,7 @@ export const FLIGHTS: Flight[] = [
   // Between the giants on Arena Island, and over the gate into the colosseum.
   { kind: 'aerial-colosseum', seconds: 14, fov: 50, eye: [V(-104, 14, 222), V(-116, 40, 262), V(-92, 74, 318), V(-62, 70, 376)], at: [V(-40, 26, 320), V(-40, 32, 330), V(-40, 10, 420), V(-36, 0, 500)] },
   // Along the railway to the mine, high up, with the town far below at the end.
-  { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [MINE(8, 52, -128), MINE(38, 50, -138), MINE(70, 52, -148), MINE(98, 58, -170)], at: [MINE(60, 26, -180), MINE(72, 26, -182), MINE(66, 22, -164), V(14, 0, -62)] },
+  { kind: 'aerial-mountains', seconds: 14, fov: 48, eye: [MINE(8, 52, -128), MINE(38, 50, -138), MINE(70, 52, -148), MINE(98, 58, -170)], at: [MINE(60, 26, -180), MINE(72, 26, -182), MINE(66, 22, -164), V(14, 0, -96)] },
   // Up beside the cable car, over the gate, and round the lake to the palace.
   { kind: 'aerial-crown', seconds: 15, fov: 50, eye: [CROWN(120, 46, -66), CROWN(150, 66, -112), CROWN(173, 82, -149), CROWN(209, 76, -196)], at: [CROWN(172, 44, -150), CROWN(196, 50, -180), CROWN(232, 50, -226), CROWN(262, 58, -266)] },
   // Beside the stone bridge from the town to Arena Island, low over the sea at first, then up over the gate to the Colosseum.
@@ -109,7 +110,7 @@ const EITHER_WAY = new Set(['aerial-coast', 'aerial-round']);
 
 /** Looking almost straight down on the streets, turning slowly. */
 function birdsEye(random: () => number): Rig {
-  const x = -34 + random() * 68, z = -32 + random() * 46, start = random() * 6.28, turn = random() < 0.5 ? -0.035 : 0.035;
+  const x = -38 + random() * 76, z = FOUNTAIN.z - 44 + random() * 86, start = random() * 6.28, turn = random() < 0.5 ? -0.035 : 0.035;
   return {
     move(t, _dt, out) {
       const a = start + turn * t;
@@ -152,7 +153,7 @@ export function pickAerial(s: Surroundings, lately: string[], vistas: Vistas, vi
   add('aerial-above', () => ({ rig: birdsEye(random), seconds: 11 }));
   // Drifting round the whole town, mostly from over the sea.
   add('aerial-town', () => ({
-    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 112 + random() * 40, 54 + random() * 36),
+    rig: city((random() - 0.5) * 2.4, (random() < 0.5 ? -1 : 1) * (0.012 + random() * 0.012), 122 + random() * 40, 60 + random() * 36),
     seconds: 9 + random() * 3,
   }));
   return options[Math.floor(random() * options.length)]();

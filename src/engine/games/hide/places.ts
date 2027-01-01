@@ -35,6 +35,7 @@ const BEHIND: Partial<Record<ModelId, string>> = {
   house_1: 'behind a house', house_2: 'behind a house', house_3: 'behind a house', house_4: 'behind a house', house_5: 'behind a house', house_6: 'behind a house',
   townhouse_1: 'behind a house', townhouse_2: 'behind a house', townhouse_3: 'behind a house',
   guild_house_1: 'behind a guild house', guild_house_2: 'behind a guild house', guild_house_3: 'behind a guild house', side_fountain: 'behind a fountain',
+  arcade_bay: 'behind the arcades', arcade_gate: 'in the gate of the arcades', arcade_tower: 'behind a tower',
   statue_column: 'behind a column', candelabra: 'behind a lamp', square_lights: 'behind a mast',
   tyre_stack: 'behind a stack of tyres', wrecked_car: 'behind a wrecked car', grandstand: 'behind the stand', cook_pot: 'behind a cook pot', forge: 'behind the forge', forge_post: 'behind an anvil',
 };
@@ -47,7 +48,7 @@ const REACH = 15;
 /** Room to leave between two hiding places. */
 const APART = 1.1;
 /** Everything has to be in and around the town, where the hunters go. */
-const inBounds = ({ x, z }: Point) => Math.abs(x) < 92 && z > -74 && z < SHORE_Z - 1 && Math.abs(z - RAIL_Z) > 4.5;
+const inBounds = ({ x, z }: Point) => Math.abs(x) < 92 && z > -128 && z < SHORE_Z - 1 && Math.abs(z - RAIL_Z) > 4.5;
 
 export function findPlaces(world: World, ground: Ground): HidingPlace[] {
   const r = makeRng(5);

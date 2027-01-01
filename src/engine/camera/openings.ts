@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import { ELDER } from '../sim/places/forest';
 import { PLOTS } from '../sim/plots';
-import { DOJO } from '../sim/square';
+import { byMonument as B, DOJO, over } from '../sim/square';
 import { glide, type Rig } from './rigs';
 
 /**
@@ -64,11 +64,11 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     centre: T(0, 0, 0),
   },
   market: {
-    swoop: { from: { eye: V(-72, 66, 116), at: V(0, 0, -6) }, bend: V(30, 30, 62), to: { eye: V(41.25, 4.2, 22), at: V(41.25, 1.4, 8) } },
-    faces: [{ eye: V(41.6, 2.2, 19), at: V(37.2, 1.4, 15.6) }, { eye: V(41.6, 2.2, 9.6), at: V(37.2, 1.4, 6.2) }],
+    swoop: { from: { eye: B(-72, 66, 126), at: B(0, 0, 4) }, bend: B(2, 34, 56), to: { eye: over(25.5, 37.6, 4.2), at: over(45, 37.6, 1.4) } },
+    faces: [{ eye: over(31, 38, 2.2), at: over(36, 34.4, 1.4) }, { eye: over(45, 38, 2.2), at: over(50, 34.4, 1.4) }],
     // Out through the south side, until the monument, the town hall and all the stalls are in the picture.
-    reveal: [{ eye: V(4, 3.4, 26), at: V(0, 12, -8) }, { eye: V(8, 26, 62), at: V(0, 9, -8) }],
-    centre: V(0, 0, 8),
+    reveal: [{ eye: B(4, 3.4, 36), at: B(0, 12, 2) }, { eye: B(8, 26, 72), at: B(0, 9, 2) }],
+    centre: B(0, 0, 18),
   },
   mine: {
     swoop: { from: { eye: M(-60, 46, 120), at: M(0, 0, 20) }, bend: M(-34, 12, 62), to: { eye: M(0, 4.4, 14), at: M(0, 2.2, -4) } },

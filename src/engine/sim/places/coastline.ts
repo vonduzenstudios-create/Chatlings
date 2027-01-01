@@ -61,7 +61,7 @@ export function buildCoastline({ placements, tracks, glades }: { placements: Pla
     if (openAt(x, z) >= COUNTRY || KEEPS.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) - or < Math.hypot(mx - x, mz - z) - inner)) continue;
     const off = offCoast(x, z);
     // The town and the forest have gardens and trees of their own.
-    if (off > -5 || (x > -150 && x < 120 && z > -165 && z < 60)) continue;
+    if (off > -5 || (x > -150 && x < 120 && z > -219 && z < 60)) continue;
     // Woods in some places and meadows in others, most of all on the arm in the north, thinner where the wind blows from the sea.
     const wood = woodsAt(x, z), open = Math.min(1, (-off - 5) / 26);
     if (luck > (wood > (x < RED.x(-606) && z < RED.z(-480) ? -0.45 : 0.05) ? 0.75 * (0.35 + 0.65 * open) : 0.07)) continue;

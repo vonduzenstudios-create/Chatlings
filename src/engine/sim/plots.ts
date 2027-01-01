@@ -36,11 +36,11 @@ export interface Plot {
 }
 
 export const PLOTS = {
-  forest: { place: 'forest', x: -20, z: -110, w: 70, d: 60, y: 0, gate: { x: -20, z: -80 } },
+  forest: { place: 'forest', x: -20, z: -164, w: 70, d: 60, y: 0, gate: { x: -20, z: -134 } },
   mine: { place: 'mine', x: MINE.x(80), z: MINE.z(-186), w: 34, d: 22, y: MOUNTAIN_Y, gate: { x: MINE.x(80), z: MINE.z(-175) } },
   kitchen: { place: 'kitchen', x: 67, z: 13, w: 22, d: 18, y: 0, gate: { x: 67, z: 22 } },
   /** Where the sky rays leave. */
-  roost: { place: 'roost', x: 64, z: -110, w: 46, d: 36, y: 0, gate: { x: 50, z: -92 } },
+  roost: { place: 'roost', x: 64, z: -164, w: 46, d: 36, y: 0, gate: { x: 50, z: -146 } },
   clinic: { place: 'clinic', x: -60.6, z: -4.5, w: 12, d: 16, y: 0, gate: { x: -54.6, z: -4.5 } },
   scrapyard: { place: 'scrapyard', x: -100, z: 14, w: 30, d: 26, y: 0, gate: { x: -85, z: 14 } },
   harbour: { place: 'harbour', x: HARBOUR.x(118), z: (QUAY.z0 + QUAY.z1) / 2, w: QUAY.x1 - QUAY.x0, d: QUAY.z1 - QUAY.z0, y: QUAY.y, gate: { x: HARBOUR.x(118), z: HARBOUR.z(48.3) }, raised: true },
@@ -94,7 +94,7 @@ export const PLOTS = {
   cookoff: { place: 'cookoff', x: KITCHEN.x, z: sheet('gorgon').z(-32), w: 116, d: 116, floor: { w: 76, d: 76 }, y: 0, gate: GATE_OF_KITCHEN },
   // More clinics, where people come back after an event: beside the windmill, past the forest, and on the beach by the stone bridge. See heal/clinics.ts.
   clinicWest: { place: 'clinic', x: -81.2, z: -48.5, w: 19.6, d: 13.4, y: 0, gate: { x: -75.5, z: -55.6 } },
-  clinicNorth: { place: 'clinic', x: 27, z: -103.4, w: 15, d: 19.6, y: 0, gate: { x: 35.6, z: -97.5 } },
+  clinicNorth: { place: 'clinic', x: 27, z: -157.4, w: 15, d: 19.6, y: 0, gate: { x: 35.6, z: -151.5 } },
   clinicBeach: { place: 'clinic', x: 74.2, z: 60, w: 15, d: 19.6, y: 0, gate: { x: 73.6, z: 50.2 } },
   // The shrines, far out in the country and far from each other. See faith/shrines.ts.
   helixshrine: { place: 'helixshrine', x: 1040, z: -1324, w: 44, d: 44, y: 9.7, gate: { x: 1040, z: -1302 } },

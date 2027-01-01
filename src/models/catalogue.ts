@@ -62,6 +62,10 @@ export const MODELS = {
   guild_house_1: { w: 5.2, d: 7, h: 16.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
   guild_house_2: { w: 5.2, d: 7, h: 17.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
   guild_house_3: { w: 5.2, d: 7, h: 15.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
+  /** They close the town square in the south, side by side on a curve. They look along z at the middle of the square. `boxes` as with the cathedral, so that the way through the gate is open. */
+  arcade_bay: { w: 5.7, d: 7.4, h: 10.1, solid: true },
+  arcade_gate: { w: 5.7, d: 7.5, h: 11.6, solid: false, boxes: [[-2.7, -1.9, 0, 8.6, -3.3, 3.3], [1.9, 2.7, 0, 8.6, -3.3, 3.3], [-2.7, 2.7, 4.3, 8.9, -3.3, 3.3]] },
+  arcade_tower: { w: 8.2, d: 8.2, h: 17.9, solid: true },
   boarding_house: { w: 13.3, d: 6.8, h: 9.7, solid: true, anchors: { door: [{ x: 0, y: 0.32, z: 3.6 }] } },
   tavern: { w: 7.3, d: 6, h: 8.2, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.7 }] } },
   dojo: { w: 15.1, d: 5.6, h: 7.8, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 2.9 }] } },

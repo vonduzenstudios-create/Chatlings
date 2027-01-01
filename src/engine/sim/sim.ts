@@ -2257,9 +2257,9 @@ export class Sim {
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
     if (c.x > CANYON.x0 && c.x < CANYON.x1 && c.z > CANYON.z0 && c.z < CANYON.z1) return PLACE_NAMES.canyon;
     if (c.z > 43 && c.x > -72 && c.x < 130) return PLACE_NAMES.beach;
-    if (c.x < -165 || c.x > 150 || c.z < -165) return countryName(c.x, c.z);
+    if (c.x < -165 || c.x > 150 || c.z < -219) return countryName(c.x, c.z);
     if (c.z > BRIDGE.z0 && Math.abs(c.x - BRIDGE.x) < 20) return c.z < BRIDGE.z1 - 3 ? PLACE_NAMES.bridge : PLACE_NAMES.island;
-    if (c.z < -66) return PLACE_NAMES.forest;
+    if (c.z < -120) return PLACE_NAMES.forest;
     if (c.z > 43) return PLACE_NAMES.beach;
     if (inSquare(c.x, c.z)) return PLACE_NAMES.square;
     return 'Out in the streets';

@@ -40,7 +40,7 @@ import { buildCanyon } from './places/canyon';
 import { buildBridges } from './places/bridges';
 import { bridgeAt, BRIDGES } from '../bridges/plan';
 import { buildSquare, SEAT } from './places/square';
-import { DOJO, inSquare } from './square';
+import { DOJO, HALL, inSquare, onWayOut } from './square';
 import { buildHomes, buildWildCorners, nearWildCorner } from './places/mobHomes';
 import type { Glade } from '../wilds/land';
 import { treeBlockers } from './places/forest';
@@ -139,7 +139,7 @@ export const theWorld = () => (built ??= makeWorld());
 
 /** The track of the express, wherever people live close by. It hangs in the air, and nobody can look through it. */
 const trackBlockers = (): Blocker[] => TRACKS.flatMap((line) => line.slice(1).flatMap((b, i) => {
-  const a = line[i], near = a.x > -170 && a.x < 150 && a.z > -120 || SETTLEMENTS.some((s) => Math.hypot(s.x - a.x, s.z - a.z) < s.r + 90);
+  const a = line[i], near = a.x > -170 && a.x < 150 && a.z > -174 || SETTLEMENTS.some((s) => Math.hypot(s.x - a.x, s.z - a.z) < s.r + 90);
   return near ? [{ x0: Math.min(a.x, b.x) - 1.4, x1: Math.max(a.x, b.x) + 1.4, z0: Math.min(a.z, b.z) - 1.4, z1: Math.max(a.z, b.z) + 1.4, from: Math.min(a.y, b.y) - 1.4, h: Math.max(a.y, b.y) + 0.1 }] : [];
 }));
 
@@ -271,8 +271,8 @@ export function makeWorld(seed = 7): World {
     campSpot(CAMPFIRE.x + side * (3.7 + column * 2.2 - Math.abs(dz) * 0.3), -0.3, CAMPFIRE.z + dz);
   for (let i = 0; i < 40; i++) {
     const what = pick(r, ['shell', 'shell', 'rock', 'grass_tuft'] as const), x = -75 + r() * 160;
-    // Nothing to stumble over where the street comes out on the sand.
-    put(what === 'rock' && Math.abs(x - 24) < 5 ? 'shell' : what, x, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
+    // Nothing to stumble over where the street comes out on the sand, and where the path to the east begins.
+    put(what === 'rock' && (Math.abs(x - 24) < 5 || x > 78) ? 'shell' : what, x, 45 + r() * 0.7, { y: -0.2, yaw: r() * 6, scale: 0.4 + r() * 0.4 });
   }
 
   // Waiting for the bus, and goods beside the platform.
@@ -325,12 +325,13 @@ export function makeWorld(seed = 7): World {
   });
   const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift, toCookoff, toClinicWest, toClinicNorth, toClinicBeach, toHelix, toDuck, toCheese] = gates;
   // Up behind the last houses to the forest.
-  link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
+  link(track(corners.north, [{ x: -10, z: -117.5 }, { x: -15, z: -124 }, { x: -18.5, z: -129 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
   link(onSquare.clinic, toClinic);
   link(track(corners.west, [{ x: -77, z: 14.8 }, PLOTS.scrapyard.gate], 0).at(-1)!, toScrapyard);
   // Between the last houses in the north-east.
-  link(track(streetAt(38.5, -66), [{ x: 39.5, z: -71 }, { x: 42.5, z: -78 }, { x: 47.5, z: -85 }, PLOTS.roost.gate], 0).at(-1)!, toRoost);
+  const toRays = track(streetAt(38.5, -120), [{ x: 39.5, z: -125 }, { x: 42.5, z: -132 }, { x: 47.5, z: -139 }, PLOTS.roost.gate], 0);
+  link(toRays.at(-1)!, toRoost);
   // Along the sand to the trade post, and from both ends of the beach to the roads out of town, which people walk on as well.
   const far = (n: number, p: { x: number; z: number }) => Math.hypot(nodes[n].x - p.x, nodes[n].z - p.z);
   /** Whichever of these points is nearest to a place. */
@@ -371,7 +372,7 @@ export function makeWorld(seed = 7): World {
   link(toWest.at(-1)!, roadEnds.beachwest);
   link(toEast.at(-1)!, roadEnds.beacheast);
   // Behind the forest the third road begins.
-  const behindForest = footpath(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [[43.4, -90], [40.6, -97], [39.6, -108], [39, -122], [36.6, -140]]);
+  const behindForest = footpath(toRays[2], [[43.4, -144], [40.6, -151], [39.6, -162], [39, -176], [36.6, -194]]);
   link(behindForest.at(-1)!, roadEnds.north);
   /** The last few metres to a clinic, as far as its court. */
   const toCourt = (from: number, gate: number) => { link(from, gate); tracks.push({ points: [from, gate, nodes[gate].links[0].to].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.4 }); };
@@ -427,14 +428,13 @@ export function makeWorld(seed = 7): World {
   link(streetAt(84, 19.2), toWatchtower);
   link(onSquare.library, toLibrary);
   for (const [foot, n] of [[FEET.west, toBuses], [FEET.east, nodes.find((n) => n?.x === FEET.east.x && n.z === FEET.east.z)!.id]] as const) link(streetAt(foot.x, 26), n);
-  // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
+  // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring.
   link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
   const along: number[] = [];
   for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, y, z } = BULL_LANE.at(s); along.push(node(x, z, y)); }
   [streetAt(BULL_LANE.points[0].x, BULL_LANE.points[0].z), ...along, toBullring].forEach((n, i, all) => i && link(all[i - 1], n));
   tracks.push({ points: BULL_LANE.points, width: 6.6 });
-  const turn = along.reduce((a, b) => (Math.hypot(nodes[b].x + 66, nodes[b].z + 62) < Math.hypot(nodes[a].x + 66, nodes[a].z + 62) ? b : a));
-  const toTower = track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0);
+  const toTower = track(streetAt(-66, -63), [{ x: -72.5, z: -62.6 }, PLOTS.skytower.gate], 0);
   link(toTower.at(-1)!, toSkyTower);
   toCourt(toTower[0], toClinicWest);
   for (const n of toWest) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
@@ -557,8 +557,8 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
   const paths = [...tracks.map((t) => t.points), ...homes.map((h) => [nodes[h], nodes[nodes[h].links[0].to]])];
   const isFree = (x: number, z: number, room: number) => {
     if (onStreet(x, z, PAVEMENT_WIDTH + room) || isReserved(x, z, room) || RAIL.nearest(x, z, 2.8 + room) || trackAt(x, z, VERGE + room) || BULL_LANE.nearest(x, z, 4.4 + room) || nearBullring(x, z, room + 1) || onPlatform(x, z, 1.5 + room)) return false;
-    // The square with the buildings north of it and the ways out on both sides, the dojo and its yard, and the bus stop.
-    if (inSquare(x, z, -0.6 - room) || (Math.abs(x) < 25.5 && z > -58 && z < -40) || (x > -71 && x < -52 && Math.abs(z + 14.2) < 1.8 + room) || (x > 52 && x < 81 && Math.abs(z - 2.6) < 2 + room)) return false;
+    // The square with the buildings round it and the ways out of it, the dojo and its yard, and the bus stop.
+    if (inSquare(x, z, -8.4 - room) || (Math.abs(x) < 29 && z > HALL.z - 8.6 && z < HALL.z + 10) || onWayOut(x, z, 0.8 + room)) return false;
     if ((Math.abs(x - DOJO.x) < 9.8 && z > DOJO.z - 5 && z < DOJO.z + 20) || (Math.abs(x - 9) < 4 && z > 26 && z < 34)) return false;
     for (const [, model, hx, hz, yaw] of HOUSES) {
       const dx = x - hx, dz = z - hz;
@@ -613,8 +613,8 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     for (const px of [-6, 0, 6]) taken.push({ x: x + px, z, room: 10 });
   }
   // Out past the houses there is grass and trees, on this side there are gardens.
-  for (let i = 0; i < 4200; i++) {
-    const x = -100 + r() * 200, z = -78 + r() * 104;
+  for (let i = 0; i < 6400; i++) {
+    const x = -100 + r() * 200, z = -132 + r() * 158;
     if (!nearestStreet(x, z, 15)) continue;
     const what = r();
     if (what < 0.3) tree(x, z, 0.75 + r() * 0.35);
@@ -629,8 +629,8 @@ function plantGreenery({ r, put, nodes, homes, tracks }: { r: Rng; put: (model: 
     else plant(pick(r, ['bush', 'flowers', 'grass_tuft', 'grass_tuft', 'rock', 'stump'] as const), x, z, 0.7);
   }
   const { forest } = PLOTS;
-  for (let i = 0; i < 2600; i++) {
-    const x = -150 + r() * 270, z = -165 + r() * 200;
+  for (let i = 0; i < 3300; i++) {
+    const x = -150 + r() * 270, z = -219 + r() * 254;
     // Thick round the forest, in clumps elsewhere.
     const far = Math.hypot(Math.max(0, Math.abs(x - forest.x) - forest.w / 2), Math.max(0, Math.abs(z - forest.z) - forest.d / 2));
     const thick = Math.max(0.95 * (1 - far / 26), noise(x * 1.7, z * 1.7) > 0.15 ? 0.4 : 0.02);

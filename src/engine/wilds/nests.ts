@@ -8,7 +8,7 @@ export interface Nest { x: number; z: number; y: number; /** Their nose points t
 
 /** The one at the edge of town, for Last Laugh Island, and the three on the ray meadow north of it, for the wild country on the mainland. */
 export const NESTS: Record<RayStop, Nest> = {
-  roost: { x: 68, z: -111, y: SKY_RAY.grounds.roost, way: 1, side: 1 }, lake: { x: ROYALE.x + ICE_LAKE.x, z: ROYALE.z + ICE_LAKE.z, y: ICE_LAKE.y, way: -1, side: 1 },
+  roost: { x: 68, z: -165, y: SKY_RAY.grounds.roost, way: 1, side: 1 }, lake: { x: ROYALE.x + ICE_LAKE.x, z: ROYALE.z + ICE_LAKE.z, y: ICE_LAKE.y, way: -1, side: 1 },
   forsnow: { x: 95, z: -368, y: 10, way: 1, side: 1 }, snow: { x: 1625, z: -3725, y: 9.7, way: 1, side: 1 },
   forred: { x: 95, z: -318, y: 10, way: -1, side: 1 }, red: { x: -5100, z: -1600, y: 1.2, way: -1, side: -1 },
   fordunes: { x: 95, z: -268, y: 10, way: -1, side: 1 }, dunes: { x: -4275, z: 825, y: 7.5, way: -1, side: 1 },
