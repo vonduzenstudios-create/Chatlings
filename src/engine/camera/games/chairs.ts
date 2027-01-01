@@ -133,7 +133,7 @@ export const CHAIRS_CAMERA: GameCamera = {
     };
   },
 
-  spot: (spot, _g, s) => (spot.kind === 'stalls' ? inTheStalls(spot, s) : spot.kind === 'circle' || spot.kind === 'fooled' || spot.kind === 'out' || spot.kind === 'trip' || spot.kind === 'lap' ? alongside(spot, s, 3.9) : alongside(spot, s, 5)),
+  spot: (spot, _g, s) => (spot.kind === 'stalls' ? inTheStalls(spot, s) : spot.kind === 'circle' || spot.kind === 'fooled' || spot.kind === 'out' || spot.kind === 'trip' || spot.kind === 'lap' ? alongside(spot, s, 5.8) : alongside(spot, s, 6.8)),
 };
 
 /** One long flight: in between the tuning forks, up the piano steps, and down to the people on the record as it rises with them. */
@@ -211,33 +211,33 @@ function drop(s: Surroundings, facts: ChairsFacts): Rig {
 
 /** Face to face with somebody in the seats, from over the edge of the record. */
 function inTheStalls(spot: GameSpot, s: Surroundings): Rig {
-  const track = new Tracker(s, spot.subjects, 0.4), off = 0.09 * side(s);
+  const track = new Tracker(s, spot.subjects, 0.6), off = 0.09 * side(s);
   return {
     move(t, dt, out) {
-      const f = track.update(dt), x = f.x - STAGE.x, z = f.z - STAGE.z, away = Math.hypot(x, z) - 5.6 + Math.min(0.9, t * 0.15), a = Math.atan2(x, z) + off - t * 0.004 * Math.sign(off);
-      out.eye.set(STAGE.x + Math.sin(a) * away, f.y + 1.1, STAGE.z + Math.cos(a) * away);
+      const f = track.update(dt), x = f.x - STAGE.x, z = f.z - STAGE.z, away = Math.hypot(x, z) - 7.4 + Math.min(0.9, t * 0.15), a = Math.atan2(x, z) + off - t * 0.004 * Math.sign(off);
+      out.eye.set(STAGE.x + Math.sin(a) * away, f.y + 1.5, STAGE.z + Math.cos(a) * away);
       out.at.copy(f);
-      out.fov = 40;
+      out.fov = 43;
     },
   };
 }
 
 /** From outside the circle, going round with somebody. */
 function alongside(spot: GameSpot, s: Surroundings, far: number): Rig {
-  const track = new Tracker(s, spot.subjects, 0.25);
+  const track = new Tracker(s, spot.subjects, 0.55);
   // A little ahead of them on the outside, so that they come towards the camera.
   const p = s.people[spot.subjects[0]], turns = Math.cos(p.yaw) * (p.x - STAGE.x) - Math.sin(p.yaw) * (p.z - STAGE.z) < 0 ? 1 : -1;
-  const lead = p.speed ? turns * 3.1 : 1.2 * side(s), height = 0.7 + s.random() * 0.8;
+  const lead = p.speed ? turns * 3.1 : 1.2 * side(s), height = 1.2 + s.random() * 0.9;
   let a: number | null = null;
   return {
     move(_t, dt, out) {
       const f = track.update(dt), x = f.x - STAGE.x, z = f.z - STAGE.z, r = Math.hypot(x, z);
       const now = Math.atan2(x, z);
-      a = a === null ? now : a + Math.atan2(Math.sin(now - a), Math.cos(now - a)) * Math.min(1, dt * 4);
+      a = a === null ? now : a + Math.atan2(Math.sin(now - a), Math.cos(now - a)) * (1 - Math.exp(-dt / 0.7));
       const away = r + far, turn = a + lead / Math.max(2, away);
       out.eye.set(STAGE.x + Math.sin(turn) * away, f.y + height, STAGE.z + Math.cos(turn) * away);
       out.at.copy(f);
-      out.fov = 40;
+      out.fov = 43;
     },
   };
 }

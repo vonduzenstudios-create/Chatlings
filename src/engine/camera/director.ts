@@ -234,7 +234,7 @@ export class Director {
     this.trees = opts.trees ?? [];
     this.all = blockers;
     const palms = (opts.placements ?? []).filter((p) => p.model === 'tree_palm').map(({ x, y, z, scale: k }) => ({ x0: x - 1.8 * k, x1: x + 1.8 * k, z0: z - 1.8 * k, z1: z + 1.8 * k, from: y + 2.2 * k, h: y + 4.5 * k }));
-    this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random };
+    this.around = { people: feed.people, blockers, palms, ground, sun: opts.sun, lift: opts.lift, time: () => feed.time, random: opts.random ?? Math.random, game: () => this.status.game };
     this.status = feed.status();
     this.homes = opts.glades ?? [];
     this.vistas = new Vistas(blockers, opts.glades, opts.landmarks);
@@ -651,19 +651,19 @@ export class Director {
     const p = this.feed.people[m.subjects[0]];
     const rig = this.status.game && this.camera?.winner?.(p.id, this.around);
     if (rig) return { kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title, rig, place: () => p.place, caption: () => m.caption };
-    let radius = 4.6, height = this.isPacked(p) ? 5 : 1.3;
+    let radius = 6, height = this.isPacked(p) ? 5.5 : 1.7;
     // Winners who are still running come to a stop soon.
     const people = [...this.feed.people];
     people[p.id] = { ...p, speed: Math.min(p.speed, 1.2) };
     const around = { ...this.around, people };
-    let angle = bestAngle(around, m.subjects, radius, height, { face: 1.5, push: 0.2, turn: 0.04, seconds: 10 });
+    let angle = bestAngle(around, m.subjects, radius, height, { face: 1.5, push: 0.15, turn: 0.04, seconds: 10 });
     if (angle === null) {
-      [radius, height] = [6, 6];
+      [radius, height] = [7, 6.5];
       angle = bestAngle(around, m.subjects, radius, height) ?? p.yaw;
     }
     return {
       kind: 'winner', subjects: m.subjects, seconds: TITLE_FOR + 3.5, weight: 98, wide: false, tagRange: 30, title: m.title,
-      rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 40, push: 0.2, seconds: 10 }),
+      rig: orbit(this.around, m.subjects, { angle, radius, height, turn: 0.04, fov: 42, push: 0.15, seconds: 10 }),
       place: () => p.place, caption: () => m.caption,
     };
   }
@@ -683,9 +683,9 @@ export class Director {
     people[p.id] = { ...p, x: show.x, z: show.z, yaw: show.facing, speed: 0 };
     const settled = { ...around, people };
     const caption = () => (this.feed.time < show.until || !show.wears ? m.caption : `${p.name} ${PUT_ON[ITEMS[show.item].slot]}`);
-    const views = this.isPacked(p) ? [[6, 3], [6, 6]] : [[5.5, -0.1], [5.8, 1.2], [6, 3], [6, 6]];
+    const views = this.isPacked(p) ? [[7.2, 3.6], [7, 6.8]] : [[6.8, 0.1], [7, 1.5], [7.2, 3.6], [7, 6.8]];
     // Among trees or under a roof there may only be room to stand still, or closer by.
-    const tight = [[5.5, 0.3, 40, 0], [4.2, 0.2, 52, 0], [4.2, 1.6, 52, 0]];
+    const tight = [[5.5, 0.3, 46, 0], [4.2, 0.2, 52, 0], [4.2, 1.6, 52, 0]];
     for (const [radius, height, fov = 40, turn = sweep] of [...views, ...tight]) {
       const angle = bestAngle(settled, m.subjects, radius, height, { face: 1.8, turn, push: 0.1, seconds });
       if (angle === null) continue;
@@ -1070,12 +1070,12 @@ export class Director {
   private birthShot(m: Moment): Shot | null {
     // Plan for where they will land, not for up in the air where nothing is in the way.
     const landed = { ...this.around, lift: () => 0 };
-    const angle = bestAngle(landed, m.subjects, 9.5, 1, { face: 0.4, turn: 0.05, seconds: 9, push: 0.42 });
+    const angle = bestAngle(landed, m.subjects, 9.5, 1, { face: 0.4, turn: 0.05, seconds: 9, push: 0.28 });
     if (angle === null) return null;
     const p = this.feed.people[m.subjects[0]];
     return {
       kind: 'birth', subjects: m.subjects, seconds: 9, weight: 92, wide: false, tagRange: 30,
-      rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.42, seconds: 7 }),
+      rig: orbit(this.around, m.subjects, { angle, radius: 9.5, height: 1, turn: 0.05, fov: 42, push: 0.28, seconds: 7 }),
       place: () => p.place, caption: () => m.caption,
     };
   }
@@ -1120,7 +1120,7 @@ export class Director {
     const planted = () => {
       const radius = 9 + random() * 5;
       const angle = bestAngle(s, ids, radius, 1.6);
-      return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 2.3);
+      return angle === null ? null : tripod(s, ids, { x: f.x + Math.sin(angle) * radius, y: Math.max(0.9, f.y + 0.6), z: f.z + Math.cos(angle) * radius }, 3.2);
     };
 
     const fromAfar: [string, number, () => Rig | null][] = roomy ? [
@@ -1133,16 +1133,16 @@ export class Director {
     const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
     const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id)];
     const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
-      ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(9, 7, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(10, 7.5, 40, { push: 0.15 })]]
       : ids.length === 1 && isTaming(p)
-      ? [...fromAfar.slice(0, 1), withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(8, 5, 38, { push: 0.2 })]]
+      ? [...fromAfar.slice(0, 1), withAnimal('tame-side'), withAnimal('tame-face'), withAnimal('tame-shoulder'), ['drone', 0.5, circling(9, 5.6, 40, { push: 0.15 })]]
       : this.isPacked(f)
-      ? [...fromAfar, ['drone', 2, circling(7, 7, 36, { push: 0.2 })], ['crane', 1, circling(6, 5, 38, { rise: 5 })]]
+      ? [...fromAfar, ['drone', 2, circling(8.4, 8.4, 40, { push: 0.15 })], ['crane', 1, circling(7.4, 6, 40, { rise: 5 })]]
       : ids.length > 1
-      ? [...fromAfar, ['two-shot', 3 * near, circling(4.6, 0.5, 40, { push: 0.15 })], ['drone', 1.5, circling(8, 4.5, 38, { push: 0.3 })], ['orbit', 2 * near, circling(6, 1.6, 40, { turn: turn * 2 })]]
+      ? [...fromAfar, ['two-shot', 3 * near, circling(6.2, 1, 42, { push: 0.12 })], ['drone', 1.5, circling(9.5, 5.2, 40, { push: 0.2 })], ['orbit', 2 * near, circling(7.6, 2.2, 42, { turn: turn * 1.6 })]]
       : p.speed > 0
-        ? [...fromAfar, ['follow', 2 * near, alongside(Math.PI + side * 0.35, 5.2, 1.7, 46)], ['lead', 2 * near, alongside(side * 0.5, 5, 0.5, 42)], ['beside', 1.5 * near, alongside(side * 1.4, 6, 0.8, 40)], ['drone', 2, circling(10, 7, 38)], ['pan', 1.5 * near, planted]]
-        : [...fromAfar, ['close', 2 * near, circling(4.4, 0.25, 36, { push: 0.14 })], ['orbit', 2 * near, circling(6, 1.8, 40, { turn: turn * 1.6 })], ['drone', 2, circling(10, 6, 38, { push: 0.3 })], ['crane', 1.5, circling(5.5, 0.3, 42, { rise: 5, push: -0.6 })], ['still', near, planted]];
+        ? [...fromAfar, ['follow', 2 * near, alongside(Math.PI + side * 0.35, 7.4, 2.5, 48)], ['lead', 2 * near, alongside(side * 0.5, 7.4, 1.2, 44)], ['beside', 1.5 * near, alongside(side * 1.4, 8, 1.3, 43)], ['drone', 2, circling(11, 7.5, 40)], ['pan', 1.5 * near, planted]]
+        : [...fromAfar, ['close', 2 * near, circling(6.2, 0.7, 39, { push: 0.1 })], ['orbit', 2 * near, circling(7.6, 2.3, 42, { turn: turn * 1.4 })], ['drone', 2, circling(11, 6.5, 40, { push: 0.2 })], ['crane', 1.5, circling(7, 0.8, 43, { rise: 5, push: -0.5 })], ['still', near, planted]];
 
     // A contest has shots of its own, and they come up more often than all the others together.
     const { contest } = this;
@@ -1158,8 +1158,8 @@ export class Director {
     }
     // Closed in on all sides: look down from above.
     for (const height of [9, 14]) {
-      const angle = bestAngle(s, ids, 6, height);
-      if (angle !== null) return { kind: 'above', subjects: ids, rig: orbit(s, ids, { angle, radius: 6, height, turn, fov: 36, seconds }), seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
+      const angle = bestAngle(s, ids, 7, height);
+      if (angle !== null) return { kind: 'above', subjects: ids, rig: orbit(s, ids, { angle, radius: 7, height, turn, fov: 40, seconds }), seconds, weight, place: () => p.place, caption, tagRange: 32, wide: false };
     }
     return null;
   }
