@@ -5,7 +5,7 @@ import { makeRng } from '../../sim/rng';
 import { Sim } from '../../sim/sim';
 import { ARENA_TIMING } from '../battle';
 import { ISLAND } from '../island';
-import { circleAt, firstStorm, nextStorm, type Circle } from '../storm';
+import { circleAt, firstStorm, nextStorm } from '../storm';
 import { VENUES } from '../venues';
 import { openness, overLand, royaleApart, royaleField, royaleLanding, royaleRadius, royaleWeapons, ROYALE_FIELD, ROYALE_GROUNDS, ROYALE_WILD } from './grounds';
 import { BIOMES, biomeAt, BIOME_NAMES, PEAK, ROYALE, royaleHeight } from './land';
@@ -87,9 +87,9 @@ describe('Last Laugh Island', () => {
     for (const n of [16, 5000]) for (let seed = 1; seed <= 40; seed++) {
       const random = makeRng(seed), { takes, storm } = VENUES.royale;
       let { storm: next, round } = firstStorm(random, royaleField(random, n), takes.lift + takes.drop, storm);
-      while (next.to.r > 0) next = nextStorm(random, next.to, next.closedAt, ++round, storm);
-      // With few people it is all over much sooner.
-      expect(next.closedAt + ARENA_TIMING.won, `seed ${seed}`).toBeLessThan(n < 100 ? 200 : EVENT_TIMING.every - EVENT_TIMING.gathers);
+      while (next.to.r > 0) next = nextStorm(next.to, next.heart, next.closedAt, ++round, storm);
+      // With few people it is all over much sooner, even if they use all the time that the last ring gives them.
+      expect(next.closedAt + ARENA_TIMING.won, `seed ${seed}`).toBeLessThan(n < 100 ? 240 : EVENT_TIMING.every - EVENT_TIMING.gathers);
     }
   });
 
@@ -104,12 +104,25 @@ describe('Last Laugh Island', () => {
     }
   });
 
-  it('ends its battles on open ground', () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const random = makeRng(seed);
-      let circle: Circle = royaleField(random, 200), last = circle;
-      for (let round = 0; circle.r > 0; round++) { last = circle; circle = nextStorm(random, circle, 0, round, VENUES.royale.storm).to; }
-      expect(openness(last), `seed ${seed}`).toBeGreaterThan(0.6);
+  it('closes in on the summit most of the time, and otherwise on open ground somewhere else', () => {
+    const summit = { x: ROYALE.x + PEAK.x, z: ROYALE.z + PEAK.z }, { storm: pace } = VENUES.royale;
+    for (const n of [14, 70, 5000]) {
+      let hill = 0;
+      for (let seed = 1; seed <= 100; seed++) {
+        const random = makeRng(seed);
+        let { storm, round } = firstStorm(random, royaleField(random, n), 0, pace);
+        while (storm.to.r > 0) storm = nextStorm(storm.to, storm.heart, storm.closedAt, ++round, pace);
+        // The last ring is where it was meant to be, and it stands there for a while.
+        const last = storm.from;
+        expect(last.r).toBe(pace.ring.r);
+        expect(gap(last, storm.heart), `seed ${seed}`).toBeLessThan(0.01);
+        expect(storm.closesAt).toBeGreaterThan(30);
+        expect(openness(last), `seed ${seed}`).toBeGreaterThan(gap(last, summit) < 15 ? 0.35 : 0.8);
+        if (gap(last, summit) < 15 && royaleHeight(last.x, last.z) > 45) hill++;
+      }
+      expect(hill, `${n} players`).toBeGreaterThan(65);
+      // Around a small crowd there is nothing else large enough.
+      if (n > 50) expect(hill, `${n} players`).toBeLessThan(97);
     }
   });
 });

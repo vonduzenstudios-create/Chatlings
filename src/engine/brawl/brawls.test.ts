@@ -186,9 +186,9 @@ it('nobody goes on fishing in the middle of a fight, or on top of whoever lost i
 });
 
 it('fights break out by themselves, now and then, and nobody stays caught up in one', () => {
-  // One hour in each of two towns, because one hour can be a quiet one.
+  // One hour in each of four towns, because one hour can be a quiet one: 1 to 8 fights, about 3.5 on average.
   let fights = 0;
-  for (const seed of [2, 5]) {
+  for (const seed of [2, 5, 7, 11]) {
     const sim = new Sim({ seed });
     sim.onEvent((e) => { if (e.kind === 'scuffle') fights++; });
     const since = new Map<number, number>();
