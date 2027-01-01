@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../shared';
+import { MAIN_SHAPE } from './games/line';
 import type { Pose } from './rigs';
 
-/** How much wider than high the main picture is. The panel at the side takes the rest of the stream. */
-const ACROSS = 1456 / 1008;
 const [forward, right, up, to] = [0, 1, 2, 3].map(() => new THREE.Vector3());
 const SKY = new THREE.Vector3(0, 1, 0);
 
@@ -31,5 +30,5 @@ export function frameAll(out: Pose, points: readonly Vec3[], { least, most, room
     forward.addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2).normalize();
   }
   out.at.copy(out.eye).addScaledVector(forward, 30);
-  out.fov = Math.min(most, Math.max(least, (Math.atan(Math.max(high, wide / ACROSS) * room) * 360) / Math.PI));
+  out.fov = Math.min(most, Math.max(least, (Math.atan(Math.max(high, wide / MAIN_SHAPE) * room) * 360) / Math.PI));
 }
