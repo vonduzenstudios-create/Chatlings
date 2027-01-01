@@ -73,6 +73,8 @@ export interface Field {
 export type Clip =
   | 'idle' | 'walk' | 'run' | 'sit' | 'sleep' | 'fish' | 'hammer' | 'chop' | 'mine' | 'cook'
   | 'talk' | 'argue' | 'wave' | 'cheer' | 'swing' | 'knocked-down' | 'float' | 'hang' | 'dance' | 'carry' | 'guard' | 'crouch'
+  /** On both knees: hands together, a deep bow down to the ground, and up again. */
+  | 'pray'
   /** Fighting with bare hands. src/shared/fighting.ts says who fights how, and src/engine/fight/moves.ts when each blow lands. */
   | FightClip
   /** At the forge: a blow on whatever lies on the anvil, which lands after 0.68 s. */

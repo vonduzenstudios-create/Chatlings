@@ -1,3 +1,4 @@
+import type { FaithId } from './faiths';
 import type { FightStyle } from './fighting';
 import type { Gear, ItemId, Slot } from './items';
 import type { Materials } from './materials';
@@ -18,7 +19,7 @@ export type Medal = (typeof MEDALS)[number];
 export type Medals = Record<Medal, number>;
 
 /** What a character is busy with. */
-export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build' | 'ride' | 'skate' | 'explore';
+export type Activity = 'fish' | 'train' | 'mine' | 'chop' | 'work' | 'home' | 'bank' | 'hangout' | 'sneak' | 'cook' | 'eat' | 'tame' | 'pack' | 'sail' | 'ship' | 'run' | 'heal' | 'smith' | 'shop' | 'build' | 'ride' | 'skate' | 'explore' | 'pray';
 
 /** Which skills an activity teaches. At pace 1, a minute of it counts as a full minute of practice. */
 export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
@@ -47,6 +48,8 @@ export const TEACHES: Record<Activity, { skill: Skill; pace: number }[]> = {
   /** Purely for fun. */
   ride: [],
   skate: [],
+  /** What a faith is good for is still to be decided. */
+  pray: [],
   /** Also out there, until they are home again. */
   explore: [{ skill: 'Exploring', pace: 1 }],
 };
@@ -101,6 +104,8 @@ export interface CharacterProfile {
   skills: { skill: Skill; level: number; progress: number }[];
   /** From their last meal: how much faster they learn (0.1 is a tenth) and for how many more seconds. Null when it has worn off. */
   fed: { boost: number; left: number } | null;
+  /** What they believe in, and how often they have prayed to it. Null until they have been to a shrine. */
+  faith: { id: FaithId; prayers: number } | null;
   activity: Activity;
   /** Reads on from their name: "is fishing off the pier". */
   now: string;

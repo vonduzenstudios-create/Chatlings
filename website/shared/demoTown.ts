@@ -33,6 +33,8 @@ export class DemoTown implements TownApi {
     jorm.tools = { rod: { kind: 'rod', metal: 'silver', fine: true, maker: 'Fern' }, axe: { kind: 'axe', metal: 'iron', fine: false, maker: 'Jorm' } };
     jorm.makers = { 'frying-pan': 'Jorm' };
     jorm.medals = { gold: 1, silver: 3, bronze: 4 };
+    jorm.faith = 'duck';
+    jorm.prayers = 23;
     jorm.gear.hat = 'rain-hat';
     jorm.chosen.add('hat').add('top');
     jorm.fed = 0.24;

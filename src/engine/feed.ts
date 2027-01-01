@@ -3,7 +3,7 @@ import { withFeatures } from '../models/people/looks';
 import { onShip } from './sea/charts';
 import { PIRATE_SHIP, STRANGERS } from './sea/fight';
 import type { SeaStatus } from './sea/sea';
-import type { Appearance, ArenaState, BrawlState, FightStyle, Gear, GoodsId, ItemId, PlaceId, StreamState, TickerLine } from '../shared';
+import type { Appearance, ArenaState, BrawlState, FaithId, FightStyle, Gear, GoodsId, ItemId, PlaceId, StreamState, TickerLine } from '../shared';
 import type { Arena, ArenaPhase } from './arena/battle';
 import { roundName, type Cup } from './arena/bouts';
 import type { VenueId } from './arena/venues';
@@ -49,6 +49,8 @@ export type Pose =
   | 'haul' | 'pack'
   /** At the shipyard. */
   | 'hammer'
+  /** At a shrine, on their knees. */
+  | 'pray'
   /** At the forge. `quench` is a glowing blade going into the water, at the end of every piece. */
   | 'smith' | 'quench' | 'build'
   /** In the arena. `float` is inside a beam of light, `floored` is on the ground but still in the battle. */
@@ -88,6 +90,8 @@ export interface Person {
   color: string | null;
   /** Their overall level, for the badge by their name. */
   level: number;
+  /** What they believe in, for the ring round that badge. */
+  faith: FaithId | null;
   x: number; y: number; z: number;
   yaw: number;
   /** The ship they are on, and where on it, in the ship's own terms. Null on land and in the water. */
@@ -271,10 +275,10 @@ export class LocalFeed implements TownFeed {
       const dress = m?.dress ?? (c.stained && c.stained.until > this.sim.time ? c.stained : null);
       const stall = this.sim.stands.of(c);
       const w = c.fallen, fadesAt = f ? (f.stage === 'down' ? f.since + FADE.falls : undefined) : m?.task === 'dead' ? m.fadesAt : w?.visible ? w.at : undefined;
-      const key = `${stall && `${stall.hall} ${stall.x} ${stall.z}`}|${fadesAt}|${w?.visible}|${c.style}|${place}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
+      const key = `${c.faith}|${stall && `${stall.hall} ${stall.x} ${stall.z}`}|${fadesAt}|${w?.visible}|${c.style}|${place}|${dress?.look.topColor}|${level}|${voyage}|${battle}|${game}|${brawl}|${c.show?.at}|${inEvent}|${c.name}|${c.color}|${pose}|${c.inside}|${c.ride?.phase}|${c.ride?.to}|${c.asleep}|${c.abed}|${c.activity}|${c.phase}|${c.social?.other}|${c.spot?.place}|${c.spot?.sit}|${c.spot?.tree}|${c.sneak?.task}|${c.sneak?.step}|${c.sneak?.haul}|${c.taming?.task}|${c.taming?.kind}|${c.summon?.at}|${c.summon?.until}|${c.summon?.bout?.act.kind}|${c.summon?.bout?.act.at}|${c.run?.stage}|${c.run?.task}|${c.run?.held}|${c.fun && this.sim.fair.keyOf(c.fun)}|${c.skating && this.sim.skatepark.keyOf(c.skating)}${c.skating && this.sim.skatepark.isVisible(c.skating)}|${c.care?.crew.phase}|${c.care?.crew.id}|${this.sim.placeOf(c)}|${g.hat}|${g.top}|${g.legs}|${g.feet}|${g.back}|${held}|${slung}|${c.restyled}|${c.cooking?.name}|${c.work?.name}|${c.meal}|${c.pack?.goods}|${c.pack?.to}|${c.packing?.goods}`;
       if (key === this.keys[i]) continue;
       this.keys[i] = key;
-      p.name = c.name; p.color = c.color; p.level = level; p.style = c.style; p.pose = pose; p.visible = stall ? false : f ? f.visible : m ? m.visible : v ? v.visible : w ? w.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
+      p.name = c.name; p.color = c.color; p.level = level; p.faith = c.faith; p.style = c.style; p.pose = pose; p.visible = stall ? false : f ? f.visible : m ? m.visible : v ? v.visible : w ? w.visible : !c.inside && !isHidden(c) && (!c.skating || this.sim.skatepark.isVisible(c.skating)); p.inEvent = inEvent;
       p.health = f && this.sim.arena.phase === 'fight' && (f.stage === 'fighting' || f.stage === 'down') ? barOf(f.health) : m ? m.health : v ? v.health : null;
       p.fade = fadesAt === undefined ? null : { at: fadesAt, back: !!w };
       p.stain = m?.stain ?? 0;
@@ -417,7 +421,7 @@ function arenaState({ def, cup, phase, left, entered, storm, knockouts, winner }
 
 function newPerson(c: Character): Person {
   return {
-    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, stall: null, speed: 0,
+    id: c.id, name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), faith: c.faith, x: c.x, y: c.y, z: c.z, yaw: c.heading, aboard: null, deck: null, seat: null, carried: null, stall: null, speed: 0,
     pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: { ...c.appearance }, gear: { ...c.gear, held: null }, slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
@@ -427,7 +431,7 @@ const RUNS = 3;
 
 function stranger(id: number): Person {
   return {
-    id, name: '', player: false, color: null, level: 0, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, stall: null, speed: 0,
+    id, name: '', player: false, color: null, level: 0, faith: null, x: 0, y: -50, z: 0, yaw: 0, aboard: null, deck: null, seat: null, carried: null, stall: null, speed: 0,
     pose: 'stand', style: 'box', inEvent: false, visible: false, fade: null, health: null, stain: 0, stone: 0, crew: null, shot: null, paint: null, bike: null, board: false, appearance: withFeatures({ skin: '#dca679', head: 'quiff', hairColor: '#2b2024', topColor: '#5b6470', legsColor: '#3c4a63' }), gear: noGear(), slung: null, show: null, summon: null, pack: null, place: '', doing: '', rev: 0,
   };
 }
@@ -464,6 +468,7 @@ function poseOf(c: Character, { time, woodland, packs, sea, fair, skatepark }: S
     case 'chop': return c.spot?.tree === undefined || woodland.stands(c.spot.tree) ? 'chop' : 'stand';
     case 'work': return c.spot?.chore?.pose ?? (c.spot?.place === 'station' ? 'carry' : 'sell');
     case 'cook': return 'cook';
+    case 'pray': return 'pray';
     // Until there is a ship on the slip again, there is nothing to hammer on.
     case 'ship': return sea.yard.busy ? 'hammer' : 'stand';
     case 'sail': return c.spot?.place === 'depot' ? 'pack' : 'stand';

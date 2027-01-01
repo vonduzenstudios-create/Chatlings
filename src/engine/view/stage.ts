@@ -410,6 +410,7 @@ function clipFor({ pose, id, speed, style }: Person, time: number): Clip {
     case 'cook': return 'cook';
     case 'smith': return 'forge';
     case 'eat': return 'eat';
+    case 'pray': return 'pray';
     case 'cheer': return 'cheer';
     case 'sit': return 'sit';
     case 'sleep': return 'sleep';

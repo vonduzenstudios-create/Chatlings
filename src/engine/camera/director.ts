@@ -95,7 +95,7 @@ const MAIN = 0, ALT = 1;
 const SHORTEST = 4;
 const TAG_LIMIT = [14, 2];
 /** How long a moment is still worth cutting to, in real seconds. */
-const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14, explore: 14 };
+const FRESH: Record<Moment['kind'], number> = { birth: 12, catch: 6, strike: 6, dish: 6, loot: 5, chat: 7, argue: 8, level: 6, winner: 14, timber: 2, sneak: 3, tame: 3, deliver: 5, ship: 6, run: 3, rescue: 5, forge: 6, built: 25, ride: 5, skate: 3, revive: 14, explore: 14, pray: 5 };
 const INTERRUPTS = 74;
 /** The first sight of a new continent happens far less often than a fight. The main camera leaves nearly anything for it, and it waits this long for its turn. */
 const isNewLand = (m: Moment) => m.ship?.what === 'land-ho' && !!m.title, LAND_WAITS = 14;

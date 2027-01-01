@@ -579,6 +579,16 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 - People on a ride can be upside down. `Person.seat` in the feed says where they sit, and `seatAt` gives the seat's `tilt` and `tips` next to its heading. `turned()` in `rides.ts` works all three out from where the seat points.
 - When a player is about to go over the top, the camera gets on board (`src/engine/camera/rideShots.ts`). Try it with `?crowd=60&hour=22` and `!ride`.
 
+## Faiths and shrines
+
+- There are three things to believe in: the Helix Fossil, the Rubber Duck and the Stinky Cheese. Names, chat words, prayers and colors are in `src/shared/faiths.ts`. The ids are saved with every character, so they never change.
+- `!pray duck` (or `!worship`, `!duck`, `!helix`, `!fossil`, `!stinkycheese`) sends somebody to a shrine. Like a ride or a meal it is an errand: they pray for about half a minute and go back to what they were told before. `!cheese` alone stays the cheese roll.
+- They follow a faith from the end of their first prayer on, not from the command. Only `!pray`, without a name, goes to the shrine of their own faith, or to the nearest one for those who have none. A prayer to another faith makes them change sides, and the count of their prayers starts over.
+- A faith gives nothing yet but the ring round the level in the name tag. Each ring is one rule in `src/ui/styles.css` (`[data-faith='duck']`). `Character.prayers` is counted and saved, so that it can matter later.
+- The shrines are plots like any other (`helixshrine`, `duckshrine`, `cheeseshrine`), built by `sim/places/shrines.ts` after the plan in `src/engine/faith/shrines.ts`. The models are in `src/models/world/shrines.ts`. Nothing that could hide an idol grows within `OPEN` metres of its plot.
+- About two in three residents have a faith from the start. They go to pray now and then, and never change sides. Whoever lives in a small town stays there.
+- To add a faith: an id at the end of `FAITH_IDS` with its entry, a plot at the end of `PLOTS` and `PLACES`, a path to it in `world.ts`, an idol and a court, its line in `SHRINES`, and a ring.
+
 ## The scrapyard
 
 `!sneak` sends someone to the scrapyard, to tiptoe past a giant sleeping dog, take something from the heap behind it, and bring it out through the gate. That teaches Stealth and pays in coins, now and then with loot.

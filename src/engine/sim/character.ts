@@ -1,4 +1,4 @@
-import type { Activity, Appearance, FightStyle, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools, Vec3 } from '../../shared';
+import type { Activity, Appearance, FaithId, FightStyle, Gear, ItemId, Materials, Medal, Medals, Mob, Pack, Skill, Slot, Temperament, Tools, Vec3 } from '../../shared';
 import type { Fighter } from '../arena/fighter';
 import type { Role } from '../brawl/brawls';
 import type { Care } from '../heal/clinic';
@@ -172,6 +172,11 @@ export interface Character {
   /** Best place in an arena match so far. */
   bestArenaFinish: number | null;
   medals: Medals;
+  /** What they believe in, and how often they have prayed to it. Null until they have been to a shrine. */
+  faith: FaithId | null;
+  prayers: number;
+  /** What they are on their way to pray to, which may be something new. It isn't saved. */
+  calling: FaithId | null;
   /** Set while they are caught up in a street fight, as a fighter or a bystander. What they were doing waits, and the fight moves them. */
   brawl: Role | null;
   /** Set while they are at the scrapyard for its dog, which moves them about. */

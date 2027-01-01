@@ -28,7 +28,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'clinic_court', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'clinic_court', 'helix_court', 'duck_court', 'cheese_court', 'prayer_candles', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 

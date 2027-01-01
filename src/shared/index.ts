@@ -4,6 +4,7 @@ export * from './materials';
 export * from './packs';
 export * from './people';
 export * from './pace';
+export * from './faiths';
 export * from './mobs';
 export * from './levels';
 export * from './chat';

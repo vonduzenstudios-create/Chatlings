@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOOKS } from '../../models/people/looks';
-import { BIOME_IDS, FIGHT_STYLES, minutesForNext } from '../../shared';
+import { BIOME_IDS, FAITH_IDS, FAITHS, FIGHT_STYLES, minutesForNext } from '../../shared';
 import type { Appearance, CommandName, GameEvent } from '../../shared';
 import { LocalFeed } from '../feed';
 import { EVENT_TIMING } from './events';
@@ -107,6 +107,8 @@ describe('the town', () => {
     // Residents also go looking for magic creatures, each to whichever landscape they like.
     expect(BIOME_IDS.some((id) => arrived.delete(id))).toBe(true);
     for (const id of BIOME_IDS) arrived.delete(id);
+    // And to a shrine now and then, if they believe in something.
+    for (const id of FAITH_IDS) arrived.delete(FAITHS[id].shrine);
     expect([...arrived].sort()).toEqual(places);
   });
 

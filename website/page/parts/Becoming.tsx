@@ -1,4 +1,4 @@
-import { FIGHT_STYLES } from '../../../src/shared';
+import { FAITHS, FIGHT_STYLES } from '../../../src/shared';
 import type { CharacterView } from '../../shared/api';
 import { names, portrait, TRAITS } from '../words';
 
@@ -25,6 +25,13 @@ export function Becoming({ character: c }: { character: CharacterView }) {
           <>
             <dt>Way of fighting</dt>
             <dd>{FIGHT_STYLES[c.fights].name}</dd>
+          </>
+        )}
+        {/* Nor does one from before there were shrines. */}
+        {c.faith !== undefined && (
+          <>
+            <dt>Faith</dt>
+            <dd>{c.faith && FAITHS[c.faith.id] ? `${FAITHS[c.faith.id].title}, ${c.faith.prayers === 1 ? 'one prayer' : `${c.faith.prayers.toLocaleString('en')} prayers`}` : 'None yet. Type !pray helix, !pray duck or !pray cheese in chat'}</dd>
           </>
         )}
         <dt>Friends</dt>

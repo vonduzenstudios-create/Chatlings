@@ -1,4 +1,4 @@
-import { GOODS, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type ItemId, type MaterialId, type Materials, type Medals, type Mob, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
+import { GOODS, isFaith, isMobKind, ITEMS, LANDS, MATERIALS, MAX_SKILL, MEDALS, SKILLS, SLOTS, TOOL_KINDS, isToolMetal, type Activity, type Appearance, type FaithId, type ItemId, type MaterialId, type Materials, type Medals, type Mob, type Pack, type Skill, type Slot, type Temperament, type Tools } from '../../shared';
 import { headLike, LOOKS } from '../../models/people/looks';
 import type { SavedFleet } from '../sea/sea';
 import type { Character } from './character';
@@ -29,6 +29,8 @@ export interface SavedCharacter {
   makers: Partial<Record<ItemId, string>>;
   bestArenaFinish: number | null;
   medals: Medals;
+  /** Missing from before there were shrines. */
+  faith?: FaithId | null;
   mobs?: Mob[];
   /** Their last meal, if it still does them good. */
   fed?: { boost: number; until: number };
@@ -60,10 +62,10 @@ export interface SavedTown {
 }
 
 /** Numbers that are saved as they are. Add a new one here; whoever was saved without it keeps the number they were made with. */
-const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor', 'walked'] as const satisfies readonly (keyof Character)[];
+const PLAIN_NUMBERS = ['xp', 'coins', 'banked', 'fightsWon', 'fightsLost', 'mobWins', 'mobLosses', 'bestLap', 'laid', 'laidFor', 'walked', 'prayers'] as const satisfies readonly (keyof Character)[];
 type PlainNumber = (typeof PLAIN_NUMBERS)[number];
 
-const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true, ride: true, skate: true, explore: true };
+const ACTIVITIES: Record<Activity, true> = { fish: true, train: true, mine: true, chop: true, work: true, home: true, bank: true, hangout: true, sneak: true, tame: true, cook: true, eat: true, pack: true, sail: true, ship: true, run: true, heal: true, smith: true, shop: true, build: true, ride: true, skate: true, explore: true, pray: true };
 
 /** Marks saves from since skills and levels take much longer. Whoever was saved before that is moved over to it. */
 const NEW_PACE = 2;
@@ -87,10 +89,10 @@ export function pack(c: Character, opened: number, now: number, bonds: Record<st
     materials: { ...c.materials }, pack: c.pack && { ...c.pack },
     tools: Object.fromEntries(Object.entries(c.tools).map(([kind, t]) => [kind, { ...t, maker: whole(t.maker) }])),
     makers: Object.fromEntries(Object.entries(c.makers).map(([id, name]) => [id, whole(name)])),
-    bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, home: c.home,
+    bestArenaFinish: c.bestArenaFinish, medals: { ...c.medals }, faith: c.faith, home: c.home,
     mobs: c.mobs.map((p) => ({ ...p })),
-    // Whoever is in bed, at a meal, at the shop, on a ride or on a skateboard is saved as busy with what they will go back to. The counter is empty when the town opens again.
-    ...(c.activity === 'eat' || c.activity === 'shop' || c.activity === 'ride' || c.activity === 'skate' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
+    // Whoever is in bed, at a meal, at the shop, on a ride, on a skateboard or at prayer is saved as busy with what they will go back to. The counter is empty when the town opens again.
+    ...(c.activity === 'eat' || c.activity === 'shop' || c.activity === 'ride' || c.activity === 'skate' || c.activity === 'pray' ? { activity: c.resume ?? 'hangout', ordered: c.resume !== null }
       : { activity: (c.abed && c.resume) || c.activity, ordered: c.ordered || (c.abed && c.resume !== null) }),
     // Residents never sleep, so theirs only counts up.
     fed: c.fedUntil > now ? { boost: round(c.fed, 3), until: round(c.fedUntil - opened) } : undefined,
@@ -146,6 +148,8 @@ export function unpack(c: Character, saved: Partial<SavedCharacter>, opened: num
   c.bestArenaFinish = saved.bestArenaFinish ?? null;
   [c.fed, c.fedUntil] = [number(saved.fed?.boost, 0, 0, 1), number(saved.fed?.until, -Infinity) + opened];
   for (const m of MEDALS) c.medals[m] = Math.floor(number(saved.medals?.[m], 0, 0));
+  // Residents who were saved before there were shrines keep the faith they were made with.
+  if (saved.faith !== undefined || c.userId) c.faith = isFaith(saved.faith) ? saved.faith : null;
   c.mobs = [];
   for (const { kind, name, look } of saved.mobs ?? []) if (isMobKind(kind) && !c.mobs.some((p) => p.kind === kind)) c.mobs.push({ kind, name: name || 'Biscuit', look: Math.floor(number(look, 0, 0)) });
   c.home = number(saved.home, c.home);
