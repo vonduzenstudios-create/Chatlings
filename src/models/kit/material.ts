@@ -216,6 +216,20 @@ if ( iBody.w > 2. ) {
 vec3 stood = skin * vec4( fat, 1. );
 mat3 bent = mat3( skin );
 #ifndef FAR
+{
+  // Arms turn around a place that is as far out as the shoulders are. Otherwise a raised arm would sink into wide people
+  // and come off narrow ones. It wears off towards the hand, so that hands stay where the animation puts them, and the widest
+  // people only get part of it, or their arms would look like rubber.
+  int b = int( aBone.x + .5 ), arm = b == ${B.chest} ? int( aBone.y + .5 ) : b;
+  bool isUpper = b == ${B.armL} || b == ${B.armR};
+  float much = isUpper ? smoothstep( .6, .94, position.y ) : arm == ${B.armL} || arm == ${B.armR} ? aBone.z / 255. : 0.;
+  float further = min( .04, ( iBody.x - 1. + max( 0., iBody.z ) * .2 + min( 0., iBody.z ) * .13 ) * .2 ) * sign( position.x );
+  if ( much > .002 && abs( further ) > .001 ) {
+    vec3 apart = boneAt( iClip.x, ${B.chest} )[ 0 ] - boneAt( iClip.x, arm )[ 0 ];
+    if ( iClip.z > .002 ) apart = mix( apart, boneAt( iClip.y, ${B.chest} )[ 0 ] - boneAt( iClip.y, arm )[ 0 ], iClip.z );
+    stood += apart * further * much;
+  }
+}
 if ( aAnim.x > ${Motion.own - 0.5} ) {
   // Animations squash the eyes, brows and mouth around one place on the face, but every head has its own somewhere else.
   mat3 own = mat3( normalize( skin[ 0 ] ), normalize( skin[ 1 ] ), normalize( skin[ 2 ] ) );
