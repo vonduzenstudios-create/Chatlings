@@ -5,13 +5,13 @@ import { MODELS, type ModelId } from '../../models/catalogue';
 import type { Placement } from '../../shared';
 import { fromLine } from '../sim/curve';
 import { offCoast } from '../sim/coast';
-import { groundHeight } from '../sim/land';
+import { groundHeight, lerp } from '../sim/land';
 import { onQuay, PLOTS } from '../sim/plots';
 import { bridgeAt } from '../bridges/plan';
 import { ISLE, isleAt } from '../sim/isle';
 import { RAIL } from '../sim/rail';
 import { BRIDGE, STANDING } from '../sim/sites';
-import { inSquare, onPlatform, onStreet, PIER, sandHeight, SQUARE, type World } from '../sim/world';
+import { inSquare, onCape, onPlatform, onStreet, PIER, sandHeight, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
 
@@ -28,7 +28,7 @@ const STEP = 0.3;
 const TIGHT = 0.75;
 
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
-const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate']);
+const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'clinic_court', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate']);
 const TRUNK = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -194,7 +194,8 @@ function height(x: number, z: number): number | null {
   if (onPlatform(x, z, BODY)) return onPlatform(x, z, -BODY)?.y ?? null;
   if (z < 26) return groundHeight(x, z) + 0.05;
   const down = Math.min(1, Math.max(0, (z - 42) / 4));
-  return sandHeight(x, z, -0.3 * down * down * (3 - 2 * down));
+  const sand = sandHeight(x, z, -0.3 * down * down * (3 - 2 * down)), cape = onCape(x);
+  return cape ? lerp(sand, groundHeight(x, z) + 0.05, cape) : sand;
 }
 
 /** In the way of cars. */

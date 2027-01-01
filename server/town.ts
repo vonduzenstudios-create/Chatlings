@@ -25,7 +25,7 @@ export class Town {
   private shown = { main: [] as number[], alt: [] as number[] };
   private sentRev = new Map<number, number>();
   private sentPlace = new Map<number, Place>();
-  private linesWanted = 0;
+  private lineWanted = false;
   private sentUrgent = '';
   private sentRate = 0;
   private timers: NodeJS.Timeout[] = [];
@@ -95,7 +95,7 @@ export class Town {
   }
 
   private hear(m: PageMessage) {
-    if (m.type === 'want-line') this.linesWanted = Math.min(3, this.linesWanted + 1);
+    if (m.type === 'want-line') this.lineWanted = true;
     if (m.type === 'on-screen') {
       const ids = (list: unknown) => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)).slice(0, 50) : []);
       this.shown = { main: ids(m.main), alt: ids(m.alt) };
@@ -136,11 +136,10 @@ export class Town {
       this.sentUrgent = urgent;
       this.sendStatus();
     }
-    // Every page shows the same lines, so opening a second page doesn't use them up.
-    while (this.linesWanted > 0) {
-      const line = this.feed.nextTickerLine();
-      if (!line) break;
-      this.linesWanted--;
+    // Every page gets the same lines, so opening a second page doesn't use them up. One at a time, because pages that ask together share it.
+    const line = this.lineWanted && this.feed.nextTickerLine();
+    if (line) {
+      this.lineWanted = false;
       this.broadcast({ type: 'line', line });
     }
   }

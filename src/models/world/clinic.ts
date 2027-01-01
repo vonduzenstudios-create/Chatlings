@@ -61,7 +61,8 @@ function bench(s: Sculpt, seed: number) {
  */
 export function clinic(s: Sculpt) {
   const w = 12.8, floor = 0.2, back = -2.8, post = w / 2 - 0.15;
-  s.box(0, 0, 0, w + 0.3, floor, 5.9, C.stoneLight, { bevel: 0.05 });
+  // It goes on into the ground, because the one on the beach stands where the grass ends and the sand slopes down.
+  s.box(0, -0.35, 0, w + 0.3, floor + 0.35, 5.9, C.stoneLight, { bevel: 0.05 });
   if (s.mid) for (let i = 0; i < 13; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) s.box(-w / 2 + 0.49 + i * 0.985, floor - 0.005, back + 0.55 + j * 0.95, 0.95, 0.02, 0.91, i % 3 ? 0xbfe0d6 : 0xb2d6cb, { bevel: 0.005 });
   // Back wall, and half walls at the sides.
   s.box(0, floor, back, w, 2.95, 0.3, C.white, { bevel: 0.04, shade: [0.86, 1] });
@@ -105,6 +106,15 @@ export function clinic(s: Sculpt) {
   bush(s, -6.5, 0, 2.6, 0.32, 2);
   bush(s, 6.5, 0, 2.6, 0.32, 5);
   s.grounded();
+}
+
+/** Round paving with two rings in it, and a heart in the middle. */
+export function clinicCourt(s: Sculpt) {
+  s.cyl(0, -0.06, 0, 6, 6, 0.08, C.stoneLight, { seg: 48, bevel: 0.01 });
+  s.cyl(0, 0.02, 0, 5.5, 5.5, 0.008, MINT, { seg: 48, bevel: 0.001 });
+  s.cyl(0, 0.028, 0, 4.9, 4.9, 0.008, C.stoneLight, { seg: 48, bevel: 0.001 });
+  s.cyl(0, 0.036, 0, 2.75, 2.75, 0.008, 0xbfe0d6, { seg: 36, bevel: 0.001 });
+  s.at(0, 0.036, 0.25, () => s.slab(0, 0, 0, HEART, 0.012, lit(C.coral, Glow.lamp), { bevel: 0.001 }), { rx: -Math.PI / 2, s: 3.4 });
 }
 
 /** Two poles and a canvas, along z. It stands on four little feet. */

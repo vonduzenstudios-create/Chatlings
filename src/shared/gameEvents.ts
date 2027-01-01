@@ -8,8 +8,8 @@ export type GameEventKind =
   | 'knockout' | 'medal' | 'prize' | 'game' | 'sneak' | 'tame' | 'pack' | 'deliver' | 'sail' | 'ship' | 'run' | 'rescue' | 'forge' | 'shop' | 'built' | 'ride' | 'skate' | 'explore'
   | 'event-start' | 'event-lead' | 'event-end';
 
-/** Lower numbers are shown first on the ticker. */
-export const PRIORITY = { event: 1, big: 2, milestone: 3, progress: 4, filler: 5 } as const;
+/** Lower numbers are shown first on the ticker. `everyday` is a player's ordinary catch or meal. Whatever residents do comes as `filler`, unless it is big. */
+export const PRIORITY = { event: 1, big: 2, milestone: 3, progress: 4, everyday: 5, filler: 6 } as const;
 
 /** Something that really happened in the town. The ticker, diaries and website are all made from these. */
 export interface GameEvent {

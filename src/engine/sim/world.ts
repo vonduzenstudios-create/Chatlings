@@ -11,7 +11,7 @@ import { LINES_TO, TRACKS } from '../coach/express';
 import { type Chore, villages } from './places/settlements';
 import { HOMEWARD, RUN_DOWN } from './cheesePath';
 import { offCoast, shoreAt } from './coast';
-import { groundHeight, noise, SHORE_Z } from './land';
+import { groundHeight, lerp, noise, SHORE_Z, smooth } from './land';
 import { PLACES } from './places';
 import { TO_STATION } from './places/villages';
 import type { Builder } from './places/kit';
@@ -116,6 +116,8 @@ export function sandHeight(x: number, z: number, beach = -0.3): number {
   const t = Math.min(1, Math.max(0, (offCoast(x, z) + 1.2) / 23.2));
   return beach + (-4 - beach) * t * t * (3 - 2 * t);
 }
+/** The cape where the stone bridge begins is grass, and higher than the sand on either side. How much of it is here, from 0 to 1. */
+export const onCape = (x: number) => smooth(50, 56, x) * (1 - smooth(84, 90, x));
 export interface Platform { x0: number; x1: number; z0: number; z1: number; y: number }
 /** Where goods are loaded. */
 export const PLATFORM: Platform = { x0: -20.5, x1: -3.5, z0: 30.2, z1: 33.8, y: 0.5 };
@@ -359,7 +361,7 @@ export function makeWorld(seed = 7): World {
 
   // Down to the sea: across the railway at x = 24 and x = 0, then along the sand.
   const sand: number[] = [];
-  for (let x = -64; x <= 72; x += 4) sand.push(node(x, 46.8, -0.3));
+  for (let x = -64; x <= 72; x += 4) sand.push(node(x, 46.8, lerp(-0.3, 0, onCape(x))));
   for (let i = 1; i < sand.length; i++) link(sand[i - 1], sand[i]);
   for (const x of CROSSINGS) link(streetAt(x, ROAD_END_Z), sand.find((n) => nodes[n].x === x)!);
   put('pier', PIER.x, (PIER.z0 + PIER.z1) / 2);
@@ -459,7 +461,7 @@ export function makeWorld(seed = 7): World {
     build(b, plot, gate);
     return gate;
   });
-  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift, toCookoff] = gates;
+  const [toForest, toMine, toKitchen, toScrapyard, toHarbour, toShipyard, toRoost, toDepot, toSaltmere, toBarleywick, toClinic, toForge, toGuestHouse, toBridge, toIsland, toWatchtower, toLibrary, toSkyTower, toPark, toBuses, toGreen, toGauntlet, toCrowField, toSplatter, toPit, toStadium, toBullring, toWhaleBay, toBikeYard, toDeepEnd, toCableCar, toCheeseLift, toCookoff, toClinicWest, toClinicNorth, toClinicBeach] = gates;
   // Up behind the last houses to the forest.
   link(track(corners.north, [{ x: -10, z: -63.5 }, { x: -15, z: -70 }, { x: -18.5, z: -75 }, PLOTS.forest.gate], 0).at(-1)!, toForest);
   link(streetAt(PLOTS.kitchen.gate.x, 26), toKitchen);
@@ -507,7 +509,12 @@ export function makeWorld(seed = 7): World {
   link(toWest.at(-1)!, roadEnds.beachwest);
   link(toEast.at(-1)!, roadEnds.beacheast);
   // Behind the forest the third road begins.
-  link(footpath(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [[43.4, -90], [40.6, -97], [39.6, -108], [39, -122], [36.6, -140]]).at(-1)!, roadEnds.north);
+  const behindForest = footpath(nodes.find((n) => n?.x === 47.5 && n.z === -85)!.id, [[43.4, -90], [40.6, -97], [39.6, -108], [39, -122], [36.6, -140]]);
+  link(behindForest.at(-1)!, roadEnds.north);
+  /** The last few metres to a clinic, as far as its court. */
+  const toCourt = (from: number, gate: number) => { link(from, gate); tracks.push({ points: [from, gate, nodes[gate].links[0].to].map((n) => ({ x: nodes[n].x, y: nodes[n].y, z: nodes[n].z })), width: 2.4 }); };
+  toCourt(closest(behindForest, nodes[toClinicNorth]), toClinicNorth);
+  toCourt(closest(sand, nodes[toClinicBeach]), toClinicBeach);
   const beforeDepot = node(PLOTS.depot.gate.x, 46.8, -0.3);
   link(toEast.at(-1)!, beforeDepot);
   link(beforeDepot, toDepot);
@@ -555,11 +562,13 @@ export function makeWorld(seed = 7): World {
   // Past the last houses in the east to the stadium. The lane of the bulls leads over the running track to their ring, and a path turns off it to the sky tower.
   link(track(corners.east, [{ x: 87.5, z: -0.1 }, { x: 91.2, z: -1 }, { x: 94.4, z: -1.9 }, { x: 97.4, z: -0.6 }, { x: 97.3, z: 2 }, PLOTS.stadium.gate], 0).at(-1)!, toStadium);
   const along: number[] = [];
-  for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, z } = BULL_LANE.at(s); along.push(node(x, z)); }
+  for (let s = 4; s < BULL_LANE.length - 16; s += 5) { const { x, y, z } = BULL_LANE.at(s); along.push(node(x, z, y)); }
   [streetAt(BULL_LANE.points[0].x, BULL_LANE.points[0].z), ...along, toBullring].forEach((n, i, all) => i && link(all[i - 1], n));
-  tracks.push({ points: BULL_LANE.points.map(({ x, z }) => ({ x, y: 0, z })), width: 6.6 });
+  tracks.push({ points: BULL_LANE.points, width: 6.6 });
   const turn = along.reduce((a, b) => (Math.hypot(nodes[b].x + 66, nodes[b].z + 62) < Math.hypot(nodes[a].x + 66, nodes[a].z + 62) ? b : a));
-  link(track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0).at(-1)!, toSkyTower);
+  const toTower = track(turn, [{ x: -72.5, z: -63 }, PLOTS.skytower.gate], 0);
+  link(toTower.at(-1)!, toSkyTower);
+  toCourt(toTower[0], toClinicWest);
   for (const n of toWest) if (Math.abs(nodes[n].x - BRIDGE.x) < 10) link(n, toBridge);
   let deck = toBridge;
   for (const z of [BRIDGE.z0 - 3.2, BRIDGE.z0 - 0.1, 58, 65, 72, 79, 86, BRIDGE.z1 - 0.4]) {
@@ -820,10 +829,15 @@ function toBlocker(p: Placement): Blocker[] {
   ];
   // The front of the kitchen is open, so just its back wall blocks the view.
   if (p.model === 'kitchen') return [{ x0: p.x - m.w / 2, x1: p.x + m.w / 2, z0: p.z - m.d / 2, z1: p.z - 2.4, h: p.y + 5.5 }];
-  // So does that of the clinic, which faces east, and its roof.
+  // So does that of a clinic, whichever way it faces, and its roof.
   if (p.model === 'clinic') {
-    const side = { z0: p.z - m.w / 2, z1: p.z + m.w / 2, h: p.y + 4.7 };
-    return [{ ...side, x0: p.x - m.d / 2, x1: p.x - m.d / 2 + 0.6 }, { ...side, x0: p.x - m.d / 2, x1: p.x + m.d / 2, from: p.y + 3.1 }];
+    const sin = Math.round(Math.sin(p.yaw)), cos = Math.round(Math.cos(p.yaw));
+    /** All of its width, from so far behind its middle to so far in front of it. */
+    const slab = (back: number, front: number, more: { h: number; from?: number }): Blocker => {
+      const xs = [-m.w / 2, m.w / 2].flatMap((x) => [back, front].map((z) => p.x + x * cos + z * sin)), zs = [-m.w / 2, m.w / 2].flatMap((x) => [back, front].map((z) => p.z - x * sin + z * cos));
+      return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), ...more };
+    };
+    return [slab(-m.d / 2, -m.d / 2 + 0.6, { h: p.y + 4.7 }), slab(-m.d / 2, m.d / 2, { h: p.y + 4.7, from: p.y + 3.1 })];
   }
   // The forge is open in front as well. Its roof hides whoever is under it from above.
   if (p.model === 'forge') return [

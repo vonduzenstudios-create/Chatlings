@@ -13,7 +13,8 @@ import { Fair } from '../fair/fair';
 import { Skatepark } from '../skate/park';
 import { RIDE_IDS, RIDES, waitFor, type RideId } from '../fair/rides';
 import { paceOf, RunningTrack, strideOf } from '../run/running';
-import { LAP, trackAt } from '../run/track';
+import { BULL_LANE } from '../games/bulls/herd';
+import { LAP, trackAt, VERGE } from '../run/track';
 import { LEVEL_CROSSINGS } from './crossings';
 import { Scrapyard } from '../sneak/sneaking';
 import { YARD } from '../sneak/yard';
@@ -25,6 +26,7 @@ import { groundHeight } from './land';
 import { bridgeAt } from '../bridges/plan';
 import { onLaughIsland } from '../wilds/land';
 import { Clinic } from '../heal/clinic';
+import { clinicAt, CLINICS, midSentence, nearestClinic } from '../heal/clinics';
 import { Afterlife } from '../heal/fallen';
 import { Games } from '../games/runner';
 import { inTown } from '../arena/fighter';
@@ -45,7 +47,7 @@ import { Packs } from './packs';
 import { Sea } from '../sea/sea';
 import type { Scene } from '../sea/sea';
 import type { Look } from '../explore/expedition';
-import { BOARDING_HOUSE, plotAt, PLOTS } from './plots';
+import { BOARDING_HOUSE, plotAt } from './plots';
 import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
@@ -56,7 +58,7 @@ import { Forge } from './smithing';
 import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
 import { Stands } from './stands';
-import { Ticker } from './ticker';
+import { Ticker, type NewLine } from './ticker';
 import { settlementOfDoor } from './country';
 import { countryName } from './landscapes';
 import { villages } from './places/settlements';
@@ -86,6 +88,8 @@ export interface Moment {
   look?: Look;
   /** What the town has just finished, and which floor of the sky tower if it was one. */
   built?: { id: Plan['id']; floor: number };
+  /** The number of the clinic where people come back after an event. */
+  clinic?: number;
   /** The tree that is about to come down, and the game time that it starts to topple. */
   tree?: { id: number; at: number };
 }
@@ -242,7 +246,7 @@ export class Sim {
       send: (c, node, way, hurry) => this.send(c, node, way, hurry),
       stride: (c, dt) => this.stride(c, dt),
       resume: (c) => this.resumeLife(c),
-      announce: (event, text, kind) => this.announce(event, text, kind),
+      announce: (event, text, kind) => this.announce(event, text, { kind, during: event }),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
       award: (c, place, entered, event) => this.award(c, place, bracketsFor(entered), event, LEGENDARY_CHANCE),
@@ -430,7 +434,7 @@ export class Sim {
       freeUp: (c) => this.freeUp(c),
       resume: (c) => this.resumeLife(c),
       revive: (dead) => this.revive(dead),
-      announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
+      announce: (event, text, start) => this.announce(event, text, { kind: start ? 'event-start' : undefined, during: event }),
       finish: (def, result) => this.finishGame(def, result),
     });
     this.clinic = new Clinic({
@@ -455,14 +459,18 @@ export class Sim {
     this.afterlife = new Afterlife({
       get time() { return sim.time; },
       random: this.r,
-      gate: PLOTS.clinic.gate,
+      clinics: CLINICS,
+      homeOf: (c) => this.world.nodes[c.home],
       floor: (x, z) => this.floorByClinic(x, z),
       roomAt: (x, z, enough) => this.crowd.roomAt(x, z, enough),
       put: (c, { x, y, z }, heading) => this.put(c, x, y, z, heading),
       resume: (c) => this.resumeLife(c),
-      began: (all) => {
-        this.thank(all, `${all.length > 1 ? 'are' : 'is'} back at the clinic, good as new`);
-        this.moment({ kind: 'revive', score: 90, subjects: [], caption: all.length > 1 ? `${all.length.toLocaleString('en')} people are back at the clinic, good as new` : `${all[0].name} is back at the clinic, good as new`, place: PLACE_NAMES.clinic });
+      began: (all, at) => {
+        // The camera goes to the one where most of them are.
+        const clinic = at.indexOf(Math.max(...at)), used = at.filter((n) => n).length;
+        const back = `back at ${used > 1 ? `${used} clinics` : midSentence(CLINICS[clinic].name)}, good as new`;
+        this.thank(all, `${all.length > 1 ? 'are' : 'is'} ${back}`);
+        this.moment({ kind: 'revive', score: 90, subjects: [], caption: all.length > 1 ? `${all.length.toLocaleString('en')} people are ${back}` : `${all[0].name} is ${back}`, place: CLINICS[clinic].name, clinic });
       },
     });
     this.diggings = {
@@ -1105,7 +1113,7 @@ export class Sim {
     this.outcome.together = together;
     if (lost) {
       // Nobody did well enough for a medal, but nobody goes home with nothing.
-      this.announce(name, `is over. The town ${won}`, 'event-end');
+      this.announce(name, `is over. The town ${won}`, { kind: 'event-end' });
       this.payOut(prize ?? name.toLowerCase(), inOrder, { placed: 0 });
       return;
     }
@@ -1124,10 +1132,10 @@ export class Sim {
     this.afterlife.bring(dead);
   }
 
-  /** Open ground round the clinic, with a way to the streets. Not on the road, in somebody else's yard, or where people practise. */
+  /** Open ground round a clinic, with a way to the streets. Not on a road, the running track or the lane of the bulls, in somebody else's yard, or where people practise. */
   private floorByClinic(x: number, z: number): number | null {
     const { ground } = this.brawls, y = ground.at(x, z), plot = plotAt(x, z);
-    if (y === null || Math.abs(y) > 0.35 || onRoad(x, z) || Math.abs(z - RAIL_Z) < 4 || (plot && plot.place !== 'clinic')) return null;
+    if (y === null || Math.abs(y) > 0.35 || onRoad(x, z) || Math.abs(z - RAIL_Z) < 4 || trackAt(x, z, VERGE) || BULL_LANE.nearest(x, z, 4.4) || (plot && plot.place !== 'clinic')) return null;
     if (this.world.spots.clinic.some((s) => Math.hypot(s.x - x, s.z - z) < 1)) return null;
     return ground.clear({ x, z }, this.world.nodes[this.nodeBy(x, z)]) ? y : null;
   }
@@ -1847,7 +1855,8 @@ export class Sim {
     if (activityOf(gathering ?? null) === 'chop') this.woodland.regrowElder(this.time);
     if (gathering) {
       const { def, joined } = gathering;
-      this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
+      // Without saying how soon: it takes a while to cross the screen. The events list has the countdown.
+      this.announce(def.name, `starts soon. Type ${def.command} to join in`, { during: def.name, until: gathering.start - CROSSING });
       if (def.kind === 'arena') {
         if (def.venue === 'royale') this.clearIsland(false);
         this.arena.openEntries(gathering);
@@ -1877,10 +1886,11 @@ export class Sim {
         started.end = this.time;
       }
     } else if (started) {
-      this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
+      this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, { kind: 'event-start', during: started.def.name, until: started.end - CROSSING });
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
     if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
+    if (ended) this.ticker.over(ended.def.name);
     if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
   }
 
@@ -2072,6 +2082,7 @@ export class Sim {
     else if (live) live.end = this.time;
     if (live) return;
     this.schedule.drop();
+    this.ticker.over(open.def.name);
     this.announce(open.def.name, 'is called off');
   }
 
@@ -2098,8 +2109,8 @@ export class Sim {
   /** Be told about everything that happens. */
   onEvent(listener: (e: GameEvent) => void) { this.listeners.push(listener); }
 
-  private announce(event: string, text: string, kind?: GameEvent['kind']) {
-    this.ticker.push({ priority: PRIORITY.event, names: [event], text }, this.time);
+  private announce(event: string, text: string, { kind, ...line }: { kind?: GameEvent['kind'] } & Pick<NewLine, 'until' | 'during'> = {}) {
+    this.ticker.push({ priority: PRIORITY.event, names: [event], text, ...line }, this.time);
     if (kind) this.tell({ at: this.time, kind, who: [], text: `${event} ${text}`, place: '', priority: PRIORITY.event });
   }
 
@@ -2107,13 +2118,20 @@ export class Sim {
 
   /** Record something that happened: on the ticker, in diaries, and to anyone listening. */
   private emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, { plural, ...extra }: Pick<GameEvent, 'group' | 'skill' | 'level' | 'item'> & { plural?: string } = {}) {
-    this.ticker.push({ priority, names: who.map((c) => c.name), text, plural, group: extra.group }, this.time);
+    this.ticker.push({ priority: this.newsworth(priority, kind, who), names: who.map((c) => c.name), text, plural, group: extra.group }, this.time);
     this.tell({ at: this.time, kind, who: who.map(personRef), text, place: this.placeOf(who[0]), priority, ...extra });
     if (who.length === 2) {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
     } else this.note(who[0], text, MINOR.has(kind));
+  }
+
+  /** There is only room for one line every few seconds, so players come before residents, and what they achieve before what they do all day. */
+  private newsworth(priority: number, kind: GameEvent['kind'], who: Character[]): number {
+    if (priority <= PRIORITY.big) return priority;
+    if (!who.some((c) => c.userId)) return PRIORITY.filler;
+    return priority === PRIORITY.progress && MINOR.has(kind) ? PRIORITY.everyday : priority;
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -2151,18 +2169,18 @@ export class Sim {
   placeOf(c: Character): string {
     if (c.arena && !inTown(c.arena)) return groundsAt(c.x, c.z)?.name ?? 'Up in the air';
     if (c.game?.place) return c.game.place;
-    if (c.fallen) return PLACE_NAMES.clinic;
+    if (c.fallen) return CLINICS[c.fallen.clinic].name;
     if (c.voyage) return this.sea.placeOf(c.voyage);
     if (c.ride) return c.ride.phase === 'aboard' ? (c.ride.line === 'rail' ? ON_TRAIN : ON_RAY) : STATIONS[c.ride.phase === 'alight' ? c.ride.to : c.ride.from];
     if (c.fun) return PLACE_NAMES.park;
     if (c.skating) return PLACE_NAMES.deepend;
     if (c.inside) return c.lastNode === this.world.guestHouse ? PLACE_NAMES.guesthouse : 'At home';
     const corner = this.gladeOf(c)?.title;
-    if (c.phase === 'doing' && c.spot && c.spot.village === undefined && !c.game && !c.care) return corner ?? PLACE_NAMES[c.spot.place];
+    if (c.phase === 'doing' && c.spot && c.spot.village === undefined && !c.game && !c.care) return corner ?? (c.spot.place === 'clinic' ? CLINICS[nearestClinic(c.spot)].name : PLACE_NAMES[c.spot.place]);
     const bridge = bridgeAt(c.x, c.z)?.bridge.id;
     if (bridge) return PLACE_NAMES[bridge];
     const plot = plotAt(c.x, c.z);
-    if (plot) return PLACE_NAMES[plot.place];
+    if (plot) return clinicAt(c.x, c.z) ?? PLACE_NAMES[plot.place];
     const isle = groundsAt(c.x, c.z);
     if (isle) return isle.name;
     if (onLaughIsland(c.x, c.z)) return 'Last Laugh Island';
@@ -2180,7 +2198,7 @@ export class Sim {
   describe(c: Character): string {
     if (c.arena) return this.arena.describe(c.arena);
     if (c.game) return c.game.doing;
-    if (c.fallen) return 'coming back to life at the clinic';
+    if (c.fallen) return `coming back to life at ${midSentence(CLINICS[c.fallen.clinic].name)}`;
     if (this.stands.of(c)) return this.stands.describe();
     if (c.voyage) return this.sea.describe(c.voyage);
     if (c.brawl) return this.brawls.describe(c.brawl);
@@ -2502,6 +2520,8 @@ const isErrand = (a: Activity) => a === 'bank' || a === 'eat' || a === 'shop' ||
 /** Something that the town could build with. */
 const hasSupplies = (c: Character) => !!c.materials.stone || !!c.materials['pine-log'] || !!c.materials['birch-log'];
 
+/** Seconds that a line on the ticker takes from one side of the screen to the other. */
+const CROSSING = 20;
 /** Everyday things, the first to be forgotten in a diary. */
 const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run', 'forge', 'shop', 'ride', 'skate']);
 
