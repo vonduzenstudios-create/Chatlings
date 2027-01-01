@@ -3,8 +3,10 @@ import { el } from '../dom';
 
 /** Pixels per second. An average line is about 350 px, so roughly one new line every 4 seconds. */
 const SPEED = 90;
-/** How often to ask again when there was nothing to say. */
-const RETRY_MS = 1_000;
+/** How often to ask again when there was nothing to say, or when the line is still on its way from the town. */
+const RETRY_MS = 250;
+/** Ask for a line when the end of the last one is this close to the edge of the screen, in pixels, so that it is there in time. */
+const LEAD = 60;
 
 interface Item {
   node: HTMLElement;
@@ -45,7 +47,7 @@ export class TickerPanel {
     }
 
     let end = this.x + this.items.reduce((sum, i) => sum + i.width, 0);
-    while (end <= width && this.retryIn <= 0) {
+    while (end <= width + LEAD && this.retryIn <= 0) {
       const line = this.next();
       if (!line) {
         this.retryIn = RETRY_MS;

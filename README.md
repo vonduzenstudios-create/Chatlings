@@ -209,6 +209,15 @@ Everything a character gets done gives experience, and experience gives them the
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
 
+## News ticker
+
+`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every five seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
+
+- `PRIORITY` in `src/shared/gameEvents.ts` is the order: events, big news, milestones, progress, players' everyday catches and meals, and then filler. What residents do counts as filler unless it is big. `emit` sees to the last two by itself (`newsworth` in `sim.ts`).
+- Big news is dropped after two minutes, and small news after 45 seconds (`FRESH_FOR`). Nothing may be kept for ever, or the ticker tells old news after a break.
+- An announcement that stops being true gets `until`, a time, or `during`, the event that it is about. Don't write a countdown into one, because a line takes 20 seconds to cross the screen.
+- Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`RemoteFeed`), so one that runs slower skips lines instead of falling behind.
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `keep` adds what somebody gets out of their work, `gather` adds an exact number, and `spend` uses some up. People are paid for everything they gather, but keep only the part in `PACE.gathering` (half), so use `keep` for a new kind of gathering. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
