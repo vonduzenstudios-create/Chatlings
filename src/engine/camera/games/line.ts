@@ -156,10 +156,14 @@ export function everybody(way: Way, s: Surroundings, ends: () => { back: number;
   const now = ends(), ahead = way.at(now.front, 0, 0), last = way.at(now.front - Math.min(ACROSS, now.front - now.back), 0, 0), heading = Math.atan2(ahead.x - last.x, ahead.z - last.z);
   const long = now.front - now.back, pose: Pose = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 50 };
   const lens = new THREE.PerspectiveCamera(50, MAIN_SHAPE, 0.1, 500), at = new THREE.Vector3();
+  // All that can be in the way from any of these places, out of the many thousands of things in the world.
+  const line = Array.from({ length: 12 }, (_, k) => way.at(now.back + ((long + pace * 7.5) * k) / 11, 0, 0)), reach = 75;
+  const [x0, x1, z0, z1] = [Math.min(...line.map((p) => p.x)), Math.max(...line.map((p) => p.x)), Math.min(...line.map((p) => p.z)), Math.max(...line.map((p) => p.z))];
+  const blockers = s.blockers.filter((b) => b.x1 > x0 - reach && b.x0 < x1 + reach && b.z1 > z0 - reach && b.z0 < z1 + reach);
   let best: ReturnType<typeof along> | null = null, most = 0;
   const consider = (view: ReturnType<typeof along>, shows: number, bonus: number) => {
     let seen = 0, asked = 0;
-    for (let t = 0; t <= 7.5; t += 0.5) if (!view(now.front - long + pace * t, now.front + pace * t, t, pose) || !openAir(s.blockers, pose.eye, 1.5)) return;
+    for (let t = 0; t <= 7.5; t += 0.5) if (!view(now.front - long + pace * t, now.front + pace * t, t, pose) || !openAir(blockers, pose.eye, 1.5)) return;
     for (const t of AHEAD) {
       const front = now.front + pace * t;
       view(front - long, front, t, pose);
@@ -169,7 +173,7 @@ export function everybody(way: Way, s: Surroundings, ends: () => { back: number;
         const on = way.at(front - (Math.min(long, shows) * k) / 5, 0, 1.2), { x, y, z } = at.set(on.x, on.y, on.z).project(lens), inside = Math.abs(x) < 0.88 && Math.abs(y) < 0.9 && z < 1;
         if (!k && !inside) return;
         asked++;
-        if (inside && clearView(s.blockers, pose.eye, on) && noHill(pose.eye, on)) seen++;
+        if (inside && clearView(blockers, pose.eye, on) && noHill(pose.eye, on)) seen++;
       }
     }
     const worth = seen / asked + bonus;

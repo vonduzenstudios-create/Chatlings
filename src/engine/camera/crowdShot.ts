@@ -89,6 +89,8 @@ export function crowdShot(g: GameStatus, s: Surroundings): { rig: Rig; seconds: 
     aboveGround(eye, 4);
     return eye;
   };
+  // Nothing further away than this can be between the camera and them, and there are many thousands of things in the world.
+  const reach = start.r * (AWAY + 1) + 5, blockers = s.blockers.filter((b) => b.x1 > start.x - reach && b.x0 < start.x + reach && b.z1 > start.z - reach && b.z0 < start.z + reach);
   const check = ids.filter((_, i) => i % Math.ceil(ids.length / 14) === 0).map((id) => s.people[id]).filter((p) => Math.hypot(p.x - start.x, p.z - start.z) < start.r);
   // A long line of people goes across the picture, not out of it at the bottom.
   const id = how.front?.(latest(g, s))[0], lead = id === undefined ? null : s.people[id], along = lead && Math.hypot(lead.x - start.x, lead.z - start.z) > 3;
@@ -97,8 +99,8 @@ export function crowdShot(g: GameStatus, s: Surroundings): { rig: Rig; seconds: 
   for (const tilt of tilts) for (const by of turns) {
     if ((best?.seen ?? 0) > 0.95) break;
     const a = begin + by, at = stand(start, a, tilt);
-    if (!openAir(s.blockers, at, 1.5)) continue;
-    const seen = check.length ? check.filter((p) => clearView(s.blockers, at, { x: p.x, y: p.y + 1.4, z: p.z })).length / check.length : 1;
+    if (!openAir(blockers, at, 1.5)) continue;
+    const seen = check.length ? check.filter((p) => clearView(blockers, at, { x: p.x, y: p.y + 1.4, z: p.z })).length / check.length : 1;
     if (seen >= SEEN && seen > (best?.seen ?? 0)) best = { a, tilt, seen };
   }
   if (!best) return null;
