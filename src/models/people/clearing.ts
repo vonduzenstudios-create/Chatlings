@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Clearing } from '../../shared';
 
 /**
- * Keeps the view of a fight clear. Whoever comes between a camera and the people it is about fades out for that camera alone:
+ * Keeps the view of a fight clear, and the air right before the lens in every shot of somebody on foot. Whoever is in the way fades out for that camera alone:
  * they are still there, for everybody else and in the other picture, and their shadow still falls.
  * The same sums are here twice, for the shader and for whoever needs to know which people can be seen.
  */
@@ -37,6 +37,15 @@ export function clearingRound(camera: THREE.Camera, people: readonly { x: number
   }
   if (!people.length || near <= BEFORE) return NO_CLEARING;
   return { x: (left + right) / 2, y: (low + high) / 2, rx: Math.max(least, (right - left) / 2), ry: (high - low) / 2, to: near - BEFORE };
+}
+
+/** Nobody may be closer to the lens than this many metres, because with wings on they would cover a third of the picture. */
+const LENS = 3.2;
+
+/** What has to stay clear in every other shot: the air right before the lens, as far as the people it is about. */
+export function clearingAtLens(camera: THREE.Camera, people: readonly { x: number; y: number; z: number }[]): Clearing {
+  const to = Math.min(LENS, ...people.map((p) => -point.set(p.x, p.y + CHEST, p.z).applyMatrix4(camera.matrixWorldInverse).z - BEFORE));
+  return to < NEAREST ? NO_CLEARING : { x: 0, y: 0, rx: 99, ry: 99, to };
 }
 
 const { smoothstep } = THREE.MathUtils;

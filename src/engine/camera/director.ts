@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOME_IDS, type BiomeId, ITEMS, PLACE_NAMES, type CameraInfo, type Clearing, type NameTag, type PlaceId, type Placement, type Slot } from '../../shared';
 import { MODELS } from '../../models/catalogue';
-import { clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
+import { clearingAtLens, clearingRound, fadedBy, NO_CLEARING } from '../../models/people/clearing';
 import { airshipAt } from '../arena/airship';
 import { ISLAND, type Bulk } from '../arena/island';
 import { cupReach, roundName } from '../arena/bouts';
@@ -1712,12 +1712,15 @@ export class Director {
   /** Goes up with every cut on the main camera. */
   get shotNumber() { return this.ops[MAIN].number; }
 
-  /** In a fight, whoever walks between the camera and the fighters isn't drawn in that picture. */
+  /** In a fight, whoever walks between the camera and the fighters isn't drawn in that picture. In other shots, that is whoever stands right at the lens. */
   clearing(which: 'main' | 'alt'): Clearing { return this.clearingOf(this.ops[which === 'main' ? MAIN : ALT]); }
   private clearingOf({ shot, camera }: Operator): Clearing {
-    if (!shot || !shot.subjects.length || (shot.brawl === undefined && !(this.fight && this.feed.people[shot.subjects[0]].inEvent))) return NO_CLEARING;
+    if (!shot || !shot.subjects.length) return NO_CLEARING;
+    const people = shot.subjects.map((id) => this.feed.people[id]), [first] = people;
+    // Whoever sits beside somebody on a ride or a ship belongs in the picture.
+    if (shot.brawl === undefined && !(this.fight && first.inEvent)) return first.seat || first.carried || first.stall || first.aboard !== null ? NO_CLEARING : clearingAtLens(camera, people);
     // The ring round a street fight is open towards the camera, so whoever is in front of it is only passing by.
-    return clearingRound(camera, shot.subjects.map((id) => this.feed.people[id]), shot.brawl === undefined ? 0 : 0.6);
+    return clearingRound(camera, people, shot.brawl === undefined ? 0 : 0.6);
   }
 
   onScreen(which: 'main' | 'alt'): number[] { return this.ops[which === 'main' ? MAIN : ALT].tagged; }
