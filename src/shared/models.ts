@@ -200,7 +200,9 @@ export interface Crowd {
   setFlash(i: number, flash: number): void;
   /** How much of someone has come apart into nothing, 0 to 1. Takes the place of the flash for as long as it lasts. */
   setGone(i: number, share: number): void;
-  /** How much tomato is on someone, 0 to 1. */
+  /** What stains are made of, for everybody: 0 is tomato, 1 water and 2 snow. */
+  setSplat(kind: number): void;
+  /** How much of that is on someone, 0 to 1. */
   setStain(i: number, stain: number): void;
   /** How much of someone has turned to stone, 0 to 1, from the feet up. */
   setStone(i: number, stone: number): void;

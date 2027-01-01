@@ -6,6 +6,8 @@ import { goneAt } from '../heal/fallen';
 import { drillsOf, isFistPose, isHurt, isSudden } from '../fight/moves';
 import type { Climate } from '../scene';
 import { TEAMS } from '../games/paintball/field';
+import { KIND_NUMBER } from '../games/tomato/kinds';
+import type { TomatoFacts } from '../games/tomato/yard';
 import { dayTimeAt, seasonAt, snowCoverAt, strikesBetween, weatherAt, wetnessAt, yearAt, type Weather } from '../sim/climate';
 import type { Stall } from '../sim/stands';
 import type { World } from '../sim/world';
@@ -212,6 +214,7 @@ export class Stage {
     this.stretchers.update(time, stretchers, people);
     this.celebration.update(time);
     this.audience.update(dt);
+    if (game?.id === 'tomato' && game.facts) this.models.crowd.setSplat(KIND_NUMBER[(game.facts as TomatoFacts).kind]);
     for (const p of people) this.dress(p, time, dt);
     for (const p of others) this.dress(p, time, dt);
     this.woodland.update(time, felled, people, (id) => this.clipOf(id), eyes, this.sky.night);

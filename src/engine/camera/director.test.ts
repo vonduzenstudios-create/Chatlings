@@ -132,6 +132,35 @@ it('films the town race from the start line to the winner, and always sees whom 
   expect([...kinds].filter((kind) => ['game-tumble', 'game-hurdle', 'game-climb', 'game-lead', 'game-last', 'game-train', 'game-stitch', 'game-line'].includes(kind)).length).toBeGreaterThan(1);
 });
 
+it('gives everybody time to read each title in a tug of war, and leaves pauses between its small stories', () => {
+  const { sim, feed, director } = film(3);
+  for (let i = 0; i < 150; i++) sim.hear({ userId: `t${i}`, name: `TestOddPickle${i}`, color: null, command: 'birth' });
+  sim.schedule.bringForward('pull', sim.time);
+  const { start } = sim.schedule.upcoming[0];
+  sim.tick(1);
+  for (let i = 0; i < 150; i++) sim.hear({ userId: `t${i}`, name: `TestOddPickle${i}`, color: null, command: 'pull' });
+  sim.tick(start - sim.time - 12);
+  feed.sync();
+  feed.takeMoments();
+  const shown: { text: string; from: number; to: number; story: boolean }[] = [];
+  while (sim.games.stage !== 'closed') {
+    sim.tick(STEP);
+    feed.sync();
+    director.update(STEP, feed.takeMoments(), feed.status());
+    const title = director.title(), last = shown.at(-1);
+    if (!title) continue;
+    if (last?.text === title.text && sim.time - last.to < 1) last.to = sim.time;
+    else shown.push({ text: title.text, from: sim.time, to: sim.time, story: /^(hanging|topple)$/.test(director.showing('main').kind.replace('game-', '')) });
+  }
+  const stories = shown.filter((t) => t.story);
+  expect(stories.length).toBeGreaterThan(0);
+  for (const t of shown) if (!/^\d$/.test(t.text)) expect(t.to - t.from, t.text).toBeGreaterThan(2);
+  for (const t of stories) {
+    const before = shown[shown.indexOf(t) - 1];
+    expect(t.from - before.to, `${before.text}, then ${t.text}`).toBeGreaterThan(9);
+  }
+});
+
 it('films paintball from the paint can to the winner, who can be seen when their name is up', () => {
   const { sim, feed, director } = film(3);
   sim.schedule.bringForward('paintball', sim.time);

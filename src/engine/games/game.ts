@@ -5,6 +5,7 @@ import type { BusRide } from '../coach/buses';
 import type { BusStopId } from '../coach/roads';
 import type { Pose } from '../feed';
 import type { Character } from '../sim/character';
+import type { Season } from '../sim/climate';
 import type { Rng } from '../sim/rng';
 import type { World } from '../sim/world';
 
@@ -51,7 +52,7 @@ export interface Player {
   dress?: Dress | null;
   /** The last thing they shot or threw, if this game has any of that. See Shot in arena/fighter.ts. */
   shot?: Shot | null;
-  /** 0 to 1: how much of them is covered in tomato. Left out, none of it. */
+  /** 0 to 1: how much of them is covered in tomato, water or snow. Left out, none of it. */
   stain?: number;
   /** 0 to 1: how much of them has turned to stone. Left out, nothing. */
   stone?: number;
@@ -94,7 +95,10 @@ export interface GameSpot {
   score: number;
   /** One plain sentence with their names in it. */
   caption: string;
-  /** A large title. The main camera turns to a spot with a title at once, and shows each title only once. */
+  /**
+   * A large title, as short as possible. The main camera turns to it at once, and shows each title only once. Below a score of 90 it is dropped
+   * if there has just been another one. The caption is enough then.
+   */
   title?: { text: string; note: string };
   /** For something that is soon over: how long to look at it at most. */
   seconds?: number;
@@ -115,6 +119,8 @@ export interface Climax {
 /** What the town lends to a game. */
 export interface GameHost {
   readonly time: number;
+  /** The time of year that this event was announced for. It stays the same until the end of the game. */
+  readonly season: Season;
   random: Rng;
   readonly world: World;
   readonly ground: Ground;
