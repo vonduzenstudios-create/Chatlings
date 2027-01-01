@@ -57,6 +57,8 @@ export { RAIL_Z, SHORE_Z };
 export interface Blocker { x0: number; x1: number; z0: number; z1: number; /** Its top. */ h: number; /** Its underside, if it hangs in the air. */ from?: number;
   /** Low or full of holes: one can look past it, but a camera must not stand in it. */
   open?: true;
+  /** A bus or car that will drive past here in a moment. */
+  brief?: true;
   /** For a box that stands askew: x0 to z1 is the space it takes up, and this is the box itself, seen from its middle. */
   askew?: { x: number; z: number; sin: number; cos: number; w: number; d: number } }
 

@@ -101,9 +101,10 @@ export function brawlRig(part: BrawlPart, s: Surroundings, ground: Ground, b: Br
   const at = new THREE.Vector3(), goal = new THREE.Vector3();
   const centre = (l: Look) => (part === 'brawl-intro' ? goal.set(b.x, b.y + l.at, b.z) : middle(goal, l));
   const looks = all[part].filter((l) => isClear(s, ground, b, l, centre(l)));
-  // The site was picked for its view from straight ahead, so the side view always works.
-  // Should a train or a bus have stopped there since, the camera looks over it.
-  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : [all['brawl-side'][0], FROM_ABOVE].find((l) => isClear(s, ground, b, l, centre(l))) ?? (isOpen(s, b, FROM_ABOVE, centre(FROM_ABOVE)) ? FROM_ABOVE : all['brawl-side'][0]);
+  // The site was picked for its view from straight ahead, so the side view always works, unless a train comes in or a bus has stopped there
+  // since. Then the camera looks over it. Cars that only drive past are no reason to.
+  const [side] = all['brawl-side'], stays = { ...s, blockers: s.blockers.filter((o) => !o.brief) };
+  const look = looks.length ? looks[Math.floor(s.random() * looks.length)] : isOpen(stays, b, side, centre(side)) || !isOpen(stays, b, FROM_ABOVE, centre(FROM_ABOVE)) ? side : FROM_ABOVE;
   const home = new THREE.Vector3(b.x, b.y + look.at, b.z);
   middle(at, look);
   return {

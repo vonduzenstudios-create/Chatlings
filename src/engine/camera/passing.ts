@@ -45,6 +45,7 @@ export function passing(time: number, seconds: number, { trip, battle, streets }
       if (!k || !at.at) out.push(box(rayPlace(at.s, line), RAY));
     }
   }
-  for (const p of streets(seconds)) out.push(box(p, STREET[p.model]));
+  for (const p of streets(0)) out.push(box(p, STREET[p.model]));
+  if (seconds) for (const p of streets(seconds)) out.push({ ...box(p, STREET[p.model]), brief: true });
   return out;
 }
