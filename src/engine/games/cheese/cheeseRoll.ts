@@ -40,9 +40,9 @@ const TILT = 0.08;
  * How many metres the cheese wants to be in front of the leader, by how far down it is. Less than 0 is behind them: they pass it on the upper ledge,
  * and it comes after them on the steep part below. Then it goes ahead again, where everybody can be seen running after it.
  */
-const AHEAD: [s: number, ahead: number][] = [[0, 6], [22, 5], [34, -9], [79, -9], [81, 8], [178, 8]];
-/** Metres per second down the hill that it does at least: on the level until it has come after the leaders, and from then on, for every metre that it gets steeper, and at most. Never let the first two be 0, or it gets stuck. */
-const SLOWEST = [2.3, 3],  STEEPER = 2, FASTEST = 9.4;
+const AHEAD: [s: number, ahead: number][] = [[0, 6], [22, 5], [34, -9], [79, -9], [81, 6], [178, 6]];
+/** Metres per second down the hill that it does at least: on the level, and for every metre that it gets steeper, and at most. Never let the first be 0, or it gets stuck. */
+const SLOWEST = 2.3, STEEPER = 2, FASTEST = 8;
 /** And at least this much for the last metres, where it gets level: it has to be lying there when the winner wants to climb onto it. */
 const LAST = 4.2;
 /** Seconds from one swerve to the next, how far to the side those go, and how long ahead each is planned. */
@@ -217,7 +217,7 @@ export class CheeseRoll implements Game {
       if (lead > s + 2) this.prey = first;
     }
     const wish = pace + (lead + along(AHEAD, s) - s) * 0.45;
-    const faster = Math.max(s > HILL.finish - 20 ? LAST : SLOWEST[this.hunted ? 1 : 0] + STEEPER * Math.max(0, steepness(s + 4)), v - 3.2, Math.min(FASTEST, v + 4.5, wish)), goal = s + ((v + faster) / 2) * SWERVE;
+    const faster = Math.max(s > HILL.finish - 20 ? LAST : SLOWEST + STEEPER * Math.max(0, steepness(s + 4)), v - 3.2, Math.min(FASTEST, v + 4.5, wish)), goal = s + ((v + faster) / 2) * SWERVE;
     this.side = this.side > 0 ? -1 : 1;
     // Through the gate at the end, and until then from one side to the other, unless it is after somebody.
     const most = Math.min(SWINGS[1], roomAt(goal) - 3);
