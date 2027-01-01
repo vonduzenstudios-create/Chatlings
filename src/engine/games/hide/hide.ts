@@ -3,7 +3,7 @@ import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
 import { IN_FRONT, roundTheMonument } from '../../sim/monument';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
-import { lineFor, type Exit, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, type Exit, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { onRoad } from '../../brawl/ground';
 import { findPlaces, type HidingPlace } from './places';
 
@@ -145,6 +145,14 @@ class Hide implements Game {
   }
 
   get left() { return this.hiding.length; }
+
+  /** The last two. The one that somebody is after comes first, or else the one that somebody is closest to. */
+  get climax(): Climax | null {
+    if (this.part === 'count' || this.result || !this.hiding.length || this.hiding.length > 2) return null;
+    const after = (r: Role) => (this.hunters.some((h) => h.task === 'chasing' && h.quarry === r) ? 0 : 1 + r.danger);
+    const [first, ...rest] = [...this.hiding].sort((a, b) => after(a) - after(b));
+    return { ids: [first, ...rest].map((r) => r.p.c.id), within: after(first) ? 3 : 1 };
+  }
 
   // --- Where to go --------------------------------------------------------
 

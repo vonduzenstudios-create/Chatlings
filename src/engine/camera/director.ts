@@ -39,7 +39,7 @@ import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, du
 import { closeCallRig, valleyRig } from './royaleShots';
 import { TOPPLES, type TreePlan } from '../sim/woodland';
 import { AFTER_THE_CRASH, timberRig } from './timberShots';
-import type { GameSpot } from '../games/game';
+import type { Climax, GameSpot } from '../games/game';
 import { CALL, comeDown, COUNTDOWN, GAME_CAMERAS, lookRound, type GamePart } from './games';
 import { brawlPart, brawlRig, LAST_BLOW as LAST_PUNCH } from './brawlShots';
 import { armsInFront, deckRig, fightPart, fightRig, LAST_BLOW as LAST_BROADSIDE, sailRig, sceneRig } from './seaShots';
@@ -49,7 +49,7 @@ import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
-import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, everyone, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY]);
@@ -89,7 +89,16 @@ interface Shot {
   title?: { text: string; note: string };
   /** For a title that changes while the shot goes on. */
   titled?: () => { text: string; note: string } | null;
+  /** How old the shot was when it got its title, if that came later. */
+  titleAt?: number;
+  /** It is about to be decided, and this shows it. */
+  ending?: boolean;
+  /** For a picture of several people, of whom there may be fewer later on: who it is about now. */
+  about?: () => number[];
 }
+
+/** Whoever can still win, best first, and the seconds until it may be over. See `Climax` in games/game.ts. */
+type Ending = Climax;
 
 interface Waiting { moment: Moment; since: number }
 
@@ -151,6 +160,24 @@ const COVERED_FOR = 0.35;
 const NEAR = 72;
 /** After the last blow, stay on it for a moment before going to the winner. */
 const LAST_BLOW = 1.4;
+/** The same after the finish of a game or a battle that was filmed as an ending: long enough to take in who it was, and to see them arrive. */
+const TAKEN_IN = 2.3;
+/** When it came to nothing, for instance because they slipped just below the top, this long to see what has become of them. */
+const SEE_IT_THROUGH = 2;
+/** Seconds that it takes at least to understand a new picture. Nobody cuts to an ending, or away from one, closer to the end than this. */
+const A_LOOK = 1.2;
+/** With so many left in a battle, it can be over any moment. */
+const LAST_FEW = 3;
+/** With no more than this many left, the main camera goes from one of them to the next, without a look at the whole battlefield in between. */
+const FEW = 5;
+/** The last seconds of a contest belong to whoever can still win it. */
+const LAST_SECONDS = 12;
+/** What a shot is about may go on for so much longer than the shot was meant to, if it is worth so much. */
+const GOES_ON = 5, WORTH_STAYING = 70;
+/** Another title may take the place of the one that is up after so many seconds. */
+const TITLE_STAYS = 3.5;
+/** A title doesn't cut off a shot that has only just begun. */
+const JUST_BEGUN = 2;
 
 class Operator {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.3, FARTHEST);
@@ -170,11 +197,13 @@ class Operator {
   private elbows = new ElbowRoom();
   /** In the middle of a tree or a ruin. */
   stuck = false;
+  /** Seconds that an ending has been without anybody in it who can still win. */
+  astray = 0;
 
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
-    this.age = this.blocked = this.covered = this.armsFor = this.tagTimer = 0;
+    this.age = this.blocked = this.covered = this.armsFor = this.tagTimer = this.astray = 0;
     this.stuck = false;
   }
 
@@ -230,6 +259,11 @@ export class Director {
   /** What only stands there during a battle. */
   private brought: Blocker[] = [];
   private traffic: Traffic;
+  /** What is about to be decided, and when that was last so. */
+  private ending: Ending | null = null;
+  private endingAt = -99;
+  /** How many were left in a battle, and since when. */
+  private few = { left: 0, since: 0 };
   /** The battle whose last two have had their introduction, by when it began. */
   private finalOf = -1;
   /** The round of a cup that has had its wide shot. */
@@ -271,8 +305,11 @@ export class Director {
     const passers = passing(this.feed.time, 0, this.traffic);
     for (const moment of moments) this.waiting.push({ moment, since: this.now });
     this.waiting = this.waiting.filter((w) => this.now - w.since < (isNewLand(w.moment) ? LAND_WAITS : FRESH[w.moment.kind]));
+    this.ending = this.findEnding();
+    if (this.ending) this.endingAt = this.now;
     for (const which of [MAIN, ALT]) {
       const op = this.ops[which];
+      if (op.shot?.about) op.shot.subjects = op.shot.about();
       if (this.isOver(op, which)) this.cut(op, which);
       op.move(dt, which === MAIN && this.title() !== null, this.bulky);
       this.watchTheView(op, dt, passers);
@@ -357,6 +394,8 @@ export class Director {
     const opening = which === MAIN ? this.opening : null;
     if (!shot || shot.opening !== (opening ?? undefined)) return true;
     if (opening) return false;
+    const ending = which === MAIN ? this.endingOver(op) : null;
+    if (ending !== null) return ending;
     // A train has pulled in, or a bus has stopped right in front of the camera.
     if (op.covered > COVERED_FOR && age > 1) return true;
     if (shot.kind === 'pool' && !isInPool(this.feed.people[shot.subjects[0]])) return true;
@@ -366,7 +405,9 @@ export class Director {
     // The main camera has just taken over whoever this one was on.
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     // The winner of a battle keeps the camera for as long as they are on the island.
-    if (age >= shot.seconds) return !(which === MAIN && shot.kind === 'winner' && (this.status.battle?.phase === 'won' || this.status.game?.stage === 'won'));
+    // Somebody has just won. Nothing may cut away in that very moment, and after it comes the winner.
+    if (which === MAIN && shot.kind !== 'winner' && shot.subjects.length && this.now - (this.waiting.find((w) => w.moment.kind === 'winner')?.since ?? -99) < LAST_BLOW && (this.status.game || this.status.battle)) return false;
+    if (age >= shot.seconds && !(which === MAIN && shot.kind === 'winner' && (this.status.battle?.phase === 'won' || this.status.game?.stage === 'won')) && !(age < shot.seconds + GOES_ON && which === MAIN && this.goesOn(shot))) return true;
     if (shot.subjects.some((id) => !this.feed.people[id].visible || ON_BOARD.has(this.feed.people[id].place))) return true;
     // Somebody left the event, or joined it.
     if (shot.kind !== 'winner' && shot.subjects.some((id) => !this.mayFilm(which, this.feed.people[id]))) return true;
@@ -400,12 +441,137 @@ export class Director {
     return !!urgent && urgent.moment.score >= INTERRUPTS && urgent.moment.score > shot.weight;
   }
 
+  // --- How it ends --------------------------------------------------------
+
+  /**
+   * Whoever can still win, as soon as it is about to be decided. Until then the main camera goes round and shows a bit of everything.
+   * From then on it shows only them, and nothing pulls it away until everybody has seen how it ends.
+   */
+  private findEnding(): Ending | null {
+    const { people } = this.feed, { battle, event, live, liveLeaders } = this.status;
+    const open = (ids: number[]) => ids.filter((id) => people[id].visible && people[id].inEvent);
+    if (this.play) {
+      const { climax } = this.play, ids = climax ? open(climax.ids) : [];
+      return ids.length ? { ids, within: climax!.within } : null;
+    }
+    if (this.fight) {
+      const { left } = this.fight;
+      if (left !== this.few.left) this.few = { left, since: this.now };
+      // A cup ends with a final, in a ring of its own.
+      if (battle!.cup || left < 2 || left > LAST_FEW) return null;
+      const ids = people.filter((p) => p.inEvent && p.visible && p.health !== null && p.pose !== 'down').sort((a, b) => b.health! - a.health!).map((p) => p.id);
+      return ids.length > 1 ? { ids, within: 1 } : null;
+    }
+    if (battle || this.status.game || !this.covering || !live || !event || live.endsIn <= 0 || live.endsIn > LAST_SECONDS) return null;
+    const ids = open(liveLeaders.slice(0, 2));
+    return ids.length ? { ids, within: live.endsIn } : null;
+  }
+
+  /** Null if it is for the usual rules to say. */
+  private endingOver(op: Operator): boolean | null {
+    const { ending } = this, { age } = op, shot = op.shot!, seen = (id: number) => shot.subjects.includes(id);
+    if (!ending) {
+      if (!shot.ending) return null;
+      const over = !this.play && !this.fight, since = this.now - this.endingAt;
+      return since < (over ? TAKEN_IN : SEE_IT_THROUGH) ? false : !over || null;
+    }
+    const leader = this.feed.people[ending.ids[0]];
+    if (!shot.ending) {
+      // Somebody has won already, and others are still on their way.
+      if (shot.kind === 'winner') return null;
+      // So late that a cut would lose it, if it is to be seen from here.
+      if (ending.within < A_LOOK && ending.within > 0 && !shot.wide && seen(leader.id) && op.blocked < 0.3) return false;
+      return age > (seen(leader.id) ? 2.5 : 1);
+    }
+    // The third of them is out, and the last two get their introduction.
+    if (this.fight?.left === 2 && this.finalOf !== this.fight.phaseAt && this.now - this.few.since > LAST_BLOW) return true;
+    if (op.covered > COVERED_FOR && age > (shot.about ? A_LOOK * 2 : 1)) return true;
+    if (op.blocked > (shot.about ? 3 : 1.2) && age > 2) return true;
+    if (op.stuck && age > 1) return true;
+    if (op.astray > SEE_IT_THROUGH) return true;
+    // Somebody else is about to win, or to lose.
+    if (ending.within < 1.5 && !shot.about && !seen(leader.id) && age > 2) return true;
+    this.announce(op);
+    return age > shot.seconds && ending.within > A_LOOK * 2;
+  }
+
+  /** A title that comes up while an ending is on goes over that, instead of cutting to somewhere else. */
+  private announce(op: Operator) {
+    const shot = op.shot!;
+    if (!this.play || (shot.title && op.age - (shot.titleAt ?? 0) < TITLE_STAYS)) return;
+    const { news } = this;
+    if (!news || !news.subjects.some((id) => this.ending!.ids.includes(id))) return;
+    this.told.titles.add(news.title!.text);
+    shot.title = news.title;
+    shot.titleAt = op.age;
+  }
+
+  private endingShot(op: Operator): Shot | null {
+    const { people } = this.feed, { ending, camera, play } = this, { ids } = ending!;
+    const mine = (s: { subjects: number[] }) => s.subjects.some((id) => ids.includes(id));
+    this.lookNear(people[ids[0]]);
+    if (this.fight) {
+      const last = this.lastTwo();
+      if (last) return { ...last, ending: true };
+    }
+    if (play && camera) {
+      const own = camera.climax?.(ending!, play, this.around), now = () => this.status.game;
+      const shot = own ? this.endingOf(own.rig, () => own.place, () => (now() ? own.caption(now()!) : ''), () => this.ending?.ids ?? ids, own.title && (() => (now() ? own.title!(now()!) : null))) : camera.apart ? null : this.together(ids);
+      if (shot) return shot;
+      const spot = play.spots.filter(mine).sort((a, b) => b.score + (b.subjects.includes(ids[0]) ? 20 : 0) - a.score - (a.subjects.includes(ids[0]) ? 20 : 0));
+      for (const s of spot.slice(0, 4)) { const shot = this.spotShot(op, MAIN, s); if (shot) return { ...shot, ending: true }; }
+    }
+    const { live } = this.status, { contest } = this;
+    if (!play && !this.fight && live) {
+      // A contest: the one in front, and their last chance to be overtaken.
+      const [first, second] = live.scores, left = Math.ceil(live.endsIn);
+      const shot = this.personShot(op, [ids[0]], () => (this.status.live?.scores[0] ? `${this.status.live.scores[0].name} leads with ${this.status.live.scores[0].score}` : sentence(people[ids[0]])), 95);
+      if (shot && first) return { ...shot, seconds: LAST_SECONDS + 4, ending: true, kind: contest ? shot.kind : 'ending', title: { text: `The last ${left} seconds`, note: second ? `${first.name} ${first.score}, ${second.name} ${second.score}` : `${first.name} leads with ${first.score}` } };
+      return shot && { ...shot, ending: true };
+    }
+    const shot = this.together(ids);
+    if (shot) return shot;
+    if (this.fight) for (const s of this.fight.spots.filter(mine)) { const shot = this.pairShot(s); if (shot) return { ...shot, story: s.kind, ending: true }; }
+    const alone = this.personShot(op, [ids[0]], () => sentence(people[ids[0]]), 90);
+    return alone && { ...alone, ending: true };
+  }
+
+  /** All of them in one picture, as long as they are close enough to each other for that. */
+  private together(ids: number[]): Shot | null {
+    const { people } = this.feed, rig = everyone(this.around, () => this.ending?.ids ?? []);
+    if (!rig) return null;
+    const first = people[ids[0]];
+    const caption = () => {
+      const now = this.ending?.ids ?? [], left = this.play?.left ?? this.fight?.left ?? 0;
+      const out = rig.shows().find((id) => !now.includes(id));
+      if (this.play && out !== undefined && !this.status.game?.spots.some((s) => s.title && s.subjects.some((id) => now.includes(id)))) return `${people[out].name} is out. ${left > 1 ? `Only ${left} are left` : 'That leaves one'}`;
+      if (this.fight) return out !== undefined ? this.fightCaption([out, ...now], this.stillIn()) : this.stillIn();
+      const news = this.play?.spots.find((s) => s.subjects.some((id) => now.includes(id) || id === out));
+      return news?.caption ?? (left > 1 ? `Only ${left} are left` : sentence(people[now[0] ?? ids[0]]));
+    };
+    const shot = this.endingOf(rig, () => first.place, caption, rig.shows), { left } = (this.play ?? this.fight)!;
+    return left > 2 && left === ids.length ? { ...shot, title: { text: `The last ${left}`, note: left < 4 ? names(ids.map((id) => people[id].name)) : 'It can be over any moment' } } : shot;
+  }
+
+  private endingOf(rig: Rig, place: () => string, caption: () => string, about: () => number[], titled?: Shot['titled']): Shot {
+    return { kind: 'ending', subjects: about(), about, rig, seconds: 14, weight: 97, wide: false, tagRange: 30, place, caption, titled, ending: true };
+  }
+
+  /** Is what this shot is about still going on, so that a cut would leave in the middle of it? */
+  private goesOn(shot: Shot): boolean {
+    const spots = this.play?.spots ?? this.fight?.spots;
+    return !shot.wide && !!spots?.some((s) => s.kind === shot.story && s.subjects[0] === shot.subjects[0] && s.score >= WORTH_STAYING);
+  }
+
   private watchTheView(op: Operator, dt: number, passers: Blocker[]) {
     const { shot, pose } = op;
+    op.astray = shot!.ending && this.ending && !shot!.subjects.some((id) => this.ending!.ids.includes(id)) ? op.astray + dt : 0;
     if (shot!.sea !== undefined) op.armsFor = armsInFront(this.chart, pose) > ARMS_COVER ? op.armsFor + dt : 0;
     if (!shot!.subjects.length) return;
     this.lookNear(this.feed.people[shot!.subjects[0]]);
-    op.blocked = seesAll(this.around, pose.eye, shot!.subjects) ? 0 : op.blocked + dt;
+    // Of several who may win, one behind a post now and then is no reason to go.
+    const sees = shot!.about ? shot!.subjects.filter((id) => seesAll(this.around, pose.eye, [id])).length >= shot!.subjects.length * 0.65 && seesAll(this.around, pose.eye, [this.ending?.ids[0] ?? shot!.subjects[0]]) : seesAll(this.around, pose.eye, shot!.subjects);
+    op.blocked = sees ? 0 : op.blocked + dt;
     op.covered = openAir(passers, pose.eye, 0.2) && seesAll({ ...this.around, blockers: passers }, pose.eye, shot!.subjects, false) ? 0 : op.covered + dt;
   }
 
@@ -507,6 +673,10 @@ export class Director {
     const watch = which === MAIN && this.watched;
     if (watch) return { ...this.watchShot(op), watch };
     if (which === MAIN && this.opening) return this.openingShot(this.opening);
+    if (which === MAIN && this.ending) {
+      const shot = this.endingShot(op);
+      if (shot) return shot;
+    }
     if (this.fight && (which === MAIN || random() < 0.7)) {
       const shot = this.fightShot(op, which);
       if (shot) return shot;
@@ -595,11 +765,15 @@ export class Director {
       const left = Math.ceil(event.startsAt - this.feed.time);
       return { text: event.name, note: left > 0 ? `Starts in ${left}` : `Type ${event.command} to join in` };
     }
-    const { shot, age } = this.ops[MAIN];
-    return (shot?.title && age < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
+    const { shot, age } = this.ops[MAIN], own = shot?.ending && shot.titled?.();
+    if (own) return own;
+    return (shot?.title && age - (shot.titleAt ?? 0) < (shot.kind === 'loot' ? SHOW_TITLE_FOR : shot.kind === 'arena-dash' || shot.kind === 'cup-round' ? DASH_TITLE_FOR : TITLE_FOR) && shot.title) || null;
   }
 
   private busyElsewhere(which: number): number[] { return this.ops[1 - which].shot?.subjects ?? []; }
+
+  /** During an event the best story belongs on the main camera, also when the other one found it first. That one cuts to somebody else then. */
+  private takenFrom(which: number): number[] { return which === MAIN ? [] : this.busyElsewhere(which); }
 
   private unseen(id: number) { return Math.min(UNSEEN_MATTERS, this.now - (this.lastSeen[id] ?? -UNSEEN_MATTERS)) / UNSEEN_MATTERS; }
 
@@ -912,7 +1086,7 @@ export class Director {
     // Give a knockout time to land, unless the winner of it is already off to the next one.
     const pair = shot!.subjects.map((id) => this.feed.people[id]);
     if (pair.some((p) => p.pose === 'down')) return shot!.kind === 'duel' && pair.length === 2 && Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 6;
-    const taken = this.busyElsewhere(which);
+    const taken = this.takenFrom(which);
     const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
     const mine = spots.find((s) => s.subjects.includes(shot!.subjects[0]));
     // These two are filmed in a way that only suits what they were doing.
@@ -921,7 +1095,7 @@ export class Director {
   }
 
   private fightShot(op: Operator, which: number): Shot | null {
-    const { left, phaseAt, spots } = this.fight!;
+    const { left, spots } = this.fight!;
     const { people } = this.feed;
     const { random } = this.around;
     if (which === MAIN) {
@@ -940,17 +1114,12 @@ export class Director {
           caption: () => this.stillIn(), title: { text: roundName(cup), note: rings > 4 ? `${rings.toLocaleString('en')} duels at once` : `The last ${left}` },
         };
       }
-      if (left === 2 && this.finalOf !== phaseAt && (!cup || cup.round === cup.of)) {
-        const pair = people.filter((p) => p.inEvent && p.visible && p.pose !== 'down').map((p) => p.id);
-        const shot = pair.length === 2 && this.duelShot(pair, () => this.fightCaption(pair, `${people[pair[0]].name} or ${people[pair[1]].name}`), 90, true);
-        if (shot) this.finalOf = phaseAt;
-        if (shot) return { ...shot, kind: 'last-two', ...(cup ? { rig: finalRig(random, field), seconds: 8.5 } : { seconds: 14 }), title: { text: cup ? 'The final' : 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
-      }
+      const last = this.lastTwo();
+      if (last) return last;
       // With a few duels left, they are the show.
-      if (left > 2 && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
+      if (left > FEW && !(cup && cup.rings <= 4) && this.sinceWide >= 3 + Math.floor(random() * 2)) return this.islandShot(op);
     }
-    // The last duels of a cup belong on the main camera, also when the other one found them first.
-    const taken = which === MAIN && (this.status.battle!.cup?.rings ?? 9) <= 4 ? [] : this.busyElsewhere(which);
+    const taken = this.takenFrom(which);
     const ranked = spots
       .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
       // The second camera likes the quiet ones: someone in a bush, someone running for a crate.
@@ -964,6 +1133,17 @@ export class Director {
       if (shot) return { ...shot, story: s.kind };
     }
     return which === MAIN ? this.islandShot(op) : null;
+  }
+
+  /** Once in every battle, the last two get an introduction, and the camera stays for the whole of their fight. */
+  private lastTwo(): Shot | null {
+    const { left, phaseAt } = this.fight!, { cup, field } = this.status.battle!, { people } = this.feed;
+    if (left !== 2 || this.finalOf === phaseAt || (cup && cup.round !== cup.of)) return null;
+    const pair = people.filter((p) => p.inEvent && p.visible && p.pose !== 'down').map((p) => p.id);
+    const shot = pair.length === 2 && this.duelShot(pair, () => this.fightCaption(pair, `${people[pair[0]].name} or ${people[pair[1]].name}`), 90, true);
+    if (!shot) return null;
+    this.finalOf = phaseAt;
+    return { ...shot, kind: 'last-two', ...(cup ? { rig: finalRig(this.around.random, field), seconds: 8.5 } : { seconds: 14 }), title: { text: cup ? 'The final' : 'The last two', note: `${people[pair[0]].name} and ${people[pair[1]].name}` } };
   }
 
   /** Two people in one picture, in the way that suits what they are up to. */
@@ -1033,13 +1213,27 @@ export class Director {
   }
 
   private playMovedOn({ shot, age }: Operator, which: number): boolean {
-    if (which === MAIN && this.news) return true;
+    if (which === MAIN && this.news && (age > JUST_BEGUN || shot!.wide)) return true;
     // Give a title time to be read.
     if (shot!.wide || shot!.title || age < SHORTEST) return false;
-    const taken = this.busyElsewhere(which), { spots } = this.play!;
+    const taken = this.takenFrom(which), { spots } = this.play!;
     const best = spots.find((s) => !s.subjects.some((id) => taken.includes(id)));
     const mine = spots.filter((s) => s.subjects.includes(shot!.subjects[0])).reduce((a, s) => Math.max(a, s.score), 0);
     return !!best && best.score > mine + BETTER;
+  }
+
+  /** One of the spots that the game has reported. */
+  private spotShot(op: Operator, which: number, s: GameSpot): Shot | null {
+    const { people } = this.feed;
+    const caption = () => {
+      const now = this.status.game?.spots.find((o) => o.subjects[0] === s.subjects[0] && o.kind === s.kind);
+      const first = people[s.subjects[0]];
+      return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
+    };
+    const rig = this.camera?.spot?.(s, this.play!, this.around);
+    if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: s.seconds ?? 7 + this.around.random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
+    const shot = this.personShot(op, s.subjects, caption, s.score) ?? (s.subjects.length > 1 ? this.personShot(op, s.subjects.slice(0, 1), caption, s.score) : null);
+    return shot && { ...shot, story: s.kind };
   }
 
   private playShot(op: Operator, which: number): Shot | null {
@@ -1049,17 +1243,7 @@ export class Director {
       const { rig, seconds, place, tagRange, caption } = camera.wide(game, this.around, about);
       return { kind: 'game-wide', subjects: [], seconds, weight: 20, wide: true, tagRange, rig, place: () => place, caption: () => (this.status.game ? caption(this.status.game) : '') };
     };
-    const film = (s: GameSpot): Shot | null => {
-      const caption = () => {
-        const now = this.status.game?.spots.find((o) => o.subjects[0] === s.subjects[0] && o.kind === s.kind);
-        const first = people[s.subjects[0]];
-        return now?.caption ?? (this.ops[which].age < 2.5 ? s.caption : sentence(first));
-      };
-      const rig = camera?.spot?.(s, game, this.around);
-      if (rig) return { kind: `game-${s.kind}`, subjects: s.subjects, rig, seconds: s.seconds ?? 7 + random() * 3, weight: s.score, wide: false, tagRange: 26, place: () => people[s.subjects[0]].place, caption, story: s.kind };
-      const shot = this.personShot(op, s.subjects, caption, s.score) ?? (s.subjects.length > 1 ? this.personShot(op, s.subjects.slice(0, 1), caption, s.score) : null);
-      return shot && { ...shot, story: s.kind };
-    };
+    const film = (s: GameSpot) => this.spotShot(op, which, s);
     const news = which === MAIN ? this.news : undefined;
     const holds = which === MAIN && camera?.holds;
     if (news) {
@@ -1072,7 +1256,7 @@ export class Director {
       const shot = wide();
       if (shot) return shot;
     }
-    const taken = this.busyElsewhere(which);
+    const taken = this.takenFrom(which);
     const ranked = game.spots
       .filter((s) => s.subjects.every((id) => !taken.includes(id) && this.mayFilm(which, people[id])))
       .map((s) => ({ s, worth: s.score - (s.kind === op.shot?.story ? 14 : 0) + 16 * Math.max(...s.subjects.map((id) => this.unseen(id))) + (people[s.subjects[0]].player ? 8 : 0) + random() * 10 }))
@@ -1437,4 +1621,5 @@ const PUT_ON: Record<Slot, string> = {
   hat: 'put it on', top: 'put it on', legs: 'put them on', feet: 'put them on', back: 'put it on', held: 'is keeping it to hand',
 };
 
+const names = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]);
 const sentence = (p: Person) => `${p.name} ${p.doing}`;

@@ -3,7 +3,7 @@ import type { GameBoard } from '../../../shared';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between } from '../../sim/rng';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
+import { lineFor, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Player } from '../game';
 import { baseOf, blocksNear, COVERS, fieldFor, inTheWay, isFree, PARK, TALL, TEAMS, teamsFor, waitingAt, wayFromGate, type Block, type Cover } from './field';
 
 /**
@@ -147,6 +147,17 @@ export class Paintball implements Game {
   }
 
   get left() { return this.alive.length; }
+
+  /** Two teams are left, and one of them is down to its last player. That one comes first, then the nearest of the others. */
+  get climax(): Climax | null {
+    if (this.part !== 'fight' || this.winner !== null) return null;
+    const teams = this.teams.filter((t) => t.left > 0);
+    if (teams.length !== 2 || Math.min(...teams.map((t) => t.left)) > 1) return null;
+    const last = teams.sort((a, b) => a.left - b.left)[0].players.find((f) => f.alive);
+    if (!last) return null;
+    const away = (f: Fighter) => Math.hypot(f.x - last.x, f.z - last.z) - (f.foe === last ? 8 : 0);
+    return { ids: [last, ...this.alive.filter((f) => f.team !== last.team).sort((a, b) => away(a) - away(b)).slice(0, 2)].map((f) => f.c.id), within: 1 };
+  }
 
   // --- Teams --------------------------------------------------------------
 

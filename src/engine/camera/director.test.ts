@@ -127,7 +127,7 @@ it('films the town race from the start line to the winner, and always sees whom 
     expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
   }
   for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
-  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'game-sprint']) expect(kinds).toContain(kind);
+  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'ending']) expect(kinds).toContain(kind);
 });
 
 it('films paintball from the paint can to the winner, who can be seen when their name is up', () => {

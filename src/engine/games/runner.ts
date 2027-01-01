@@ -406,7 +406,7 @@ export class Games {
     if (stage === 'closed') return null;
     return {
       id: rules!.id, stage, part: game?.part ?? '', partAt: game?.partAt ?? this.stageAt,
-      entered: game ? this.entered : this.open!.joined.size, left: game?.left ?? 0, spots: game?.spots ?? [], facts: game?.facts() ?? null,
+      entered: game ? this.entered : this.open!.joined.size, left: game?.left ?? 0, spots: game?.spots ?? [], climax: (stage === 'playing' && game?.climax) || null, facts: game?.facts() ?? null,
     };
   }
 

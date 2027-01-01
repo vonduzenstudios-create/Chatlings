@@ -391,7 +391,7 @@ export class LocalFeed implements TownFeed {
   /** Changes with whatever has to be on screen at once: a blow and the health it costs, a dog that barks, or the next part of a game. */
   urgentKey(): string {
     const { game } = this.sim.games;
-    return `${game?.part}${game?.partAt}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.wilds.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}${b.mobs?.move?.at}${b.mobs?.move?.done}${b.mobs?.sides.map((s) => s.now)}`).join();
+    return `${game?.part}${game?.partAt}${!!game?.climax}${game?.result ? 'over' : ''}` + this.sim.sea.urgentKey() + this.sim.scrapyard.dog.mood + this.sim.wilds.stir + this.sim.clinic.stretchers.map((s) => `${s.id}${s.at?.x}${s.liftsAt}`).join() + this.sim.brawls.active.map((b) => `${b.id}${b.phase}${b.fighters.map((f) => Math.round(f.health))}${b.mobs?.move?.at}${b.mobs?.move?.done}${b.mobs?.sides.map((s) => s.now)}`).join();
   }
 
   takeMoments() { return this.sim.takeMoments(); }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { PLACE_NAMES, type Vec3 } from '../../../shared';
-import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
+import { DECK, HALF, inWorld, onCourse, SEA, SLOPE, slopeY, STRETCHES, TOP, type GauntletFacts } from '../../games/gauntlet/course';
 import { MIDDLE, STAND } from '../../games/gauntlet/fortress';
-import type { GameStatus } from '../../games/game';
-import type { Rig, Surroundings } from '../rigs';
+import type { Climax, GameStatus } from '../../games/game';
+import { latest, type Rig, type Surroundings } from '../rigs';
 import { Dolly, Level } from '../steady';
 import type { GameCamera, GamePart, GameWide } from './index';
 
@@ -94,6 +94,28 @@ function fromFoot(s: Surroundings, id: number, wide: number): Rig {
   return watch(s, id, at(SLOPE.from - 6.5, clamp(u + side * 5, -HALF, HALF), DECK + 4.6), wide, { up: 0.7, drift: side * 0.15 });
 }
 
+/** Seconds after the bell that the picture of the finish stays, before it goes to the face of whoever rang it. */
+const FINISHES = 2.4;
+
+/**
+ * Up beside the bell, a little further out than whoever is in front, looking down the slope and across it: the others who are close
+ * are behind them in the picture, and when they make it they run right past the camera to the bell.
+ */
+function atTheBell(c: Climax, g: GameStatus, s: Surroundings): Rig {
+  const firstOf = () => { const p = s.people[latest(g, s).climax?.ids[0] ?? c.ids[0]]; return onCourse(p.x, p.z); };
+  const from = firstOf(), side = from.u > 0 ? 1 : -1, along = new Dolly(from.s, 0.9), across = new Dolly(from.u, 1.2, 99), beside = new Dolly(from.u, 2.6, 99);
+  return {
+    move(t, dt, out) {
+      const now = firstOf(), near = clamp(along.to(now.s, dt), SLOPE.to - 11, SLOPE.to + 2), u = across.to(now.u, dt), k = ease((near - SLOPE.to + 11) / 13);
+      set(out.eye, at(SLOPE.to + 6.5, beside.to(now.u, dt) + side * (7.5 - Math.min(0.8, t * 0.06)), TOP + 3.6));
+      // A little towards the bell, and more so the closer they are to it.
+      const look = near + 0.6 + k;
+      set(out.at, at(look, u * (1 - 0.12 * k), slopeY(look) + 1 + k * 0.4));
+      out.fov = 52 + 6 * k;
+    },
+  };
+}
+
 export const GAUNTLET_CAMERA: GameCamera = {
   meets: { eye: at(4, 9, 7.6), at: at(-9, 2, 1), place: PLACE },
   // Over the sea in the west, until all of the fortress is in the picture, with the octopus asleep on it.
@@ -108,7 +130,7 @@ export const GAUNTLET_CAMERA: GameCamera = {
     if (g.part === 'wake' || g.part === 'ready' || g.part === 'away') return g.part;
     // Whatever else is going on, everybody sees the bell being rung.
     const { wonAt } = factsOf(g);
-    return wonAt !== null && time < wonAt + 4.5 ? 'bell' : null;
+    return wonAt !== null && time > wonAt + FINISHES && time < wonAt + FINISHES + 3.4 ? 'bell' : null;
   },
 
   part(part, g, s): GamePart {
@@ -165,6 +187,16 @@ export const GAUNTLET_CAMERA: GameCamera = {
       caption: (now) => { const f = factsOf(now); return f.wonAt !== null ? 'Somebody has rung the bell' : `${people(now.left)} on the course, the first of them ${Math.max(1, Math.round(100 - f.lead))} m from the bell`; },
     };
   },
+
+  // Somebody is on the last metres. Most of them slip, so it says how far they still have to go.
+  climax: (c, g, s) => ({
+    place: PLACE, rig: atTheBell(c, g, s),
+    caption: (now) => {
+      const { wonAt } = factsOf(now), first = now.climax?.ids[0], p = s.people[first ?? c.ids[0]], left = Math.max(1, Math.round(100 - onCourse(p.x, p.z).s));
+      return wonAt !== null ? `${s.people[factsOf(now).front[0]].name} rang the bell` : first === undefined ? `So close, ${p.name}` : `${p.name} is ${left} ${left === 1 ? 'metre' : 'metres'} from the bell`;
+    },
+    title: (now) => (factsOf(now).wonAt !== null ? { text: 'Ding!', note: `${s.people[factsOf(now).front[0]].name} is at the top` } : null),
+  }),
 
   spot(spot, _g, s) {
     const [id, second] = spot.subjects, p = s.people[id], here = onCourse(p.x, p.z), onSlope = here.s > SLOPE.from;

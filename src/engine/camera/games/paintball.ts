@@ -4,7 +4,7 @@ import { baseOf, inTheWay, isFree, PARK, TALL, TEAMS } from '../../games/paintba
 import type { PaintballFacts } from '../../games/paintball/paintball';
 import { STRETCHES } from '../../sim/places/splatter';
 import { clearView } from '../../sim/world';
-import { seesAll, Tracker, type Rig, type Surroundings } from '../rigs';
+import { everyone, latest, seesAll, Tracker, type Rig, type Surroundings } from '../rigs';
 import { Level } from '../steady';
 import type { GameCamera } from './index';
 
@@ -241,6 +241,17 @@ export const PAINTBALL_CAMERA: GameCamera = {
       caption: (now) => {
         const { teams } = factsOf(now), still = teams.flatMap((left, i) => (left ? [`${TEAMS[i].name} ${left}`] : []));
         return still.length > 1 ? `Still in it: ${still.join(', ')}` : `The ${TEAMS[teams.findIndex((n) => n > 0)]?.name} team wins`;
+      },
+    };
+  },
+
+  // The one who is left of a team, and those who are after them. From high enough to see over whatever they hide behind.
+  climax(c, g, s) {
+    const rig = everyone(s, () => latest(g, s).climax?.ids ?? [], { lowest: 0.62 });
+    return rig && {
+      place, rig, caption: (now) => {
+        const out = rig.shows().find((id) => s.people[id].pose !== 'stand' && !now.climax?.ids.includes(id));
+        return now.spots.find((o) => o.kind === 'showdown' || (o.kind === 'last' && o.subjects[0] === (now.climax ?? c).ids[0]))?.caption ?? (out === undefined ? 'It is down to this' : `${s.people[out].name} is out, and that decides it`);
       },
     };
   },

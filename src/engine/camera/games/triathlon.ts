@@ -162,6 +162,11 @@ export const TRIATHLON_CAMERA: GameCamera = {
     return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48 }) };
   },
 
+  climax(c, g, s) {
+    const own = RACE_CAMERA.climax!(c, asRace(g), s)!;
+    return { ...own, place: PLACE_NAMES.track, caption: (now) => own.caption(asRace(now)) };
+  },
+
   spot(spot, g, s) {
     const [id] = spot.subjects, first = () => factsOf(latest(g, s)).front[0], side = s.random() < 0.5 ? -1 : 1, p = s.people[id];
     if (['run', 'hurdle', 'train', 'sprint', 'line', 'tumble', 'stitch'].includes(spot.kind) || factsOf(g).lead > FROM.track && !p.bike) return RACE_CAMERA.spot!(spot, asRace(g), s);

@@ -186,6 +186,14 @@ export const RACE_CAMERA: GameCamera = {
     };
   },
 
+  climax(c, _g, s) {
+    const caption = (now: GameStatus) => {
+      const { front: [first], lead, wonAt } = factsOf(now), { name } = s.people[first], left = Math.round(LAP - lead);
+      return wonAt !== null ? `${name} is first over the line` : left > 1 ? `${name} is in front, with ${left} metres to go` : `${name} is nearly there`;
+    };
+    return { place, caption, rig: atTheLine(s, c.ids[0]) };
+  },
+
   spot(spot, g, s) {
     const [id] = spot.subjects, side = s.random() < 0.5 ? -1 : 1, p = s.people[id];
     if (!trackAt(p.x, p.z)) return null;

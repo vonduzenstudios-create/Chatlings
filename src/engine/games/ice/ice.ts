@@ -2,7 +2,7 @@ import { PLACE_NAMES, type GameBoard } from '../../../shared';
 import type { Point } from '../../brawl/ground';
 import { between, pick } from '../../sim/rng';
 import { CROWN } from '../../sim/crown';
-import { lineFor, type Dress, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, type Dress, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { BOLT_SPEED, CRACKS_FOR, edgeOf, GIVES_WAY, holeAt, ICE_TOP, iceField, type IceFacts, type IceField } from './field';
 
 /**
@@ -178,6 +178,17 @@ export class ThinIce implements Game {
   }
 
   get left() { return this.dry.length; }
+
+  /** The last six, or more of them if nearly all stand on ice that will be gone in a moment: the very last ones often go within three seconds. */
+  get climax(): Climax | null {
+    const { dry, host: { time } } = this;
+    if (this.part === 'bolt' || this.result || time < this.goesAt || dry.length > 24) return null;
+    const safe = dry.filter((s) => s.floe >= 0 && this.lastsFor(s.floe) > 7).length;
+    return dry.length <= 6 || safe <= 4 ? { ids: dry.map((s) => s.p.c.id), within: dry.length <= 2 ? 1 : 3 } : null;
+  }
+
+  /** Seconds until a floe is gone, as far as anybody can know. */
+  private lastsFor(i: number) { return this.going(i) ? this.breaksAt[i] - this.host.time : this.dooms[i] ? GIVES_WAY + this.health[i] / this.dooms[i] : Infinity; }
 
   add(p: Player) {
     const { host } = this, { random } = host;
@@ -755,7 +766,7 @@ export class ThinIce implements Game {
     const on = new Map<number, Skater[]>();
     for (const s of dry) if (s.floe >= 0 && s.mode !== 'cling' && s.mode !== 'haul') on.set(s.floe, [...(on.get(s.floe) ?? []), s]);
     for (const [i, who] of on) {
-      const goesIn = this.going(i) ? this.breaksAt[i] - time : this.dooms[i] ? GIVES_WAY + this.health[i] / this.dooms[i] : Infinity;
+      const goesIn = this.lastsFor(i);
       if (goesIn < 0.4 || goesIn > 9) continue;
       const star = who.find((s) => s.p.c.userId) ?? who[0], { name } = star.p.c;
       const others = who.length - 1;

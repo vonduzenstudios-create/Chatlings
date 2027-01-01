@@ -65,6 +65,9 @@ export const HIDE_CAMERA: GameCamera = {
     };
   },
 
+  // The last two hide at different ends of the town.
+  apart: true,
+
   spot(spot, _g, s) {
     const [first, second] = spot.subjects.map((id) => s.people[id]);
     if (spot.kind === 'chase') return chase(s, first.id);

@@ -5,7 +5,7 @@ import { PLACE_NAMES } from '../../../shared/layout';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
 import { turnTo } from '../../sim/turn';
-import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
+import { lineFor, type Climax, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 
 /**
  * The town race: one lap of the running track, past every side of the town, over the hurdles and over whoever didn't clear them.
@@ -134,6 +134,14 @@ export class Race implements Game {
   }
 
   get left() { return this.runners.length - this.home.length; }
+
+  /** The home straight, from when whoever leads comes onto it until the medals are decided. */
+  get climax(): Climax | null {
+    if (this.part !== 'race' || this.result) return null;
+    const [a, ...rest] = this.order.filter((r) => r.place === null), toGo = LAP - (a?.s ?? 0), close = a ? [a, ...rest.slice(0, 3).filter((r) => a.s - r.s < 12)] : [];
+    if (this.wonAt !== null) return { ids: [this.home[0], ...close].map((r) => r.c.id), within: 0 };
+    return toGo < HOME_STRAIGHT ? { ids: close.map((r) => r.c.id), within: toGo / PACE[1] } : null;
+  }
 
   // --- The race -----------------------------------------------------------
 
