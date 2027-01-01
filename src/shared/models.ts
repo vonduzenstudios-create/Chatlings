@@ -1,5 +1,5 @@
 import type { FightClip } from './fighting';
-import type { Camera, Object3D, Vector3, WebGLRenderer } from 'three';
+import type { Camera, Object3D, Texture, Vector3, WebGLRenderer } from 'three';
 import type { Gear, ItemId } from './items';
 import type { Vec3 } from './layout';
 import type { MobKind } from './mobs';
@@ -47,9 +47,22 @@ export interface FieldClimate {
   wind: number;
 }
 
+/** Where leaves fall, petals drift and fireflies dance: near the plants they come from. */
+export interface Drift {
+  /** A small map of the land round the place that `look` was last called for, from 0 to 1. Red is leaves, green petals and blue fireflies. */
+  readonly map: Texture;
+  /** x and z of the corner of the map, and how many metres it is across. */
+  readonly area: Vector3;
+  /** Whether there are any leaves, petals and fireflies on the map at all. */
+  readonly any: readonly [leaves: boolean, petals: boolean, fireflies: boolean];
+  /** Draws the map for this place. It reaches at least 28 m each way. */
+  look(x: number, z: number): void;
+}
+
 /** Draws everything that is not a person: buildings, trees, props and vehicles. */
 export interface Field {
   readonly object: Object3D;
+  readonly drift: Drift;
   add(model: string, at: PlaceOptions): number;
   move(handle: number, at: PlaceOptions): void;
   remove(handle: number): void;
