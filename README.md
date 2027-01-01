@@ -209,6 +209,10 @@ Everything a character gets done gives experience, and experience gives them the
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
 
+## Name tags
+
+A name tag is a level in a white circle over the left end of a white label (`src/ui/panels/nameTags.ts`, `levelBadge.ts`). Players have a bold name on white, residents a thinner one on grey. The ring around the circle shows a faith: `NameTag.faith` and `BrawlFighter.faith` are written on the badge as `data-faith`, and a rule in `styles.css` gives each of them its `--ring`, which takes any CSS background. Without a faith the ring is grey. The ring is 6 pixels wide, so bold colors and coarse patterns show, and fine ones don't.
+
 ## News ticker
 
 `src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every five seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
