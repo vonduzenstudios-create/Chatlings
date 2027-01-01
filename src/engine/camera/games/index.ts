@@ -48,6 +48,8 @@ export interface GameCamera {
    * Leaving this out, or null, puts all of them in one picture, wherever they are.
    */
   climax?(c: Climax, g: GameStatus, s: Surroundings): GamePart | null;
+  /** How steeply the picture of the last ones has to look down on them, in radians, where a fence or the like stands about. */
+  lowest?: number;
   /** Whoever is left at the end is too far from the others, or too well hidden, for one picture. So it goes to whoever of them is in most danger. */
   apart?: boolean;
   /** A shot made for this spot. Null, or leaving this out, films it like anybody in town. */

@@ -128,6 +128,8 @@ const LAND = OPENS - 3.6;
 const place = PLACE_NAMES.station;
 
 export const BULLS_CAMERA: GameCamera = {
+  // Over the fence of the Bullring, which they jump behind.
+  lowest: 0.5,
   meets: { eye: at(PEN.gate + 17, 2.2, 3.4), at: at(PEN.gate, 0, 1.3), place },
   // Up the lane to the ring where it is going to end, and the giant on its gate.
   invites: (seconds) => glide({ eye: RING_AT(-45, 15, -30), at: RING_AT(-73, 14, -86) }, { eye: RING_AT(-58, 9, -52), at: RING_AT(-73, 17, -86) }, 50, seconds + 1),

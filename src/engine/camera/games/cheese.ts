@@ -243,7 +243,7 @@ export const NEXT: [until: number, chances: Partial<Record<WideShot, number>>][]
 let lastWide: WideShot | null = null;
 
 /** The trap part of the show: from so long after the win, for so long. */
-const TRAP_SHOT = { from: 0.75, until: SNAP.after + 2.3 };
+const TRAP_SHOT = { from: 2.1, until: SNAP.after + 2.3 };
 
 const players = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'runner' : 'runners'}`;
 

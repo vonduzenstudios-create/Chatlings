@@ -542,7 +542,7 @@ export class Director {
 
   /** All of them in one picture, as long as they are close enough to each other for that. */
   private together(ids: number[]): Shot | null {
-    const { people } = this.feed, rig = everyone(this.around, () => this.ending?.ids ?? []);
+    const { people } = this.feed, rig = everyone(this.around, () => this.ending?.ids ?? [], { lowest: this.camera?.lowest });
     if (!rig) return null;
     const first = people[ids[0]];
     const caption = () => {

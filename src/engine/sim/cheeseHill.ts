@@ -112,7 +112,7 @@ export const TIER = { deep: (BOWL.outer - 1 - BOWL.inner) / BOWL.rows, rise: 0.6
 export const TRAP_AT = byHill(207.5, 0);
 export const TRAP = { lean: 0.42, hinge: 12.4, out: 0.9, thick: 1.4 } as const;
 /** The trap goes off so many seconds after the first is home. Its bar takes `down` to land, and is wound up again in `up` once everybody has gone. */
-export const SNAP = { after: 1.5, down: 0.17, up: 9 } as const;
+export const SNAP = { after: 2.9, down: 0.17, up: 9 } as const;
 /** The benches on the upper ledge: the middle of each, and how far from the middle of the run. */
 export const BENCHES = { at: [66, 74, 82], u: 16.4 } as const;
 /** Where arches of rock span the run, and how much room there is under them: to either side, and up to the top. */
