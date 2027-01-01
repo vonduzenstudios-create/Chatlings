@@ -56,7 +56,7 @@ import { Forge } from './smithing';
 import { BRIDGE } from './sites';
 import { squeezeIn, Standing, type Place } from './standing';
 import { Stands } from './stands';
-import { Ticker } from './ticker';
+import { Ticker, type NewLine } from './ticker';
 import { settlementOfDoor } from './country';
 import { countryName } from './landscapes';
 import { villages } from './places/settlements';
@@ -242,7 +242,7 @@ export class Sim {
       send: (c, node, way, hurry) => this.send(c, node, way, hurry),
       stride: (c, dt) => this.stride(c, dt),
       resume: (c) => this.resumeLife(c),
-      announce: (event, text, kind) => this.announce(event, text, kind),
+      announce: (event, text, kind) => this.announce(event, text, { kind, during: event }),
       emit: (priority, kind, who, text, extra) => this.emit(priority, kind, who, text, extra),
       moment: (m) => this.moment(m),
       award: (c, place, entered, event) => this.award(c, place, bracketsFor(entered), event, LEGENDARY_CHANCE),
@@ -430,7 +430,7 @@ export class Sim {
       freeUp: (c) => this.freeUp(c),
       resume: (c) => this.resumeLife(c),
       revive: (dead) => this.revive(dead),
-      announce: (event, text, start) => this.announce(event, text, start ? 'event-start' : undefined),
+      announce: (event, text, start) => this.announce(event, text, { kind: start ? 'event-start' : undefined, during: event }),
       finish: (def, result) => this.finishGame(def, result),
     });
     this.clinic = new Clinic({
@@ -1105,7 +1105,7 @@ export class Sim {
     this.outcome.together = together;
     if (lost) {
       // Nobody did well enough for a medal, but nobody goes home with nothing.
-      this.announce(name, `is over. The town ${won}`, 'event-end');
+      this.announce(name, `is over. The town ${won}`, { kind: 'event-end' });
       this.payOut(prize ?? name.toLowerCase(), inOrder, { placed: 0 });
       return;
     }
@@ -1847,7 +1847,8 @@ export class Sim {
     if (activityOf(gathering ?? null) === 'chop') this.woodland.regrowElder(this.time);
     if (gathering) {
       const { def, joined } = gathering;
-      this.announce(def.name, `starts in ${def.gathers} seconds. Type ${def.command} to join in`);
+      // Without saying how soon: it takes a while to cross the screen. The events list has the countdown.
+      this.announce(def.name, `starts soon. Type ${def.command} to join in`, { during: def.name, until: gathering.start - CROSSING });
       if (def.kind === 'arena') {
         if (def.venue === 'royale') this.clearIsland(false);
         this.arena.openEntries(gathering);
@@ -1877,10 +1878,11 @@ export class Sim {
         started.end = this.time;
       }
     } else if (started) {
-      this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, 'event-start');
+      this.announce(started.def.name, `has started. Type ${started.def.command} to join in`, { kind: 'event-start', during: started.def.name, until: started.end - CROSSING });
       for (const c of this.characters) if (this.isTakingPart(c)) c.cheerUntil = this.time + 4;
     }
     if (started) this.outcome = { event: started.def.name, medals: [], brackets: [], at: -Infinity };
+    if (ended) this.ticker.over(ended.def.name);
     if (ended?.def.kind === 'contest') this.endContest(ended, ended.def);
   }
 
@@ -2072,6 +2074,7 @@ export class Sim {
     else if (live) live.end = this.time;
     if (live) return;
     this.schedule.drop();
+    this.ticker.over(open.def.name);
     this.announce(open.def.name, 'is called off');
   }
 
@@ -2098,8 +2101,8 @@ export class Sim {
   /** Be told about everything that happens. */
   onEvent(listener: (e: GameEvent) => void) { this.listeners.push(listener); }
 
-  private announce(event: string, text: string, kind?: GameEvent['kind']) {
-    this.ticker.push({ priority: PRIORITY.event, names: [event], text }, this.time);
+  private announce(event: string, text: string, { kind, ...line }: { kind?: GameEvent['kind'] } & Pick<NewLine, 'until' | 'during'> = {}) {
+    this.ticker.push({ priority: PRIORITY.event, names: [event], text, ...line }, this.time);
     if (kind) this.tell({ at: this.time, kind, who: [], text: `${event} ${text}`, place: '', priority: PRIORITY.event });
   }
 
@@ -2107,13 +2110,20 @@ export class Sim {
 
   /** Record something that happened: on the ticker, in diaries, and to anyone listening. */
   private emit(priority: number, kind: GameEvent['kind'], who: Character[], text: string, { plural, ...extra }: Pick<GameEvent, 'group' | 'skill' | 'level' | 'item'> & { plural?: string } = {}) {
-    this.ticker.push({ priority, names: who.map((c) => c.name), text, plural, group: extra.group }, this.time);
+    this.ticker.push({ priority: this.newsworth(priority, kind, who), names: who.map((c) => c.name), text, plural, group: extra.group }, this.time);
     this.tell({ at: this.time, kind, who: who.map(personRef), text, place: this.placeOf(who[0]), priority, ...extra });
     if (who.length === 2) {
       const what = kind === 'friends' ? 'became friends with' : 'became rivals with';
       this.note(who[0], `${what} ${who[1].name}`);
       this.note(who[1], `${what} ${who[0].name}`);
     } else this.note(who[0], text, MINOR.has(kind));
+  }
+
+  /** There is only room for one line every few seconds, so players come before residents, and what they achieve before what they do all day. */
+  private newsworth(priority: number, kind: GameEvent['kind'], who: Character[]): number {
+    if (priority <= PRIORITY.big) return priority;
+    if (!who.some((c) => c.userId)) return PRIORITY.filler;
+    return priority === PRIORITY.progress && MINOR.has(kind) ? PRIORITY.everyday : priority;
   }
 
   private note(c: Character, text: string, minor = false) {
@@ -2503,6 +2513,8 @@ const isErrand = (a: Activity) => a === 'bank' || a === 'eat' || a === 'shop' ||
 const hasSupplies = (c: Character) => !!c.materials.stone || !!c.materials['pine-log'] || !!c.materials['birch-log'];
 
 /** Everyday things, the first to be forgotten in a diary. */
+/** Seconds that a line on the ticker takes from one side of the screen to the other. */
+const CROSSING = 20;
 const MINOR = new Set<GameEvent['kind']>(['catch', 'dig', 'timber', 'bank', 'dish', 'meal', 'pack', 'deliver', 'run', 'forge', 'shop', 'ride', 'skate']);
 
 /** How much people like each ride. */
