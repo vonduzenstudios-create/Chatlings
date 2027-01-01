@@ -7,9 +7,9 @@ import { APRON, COAST, DECK, FROM, HEAP, JOINS, KICKER, PENNY, RIDE, STAND, TAIL
 import { sheet } from '../../sim/atlas';
 import { GO } from '../../games/triathlon/triathlon';
 import { fly } from '../aerials';
-import { aboveGround, type Rig, type Surroundings } from '../rigs';
+import { aboveGround, latest, type Rig, type Surroundings } from '../rigs';
+import { Dolly, Level, overHeads } from '../steady';
 import type { GameCamera } from './index';
-import { overHeads } from './cheese';
 import { RACE_CAMERA } from './race';
 
 /**
@@ -29,21 +29,24 @@ const W = sheet('whalebay').at, WHALE = W(-61, 0, 107);
 /** Where people are when they swim, seen from their feet: their heads are out of the water. */
 const chest = (y: number) => (y < -1 ? 0.1 : y + 1.1);
 
-/** Goes along with somebody at the same distance: so many metres ahead of them, to their left, and up. They stay out of the middle a little when `look` is ahead. */
-function chase(s: Surroundings, id: number, o: { far: number; side: number; up: number; fov: number; look?: number; drift?: number; soft?: number; clear?: boolean }): Rig {
-  const p = s.people[id], at = new THREE.Vector3(p.x, chest(p.y), p.z), soft = o.soft ?? 0.22;
-  const rise = overHeads(s);
+/**
+ * Goes along with somebody: so many metres ahead of them, to their left, and up. They stay out of the middle a little when `look` is ahead.
+ * From ahead it keeps further off for as long as that gets whoever is `first` into the picture too.
+ */
+function chase(s: Surroundings, id: number, o: { far: number; side: number; up: number; fov: number; look?: number; drift?: number; clear?: boolean; first?: () => number }): Rig {
+  const p = s.people[id], x = new Dolly(p.x, 0.6, 14), y = new Level(chest(p.y)), z = new Dolly(p.z, 0.6, 14);
+  const rise = overHeads(s.people, { within: 2.6, from: 1, most: 3 });
   let yaw = p.yaw;
+  const gap = () => { const now = s.people[id], f = o.first && s.people[o.first()]; const by = f ? Math.max(0, (f.x - now.x) * Math.sin(yaw) + (f.z - now.z) * Math.cos(yaw)) : 0; return by * ease((21 - by) / 7); };
+  const room = new Level(Math.max(0, o.far > 0 ? gap() + 5.5 - o.far : 0), 1.6);
   return {
     move(t, dt, out) {
-      const now = s.people[id], k = Math.hypot(now.x - at.x, now.z - at.z) > 14 ? 1 : softly(dt, soft);
-      at.x += (now.x - at.x) * k;
-      at.z += (now.z - at.z) * k;
-      at.y += (chest(now.y) - at.y) * softly(dt, 0.25);
+      const now = s.people[id], at = { x: x.to(now.x, dt), y: y.to(chest(now.y), dt), z: z.to(now.z, dt) };
       // Only while they are on the move: whoever falls or looks for something turns this way and that.
-      if (now.speed > 1) yaw += Math.atan2(Math.sin(now.yaw - yaw), Math.cos(now.yaw - yaw)) * softly(dt, 0.7);
-      const f = o.far + (o.drift ?? 0) * t, sin = Math.sin(yaw), cos = Math.cos(yaw), look = o.look ?? 0;
-      out.eye.set(at.x + sin * f + cos * o.side, Math.max(at.y - 1.1, -0.45) + o.up, at.z + cos * f - sin * o.side);
+      if (now.speed > 1) yaw += Math.atan2(Math.sin(now.yaw - yaw), Math.cos(now.yaw - yaw)) * softly(dt, 1.1);
+      const more = room.to(o.far > 0 ? Math.max(0, gap() + 5.5 - o.far) : 0, dt);
+      const f = o.far + more + (o.drift ?? 0) * t, sin = Math.sin(yaw), cos = Math.cos(yaw), look = (o.look ?? 0) + more * 0.45;
+      out.eye.set(at.x + sin * f + cos * o.side, Math.max(at.y - 1.1, -0.45) + o.up + more * 0.15, at.z + cos * f - sin * o.side);
       aboveGround(out.eye, 0.5);
       out.eye.y = Math.max(out.eye.y, 0.25);
       if (out.eye.z > DECK.z0 && out.eye.z < DECK.z1 && out.eye.x > DECK.x0 && out.eye.x < DECK.x1) out.eye.y = Math.max(out.eye.y, DECK.y + 0.8);
@@ -58,11 +61,11 @@ function chase(s: Surroundings, id: number, o: { far: number; side: number; up: 
 
 /** From one fixed place, turning after somebody. */
 function post(s: Surroundings, id: number, eye: Vec3, o: { fov: number; up?: number; toward?: Vec3; share?: number; to?: Vec3; seconds?: number; near?: number }): Rig {
-  const p = s.people[id], at = new THREE.Vector3(p.x, chest(p.y), p.z);
+  const p = s.people[id], at = new THREE.Vector3(), x = new Dolly(p.x, 0.45), y = new Level(chest(p.y) + (o.up ?? 0), 0.7), z = new Dolly(p.z, 0.45);
   return {
     move(t, dt, out) {
-      const now = s.people[id], k = softly(dt, 0.22), share = o.share ?? 0, by = o.toward ?? eye, go = o.to ? ease(t / (o.seconds ?? 5)) : 0;
-      at.set(at.x + (now.x - at.x) * k, at.y + (chest(now.y) + (o.up ?? 0) - at.y) * k, at.z + (now.z - at.z) * k);
+      const now = s.people[id], share = o.share ?? 0, by = o.toward ?? eye, go = o.to ? ease(t / (o.seconds ?? 5)) : 0;
+      at.set(x.to(now.x, dt), y.to(chest(now.y) + (o.up ?? 0), dt), z.to(now.z, dt));
       set(out.eye, o.to ? { x: mix(eye.x, o.to.x, go), y: mix(eye.y, o.to.y, go), z: mix(eye.z, o.to.z, go) } : eye);
       out.at.set(mix(at.x, by.x, share), mix(at.y, by.y, share), mix(at.z, by.z, share));
       // As close as it takes to keep that many metres to either side of them in the picture.
@@ -156,20 +159,22 @@ export const TRIATHLON_CAMERA: GameCamera = {
       place, seconds, tagRange: 45, caption,
       rig: { move(t, _dt, out) { out.eye.set(WHALE.x - 40 + t * 0.5, 9 - t * 0.35, WHALE.z - 24 - t * 0.9); out.at.set(WHALE.x - 19, 0.2, WHALE.z - 41); out.fov = 50; } },
     };
-    return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52, soft: 0.5 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48, soft: 0.5 }) };
+    return { place: COAST, seconds, tagRange: 55, caption, rig: s.random() < 0.5 ? chase(s, id, { far: -15, side: 2.5, up: 6.5, look: 9, fov: 52 }) : chase(s, id, { far: 13, side: 3, up: 4.6, look: -5, fov: 48 }) };
   },
 
   spot(spot, g, s) {
-    const [id] = spot.subjects, side = s.random() < 0.5 ? -1 : 1, p = s.people[id];
+    const [id] = spot.subjects, first = () => factsOf(latest(g, s)).front[0], side = s.random() < 0.5 ? -1 : 1, p = s.people[id];
     if (['run', 'hurdle', 'train', 'sprint', 'line', 'tumble', 'stitch'].includes(spot.kind) || factsOf(g).lead > FROM.track && !p.bike) return RACE_CAMERA.spot!(spot, asRace(g), s);
-    const swims = p.y < -1, racing = p.pose === 'run' && p.z < 45;
+    const swims = p.y < -1, racing = p.pose === 'run' && p.z < 45, { x, z } = s.people[first()];
+    // With so many ahead of them, from behind, and over them at the others.
+    const ahead = (x - p.x) * Math.sin(p.yaw) + (z - p.z) * Math.cos(p.yaw), led = ahead > 13 && ahead < 45;
     switch (spot.kind) {
       case 'tail':
         // Across the water, with the flukes against the sky.
         return post(s, id, { x: TAIL.x - 13, y: 1.5, z: TAIL.z + side * 7 }, { fov: 58, toward: { x: TAIL.x + 3, y: 4.5, z: TAIL.z }, share: 0.5 });
       case 'racks': case 'lost':
         if (swims || p.z > DECK.z1) return post(s, id, W(-76.5, 2.3, 77.4), { fov: 50 });
-        return chase(s, id, { far: 4.2, side: side * 0.9, up: 1.9, fov: 52, look: -0.8, clear: true });
+        return chase(s, id, { far: 6.5, side: side * 1.2, up: 2.8, fov: 54, look: -0.8, clear: true });
       case 'jump': {
         // From right beside the lane, with the big wheel behind them.
         const lip = RIDE.at(KICKER.to);
@@ -178,11 +183,11 @@ export const TRIATHLON_CAMERA: GameCamera = {
           : post(s, id, { x: lip.x + 14.5, y: 1.4, z: lip.z + 2.6 }, { fov: 46, toward: { x: lip.x + 3, y: 3, z: lip.z }, share: 0.3, near: 4 });
       }
       case 'heap': return post(s, id, { x: -125.6, y: 3, z: 37.6 }, { fov: 52, toward: { x: HEAP.x, y: 2, z: HEAP.z }, share: 0.25, near: 3.6, to: { x: -124.4, y: 2.2, z: 40.4 }, seconds: 4 });
-      case 'crash': case 'mend': return chase(s, id, { far: 5.4, side: side * 2.4, up: 1.7, fov: 50, clear: true });
+      case 'crash': case 'mend': return chase(s, id, { far: 7.5, side: side * 3.2, up: 2.6, fov: 52 });
       default:
-        if (swims) return s.random() < 0.7 ? chase(s, id, { far: 5.5, side: side * 3, up: 1.1, fov: 44, look: -1 }) : chase(s, id, { far: -5.5, side: side * 1.6, up: 2.3, fov: 50, look: 4 });
-        if (racing) return chase(s, id, { far: 5.4, side: side * 1.6, up: 1.6, fov: 48, look: -1, clear: true });
-        return s.random() < 0.7 ? chase(s, id, { far: 5.6, side: side * 1.7, up: 1.3, fov: 48, look: -1.5, drift: 0.1, clear: true }) : chase(s, id, { far: -5, side: side * 1.6, up: 2, fov: 54, look: 5, clear: true });
+        if (swims) return !led && s.random() < 0.7 ? chase(s, id, { far: 7, side: side * 4, up: 2, fov: 50, look: -1, first }) : chase(s, id, { far: -7.5, side: side * 1.8, up: 3.4, fov: 54, look: 4 });
+        if (racing) return chase(s, id, { far: 8, side: side * 2, up: 2.9, fov: 50, look: -1, first });
+        return !led && s.random() < 0.7 ? chase(s, id, { far: 8, side: side * 2.2, up: 2.7, fov: 50, look: -1.5, drift: 0.1, first }) : chase(s, id, { far: -7.5, side: side * 1.8, up: 3.6, fov: 54, look: 5 });
     }
   },
 };

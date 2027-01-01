@@ -13,14 +13,14 @@ export type TameShot = 'tame-side' | 'tame-face' | 'tame-shoulder';
 
 /** Where the camera is, as seen by the person: metres in front of them, to their side and above their feet. Then how far ahead of them it looks, and how high. */
 const VIEWS: Record<TameShot, { ahead: number; beside: number; up: number; at: number; look: number; fov: number }> = {
-  'tame-side': { ahead: 1, beside: 4.3, up: 1.05, at: 0.75, look: 0.75, fov: 40 },
-  'tame-face': { ahead: 4.6, beside: 1.7, up: 0.95, at: 0.4, look: 0.85, fov: 38 },
-  'tame-shoulder': { ahead: -3.1, beside: 1.3, up: 2, at: 1.6, look: 0.6, fov: 44 },
+  'tame-side': { ahead: 1, beside: 5.6, up: 1.4, at: 0.75, look: 0.75, fov: 42 },
+  'tame-face': { ahead: 5.8, beside: 2.2, up: 1.25, at: 0.4, look: 0.85, fov: 42 },
+  'tame-shoulder': { ahead: -4.2, beside: 1.7, up: 2.4, at: 1.6, look: 0.6, fov: 47 },
 };
 
 /** Null when there is no clear view of them this way. */
 export function tameRig(kind: TameShot, s: Surroundings, id: number): Rig | null {
-  const track = new Tracker(s, [id], 0.35), p = s.people[id], v = VIEWS[kind];
+  const track = new Tracker(s, [id], 0.55), p = s.people[id], v = VIEWS[kind];
   let yaw = p.yaw;
   const eye = new THREE.Vector3(), at = new THREE.Vector3();
   const place = (f: THREE.Vector3, side: number) => {

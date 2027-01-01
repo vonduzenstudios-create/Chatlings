@@ -5,6 +5,7 @@ import type { GameStatus } from '../../games/game';
 import { STEPS, type SkateFacts, READY } from '../../games/skate/skate';
 import { angleOf, clamp, ease, FLAT, floorY, FOAM, HOME_A, LIFT, liftY, outOf, POOL, profile, rideAt, round, TOWER, turnBetween } from '../../skate/pool';
 import type { Rig, Surroundings } from '../rigs';
+import { Mover } from '../steady';
 import type { GameCamera, GamePart } from './index';
 
 /**
@@ -87,12 +88,12 @@ const tilesY = (r: number) => (r <= FLAT ? floorY(r) : floorY(FLAT) + POOL.bend 
 
 /** Somebody in the bowl, filmed from its middle. `ahead` is metres round the pool in front of them, `inside` how much nearer to the middle. */
 function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: number; inside: number; up: number; fov: number; look?: number }): Rig {
-  const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), eye = new THREE.Vector3();
+  const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), eye = new THREE.Vector3(), mover = new Mover(at, 0.28);
   let first = true, way = 0, before = angleOf(p.x, p.z);
   return {
     move(t, dt, out) {
       goal.set(p.x, p.y + 0.9, p.z);
-      at.lerp(goal, at.distanceTo(goal) > 12 ? 1 : softly(dt, 0.07));
+      at.copy(mover.to(goal, dt));
       const a = angleOf(at.x, at.z), r = outOf(at.x, at.z), turn = turnBetween(before, a);
       before = a;
       // On the side that they are going to.
@@ -101,12 +102,12 @@ function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: nu
       goal.set(near.x + dx, 0, near.z + dz);
       const far = outOf(goal.x, goal.z);
       if (far > POOL.r - 2.5) goal.set(POOL.x + (goal.x - POOL.x) * (POOL.r - 2.5) / far, 0, POOL.z + (goal.z - POOL.z) * (POOL.r - 2.5) / far);
-      goal.y = Math.max(profile(Math.min(far, FLAT)).y + (far > FLAT ? 3 : 0.7), at.y * 0.75 + o.up, over() ? 7.4 : 0);
-      if (first || eye.distanceTo(goal) > 14) eye.copy(goal); else eye.lerp(goal, softly(dt, 0.4));
+      goal.y = Math.max(profile(Math.min(far, FLAT)).y + (far > FLAT ? 3 : 0.7), at.y * 0.5 + o.up + 1, over() ? 7.4 : 0);
+      if (first || eye.distanceTo(goal) > 14) eye.copy(goal); else eye.lerp(goal, softly(dt, 0.9));
       first = false;
       // Whoever lands right in front of the camera would fill the picture, or be out of it.
       const close = eye.distanceTo(at);
-      if (close < 5) eye.sub(at).multiplyScalar(5 / Math.max(close, 0.1)).add(at);
+      if (close < 6.5) eye.sub(at).multiplyScalar(6.5 / Math.max(close, 0.1)).add(at);
       eye.y = Math.max(eye.y, tilesY(outOf(eye.x, eye.z)) + 0.6);
       out.eye.copy(eye);
       out.at.copy(at);
@@ -119,15 +120,15 @@ function inside(over: () => boolean, s: Surroundings, id: number, o: { ahead: nu
 /** Is this somebody on a board in the bowl, or on the way down the plughole? Cameras for the street would end up under the floor. */
 export const isInPool = (p: Person) => p.y > 0.5 && outOf(p.x, p.z) < POOL.r + 0.3;
 /** Whoever skates there between events. */
-export const skaterRig = (s: Surroundings, id: number): Rig => inside(() => false, s, id, s.random() < 0.5 ? { ahead: 5, inside: 4.8, up: 1.2, fov: 46 } : { ahead: 2.6, inside: 8, up: 1.6, fov: 44 });
+export const skaterRig = (s: Surroundings, id: number): Rig => inside(() => false, s, id, s.random() < 0.5 ? { ahead: 6.4, inside: 6.6, up: 1.4, fov: 50 } : { ahead: 3.4, inside: 10, up: 1.8, fov: 48 });
 
 /** Stays where it is and turns after somebody. */
 function watch(s: Surroundings, id: number, eye: Vec3, fov: [number, number], o: { drift?: [number, number, number]; softly?: number; seconds?: number } = {}): Rig {
-  const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), [dx, dy, dz] = o.drift ?? [0, 0, 0];
+  const p = s.people[id], at = new THREE.Vector3(p.x, p.y + 0.9, p.z), goal = new THREE.Vector3(), mover = new Mover(at, 2.2 * (o.softly ?? 0.12), 25), [dx, dy, dz] = o.drift ?? [0, 0, 0];
   return {
     move(t, dt, out) {
       goal.set(p.x, p.y + 0.9, p.z);
-      at.lerp(goal, at.distanceTo(goal) > 25 ? 1 : softly(dt, o.softly ?? 0.12));
+      at.copy(mover.to(goal, dt));
       out.eye.set(eye.x + dx * t, eye.y + dy * t, eye.z + dz * t);
       out.at.copy(at);
       out.fov = mix(fov[0], fov[1], ease(t / (o.seconds ?? 4)));
@@ -213,11 +214,11 @@ export const SKATE_CAMERA: GameCamera = {
       };
       case 'jump air': return {
         ...own, subjects: [j.id], caption: () => `${who!.name} goes for ${j.trick}`,
-        rig: watch(s, j.id, round(EAST - 0.36, 32, 13), [46, 34], { drift: [0, 0.25, -0.5], softly: 0.1, seconds: 1.4 }),
+        rig: watch(s, j.id, round(EAST - 0.36, 32, 13), [54, 44], { drift: [0, 0.25, -0.5], softly: 0.1, seconds: 1.4 }),
       };
       case 'jump land': return {
         ...own, subjects: [j.id], caption: () => (j.lands ? `${who!.name} lands ${j.trick}` : `${who!.name} lands on everything except the wheels`), title: () => ({ text: j.lands ? 'Landed!' : 'Ouch!', note: j.trick[0].toUpperCase() + j.trick.slice(1) }),
-        rig: watch(s, j.id, round(EAST - 0.85, 21, 5.4), [36, 24], { drift: [-0.4, 0, 0], softly: 0.14, seconds: 2.6 }),
+        rig: watch(s, j.id, round(EAST - 0.85, 21, 5.4), [44, 32], { drift: [-0.4, 0, 0], softly: 0.14, seconds: 2.6 }),
       };
       case 'jump score': return {
         ...own, caption: (now) => { const m = factsOf(now).jumps[+k]?.marks ?? []; return s.time() - now.partAt > MARKED ? `${m.reduce((a, b) => a + b, 0)} points for ${who!.name}` : 'The ducks have made up their minds'; },
@@ -243,10 +244,10 @@ export const SKATE_CAMERA: GameCamera = {
           }
           // Behind them and above, close enough to feel the speed.
           let late = 0.06, r = rideAt(Math.max(0, t - late), j.high);
-          while (late < 1 && Math.hypot(r.x - who!.x, r.y - who!.y) < 3.6) { late += 0.02; r = rideAt(Math.max(0, t - late), j.high); }
+          while (late < 1 && Math.hypot(r.x - who!.x, r.y - who!.y) < 5.6) { late += 0.02; r = rideAt(Math.max(0, t - late), j.high); }
           // Off the ground at right angles to it, or the bend would be in the way.
           const off = r.lean?.tilt ?? 0, east = r.lean ? Math.sign(r.lean.toward) : 0;
-          back.set(r.x + Math.sin(off) * east * 2.5 - Number(t - late < 0) * 2, r.y + Math.cos(off) * 2.5, r.z + 0.8);
+          back.set(r.x + Math.sin(off) * east * 3.4 - Number(t - late < 0) * 2, r.y + Math.cos(off) * 3.4, r.z + 0.8);
           out.eye.copy(back);
           out.at.copy(here).x += 2 * Math.cos(off);
           out.at.y -= 2 * Math.sin(off) * east - 0.3;
@@ -269,11 +270,11 @@ export const SKATE_CAMERA: GameCamera = {
   spot(spot, g, s) {
     const [id] = spot.subjects, side = s.random(), over = () => wet(g);
     switch (spot.kind) {
-      case 'spat': return watch(s, id, { x: FOAM.x - 13.5, y: 4.4, z: FOAM.z - 8.5 }, [52, 40], { drift: [0, -0.2, 0], seconds: 2.6 });
-      case 'air': return inside(over, s, id, { ahead: 4, inside: 9, up: 1.4, fov: 50 });
-      case 'crash': case 'fall': return inside(over, s, id, { ahead: 4.5, inside: 6.5, up: 1.6, fov: 50, look: -0.2 });
-      case 'cling': return inside(over, s, id, { ahead: 4, inside: 10, up: 5, fov: 48, look: -0.9 });
-      default: return side < 0.5 ? inside(over, s, id, { ahead: 5, inside: 4.5, up: 1.1, fov: 46 }) : inside(over, s, id, { ahead: 2.4, inside: 6.5, up: 0.9, fov: 46 });
+      case 'spat': return watch(s, id, { x: FOAM.x - 13.5, y: 4.4, z: FOAM.z - 8.5 }, [56, 46], { drift: [0, -0.2, 0], seconds: 2.6 });
+      case 'air': return inside(over, s, id, { ahead: 5, inside: 11, up: 1.8, fov: 54 });
+      case 'crash': case 'fall': return inside(over, s, id, { ahead: 5.6, inside: 8.6, up: 1.9, fov: 52, look: -0.2 });
+      case 'cling': return inside(over, s, id, { ahead: 5, inside: 12, up: 5, fov: 52, look: -0.9 });
+      default: return side < 0.5 ? inside(over, s, id, { ahead: 6.4, inside: 6.4, up: 1.4, fov: 52 }) : inside(over, s, id, { ahead: 3.4, inside: 8.8, up: 1.3, fov: 52 });
     }
   },
 };

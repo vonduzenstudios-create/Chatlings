@@ -5,6 +5,7 @@ import type { PaintballFacts } from '../../games/paintball/paintball';
 import { STRETCHES } from '../../sim/places/splatter';
 import { clearView } from '../../sim/world';
 import { seesAll, Tracker, type Rig, type Surroundings } from '../rigs';
+import { Level } from '../steady';
 import type { GameCamera } from './index';
 
 /**
@@ -87,11 +88,11 @@ function overShoulder(s: Surroundings, id: number, foe: number, side: number): R
   const me = s.people[id], them = s.people[foe];
   const at = (k: number) => {
     const dx = them.x - me.x, dz = them.z - me.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d;
-    return { x: me.x - x * 2.7 + z * k * 1.05, y: 2.15, z: me.z - z * 2.7 - x * k * 1.05 };
+    return { x: me.x - x * 4.8 + z * k * 1.6, y: 2.6, z: me.z - z * 4.8 - x * k * 1.6 };
   };
   const eye = [side, -side].map(at).find((e) => isFree(e.x, e.z, 0.35) && !inTheWay(e.x, e.z, them.x, them.z, TALL) && !isTaken(s, e, id));
   if (!eye) return null;
-  const place = new THREE.Vector3(eye.x, eye.y, eye.z), one = new Tracker(s, [id], 0.25), other = new Tracker(s, [foe], 0.3);
+  const place = new THREE.Vector3(eye.x, eye.y, eye.z), one = new Tracker(s, [id], 0.55), other = new Tracker(s, [foe], 0.55);
   return {
     move(t, dt, out) {
       const a = one.update(dt), b = other.update(dt);
@@ -99,16 +100,16 @@ function overShoulder(s: Surroundings, id: number, foe: number, side: number): R
       out.eye.y += t * 0.03;
       // Mostly at the target, but never so that the one with the gun leaves the picture.
       out.at.lerpVectors(a, b, 0.55);
-      out.fov = 44;
+      out.fov = 47;
     },
   };
 }
 
 /** Low in front of somebody, looking up past the gun. */
 function downTheBarrel(s: Surroundings, id: number, side: number): Rig | null {
-  const p = s.people[id], track = new Tracker(s, [id], 0.3);
+  const p = s.people[id], track = new Tracker(s, [id], 0.55);
   for (const turn of [0.45, -0.45, 0.9, -0.9]) {
-    const a = p.yaw + turn * side, eye = { x: p.x + Math.sin(a) * 3.9, y: 1.05, z: p.z + Math.cos(a) * 3.9 };
+    const a = p.yaw + turn * side, eye = { x: p.x + Math.sin(a) * 5.4, y: 1.4, z: p.z + Math.cos(a) * 5.4 };
     if (!isFree(eye.x, eye.z, 0.35) || isTaken(s, eye, id) || !seesAll(s, eye, [id])) continue;
     return {
       move(t, dt, out) {
@@ -124,18 +125,18 @@ function downTheBarrel(s: Surroundings, id: number, side: number): Rig | null {
 
 /** Beside somebody who runs, from the side that is open and stays open for a bit. */
 function alongside(s: Surroundings, id: number, either: number): Rig | null {
-  const track = new Tracker(s, [id], 0.25), p = s.people[id], sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+  const track = new Tracker(s, [id], 0.6), p = s.people[id], sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
   const side = [either, -either].find((k) => [0, 0.7, 1.4].every((t) => {
     const x = p.x + sin * p.speed * t, z = p.z + cos * p.speed * t, a = p.yaw + k * 0.75;
-    return clearView(s.blockers, { x: x + Math.sin(a) * 6.2, y: 3.1, z: z + Math.cos(a) * 6.2 }, { x, y: 1.3, z });
+    return clearView(s.blockers, { x: x + Math.sin(a) * 8, y: 3.8, z: z + Math.cos(a) * 8 }, { x, y: 1.3, z });
   }));
   if (!side) return null;
   let yaw = p.yaw;
   return {
     move(t, dt, out) {
-      yaw += Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) * softly(dt, 0.9);
-      const a = yaw + side * 0.75, at = track.update(dt), d = 6.2;
-      out.eye.set(at.x + Math.sin(a) * d, 3.1 + t * 0.05, at.z + Math.cos(a) * d);
+      yaw += Math.atan2(Math.sin(p.yaw - yaw), Math.cos(p.yaw - yaw)) * softly(dt, 1.2);
+      const a = yaw + side * 0.75, at = track.update(dt), d = 8;
+      out.eye.set(at.x + Math.sin(a) * d, 3.8 + t * 0.05, at.z + Math.cos(a) * d);
       out.at.copy(at);
       out.at.y -= 0.35;
       out.fov = 46;
@@ -145,16 +146,20 @@ function alongside(s: Surroundings, id: number, either: number): Rig | null {
 
 /** Both of the last two in one picture, from the side that shows them best, or from higher up if neither does. */
 function faceOff(s: Surroundings, ids: number[]): Rig {
-  const track = new Tracker(s, ids, 0.5), eye = new THREE.Vector3(), [a, b] = ids.map((id) => s.people[id]);
+  const track = new Tracker(s, ids, 0.7), eye = new THREE.Vector3(), [a, b] = ids.map((id) => s.people[id]), wide = new Level(Math.hypot(a.x - b.x, a.z - b.z), 1.4);
+  // Side on to the two of them, but it doesn't swing round with every step that they take.
+  let way = Math.atan2(b.x - a.x, b.z - a.z);
   const from = (side: number, steep: number, turn: number, m: { x: number; z: number }) => {
-    const dx = b.x - a.x, dz = b.z - a.z, far = Math.hypot(dx, dz) || 1, d = Math.max(8, far * 0.95);
-    return eye.set(m.x + ((dz * side + dx * turn) / far) * d, 3 + far * 0.2 + steep * d, m.z + ((-dx * side + dz * turn) / far) * d);
+    const sin = Math.sin(way), cos = Math.cos(way), far = wide.at, d = Math.max(9, far * 1.05);
+    return eye.set(m.x + (cos * side + sin * turn) * d, 3 + far * 0.2 + steep * d, m.z + (-sin * side + cos * turn) * d);
   };
   const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
   const [side, steep] = [[1, 0], [-1, 0], [1, 0.3], [-1, 0.3]].find(([k, up]) => seesAll(s, from(k, up, 0.2, middle), ids)) ?? [1, 0.6];
   return {
     move(t, dt, out) {
-      const m = track.update(dt);
+      const m = track.update(dt), now = Math.atan2(b.x - a.x, b.z - a.z);
+      way += Math.atan2(Math.sin(now - way), Math.cos(now - way)) * softly(dt, 1.4);
+      wide.to(Math.hypot(a.x - b.x, a.z - b.z), dt);
       out.eye.copy(from(side, steep, 0.25 - t * 0.02, m));
       out.at.copy(m);
       out.at.y = 1;

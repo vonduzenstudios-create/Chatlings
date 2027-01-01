@@ -75,11 +75,11 @@ export const ICE_CAMERA: GameCamera = {
     switch (spot.kind) {
       case 'last-two': return dry(duelRig(s, spot.subjects, true)!);
       // From the ice, looking down at whoever hangs on to it.
-      case 'cling': case 'back': return round(s, [first], 4.4, 1.7, 0.15, 2);
-      case 'splash': return above(s, first, round(s, [first], 6, 2.6, 0.15));
-      case 'crowd': return round(s, [first], 7.5, 2.4 + s.random() * 2, 0.15);
-      case 'alone': case 'leap': case 'slip': return round(s, [first], 5.6, 0.7 + s.random() * 1.6, 0.15);
-      case 'bowled': return round(s, spot.subjects, 5.6, 1.8, 0.1);
+      case 'cling': case 'back': return round(s, [first], 6, 2.2, 0.15, 2);
+      case 'splash': return above(s, first, round(s, [first], 7.6, 3.2, 0.15));
+      case 'crowd': return round(s, [first], 9, 2.8 + s.random() * 2, 0.15);
+      case 'alone': case 'leap': case 'slip': return round(s, [first], 7.4, 1.2 + s.random() * 1.6, 0.15);
+      case 'bowled': return round(s, spot.subjects, 7.4, 2.4, 0.1);
       default: return null;
     }
   },
@@ -89,7 +89,7 @@ export const ICE_CAMERA: GameCamera = {
     const p = s.people[id], dx = Math.sin(CROWN.gate), dz = Math.cos(CROWN.gate);
     return {
       move(t, _dt, out) {
-        const k = Math.min(1, t / 7) ** 1.4, away = 5 + 6.5 * k;
+        const k = Math.min(1, t / 7) ** 1.4, away = 6.5 + 6 * k;
         out.eye.set(p.x + dx * away, ICE_TOP + 1.2 + 0.9 * k, p.z + dz * away);
         out.at.set(p.x, ICE_TOP + 0.5 + 0.5 * k, p.z); // Above the title.
         out.fov = 42;
@@ -104,7 +104,7 @@ function round(s: Surroundings, ids: GameSpot['subjects'], radius: number, low: 
   const height = low + Math.min(4, Math.max(0, near - 5) * 0.4);
   const turn = (s.random() < 0.5 ? -1 : 1) * 0.07;
   const angle = bestAngle(s, ids, radius, height, { turn, seconds: 8, push, face }) ?? s.random() * Math.PI * 2;
-  return dry(orbit(s, ids, { angle, radius, height, turn, fov: 42, push, seconds: 8 }));
+  return dry(orbit(s, ids, { angle, radius, height, turn, fov: 44, push, seconds: 8 }));
 }
 
 /** Stays where it is once they swim off under the ice, because there is nothing to see of them there. */
