@@ -11,6 +11,7 @@ import { groundHeight } from '../view/terrain';
 import { besideShip, royaleCall } from './royaleShots';
 import { clearView } from '../sim/world';
 import { bestAngle, focusOf, glide, openAir, type Rig, type Surroundings } from './rigs';
+import { Beside } from './apart';
 import { Level, Mover, shortOfCliffs } from './steady';
 
 /**
@@ -164,7 +165,7 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
   for (lift of angle === null ? [4, 7, 12] : []) if ((angle = bestAngle(s, ids, radius, lift)) !== null) break;
   if (angle === null && !always) return null;
   const start = angle ?? s.random() * Math.PI * 2;
-  const mover = new Mover(focusOf(s, ids, new THREE.Vector3()), 0.55), goal = new THREE.Vector3(), upright = new THREE.Vector3(), settle = shortOfCliffs();
+  const mover = new Mover(focusOf(s, ids, new THREE.Vector3()), 0.55), goal = new THREE.Vector3(), upright = new THREE.Vector3(), settle = shortOfCliffs(), beside = new Beside();
   return {
     move(t, dt, out) {
       focusOf(s, ids, goal);
@@ -173,7 +174,8 @@ export function duelRig(s: Surroundings, ids: number[], always = false): Rig | n
       if (standing.length === 1) goal.lerp(focusOf(s, standing, upright), 0.7);
       const point = mover.to(goal, dt);
       radius = room.to(reach(), dt);
-      const a = start + turn * t;
+      // They circle round each other, so the camera does too if one would hide the other.
+      const a = beside.from(start + turn * t, s.people[ids[0]], s.people[ids[1]], dt);
       out.at.copy(point);
       out.at.y -= 0.15;
       out.eye.set(point.x + Math.sin(a) * radius, point.y + lift + Math.max(0, radius - 9) * 0.3, point.z + Math.cos(a) * radius);
@@ -200,6 +202,8 @@ export function archerRig(s: Surroundings, [archer, target]: number[]): Rig | nu
   // Behind and a little to one side of whoever is nearest.
   let a = 0;
   const place = (side: number, back: number, up: number) => {
+    // Further to the side when the two are close to each other, or the one in front would hide the other.
+    side *= 1 + 1.3 * Math.min(1, Math.max(0, (7 - Math.hypot(from.x - to.x, from.z - to.z)) / 4));
     eye.set(from.x + Math.sin(a) * back + Math.cos(a) * side, from.y + up, from.z + Math.cos(a) * back - Math.sin(a) * side);
   };
   placeOf(s, near, 1.25, from);
@@ -246,11 +250,12 @@ export function chaseRig(s: Surroundings, [runner, hunter]: number[]): Rig | nul
     if (!clear) continue;
     const goal = new THREE.Vector3(), front = new Mover(placeOf(s, runner, 1.2, goal), 0.6), back = new Mover(placeOf(s, hunter, 1.2, goal), 0.8), settle = shortOfCliffs();
     let facing = p.yaw;
+    const beside = new Beside();
     return {
       move(_t, dt, out) {
         const point = front.to(placeOf(s, runner, 1.2, goal), dt), behind = back.to(placeOf(s, hunter, 1.2, goal), dt);
         facing += Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) * (1 - Math.exp(-dt / 1.3));
-        const a = facing + angle;
+        const a = beside.from(facing + angle, p, s.people[hunter], dt);
         out.eye.set(point.x + Math.sin(a) * radius, point.y + height, point.z + Math.cos(a) * radius);
         settle(out.eye, point, dt);
         // A little towards the one behind, but never so far that the runner leaves the picture.

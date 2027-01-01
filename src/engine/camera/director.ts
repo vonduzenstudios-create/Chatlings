@@ -38,6 +38,7 @@ import { Vistas } from './vistas';
 import { CONTEST_CAMERAS, contestWide } from './contests';
 import { Banner, readingTime, type Title } from './banner';
 import { crowdShot } from './crowdShot';
+import { figureOf, hiddenPart, mostHidden, TOO_MUCH } from './apart';
 import { ElbowRoom } from './elbowRoom';
 import { DASH, dashRig, archerRig, arenaPart, arenaRig, arenaTitle, chaseRig, duelRig, finalRig, islandRig, standsRig, type ArenaPart } from './arenaShots';
 import { closeCallRig, valleyRig } from './royaleShots';
@@ -51,7 +52,7 @@ import { BUILT_SHOT, builtRig } from './projectShots';
 import { isSneaking, sneakRig, type SneakShot } from './sneakShots';
 import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
-import { isTaming, tameRig, type TameShot } from './tameShots';
+import { creatureWith, isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
 import { backToLife, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, everyone, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
@@ -222,6 +223,8 @@ class Operator {
   blocked = 0;
   /** The same for a train, a bus or anything else that has come in between. */
   covered = 0;
+  /** Seconds that one of those it is about has been hidden behind another. */
+  merged = 0;
   /** Seconds that the arms of the kraken have been in front of the camera. */
   armsFor = 0;
   tagged: number[] = [];
@@ -237,7 +240,7 @@ class Operator {
   begin(shot: Shot) {
     this.shot = shot;
     this.number++;
-    this.age = this.blocked = this.covered = this.armsFor = this.tagTimer = this.astray = 0;
+    this.age = this.blocked = this.covered = this.merged = this.armsFor = this.tagTimer = this.astray = 0;
     this.stuck = false;
   }
 
@@ -259,6 +262,8 @@ class Operator {
   }
 }
 
+/** Seconds that one may hide the other before it cuts to another view of them. */
+const MERGED_FOR = 0.8;
 /** Hanging on something. */
 const UP_IN_THE_AIR = new Set<Person['pose']>(['float', 'hoist', 'glide', 'balloon']);
 
@@ -499,6 +504,8 @@ export class Director {
     if ((shot.brawl ?? shot.sea) !== undefined && age > SHORTEST && this.newLand(which)) return true;
     if (shot.brawl !== undefined) return this.brawlMovedOn(op, which);
     if (shot.sea !== undefined) return this.seaMovedOn(op, which);
+    // Two of them look like one.
+    if (op.merged > MERGED_FOR && age > SHORTEST - 1) return true;
     // The main camera has just taken over whoever this one was on.
     if (which === ALT && shot.subjects.some((id) => this.busyElsewhere(which).includes(id))) return true;
     // The winner of a battle keeps the camera for as long as they are on the island.
@@ -677,11 +684,20 @@ export class Director {
     return !shot.wide && !!spots?.some((s) => s.kind === shot.story && s.subjects[0] === shot.subjects[0] && s.score >= WORTH_STAYING);
   }
 
+  /** How much of somebody in this shot is behind somebody else in it, or behind the creature that they are with. */
+  private mostHidden({ shot, pose }: Operator): number {
+    const people = shot!.subjects.map((id) => this.feed.people[id]), [p] = people;
+    if (people.length > 1 || !isTaming(p)) return mostHidden(pose.eye, people);
+    const creature = creatureWith(p, this.status.wilds.herd, this.feed.time);
+    return creature ? hiddenPart(pose.eye, figureOf(p), creature) : 0;
+  }
+
   private watchTheView(op: Operator, dt: number, passers: Blocker[]) {
     const { shot, pose } = op;
     op.astray = shot!.ending && this.ending && !shot!.subjects.some((id) => this.ending!.ids.includes(id)) ? op.astray + dt : 0;
     if (shot!.sea !== undefined) op.armsFor = armsInFront(this.chart, pose) > ARMS_COVER ? op.armsFor + dt : 0;
     if (!shot!.subjects.length) return;
+    op.merged = this.mostHidden(op) > TOO_MUCH ? op.merged + dt : 0;
     this.lookNear(this.feed.people[shot!.subjects[0]]);
     // Of several who may win, one behind a post now and then is no reason to go.
     const sees = shot!.about ? shot!.subjects.filter((id) => seesAll(this.around, pose.eye, [id])).length >= shot!.subjects.length * 0.65 && seesAll(this.around, pose.eye, [this.ending?.ids[0] ?? shot!.subjects[0]]) : seesAll(this.around, pose.eye, shot!.subjects);
@@ -1553,7 +1569,7 @@ export class Director {
     const near = roomy ? 0.45 : 1;
     const side = random() < 0.5 ? 1 : -1;
     const withDog = (kind: SneakShot): [string, number, () => Rig | null] => [kind, 2, () => sneakRig(kind, s, p.id)];
-    const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id)];
+    const withAnimal = (kind: TameShot): [string, number, () => Rig | null] => [kind, kind === 'tame-side' ? 3 : 1.5, () => tameRig(kind, s, p.id, () => creatureWith(p, this.status.wilds.herd, this.feed.time))];
     const options: [string, number, () => Rig | null][] = ids.length === 1 && isSneaking(p)
       ? [...fromAfar.slice(0, 1), withDog('sneak-shoulder'), withDog('sneak-dog'), withDog('sneak-gate'), ['drone', 0.7, circling(10, 7.5, 40, { push: 0.15 })]]
       : ids.length === 1 && isTaming(p)
