@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaceId, Vec3 } from '../../shared';
 import { ELDER } from '../sim/places/forest';
 import { PLOTS } from '../sim/plots';
+import { DOJO } from '../sim/square';
 import { glide, type Rig } from './rigs';
 
 /**
@@ -37,6 +38,8 @@ interface Opening {
 
 const V = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
+/** Measured from the middle of the dojo's hall. */
+const D = (x: number, y: number, z: number) => V(DOJO.x + x, y, DOJO.z + z);
 /** Measured from the foot of the giant tree in the forest. */
 const T = (x: number, y: number, z: number) => V(ELDER.x + x, y, ELDER.z + z);
 const M = (x: number, y: number, z: number): Vec3 => V(PLOTS.mine.x + x, PLOTS.mine.y + y, PLOTS.mine.z + z);
@@ -49,10 +52,10 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     centre: V(30, 0.5, 58),
   },
   dojo: {
-    swoop: { from: { eye: V(112, 60, 112), at: V(10, 0, 0) }, bend: V(62, 20, 62), to: { eye: V(36, 4.4, 28), at: V(36, 2.4, 11) } },
-    faces: [{ eye: V(29, 2.7, 9.8), at: V(31, 1.2, 14.6) }, { eye: V(41, 2.5, 9.8), at: V(39.5, 1.2, 14.6) }],
-    reveal: [{ eye: V(36, 4, 27), at: V(36, 3, 12) }, { eye: V(36, 15, 45), at: V(36, 7, 8) }],
-    centre: V(36, 0, 15),
+    swoop: { from: { eye: V(132, 64, 100), at: V(20, 0, -10) }, bend: V(74, 30, 40), to: { eye: D(0, 3.8, 15.6), at: D(0, 2.4, 3) } },
+    faces: [{ eye: D(-7, 2.7, 3.8), at: D(-5, 1.2, 8.6) }, { eye: D(5, 2.5, 3.8), at: D(3.5, 1.2, 8.6) }],
+    reveal: [{ eye: D(0, 3.8, 15.6), at: D(0, 3, 4) }, { eye: D(0, 24, 33), at: D(0, 6, 2) }],
+    centre: D(0, 0, 9),
   },
   forest: {
     swoop: { from: { eye: T(70, 75, 120), at: T(0, 0, 20) }, bend: T(20, 34, 50), to: { eye: T(4.6, 2.6, 8.4), at: T(0, 3.4, 0) } },
@@ -61,11 +64,11 @@ const OPENINGS: Partial<Record<PlaceId, Opening>> = {
     centre: T(0, 0, 0),
   },
   market: {
-    swoop: { from: { eye: V(-72, 60, 112), at: V(0, 0, 0) }, bend: V(-6, 24, 56), to: { eye: V(13, 4, 18.4), at: V(17.5, 1.4, 8) } },
-    faces: [{ eye: V(14.1, 1.9, 19), at: V(18.2, 1.4, 15.6) }, { eye: V(14.1, 1.9, 9.6), at: V(18.2, 1.4, 6.2) }],
-    // Out through the south side, until the monument, the town hall and both rows of stalls are in the picture.
-    reveal: [{ eye: V(0, 3.2, 25.5), at: V(0, 6, 6) }, { eye: V(3, 16, 50), at: V(0, 8, 2) }],
-    centre: V(0, 0, 9),
+    swoop: { from: { eye: V(-72, 66, 116), at: V(0, 0, -6) }, bend: V(30, 30, 62), to: { eye: V(41.25, 4.2, 22), at: V(41.25, 1.4, 8) } },
+    faces: [{ eye: V(41.6, 2.2, 19), at: V(37.2, 1.4, 15.6) }, { eye: V(41.6, 2.2, 9.6), at: V(37.2, 1.4, 6.2) }],
+    // Out through the south side, until the monument, the town hall and all the stalls are in the picture.
+    reveal: [{ eye: V(4, 3.4, 26), at: V(0, 12, -8) }, { eye: V(8, 26, 62), at: V(0, 9, -8) }],
+    centre: V(0, 0, 8),
   },
   mine: {
     swoop: { from: { eye: M(-60, 46, 120), at: M(0, 0, 20) }, bend: M(-34, 12, 62), to: { eye: M(0, 4.4, 14), at: M(0, 2.2, -4) } },

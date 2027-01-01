@@ -137,6 +137,9 @@ class Vehicle {
   }
 }
 
+/** No street crosses the town square, so this is the way that cars can go. */
+const ROUND_TOWN = ['west', 'station', 'south', 'shore', 'east', 'farEast', 'bend', 'north', 'hillWest', 'farWest'] as const;
+
 /** Out of sight. */
 const AWAY = { x: 0, y: -50, z: 0, yaw: 0, climb: 0 };
 
@@ -166,12 +169,12 @@ export class Traffic {
       field.add(!i ? 'train_engine' : OPEN_CARS.includes(i) ? 'train_open_carriage' : 'train_carriage', { x: 0, y: -50, z: 0, yaw: 0, seed: t, climb: 0 })));
     this.rays = RAY_LINES.flatMap((line, k) => Array.from({ length: raysOn(line) }, (_, i) => ({ line, i, handle: field.add('sky_ray', { ...AWAY, seed: k * 2 + i }) })));
     this.vehicles.push(
-      // Along the shore and round the whole town.
-      new Vehicle(field, drive('west', 'station', 'south', 'dojo', 'east', 'farEast', 'hillEast', 'hallEast', 'hall', 'hallWest', 'hillWest', 'farWest'), 'bus', 7, 6, 0.1, 1),
-      new Vehicle(field, drive('north', 'hillWest', 'farWest', 'squareWest', 'station', 'south', 'dojo', 'squareEast', 'east', 'farEast', 'bend'), 'car', 3.6, 7.5, 0.3, 2),
-      new Vehicle(field, drive('hall', 'north', 'bend', 'hillEast', 'hallEast'), 'car', 3.6, 7, 0.7, 3),
-      new Vehicle(field, drive('squareEast', 'dojo', 'south', 'station', 'squareWest', 'hallWest', 'hall', 'hallEast'), 'car', 3.6, 7.8, 0.5, 4),
-      new Vehicle(field, drive('station', 'west', 'farWest', 'hillWest', 'hallWest', 'squareWest'), 'car', 3.6, 7.2, 0.9, 5),
+      // Round the whole town, the bus and one car one way and the others the other way.
+      new Vehicle(field, drive(...ROUND_TOWN), 'bus', 7, 6, 0.1, 1),
+      new Vehicle(field, drive(...ROUND_TOWN), 'car', 3.6, 6.2, 0.62, 2),
+      new Vehicle(field, drive(...[...ROUND_TOWN].reverse()), 'car', 3.6, 7, 0.05, 3),
+      new Vehicle(field, drive(...[...ROUND_TOWN].reverse()), 'car', 3.6, 7.8, 0.36, 4),
+      new Vehicle(field, drive(...[...ROUND_TOWN].reverse()), 'car', 3.6, 7.2, 0.72, 5),
     );
   }
 

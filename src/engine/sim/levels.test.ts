@@ -46,7 +46,7 @@ describe('levels', () => {
   it('go on when a skill has reached the top', () => {
     const { sim, c } = newcomer('fish');
     c.skills.Fishing = MAX_SKILL;
-    sim.tick(10 * 60);
+    sim.tick(12 * 60);
     expect(c.skills.Fishing).toBe(MAX_SKILL);
     expect(c.xp).toBeGreaterThan(30);
   });

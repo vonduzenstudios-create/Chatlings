@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { WORDS } from '../../games/tomato/kinds';
 import { angleOf, at, FOUNT, fromMiddle, giantAt, GIANT, HEAP, heapOf, lorryAt, turnTo, WASHES, YARD, type TomatoFacts } from '../../games/tomato/yard';
-import { aboveGround, bestAngle, glide, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
+import { clearView } from '../../sim/world';
+import { aboveGround, bestAngle, glide, openAir, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
 import type { GameCamera, GamePart, GameWide } from '.';
 
 /** How the tomato fight is filmed: the lorries skidding in, the rush for the heaps, the whole square from the sea side, and single throws from close by. */
@@ -21,7 +22,7 @@ const RUSH = 4.2, MESS = 3;
 const RUN_TITLE = 2.6;
 
 export const TOMATO_CAMERA: GameCamera = {
-  meets: { eye: V(3, 7, 34), at: V(0, 1.5, 10), place: PLACE },
+  meets: { eye: V(6, 8, 23), at: V(0, 2, -4), place: PLACE },
 
   opening(g, time) {
     const f = g.facts as TomatoFacts | null;
@@ -50,11 +51,11 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'tips': return { ...own, caption: () => 'A whole lorry load, for each side of the square', rig: heapShot(f.lorries[0].side, 5) };
       case 'grab': return {
         ...own, caption: () => `${many} people are running for the ${w.things}`, title: () => ({ text: `${many} people, two heaps`, note: `Three ${w.hit[1]} and you are out` }),
-        rig: glide({ eye: V(-5, 15, 34), at: V(0, 0, 9) }, { eye: V(3, 11, 30.5), at: V(0, 0, 8.5) }, 50, RUSH + 1),
+        rig: glide({ eye: V(-9, 24, 33), at: V(0, 0, -6) }, { eye: V(5, 17, 27), at: V(0, 0, -7) }, 52, RUSH + 1),
       };
       case 'empty': return {
         ...own, caption: () => 'There is nothing left to throw', title: () => ({ text: `Out of ${w.things}`, note: `${n(g.left)} are still in it` }),
-        rig: glide({ eye: V(-4, 5.2, 28), at: V(0, 0.6, 14) }, { eye: V(4, 4.4, 26.5), at: V(1, 0.6, 14) }, 46, 5),
+        rig: glide({ eye: V(-6, 5.8, 17), at: V(0, 0.8, 1) }, { eye: V(5, 4.8, 15), at: V(1, 0.8, 1) }, 46, 5),
       };
       case 'again': return { ...own, caption: () => 'One more lorry is on its way', title: () => ({ text: `More ${w.things}!`, note: 'Whoever is there first gets the most' }), rig: skids(g, s) };
       case 'refill': return { ...own, caption: () => 'Those who came first are somewhere under there', rig: heapShot(latest(g).side, 4.5) };
@@ -63,7 +64,7 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'burst': return { ...own, caption: () => 'There it goes', rig: burst(g) };
       default: return {
         ...own, caption: () => w.wash,
-        rig: glide({ eye: V(-9, 13, 39), at: V(0, 3, 9) }, { eye: V(-3, 17, 42), at: V(0, 2, 9) }, 48, WASHES.after + WASHES.takes + 0.5),
+        rig: glide({ eye: V(-16, 20, 40), at: V(0, 6, -9) }, { eye: V(-5, 34, 50), at: V(0, 3, -9) }, 52, WASHES.after + WASHES.takes + 0.5),
       };
     }
   },
@@ -72,15 +73,18 @@ export const TOMATO_CAMERA: GameCamera = {
     const two = g.part === 'duel' && g.spots.find((o) => o.kind === 'last-two');
     if (two) return { seconds: 7, place: PLACE, tagRange: 14, caption: () => two.caption, rig: fence(s, two.subjects) };
     const { hold } = factsOf(g), reach = Math.max(8, hold.r);
-    // From the south, where the square is open. The monument is 14 m high, so somewhat to one side of it.
-    const side = s.random() < 0.5 ? -1 : 1, start = side * (0.35 + s.random() * 0.7), turn = -side * 0.045, high = s.random() < 0.4;
-    const away = 11 + reach * (high ? 0.75 : 0.95), height = high ? 9 + reach * 0.8 : 4.5 + reach * 0.32;
+    // From the south, where the square is open. The monument is 31 m high, so somewhat to one side of it.
+    const high = s.random() < 0.4, away = 11 + reach * (high ? 0.75 : 0.95), height = high ? 9 + reach * 0.8 : 4.5 + reach * 0.32;
+    const mx = YARD.x + (hold.x - YARD.x) * 0.4, mz = YARD.z + (hold.z - YARD.z) * 0.4, eye = new THREE.Vector3();
+    /** Nothing round the lens, and the middle of the fight in sight. */
+    const open = (a: number) => openAir(s.blockers, eye.set(mx + Math.sin(a) * away, height, mz + Math.cos(a) * away), 1.5) && clearView(s.blockers, eye, V(hold.x, 2, hold.z));
+    const luck = () => (s.random() < 0.5 ? -1 : 1) * (0.35 + s.random() * 0.7), tries = Array.from({ length: 8 }, luck), start = tries.find((a) => open(a) && open(a - Math.sign(a) * 0.3)) ?? tries[0], turn = -Math.sign(start) * 0.045;
     return {
       seconds: 6 + s.random() * 2, place: PLACE, tagRange: 60,
       caption: (now) => `${n(now.left)} of ${n(now.entered)} are still in it`,
       rig: {
         move(t, _dt, out) {
-          const a = start + turn * t, x = YARD.x + (hold.x - YARD.x) * 0.4, z = YARD.z + (hold.z - YARD.z) * 0.4;
+          const a = start + turn * t, x = mx, z = mz;
           out.eye.set(x + Math.sin(a) * away, height - t * 0.15, z + Math.cos(a) * away);
           out.at.set(x, 0.4, z + 1);
           out.fov = 48;
@@ -125,7 +129,7 @@ function shoulder(s: Surroundings, [a, b]: number[]): Rig | null {
     return out.set(p.x - Math.sin(to) * 4.3 + Math.cos(to) * side * 1.5, p.y + 2.6, p.z - Math.cos(to) * 4.3 - Math.sin(to) * side * 1.5);
   };
   const eye = new THREE.Vector3(), goal = new THREE.Vector3(), at = new THREE.Vector3(), aim = new THREE.Vector3();
-  const side = [1, -1].find((k) => { place(k, eye); return fromMiddle(eye) > 7.4 && seesAll(s, eye, [near, far]) && !crowded(s, eye, [near, far]); });
+  const side = [1, -1].find((k) => { place(k, eye); return fromMiddle(eye) > FOUNT.step + 1.1 && seesAll(s, eye, [near, far]) && !crowded(s, eye, [near, far]); });
   if (side === undefined) return null;
   const look = (out: THREE.Vector3) => { const p = s.people[near], q = s.people[far]; return out.set(p.x + (q.x - p.x) * 0.62, p.y + 1.05, p.z + (q.z - p.z) * 0.62); };
   look(at);
@@ -145,13 +149,13 @@ function shoulder(s: Surroundings, [a, b]: number[]): Rig | null {
 /** Follows a lorry up the street, round the corner in a skid, and backwards into the square. The title covers the lower third, so it stays above that. */
 function skids(g: GameStatus, s: Surroundings): Rig {
   const trip = g.part === 'lorries' ? factsOf(g).lorries[0] : latest(g), { side } = trip, aim = new THREE.Vector3(), goal = new THREE.Vector3();
-  const look = (out: THREE.Vector3) => { const l = lorryAt(trip, s.time()); return out.set(l?.x ?? side * 40, -0.6, l?.z ?? 26); };
+  const look = (out: THREE.Vector3) => { const l = lorryAt(trip, s.time()); return out.set(l?.x ?? side * 46, -0.6, l?.z ?? 26); };
   look(aim);
   return {
     move(t, dt, out) {
       const k = Math.min(1, t / 5), e = k * k * (3 - 2 * k);
       aim.lerp(look(goal), 1 - Math.exp(-dt / 0.25));
-      out.eye.set(side * (13 - 7 * e), 6 - 0.6 * e, 27.5 - 9 * e);
+      out.eye.set(side * (20 - 7 * e), 7 - 0.8 * e, 25 - 17 * e);
       out.at.copy(aim);
       out.fov = 46;
     },
@@ -161,33 +165,35 @@ function skids(g: GameStatus, s: Surroundings): Rig {
 /** From the side at the back of a lorry, while everything comes out of it. */
 function heapShot(side: -1 | 1, seconds: number): Rig {
   const { x, z } = heapOf(side);
-  return glide({ eye: V(x - side * 5.5, 3.6, z + 9.5), at: V(x + side * 1.2, 1.5, z) }, { eye: V(x - side * 7.5, 3, z + 7), at: V(x, 1, z) }, 48, seconds);
+  return glide({ eye: V(x - side * 6, 5.2, z + 14), at: V(x + side * 1.8, 2, z) }, { eye: V(x - side * 9, 4.4, z + 10.5), at: V(x + side * 0.6, 1.5, z) }, 48, seconds);
 }
 
 /** What is left of it, and of everybody who was near. */
 function burst(g: GameStatus): Rig {
   const giant = factsOf(g).giant!, end = giant.side * (Math.PI / 2) + giant.way * giant.laps * Math.PI * 2;
-  const eye = at(end + giant.way * 0.75, 7.2), later = at(end + giant.way * 0.6, 7.6), aim = at(end, GIANT.ring + 0.6);
-  return glide({ eye: V(eye.x, 4.6, eye.z), at: V(aim.x, 1, aim.z) }, { eye: V(later.x, 5.4, later.z), at: V(aim.x, 0.4, aim.z) }, 56, MESS);
+  const eye = at(end + giant.way * 0.8, 12.6), later = at(end + giant.way * 0.66, 13.2), aim = at(end, GIANT.ring + 0.6);
+  return glide({ eye: V(eye.x, 6, eye.z), at: V(aim.x, 1, aim.z) }, { eye: V(later.x, 7, later.z), at: V(aim.x, 0.4, aim.z) }, 56, MESS);
 }
 
+/** How far ahead of it the camera goes, in radians. */
+const AHEAD = 0.95;
 /** From the edge of the fountain, ahead of the giant tomato, so that it comes towards the camera with everybody running before it. */
 function chase(g: GameStatus, s: Surroundings): Rig {
   const giant = factsOf(g).giant!, from = giant.side * (Math.PI / 2), to = from + giant.way * giant.laps * Math.PI * 2;
-  let a = from + giant.way * 0.95;
+  let a = from + giant.way * AHEAD;
   const now = new THREE.Vector3(), aim = new THREE.Vector3();
   let begun = false;
   return {
     move(_t, dt, out) {
       const time = s.time(), p = giantAt(giant, time), rolling = p ? p.angle : time < giant.at ? from : to;
-      a += (rolling + giant.way * 0.95 - a) * (1 - Math.exp(-dt / 0.45));
-      const q = at(a, 6.7), m = p ?? at(rolling, time < giant.at ? HEAP.x : GIANT.ring);
+      a += (rolling + giant.way * AHEAD - a) * (1 - Math.exp(-dt / 0.45));
+      const q = at(a, FOUNT.step + 1), m = p ?? at(rolling, time < giant.at ? HEAP.x : GIANT.ring);
       // Below its middle, because the title covers the lower third of the picture.
-      aim.set(m.x, YARD.y + 0.5, m.z);
+      aim.set(m.x, YARD.y + 1, m.z);
       if (!begun) now.copy(aim);
       begun = true;
       now.lerp(aim, 1 - Math.exp(-dt / 0.3));
-      out.eye.set(q.x, 3.5, q.z);
+      out.eye.set(q.x, 4.6, q.z);
       out.at.copy(now);
       out.fov = 62;
     },

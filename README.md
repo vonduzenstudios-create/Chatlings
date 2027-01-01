@@ -285,6 +285,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 `!tomato`: two lorries tip a load of tomatoes into the square and everybody throws at everybody. The third splat puts you out. Whoever is out sits in the pulp and still throws now and then. The last one left wins, and the others are ranked by how long they lasted.
 
 - `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Skills only help a little.
+- The more people join, the further the fight spreads: close round the fountain with a few, nearly to the ends of the square with a thousand (`reachFor` in `yard.ts`). Those who are out sit round the edge of it.
 - `yard.ts` works out where the lorries, the heaps and the giant tomato are from the time alone, so the rules, the picture, the cameras and the sounds all agree.
 - `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
 - In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
@@ -492,17 +493,19 @@ Eight trains go round the middle of the continent on one long loop, evenly space
 
 ## The town plan
 
-`src/engine/sim/world.ts` puts the town together. Three lists say what goes where:
+`src/engine/sim/world.ts` puts the town together. Four files say what goes where:
 
 - `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
-- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself.
+- `square.ts` has the town square in numbers: its outline, the monument and its fountain, the masts with lights, the town hall, and where the dojo and the library stand beside it. `places/square.ts` builds it from those numbers, and the tomato fight, the beast attack, hide and seek and most cameras take their measures from them too.
+- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself. The guild houses round the square are a crescent worked out in `square.ts`, with two front doors each and a home behind every door.
 - `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`. The stops of the express are in `src/engine/coach/roads.ts`, and the small towns in `country.ts`.
 
 When you change any of it:
 
-- A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street.
+- A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street or the square.
 - Gardens, lamps and trees in the fields (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
-- `SQUARE` is the paved part without cars.
+- `SQUARE` is the paved part without cars, 108 by 64 m with two round corners in the north. Ask `inSquare(x, z, margin)`, not `SQUARE` alone, because of those corners. The streets run round it in a ring. Keep 7 m either side of `x = 0` free from the monument to the sea for the beast, and the two lanes at `x = ±30` and `z = -10` for the tomato lorries (`inTheWay` in `games/tomato/yard.ts`).
+- People take the first free places in `world.spots.square`, so the list goes round the quarters of the square in twos and threes: that is what makes them meet and talk.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
 - `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
 - Nobody walks through the picture of a fight: whoever comes between the camera and the fighters fades out, in that picture only. `src/models/people/clearing.ts` has the sums, `clearing` in `director.ts` says for which shots. It works for street fights, mob battles and arena battles.

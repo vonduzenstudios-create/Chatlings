@@ -132,7 +132,7 @@ class Hide implements Game {
   constructor(private host: GameHost, players: Player[]) {
     this.partAt = host.time;
     // With few people everybody stays close by, so that there is something to see.
-    const reach = 32 + 2 * Math.sqrt(players.length);
+    const reach = 42 + 2 * Math.sqrt(players.length);
     this.places = townOf(host).places.filter((p) => far(p, FOUNTAIN) < reach);
     const n = players.length, many = bySize(n, { small: 1, medium: 1, large: Math.min(MOST_SEEKERS, Math.max(2, Math.round(n / SEEKER_FOR))) });
     const seek = new Set(shuffled(players, host.random).slice(0, many));

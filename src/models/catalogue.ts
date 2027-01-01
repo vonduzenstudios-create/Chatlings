@@ -58,12 +58,16 @@ export const MODELS = {
   townhouse_1: { w: 6.5, d: 6, h: 10.7, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 3.1 }] } },
   townhouse_2: { w: 6.5, d: 6.2, h: 11.6, solid: true, anchors: { door: [{ x: 0, y: 0.48, z: 3.1 }] } },
   townhouse_3: { w: 6.5, d: 6, h: 9.8, solid: true, anchors: { door: [{ x: 1.75, y: 0.16, z: 3.1 }] } },
+  /** They stand side by side round the town square. Each has two front doors, with a home behind each. */
+  guild_house_1: { w: 5.2, d: 7, h: 16.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
+  guild_house_2: { w: 5.2, d: 7, h: 17.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
+  guild_house_3: { w: 5.2, d: 7, h: 15.5, solid: true, anchors: { door: [-1.35, 1.35].map((x) => ({ x, y: 0.1, z: 3.3 })) } },
   boarding_house: { w: 13.3, d: 6.8, h: 9.7, solid: true, anchors: { door: [{ x: 0, y: 0.32, z: 3.6 }] } },
   tavern: { w: 7.3, d: 6, h: 8.2, solid: true, anchors: { door: [{ x: 0, y: 0.16, z: 2.7 }] } },
   dojo: { w: 15.1, d: 5.6, h: 7.8, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 2.9 }] } },
 
   // Landmarks and places of work.
-  town_hall: { w: 12.7, d: 13.6, h: 17.9, solid: true, anchors: { door: [{ x: 0, y: 0.5, z: 4.4 }], stand: [{ x: 0, y: 3.78, z: 4.7 }] } },
+  town_hall: { w: 26.4, d: 14.4, h: 36, solid: true, anchors: { door: [{ x: 0, y: 1, z: 4.7 }], stand: [{ x: 0, y: 7.5, z: 5.6 }] } },
   /** `stand` is in front of the four teller windows, from left to right. */
   bank: { w: 7, d: 5.1, h: 8.7, solid: true, anchors: { door: [{ x: 0, y: 0.04, z: 2.95 }], stand: [-2.72, -1.47, 1.47, 2.72].map((x) => ({ x, y: 0.04, z: 3 })) } },
   /** Open in front, so a camera can look in. `stand` is behind the six stoves, facing +z. `counter` is where customers stand, facing -z. */
@@ -106,9 +110,14 @@ export const MODELS = {
 
   // The town square.
   /** The heart of the square. People sit on the step round its water, facing out. */
-  monument: { w: 13.2, d: 13.2, h: 14.5, solid: true, anchors: { seat: Array.from({ length: 24 }, (_, i) => ({ x: Math.sin((i / 24) * Math.PI * 2) * 6.6, y: 0.47, z: Math.cos((i / 24) * Math.PI * 2) * 6.6 })) } },
+  monument: { w: 22, d: 22, h: 31, solid: true, anchors: { seat: Array.from({ length: 48 }, (_, i) => ({ x: Math.sin((i / 48) * Math.PI * 2) * 11, y: 0.47, z: Math.cos((i / 48) * Math.PI * 2) * 11 })) } },
   /** A mast, with a string of lights that climbs to the hands of a monument 13.4 m in front of it. */
   string_lights: { w: 0.5, d: 25, h: 10.4, solid: false },
+  square_lights: { w: 2.3, d: 47, h: 20, solid: false },
+  side_fountain: { w: 9.2, d: 9.2, h: 6.6, solid: false, anchors: { seat: Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i / 16) * Math.PI * 2) * 4.6, y: 0.47, z: Math.cos((i / 16) * Math.PI * 2) * 4.6 })) } },
+  candelabra: { w: 1.7, d: 1.7, h: 5.2, solid: false },
+  statue_column: { w: 2.6, d: 2.6, h: 13.5, solid: false },
+  parterre: { w: 4.6, d: 1.9, h: 1.9, solid: false },
   /** The Grand Gramophone. Its parts are measured from the middle of the record, and most of them move: see view/games/gramophone.ts. */
   gramophone_case: { w: 63.4, d: 83.4, h: 6.4, solid: true },
   gramophone_record: { w: 54, d: 54, h: 0.1, solid: false },

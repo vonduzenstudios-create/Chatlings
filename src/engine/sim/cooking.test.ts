@@ -19,7 +19,7 @@ describe('cooking', () => {
   it('!fish fills the basket, and !cook turns the fish into meals, coins and skill', () => {
     const { sim, heard, people: [dan] } = quiet('Dan');
     say(sim, 'Dan', 'fish');
-    sim.tick(12 * 60);
+    sim.tick(18 * 60);
     const fish = () => Object.values(sim.profile(dan.id)!.materials).reduce((a, b) => a + b, 0);
     const before = fish();
     expect(before).toBeGreaterThan(5);

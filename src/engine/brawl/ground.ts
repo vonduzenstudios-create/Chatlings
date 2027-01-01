@@ -11,6 +11,7 @@ import { bridgeAt } from '../bridges/plan';
 import { ISLE, isleAt } from '../sim/isle';
 import { RAIL } from '../sim/rail';
 import { BRIDGE, STANDING } from '../sim/sites';
+import { DOJO } from '../sim/square';
 import { inSquare, onCape, onPlatform, onStreet, PIER, sandHeight, SQUARE, type World } from '../sim/world';
 
 /** Where people can stand and walk when they leave the paths, which only happens around a fight. */
@@ -30,6 +31,7 @@ const TIGHT = 0.75;
 /** Low enough to step over, high enough to walk under, or ground to walk on. */
 const NO_OBSTACLE = new Set<string>(['pier', 'platform', 'grass_tuft', 'flowers', 'shell', 'bunting', 'banner', 'yard_ground', 'clinic_court', 'quay', 'harbour_quay', 'jetty', 'slipway', 'hurdle', 'stadium_bay', 'stadium_stairs', 'stadium_end', 'stadium_west', 'stadium_west_stairs', 'stadium_west_end', 'stadium_gate', 'finish_arch', 'flame_tower', 'ring_bay', 'bull_gate', 'bridge_span', 'bridge_ramp', 'bay_deck', 'bay_ramp', 'bay_whale', 'bay_stand', 'bay_arch', 'bike_arch', 'penny_farthing', 'gladiator_piece', 'gladiator_gate']);
 const TRUNK = 0.5;
+const ROUND = new Set<string>(['monument', 'fountain', 'side_fountain', 'statue_column']);
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** What stands on the edge of the pier. It is part of the pier's own model. */
@@ -60,8 +62,8 @@ export class Ground {
   private block(p: Placement) {
     const { w, d } = MODELS[p.model as ModelId];
     // Only a trunk or a mast reaches the ground.
-    const tree = p.model.startsWith('tree_') || p.model === 'string_lights';
-    const round = p.model === 'monument' || p.model === 'fountain';
+    const tree = p.model.startsWith('tree_') || p.model === 'string_lights' || p.model === 'square_lights' || p.model === 'candelabra';
+    const round = ROUND.has(p.model);
     const halfW = tree ? TRUNK : (w / 2) * p.scale, halfD = tree ? TRUNK : (d / 2) * p.scale;
     const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), reach = Math.hypot(halfW, halfD) + BODY;
     for (let i = Math.max(0, Math.floor((p.x - reach - X0) / CELL)); i <= Math.min(COLUMNS - 1, (p.x + reach - X0) / CELL); i++)
@@ -185,7 +187,7 @@ function height(x: number, z: number): number | null {
   const over = bridgeAt(x, z, 0.9);
   if (over && over.s > 0 && over.s < over.bridge.length) return Math.abs(over.side) < over.bridge.half - BODY ? over.bridge.deck(over.s) : null;
   // The level middle of town, where nearly everybody is.
-  if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : x > 26.5 && x < 45.5 && z > 9 && z < 22 ? 0.05 : 0;
+  if (z < 28 && z > -55 && Math.abs(x) < 80) return inSquare(x, z) ? SQUARE.y : Math.abs(x - DOJO.x) < 9.5 && z > DOJO.z + 3 && z < DOJO.z + 16 ? 0.05 : 0;
   if (x > QUAY.x0 - BODY && x < QUAY.x1 + BODY && z > QUAY.z0 - BODY) return x > QUAY.x0 + BODY && x < QUAY.x1 - BODY && z < QUAY.z1 - BODY ? QUAY.y : null;
   // The deck of the trade post. Only its north side is low enough to step onto.
   if (onQuay(x, z, BODY) && z > PLOTS.depot.gate.z) return onQuay(x, Math.max(z, PLOTS.depot.z), -BODY) ? PLOTS.depot.y : null;
