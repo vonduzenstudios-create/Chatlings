@@ -5,7 +5,7 @@ import { between, pick } from '../../sim/rng';
 import { lineFor, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { TEAMS, teamsFor } from '../paintball/field';
 import { CART, cartAt, cartLength, floorAt, glareAt, HALF, HISS, hitsAt, inGlare, onCart, stepAt, THRONE, type CookoffFacts, type Glare, type Haul, type Step, type Taste } from './gaze';
-import { across, angleOf, chefDoor, INSIDE, KITCHEN, laneOf, LANES, lengthOf, outOf, PASS, passAngle, polar, RINGS, ringsFor, route, sees, SPOTS, spotsBy, wayFromGate, wrap, type Job, type Point, type Spot } from './kitchen';
+import { across, angleOf, chefDoor, INSIDE, KITCHEN, laneOf, LANES, lengthOf, outOf, PASS, homeOf, passAngle, polar, RINGS, ringsFor, route, sees, SPOTS, spotsBy, wayFromGate, wrap, type Job, type Point, type Spot } from './kitchen';
 import { dishName, MISTAKES, VERDICTS } from './menu';
 
 /**
@@ -33,12 +33,16 @@ export const RUSH = 30;
 const STANDING = 0.3, FLOOR = 3;
 /** How far his eyes reach, in metres, for few and for many people. */
 const rangeFor = (players: number) => Math.min(20, 12.5 + 2.6 * Math.log10(players));
+/** How much more he is drawn to the teams that have lost the fewest people so far. At 0 some parts of the kitchen are much safer than others. */
+const FAIR = 6;
 /** Metres per second of his walk, at first and in the rush. He goes a little faster through a full kitchen. */
 const PROWL = { usual: 3.5, rush: 4.6 };
 /** Seconds that a glare lasts, and how far he turns his head in it, in radians. */
 const SWEEP = { takes: 2.3, turns: 1.15 };
-/** The most that skills do, near 1000: they take this share off the chance to be too slow, or off the time that a dish takes. */
-const TILT = { Stealth: 0.18, Luck: 0.06, Cooking: 0.16 };
+/** What a skill is worth at 1000: Stealth makes somebody so much less likely to be too slow, and Cooking takes this share off the work on a dish. Luck helps a little to get away. */
+const TILT = { Stealth: 0.85, Luck: 0.05, Cooking: 0.8 };
+/** How much faster somebody with 1000 in Cooking goes about the kitchen, because they know where everything is. */
+const SWIFT = 0.3;
 /** Seconds of work on each part of a dish. */
 const WORK: Record<Job, [number, number]> = { fetch: [2, 3.2], chop: [3.4, 5], cook: [4.6, 7] };
 /** Metres per second of people with a dish to finish, and of people who run for cover. */
@@ -81,7 +85,6 @@ interface Team { cooks: Cook[]; left: number; dishes: number; good: number }
 
 const COUNT = new Intl.NumberFormat('en');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const share = (skill: number) => skill / (skill + 300);
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const BY_JOB = Object.fromEntries(STEPS.map((j) => [j, SPOTS.filter((s) => s.job === j)])) as Record<Job, Spot[]>;
@@ -141,9 +144,9 @@ export class Cookoff implements Game {
     p.place = KITCHEN.name;
     p.inTown = false;
     p.doing = 'waiting for the chef';
-    const tilt = (s: 'Stealth' | 'Luck' | 'Cooking') => TILT[s] * share(host.skill(p.c, s));
+    const tilt = (s: 'Stealth' | 'Luck' | 'Cooking') => (TILT[s] * host.skill(p.c, s)) / 1000;
     const r: Cook = {
-      p, c: p.c, team: -1, mode: 'wait', since: host.time, until: 0, way: [], aside: between(random, -0.85, 0.85), v: between(random, ...PACE), spot: null, step: 0, togo: 0, dish: dishName(random), dishes: 0,
+      p, c: p.c, team: -1, mode: 'wait', since: host.time, until: 0, way: [], aside: between(random, -0.85, 0.85), v: between(random, ...PACE) * (1 + (SWIFT * host.skill(p.c, 'Cooking')) / 1000), spot: null, step: 0, togo: 0, dish: dishName(random), dishes: 0,
       best: { dish: '', good: 0 }, nimble: tilt('Stealth') + tilt('Luck'), hand: tilt('Cooking'), cover: null, hop: null, slow: null, shiny: false, outAt: Infinity, haul: null,
     };
     this.all.push(r);
@@ -232,15 +235,17 @@ export class Cookoff implements Game {
     // A look at some of them is enough to know where most are.
     const prey = playing.filter((r) => r.p.task === 'playing'), some = prey.length > 160 ? Array.from({ length: 160 }, () => pick(random, prey)) : prey, each = prey.length / Math.max(1, some.length);
     const want = Math.max(1, this.left - this.due(time + 8)) * 3.2;
+    // He goes where he has looked least: the teams that have lost the fewest people draw him most, wherever in the kitchen they cook.
+    const whole = this.teams.map((t) => ((t.left / Math.max(1, t.cooks.length)) * this.started) / Math.max(1, this.left)), draws = (r: Cook) => whole[r.team] ** FAIR;
     let best = -Infinity, way: Point[] = [], yaw = 0;
     for (let i = 0; i < 26; i++) {
       const who = pick(random, some.length ? some : this.all), lane = clamp(laneOf(outOf(who.c)) + Math.floor(random() * 3) - 1, 0, this.rings);
       const at = polar(LANES[lane], angleOf(who.c) + ((random() - 0.5) * 16) / LANES[lane]), path = route(here, at), long = lengthOf(here, path);
       if (long < 6 || long > (rush ? 26 : 38)) continue;
-      const seen = some.filter((r) => far(r.c, at) < this.range - 1 && sees(at, r.c, false)).map((r) => Math.atan2(r.c.x - at.x, r.c.z - at.z));
+      const seen = some.filter((r) => far(r.c, at) < this.range - 1 && sees(at, r.c, false)).map((r) => ({ a: Math.atan2(r.c.x - at.x, r.c.z - at.z), n: draws(r) }));
       let most = 0, toward = random() * 6;
-      for (const a of seen.length > 24 ? seen.slice(0, 24) : seen) {
-        const n = seen.filter((b) => Math.abs(wrap(a - b)) < SWEEP.turns / 2 + HALF * 0.8).length;
+      for (const { a } of seen.length > 24 ? seen.slice(0, 24) : seen) {
+        const n = seen.reduce((sum, b) => sum + (Math.abs(wrap(a - b.a)) < SWEEP.turns / 2 + HALF * 0.8 ? b.n : 0), 0);
         if (n > most) [most, toward] = [n, a];
       }
       const score = (10 * Math.min(want, most * each)) / want - long * 0.13 + random() * 1.5;
@@ -400,7 +405,7 @@ export class Cookoff implements Game {
 
   /** To the next place that they need, in their own team's part of the kitchen if there is one. */
   private next(r: Cook) {
-    const { random } = this.host, job = STEPS[r.step], list = BY_JOB[job], home = passAngle(r.team, this.teams.length), wide = Math.PI / this.teams.length;
+    const { random } = this.host, job = STEPS[r.step], list = BY_JOB[job], home = homeOf(r.team, this.teams.length), wide = Math.PI / this.teams.length;
     this.leave(r);
     let best = Infinity, spot = list[0];
     for (const s of list) {
@@ -422,7 +427,7 @@ export class Cookoff implements Game {
   }
 
   private deliver(r: Cook) {
-    const { random, time } = this.host, good = clamp(0.25 + 0.55 * random() + r.hand * 1.2, 0, 1), t = this.teams[r.team];
+    const { random, time } = this.host, good = clamp(0.25 + 0.55 * random() + r.hand * 0.5, 0, 1), t = this.teams[r.team];
     r.dishes++;
     t.dishes++;
     t.good += good;

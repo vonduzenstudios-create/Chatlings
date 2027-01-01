@@ -1,4 +1,4 @@
-import { amountOf, material, MATERIALS, PACE, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
+import { amountOf, material, MATERIALS, MAX_SKILL, PACE, PRIORITY, type GameEvent, type Item, type MaterialId } from '../../shared';
 import type { Character } from './character';
 import { Schedule, type OpenEvent } from './events';
 import { article, rollLoot } from './loot';
@@ -29,6 +29,8 @@ const GEMS = [['quartz', 5], ['amethyst', 4], ['emerald', 2.5], ['ruby', 1.5], [
 
 /** Chances for one load of rock. Most loads are ordinary ore. */
 const LOOT = 0.05, GRAVEL = 0.06, GEM = 0.035, RICH_VEIN = 0.02;
+/** Somebody with 1000 in Mining finds so many more rich veins, on top of the usual ones. */
+const KEEN_EYE = 4;
 /** Seconds that a load takes a beginner, and the skill at which it takes half as long. */
 const LOAD: [number, number] = [18, 36];
 const TWICE_AS_FAST_AT = 700;
@@ -50,7 +52,7 @@ export function dig(town: Diggings, c: Character, rush: OpenEvent | null) {
 
   // Someone who digs up a gem keeps it, so there are fewer of them instead.
   const gem = r() < GEM * PACE.gathering;
-  const vein = !gem && r() < RICH_VEIN;
+  const vein = !gem && r() < RICH_VEIN * (1 + (KEEN_EYE * level) / MAX_SKILL);
   const id = pickWeighted<MaterialId>(r, within(gem ? GEMS : ORES));
   const dug = gem ? 1 : vein ? 6 + Math.floor(r() * 7) : 1 + Math.floor(r() * 2);
   const isNew = c.materials[id] === undefined && MATERIALS[id].level > 0;

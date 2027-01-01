@@ -8,7 +8,7 @@ import { between, type Rng } from '../sim/rng';
 import { callBack } from '../taming/summons';
 import type { Moment } from '../sim/sim';
 import { signed, type Arm } from '../sim/smithing';
-import { winChance } from '../sim/skills';
+import { knack } from '../sim/skills';
 import { turnTo } from '../sim/turn';
 import { AT_REST, airshipAt, COMES, JUMP, MOORED, onRope, OVER_SQUARE, overField, crossingOf, type Berth, type Leg } from './airship';
 import { AT_HAND, gap, HEALTH, inTown, opening, type Fighter, type Stage, type Supply } from './fighter';
@@ -71,10 +71,11 @@ export interface Host {
 
 export interface Knockout { name: string; player: boolean; by: string | null; at: number }
 
-/** How much the fighting skills weigh: 0 is not at all. Both are small on purpose, see the test about strong fighters. */
-const EDGE = 0.05;
-/** Toughness that would halve every blow. The most anyone can have is 1000. */
-const TOUGH = 20000;
+/**
+ * What skills are worth, see `knack`: what 1000 against a beginner adds to the chance to hit and takes off the chance to be hit, and how many
+ * times as hard their blows are and the others' are soft.
+ */
+const EDGE = 0.18, HARDER = 1.5;
 const REACH = 1.45;
 /** Health won back by knocking someone out, and for every second in a hiding place. */
 const BREATHER = 25;
@@ -350,7 +351,7 @@ export class Arena {
     return (c.arena = {
       c, stage: 'rising', since: time, delay: c.id === this.star ? 0.2 : random() * 2.4, visible: true, pose: 'balloon', speed: 0,
       from: { x: c.x, y: c.y, z: c.z }, to: { x: c.x, z: c.z }, walked: false,
-      health: HEALTH, weapon: null, maker: null, form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
+      health: HEALTH, weapon: null, maker: null, knack: knack(this.host, c, this.def.id as 'arena' | 'duels' | 'melee'), form: between(random, 0.8, 1.25) * (1 + bold / 1000), shy: patient - bold * 0.7 + sneaky + between(random, -45, 45) > 10, sight: 8.5 + bold / 25,
       nerve: random() < 0.78 - bold / 260 ? between(random, 22, 46) : 0,
       mode: 'roam', goal: { x: c.x, z: c.z }, supply: null, foe: null, attackers: 0,
       thinkAt: 0, busyUntil: 0, strikeAt: 0, fists: fistsOf(c), move: null, part: 0, startedAt: 0, hits: null, landsAt: 0, leavesAt: 0, aim: null, shot: null, clear: false,
@@ -1193,13 +1194,8 @@ export class Arena {
     if (!s.weapons.length && s.kind !== 'crate') this.supplies = this.supplies.filter((x) => x !== s);
   }
 
-  private might(f: Fighter) {
-    const { host } = this;
-    return host.skill(f.c, 'Self-defense') + (f.weapon ? host.skill(f.c, 'Weapons') : 0);
-  }
-
-  /** What skill adds to the chance of a hit. It tilts the odds but never decides them, and small steps add up over a whole battle. */
-  private edge(f: Fighter, o: Fighter) { return EDGE * (winChance(this.might(f), this.might(o)) - 0.5); }
+  /** How much better one of them is than the other, from -1 to 1. Small steps add up over a whole battle. */
+  private better(f: Fighter, o: Fighter) { return f.knack - o.knack; }
 
   private strike(f: Fighter, time: number) {
     const { random } = this.host;
@@ -1222,7 +1218,7 @@ export class Arena {
   private foresee(f: Fighter, time: number) {
     const { random } = this.host, o = f.foe;
     if (!o || o.stage !== 'fighting' || o.upAt > time) return;
-    f.hits = time < f.surpriseUntil || random() <= 0.55 + this.edge(f, o);
+    f.hits = time < f.surpriseUntil || random() <= 0.55 + EDGE * this.better(f, o);
     if (f.hits || gap(o.c, f.c) > REACH + 0.7) return;
     if (random() < 0.3) this.dodge(o, f.c, time);
     else if (time >= o.busyUntil && o.foe === f && o.speed === 0 && o.pose !== 'hide') {
@@ -1249,7 +1245,7 @@ export class Arena {
   private hurt(o: Fighter, by: Fighter, harm: number, floored: number, time: number, move: Move | null = null) {
     const { random } = this.host;
     const hard = (this.venue.harm?.(this.left) ?? (this.storm ? 1 : Math.max(1, (time - this.phaseAt) / LONG))) * (this.cornered ? 1 + Math.max(0, time - this.ringAt) / DECIDES : 1);
-    o.health -= (harm * hard * by.form) / (o.form * (1 + this.host.skill(o.c, 'Toughness') / TOUGH));
+    o.health -= (harm * hard * by.form * HARDER ** this.better(by, o)) / o.form;
     o.hitBy = by;
     o.hitAt = time;
     if (o.mode === 'hide' || o.health < o.nerve) o.thinkAt = time;
@@ -1320,7 +1316,7 @@ export class Arena {
     if (!o || o.stage !== 'fighting') return;
     const d = gap(o.c, c), lands = time + d / aim.speed;
     // Hard to hit from far away, on the run, or in a bush.
-    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + this.edge(f, o);
+    const chance = 0.7 - 0.012 * d - (o.speed > 2 ? 0.14 : 0) - (o.pose === 'hide' ? 0.25 : 0) + EDGE * this.better(f, o);
     const hit = random() < chance && o.upAt < time;
     const lead = o.speed * (lands - time);
     let x = o.c.x + Math.sin(o.c.heading) * lead, z = o.c.z + Math.cos(o.c.heading) * lead;

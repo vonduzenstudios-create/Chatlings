@@ -59,8 +59,8 @@ const SITTING = { share: 0.35, aim: 0.55, every: [7, 18] as [number, number] };
  * With fewer people than this there is room for everybody, and they stay where they fell.
  */
 const CROWD = 50, RESTS: [number, number] = [2.5, 7];
-/** Quick feet help a little. It has to be very little, because it counts for every single throw. */
-const NIMBLE = 0.12;
+/** What a skill is worth at 1000: Running makes somebody so much harder to hit, and Weapons makes so many more of their own throws hit. */
+const NIMBLE = 0.8, AIMS = 1;
 
 // --- What people do ----------------------------------------------------------
 
@@ -111,7 +111,7 @@ interface Thrower {
   /** That bath has taken its splat off. */
   rinsed: boolean;
   /** 0 to 1. */
-  nimble: number;
+  nimble: number; aims: number;
   /** Next time that they throw something from where they sit. */
   lobsAt: number;
   /** When they get up and go to sit at the side. */
@@ -130,7 +130,6 @@ const ORDINALS = new Intl.PluralRules('en', { type: 'ordinal' });
 const ENDINGS: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 const ordinal = (n: number) => `${COUNT.format(n)}${ENDINGS[ORDINALS.select(n)]}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
-const share = (skill: number) => skill / (skill + 400);
 
 export class TomatoFight implements Game {
   part: TomatoPart = 'lorries';
@@ -195,7 +194,7 @@ export class TomatoFight implements Game {
     const { host } = this;
     const t: Thrower = {
       p, mode: 'wait', since: host.time, until: 0, splats: 0, ammo: 0, way: [], goal: 'spot', speed: 0, from: { ...p.meet }, to: { ...p.meet }, foe: null, hits: 0, umbrella: 0, bathed: false, rinsed: false,
-      nimble: share(Math.max(host.skill(p.c, 'Running'), host.skill(p.c, 'Stealth'))), lobsAt: 0, goesAt: Infinity, flat: false, angle: 0,
+      nimble: (NIMBLE * host.skill(p.c, 'Running')) / 1000, aims: (AIMS * host.skill(p.c, 'Weapons')) / 1000, lobsAt: 0, goesAt: Infinity, flat: false, angle: 0,
     };
     p.held = null;
     p.stain = 0;
@@ -368,7 +367,7 @@ export class TomatoFight implements Game {
     this.set(t, 'throw', time + THROW);
     this.act(t, 'throw', `throwing ${this.words.things}`);
     const far = gap(t.p.c, target.p.c);
-    const chance = this.chance * (1.2 - far / 32) * (1 - NIMBLE * target.nimble) * (target.mode === 'duck' ? 0.6 : 1);
+    const chance = this.chance * (1.2 - far / 32) * (1 + t.aims) * (1 - target.nimble) * (target.mode === 'duck' ? 0.6 : 1);
     this.launch(t, target, WINDS_UP, random() < chance);
   }
 
@@ -664,7 +663,7 @@ export class TomatoFight implements Game {
     if (!target) return;
     this.set(t, 'lob', time + LOB.takes);
     this.act(t, 'lob', 'still throwing from where they sit');
-    this.launch(t, target, LOB.leaves, random() < this.chance * SITTING.aim);
+    this.launch(t, target, LOB.leaves, random() < this.chance * SITTING.aim * (1 - target.nimble));
   }
 
   /** Nobody stands inside anybody else, if there is room. Only those who are in it move. */
@@ -830,7 +829,7 @@ export class TomatoFight implements Game {
       const t = fresh[who];
       t.until = time + THROW;
       this.act(t, 'throw', `in the last duel of the ${this.words.fight}`);
-      this.launch(t, fresh[1 - who], WINDS_UP, random() < (duel.round > DUEL.tired ? 0.75 : DUEL.hits));
+      this.launch(t, fresh[1 - who], WINDS_UP, random() < (duel.round > DUEL.tired ? 0.75 : DUEL.hits) * (1 + t.aims) * (1 - fresh[1 - who].nimble));
     }
     duel.throwsAt = duel.throwsAt.filter(([when]) => when > time);
     if (time >= duel.until) this.runRound(a, b);

@@ -5,6 +5,7 @@ import { newBody, Pack, place, poseOf, type Body } from '../../run/pack';
 import { ahead, halfAt, HOME_STRAIGHT, HURDLES, LAP, onTrack } from '../../run/track';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { turnTo } from '../../sim/turn';
 import { lineFor, raceOf, ringOf, type Bike, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
@@ -46,8 +47,8 @@ const SPARED = 0.6;
 /** The chance to trip at a hurdle. Legs are heavy after a bike ride. */
 const TRIPS = 0.14, HEAVY = 80;
 const SPRINT: [number, number] = [0.02, 0.16];
-/** The most that skills do, at 1000: Running makes people this much faster on foot, Toughness in the water and on the bike, and Luck saves this share of the falls. */
-const TILT = 0.006, LUCK = 0.1;
+/** What skills are worth at 1000, see `knack`: so much faster, and so many of the falls less. Luck saves a few as well. */
+const FASTER = 0.065, SURER = 0.75, LUCK = 0.1;
 /** The result stands once three are home, or this many seconds after the first. */
 const MEDALS = 6;
 const GRAVITY = 11;
@@ -72,7 +73,7 @@ export interface Triathlete extends Body {
   /** From -1, who saves it all for later, to 1, who doesn't think of later. */
   nerve: number;
   sprint: number;
-  skilled: number; lucky: number;
+  knack: number; lucky: number;
   startsAt: number;
   rack: number;
   /** The way to the bike or out of the deck, and how much of it is done, from 0 to 1 for both together. */
@@ -146,7 +147,7 @@ export class Triathlon implements Game {
 
   add(p: Player) {
     const { random, time } = this.host, { c } = p, i = this.racers.length, { x, z } = p.meet;
-    const skill = (name: 'Running' | 'Luck' | 'Toughness') => this.host.skill(c, name);
+    const skill = (name: 'Luck' | 'Toughness') => this.host.skill(c, name);
     p.place = PLACE_NAMES.whalebay;
     p.held = null;
     p.doing = 'on the deck, ready to dive';
@@ -156,7 +157,7 @@ export class Triathlon implements Game {
       ...newBody(c, z - DECK.z1, APRON.x - x, skill('Toughness') / 2, random),
       p, stage: 'ready', since: time, swims: between(random, ...SWIMS), foot: between(random, ...FOOT), rides: between(random, ...RIDES), runs: between(random, ...RUNS),
       nerve: Math.max(-1, Math.min(1, (c.temperament.bold - c.temperament.patient) / 150 + between(random, -0.4, 0.4))), sprint: between(random, ...SPRINT),
-      skilled: skill('Running') / 1000, lucky: skill('Luck') / 1000,
+      knack: knack(this.host, c, 'triathlon'), lucky: skill('Luck') / 1000,
       startsAt: this.goAt + random() * 0.45 + Math.round((APRON.z - z) / ROW) * 0.16, rack: i, way: [], done: 0, lost: random() < LOST,
       chainAt: random() < CHAIN ? between(random, 0.15, 0.8) * RIDE.length : Infinity,
       stitchAt: random() < STITCH ? between(random, JOINS + 40, LAP - 70) : Infinity, stitchUntil: 0,
@@ -272,11 +273,11 @@ export class Triathlon implements Game {
         r.w = 0;
         return this.turn(r, 'swim');
       case 'swim':
-        r.goal = r.swims * mood * (1 + (TILT * r.tough) / 2);
+        r.goal = r.swims * mood * (1 + FASTER * r.knack);
         if (r.s >= SWIM.length - 0.3) this.ashore(r);
         return;
       case 'climb': case 'push': {
-        const out = r.stage === 'push', v = r.foot * mood * (out ? 0.94 : r.done < 0.2 ? 0.62 : 1) * (1 + TILT * r.skilled);
+        const out = r.stage === 'push', v = r.foot * mood * (out ? 0.94 : r.done < 0.2 ? 0.62 : 1) * (1 + FASTER * r.knack);
         if (this.walkOn(r, v, dt)) return;
         if (out) return this.mount(r);
         this.turn(r, 'find');
@@ -414,7 +415,7 @@ export class Triathlon implements Game {
 
   private pedal(r: Triathlete, mood: number) {
     const slow = 1 - 0.3 * Math.min(1, bendAt(r.s) / 0.6);
-    r.goal = r.rides * mood * slow * (1 + (TILT * r.tough) / 2);
+    r.goal = r.rides * mood * slow * (1 + FASTER * r.knack);
     // Straight at the jump.
     if (r.s > KICKER.from - 30 && r.s < KICKER.to) r.goal = Math.max(r.goal, 9.3);
     if (r.s > KICKER.from - 20) r.p.place = PLACE_NAMES.bikeyard;
@@ -422,7 +423,7 @@ export class Triathlon implements Game {
 
   private fallsAt(r: Triathlete, chance: number) {
     const back = this.order.length > 1 ? r.rank / (this.order.length - 1) : 0;
-    return this.host.random() < chance * (1 - SPARED * Math.min(1, back * 1.5)) * (1 - LUCK * r.lucky);
+    return this.host.random() < chance * (1 - SPARED * Math.min(1, back * 1.5)) * (1 - SURER * r.knack) * (1 - LUCK * r.lucky);
   }
 
   private rideOn(racers: Triathlete[], dt: number) {
@@ -499,9 +500,9 @@ export class Triathlon implements Game {
     const toGo = LAP - r.s, heavy = Math.min(1, (r.s - JOINS) / HEAVY);
     if (toGo < HOME_STRAIGHT) r.p.place = PLACE_NAMES.track;
     const sprint = toGo < HOME_STRAIGHT - 4 ? 1 + r.sprint * (1 - 0.5 * r.nerve) : 1;
-    r.goal = r.runs * mood * sprint * (0.86 + 0.14 * heavy) * (1 + TILT * r.skilled) * (time < r.stitchUntil ? 0.62 : 1);
+    r.goal = r.runs * mood * sprint * (0.86 + 0.14 * heavy) * (1 + FASTER * r.knack) * (time < r.stitchUntil ? 0.62 : 1);
     const back = this.order.length > 1 ? r.rank / (this.order.length - 1) : 0, last = r.rank < 4 && toGo < HOME_STRAIGHT + 12 ? 1.6 : 1;
-    r.trips = TRIPS * (1.5 - 0.5 * heavy) * (1 - SPARED * Math.min(1, back * 1.6)) * (1 - LUCK * r.lucky) * last;
+    r.trips = TRIPS * (1.5 - 0.5 * heavy) * (1 - SPARED * Math.min(1, back * 1.6)) * (1 - SURER * r.knack) * (1 - LUCK * r.lucky) * last;
   }
 
   private arrive(r: Triathlete) {

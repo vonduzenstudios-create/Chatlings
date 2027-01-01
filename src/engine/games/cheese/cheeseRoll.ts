@@ -4,6 +4,7 @@ import { byHill, HILL, hillAt, hillHeight, LANDING, onHill, steepness } from '..
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import { REST_AT, rolled, TOPPLES, WHEEL, wheelAt, type Leg, type WheelAt } from './wheel';
 
@@ -34,8 +35,8 @@ const HUMP_TRIP = 0.24;
 const SLIDES = 0.24;
 /** How many people somebody can take down with them, and how likely each of those is. */
 const TAKES_DOWN = 2, TAKE_DOWN = 0.4;
-/** The most that skills do, at 1000: Toughness gets people up sooner, Luck keeps them on their feet, both by this share. */
-const TILT = 0.08;
+/** What skills are worth at 1000, see `knack`: so much faster, so many of the falls less, and so much sooner up again. Luck saves a few falls as well. */
+const FASTER = 0.06, SURER = 0.6, SOONER = 0.3, LUCK = 0.08;
 /**
  * How many metres the cheese wants to be in front of the leader, by how far down it is. Less than 0 is behind them: they pass it on the upper ledge,
  * and it comes after them on the steep part below. Then it goes ahead again, where everybody can be seen running after it.
@@ -72,7 +73,7 @@ interface Runner {
   pace: number;
   /** Shifts their good and bad spells. */
   beat: number;
-  tough: number; lucky: number;
+  knack: number; lucky: number;
   /** How many they may still take down in this fall. */
   takes: number;
   falls: number;
@@ -183,7 +184,7 @@ export class CheeseRoll implements Game {
     p.doing = 'waiting for the cheese to go';
     const runner: Runner = {
       p, c: p.c, s, u, v: 0, w: 0, air: 0, rise: 0, task: 'wait', until: this.letGo + HEAD_START + random() * 0.5, pace: between(random, ...PACE), beat: random() * 100,
-      tough: this.host.skill(p.c, 'Toughness') / 1000, lucky: this.host.skill(p.c, 'Luck') / 1000,
+      knack: knack(this.host, p.c, 'cheese'), lucky: this.host.skill(p.c, 'Luck') / 1000,
       takes: 0, falls: 0, hitAt: -Infinity, rank: r, was: r, place: null, slot: null,
     };
     this.runners.push(runner);
@@ -305,13 +306,13 @@ export class CheeseRoll implements Game {
           r.until = time + 1.1;
         } else {
           r.task = 'lie';
-          r.until = time + between(random, 0.3, 1.7) * (1 - TILT * 2 * r.tough);
+          r.until = time + between(random, 0.3, 1.7) * (1 - SOONER * r.knack);
         }
         return;
       case 'lie':
         if (time < r.until) return;
         r.task = 'rise';
-        r.until = time + 2.2 * (1 - TILT * r.tough);
+        r.until = time + 2.2 * (1 - SOONER * r.knack);
         return;
       case 'rise':
         if (time < r.until) return;
@@ -326,7 +327,7 @@ export class CheeseRoll implements Game {
     const { time, random } = this.host, { order } = this;
     const front = order[Math.min(order.length - 1, 2)].s, steep = steepness(r.s);
     const spell = 1 + 0.13 * Math.sin(time * 0.55 + r.beat) + 0.05 * Math.sin(time * 1.7 + r.beat * 3);
-    const goal = r.pace * spell * (0.84 + 0.42 * Math.max(0, steep)) * (1 + CATCH_UP * Math.min(1, Math.max(0, (front - r.s) / 45)));
+    const goal = r.pace * (1 + FASTER * r.knack) * spell * (0.84 + 0.42 * Math.max(0, steep)) * (1 + CATCH_UP * Math.min(1, Math.max(0, (front - r.s) / 45)));
     r.v += (goal - r.v) * Math.min(1, dt * 1.6);
     // Keep an arm's length from the others, and out of the way of the cheese.
     let push = 0;
@@ -351,7 +352,7 @@ export class CheeseRoll implements Game {
     r.u = clampU(r.u + r.w * dt, roomAt(r.s));
     if (r.s >= HILL.finish) return this.arrive(r);
     if (r.air > 0) return;
-    const luck = 1 - TILT * r.lucky;
+    const luck = (1 - SURER * r.knack) * (1 - LUCK * r.lucky);
     for (const h of HILL.humps) if (before < h && r.s >= h) {
       r.rise = 3.2 + random() * 1.6;
       r.air = 0.01;

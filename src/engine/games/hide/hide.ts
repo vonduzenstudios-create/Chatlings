@@ -1,6 +1,7 @@
 import { PRIORITY, type GameBoard, type Vec3 } from '../../../shared';
 import type { Character } from '../../sim/character';
 import { between, pick, shuffled } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { bySize, SIZES } from '../../sim/sizes';
 import { IN_FRONT, roundTheMonument } from '../../sim/monument';
 import { FOUNTAIN, SQUARE } from '../../sim/world';
@@ -34,8 +35,8 @@ const NEARBY = 22;
 const LOOKS = [1.3, 2.4] as const, OUTED = 2.4;
 /** How often somebody who is about to be found makes a run for it, and how often that works. */
 const BOLTS = 0.32, SLIPS_AWAY = 0.4;
-/** A master of Stealth is noticed this much less often. */
-const MASTERY = 0.25;
+/** What Stealth is worth at 1000, see `knack`: so much less likely to be noticed. */
+const UNSEEN = 0.92;
 /** Practising in earnest teaches more than practising at the scrapyard. */
 const LESSON = 3;
 /** A hunter closer than this makes a box hold still. */
@@ -230,7 +231,7 @@ class Hide implements Game {
   /** May somebody be found right now? The last two are left alone for a while, so that everyone sees who they are. */
   private get mayFind() { return this.hiding.length > 2 || this.host.time > this.lastTwoAt + LAST_TWO; }
 
-  private notices(r: Role) { return 1 - (MASTERY * this.host.skill(r.p.c, 'Stealth')) / 1000; }
+  private notices(r: Role) { return 1 - UNSEEN * knack(this.host, r.p.c, 'hide'); }
 
   /** Sends a hunter to the next place, with somebody in it or not. */
   private hunt(r: Role) {

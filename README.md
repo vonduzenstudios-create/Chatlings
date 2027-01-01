@@ -88,7 +88,7 @@ Hide and seek (`games/hide/`) finds its hiding places from whatever stands in to
 
 To try a small event, add `&residents=0` to the page address, because the residents join every event. `node --import tsx scripts/measure-cameras.ts race --residents=0` does the same for the camera numbers. `src/engine/games/sizes.test.ts` has the tests.
 
-For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and let skills tilt the odds only slightly.
+For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and reward its main skills as "What skills are worth" says.
 
 No later event can start while a game is on. So whoever walks somewhere in a game needs a way out if they can't get there, and the runner stops any round after `LONGEST` (7 minutes): everybody gets the prize for taking part, nobody wins, and the town's log says which game it was.
 
@@ -205,6 +205,24 @@ Matthew: no made-up crowds at the events, only limited seating for players who h
 - `src/engine/view/audience.ts` is what they do. The view of each event calls `audience.cheer(hall, mood, stand)` every frame: at 0 they sit and look, at 1 everybody is up and cheering. Leave out `stand` for the whole building. `audience.freeze(hall, true)` stops them dead, which Statues uses.
 - To try it, `npm run dev` with `?away=60&event=race` adds 60 players who are away from chat.
 
+## What skills are worth
+
+Matthew: "it should be minimal impact, but at lvl 999 every stat it should be quite skewed. Every event does need to reward players if they spent time specializing in that events main skills." And: "Skills should absolutely influence the events and everything the character does or why would people train anything at all?"
+
+- **Main skills**: `EVENT_SKILLS` in `src/shared/eventSkills.ts` says for every event which skills it rewards, and how much each of them counts. Fights in the street and mob battles are in there too. A new event needs a line, or `eventSkills.test.ts` fails.
+- **Knack**: `knack(host, c, event)` in `src/engine/sim/skills.ts` turns them into one number from 0 (a beginner) to 1 (1,000 in all of them). What somebody gains should grow evenly with it, such as `1 - SPARED * knack` tickets in a draw for who is out next. Then every hundred points are worth about the same, roughly one and a half times the chance to win. So 100 points don't show in a single round, and 1,000 win against a crowd of beginners more often than not. That is how it came out, not a number to hit.
+- **Good days**: in a contest where everybody does the same until time is up (the dojo, timber), even a little more skill would win every time. `goodDay` gives everybody a good or a bad day, so that skill makes winning likely and not certain. In the derby a beginner can have the big one on the line too.
+- **Luck** can't be trained, so no event has it as a main skill, and it never adds more than a little.
+- **Measure it** after every change to the rules of an event. This plays it 40 times, with one master among 60 people:
+
+  ```
+  node --import tsx scripts/measure-skills.ts race --level=999 --rounds=40
+  node --import tsx scripts/measure-skills.ts race --level=100 --heroes=15
+  ```
+
+  With skills left out, one of 60 wins 1.7% of the time. Without an event it goes through all of them, which takes several minutes.
+- **Outside events**: fishing, mining, chopping, healing, smithing, cooking and hauling pay more with skill. Hauling also earns more at the market and the station (`BETTER_PAID` in `sim.ts`), Mining finds more rich veins (`KEEN_EYE` in `mining.ts`), and a captain's Sailing keeps a ship out of trouble (`STEERS_CLEAR` in `sea.ts`).
+
 ## Levels
 
 Everything a character gets done gives experience, and experience gives them their level: one number for the whole character, next to the skills. It has no effect on play, until Matthew decides what it is for.
@@ -292,7 +310,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 
 `!tomato`: two lorries tip a load of tomatoes into the square and everybody throws at everybody. The third splat puts you out. Whoever is out sits in the pulp and still throws now and then. The last one left wins, and the others are ranked by how long they lasted.
 
-- `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Skills only help a little.
+- `src/engine/games/tomato/tomato.ts` is the fight, with the numbers to play with at the top. Halfway through the tomatoes run out and one more lorry comes, with umbrellas for some. Later a giant tomato rolls round the monument, and the last two fight it out on the step of the fountain. The fountain washes off one splat for those who jump in. Running gets people out of the way, and Weapons makes them hit.
 - `yard.ts` works out where the lorries, the heaps and the giant tomato are from the time alone, so the rules, the picture, the cameras and the sounds all agree.
 - `Person.stain` is how much tomato is on somebody, from 0 to 1. The people's own shader draws it, so a thousand of them cost nothing extra. The splats on the ground are painted into one picture that lies over the square (`Pulp` in `view/games/tomatoProps.ts`), so they cost the same however many there are.
 - In a round of more than 50 people, those who are out go and sit along the edge, so that they don't hide the rest.
@@ -321,7 +339,7 @@ The Deep End is a skatepark in a giant drained seaside pool, on the south-wester
 
 - `src/engine/skate/pool.ts` has every measurement: the bowl, the water, the tower and its ramp, the tap, the pipe. The rules, the cameras, the models and the sounds all take them from there. `profile(q)` gives a place on the tiles, `q` metres from the plughole along the surface, and `round(a, r, y)` a place round the middle.
 - `src/engine/skate/skater.ts` moves one skater. The event (`src/engine/games/skate/skate.ts`, numbers at the top) and everyday skating (`src/engine/skate/park.ts`) share it.
-- A round takes about 165 seconds with 16 or with 1,000 people, because the number still rolling follows a curve and only who falls next is left to chance. With Running, Toughness and Luck at 1,000 somebody wins about 1.4 times a fair share. `TILT` sets that.
+- A round takes about 165 seconds with 16 or with 1,000 people, because the number still rolling follows a curve and only who falls next is left to chance. Running and Toughness make somebody less likely to be that one (`SPARED`), and in the final they dare harder jumps (`DARES`).
 - Everything at the pool belongs to its view (`src/engine/view/games/skate.ts`), and stands there all the time. A street camera inside the bowl would end up under the tiles, so the director uses `skaterRig` for anybody in there.
 - Try it: `?event=skate&crowd=200`, or `!skate` in the pretend chat.
 
@@ -340,7 +358,7 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 `!triathlon`: once round the giant clockwork whale in Whale Bay, by bike along the coast road to Saltmere and back, and on foot round the town into the stadium. The first over the line wins, and whoever is still on the way is ranked by how far they got. It takes about three minutes with any number of people.
 
 - `src/engine/games/triathlon/course.ts` has everything about the course as numbers: the deck, the racks, the whale, the lines that people swim, ride and run along, and where it is easy to fall. The simulation, the models, the cameras, the view and the sounds all use it. `onCourse` and `FROM` turn metres from the start into a place and a part of the race.
-- `triathlon.ts` has the rules, with the numbers to play with at the top. The run is the town race from `run/pack.ts`, with its hurdles and trains. Swimmers and riders get past each other with `flow.ts`, which works along any line. Out in front it is a little harder and behind a little easier, so the lead changes 5 to 20 times in a round. The best trained win about 1.5 times their share.
+- `triathlon.ts` has the rules, with the numbers to play with at the top. The run is the town race from `run/pack.ts`, with its hurdles and trains. Swimmers and riders get past each other with `flow.ts`, which works along any line. Out in front it is a little harder and behind a little easier, so the lead changes 5 to 20 times in a round.
 - The whale and its tail are there all year (`PLOTS.whalebay`), and the tail comes down every `TAIL.every` seconds whether anybody swims there or not. `tailAt(time)` tells where it is, so nothing has to be sent.
 - Everybody has a bike of their own in the racks, and `bike` on a player says where it is: in the rack, pushed, ridden, on the ground, being mended or on the heap in the bike yard (`PLOTS.bikeyard`). There are places for 896, and with more than that the rest stand in between.
 - Bikes keep to the left of the coast road, because people walk there too.
@@ -362,7 +380,7 @@ It starts and finishes in the Town Stadium, which stands at the eastern end of t
 
 - `src/engine/games/cookoff/kitchen.ts` has the plan of the labyrinth, the way from anywhere to anywhere in it (`route`), and what can be seen from where (`sees`): fridges, ovens and shelves are always in the way, low counters only hide who ducks behind them. The simulation, the models and the cameras all use it.
 - `gaze.ts` works out from a few numbers and the time where the chef is, where he looks, and where every cart is. He plans each walk and each glare ahead, so that his glare, the hiss, the camera and the rules never disagree. Only those numbers are sent.
-- `cookoff.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how many are too slow in each glare, so that a round takes two to two and a half minutes with any crowd, and no team ever loses its last cooks. `TEAM_PLAY = false` turns it into everybody for themselves, until three are left.
+- `cookoff.ts` has the rules, with the numbers to play with at the top. How many should be left by now decides how many are too slow in each glare, so that a round takes two to two and a half minutes with any crowd, and no team ever loses its last cooks. Every team cooks in an equal share of the round (`homeOf`), and the chef is drawn to those who have lost the fewest (`FAIR`), because otherwise the teams at the edge nearly always won. `TEAM_PLAY = false` turns it into everybody for themselves, until three are left.
 - `menu.ts` has the names of the dishes and everything that he says.
 - The stadium has a plot in `plots.ts` and is put together by `places/cookoff.ts` from `models/world/gorgon.ts`. Move it with `KITCHEN` and its plot together. The chef (`models/gorgonChef.ts`, moved by `view/games/gorgon.ts`), his lid, the carts and the serving counters are only there during the event.
 - `crew` on a person puts them in a cook's hat and apron of that team, and `stone` turns them to stone, from 0 to 1. Any game may use both.
@@ -637,7 +655,7 @@ The amusement park stands on a boardwalk over the sea, south of Barleywick. `!ri
 - A wild creature is sent as where it is going and since when (`whereIs`), not as a position ten times a second.
 - `src/engine/taming/summons.ts` lets mobs out. Nobody has to type anything. At work (`WORK`), whoever owns one that is good at it lets it out for about half a minute, every few minutes. Skills grow faster in that time (`lessonsWith`), but not levels.
 - Against the giant beast and the kraken everybody lets their best mob out once, and it charges. Such a fight calls `summonToCharge` when it is time, `landsCharge` in every step, which says once how hard the blow is, and `callBack` for whoever is knocked out. Don't use them against people.
-- **Mob battles** (`src/engine/brawl/mobBattle.ts`): when a row between two people who both own mobs comes to blows, they let the mobs settle it about three times in four, more for good tamers and less for good fighters (`MOB_BATTLES` in `sim.ts`). Both send out as many as the other can, up to three, with the best one last. The mobs take turns, and whoever runs out first has lost. A better grade and more Taming help, but any mob can beat any other. It is a `Brawl` with `mobs` set, so the ring of people, the cameras and the coins work as in a street fight. Nobody is knocked out, and the two like each other a little better afterwards, not less.
+- **Mob battles** (`src/engine/brawl/mobBattle.ts`): when a row between two people who both own mobs comes to blows, they let the mobs settle it about three times in four, more for good tamers and less for good fighters (`MOB_BATTLES` in `sim.ts`). Both send out as many as the other can, up to three, with the best one last. The mobs take turns, and whoever runs out first has lost. A better grade and more Taming help, but any mob can beat any other between equal tamers. It is a `Brawl` with `mobs` set, so the ring of people, the cameras and the coins work as in a street fight. Nobody is knocked out, and the two like each other a little better afterwards, not less.
 - What a mob does in a battle is an act with the time it lands (`Bout` in `summons.ts`), sent when it begins. Hits, dodges and faints are settled by then, so that every page shows them at the right moment.
 - To see one at once, press "Mob battle" under the pretend chat.
 - A mob out of its orb is not simulated and never comes to harm: one that faints in a mob battle is fine again when the next one starts. The town says who let it out, when, and at whom, in `Character.summon`. Each page draws the rest (`view/mobs.ts`), only near its cameras, and never more than 24 at work and 60 in battles.
@@ -665,7 +683,7 @@ The Gladiator Bridge, in stone, leads from the headland south of the town to Are
 - `src/engine/games/chairs/stage.ts` works out the stage: how many chairs each round has, where they all stand and where people walk. The rules, the cameras and the pictures use the same two numbers for it, so change it only there.
 - `scramble.ts` is the part after the music stops: who reacts when, dashes, trips, shoving matches and people who sit on a lap. All the odds are at the top. `chairs.ts` does the rest of the game.
 - The moment that the music stops is `facts().stopsAt`, known from the first second of the music, so that the sound can stop exactly then. Nothing on screen may give it away.
-- Luck helps people react and Toughness helps them win a shove, both only slightly. Losing costs nothing.
+- Running helps people react and get there first, and Toughness helps them keep their feet and win a shove. Luck only adds a little. Losing costs nothing.
 
 ## Chat
 

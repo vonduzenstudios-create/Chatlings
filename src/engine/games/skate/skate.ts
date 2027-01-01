@@ -3,6 +3,7 @@ import { PLACE_NAMES } from '../../../shared/layout';
 import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { between, pick } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import {
   airTime, angleOf, cageY, clamp, ease, FINALISTS, FLAT, FLOOD, GOES_UP, HOME_A, inPool, LANDS, LIFT, LIP, onTower, outOf, PIPES, POOL, profile, rideAt, round, slotOf, SPAT, SPOUT,
   STAIRS, TAKES_OFF, upTo, waitsAt, waterQ, waterY,
@@ -30,8 +31,10 @@ const WOBBLES: [number, number] = [0.7, 1.3];
 const SAVES = 0.34;
 /** Chance that a body on the floor takes the legs from under somebody who skates into it. Otherwise they jump over it. */
 const BOWLS = 0.45;
-/** The most that skills do, at 1000 in all of Running, Toughness and Luck: this much less likely to be the next to fall, and to land badly. */
-const TILT = 0.15;
+/** What skills are worth at 1000, see `knack`: so much less likely to be the next to fall, and to land badly. */
+const SPARED = 0.9;
+/** In the final, whoever is that sure of themselves goes for the harder tricks, by this much. */
+const DARES = 0.5;
 /** Seconds of "four left", of the way up, and of each part of a jump. */
 export const STEPS = 1.4;
 const CUT = 3.6, LANDED = 2.6, SCORED = 4.2;
@@ -141,7 +144,7 @@ export class Skate implements Game {
   }
 
   private enter(p: Player, home: Shredder['home']) {
-    const { random } = this.host, skills = (this.host.skill(p.c, 'Running') + this.host.skill(p.c, 'Toughness') + this.host.skill(p.c, 'Luck')) / 3000;
+    const { random } = this.host;
     // On the bus and on the way, whoever it is may still be anywhere.
     const at = p.task === 'dropping' ? home : { a: angleOf(p.c.x, p.c.z), r: clamp(outOf(p.c.x, p.c.z), POOL.r + 1, POOL.deck) };
     p.place = PLACE_NAMES.deepend;
@@ -150,7 +153,7 @@ export class Skate implements Game {
     p.doing = 'on the edge of the Deep End';
     this.riders.push({
       p, c: p.c, s: newSkater(random, at.a), task: 'line', since: this.host.time, until: Infinity, home: at, why: 'wall', by: null, out: null, outAt: Infinity, tricks: 0, best: null,
-      clumsy: 1 - TILT * skills, way: between(random, -1, 1), hit: false, bowled: 0,
+      clumsy: 1 - SPARED * knack(this.host, p.c, 'skate'), way: between(random, -1, 1), hit: false, bowled: 0,
     });
   }
 
@@ -463,7 +466,7 @@ export class Skate implements Game {
     if (!r) return this.finish();
     const best = Math.max(0, ...this.jumps.map((j) => j.total));
     // Whoever is far behind has to try something mad.
-    const nerve = clamp(random() * 0.95 + (best > 24 ? 0.2 : 0), 0, 0.999), done = new Set(this.jumps.map((j) => j.trick));
+    const nerve = clamp(random() * 0.95 + (best > 24 ? 0.2 : 0) + DARES * (1 - r.clumsy), 0, 0.999), done = new Set(this.jumps.map((j) => j.trick));
     const trick = JUMPS.filter((t) => !done.has(t)).reduce((a, b) => (Math.abs(b.hard - nerve) < Math.abs(a.hard - nerve) ? b : a));
     const high = between(random, ...HIGH), sure = 0.93 - trick.hard * 0.42, lands = random() < 1 - (1 - sure) * r.clumsy;
     // Points for being hard, for being high, and for how it looked. The ducks see each of these in their own way.

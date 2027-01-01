@@ -54,6 +54,8 @@ export interface Fighter {
   maker: Arm['maker'];
   /** A good day or a bad one. Bold people hit a little harder, which makes up for the trouble they run into. */
   form: number;
+  /** How good they are at this battle, from 0 to 1: see `knack` in sim/skills.ts. */
+  knack: number;
   /** Likely to hide until the crowd thins out. */
   shy: boolean;
   /** Runs at people from further away. */

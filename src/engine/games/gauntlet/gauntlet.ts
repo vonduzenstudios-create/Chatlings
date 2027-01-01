@@ -4,6 +4,7 @@ import type { Pose } from '../../feed';
 import type { Character } from '../../sim/character';
 import { ordinal } from '../../sim/prizes';
 import { between } from '../../sim/rng';
+import { knack } from '../../sim/skills';
 import { lineFor, raceOf, ringOf, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import {
   BALL, ballAt, BOUNCERS, BRIDGE, bridgeY, clockAt, DECK, FINISH, FISH, fishAngle, fishWay, floorAt, gapAt, HALF, inWorld, laneAt, MALLETS, malletAt,
@@ -42,8 +43,8 @@ const BUTTERY = 1.5, WIPED = 0.2;
 const WIPES_OFF: [number, number] = [72, 100];
 /** Multiplies all of these for the one in front and for the last, and once more for every fall at the same obstacle. */
 const FAILS_FIRST = 1.25, FAILS_LAST = 0.7, LEARNS = 0.8, LEARNS_SLOPE = 0.94;
-/** The most that skills do, at 1000: this share of the mistakes less, from Running, Toughness and Luck together. */
-const TILT = 0.1;
+/** What skills are worth at 1000, see `knack`: so many of the mistakes less, and so much faster. */
+const SURER = 0.6, FASTER = 0.06;
 /** The result stands once three are home, or this many seconds after the first. */
 const MEDALS = 9;
 /** Nobody has rung the bell after so many seconds of running: whoever got furthest wins. */
@@ -89,8 +90,7 @@ interface Racer {
   takes: number;
   ball: number; sees: boolean;
   pace: number; beat: number;
-  /** Multiplies their mistakes: a little below 1 for somebody with skills. */
-  skilled: number;
+  knack: number;
   /** The furthest they have come. */
   far: number;
   rank: number; was: number;
@@ -188,7 +188,7 @@ export class Gauntlet implements Game {
 
   add(p: Player) {
     const { random } = this.host, { c } = p, i = this.racers.length, { s, u } = onCourse(p.meet.x, p.meet.z);
-    const skill = (n: 'Running' | 'Toughness' | 'Luck') => this.host.skill(c, n) / 1000;
+    const able = knack(this.host, c, 'gauntlet');
     p.place = PLACE;
     p.held = null;
     p.inTown = false;
@@ -197,7 +197,7 @@ export class Gauntlet implements Game {
     const r: Racer = {
       p, c, ...at, v: 0, w: 0, air: 0, rise: 0, task: 'line', since: this.host.time, until: this.goAt + random() * 0.4 + Math.max(0, -s - 1) * 0.05,
       stage: 0, lane: 0, off: 0, tries: 0, falls: 0, row: 0, waits: null, rash: false, hopAt: -Infinity, top: 0, from: at, to: at, high: 0, onBridge: 0, takes: 0, ball: -1, sees: false,
-      pace: between(random, ...PACE), beat: random() * 100, skilled: 1 - (TILT * (skill('Running') + skill('Toughness') + skill('Luck'))) / 3,
+      pace: between(random, ...PACE) * (1 + FASTER * able), beat: random() * 100, knack: able,
       far: s, rank: i, was: i, place: null, slot: { s: 0, u: 0 },
     };
     this.pickLane(r);
@@ -323,7 +323,7 @@ export class Gauntlet implements Game {
   /** The likelihood of a mistake for this person, compared to anybody's. */
   private clumsy(r: Racer) {
     const back = this.order.length > 1 ? r.rank / (this.order.length - 1) : 0;
-    return r.skilled * (r.stage === SLOPE ? LEARNS_SLOPE : LEARNS) ** r.tries * (FAILS_FIRST + (FAILS_LAST - FAILS_FIRST) * Math.min(1, back * 1.8));
+    return (1 - SURER * r.knack) * (r.stage === SLOPE ? LEARNS_SLOPE : LEARNS) ** r.tries * (FAILS_FIRST + (FAILS_LAST - FAILS_FIRST) * Math.min(1, back * 1.8));
   }
 
   private set(r: Racer, task: Task, until = Infinity) {

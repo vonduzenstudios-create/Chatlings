@@ -267,21 +267,22 @@ describe('the arena', () => {
     expect(sim.schedule.live?.def.id).toBe('derby');
   });
 
-  it('helps strong fighters only a little: masters of everything against beginners', () => {
-    let won = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+  it('helps good fighters a little, and lets masters win nearly always against beginners', () => {
+    const wins = (level: number, rounds: number) => Array.from({ length: rounds }, (_, i) => i + 1).filter((seed) => {
       const sim = new Sim({ seed, residents: 0 });
       // In the colosseum, where a battle takes half as long to work out.
       sim.schedule.bringForward('melee', sim.time + 1);
       for (let i = 0; i < 16; i++) { say(sim, `v${i}`, 'birth'); say(sim, `v${i}`, 'melee'); }
-      const masters = sim.characters.filter((_, i) => i % 2);
-      for (const c of masters) for (const skill of ['Self-defense', 'Weapons', 'Toughness'] as const) c.skills[skill] = 1000;
+      const good = sim.characters.filter((_, i) => i % 2);
+      for (const c of good) for (const skill of ['Self-defense', 'Weapons', 'Toughness'] as const) c.skills[skill] = level;
       for (let i = 0; i < 6000 && !(sim.arena.phase === 'closed' && sim.arena.winner); i++) sim.tick(0.1);
-      if (masters.some((c) => c.name === sim.arena.winner)) won++;
-    }
-    // Half of the fighters are masters, so 20 would be no help at all.
-    expect(won).toBeGreaterThan(14);
-    expect(won).toBeLessThan(30);
+      return good.some((c) => c.name === sim.arena.winner);
+    }).length;
+    // Half of the fighters are good ones, so 15 of 30 and 5 of 10 would be no help at all.
+    const little = wins(100, 30);
+    expect(little).toBeGreaterThan(12);
+    expect(little).toBeLessThan(26);
+    expect(wins(1000, 10)).toBeGreaterThan(8);
   }, 60_000);
 
   it('drops care packages that are better than what lies around, and riskier the better they are', () => {

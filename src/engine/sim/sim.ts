@@ -1,6 +1,7 @@
 import {
   amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
   type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf, type TickerLine,
+  type SkilledEvent,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HEADS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -52,7 +53,7 @@ import { FEAST_HELPS, LIBRARY_HELPS, Projects, type Plan } from './projects';
 import { between, makeRng, pick, pickWeighted, type Rng } from './rng';
 import { keyOf, pack, unpack, type SavedCharacter, type SavedTown } from './save';
 import { dig, type Diggings } from './mining';
-import { minutesForNext, residentXp } from './skills';
+import { goodDay, knack, minutesForNext, residentXp } from './skills';
 import { ON_RAY, ON_TRAIN, Riders } from './riders';
 import { Forge } from './smithing';
 import { BRIDGE } from './sites';
@@ -153,6 +154,8 @@ const DIARY_LENGTH = 40;
 const FRIENDS_AT = 3;
 const RIVALS_AT = -2;
 
+/** How much more somebody with 1000 in Hauling is paid for work at the market and the station. They are a third quicker as well. */
+const BETTER_PAID = 0.3;
 /** The heaviest of each, in pounds. */
 const FISH = ([['perch', 3], ['trout', 7], ['eel', 9], ['cod', 16], ['pike', 24], ['halibut', 60]] as const)
   .map(([name, max]) => ({ name, max, level: MATERIALS[name].level }));
@@ -1233,7 +1236,7 @@ export class Sim {
         break;
       case 'train':
         this.drift(c, 'bold', 5 * minutes);
-        if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * (1 + this.skill(c, 'Self-defense') / 200) * between(this.r, 0.6, 1.4));
+        if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + dt * this.onTheDay(live!, c) * between(this.r, 0.6, 1.4));
         break;
       case 'mine':
         this.drift(c, 'patient', 2 * minutes);
@@ -1243,9 +1246,10 @@ export class Sim {
       case 'work':
         this.drift(c, 'sociable', -2 * minutes);
         if (this.time >= c.nextResult) {
-          const pay = Math.round(between(this.r, 2, 6)) * (inEvent ? 2 : 1);
+          // Carrying crates and sacks all day: whoever is used to loads gets more of it done, and is paid for it.
+          const able = this.skill(c, 'Hauling') / MAX_SKILL, pay = Math.round(between(this.r, 2, 6) * (1 + BETTER_PAID * able)) * (inEvent ? 2 : 1);
           c.coins += pay;
-          c.nextResult = this.time + between(this.r, 12, 20);
+          c.nextResult = this.time + between(this.r, 12, 20) / (1 + able / 3);
           if (inEvent) live!.scores.set(c.id, (live!.scores.get(c.id) ?? 0) + pay);
           if (this.r() < 0.012) this.find(c, rollLoot(this.r), 'behind the counter');
         }
@@ -1406,6 +1410,22 @@ export class Sim {
     if (c.userId) this.emit(PRIORITY.progress, 'bank', [c], `banked ${coins(amount)}`, { group: 'bank', plural: 'banked their coins' });
   }
 
+  /** What skill and a good or a bad day make of somebody's work in this contest. */
+  private onTheDay(contest: OpenEvent, c: Character): number {
+    const { days } = contest;
+    if (!days.has(c.id)) days.set(c.id, goodDay(this.r, knack(this, c, contest.def.id as SkilledEvent)));
+    return days.get(c.id)!;
+  }
+
+  /**
+   * In the derby even a beginner may have the big one on the line, or nobody without a lot of Fishing would ever have a chance to win.
+   * The better they are, the heavier it mostly is.
+   */
+  private derbyFish(c: Character) {
+    const weight = FISH.at(-1)!.max * this.r() ** (2.6 * (1 - 0.95 * knack(this, c, 'derby')));
+    return { kind: FISH.find((f) => f.max >= weight)!, weight };
+  }
+
   private landFish(c: Character, derby: OpenEvent | null) {
     const level = this.skill(c, 'Fishing');
     c.nextResult = this.time + between(this.r, 16, 38) / (1 + level / 600) / (1 + toolBoost(c.tools.rod));
@@ -1418,8 +1438,8 @@ export class Sim {
       if (c.userId || this.r() < 0.3) this.emit(PRIORITY.progress, 'catch', [c], 'reeled in a boot');
       return;
     }
-    const kind = pick(this.r, FISH.filter((f) => f.level <= level));
-    const weight = Math.max(0.3, kind.max * this.r() ** 2.2 * (farOut && !derby ? ISLAND_WEIGHT : 1));
+    const some = derby ? this.derbyFish(c) : null, kind = some?.kind ?? pick(this.r, FISH.filter((f) => f.level <= level));
+    const weight = Math.max(0.3, some?.weight ?? kind.max * this.r() ** 2.2 * (farOut ? ISLAND_WEIGHT : 1));
     c.coins += Math.max(1, Math.round(weight));
     this.keep(c, kind.name, 1);
     if (derby && weight > (derby.scores.get(c.id) ?? 0)) {
@@ -1454,12 +1474,13 @@ export class Sim {
     // A good axe does the same work in less time.
     const dt = seconds * (1 + toolBoost(c.tools.axe));
     const level = this.skill(c, 'Woodcutting'), tree = c.spot?.tree;
+    // This goes on while they watch a tree come down. Good woodcutters fell more of them, and would lose the most time by it.
+    if (contest) contest.scores.set(c.id, (contest.scores.get(c.id) ?? 0) + (seconds / 1.5) * this.onTheDay(contest, c) * between(this.r, 0.6, 1.4));
     if (tree !== undefined && !woodland.stands(tree)) {
       // Watch it come down, cheer, and go on to the next one.
       if (time >= c.nextResult) this.nextTree(c);
       return;
     }
-    if (contest) contest.scores.set(c.id, (contest.scores.get(c.id) ?? 0) + (seconds / 1.5) * strength(level) * between(this.r, 0.6, 1.4));
     if (tree === undefined) {
       // Go and see now and then whether there is room at a tree.
       if (this.cutLog(c, 'pine', dt, level) && this.r() < 0.15) this.nextTree(c);
