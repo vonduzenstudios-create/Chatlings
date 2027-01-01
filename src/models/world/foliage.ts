@@ -14,6 +14,9 @@ export const LOW: ReadonlySet<ModelId> = new Set<ModelId>(['grass_tuft', 'tall_g
 
 const ramp = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
+/** Whether it is one of those that blossom in spring, before they turn green. */
+export const blossoms = (id: ModelId, own: number) => id === 'tree_oak' && own < 0.38;
+
 /** `color` is the plant's colour in summer. */
 export function leafColor(id: ModelId, color: number, own: number, year: number): number {
   const pick = (list: number[]) => list[Math.floor(own * 97) % list.length];
@@ -27,9 +30,8 @@ export function leafColor(id: ModelId, color: number, own: number, year: number)
     return mix(color, STRAW, dry * ramp(2.1 + own * 0.3, 2.7, year));
   }
   if (year < 1) {
-    // Some trees blossom before they turn green.
     const young = mix(color, FRESH, 0.55 * (1 - ramp(0.6, 1, year)));
-    return id === 'tree_oak' && own < 0.38 ? mix(pick(BLOSSOM), young, ramp(0.5 + own * 0.5, 0.75 + own * 0.5, year)) : young;
+    return blossoms(id, own) ? mix(pick(BLOSSOM), young, ramp(0.5 + own * 0.5, 0.75 + own * 0.5, year)) : young;
   }
   return mix(color, pick(id === 'tree_birch' || id === 'tree_willow' || id === 'tree_poplar' ? GOLD : FALL), ramp(2 + own * 0.25, 2.18 + own * 0.3, year));
 }

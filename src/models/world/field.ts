@@ -10,6 +10,7 @@ import { rng } from '../kit/rng';
 import { Sculpt, type Lod } from '../kit/sculpt';
 import { Growing } from './growing';
 import { cardKind, Cards, FADE, melts, SMALL_GONE, type CardBatch, type CardKind, type Melting } from './cards';
+import { Drifting } from './drift';
 import { bareness, leafColor, LOW } from './foliage';
 import { TILE } from '../fine/tiles';
 import { RECIPES } from './registry';
@@ -148,6 +149,8 @@ export class WorldField implements Field {
   private plants = new Map<number, { id: ModelId; color: number; own: number }>();
   /** The same for those in groves, which only change when somebody looks. */
   private wild = new Map<number, { id: ModelId; color: number; own: number }>();
+  /** What comes off all plants and drifts through the air. */
+  readonly drift = new Drifting();
   /** The time of year that the plants show now. */
   private year = NaN;
 
@@ -236,8 +239,10 @@ export class WorldField implements Field {
     this.move_.data[o + 3] = 0;
     if (shape.card) this.move_.set(i, 3, this.cards.albums[shape.card].sheet(id, variant), shape.radius, shape.centreY, shape.radius);
     this.write(i, at);
-    if (SEASONAL.has(id)) {
-      this.plants.set(i, { id, color: tints.primary ?? 0, own: rng(seed + 77)() });
+    const seasonal = SEASONAL.has(id), own = seasonal ? rng(seed + 77)() : 1;
+    this.drift.count(id, own, seasonal, at.x, at.z, 1);
+    if (seasonal) {
+      this.plants.set(i, { id, color: tints.primary ?? 0, own });
       // Added while the year is under way, so it has to catch up with the others.
       this.year = NaN;
     }
@@ -317,6 +322,8 @@ export class WorldField implements Field {
     if (shape instanceof Unfinished) shape.dispose();
     if (!shape) return;
     this.items[handle] = null;
+    const o = this.move_.offset(handle, 0), { data } = this.move_, plant = this.plants.get(handle);
+    this.drift.count(shape.id, plant?.own ?? 1, !!plant, data[o], data[o + 2], -1);
     this.plants.delete(handle);
     this.free.push(handle);
   }

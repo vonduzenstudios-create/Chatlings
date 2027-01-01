@@ -379,6 +379,7 @@ With a real channel and the database key in `town.env`, the town saves everybody
 
 - For trying things out, end the page address in `?season=winter&weather=snow&hour=20`, or use the "Season" and "Weather" buttons in the pretend chat. The weathers are `clear`, `cloudy`, `windy`, `fog`, `shower`, `thunder`, `snow` and `blizzard`.
 - `view/sky.ts` does the light and the haze, `view/terrain.ts` the snow, puddles and leaves on the ground, `view/weather.ts` whatever falls through the air, and `src/models/world/foliage.ts` the colours of leaves.
+- Falling leaves, petals and fireflies only show within about 20 m of the plants they come from, so never out at sea. `src/models/world/drift.ts` keeps count of every plant that is added to the field, and `gives` in there says which plant gives what. Nothing needs to be done for new places.
 - During an arena battle the sky clears, because the battle has a storm of its own.
 
 ## Walking and standing
