@@ -1,6 +1,6 @@
 import {
   amountOf, aPack, COMMANDS, GOODS, GOODS_IDS, item, ITEMS, LANDS, levelAt, material, MATERIALS, MAX_LEVEL, MAX_SKILL, MEDALS, MOB_LOOKS, MOBS, noGear, PACE, PLACE_NAMES, PRIORITY, SKILLS, TEACHES, toolBoost, WORK_PACE, xpAt, XP_PER_MINUTE, xpForNext,
-  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf,
+  type Activity, type Appearance, type ChatInput, type CommandName, type GameEvent, type CharacterProfile, type EquipResult, type EventResults, type RestyleResult, type Item, type ItemId, type MaterialId, type PersonRef, type PlaceId, type Skill, type Slot, type Temperament, type Vec3, FIGHT_STYLES, fightStyleOf, type TickerLine,
 } from '../../shared';
 import { DYED_HAIR_COLORS, HAIR_COLORS, HEADS, LOOKS, SHIRT_COLORS, SKIN_COLORS, TROUSER_COLORS, withFeatures } from '../../models/people/looks';
 import { Arena } from '../arena/battle';
@@ -217,7 +217,6 @@ export class Sim {
   private crowd: Crowd;
   private riders: Riders;
   private meetTimer = 0;
-  private fillerTimer = 0;
   /** Whether it is the time of day to be in bed. */
   private night = false;
   /** How many more may set off for bed in this step. */
@@ -597,11 +596,6 @@ export class Sim {
     if (this.meetTimer <= 0) {
       this.meetTimer = 0.5;
       this.meetings();
-    }
-    this.fillerTimer -= dt;
-    if (this.fillerTimer <= 0) {
-      this.fillerTimer = 12;
-      if (!this.ticker.waiting) this.filler();
     }
   }
 
@@ -2156,7 +2150,14 @@ export class Sim {
     return m;
   }
 
-  /** Small true facts, used only when nothing else is waiting. */
+  /** The next line for the ticker, once there is room for it. In a quiet moment that is a small true fact, so that the strip doesn't run empty. */
+  nextNews(): TickerLine | null {
+    const news = this.ticker.next(this.time);
+    if (news) return news;
+    this.filler();
+    return this.ticker.next(this.time);
+  }
+
   private filler() {
     const busy = this.characters.filter((c) => !isAway(c) && !c.brawl && !c.care && !c.show && !c.ride && c.phase === 'doing' && !c.inside && c.activity !== 'hangout');
     if (!busy.length) return;

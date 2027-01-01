@@ -399,7 +399,7 @@ export class LocalFeed implements TownFeed {
   }
 
   takeMoments() { return this.sim.takeMoments(); }
-  nextTickerLine() { return this.sim.ticker.next(this.sim.time); }
+  nextTickerLine() { return this.sim.nextNews(); }
 }
 
 /** In steps, so that a scratch doesn't count as news. */

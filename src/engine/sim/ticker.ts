@@ -39,8 +39,6 @@ export class Ticker {
   /** An event has closed, so nobody needs to hear any more that they can join it. */
   over(event: string) { this.queue = this.queue.filter((q) => q.during !== event); }
 
-  get waiting() { return this.queue.length; }
-
   /** The next line to show, or null if there is nothing worth saying. */
   next(now: number): TickerLine | null {
     this.queue = this.queue.filter((q) => now - q.at < (q.priority <= PRIORITY.big ? FRESH_FOR.big : FRESH_FOR.small) && now < (q.until ?? Infinity));

@@ -223,9 +223,10 @@ Everything a character gets done gives experience, and experience gives them the
 
 ## News ticker
 
-`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every five seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
+`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every seven seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
 
 - `PRIORITY` in `src/shared/gameEvents.ts` is the order: events, big news, milestones, progress, players' everyday catches and meals, and then filler. What residents do counts as filler unless it is big. `emit` sees to the last two by itself (`newsworth` in `sim.ts`).
+- When nothing at all is waiting, `nextNews` in `sim.ts` makes a small true fact on the spot, so there are no empty stretches.
 - Big news is dropped after two minutes, and small news after 45 seconds (`FRESH_FOR`). Nothing may be kept for ever, or the ticker tells old news after a break.
 - An announcement that stops being true gets `until`, a time, or `during`, the event that it is about. Don't write a countdown into one, because a line takes 20 seconds to cross the screen.
 - Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`RemoteFeed`), so one that runs slower skips lines instead of falling behind.
