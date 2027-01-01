@@ -48,8 +48,7 @@ class Orbs {
 class Side {
   private readonly lost = el('div', 'br-lost');
   private readonly fill = el('div', 'br-fill');
-  private readonly dot = el('span', 'tag-dot');
-  private readonly badge = new LevelBadge(1);
+  private readonly badge = new LevelBadge();
   private readonly name = el('span', 'br-name');
   private readonly style = el('span', 'br-style');
   private readonly numbers = [el('span', 'br-number'), el('span', 'br-number'), el('span', 'br-number')];
@@ -70,7 +69,7 @@ class Side {
     this.node = el(
       'div', `br-side is-${side}`,
       el('div', 'br-bar', this.lost, this.fill),
-      el('div', 'br-plate', el('div', 'br-who', this.badge.node, this.dot, this.name, this.style), this.mob, this.stats, this.mobStats),
+      el('div', 'br-plate', el('div', 'br-who', this.badge.node, this.name, this.style), this.mob, this.stats, this.mobStats),
       this.move,
     );
   }
@@ -89,9 +88,7 @@ class Side {
     this.node.classList.toggle('is-player', f.player);
     this.node.classList.toggle('is-low', f.health < LOW);
     for (const bar of [this.lost, this.fill]) bar.style.transform = `scaleX(${f.health.toFixed(3)})`;
-    this.dot.hidden = !f.player || !f.color;
-    this.dot.style.backgroundColor = f.color ?? '';
-    this.badge.show(f.level, !fresh);
+    this.badge.show(f.level, f.faith, !fresh);
     setText(this.name, f.name);
     setText(this.style, FIGHT_STYLES[f.style].name);
     this.style.hidden = !!m;

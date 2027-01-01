@@ -371,7 +371,7 @@ export class LocalFeed implements TownFeed {
     const { sim } = this;
     const { x, y, z, front } = b.site;
     const fighter = ({ role: { c }, health }: Brawl['fighters'][0], i: number) => ({
-      name: c.name, player: c.userId !== null, color: c.color, level: levelAt(c.xp), health: Math.max(0, health) / 100,
+      name: c.name, player: c.userId !== null, level: levelAt(c.xp), faith: null, health: Math.max(0, health) / 100,
       selfDefense: sim.skill(c, 'Self-defense'), toughness: sim.skill(c, 'Toughness'),
       style: c.style, won: c.fightsWon - (b.winner === i ? 1 : 0), lost: c.fightsLost - (b.winner === 1 - i ? 1 : 0),
     });
