@@ -48,7 +48,7 @@ import { isInPool, skaterRig } from './games/skate';
 import { chase, facingRiders, rideRig, rideSeconds, rideShots, thrill } from './rideShots';
 import { isTaming, tameRig, type TameShot } from './tameShots';
 import { busPart, busShot, type BusPart } from './busShots';
-import { BACK_TO_LIFE, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
+import { backToLife, besideRay, besideTrain, bestAngle, CAMPFIRE_AT_NIGHT, escort, FACE_SHOTS, flyInto, focusOf, glide, openAir, orbit, gladeShots, PLACE_SHOTS, seesAll, sideOfTrain, STATION_WITH_TRAIN, tripod, type Pose, type Rig, type Surroundings } from './rigs';
 
 /** Where a camera of its own can't follow anybody: other cars and cabins would get in its way. These rides have shots of their own. */
 const ON_BOARD: ReadonlySet<string> = new Set([ON_TRAIN, ON_RAY]);
@@ -643,9 +643,9 @@ export class Director {
     };
   }
 
-  /** Over the street to the clinic, where everybody who died in the event comes back. */
+  /** Down to the clinic where most of those who died in the event come back. */
   private reviveShot(m: Moment): Shot {
-    const { from, to } = BACK_TO_LIFE, seconds = 6.8;
+    const { from, to } = backToLife(m.clinic ?? 0), seconds = 6.8;
     return { kind: 'revive', subjects: [], rig: glide(from, to, 44, seconds + 1), seconds, weight: 78, wide: true, tagRange: 34, place: () => m.place, caption: () => m.caption };
   }
 

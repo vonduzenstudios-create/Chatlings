@@ -74,7 +74,15 @@ The events panel shows whatever `board()` returns, so it needs nothing. End the 
 
 `result` ranks everyone, best first (or names the `team` that won, see "Prizes"), and `Sim.payOut` does the rest: coins, medals, items and the winner's moment. People who share a place are told so, but the brackets still go by the order in the list, with players before residents. Files in `games/<id>/` may import from `game.ts` but not from `runner.ts`, because the runner imports them.
 
-Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+Hide and seek (`games/hide/`) finds its hiding places from whatever stands in town (`places.ts`), so nothing needs doing when the map changes. With more than 100 people several of them count, one for every 50 and at most 16 (`SEEKER_FOR`, `MOST_SEEKERS`). How long a round takes is set at the top of `hide.ts`, and holds for any number of players.
+
+**Three sizes.** Matthew wants every event to have a mode for 1 to 25 people, one for 25 to 100 and one for 100 to 1,000, "just for balance and camera purposes". `src/engine/sim/sizes.ts` picks it from how many take part, residents included, and the screen doesn't mention it. Most rules follow the number of people smoothly and need nothing of this. Where a small or a huge crowd needs something else, give a value for each size with `bySize`. What differs so far:
+
+- Hide and seek has several seekers in a large crowd.
+- The town race and the triathlon draw lots for the places at the start if a large crowd is likely (`lots` in `GameRules`). Otherwise only those who typed the command first could win.
+- `src/engine/camera/crowdShot.ts` is a wide shot for small and large crowds, made for where the people are instead of for the place: closer to a handful, higher over a mass, and with whoever leads in the picture. `CROWDS` in it says which games use it and how often.
+
+To try a small event, add `&residents=0` to the page address, because the residents join every event. `node --import tsx scripts/measure-cameras.ts race --residents=0` does the same for the camera numbers. `src/engine/games/sizes.test.ts` has the tests.
 
 For everybody who takes part, a game has to work with 10 players and with 1,000, last two to four minutes, rank everyone from first to last, and reward its main skills as "What skills are worth" says.
 
@@ -91,7 +99,7 @@ A game that the whole town wins or loses together sets `together` in its result,
 Matthew: "In any game where players die they should kind of fade away and digital particles rise from their corpse. After an event they all spawn at the hospital."
 
 - There is one way to die, for every event. A game calls `host.die(player)` once the body lies still, and from then on leaves that player alone. The body lies there for a moment and comes apart, little square lights rise from it, and that player is gone until the end. They keep their place in the result, and it costs them nothing. The battles in `src/engine/arena` do the same in `knockOut`.
-- When the event is over, everybody who died in it comes back in front of the clinic, medals first and players before residents where they tied (`src/engine/heal/fallen.ts`). They use the open ground round its gate, never the road, and nobody comes back where somebody stands. A thousand people take about half a minute. The main camera goes there first (`reviveShot` in `director.ts`), and then to the medals.
+- When the event is over, everybody who died in it comes back in front of one of the four clinics, medals first and players before residents where they tied (`src/engine/heal/fallen.ts`). Each goes to the one nearest to their home, until that one has its share of the crowd, and then to the next nearest (`share` in `Afterlife`). They use the open ground in front, never the road, and nobody comes back where somebody stands. A thousand people take about half a minute. The main camera first goes to the clinic where most of them are (`reviveShot` in `director.ts`), and then to the medals.
 - People die in the arena battles (`!arena`, `!melee`, `!duel`), in paintball, in the bull run when they are tossed or trip, in statues when they are caught for the second time, in the tug of war when they fall into the canyon, and in the cook-off when they turn to stone. In the kitchen they are wheeled out of sight first, and only whoever is still a statue at the end comes apart there. They don't in the other events: they swim out, sit in the pulp, fall down a trapdoor or wait for a medic. Street fights have nothing to do with this.
 - What the page needs is in `Person.fade`: when it began, and whether they come or go. `DISSOLVE` in `src/models/kit/material.ts` takes the body apart. It reads how far it is from the number that also holds the white flash, which goes from 0 to 1 for a flash and from 2 to 3 for this. The lights are in `view/departed.ts`: one draw call for up to 1,024 people at a time, all worked out on the graphics card.
 
@@ -227,6 +235,15 @@ Everything a character gets done gives experience, and experience gives them the
 - Only `character.xp` is saved. `levelAt(c.xp)` gives the level, so never store one. `profile.level`, `Person.level` and `NameTag.level` have it ready for the website and the screen. A new curve moves everybody at once.
 - A test that needs a new point or level sets `progress` or `xp` just below it, rather than waiting for it.
 
+## News ticker
+
+`src/engine/sim/ticker.ts` holds what is waiting to be shown, and only chooses a line once there is room for it on the screen. There is room for one every five seconds or so, and a busy town makes far more than that, so most small news is never shown. It is still in the diaries.
+
+- `PRIORITY` in `src/shared/gameEvents.ts` is the order: events, big news, milestones, progress, players' everyday catches and meals, and then filler. What residents do counts as filler unless it is big. `emit` sees to the last two by itself (`newsworth` in `sim.ts`).
+- Big news is dropped after two minutes, and small news after 45 seconds (`FRESH_FOR`). Nothing may be kept for ever, or the ticker tells old news after a break.
+- An announcement that stops being true gets `until`, a time, or `during`, the event that it is about. Don't write a countdown into one, because a line takes 20 seconds to cross the screen.
+- Every stream page that is open gets the same lines, whichever of them asks. A page keeps one at most (`RemoteFeed`), so one that runs slower skips lines instead of falling behind.
+
 ## Materials
 
 Whatever people gather to use later (wood, ore, raw fish) is a row in `src/shared/materials.ts`, and `character.materials` counts how many they have. In the simulation, `keep` adds what somebody gets out of their work, `gather` adds an exact number, and `spend` uses some up. People are paid for everything they gather, but keep only the part in `PACE.gathering` (half), so use `keep` for a new kind of gathering. They are saved and sent to the website by themselves, so a new material needs only its row. A street fight can't take them.
@@ -270,6 +287,7 @@ Whatever someone finds or wins is theirs at once, but they hold it up for everyo
 `!bulls`: a pen opens at the station, and everybody runs ahead of the herd through the streets, round the back of the town hall and up a lane to the Bullring. People get tossed, trip, dive into bushes and climb lamp posts. Those who are tossed or trip die (see "Dying in events"), and the others look on. The last few burst into a full ring with the herd behind them, and run round and round in it until only the winner is left.
 
 - `src/engine/games/bulls/herd.ts` has the route, as metres along it (`s`) and to the side of its middle (`u`). The whole run of the herd is planned at the start, so the rules, the camera, the drawing and the sound all work out where a bull is with `bullAt`. The herd stops to eat the flowers by the town hall. The route ends in circles round the ring: from `LOOP` on, every `ROUND` metres is one more time round.
+- The lane to the ring goes over the hills. The last number of each point in `LANE` (`herd.ts`) is its height, and `land.ts` cuts and fills the ground to meet it. So whatever stands or runs on the route has to take its height from `onRoute`, never 0. The country road that crosses it comes down to `ROAD_CROSSING`, which `countryRoads.ts` sees to, whatever `plan-ways.ts` says. After moving the ring or the hills, give the lane new heights: `bulls.test.ts` checks that nobody sinks into the ground and that it is nowhere steep.
 - `ring.ts` says where everything in the Bullring is: the sand, the fence, the alley behind it, the seats, the gate with the giant bull on it, and what a camera can't look through. `src/engine/sim/places/bullring.ts` puts it up, and `src/models/world/bullring.ts` has its two models: one slice of the ring, and the gate.
 - `bullRun.ts` has the rules, with the numbers to play with at the top. Lots are drawn for who is out next, at a pace that depends on how many should be left by then, so a run takes just under two minutes with any crowd.
 - `src/engine/sim/pasture.ts` is the field by the windmill where the bulls live between two runs.
@@ -441,9 +459,11 @@ Each place out of town, or with a plot of its own, is built by one function in `
 
 ## Healing and the clinic
 
-`!heal` makes somebody a medic at the clinic, just west of the square. Between rescues they practise on straw dummies or mix medicine, for a small wage. That and every rescue teach Healing. The rules are in `src/engine/heal/clinic.ts`.
+There are four clinics: one just west of the square, one beside the windmill, one past the forest and one on the beach by the stone bridge. `src/engine/heal/clinics.ts` lists them, with how many people come back at each after an event. For another one, add a plot to `PLOTS`, a row there and one in `PLACES`, and link its gate to a path in `sim/world.ts`.
 
-- Somebody who has been knocked out in a street fight stays down for 2 to 4 minutes. As soon as the fight is over, the two medics who have waited longest run out with the stretcher, players before residents. They try to bring the patient round on the spot, which works more often the better they are, and otherwise carry them to a bed. With both ways most patients are up again within about a minute. A medic who is alone goes without the stretcher.
+`!heal` makes somebody a medic at the first of them. When that one is full, they help out at the others. Between rescues they practise on straw dummies or mix medicine, for a small wage. That and every rescue teach Healing. The rules are in `src/engine/heal/clinic.ts`.
+
+- Somebody who has been knocked out in a street fight stays down for 2 to 4 minutes. As soon as the fight is over, the two medics who have waited longest run out with the stretcher, players before residents. They try to bring the patient round on the spot, which works more often the better they are, and otherwise carry them to a bed in the nearest clinic. With both ways most patients are up again within about a minute. A medic who is alone goes without the stretcher.
 - Each of them earns 12 to 30 coins for a rescue. Beginners drop their patient now and then, which costs a few seconds and nothing else.
 - Medics only set off when they will be quicker than waiting. While somebody is a medic on duty or a patient, `Character.care` is set and nothing else moves them; new orders wait until the rescue is over. An event may take anybody out of it at any time (`Clinic.leave`), and the others go back to their own lives from where they are.
 - In the beast attack some of those who land hard are out cold for 14 to 24 seconds. Defenders who are medics in everyday life look after them there, and if there are too few, the residents who know most about it do. Each person they get back into the fight counts for as much as 45 damage in the ranking. Their share is part of what `expected` in `beast.ts` was measured with.

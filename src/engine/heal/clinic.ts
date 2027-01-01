@@ -1,3 +1,4 @@
+import { CLINICS, nearestClinic } from './clinics';
 import { MAX_SKILL, PRIORITY, type GameEvent, type Item, type Skill, type Vec3 } from '../../shared';
 import type { Brawls } from '../brawl/brawls';
 import type { Character } from '../sim/character';
@@ -37,6 +38,7 @@ export const MIDDLE = 0.85;
 export type CarePose = 'medic-stand' | 'medic-walk' | 'medic-run' | 'tend' | 'bear' | 'bear-run' | 'limp' | 'down' | 'out-cold' | 'get-up' | 'cheer';
 
 type Point = { x: number; z: number };
+const CLINIC_NUMBERS = CLINICS.map((_, i) => i);
 
 /** Someone on a rescue, as a medic or as the patient. While this exists it moves them. */
 export interface Care {
@@ -144,12 +146,19 @@ export class Clinic {
     // Players who have been hit come first as well.
     for (const { c: patient, until } of lying.sort((a, b) => Number(!!b.c.userId) - Number(!!a.c.userId))) {
       if (!ready.length) return;
-      const team = ready.slice(0, this.beds.length ? 2 : 1), node = host.nodeBy(patient.x, patient.z);
-      const far = host.wayTo(team[0], node);
-      const takes = far / RUN + LOOK[1] + (team.length > 1 ? LOAD * 2 + TAKE_HOLD + far / CARRY + this.slowness(team, TEND.bed) : this.slowness(team, TEND.alone));
-      if (far > FURTHEST || host.time + takes + 5 > until) continue;
-      ready = ready.slice(team.length);
-      this.setOff(patient, team, node);
+      const node = host.nodeBy(patient.x, patient.z);
+      // Two of the same clinic go together. Better two from further away than one, and otherwise the nearest.
+      const teams = CLINIC_NUMBERS.flatMap((i) => {
+        const team = ready.filter((c) => nearestClinic(c) === i).slice(0, this.beds.length ? 2 : 1);
+        return team.length ? [{ team, far: host.wayTo(team[0], node) }] : [];
+      }).sort((a, b) => b.team.length - a.team.length || a.far - b.far);
+      const found = teams.find(({ team, far }) => {
+        const takes = far / RUN + LOOK[1] + (team.length > 1 ? LOAD * 2 + TAKE_HOLD + far / CARRY + this.slowness(team, TEND.bed) : this.slowness(team, TEND.alone));
+        return far <= FURTHEST && host.time + takes + 5 <= until;
+      });
+      if (!found) continue;
+      ready = ready.filter((c) => !found.team.includes(c));
+      this.setOff(patient, found.team, node);
     }
   }
 
@@ -374,7 +383,10 @@ export class Clinic {
     const { host, beds } = this, { patient, medics: [lead, mate] } = crew, s = crew.stretcher!;
     // The bed that nobody is in or on the way to.
     const taken = (b: Spot) => this.crews.filter((o) => o.bed === b).length;
-    crew.bed ??= beds.reduce((a, b) => (taken(b) < taken(a) ? b : a));
+    // At the nearest clinic that has one.
+    const ways = new Map<number, number>();
+    const far = (b: Spot) => { const i = nearestClinic(b); if (!ways.has(i)) ways.set(i, host.wayTo(lead.c, b.node)); return ways.get(i)!; };
+    crew.bed ??= beds.reduce((a, b) => (taken(b) < taken(a) || (taken(b) === taken(a) && far(b) < far(a)) ? b : a));
     // The leader takes the end that is nearer to home.
     const end = (yaw: number) => ({ x: s.x + (Math.sin(yaw) * HOLD) / 2, y: s.y, z: s.z + (Math.cos(yaw) * HOLD) / 2 });
     const turned = s.yaw + Math.PI, ahead = this.homeward(crew, s);

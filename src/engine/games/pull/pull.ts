@@ -311,6 +311,8 @@ export class TugOfWar implements Game {
     const { host, need, mood } = this, { time, random } = host;
     const u = (time - this.partAt) / this.lasts, far = this.middle / this.need;
     const force = [0, 0];
+    // In a small game the last of a side can lose their footing at the edge with the round still going.
+    for (const side of [0, 1] as const) if (!this.standing[side].length) return this.giveWay(side);
     for (const side of [0, 1] as const) {
       let on = 0, strong = 0;
       // Whoever is out doesn't count, or the first round would decide the next.

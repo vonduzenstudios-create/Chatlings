@@ -127,7 +127,9 @@ it('films the town race from the start line to the winner, and always sees whom 
     expect(subjects.every((id) => sim.isTakingPart(sim.characters[id])), kind).toBe(true);
   }
   for (const title of ['Once round the town', '1', 'Go!', 'The home straight']) expect(titles).toContain(title);
-  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-tumble', 'game-sprint']) expect(kinds).toContain(kind);
+  for (const kind of ['game-line-up', 'game-ready', 'game-away', 'game-wide', 'game-sprint']) expect(kinds).toContain(kind);
+  // Between the pictures of everybody there is time for more than one kind of shot of somebody.
+  expect([...kinds].filter((kind) => ['game-tumble', 'game-hurdle', 'game-climb', 'game-lead', 'game-last', 'game-train', 'game-stitch', 'game-line'].includes(kind)).length).toBeGreaterThan(1);
 });
 
 it('films paintball from the paint can to the winner, who can be seen when their name is up', () => {
@@ -160,8 +162,9 @@ it('films paintball from the paint can to the winner, who can be seen when their
 
 it.each([8, 9, 10])('turns the main camera to everyone who shows off what came with a medal (seed %i)', (seed) => {
   const { sim, feed, director } = film(seed);
-  // A street fight would keep the camera.
+  // A street fight would keep the camera, and so would a ship that meets the kraken.
   sim.brawls.mayStart = () => false;
+  sim.sea.step = () => {};
   sim.tick(EVENT_TIMING.first + EVENT_TIMING.every + EVENT_TIMING.lasts - 2);
   feed.sync();
   feed.takeMoments();
