@@ -34,6 +34,8 @@ function film(id: string, seed: number) {
     if (win && until === Infinity) { winner = win.subjects[0]; wonAt = (game?.facts as { wonAt?: number } | null)?.wonAt ?? sim.time; until = sim.time + 3; }
     if (game?.stage !== 'playing' && game?.stage !== 'won') continue;
     const camera = director.mainCamera, seen = new Set<number>(), { subjects, kind } = director.showing('main');
+    // The shape of the main picture on the page.
+    camera.aspect = 1456 / 1008;
     camera.updateProjectionMatrix();
     view.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix);
     for (const p of feed.people) {
@@ -73,6 +75,8 @@ it('keeps the last ones of a game in one picture, and lets go of whoever is out'
     camera.fov = pose.fov;
     camera.position.copy(pose.eye);
     camera.lookAt(pose.at);
+    // The shape of the main picture on the page.
+    camera.aspect = 1456 / 1008;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     point.set(people[id].x, people[id].y + 1, people[id].z).project(camera);

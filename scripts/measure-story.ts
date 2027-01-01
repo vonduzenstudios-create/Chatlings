@@ -59,6 +59,8 @@ export function play(id: string, seed: number): Round {
     if (win && over === Infinity) { winner = alone ?? win.subjects[0]; decided = wonAt ?? sim.time; over = sim.time + 9; }
     if (game?.stage === 'won' && over === Infinity) { together = true; decided = sim.time; over = sim.time + 9; }
     const info = director.info('main', STEP), { kind, subjects } = director.showing('main'), { mainCamera: camera } = director;
+    // The shape of the main picture on the page.
+    camera.aspect = 1456 / 1008;
     camera.updateProjectionMatrix();
     const spots = game?.spots ?? battle?.spots ?? [], best = spots[0];
     samples.push({
@@ -73,7 +75,7 @@ export function play(id: string, seed: number): Round {
 
 const point = new THREE.Vector3();
 /** How much of the picture's height somebody takes up, in percent. 0 if they can't be seen. */
-function seen(s: Sample, id: number): number {
+export function seen(s: Sample, id: number): number {
   const [x, y, z, visible] = s.at.slice(id * 4, id * 4 + 4);
   if (!visible) return 0;
   point.set(x, y + 1.2, z).applyMatrix4(s.view);

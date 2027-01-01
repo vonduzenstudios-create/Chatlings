@@ -65,7 +65,7 @@ Two files are shared but belong to one job: the models work owns `src/shared/ite
 A game is an event that people join with one command and that then plays by its own rules until somebody has won. `src/engine/games/runner.ts` does what they all have in common: entries, volunteers, getting people to the start, five more seconds for latecomers, the winner's moment, prizes and the way home. To add one:
 
 1. The rules in `src/engine/games/<id>/`, as `GameRules` with a `Game` (both explained in `game.ts`), and a line in `games.ts`.
-2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once.
+2. How it is filmed in `src/engine/camera/games/<id>.ts`, as a `GameCamera`, and a line in the `index.ts` there. The director cuts between the `spots` that the game reports. A spot with a `title` gets the main camera at once. Let the game say when it is about to be decided, with `climax`: see "How an event ends on camera".
 3. Its scenery and effects, if it has any, in `src/engine/view/games/<id>.ts`, as a `GameView`, and a line in the `index.ts` there. Every view is made in the first seconds after the page opens, and `Stage.rehearse` then compiles the shaders of whatever is in the scene. A material that your view only makes later, or throws away in between, needs a mesh with it that is always there and never `visible`, or the picture stutters when it first shows.
 4. A line in `EVENTS` in `src/engine/sim/events.ts`, and `ready: true` for its command in `src/shared/chat.ts`.
 5. A place. Matthew decided that every event happens at a real place in the world that people have to go to, one that is there all the time. It can be anywhere in town, or on its own land out of town: see "Buses to events out of town".
@@ -498,6 +498,16 @@ When you change any of it:
 - `node --import tsx scripts/measure-cameras.ts bulls race between` plays events without a screen and says for each kind of shot how large people are, how often one of the first three is cut off, and how much the camera moves up and down, nods and pans. `--crowd=`, `--seed=` and `--shots` (each shot on its own line) are optional. Run it before and after a change to a camera.
 - `frameAll` in `camera/framing.ts` turns and zooms a camera so that a list of points fits into the picture. Use it for shots of a whole field, with points that move evenly.
 - Between events the main camera goes back to a wide shot after one or two people. The numbers are `WIDE_AFTER` and `WIDE_OVERDUE` in `camera/director.ts`. Contests have their own shots in `camera/contests.ts`.
+
+## How an event ends on camera
+
+Matthew's rule: the middle of an event belongs to everybody, and the end belongs to whoever can still win. Nothing may take the main camera away from somebody who is about to win, and it stays for a few seconds after they have.
+
+- A game says when it is about to be decided, and by whom: `climax` on its `Game` (`game.ts`) gives back the `ids` of those who can still win, whoever is most likely to or in most danger first, and `within` how many seconds it may be over. The page hears of it at once. Keep it short, about the last 5 to 15 seconds.
+- From then on `endingShot` in `camera/director.ts` only makes shots of those people. Falls, faces and everything else that happens goes to the small camera. Shots begun before that are left as soon as nobody in them can win.
+- **Where there is a place where it is decided**, such as a finish line or a bell, film that place, with `climax` on the `GameCamera`. Nobody can say who will get there first, and the place is always right. **Where there is none**, leave it out: `everyone` in `rigs.ts` then puts all who are left in one picture, comes closer as they get fewer, goes round whatever hides them, and keeps whoever has just gone out in the picture for two seconds. `lowest` makes it look down from higher up, and `apart` is for games in which the last ones are never close to each other, such as hide and seek.
+- Battles do the same with the last three, and contests with whoever leads in their last 12 seconds. Musical chairs, the beast, the cook-off, the skaters and the statues show their ends as an `opening` of their own instead. Such a shot must not begin before the winner has been seen winning for about two seconds.
+- `node --import tsx scripts/measure-story.ts gauntlet race --seeds=6` plays rounds without a screen and says for each whether the winner was in the picture when they won, for how long before and after that, how large, and how many cuts there were in the last 4 seconds. `--shots` lists the last shots. Run it for every new event, and after every change to one. `camera/story.test.ts` checks six events.
 
 ## Running
 

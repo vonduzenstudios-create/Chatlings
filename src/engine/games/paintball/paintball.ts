@@ -148,15 +148,18 @@ export class Paintball implements Game {
 
   get left() { return this.alive.length; }
 
-  /** Two teams are left, and one of them is down to its last player. That one comes first, then the nearest of the others. */
+  /**
+   * All teams but one are down to their last player. Those come first, whoever is being aimed at before the others, and then the nearest of the rest.
+   * With a few more people left than that it can still be over within two seconds.
+   */
   get climax(): Climax | null {
     if (this.part !== 'fight' || this.winner !== null) return null;
-    const teams = this.teams.filter((t) => t.left > 0);
-    if (teams.length !== 2 || Math.min(...teams.map((t) => t.left)) > 1) return null;
-    const last = teams.sort((a, b) => a.left - b.left)[0].players.find((f) => f.alive);
-    if (!last) return null;
-    const away = (f: Fighter) => Math.hypot(f.x - last.x, f.z - last.z) - (f.foe === last ? 8 : 0);
-    return { ids: [last, ...this.alive.filter((f) => f.team !== last.team).sort((a, b) => away(a) - away(b)).slice(0, 2)].map((f) => f.c.id), within: 1 };
+    const teams = this.teams.filter((t) => t.left > 0).sort((a, b) => a.left - b.left), most = teams.at(-1)!;
+    if (teams.length < 2 || teams.length > 3 || teams.at(-2)!.left > 1) return null;
+    const lasts = teams.slice(0, -1).map((t) => t.players.find((f) => f.alive)!), hunted = (f: Fighter) => this.alive.filter((o) => o.foe === f).length;
+    lasts.sort((a, b) => hunted(b) - hunted(a));
+    const away = (f: Fighter) => Math.min(...lasts.map((last) => Math.hypot(f.x - last.x, f.z - last.z) - (f.foe === last ? 8 : 0)));
+    return { ids: [...lasts, ...most.players.filter((f) => f.alive).sort((a, b) => away(a) - away(b)).slice(0, 3 - lasts.length)].map((f) => f.c.id), within: 1 };
   }
 
   // --- Teams --------------------------------------------------------------
