@@ -16,9 +16,9 @@ const BEND = 6.5;
 const P = (x: number, z: number, y = 0) => ({ x, y, z });
 /** How high the country road to the north lies where it crosses the lane. It comes down for that, see countryRoads.ts. */
 export const ROAD_CROSSING = 1;
-/** Off the street in the west, between two gardens, over the running track and through the hills behind the sky tower, to the gate of the Bullring.
+/** Off the street in the north-west, over the running track and through the hills behind the sky tower, to the gate of the Bullring.
  * The last number is the height. The land is cut and filled to meet it (land.ts), so it has to stay gentle, and level where the track and the road cross. */
-const LANE = [P(-63.6, -33.6), P(-66.3, -36), P(-67.2, -40.5), P(-66.9, -46.5), P(-66, -54), P(-65.6, -62), P(-69, -73), P(-76, -86, 0.15), P(-88, -99, 1), P(-104, -110, 2.5), P(-122, -120, 4.2), P(-138, -132, 4.7), P(-152, -147, 3.7), P(-166, -160, 1.6), P(-171.5, -164, ROAD_CROSSING), P(-180, -170.5, ROAD_CROSSING), P(inRing(-34, 0).x, inRing(-34, 0).z), P(inRing(-28, 0).x, inRing(-28, 0).z)];
+const LANE = [P(-62.9, -85), P(-67, -82.8), P(-71.6, -84), P(-77, -88.6), P(-83.5, -95.5), P(-90, -101), P(-104, -110, 0.9), P(-122, -120, 2.7), P(-138, -132, 4.1), P(-152, -147, 3.7), P(-166, -160, 1.6), P(-171.5, -164, ROAD_CROSSING), P(-180, -170.5, ROAD_CROSSING), P(inRing(-34, 0).x, inRing(-34, 0).z), P(inRing(-28, 0).x, inRing(-28, 0).z)];
 /** Through the gate, and over to the side, where it goes round and round. */
 const THROUGH = 13;
 const WAY_IN = [-24, -20, -16, -13, -10.4, -7.8, -5.2, -2.6, -1.3, 0].map((a) => { const k = Math.max(0, a + THROUGH) / THROUGH, p = inRing(a, RING.run * k * k * (3 - 2 * k)); return P(p.x, p.z); });

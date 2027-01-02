@@ -10,6 +10,7 @@ import { HOUSES } from './houses';
 import { onPlot, PLOTS } from './plots';
 import { RAIL } from './rail';
 import { PAVEMENT_WIDTH } from './streets';
+import { HALL } from './square';
 import { FOUNTAIN, inSquare, makeWorld, onStreet } from './world';
 
 const world = makeWorld();
@@ -94,7 +95,7 @@ describe('the square', () => {
       for (const c of sim.characters) {
         if (c.brawl || c.arena || c.inside) continue;
         const inWater = Math.hypot(c.x - FOUNTAIN.x, c.z - FOUNTAIN.z) < FOUNTAIN.r - 1;
-        if (inWater || (Math.abs(c.x) < 12 && c.z > -55 && c.z < -43.5)) strays.add(`${c.name} ${sim.describe(c)}`);
+        if (inWater || (Math.abs(c.x - HALL.x) < 12 && c.z > HALL.z - 5.8 && c.z < HALL.z + 5.7)) strays.add(`${c.name} ${sim.describe(c)}`);
       }
     }
     expect([...strays]).toEqual([]);
@@ -111,7 +112,7 @@ it('sends cars only down streets that are open, and leaves no lamp without one',
     traffic.update(0.1, i * 0.1, [], [], null);
     for (const { x, z } of traffic.engines) expect(onStreet(x, z, 0.4), `${x}, ${z}`).toBe(true);
   }
-  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -75 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z) && !atGate(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
+  for (const p of world.placements) if (p.model === 'street_lamp' && p.z > -129 && p.x > -84 && p.x < 200 && !onPlot(p.x, p.z) && !atGate(p.x, p.z)) expect(inSquare(p.x, p.z) || onStreet(p.x, p.z, 2.5)).toBe(true);
 });
 
 it('keeps people seated for a chat, and stands them clear of the bench for a row', () => {

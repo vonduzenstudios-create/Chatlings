@@ -5,7 +5,7 @@ import { RAIL } from '../sim/rail';
 /**
  * The running track: one long lap round the whole town, for training and for the town race. Places on it are given
  * as metres from the start line, and metres to the right of the middle, which is always the side away from town.
- * Everybody runs the same way round: from the stadium north, west behind the last houses, down to the sea, east past the
+ * Everybody runs the same way round: from the stadium north, west behind the last houses, round the sky tower, down to the sea, east past the
  * beach, and back north into the stadium.
  */
 
@@ -13,9 +13,9 @@ const P = (x: number, z: number): Vec3 => ({ x, y: 0, z });
 
 /** It begins at the start line, in the stadium. */
 export const TRACK = new Curve([
-  P(109, -40), P(108.6, -53), P(105, -64.5), P(96, -73.5), P(83, -78.5), P(66, -80.5),
-  P(48, -81), P(28, -83.2), P(12, -79.3), P(-2, -75.8), P(-19, -74.5), P(-35, -72), P(-49, -64), P(-59, -52), P(-70, -43), P(-84, -35), P(-98, -33),
-  P(-112, -32), P(-120, -21), P(-121, -2), P(-120.5, 13), P(-120, 25), P(-116, 35.5), P(-106, 40.8), P(-92, 41), P(-76, 40.6), P(-40, 40.6),
+  P(109, -40), P(108.9, -56), P(108, -74), P(104.5, -92), P(97, -109), P(85, -122), P(69, -131),
+  P(49, -135.2), P(28, -137.2), P(12, -133.3), P(-2, -129.8), P(-19, -128.5), P(-35, -126), P(-51, -119.5), P(-65, -110.5), P(-79, -101.5), P(-93, -93),
+  P(-104, -82), P(-109.5, -67), P(-112, -50), P(-115.5, -34), P(-119.5, -19), P(-121, -2), P(-120.5, 13), P(-120, 25), P(-116, 35.5), P(-106, 40.8), P(-92, 41), P(-76, 40.6), P(-40, 40.6),
   P(0, 40.6), P(40, 40.6), P(66, 40.6), P(82, 41), P(93.5, 38), P(100.5, 29), P(105, 17), P(108, 4), P(109, -8), P(109, -24),
 ], true);
 export const LAP = TRACK.length;
@@ -83,7 +83,7 @@ for (const c of RAILWAY) {
  * How far round the hurdles are. None stand in the stadium, where the field lines up and sprints home, nor where
  * the railway, a street or a footpath crosses the track.
  */
-export const HURDLES = [40, 70, 113, 168, 188, 231, 262, 306, 354, 382, 421, 463, 500, 575];
+export const HURDLES = [42, 72, 112, 150, 176, 216, 246, 286, 330, 382, 440, 476, 512, 582, 651];
 /** Metres before the line that the last of them stands. From there it is a sprint. */
 export const HOME_STRAIGHT = LAP - HURDLES[HURDLES.length - 1];
 

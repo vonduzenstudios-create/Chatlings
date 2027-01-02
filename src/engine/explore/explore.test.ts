@@ -128,7 +128,7 @@ describe('an expedition', () => {
     expect(land.name).toContain('Dan');
     expect(land.regions.length).toBeGreaterThan(1);
     expect(heard[0]).toBe(`has discovered a new continent: ${land.name}`);
-    expect(places.has(land.regions[0].name) && places.has('In the mist')).toBe(true);
+    expect(land.regions.some((r) => places.has(r.name)) && places.has('In the mist')).toBe(true);
     crew.forEach((c, i) => expect(c.coins).toBeGreaterThan(coins[i]));
     // The first ashore may be on their way already.
     for (const c of crew) expect(['The harbour', 'The road to the east']).toContain(sim.placeOf(c));

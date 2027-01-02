@@ -105,7 +105,7 @@ it('nobody crosses the hills on foot, and a hundred miners each find room', () =
   sim.schedule.upcoming.forEach((e) => (e.start += 1e6));
   const say = (i: number, command: 'birth' | 'mine') => sim.hear({ userId: `m${i}`, name: `Digger${i}`, color: null, command })!;
   for (const command of ['birth', 'mine'] as const) for (let i = 0; i < 100; i++) say(i, command);
-  for (let t = 0; t < 265; t++) {
+  for (let t = 0; t < 320; t++) {
     sim.tick(1);
     for (const c of sim.characters) if (!c.ride) expect(c.y < 1.1 || c.y > 21, `${c.name} at ${c.y}`).toBe(true);
   }

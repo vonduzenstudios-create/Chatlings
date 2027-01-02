@@ -28,6 +28,7 @@ import { carAt, trainAt, trainIn } from '../sim/transit';
 import { weatherAt } from '../sim/climate';
 import { FARTHEST, viewIn } from '../view/sky';
 import { groundHeight } from '../view/terrain';
+import { byMonument } from '../sim/square';
 import { clearView, type Blocker } from '../sim/world';
 import { nearbyOf } from './nearby';
 import { passing, type Traffic } from './passing';
@@ -1824,7 +1825,7 @@ const isBiome = (id: PlaceId): id is BiomeId => (BIOME_IDS as readonly PlaceId[]
 const worthOf = (b: BrawlStatus) => b.fighters.filter((f) => f.player).length * 40 + b.watching;
 
 /** For a game that hasn't said how it wants to be filmed. */
-const TOWN = { eye: { x: 5, y: 13, z: 38 }, at: { x: 0, y: 10, z: -8 }, place: 'Town square' };
+const TOWN = { eye: byMonument(5, 13, 47), at: byMonument(0, 10, 2), place: 'Town square' };
 
 /** Reads on from their name, once they are wearing what they found. */
 const PUT_ON: Record<Slot, string> = {

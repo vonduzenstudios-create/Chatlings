@@ -40,51 +40,52 @@ export const POURS: [number, number] = [0.45, 2.3];
 const LEAVES = 3, GONE = 9.2;
 /** Its middle while it tips, and how far behind that its load comes down. */
 export const TIPS_AT = 26.05;
-/** They come along the street by the shore, and turn into the square between the market and the lights. */
-const STREET = { x: 30, z: 26, from: 52 };
+/**
+ * They come down the streets in the west and the east, turn in where the wide ways lead to the square, and spin round on the paving.
+ * `street` is how far out those two are, and `spins` where they turn round.
+ */
+const WAY = { street: { [-1]: 66.2, 1: 82.8 }, round: 3, spins: 38, long: 56 };
 export const TIPPED = 0.95;
 
 export interface LorryPlace extends Point { yaw: number; /** Radians that the bed is tipped. */ tilt: number; /** 1 full, 0 empty. */ load: number; speed: number }
 
-/** Up the street, a handbrake turn, and backwards into the square. Null while it is nowhere to be seen. */
+/** Up to the square, a handbrake turn, and backwards to the heap. Null while it is nowhere to be seen. */
 export function lorryAt({ side, at }: Lorry, time: number): LorryPlace | null {
   const t = time - at;
   if (t < -ARRIVES || t > GONE) return null;
   const tilt = TIPPED * (soft(t / 0.9) - soft((t - LEAVES + 0.4) / 1.4)), load = 1 - soft((t - POURS[0]) / (POURS[1] - POURS[0]));
-  const north = Math.PI, out = side * (Math.PI / 2);
-  const place = (x: number, z: number, yaw: number, speed: number): LorryPlace => ({ x: side * x, z, yaw, tilt, load, speed });
-  /** Along the southern street, round the corner and up beside the square. `s` is metres from where it is first seen. */
-  const street = (s: number, away: boolean): LorryPlace => {
-    const first = STREET.from - STREET.x, round = 3, d = s - (first - round);
-    const turn = clamp(d / (round * 1.57)), a = (turn * Math.PI) / 2;
-    const x = d < 0 ? STREET.from - s : STREET.x + round * (1 - Math.sin(a)), z = d < 0 ? STREET.z : STREET.z - round * (1 - Math.cos(a)) - Math.max(0, d - round * 1.57);
-    const into = -side * (Math.PI / 2), yaw = into + turnTo(into, north) * turn;
-    return place(x, z, away ? yaw + Math.PI : yaw, away ? 9 : 11);
+  const out = side * (Math.PI / 2), into = -out, { round, spins, long } = WAY, street = WAY.street[side];
+  const place = (x: number, z: number, yaw: number, speed: number): LorryPlace => ({ x: YARD.x + side * x, z, yaw, tilt, load, speed });
+  /** Down the street, round the corner and on towards the monument. `s` is metres from where it is first seen. */
+  const way = (s: number, away: boolean): LorryPlace => {
+    const bend = round * (Math.PI / 2), d = s - (long - (street - round - spins) - bend), turn = clamp(d / bend), a = turn * (Math.PI / 2);
+    const yaw = into * turn;
+    return place(street - round * (1 - Math.cos(a)) - Math.max(0, d - bend), YARD.z - round * (1 - Math.sin(a)) + Math.min(0, d), away ? yaw + Math.PI : yaw, away ? 9 : 11);
   };
-  const long = STREET.from - STREET.x - 3 + 3 * 1.57 + (STREET.z - 3 - YARD.z);
-  const comes = 4.3, skids = 0.55;
+  const comes = 4.3, skids = 0.75;
   if (t < 0) {
     const k = t + ARRIVES;
-    // It brakes hard at the end of the street.
-    if (k < comes) { const u = k / comes; return street(long * (u < 0.8 ? u * 1.12 : 0.896 + 0.104 * (1 - (1 - (u - 0.8) / 0.2) ** 2)), false); }
-    if (k < comes + skids) return place(STREET.x, YARD.z, north + turnTo(north, out) * soft((k - comes) / skids), 4);
+    // It brakes hard at the end.
+    if (k < comes) { const u = k / comes; return way(long * (u < 0.8 ? u * 1.12 : 0.896 + 0.104 * (1 - (1 - (u - 0.8) / 0.2) ** 2)), false); }
+    if (k < comes + skids) return place(spins, YARD.z, into + side * Math.PI * soft((k - comes) / skids), 4);
     const back = soft((k - comes - skids) / (ARRIVES - comes - skids));
-    return place(STREET.x + (TIPS_AT - STREET.x) * back, YARD.z, out, back > 0 && back < 1 ? -3.5 : 0);
+    return place(spins + (TIPS_AT - spins) * back, YARD.z, out, back > 0 && back < 1 ? -3.5 : 0);
   }
   if (t < LEAVES) return place(TIPS_AT + Math.sin(clamp(t / 0.4) * Math.PI) * 0.12, YARD.z, out, 0);
+  // It looks the right way already, and is off.
   const k = t - LEAVES;
-  if (k < 1.3) return place(TIPS_AT + (STREET.x - TIPS_AT) * (k / 1.3) ** 1.6, YARD.z, out, 6);
-  // Turns south on the spot, tyres squealing, and is off.
-  if (k < 1.7) return place(STREET.x, YARD.z, out + turnTo(out, 0) * soft((k - 1.3) / 0.4), 4);
-  return street(Math.max(0, long - (k - 1.7) * 13), true);
+  if (k < STARTS_UP) return place(TIPS_AT + (spins - TIPS_AT) * (k / STARTS_UP) ** 1.6, YARD.z, out, 6);
+  return way(Math.max(0, long - (k - STARTS_UP) * 12.6), true);
 }
+/** Seconds from standing still to where it spun round. */
+const STARTS_UP = 1.5;
 
-/** Where the lorries drive and tip, so that nobody stays there. */
-export const inTheWay = ({ x, z }: Point, room = 0) => { const side = Math.abs(x); return (Math.abs(side - STREET.x) < 2.2 + room && z > YARD.z - 5) || (Math.abs(z - YARD.z) < 2.2 + room && side > HEAP.x && side < STREET.x + 5); };
+/** Where the lorries drive, spin and tip, so that nobody stays there. */
+export const inTheWay = ({ x, z }: Point, room = 0) => { const side = Math.abs(x - YARD.x), off = Math.abs(z - YARD.z); return side > HEAP.x && (off < 2.2 + room || Math.hypot(side - WAY.spins, off) < 4.4 + room); };
 
 /** How much of its load a lorry has added to its heap, from 0 to 1. */
 export const heaped = (l: Lorry, time: number) => (l.load === 'giant' ? 0 : soft((time - l.at - POURS[0]) / (POURS[1] - POURS[0])));
-export const heapOf = (side: number): Point => ({ x: side * HEAP.x, z: YARD.z });
+export const heapOf = (side: number): Point => ({ x: YARD.x + side * HEAP.x, z: YARD.z });
 
 // --- The giant tomato ---------------------------------------------------------
 
@@ -125,7 +126,7 @@ export function giantAt(g: Giant, time: number): GiantPlace | null {
 // --- Cleaning up ---------------------------------------------------------------
 
 /** The fountain washes everything clean again. How far out its water has come, so many seconds after it began. */
-export const WASHES = { reach: 63, takes: 5.4, after: 0.7 };
+export const WASHES = { reach: 54, takes: 5.4, after: 0.7 };
 export const washedTo = (since: number) => (since < WASHES.after ? 0 : WASHES.reach * clamp((since - WASHES.after) / WASHES.takes) ** 1.25);
 
 // --- Standing and running about -------------------------------------------------
@@ -147,7 +148,7 @@ export class Field {
       if (this.free(p) && !inTheWay(p)) this.places.push(p);
     }
     // And of where they tip.
-    const open = this.places.filter((p) => !(Math.abs(p.z - YARD.z) < 1.8 && Math.abs(p.x) > FOUNT.edge + 1.4) && Math.hypot(Math.abs(p.x) - HEAP.x, p.z - YARD.z) > HEAP.r + 1);
+    const open = this.places.filter((p) => !(Math.abs(p.z - YARD.z) < 1.8 && Math.abs(p.x - YARD.x) > FOUNT.edge + 1.4) && Math.hypot(Math.abs(p.x - YARD.x) - HEAP.x, p.z - YARD.z) > HEAP.r + 1);
     const late = new Map(open.map((p, i) => [p, Math.abs(fromMiddle(p) - FOUNT.edge - 2.2) + (p.z < YARD.z ? 2.4 : 0) + ((i * 0.618) % 1) * 1.6]));
     this.waits = open.sort((a, b) => late.get(a)! - late.get(b)!);
   }

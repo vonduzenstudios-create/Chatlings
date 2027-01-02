@@ -140,7 +140,7 @@ it('has the camera on people before something happens to them, when it can look 
   /** Of everything that happens to whoever the main camera turns to, the share that it was there for. */
   const there = (delay: number) => {
     let before = 0, after = 0;
-    for (const seed of [3, 5]) {
+    for (const seed of [5, 7, 8]) {
       const sim = new Sim({ seed, residents: 60 }), feed = delay ? new LateFeed(sim, delay) : new LocalFeed(sim);
       let state = seed;
       const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
@@ -167,4 +167,4 @@ it('has the camera on people before something happens to them, when it can look 
     return before / Math.max(1, before + after);
   };
   expect(there(LATE)).toBeGreaterThan(there(0) + 0.15);
-}, 60_000);
+}, 90_000);

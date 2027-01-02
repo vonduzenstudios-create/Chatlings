@@ -24,7 +24,7 @@ const POINTS = 56;
 /** Going along the track counts for this much more than it is, so that nobody takes it for a short cut. */
 const DETOUR = 2.5;
 /** Roughly where a lane between the gardens leads from the footway to the nearest street or path: the way into the stadium, the north, the northwest, the forge and the coast road. */
-const WAYS_OUT = [582, 94, 190, 279, 539];
+const WAYS_OUT = [664, 94, 231, 361, 621];
 /** How much room there is to be between such a lane and any house. */
 const ELBOW_ROOM = 0.5;
 
@@ -46,7 +46,7 @@ export function buildTrack({ put, node, link, streetAt, nodes, placements, track
   const join = (n: PathNode, rough?: number) => link(near(n, beside).id, n.id, rough);
   // The two streets to the beach, the path to the forest, and a few gaps between the houses.
   for (const x of [0, 24]) join(nodes[streetAt(x, ROAD_END_Z)]);
-  join(near({ x: -18.5, z: -75 }, around));
+  join(near({ x: -18.5, z: -129 }, around));
   const houses = placements.filter((p) => MODELS[p.model as ModelId].solid);
   for (const s of WAYS_OUT) {
     const p = onTrack(s, 0), from = beside.filter((n) => Math.hypot(n.x - p.x, n.z - p.z) < 15);

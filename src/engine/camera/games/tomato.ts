@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameSpot, GameStatus } from '../../games/game';
 import { WORDS } from '../../games/tomato/kinds';
 import { angleOf, at, FOUNT, fromMiddle, giantAt, GIANT, HEAP, heapOf, lorryAt, turnTo, WASHES, YARD, type TomatoFacts } from '../../games/tomato/yard';
+import { byMonument } from '../../sim/square';
 import { clearView } from '../../sim/world';
 import { aboveGround, bestAngle, glide, openAir, orbit, seesAll, type Rig, type Surroundings } from '../rigs';
 import { Level } from '../steady';
@@ -19,13 +20,11 @@ const latest = (g: GameStatus) => factsOf(g).lorries.at(-1)!;
 const CUTS = 1.1;
 /** How long the main camera stays with the rush for the heaps, and with the mess after the giant one has burst. */
 const RUSH = 4.2, MESS = 3;
-/** From the middle of the fountain to the front of the town hall, less some room. */
-const HALL = 11.6;
 /** The title makes way for the giant tomato after so many seconds. */
 const RUN_TITLE = 2.6;
 
 export const TOMATO_CAMERA: GameCamera = {
-  meets: { eye: V(6, 8, 23), at: V(0, 2, -4), place: PLACE },
+  meets: { eye: byMonument(6, 8, 33), at: byMonument(0, 2, 6), place: PLACE },
 
   opening(g, time) {
     const f = g.facts as TomatoFacts | null;
@@ -54,11 +53,11 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'tips': return { ...own, caption: () => 'A whole lorry load, for each side of the square', rig: heapShot(f.lorries[0].side, 5) };
       case 'grab': return {
         ...own, caption: () => `${many} people are running for the ${w.things}`, title: () => ({ text: `${many} people, two heaps`, note: `Three ${w.hit[1]} and you are out` }),
-        rig: glide({ eye: V(-9, 24, 33), at: V(0, 0, -6) }, { eye: V(5, 17, 27), at: V(0, 0, -7) }, 52, RUSH + 1),
+        rig: glide({ eye: byMonument(-9, 24, 43), at: byMonument(0, 0, 4) }, { eye: byMonument(5, 17, 37), at: byMonument(0, 0, 3) }, 52, RUSH + 1),
       };
       case 'empty': return {
         ...own, caption: () => 'There is nothing left to throw', title: () => ({ text: `Out of ${w.things}`, note: `${n(g.left)} are still in it` }),
-        rig: glide({ eye: V(-6, 5.8, 17), at: V(0, 0.8, 1) }, { eye: V(5, 4.8, 15), at: V(1, 0.8, 1) }, 46, 5),
+        rig: glide({ eye: byMonument(-6, 5.8, 27), at: byMonument(0, 0.8, 11) }, { eye: byMonument(5, 4.8, 25), at: byMonument(1, 0.8, 11) }, 46, 5),
       };
       case 'again': return { ...own, caption: () => 'One more lorry is on its way', title: () => ({ text: `More ${w.things}!`, note: 'Whoever is there first gets the most' }), rig: skids(g, s) };
       case 'refill': return { ...own, caption: () => 'Those who came first are somewhere under there', rig: heapShot(latest(g).side, 4.5) };
@@ -67,7 +66,7 @@ export const TOMATO_CAMERA: GameCamera = {
       case 'burst': return { ...own, caption: () => 'There it goes', rig: burst(g) };
       default: return {
         ...own, caption: () => w.wash,
-        rig: glide({ eye: V(-16, 20, 40), at: V(0, 6, -9) }, { eye: V(-5, 34, 50), at: V(0, 3, -9) }, 52, WASHES.after + WASHES.takes + 0.5),
+        rig: glide({ eye: byMonument(-16, 20, 50), at: byMonument(0, 6, 1) }, { eye: byMonument(-5, 34, 60), at: byMonument(0, 3, 1) }, 52, WASHES.after + WASHES.takes + 0.5),
       };
     }
   },
@@ -151,16 +150,16 @@ function shoulder(s: Surroundings, [a, b]: number[]): Rig | null {
   };
 }
 
-/** Follows a lorry up the street, round the corner in a skid, and backwards into the square. The title covers the lower third, so it stays above that. */
+/** Follows a lorry in from the street, round in a skid, and backwards to its heap. The title covers the lower third, so it stays above that. */
 function skids(g: GameStatus, s: Surroundings): Rig {
   const trip = g.part === 'lorries' ? factsOf(g).lorries[0] : latest(g), { side } = trip, aim = new THREE.Vector3(), goal = new THREE.Vector3();
-  const look = (out: THREE.Vector3) => { const l = lorryAt(trip, s.time()); return out.set(l?.x ?? side * 46, -0.6, l?.z ?? 26); };
+  const look = (out: THREE.Vector3) => { const l = lorryAt(trip, s.time()); return out.set(l?.x ?? YARD.x + side * 76, -0.6, l?.z ?? YARD.z); };
   look(aim);
   return {
     move(t, dt, out) {
       const k = Math.min(1, t / 5), e = k * k * (3 - 2 * k);
       aim.lerp(look(goal), 1 - Math.exp(-dt / 0.25));
-      out.eye.set(side * (20 - 7 * e), 7 - 0.8 * e, 25 - 17 * e);
+      out.eye.set(YARD.x + side * (25 - 8 * e), 7 - 0.8 * e, YARD.z + 19 - 4 * e);
       out.at.copy(aim);
       out.fov = 46;
     },
@@ -221,8 +220,7 @@ function fence(s: Surroundings, ids: number[]): Rig {
       a += turnTo(a, next.a) * k;
       half += (next.half - half) * k;
       const wide = FOUNT.step * Math.sin(Math.min(Math.PI / 2, half)) + 2, near = FOUNT.step * Math.cos(half) * 0.9;
-      // The town hall is close by in the north. There it stays nearer, with a wider lens.
-      const most = Math.cos(a) < -0.05 ? HALL / -Math.cos(a) : Infinity, far = Math.min(most, Math.max(FOUNT.step + 7.6, near + wide / 0.58)), eye = at(a, far), aim = at(a, near);
+      const far = Math.max(FOUNT.step + 7.6, near + wide / 0.58), eye = at(a, far), aim = at(a, near);
       // Higher up while there is half a fountain between them, to see over its edge, and over the roof of a market stall as it goes past behind it.
       const low = YARD.y + high + 0.6 + Math.max(0, half - 0.6) * 4.4, top = low + 6, open = () => openAir(s.blockers, out.eye) && seesAll(s, out.eye, ids);
       out.eye.set(eye.x, low, eye.z);

@@ -1,7 +1,7 @@
 import { makeRng } from './rng';
 
 /** Where the bulls live between two bull runs: a fenced field out west, beyond the running track. */
-export const PASTURE = { x: -117, z: -47, w: 20, d: 18 };
+export const PASTURE = { x: -134, z: -50, w: 20, d: 18 };
 
 /** Seconds that a bull stays in one place, and how long it takes to stroll to the next. */
 const STAYS = 34, STROLL = 11;

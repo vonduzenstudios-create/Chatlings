@@ -10,7 +10,8 @@ import { turnTo } from '../../sim/turn';
 import { trainAt, TRAIN_LENGTH, TRAINS } from '../../sim/transit';
 import { WATCHTOWER_HURTS } from '../../sim/projects';
 import { RAIL } from '../../sim/rail';
-import { inSquare, PIER, PLATFORM, RAIL_Z, sandHeight, SHORE_Z } from '../../sim/world';
+import { ARCADES, RADIUS, WAYS } from '../../sim/square';
+import { FOUNTAIN, inSquare, PIER, PLATFORM, RAIL_Z, sandHeight, SHORE_Z } from '../../sim/world';
 import { lineFor, type Game, type GameHost, type GameResult, type GameRules, type GameSpot, type Meeting, type Player } from '../game';
 import type { Character } from '../../sim/character';
 import { armFor, farPost, NEAR_MOST, nearPost, type Defender, type Task } from './defender';
@@ -30,7 +31,7 @@ import { actAt, BACK, beastAt, blowOf, END_Z, FALLEN_HEAD, isOnTheRails, LIMB_R,
  * From about 250 on it stays the same. Measured over many attacks, with the medics at work: the town wins about three in four, whatever its size. */
 export const expected = (n: number) => Math.max(204, 320 - 21 * Math.log(Math.max(2, n)));
 /** The beast has this much of that as health. It never matters much who plays: one beast is simply tougher than the next. */
-const TOUGH = [0.86, 1.12] as const;
+const TOUGH = [0.82, 1.07] as const;
 /** What skills are worth at 1000, see `knack`: so much more harm on top of what a beginner does. */
 const SKILLED = 2;
 const BLOW = 10;
@@ -53,8 +54,10 @@ export const OPENING = RISES + ROARS;
 const FALLS = BEAST.clips.collapse.seconds;
 /** After a win it lies there for the party, until the sky takes it. After a loss it has to walk all the way back. */
 const LIES_FOR = 8.4, WALKS_OFF_FOR = 12.5;
-/** Of its everyday walk. With so long a way to go it takes large steps. */
-const PACE = 0.74;
+/** Of its everyday walk. */
+const PACE = 1;
+/** Metres between two of its rests, and how far and how fast it goes when it loses its patience. */
+const STEPS = [3.8, 6] as const, RUSH = { metres: 19.8, speed: 9 };
 const LIE = [0.5, 1.5] as const, GET_UP = 2.4;
 
 // --- Medics -----------------------------------------------------------------
@@ -79,6 +82,9 @@ const CHARGE = BLOW / 9;
 
 const metres = (n: number) => `${Math.round(n)} metres`;
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Is this on the side of the arcades where the square is? */
+const isWithin = (x: number, z: number) => Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < ARCADES.r;
 
 /** Height of what people walk on. */
 function floorAt(x: number, z: number): number {
@@ -209,12 +215,12 @@ export class BeastAttack implements Game {
       // Once in every attack it loses its patience and just goes.
       this.charges = 2;
       this.push('roar', ROARS, { ...to, yaw: NORTH });
-      walk(11.7, 6.9);
+      walk(RUSH.metres, RUSH.speed);
       this.charging = this.acts.at(-1)!;
       this.push('idle', 2.4, this.acts.at(-1)!.to);
       return;
     }
-    walk(between(random, 2.35, 3.7), BEAST.walkSpeed * PACE * (angry ? 1.25 : 1));
+    walk(between(random, ...STEPS), BEAST.walkSpeed * PACE * (angry ? 1.25 : 1));
     const here = this.acts.at(-1)!.to;
     const blows = random() < 0.35 ? 2 : 1;
     let last: BeastClip | null = null;
@@ -245,7 +251,7 @@ export class BeastAttack implements Game {
     if (this.health <= 0) this.fall(d);
     else if (this.share < (this.staggers[0] ?? 0)) {
       this.staggers.shift();
-      this.stagger(3.2);
+      this.stagger(4.6);
     }
   }
 
@@ -402,7 +408,9 @@ export class BeastAttack implements Game {
   }
 
   private mayLand(x: number, z: number) {
-    if (Math.abs(x) > 71 || z < -16 || z > 71) return false;
+    if (Math.abs(x) > 71 || z < FOUNTAIN.z - 6 || z > 71) return false;
+    // Not behind the arcades, from where it is a long way back.
+    if (!inSquare(x, z, 1.5) && Math.abs(x) > WAYS.sea.half && (z < FOUNTAIN.z + RADIUS + 4 || isWithin(x, z))) return false;
     return !(z > 43 && Math.abs(x - PIER.x) < 3.5) && !this.host.ground.isTaken({ x, z });
   }
 
@@ -432,15 +440,24 @@ export class BeastAttack implements Game {
     // Nobody shoots with their head under water. They crowd together on the sand instead.
     if (at.z > SHORE_Z + 1) at.z = SHORE_Z + 1 - (at.z - SHORE_Z) * 0.35;
     at.x = Math.max(-44, Math.min(44, at.x));
-    at.z = Math.max(0, at.z);
+    at.z = Math.max(FOUNTAIN.z + 10, at.z);
+    // Where the arcades stand, they stay in front of them, or go on behind them towards the sea.
+    const dx = at.x - FOUNTAIN.x, dz = at.z - FOUNTAIN.z, out = Math.hypot(dx, dz);
+    if (Math.abs(dx) > WAYS.sea.half && out > RADIUS - 2 && out < RADIUS + 9) {
+      const to = (isWithin(at.x, at.z) ? RADIUS - 2 - (d.p.c.id % 5) : RADIUS + 9 + (d.p.c.id % 4)) / out;
+      return { x: FOUNTAIN.x + dx * to, z: FOUNTAIN.z + dz * to };
+    }
     return at;
   }
 
   /** A few steps towards somewhere, round whatever stands there. True once they are there. */
   private go(d: Defender, x: number, z: number, speed: number, dt: number, near = 0.25): boolean {
-    const { p } = d, { c } = p;
+    const { p } = d, { c } = p, inside = isWithin(c.x, c.z);
+    // Between the square and the sea there is one way, between the arcades.
+    const round = inside !== isWithin(x, z) && Math.abs(c.x - FOUNTAIN.x) > WAYS.sea.half - 1.4;
+    if (round) [x, z] = [FOUNTAIN.x + Math.sign(c.x - FOUNTAIN.x) * (1.5 + (c.id % 5)), FOUNTAIN.z + RADIUS + (inside ? -5 : 8)];
     const dx = x - c.x, dz = z - c.z, off = Math.hypot(dx, dz);
-    if (off < near) { p.speed = 0; return true; }
+    if (off < near) { p.speed = 0; return !round; }
     const wading = c.z > SHORE_Z + 1.5 ? 0.62 : 1;
     const step = Math.min(off, speed * wading * dt), a = Math.atan2(dx, dz);
     const { ground } = this.host;
@@ -454,7 +471,7 @@ export class BeastAttack implements Game {
       break;
     }
     p.speed = speed * wading;
-    return off - step < near;
+    return !round && off - step < near;
   }
 
   private move(d: Defender, x: number, z: number) {
@@ -635,7 +652,7 @@ export class BeastAttack implements Game {
         d.push.x *= k;
         d.push.z *= k;
         const x = c.x + d.push.x * dt, z = c.z + d.push.z * dt;
-        if (!host.ground.isTaken({ x, z }) && z > 1) this.move(d, x, z);
+        if (!host.ground.isTaken({ x, z }) && z > FOUNTAIN.z + 2) this.move(d, x, z);
         this.face(d, b.x, b.z, dt);
         p.pose = 'panic';
         p.speed = 5;

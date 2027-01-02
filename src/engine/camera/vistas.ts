@@ -5,6 +5,7 @@ import { FARHAVEN, FARHAVEN_NAME } from '../sea/charts';
 import { SETTLEMENTS } from '../sim/country';
 import type { Landmark } from '../sim/places/landmarks';
 import { PLOTS, type Plot } from '../sim/plots';
+import { FOUNTAIN } from '../sim/square';
 import { clearView, type Blocker } from '../sim/world';
 import { nearbyOf } from './nearby';
 import { highAir } from '../view/sky';
@@ -36,7 +37,7 @@ export function sightsOf(blockers: readonly Blocker[], homes: readonly Glade[] =
     list.reduce((top, b) => (b.x1 > x - w / 2 && b.x0 < x + w / 2 && b.z1 > z - d / 2 && b.z0 < z + d / 2 ? Math.max(top, b.h - y) : top), 3);
   const plots: Plot[] = Object.values(PLOTS);
   return [
-    { name: TOWN, x: 2, y: 0, z: -12, reach: 92, top: highest(blockers, 0, 0, -12, 90, 90) },
+    { name: TOWN, x: 2, y: 0, z: FOUNTAIN.z + 6, reach: 102, top: highest(blockers, 0, 0, FOUNTAIN.z, 110, 130) },
     ...plots.filter((p) => Math.hypot(p.w, p.d) / 2 >= SMALLEST).map(({ place, x, y, z, w, d }) => ({ name: PLACE_NAMES[place], x, y, z, reach: Math.hypot(w, d) / 2, top: highest(blockers, x, y, z, w, d) })),
     ...GROUNDS.map((g) => ({ name: g.name, x: g.x, y: 0, z: g.z, reach: Math.min(LARGEST, g.r * 0.7), top: highest(g.blockers, g.x, 0, g.z, g.r, g.r) })),
     // Out in the country, where magic creatures live.

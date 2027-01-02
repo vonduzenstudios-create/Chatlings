@@ -9,7 +9,7 @@ import { KITCHEN } from '../games/cookoff/kitchen';
 import { PARK } from '../games/paintball/field';
 import { onWay } from '../sim/crown';
 import { PLOTS } from '../sim/plots';
-import { DOJO } from '../sim/square';
+import { BANK, beside as besideIt, byMonument as B, DOJO, FOUNTAIN, over, TAVERN } from '../sim/square';
 import { CANYON } from '../canyon/land';
 import { pitToWorld } from '../sim/titansPit';
 import { ISLE } from '../sim/isle';
@@ -157,8 +157,8 @@ export function city(angle: number, turn: number, radius: number, height: number
   return {
     move(t, _dt, out) {
       const a = angle + turn * t;
-      out.eye.set(3 + Math.sin(a) * radius, height, -8 + Math.cos(a) * radius);
-      out.at.set(3 - Math.sin(a) * 4, 3, -8 - Math.cos(a) * 4);
+      out.eye.set(3 + Math.sin(a) * radius, height, FOUNTAIN.z + 8 + Math.cos(a) * radius);
+      out.at.set(3 - Math.sin(a) * 4, 3, FOUNTAIN.z + 8 - Math.cos(a) * 4);
       out.fov = 38;
     },
   };
@@ -288,6 +288,9 @@ const site = (id: ProjectId, from: number, to: number, out = 1): { from: { eye: 
   return { from: end(from, (r * 2 + 8) * out, h + 3), to: end(to, (r * 1.7 + 5) * out, h * 0.6 + 1.5) };
 };
 
+/** Measured from the middle of the lower stations of the two cable cars. */
+const CABLE = (x: number, y: number, z: number): Vec3 => V(PLOTS.cablecar.x + x, PLOTS.cablecar.y + y, PLOTS.cablecar.z + z);
+const LIFT = (x: number, y: number, z: number): Vec3 => V(PLOTS.cheeselift.x + x, PLOTS.cheeselift.y + y, PLOTS.cheeselift.z + z);
 /** Measured from the middle of Gramophone Green. */
 const G = (x: number, y: number, z: number): Vec3 => V(PLOTS.green.x + x, PLOTS.green.y + y, PLOTS.green.z + z);
 
@@ -302,7 +305,9 @@ const H = (x: number, y: number, z: number): Vec3 => V(ROOST.x + x, ROOST.y + y,
 /** Measured from the middle of the dojo's hall, and from the middle of the first clinic's plot. */
 const D = (x: number, y: number, z: number): Vec3 => V(DOJO.x + x, y, DOJO.z + z);
 const Q = (x: number, y: number, z: number): Vec3 => V(PLOTS.clinic.x + x, y, PLOTS.clinic.z + z);
-/** From the edge of the square, down towards the gate of the first clinic. */
+/** In front of a building that looks at the monument: metres to the right of its door, seen from inside, up, and away from it. */
+const before = (b: typeof TAVERN, right: number, y: number, out: number): Vec3 => ({ ...besideIt(b, right, out), y });
+/** From the gardens behind the square, down towards the gate of the first clinic. */
 const ACROSS_THE_STREET = { from: { eye: Q(20, 12, 7), at: Q(4, 0, -0.5) }, to: { eye: Q(13.5, 6.4, 4), at: Q(4.5, 0.6, -1) } };
 /** The clinic with this number, as people come back to life there. The others are seen over their court, from in front. */
 export function backToLife(clinic: number): { from: { eye: THREE.Vector3; at: THREE.Vector3 }; to: { eye: THREE.Vector3; at: THREE.Vector3 } } {
@@ -358,8 +363,8 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
   helixshrine: atShrine('helix'), duckshrine: atShrine('duck'), cheeseshrine: atShrine('cheese'),
   cablecar: [
     // Along the hall with the cabins coming in, then up after one of them to the mountain.
-    { from: { eye: V(96, 4.2, -62), at: V(114, 4, -77) }, to: { eye: V(102.5, 3, -65), at: V(118, 5, -82) } },
-    { from: { eye: V(100, 15, -84), at: V(134, 14, -101) }, to: { eye: V(112, 19, -98), at: V(150, 27, -122) } },
+    { from: { eye: CABLE(-18.6, 4.2, 15.4), at: CABLE(-0.6, 4, 0.4) }, to: { eye: CABLE(-12.1, 3, 12.4), at: CABLE(3.4, 5, -4.6) } },
+    { from: { eye: CABLE(-14.6, 15, -6.6), at: CABLE(19.4, 14, -23.6) }, to: { eye: CABLE(-2.6, 19, -20.6), at: CABLE(35.4, 27, -44.6) } },
   ],
   crown: [
     // In over the gate, with the lake and the palace behind it, then low along the ice.
@@ -368,8 +373,8 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
   ],
   cheeselift: [
     // Down to the mouse over the way in, then out after a cabin, with the castle far above it.
-    { from: { eye: V(41, 9, -80), at: V(27, 5, -104) }, to: { eye: V(31, 4, -89), at: V(27, 5, -106) } },
-    { from: { eye: V(14, 12, -98), at: V(44, 34, -165) }, to: { eye: V(18, 17, -112), at: V(56, 60, -215) } },
+    { from: { eye: LIFT(13.6, 9, 26.4), at: LIFT(-0.4, 5, 2.4) }, to: { eye: LIFT(3.6, 4, 17.4), at: LIFT(-0.4, 5, 0.4) } },
+    { from: { eye: LIFT(-13.4, 12, 8.4), at: LIFT(16.6, 34, -58.6) }, to: { eye: LIFT(-9.4, 17, -5.6), at: LIFT(28.6, 60, -108.6) } },
   ],
   cheese: [
     // In from the south to the castle, then all of it from the far side of the bowl.
@@ -382,22 +387,22 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
   ],
   market: [
     // Down into the aisle between two rows of stalls, and over the other pair of rows from the side of the monument.
-    { from: { eye: V(41.25, 7, 26), at: V(41.25, 1.2, 9) }, to: { eye: V(41.25, 3.6, 21), at: V(41.25, 1.4, 6) } },
-    { from: { eye: V(-27, 13, 21), at: V(-41, 1.2, 7) }, to: { eye: V(-31, 9.5, 17), at: V(-41.5, 1.3, 6) } },
+    { from: { eye: over(69, 37.6, 7), at: over(48, 37.6, 1.2) }, to: { eye: over(62.5, 37.6, 3.6), at: over(43, 37.6, 1.4) } },
+    { from: { eye: over(-55, 21, 13), at: over(-44, 38, 1.2) }, to: { eye: over(-52, 26, 9.5), at: over(-44, 38.5, 1.3) } },
   ],
   square: [
-    { from: { eye: V(-17, 10, 36), at: V(0, 11, -10) }, to: { eye: V(13, 12, 37), at: V(0, 12, -10) } },
-    { from: { eye: V(-4, 48, 46), at: V(0, 2, -10) }, to: { eye: V(27, 17, 25), at: V(0, 10, -12) } },
+    { from: { eye: B(-14, 10, 37), at: B(0, 11, 0) }, to: { eye: B(12, 11.5, 39), at: B(0, 12, 0) } },
+    { from: { eye: B(-4, 48, 56), at: B(0, 2, 0) }, to: { eye: B(27, 17, 35), at: B(0, 10, -2) } },
     // Low over the paving, with the monument against the sky and the clock tower beside it.
-    { from: { eye: V(-13, 1.6, 15), at: V(1, 14, -14) }, to: { eye: V(-8, 1.8, 16.5), at: V(0.6, 15, -14) } },
+    { from: { eye: B(-13, 1.6, 25), at: B(1, 14, -4) }, to: { eye: B(-8, 1.8, 26.5), at: B(0.6, 15, -4) } },
     // From one end to the other, past the crescent of guild houses.
-    { from: { eye: V(-43, 5, 1), at: V(-8, 9, -34) }, to: { eye: V(-27, 4, 1), at: V(6, 11, -38) } },
+    { from: { eye: B(-44, 5, 3), at: B(-8, 9, -34) }, to: { eye: B(-29, 4, 3), at: B(6, 11, -42) } },
   ],
   station: [
     { from: { eye: V(-26, 6, 43), at: V(-12, 1.5, 33) }, to: { eye: V(-16, 4.5, 42), at: V(-9, 1.5, 33) } },
     { from: { eye: V(3, 4, 40), at: V(-12, 1.4, 33) }, to: { eye: V(-1, 3.4, 38.6), at: V(-14, 1.4, 33) } },
   ],
-  tavern: [{ from: { eye: V(-13, 5, -28), at: V(-21, 1.4, -40) }, to: { eye: V(-15, 3, -31.5), at: V(-21, 1.5, -40) } }],
+  tavern: [{ from: { eye: before(TAVERN, 7.5, 5, 15), at: before(TAVERN, 0, 1.4, 3) }, to: { eye: before(TAVERN, 5.5, 3, 11.5), at: before(TAVERN, 0, 1.5, 3) } }],
   kitchen: [
     // Down over the tables to the stoves, then along the cooks' faces.
     { from: { eye: K(11, 9.5, 20), at: K(0, 1, -2) }, to: { eye: K(2, 3.9, 7), at: K(0, 1.6, -5) } },
@@ -413,10 +418,10 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
     { from: { eye: F(13, 11, 17), at: F(1, 3.5, -5) }, to: { eye: F(2.5, 3.6, 6), at: F(-1.5, 1.5, -5) } },
     { from: { eye: F(3.4, 2.5, 0.6), at: F(0, 1.3, -4.6) }, to: { eye: F(-4.8, 2.3, 0.6), at: F(-2.6, 1.3, -4.6) } },
   ],
-  bank: [{ from: { eye: V(23.4, 5, -28), at: V(20.4, 1.6, -41) }, to: { eye: V(22, 3, -32), at: V(20.2, 1.5, -41) } }],
+  bank: [{ from: { eye: before(BANK, 3, 5, 15), at: before(BANK, 0, 1.6, 2) }, to: { eye: before(BANK, 1.6, 3, 11), at: before(BANK, -0.2, 1.5, 2) } }],
   forest: [
     // Over the gate and the sawmill, then in under the trees towards the giant one.
-    { from: { eye: V(-2, 16, -66), at: V(-20, 1, -100) }, to: { eye: V(-10, 11, -72), at: V(-20, 1, -104) } },
+    { from: { eye: V(-2, 16, -120), at: V(-20, 1, -154) }, to: { eye: V(-10, 11, -126), at: V(-20, 1, -158) } },
     { from: { eye: V(ELDER.x + 5, 1.8, ELDER.z + 9), at: V(ELDER.x, 5, ELDER.z) }, to: { eye: V(ELDER.x - 3, 2.2, ELDER.z + 8.6), at: V(ELDER.x, 3, ELDER.z) } },
     { from: { eye: V(ELDER.x + 16, 30, ELDER.z + 34), at: V(ELDER.x, 2, ELDER.z + 6) }, to: { eye: V(ELDER.x + 4, 25, ELDER.z + 28), at: V(ELDER.x, 3, ELDER.z) } },
   ],
@@ -460,7 +465,7 @@ export const PLACE_SHOTS: Record<Exclude<PlaceId, BiomeId>, { from: { eye: Vec3;
     // From outside, with the flame in front.
     { from: { eye: V(84, 22, 40), at: V(114, 16, -10) }, to: { eye: V(92, 14, 33), at: V(116, 14, -12) } },
     // Over the houses in the north, where the track goes round behind them.
-    { from: { eye: V(24, 26, -106), at: V(0, 0, -72) }, to: { eye: V(-4, 22, -104), at: V(-22, 0, -70) } },
+    { from: { eye: V(24, 26, -161), at: V(0, 0, -127) }, to: { eye: V(-4, 22, -159), at: V(-22, 0, -125) } },
   ],
   busstation: [
     // Along the row of buses, over the people upstairs, and from the front.
@@ -582,8 +587,8 @@ export const FACE_SHOTS: Partial<Record<PlaceId, { from: { eye: Vec3; at: Vec3 }
   ],
   dojo: [{ from: { eye: D(6, 2.1, 3.7), at: D(3, 1.3, 8) }, to: { eye: D(-5, 1.9, 3.7), at: D(-3, 1.3, 8) } }],
   market: [
-    { from: { eye: V(41.6, 2.2, 18.6), at: V(37.2, 1.4, 14.6) }, to: { eye: V(41.6, 2.2, 8.4), at: V(37.2, 1.4, 4.4) } },
-    { from: { eye: V(-41.6, 2.2, -1), at: V(-37.2, 1.4, 3) }, to: { eye: V(-41.6, 2.2, 9), at: V(-37.2, 1.4, 13) } },
+    { from: { eye: over(31, 38, 2.2), at: over(36, 34.4, 1.4) }, to: { eye: over(47, 38, 2.2), at: over(52, 34.4, 1.4) } },
+    { from: { eye: over(-57, 38, 2.2), at: over(-52, 34.4, 1.4) }, to: { eye: over(-41, 38, 2.2), at: over(-36, 34.4, 1.4) } },
   ],
   forge: [{ from: { eye: F(3.6, 2.2, -0.4), at: F(0.2, 1.3, -4.6) }, to: { eye: F(-6.2, 2.1, -0.4), at: F(-3.8, 1.3, -4.6) } }],
   // From between the two rows of rocks, over the front one.

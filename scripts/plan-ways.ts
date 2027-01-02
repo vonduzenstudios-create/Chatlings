@@ -61,7 +61,7 @@ const railNear = (x: number, z: number, within: number) => { const n = railFlat.
 
 /** Where roads begin and end, apart from the settlements. */
 const ENDS: Record<string, P2> = {
-  west: [-262, 28], east: [262, 44], north: [36, -152], whalebay: [-1265, 376], crowfield: [-1545, -984], gauntlet: [-2664, 516], splatter: [-2994, -1102], deepend: [-4294, 1486], pool: [-4304, 1416], cookoff: [-4344, -258],
+  west: [-262, 28], east: [262, 44], north: [36, -206], whalebay: [-1265, 376], crowfield: [-1545, -984], gauntlet: [-2664, 516], splatter: [-2994, -1102], deepend: [-4294, 1486], pool: [-4304, 1416], cookoff: [-4344, -258],
   canyon: [-4790, -1996], green: [2478, -733], park: [2030, 328], pit: [4142, -964], crownlift: [1506, -3770], cheeselift: [-1426, -3098], headland: [-54, -3640], minestation: [700, -1592], salt: [-1910, 316], barley: [1852, 136],
 };
 const NODES = [...Object.entries(ENDS).map(([name, [x, z]]) => ({ name, x, z })), ...SETTLEMENTS.filter((s) => s.id > 1).map((s) => ({ name: `s${s.id}`, x: s.x, z: s.z }))];
@@ -74,7 +74,7 @@ for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
   height[k] = Math.max(0, bareGround(x, z));
   // A river can be bridged where it is narrow. Lakes and the sea can't.
   let p = off > 17 ? 1e9 : off > -10 ? 9 : off > -34 ? 2.2 : 1;
-  if (x > -236 && x < 256 && z > -150 && z < 80) p = 1e9;
+  if (x > -236 && x < 256 && z > -204 && z < 80) p = 1e9;
   if (Object.values(PLOTS).some((q) => Math.abs(x - q.x) < q.w / 2 + 16 && Math.abs(z - q.z) < q.d / 2 + 16)) p = 1e9;
   if (Object.values(BUS_STOPS).some(({ stand }) => x > Math.min(stand.x, stand.end) - 12 && x < Math.max(stand.x, stand.end) + 12 && Math.abs(z - stand.z) < 12)) p = 1e9;
   const rail = p < 1e8 && railNear(x, z, 30);
