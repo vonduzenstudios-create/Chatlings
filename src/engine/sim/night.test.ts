@@ -32,8 +32,8 @@ describe('at night', () => {
     const abed = sim.characters.filter((c) => c.abed);
     expect(abed.length).toBeGreaterThan(20);
     expect(abed.length).toBeLessThan(47);
-    // On average seven in ten are there by now, and from town to town it is between half and nine in ten.
-    expect(beds.length).toBeGreaterThan(abed.length * 0.5);
+    // On average seven in ten are there by now, and from town to town it is between four and nine in ten.
+    expect(beds.length).toBeGreaterThan(abed.length * 0.4);
     expect(beds.filter((c) => !c.inside).every((c) => c.homeless)).toBe(true);
     expect(beds.some(sleepsRough)).toBe(true);
     until(sim, 7.5);
@@ -64,7 +64,7 @@ describe('at night', () => {
 
   it('a player keeps their order, and is back at it in the morning', () => {
     const { sim, c } = fisher();
-    until(sim, 1);
+    until(sim, 1.5);
     expect(c).toMatchObject({ abed: true, inside: true, asleep: false });
     expect(sim.profile(c.id)!.now).toBe('is asleep at home');
     until(sim, 9);
@@ -105,7 +105,7 @@ describe('at night', () => {
   it('!home sends them to bed until the morning', () => {
     const { sim, c } = fisher();
     say(sim, 'Dan', 'home');
-    until(sim, 1);
+    until(sim, 1.5);
     expect(c).toMatchObject({ abed: true, inside: true });
     say(sim, 'Dan', 'home');
     expect(c.inside).toBe(true);

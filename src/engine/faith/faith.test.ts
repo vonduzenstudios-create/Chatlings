@@ -59,7 +59,8 @@ describe('praying', () => {
   it('goes back to their own shrine without a name, and starts over with another faith', () => {
     const { cleo } = all;
     sim.hear(says('cleo', 'pray'));
-    expect(cleo.spot?.place).toBe('cheeseshrine');
+    // Out in the country they may have to go and catch a train first.
+    expect(until(sim, () => cleo.spot?.place === 'cheeseshrine', 120)).toBe(true);
     expect(until(sim, () => cleo.prayers === 2)).toBe(true);
     sim.hear(says('cleo', 'pray', 'helix'));
     expect(until(sim, () => cleo.faith === 'helix')).toBe(true);

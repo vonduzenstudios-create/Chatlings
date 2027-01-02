@@ -65,8 +65,8 @@ describe('the shot of the crowd', () => {
   const { blockers } = makeWorld();
   /** People on the track, each `gap` metres behind the one before, and the shot made for them. */
   const film = (count: number, gap: number, entered: number) => {
-    const people = Array.from({ length: count }, (_, id) => ({ id, name: `V${id}`, ...onTrack(220 - id * gap, ((id % 5) - 2) * 0.8), y: 0, speed: 5, inEvent: true, visible: true })) as unknown as Person[];
-    const game = { id: 'race', part: 'race', stage: 'playing', entered, facts: { front: [0, 1, 2], lead: 220, wonAt: null } } as unknown as GameStatus;
+    const people = Array.from({ length: count }, (_, id) => ({ id, name: `V${id}`, ...onTrack(200 - id * gap, ((id % 5) - 2) * 0.8), y: 0, speed: 5, inEvent: true, visible: true })) as unknown as Person[];
+    const game = { id: 'race', part: 'race', stage: 'playing', entered, facts: { front: [0, 1, 2], lead: 200, wonAt: null } } as unknown as GameStatus;
     const around = { people, blockers, time: () => 0, random: () => 0.2 } as unknown as Surroundings;
     return { people, shot: crowdShot(game, around) };
   };

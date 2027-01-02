@@ -105,7 +105,7 @@ No later event can start while a game is on. So whoever walks somewhere in a gam
 
 A game that the whole town wins or loses together sets `together` in its result, or `lost` when nobody won. Then there is no winner on camera, and everybody gets the prize for taking part. `bar` in `board()` puts one long health bar across the top of the picture, and `shot` on a player lets something fly from their hands.
 
-**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is. During the fight the main camera stays on the beast and on everybody around it (`holds` in its `GameCamera`), and only the second camera goes to single people. The courses round the beast are in `COURSES` in `camera/games/beast.ts`.
+**The beast attack** (`!defend`) sends a giant beast from the sea to the monument in the square. If its health is gone in time, the town wins. How tough it is goes by how many joined: `expected` in `beast/beast.ts`, set so that the town wins about three in four. The beast plans its moves a little ahead (`acts` in `beast/moves.ts`), so the simulation, the camera and the drawing can all work out where it is. During the fight the main camera stays on the beast and on everybody around it (`holds` in its `GameCamera`), and only the second camera goes to single people. From the sea to the monument it is 88 m, past the arcades, and people who have to get round them go through the way between (`go` in `beast.ts`). The courses round the beast are in `COURSES` in `camera/games/beast.ts`.
 
 ## Dying in events
 
@@ -531,15 +531,18 @@ Eight trains go round the middle of the continent on one long loop, evenly space
 `src/engine/sim/world.ts` puts the town together. Four files say what goes where:
 
 - `streets.ts` has the streets. `CORNERS` are the points where they meet, and each street winds from one corner to the next through the points given for it. The roads, the traffic, the sound of footsteps and the street fights all read it. `onStreet` and `nearestStreet` answer where one is.
-- `square.ts` has the town square in numbers: its outline, the monument and its fountain, the masts with lights, the town hall, and where the dojo and the library stand beside it. `places/square.ts` builds it from those numbers, and the tomato fight, the beast attack, hide and seek and most cameras take their measures from them too.
-- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself. The guild houses round the square are a crescent worked out in `square.ts`, with two front doors each and a home behind every door.
+- `square.ts` has the town square in numbers: its outline, the monument and its fountain, the masts with lights, the town hall, the arcades and the market, and where the dojo and the library stand beside it. `places/square.ts` builds it from those numbers, and the tomato fight, the beast attack, hide and seek and most cameras take their measures from them too.
+- `houses.ts` has one row for every house: the number of its front door, the model, where it stands and which way it faces. The path to the street makes itself. The guild houses on the northern half of the square are worked out in `square.ts` and follow its circle, with two front doors each and a home behind every door.
 - `plots.ts` sets land aside for the places out of town, each built by its own file in `places/`. The stops of the express are in `src/engine/coach/roads.ts`, and the small towns in `country.ts`.
 
 When you change any of it:
 
 - A home is saved as the number of its front door, so a house can move or change its looks, but its row must keep its number. New doors come after the last. `world.test.ts` has the list, and checks that no two houses touch and that each faces a street or the square.
 - Gardens, lamps and trees in the fields (`plantGreenery`) grow in whatever room is left, so they never have to be moved by hand.
-- `SQUARE` is the paved part without cars, 108 by 64 m with two round corners in the north. Ask `inSquare(x, z, margin)`, not `SQUARE` alone, because of those corners. The streets run round it in a ring. Keep 7 m either side of `x = 0` free from the monument to the sea for the beast, and the two lanes at `x = ±30` and `z = -10` for the tomato lorries (`inTheWay` in `games/tomato/yard.ts`).
+- The square is a full circle without cars, 50 m from the monument to its edge (`RADIUS`). `SQUARE` is only the box round it, so ask `inSquare(x, z, margin)`. The town hall and the guild houses close it in the north, and the arcades (`src/models/world/arcades.ts`) in the south. Three wide ways lead out, to the east, the west and the sea (`WAYS`, `onWayOut`), and the streets run round the whole thing in a ring.
+- To place something in the square, say how far round it is and how far from the monument: `around(angle, r)`, `facingIn` if it looks at the monument, or `over(degrees, r, y)`. Angles begin at the way to the sea.
+- Keep 7 m either side of `x = 0` free from the monument to the sea for the beast. The tomato lorries come in by the ways in the east and the west, turn round inside and tip beside the fountain, so keep clear of `inTheWay` in `games/tomato/yard.ts`.
+- The railway, the station, the coast road and the beach lie south of the square, with gardens between. The square was moved inland to give them room, so grow the town to the north, not towards the sea.
 - People take the first free places in `world.spots.square`, so the list goes round the quarters of the square in twos and threes: that is what makes them meet and talk.
 - The camera shots of each place are written out in `src/engine/camera/` (`rigs.ts`, `openings.ts`, `aerials.ts`), so move them along with the place.
 - `besideTrain` in `rigs.ts` works out how far away the camera has to be for the whole train to fit, so use it for any shot of a train.
@@ -587,7 +590,7 @@ Matthew's words: it "should be event based, the most exciting thing gets shown. 
 
 `!run` sends someone to the start in the stadium, and from there round the town, lap after lap. `src/engine/run/running.ts` decides how fast they are, when they trip, and what a lap pays.
 
-- The track is one closed line in `src/engine/run/track.ts`. Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). It is twice as wide in the stadium: `halfAt(s)` has the distance to its edge. Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
+- The track is one closed line in `src/engine/run/track.ts`, about 710 m long (`LAP`). Everything on or near it is given as metres from the start (`s`) and metres to the right of the middle (`u`). It is twice as wide in the stadium: `halfAt(s)` has the distance to its edge. Nothing may stand within `VERGE` of the middle. Streets and paths may cross it, but not where a hurdle stands.
 - Practice makes people walk faster everywhere: `strideOf` turns the skill into a stride, up to six tenths longer, and `Sim.hasten` applies it. In the arena it gives a small edge to whoever flees or gives chase (`FLEET` in `battle.ts`).
 - Where the track crosses the railway, `pack.ts` stops people in time. Nobody may ever fall or dawdle on the rails.
 - While the town race is on, whoever trains steps onto the grass and cheers.
